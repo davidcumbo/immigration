@@ -40,17 +40,20 @@ const LIVE = 7;
 const EMOJIS = ['heart-eyes', 'plane', 'hearts', 'luggage', 'heart', 'globe', 'star-struck', 'passport', 'party', 'camera', 'kiss', 'hot', 'drum', 'lion', 'map'];
 /**
  * Emojis beside the photo, clear of the notes above it, of the arrows at its middle and of the
- * faces under it (`--photo` is the photo's size, storyEnd.css).
+ * faces under it (`--photo` is the photo's size, storyEnd.css; `--cy` its centre, as StoryEndSlide
+ * measured it — the column is centred under the top bar, not on the page's middle).
  */
 const SIDE_X = ['calc(25% - var(--photo) / 4)', 'calc(75% + var(--photo) / 4)'];
+// Within the photo's own height (the faces' row now sits right under it, side by side), below the
+// viewer's page arrows, which are at the card's middle — a little above the photo's centre.
 const SIDE_Y = [
-  'calc(50% - var(--photo) / 2 + 30px)',
-  'calc(50% + 72px)',
-  'calc(50% + var(--photo) / 2 + 34px)',
-  'calc(50% + var(--photo) / 2 + 84px)',
+  'calc(var(--cy, 50%) - var(--photo) / 4 + 4px)',
+  'calc(var(--cy, 50%) - 6px)',
+  'calc(var(--cy, 50%) + var(--photo) / 6)',
+  'calc(var(--cy, 50%) + var(--photo) / 3 - 12px)',
 ];
 const EMOJI_SLOTS = [[0, 0], [1, 1], [0, 2], [1, 3], [0, 1], [1, 0], [0, 3], [1, 2]] as const;
-/** Stamps over the notes (top band, left of the close button) and under the faces (bottom band), in % of the band. */
+/** Stamps over the notes (top band, under the close button's bar) and under the faces (bottom band), in % of the band. */
 const TOP_SLOTS = [['26%', '50%'], ['44%', '46%'], ['34%', '56%'], ['20%', '44%']] as const;
 const BOTTOM_SLOTS = [['27%', '48%'], ['73%', '54%'], ['50%', '42%'], ['33%', '60%'], ['67%', '40%'], ['50%', '62%']] as const;
 const TILTS = ['-6deg', '4deg', '-3deg', '7deg', '-5deg', '3deg', '-8deg', '5deg'];

@@ -40,6 +40,9 @@ export interface ControlCenterProps {
   languageCode: string;
   labels: { menu: string; back: string; create: string; brand: string; pages: string };
   onPrefetch?: (to: string) => void;
+  /** The desktop list only: places the rail beside it already shows, left out so nothing is listed twice
+   *  (the owner, 2026-11-07: "só deve aparecer secções que não estão no sidebar"). The phone has no rail. */
+  hideRoutes?: readonly string[];
 }
 
 interface Ctx extends BackDismiss {
@@ -361,13 +364,16 @@ function ListRowView({ row, index }: { row: ListRow; index: number }) {
   return <Target item={item} className={className} style={style}>{face}</Target>;
 }
 
-function MenuList({ pages }: { pages: CcPage[] }) {
+function MenuList({ pages, hideRoutes = [] }: { pages: CcPage[]; hideRoutes?: readonly string[] }) {
   let index = 0;
+  const groups = pages
+    .map((page) => ({ page, rows: listRowsOf(page).filter((row) => row.kind !== 'item' || !row.item.to || !hideRoutes.includes(row.item.to)) }))
+    .filter((group) => group.rows.length > 0);
   return (
     <div className="cc-list">
-      {pages.map((page) => (
+      {groups.map(({ page, rows }) => (
         <nav key={page.id} className="cc-list-group" aria-label={page.label}>
-          {listRowsOf(page).map((row) => {
+          {rows.map((row) => {
             const i = index++;
             return <ListRowView key={row.kind === 'picker' ? row.tile.id : row.item.id} row={row} index={i} />;
           })}
@@ -548,7 +554,7 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
           and dims the pages and the strip under it, the way iOS does under an expanded tile; the
           picker's own glass is a sibling of theirs, so it still sees the page behind the menu. */}
       <div className="cc-body" data-picker={pickerOpen ? 'true' : undefined}>
-      {variant === 'panel' ? <MenuList pages={pages} /> : (<>
+      {variant === 'panel' ? <MenuList pages={pages} hideRoutes={props.hideRoutes} /> : (<>
       {/* The whole menu pages like iOS's Control Center (the owner, 2026-11-07: "O salto do menu
           seguinte deve acontecer em qualquer lado do menu … nada de rolar"): the scroller never
           scrolls on its own — a flick anywhere, or a wheel notch, turns one whole page, so it never

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Search, Bell, User, Menu, MessageSquare, Users, LayoutDashboard, LogIn, ArrowLeft, GraduationCap, MapPin, MapPinned, X, Plane, Calendar, Building2, Pin, Briefcase, Send, Wrench, Award, Info, TrendingUp, ShoppingBag, Loader2, MoreHorizontal, Zap, Edit3, Clapperboard } from 'lucide-react';
+import { Home, Search, Bell, User, Menu, MessageSquare, Users, LayoutDashboard, LogIn, ArrowLeft, GraduationCap, MapPin, MapPinned, X, Plane, Calendar, Building2, Pin, Briefcase, Send, Wrench, Award, Info, TrendingUp, ShoppingBag, Loader2, MoreHorizontal, Zap, Edit3, Clapperboard, type LucideIcon } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -592,6 +592,17 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   );
 }
 
+/** One row of the desktop rail: a place (`path`) or the "Mais" button (`onClick`). */
+interface RailItem {
+  icon: LucideIcon;
+  label: string;
+  path?: string;
+  onClick?: () => void;
+  onPointerDown?: () => void;
+  count?: boolean;
+  isActive?: boolean;
+}
+
 export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClose?: () => void; profile?: any }) {
   const location = useLocation();
   const { session, profile: authProfile, signOut } = useAuth();
@@ -763,6 +774,36 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     onPrefetch: prefetchRoute,
   };
 
+  // The desktop rail's rows. Their addresses are also what the desktop "Mais" leaves out (the owner,
+  // 2026-11-07: "só deve aparecer secções que não estão no sidebar para evitar ser repetitivo").
+  const railItems: RailItem[] = [
+    { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
+    // Same destination as the phone's footer row: the Clapperboard opens playback
+    // (/shorts), so one icon does not mean two different screens depending on the
+    // width. Relabelled with it — this row shows its label, and calling the player
+    // "Vídeos" while the menu's "Vídeos" tile opens the grid would name two
+    // screens the same thing.
+    { icon: Clapperboard, label: t('shorts') || 'Shorts', path: '/shorts' },
+    { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
+    { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },
+    { icon: Wrench, label: t('specialists') || 'Especialistas', path: '/specialists' },
+    { icon: Award, label: t('services') || 'Serviços', path: '/services' },
+    { icon: Building2, label: t('accommodations') || 'Alojamentos', path: '/accommodations' },
+    { icon: GraduationCap, label: t('education') || 'Educação', path: '/education' },
+    { icon: Briefcase, label: t('jobs') || 'Empregos', path: '/jobs' },
+    { icon: ShoppingBag, label: t('marketCentral') || 'Mercado', path: '/market' },
+    { icon: Pin, label: t('himmihPins') || 'HIMMIH Pins', path: '/pins' },
+    {
+      icon: MoreHorizontal,
+      label: t('more') || 'Mais',
+      onClick: () => setIsMoreOpen(!isMoreOpen),
+      onPointerDown: prefetchDatingParticipating,
+      count: hasNewMessages || hasNewNotifications,
+      isActive: isMoreOpen
+    }
+  ];
+  const railRoutes = railItems.flatMap((item) => (item.path ? [item.path] : []));
+
   return (
     <>
       <aside className={cn(
@@ -780,32 +821,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         <div className="flex flex-col h-full justify-between py-2 md:py-4">
           {/* The desktop rail: one column of rows. The phone has no rail; its menu is <ControlCenter>. */}
           <div className="flex flex-col space-y-1.5 px-2">
-            {[
-              { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
-              // Same destination as the phone's footer row: the Clapperboard opens playback
-              // (/shorts), so one icon does not mean two different screens depending on the
-              // width. Relabelled with it — this row shows its label, and calling the player
-              // "Vídeos" while the menu's "Vídeos" tile opens the grid would name two
-              // screens the same thing.
-              { icon: Clapperboard, label: t('shorts') || 'Shorts', path: '/shorts' },
-              { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
-              { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },
-              { icon: Wrench, label: t('specialists') || 'Especialistas', path: '/specialists' },
-              { icon: Award, label: t('services') || 'Serviços', path: '/services' },
-              { icon: Building2, label: t('accommodations') || 'Alojamentos', path: '/accommodations' },
-              { icon: GraduationCap, label: t('education') || 'Educação', path: '/education' },
-              { icon: Briefcase, label: t('jobs') || 'Empregos', path: '/jobs' },
-              { icon: ShoppingBag, label: t('marketCentral') || 'Mercado', path: '/market' },
-              { icon: Pin, label: t('himmihPins') || 'HIMMIH Pins', path: '/pins' },
-              {
-                icon: MoreHorizontal,
-                label: t('more') || 'Mais',
-                onClick: () => setIsMoreOpen(!isMoreOpen),
-                onPointerDown: prefetchDatingParticipating,
-                count: hasNewMessages || hasNewNotifications,
-                isActive: isMoreOpen
-              }
-            ].map((item) => {
+            {railItems.map((item) => {
               // Nested routes highlight their parent row, same rule as the phone's bar: a
               // Short opened at /shorts/:id, a destination under /turismo, keeps the row it
               // belongs to marked. No path here is a prefix of another, so nothing
@@ -883,7 +899,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       {/* The platform menu. A phone opens it from the Navbar / BottomNav menu button; the desktop rail's
           "Mais" opens the same drawing as a floating panel. */}
       <ControlCenter open={Boolean(isOpen) && isPhone} variant="phone" onClose={() => onClose?.()} {...controlCenterProps} />
-      <ControlCenter open={isMoreOpen && !isPhone} variant="panel" onClose={() => setIsMoreOpen(false)} {...controlCenterProps} />
+      <ControlCenter open={isMoreOpen && !isPhone} variant="panel" onClose={() => setIsMoreOpen(false)} hideRoutes={railRoutes} {...controlCenterProps} />
 
       {/* Support. A dialog card in the reference's language: one head, one row per field (label left,
           control right, a hairline between), one action. Portaled to <body>: rendered in place it sat
