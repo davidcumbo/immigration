@@ -176,7 +176,7 @@ export function CommunityPage() {
                   const matches = countryHasSubgroupMatch(country) ? country.subGroups.filter(groupMatches) : [];
                   return (
                     <div key={country.id}>
-                      <Link to={`/countries/${country.id.toLowerCase()}?tab=comunidade`} className="ui-list-row" data-testid="community-country-row">
+                      <Link to={`/countries/${country.id.toLowerCase()}?tab=comunidade`} className="ui-list-row" data-testid="community-country-row" data-guide="community-country">
                         {rowContent}
                         <ChevronRight className="ui-list-chevron" aria-hidden="true" />
                       </Link>

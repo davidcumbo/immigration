@@ -174,7 +174,7 @@ export function ServicesPage() {
                     </div>
                     <div className="content-aside">
                       <span className="ui-list-value">{formatServicePrice(service.price, service.currency, locale, t('serviceFree'))}</span>
-                      <button type="button" onClick={() => openBooking(service.businessId, service.id)} className="ui-pill ui-pill--primary">
+                      <button type="button" onClick={() => openBooking(service.businessId, service.id)} className="ui-pill ui-pill--primary" data-guide="service-book">
                         {t('serviceBook')}
                       </button>
                     </div>

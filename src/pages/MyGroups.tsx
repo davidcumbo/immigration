@@ -187,7 +187,7 @@ export default function MyGroups() {
             icon={<Users size={26} />}
             title={searchQuery ? t('noGroupsFound') : t('noGroupsJoined')}
             action={!searchQuery && (
-              <Link to="/community" className="ui-pill ui-pill--primary">{t('exploreCommunities')}</Link>
+              <Link to="/community" className="ui-pill ui-pill--primary" data-guide="groups-explore">{t('exploreCommunities')}</Link>
             )}
           />
         ) : (
@@ -209,7 +209,7 @@ export default function MyGroups() {
                   )}
                   {/* One list per country, like a phone's settings (the owner, 2026-10-24): flag,
                       name, "Fixado" or how to open it, and the pin. */}
-                  <div className="ui-card">
+                  <div className="ui-card" data-guide="groups-list">
                     {section.groups.map((group) => {
                       const isPinned = pinnedIds.includes(group.id);
                       const pinLabel = isPinned ? 'Desfixar grupo' : 'Fixar grupo no topo (máx 4)';

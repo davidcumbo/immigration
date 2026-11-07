@@ -155,7 +155,7 @@ describe('a service card shows nothing that does not exist', () => {
     // The owner, 2026-10-17: "os serviços devem estar em forma duma lista com cards de altura reduzida" — and
     // 2026-11-01, the list rows of Settings: one card, a row per service (listRows.css), the price and "Marcar" at its end.
     expect(PAGE).toContain('<article key={service.id} className="ui-list-row">');
-    expect(PAGE).toContain('<button type="button" onClick={() => openBooking(service.businessId, service.id)} className="ui-pill ui-pill--primary">');
+    expect(PAGE).toContain('<button type="button" onClick={() => openBooking(service.businessId, service.id)} className="ui-pill ui-pill--primary" data-guide="service-book">');
     // The owner, 2026-10-17: "o input de pesquisa deve ser exactamente como o de especialistas"; "ponha o
     // botão de filtro lá no canto superior direito, com filtros completos".
     expect(PAGE).toContain('<DirectorySearchBar');

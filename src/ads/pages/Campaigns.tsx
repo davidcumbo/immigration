@@ -139,7 +139,7 @@ export function Campaigns() {
       <PageHeader
         title={t('nav.campaigns')}
         description={t('campaigns.description')}
-        actions={canWrite ? <Link to="/campaigns/new" className="ads-btn-primary"><Plus className="h-4 w-4" aria-hidden="true" />{t('campaigns.create')}</Link> : undefined}
+        actions={canWrite ? <Link to="/campaigns/new" className="ads-btn-primary" data-guide="ads-create-campaign"><Plus className="h-4 w-4" aria-hidden="true" />{t('campaigns.create')}</Link> : undefined}
       />
       <div className="mb-4"><DeliveryNotice /></div>
       <Tabs<Filter> label={t('campaigns.statusTabs')} tabs={FILTERS.map((value) => ({ value, label: t(`campaigns.filter.${value}`) }))} value={filter}

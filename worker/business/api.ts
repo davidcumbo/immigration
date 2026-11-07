@@ -144,6 +144,9 @@ export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchang
 /** The complete list of database functions reachable through the Business gateway. */
 export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_bootstrap: "read",
+  // The first-visit guide (migration 20261107190000): the member's own progress, biz_* chapters only.
+  business_guide_get: "read",
+  business_guide_set: "write",
   business_get_organization: "read",
   business_list_members: "read",
   business_list_audit: "read",

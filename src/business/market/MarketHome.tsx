@@ -57,7 +57,7 @@ export function MarketHome() {
             <ClipboardList className="h-4 w-4" aria-hidden="true" />{t('market.orders')}
             {summary.data && summary.data.to_fulfil > 0 && <span className="rounded-full bg-biz-accent px-1.5 text-xs font-black text-black">{summary.data.to_fulfil}</span>}
           </Link>
-          {manage && <Link to="/market/new" className="biz-btn-primary"><Plus className="h-4 w-4" aria-hidden="true" />{t('market.newProduct')}</Link>}
+          {manage && <Link to="/market/new" className="biz-btn-primary" data-guide="biz-new-product"><Plus className="h-4 w-4" aria-hidden="true" />{t('market.newProduct')}</Link>}
         </>} />
       {!verified && manage && <Notice tone="info">{t('market.verifyToPublish')} <Link to="/verification" className="font-bold underline">{t('nav.verification')}</Link></Notice>}
       <ErrorNote message={error ?? summary.error ?? listings.error} onRetry={() => { summary.reload(); listings.reload(); }} />

@@ -49,7 +49,7 @@ function InviteDialog({ open, onClose, onDone, actorRole }: { open: boolean; onC
       <form id="biz-invite" onSubmit={submit} className="flex flex-col gap-4">
         <p className="text-sm text-biz-muted">{t('members.inviteBody')}</p>
         <Field label={t('members.email')} htmlFor="biz-invite-email" required>
-          <input id="biz-invite-email" className="biz-input" type="email" autoComplete="off" value={email} onChange={(e) => { setEmail(e.target.value); setSent(false); }} maxLength={320} required />
+          <input id="biz-invite-email" className="biz-input" data-guide="biz-invite-email" type="email" autoComplete="off" value={email} onChange={(e) => { setEmail(e.target.value); setSent(false); }} maxLength={320} required />
         </Field>
         <Field label={t('members.role')} htmlFor="biz-invite-role" hint={t(`roleHint.${role}`)}>
           <select id="biz-invite-role" className="biz-select" value={role} onChange={(e) => setRole(e.target.value as OrgRole)}>
@@ -151,7 +151,7 @@ export function Members() {
     <div className="flex flex-col gap-5" data-testid="business-members">
       <PageHeader title={t('members.title')} description={t('members.description')}
         actions={manage && (
-          <button type="button" className="biz-btn-primary" disabled={planStops !== null} onClick={() => setInviting(true)}>
+          <button type="button" className="biz-btn-primary" data-guide="biz-invite" disabled={planStops !== null} onClick={() => setInviting(true)}>
             <UserPlus className="h-4 w-4" aria-hidden="true" />{t('members.invite')}
           </button>
         )} />

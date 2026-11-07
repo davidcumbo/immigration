@@ -83,7 +83,7 @@ export function CartControl({ count }: { count: number }) {
 export function SellControl() {
   const { t } = useLanguage();
   return (
-    <button type="button" className="ui-control" aria-label={t('marketSellOnBusiness')} title={t('marketSellOnBusiness')}
+    <button type="button" className="ui-control" data-guide="market-sell" aria-label={t('marketSellOnBusiness')} title={t('marketSellOnBusiness')}
       onClick={() => navigateToTrustedBusinessOrigin(`${businessOrigin()}/market`)}>
       <Store size={20} />
     </button>

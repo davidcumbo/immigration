@@ -1702,6 +1702,24 @@ const pt: Record<string, string> = {
   'evidence.ref.nameTitle': 'Nome completo',
   'evidence.ref.timeTitle': 'Data e hora (UTC)',
   'evidence.ref.placeTitle': 'Localização ~10 m',
+
+  // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
+  'guide.later': 'Mais tarde',
+  'guide.stepCount': '{n} de {total}',
+  'guide.startCreate': 'Crie a sua organização para começar.',
+  'guide.createName': 'Escreva o nome da organização.',
+  'guide.createSubmit': 'Tudo preenchido? Crie a organização.',
+  'guide.verifyName': 'Use o nome legal, como no registo.',
+  'guide.verifySubmit': 'Envie: uma organização verificada pode publicar vagas e produtos.',
+  'guide.membersInvite': 'Convide a sua equipa.',
+  'guide.membersEmail': 'Escreva o e-mail, escolha a função e envie.',
+  'guide.jobsNew': 'Abra a sua primeira vaga.',
+  'guide.jobTitle': 'Escreva o título da vaga.',
+  'guide.jobSave': 'Guarde como rascunho. Publica quando estiver pronta.',
+  'guide.talentsSearch': 'Procure talentos por competência, língua ou país.',
+  'guide.panfiloAsk': 'Peça ajuda ao Panfilo.ai com a sua organização.',
+  'guide.planPay': 'Escolha um plano e como o pagar.',
+  'guide.marketNew': 'Adicione o seu primeiro produto à loja.',
 };
 
 export default pt;

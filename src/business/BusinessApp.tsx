@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { BusinessProvider, useBusiness } from './BusinessContext';
 import { BusinessShell } from './BusinessShell';
 import { BusinessDeviceHosts } from './TransferEvidence';
+import { BusinessGuide } from './guide/BusinessGuide';
 import { BusinessLogo, OpeningBusiness } from './Brand';
 import { ErrorNote, Spinner } from './ui';
 import { useBusinessT } from './i18n';
@@ -150,6 +151,8 @@ export function BusinessApp() {
       <BusinessProvider>
         {/* HIMMIH TRIP's own question before the browser's, and the bank-transfer selfie countdown (src/transferEvidence/). */}
         <BusinessDeviceHosts />
+        {/* The first-visit guide (src/guide/; docs/guia-primeira-vez.md): nothing is downloaded once it is done. */}
+        <BusinessGuide />
         <BusinessRoutes />
       </BusinessProvider>
     </PlatformMotionProvider>

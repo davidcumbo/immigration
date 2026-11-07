@@ -8,9 +8,10 @@
 import { FEATURES_UPDATED } from './featureDates';
 import type { SiteSlug } from './types';
 
-/** 2026-11-06: every institutional page now names the platform HIMMIH TRIP (the owner). */
-export const LEGAL_UPDATED = '2026-11-06';
-export const PRIVACY_UPDATED = '2026-11-06';
+/** 2026-11-07: the first-visit guide's progress (kept with the account, copied on the device). */
+export const PRIVACY_UPDATED = '2026-11-07';
+/** Cookies moved on 2026-11-07 with Privacy: the guide's copy on the device is listed. */
+export const COOKIES_UPDATED = '2026-11-07';
 /** About moved on 2026-11-06 (HIMMIH TRIP; Kiswahili joins the languages it is available in). */
 export const ABOUT_UPDATED = '2026-11-06';
 export const TERMS_UPDATED = '2026-11-06';
@@ -19,10 +20,7 @@ export const PLATFORM_TEXT_UPDATED = '2026-11-06';
 /** The platform page follows its feature registry (featureDates.ts): a new feature moves it. */
 export const PLATFORM_UPDATED = FEATURES_UPDATED > PLATFORM_TEXT_UPDATED ? FEATURES_UPDATED : PLATFORM_TEXT_UPDATED;
 export const INVESTORS_UPDATED = '2026-11-06';
-/**
- * Accessibility moved on 2026-11-06 (Kiswahili: the site's languages are five); Cookies stays on
- * LEGAL_UPDATED.
- */
+/** Accessibility moved on 2026-11-06 (Kiswahili: the site's languages are five). */
 export const ACCESSIBILITY_UPDATED = '2026-11-06';
 
 export const PAGE_UPDATED: Readonly<Record<SiteSlug, string>> = Object.freeze({
@@ -31,6 +29,6 @@ export const PAGE_UPDATED: Readonly<Record<SiteSlug, string>> = Object.freeze({
   investors: INVESTORS_UPDATED,
   terms: TERMS_UPDATED,
   privacy: PRIVACY_UPDATED,
-  cookies: LEGAL_UPDATED,
+  cookies: COOKIES_UPDATED,
   accessibility: ACCESSIBILITY_UPDATED,
 });

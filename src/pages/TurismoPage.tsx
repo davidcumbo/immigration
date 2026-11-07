@@ -90,6 +90,7 @@ export function TurismoPage() {
                     <button
                       type="button"
                       onClick={() => setCreateRequest((count) => count + 1)}
+                      data-guide="turismo-create"
                       aria-label={t('createExperienceBtn')}
                       className="ui-pill ui-pill--primary shrink-0"
                     >
