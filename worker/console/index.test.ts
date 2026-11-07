@@ -137,6 +137,37 @@ describe('staff console Worker — what an identified person gets', () => {
     expect(response.status).toBe(302);
     expect(response.headers.get('Location')).toBe('/cdn-cgi/access/logout');
     expect(response.headers.get('Clear-Site-Data')).toBe('"cache", "storage"');
+
+    // What the console's own sign-out button sends (location.assign): a top-level navigation.
+    const navigation = await handleConsoleRequest(
+      await signed('/api/console/signout', { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Site': 'same-origin' } }),
+      env,
+      deps,
+    );
+    expect(navigation.status).toBe(302);
+    expect(navigation.headers.get('Clear-Site-Data')).toBe('"cache", "storage"');
+  });
+
+  it('never signs out for a subresource: a member picture stored as the sign-out path ends nobody\'s session', async () => {
+    const { env, deps } = setup();
+    for (const headers of [
+      // <img src="/api/console/signout"> on the People or Business list.
+      { 'Sec-Fetch-Mode': 'no-cors', 'Sec-Fetch-Dest': 'image', 'Sec-Fetch-Site': 'same-origin' },
+      { 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' },
+      { 'Sec-Fetch-Mode': 'no-cors', 'Sec-Fetch-Dest': 'script' },
+      // A frame is a navigation, but never the page itself.
+      { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'iframe' },
+      { 'Sec-Fetch-Dest': 'image' },
+      { 'Sec-Fetch-Mode': 'same-origin' },
+    ]) {
+      const response = await handleConsoleRequest(await signed('/api/console/signout', { headers }), env, deps);
+      expect(response.status, JSON.stringify(headers)).toBe(403);
+      expect(response.headers.get('Clear-Site-Data')).toBeNull();
+      expect(response.headers.get('Location')).toBeNull();
+    }
+    const posted = await handleConsoleRequest(await signed('/api/console/signout', { method: 'POST', body: '' }), env, deps);
+    expect(posted.status).toBe(403);
+    expect(posted.headers.get('Clear-Site-Data')).toBeNull();
   });
 });
 

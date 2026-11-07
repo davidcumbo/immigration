@@ -26,6 +26,33 @@ describe('safeMediaSrc: the one rule for a picture the platform loads', () => {
       expect(safeMediaSrc(value), String(value)).toBeUndefined();
     }
   });
+
+  it('judges the path the browser will request: percent-encoded dot segments climb out of /media/ too', () => {
+    // The URL parser reads every one of these as "..": "/media/%2e%2e/api/x" requests /api/x.
+    for (const value of [
+      '/media/%2e%2e/api/x', '/media/%2E%2E/api/x', '/media/.%2e/api/x', '/media/.%2E/api/x',
+      '/media/%2e./api/x', '/media/%2E./api/x', '/media/a/%2e%2e/%2e%2e/api/x', '/media/%2e%2e',
+    ]) {
+      expect(new URL(value, 'https://site.invalid').pathname.startsWith('/media/'), value).toBe(false);
+      expect(safeMediaSrc(value), value).toBeUndefined();
+    }
+    // A single dot stays inside /media/, but no upload is stored under one: refused the same way.
+    for (const value of ['/media/%2e/a.png', '/media/./a.png', '/media/../media/a.png']) {
+      expect(safeMediaSrc(value), value).toBeUndefined();
+    }
+  });
+
+  it('refuses the characters the URL parser rewrites or drops', () => {
+    for (const value of ['/media/a\\..\\..\\api\\x', '/media/\t../api/x', '/media/.\n./api/x', '/media/a\r.png', '/media/a\u0000.png']) {
+      expect(safeMediaSrc(value), JSON.stringify(value)).toBeUndefined();
+    }
+  });
+
+  it('keeps ordinary stored paths, including encoded names and a query', () => {
+    expect(safeMediaSrc('/media/avatars/jo%C3%A3o%20silva.png')).toBe('/media/avatars/jo%C3%A3o%20silva.png');
+    expect(safeMediaSrc('/media/avatars/a..b.png')).toBe('/media/avatars/a..b.png');
+    expect(safeMediaSrc('/media/avatars/a.png?v=2')).toBe('/media/avatars/a.png?v=2');
+  });
 });
 
 describe('safeHref', () => {

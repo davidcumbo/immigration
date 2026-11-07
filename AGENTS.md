@@ -255,3 +255,20 @@ new class of defect, add its rule here in the same change.
   2026-11-07 audit found 175 migrations recorded in production that are not in the repository; the
   permissive story-comment policy came from one of them. Rehearse, apply, record in
   `supabase_migrations.schema_migrations`, commit.
+
+## Code (2026-11-07 audit — console, links, media on the device)
+
+- **An endpoint with a side effect refuses anything that is not a top-level page load.** Check the
+  method, `Sec-Fetch-Mode` (`navigate`) and `Sec-Fetch-Dest` (`document`): a stored relative URL
+  (an avatar, a logo) can be turned into an `<img>` request on that origin. `GET /api/console/signout`
+  signed every staff member out when a member set their avatar to it (`worker/console/index.test.ts`).
+- **Judge a URL by what the parser resolves it to, never by its spelling.** Resolve with `new URL`,
+  then compare origin and path prefix; refuse dot segments in every percent-encoded form (`%2e%2e`,
+  `.%2E`). `safeMediaSrc` let `/media/%2e%2e/api/…` out of `/media/` (`src/lib/safeUrl.test.ts`).
+- **A link is internal only if it resolves to the same origin.** Any href holding a character the
+  parser rewrites or drops (tab, CR, LF, `\`) is refused, not trusted by its first characters:
+  `/\evil.example` and `/&#9;/evil.example` rendered as internal links (`src/lib/sanitize.test.ts`).
+- **Every `getUserMedia` stream, timer and object URL a component creates is released in its unmount
+  cleanup**, placed before any early return, and also when the permission prompt is answered after the
+  component has gone. The group chat's microphone stayed live after leaving the page
+  (`src/pages/groupVoiceNoteRelease.test.ts`).

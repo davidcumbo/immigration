@@ -59,17 +59,38 @@ export function safeHttpsHref(value: unknown): string | undefined {
   return href?.startsWith('https://') ? href : undefined;
 }
 
+const MEDIA_PATH_PREFIX = '/media/';
+/** Any origin will do: it only lets the URL parser resolve a site path the way a browser will. */
+const PATH_RESOLUTION_BASE = 'https://media.invalid';
+/** A segment the URL parser reads as "this folder" or "one up": "." and "..", in any percent-encoded spelling. */
+const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i;
+
 /**
  * A picture the platform may load: an https URL, or a path under /media/ on this site — where
  * uploaded avatars and logos are kept, and the form most of them are stored in (measured
  * 2026-10-22: 11 of 13 avatars and every logo). A path that climbs out of /media/ is refused.
+ *
+ * The path is judged as the browser will request it, not as it is spelled: the URL parser also
+ * reads "%2e%2e", ".%2E" and "%2E." as "..", so "/media/%2e%2e/api/x" loads /api/x. A path with
+ * any dot segment is refused outright — an upload is never stored under one — and what remains
+ * must still resolve under /media/ on this site. Backslashes and control characters, which the
+ * parser rewrites or drops, are refused by safeHref before this.
  */
 export function safeMediaSrc(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const candidate = value.trim();
   if (candidate.startsWith('/')) {
     const path = safeHref(candidate, { allowRelative: true });
-    return path?.startsWith('/media/') && !path.split(/[/?#]/).includes('..') ? path : undefined;
+    if (!path?.startsWith(MEDIA_PATH_PREFIX)) return undefined;
+    const pathname = path.split(/[?#]/, 1)[0];
+    if (pathname.split('/').some((segment) => DOT_SEGMENT.test(segment))) return undefined;
+    let resolved: URL;
+    try {
+      resolved = new URL(path, PATH_RESOLUTION_BASE);
+    } catch {
+      return undefined;
+    }
+    return resolved.origin === PATH_RESOLUTION_BASE && resolved.pathname.startsWith(MEDIA_PATH_PREFIX) ? path : undefined;
   }
   return safeHttpsHref(candidate);
 }

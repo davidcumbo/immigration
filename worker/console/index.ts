@@ -7,6 +7,7 @@
  *          ──▶ this Worker: verifies the Access token itself (access.ts) — no valid token, no byte
  *                ├─ GET  /api/console/identity     who Access says this is (the sign-in is bound to it)
  *                ├─ GET  /api/console/signout      wipes the console's storage, then Access logout
+ *                │                                 (a page navigation only, never a picture or fetch)
  *                ├─ POST /api/auth/console-signin  → main Worker, with a signed console link (link.ts)
  *                ├─      /api/realtime/connect     → immigration-realtime (the chat socket)
  *                ├─      /api/*, /media/*, …       → main Worker, re-addressed to the public origin
@@ -155,6 +156,21 @@ async function serveAsset(request: Request, url: URL, env: ConsoleEnv): Promise<
   return new Response(asset.body, { status: asset.status, headers });
 }
 
+/**
+ * Whether the browser is loading this URL as the page itself. Sign-out answers only that: a
+ * picture, a script or a fetch pointed at it — a member's avatar or logo stored as the relative
+ * path "/api/console/signout", drawn on the People or Business list — must not end the session
+ * of every staff member who opens that list. A browser that sends no Sec-Fetch-* headers is
+ * judged by the method alone; every current browser sends them.
+ */
+function isTopLevelNavigation(request: Request): boolean {
+  if (request.method !== 'GET') return false;
+  const mode = request.headers.get('Sec-Fetch-Mode');
+  if (mode !== null && mode !== 'navigate') return false;
+  const dest = request.headers.get('Sec-Fetch-Dest');
+  return dest === null || dest === 'document';
+}
+
 export async function handleConsoleRequest(request: Request, env: ConsoleEnv, deps: ConsoleDeps = defaultDeps(env)): Promise<Response> {
   const url = new URL(request.url);
   const config = validAccessConfig(env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
@@ -177,6 +193,7 @@ export async function handleConsoleRequest(request: Request, env: ConsoleEnv, de
     return request.method === 'GET' ? json(200, { email: identity.email }) : json(405, { error: 'Method not allowed' });
   }
   if (pathname === '/api/console/signout') {
+    if (!isTopLevelNavigation(request)) return plain(403, 'Forbidden');
     return new Response(null, {
       status: 302,
       headers: { Location: '/cdn-cgi/access/logout', 'Clear-Site-Data': '"cache", "storage"', ...consoleApiHeaders() },

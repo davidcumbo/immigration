@@ -48,6 +48,26 @@ const FORBID_ATTR = [
   'spellcheck', 'translate'
 ];
 
+// The URL parser silently drops tab, LF and CR anywhere in a URL and reads "\" as "/" on an http(s)
+// page, so "/\evil.example" or "/&#9;/evil.example" is spelled like a path on this site and opens
+// another one. INVISIBLE_SPOOFING_CONTROLS leaves these three controls alone (they are ordinary
+// whitespace in text), so a link is judged against them separately. No link the editor writes
+// contains any of them.
+const URL_PARSER_REWRITES = /[\t\n\r\\]/;
+
+// A relative link is resolved against a stand-in page before it is kept, so the decision is made on
+// the address the browser will open, not on how the link happens to start.
+const LINK_RESOLUTION_ORIGIN = 'https://site.invalid';
+const LINK_RESOLUTION_BASE = `${LINK_RESOLUTION_ORIGIN}/page/`;
+
+function staysOnThisSite(href: string): boolean {
+  try {
+    return new URL(href, LINK_RESOLUTION_BASE).origin === LINK_RESOLUTION_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
 function hardenUserLinks(html: string): string {
   if (!html.includes('<a') && !html.includes('public-id-link')) return html;
 
@@ -56,7 +76,10 @@ function hardenUserLinks(html: string): string {
     const rawHref = anchor.getAttribute('href')?.trim() || '';
     const hasControls = rawHref.search(INVISIBLE_SPOOFING_CONTROLS) !== -1;
     INVISIBLE_SPOOFING_CONTROLS.lastIndex = 0;
-    let safe = !hasControls && rawHref.length > 0 && rawHref.length <= 2048;
+    let safe = !hasControls
+      && !URL_PARSER_REWRITES.test(rawHref)
+      && rawHref.length > 0
+      && rawHref.length <= 2048;
     let external = false;
 
     if (safe && /^(?:https?):/i.test(rawHref)) {
@@ -72,11 +95,12 @@ function hardenUserLinks(html: string): string {
     } else if (safe && /^(?:mailto:|tel:)/i.test(rawHref)) {
       safe = true;
     } else if (safe) {
-      safe = (rawHref.startsWith('/') && !rawHref.startsWith('//'))
+      safe = ((rawHref.startsWith('/') && !rawHref.startsWith('//'))
         || rawHref.startsWith('./')
         || rawHref.startsWith('../')
         || rawHref.startsWith('#')
-        || rawHref.startsWith('?');
+        || rawHref.startsWith('?'))
+        && staysOnThisSite(rawHref);
     }
 
     if (!safe) {

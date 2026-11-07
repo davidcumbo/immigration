@@ -244,6 +244,33 @@ export function ChatGroupPage() {
   /** Seconds recorded so far, outside React state so the cap can stop the recorder without a stale closure. */
   const recordingSecondsRef = useRef(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  /** False once the page is gone: a microphone granted after that is released at once (startRecording). */
+  const pageMountedRef = useRef(false);
+  // Leaving the page releases the microphone. A note that was being recorded, or paused, when the
+  // member navigated away otherwise kept the tracks live — the browser's recording indicator stayed
+  // on — and the timer kept ticking for a page that no longer exists. The stop handler is detached
+  // first, so stopping here makes no new blob URL that nothing would ever revoke.
+  useEffect(() => {
+    pageMountedRef.current = true;
+    return () => {
+      pageMountedRef.current = false;
+      if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = null;
+      const recorder = mediaRecorderRef.current;
+      mediaRecorderRef.current = null;
+      if (!recorder) return;
+      recorder.ondataavailable = null;
+      recorder.onstop = null;
+      if (recorder.state !== 'inactive') recorder.stop();
+      recorder.stream.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+  // The preview's blob URL is released as soon as it is no longer the one shown: replaced, cleared
+  // by delete or send, or left behind with the page.
+  useEffect(() => {
+    if (!audioUrl) return;
+    return () => URL.revokeObjectURL(audioUrl);
+  }, [audioUrl]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => authUser?.id ?? null);
   const [isMember, setIsMember] = useState<boolean | null>(null);
   const [isJoining, setIsJoining] = useState(false);
@@ -1241,8 +1268,14 @@ export function ChatGroupPage() {
   };
 
   const startRecording = async () => {
+    let stream: MediaStream | null = null;
     try {
-      const stream = await requestUserMedia({ audio: true });
+      stream = await requestUserMedia({ audio: true });
+      // The permission prompt can outlive the page; a microphone granted after the member left is not kept open.
+      if (!pageMountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const mimeType = pickVoiceNoteMimeType();
       const recorder = new MediaRecorder(stream, {
         ...(mimeType ? { mimeType } : {}),
@@ -1265,6 +1298,8 @@ export function ChatGroupPage() {
       recordingSecondsRef.current = 0;
       timerRef.current = setInterval(tickRecording, 1000);
     } catch (err) {
+      // A recorder that could not start must not leave the microphone it was given open.
+      stream?.getTracks().forEach((track) => track.stop());
       console.error('Error starting recording:', err);
       addToast(t('toastErrMicrophone'), 'error');
     }
@@ -1307,12 +1342,10 @@ export function ChatGroupPage() {
 
   const deleteRecording = () => {
     // Shared cleanup for both "cancel" and "sent successfully" (handleSendAudio
-    // calls this too) — without revoking here, every recorded voice note ever
-    // previewed in this session's chat leaked its blob URL (Phase 8 §17).
-    setAudioUrl((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return null;
-    });
+    // calls this too). Clearing the URL revokes it: the effect that owns the
+    // preview's blob URL releases it whenever it stops being the one shown
+    // (Phase 8 §17 — every previewed voice note used to leak its blob URL).
+    setAudioUrl(null);
     setAudioBlob(null);
     setRecordingTime(0);
   };

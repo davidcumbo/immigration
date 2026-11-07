@@ -90,6 +90,31 @@ describe('sanitizeHtml — script execution vectors', () => {
     }
   });
 
+  it('REGRESSION: a link that looks internal but the URL parser sends off-site loses its href', () => {
+    // The parser drops tab, LF and CR anywhere in a URL and reads "\" as "/" on http(s) pages, so each of these
+    // starts with a single "/" in the markup and still opens //evil.example.
+    const page = 'https://immitrip.com/posts/1';
+    for (const href of ['/\\evil.example', '/&#9;/evil.example', '/&#10;/evil.example', '/&#13;/evil.example', '/\\/evil.example', '\\\\evil.example']) {
+      const out = sanitizeHtml(`<p><a href="${href}">perfil</a></p>`);
+      const anchor = new DOMParser().parseFromString(out, 'text/html').querySelector('a')!;
+      expect(anchor.hasAttribute('href'), href).toBe(false);
+      expect(anchor.hasAttribute('target'), href).toBe(false);
+      expect(anchor.textContent).toBe('perfil');
+      // Belt and braces: whatever is left can never resolve to another site.
+      const kept = anchor.getAttribute('href');
+      if (kept !== null) expect(new URL(kept, page).origin).toBe('https://immitrip.com');
+    }
+  });
+
+  it('keeps the internal links the editor writes, which stay on this site', () => {
+    for (const href of ['/u/ana', '/posts/1?tab=comments', '#section', '?page=2', './next', '../up']) {
+      const out = sanitizeHtml(`<a href="${href}">x</a>`);
+      const anchor = new DOMParser().parseFromString(out, 'text/html').querySelector('a')!;
+      expect(anchor.getAttribute('href'), href).toBe(href);
+      expect(anchor.hasAttribute('target'), href).toBe(false);
+    }
+  });
+
   it('bounds hostile text size before parsing', () => {
     const input = '<p>' + 'a'.repeat(MAX_RICH_TEXT_INPUT_LENGTH * 2) + '</p><script>alert(1)</script>';
     const out = sanitizeHtml(input);
