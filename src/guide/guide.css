@@ -118,7 +118,8 @@
   align-items: center;
   gap: 12px;
   width: max-content;
-  font-size: 15px;
+  /* Every size follows Acessibilidade › Visão › Tamanho do texto (index.css, --a11y-text). */
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 800;
   line-height: 1.32;
   opacity: 0;
@@ -146,7 +147,7 @@
 .guide-bubble-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .guide-bubble--cloud .guide-bubble-meta { justify-content: center; gap: 16px; }
 .guide-bubble-tag {
-  font-size: 11px;
+  font-size: calc(11px * var(--a11y-text, 1));
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -155,7 +156,7 @@
 .guide-bubble-sep { width: 1px; align-self: stretch; margin: 2px 0; background: currentColor; opacity: 0.22; }
 .guide-bubble-later {
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 700;
   color: var(--guide-quiet);
   opacity: 0.78;
@@ -169,9 +170,20 @@
 .guide-bubble-later:hover { opacity: 1; }
 .guide-bubble-later:focus-visible { outline: 2px solid var(--guide-ring); outline-offset: 2px; border-radius: 6px; opacity: 1; }
 
+/* High contrast (Acessibilidade › Visão): the bubble is solid, as the platform's glass becomes there,
+   with a strong edge; the screen around the target is not blurred, the ring alone marks it. */
+:root[data-contrast="high"] .guide-bubble-glass {
+  background: var(--color-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-contrast="high"] .guide-root { --guide-edge-mid: var(--color-border); --lg-spec-1: var(--color-border); }
+:root[data-contrast="high"] .guide-dim { display: none; }
+:root[data-contrast="high"] .guide-ring { border-width: 3px; }
+
 /* The smallest phones (320–359 px wide): a little smaller and tighter, never cut. */
 @media (max-width: 359px) {
-  .guide-bubble-content { font-size: 14px; }
+  .guide-bubble-content { font-size: calc(14px * var(--a11y-text, 1)); }
   .guide-bubble--pill .guide-bubble-content { padding: 10px 12px 10px 14px; gap: 9px; }
   .guide-bubble--card .guide-bubble-content,
   .guide-bubble--tile .guide-bubble-content { padding: 12px 14px 8px; }
