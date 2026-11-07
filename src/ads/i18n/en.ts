@@ -940,6 +940,7 @@ const en: Record<string, string> = {
   'server.idempotency_key_reused_with_different_parameters': 'Idempotency key reused with different parameters.',
   'server.insufficient_balance': 'Insufficient balance.',
   'server.invalid_advertiser_type': 'Invalid advertiser type.',
+  'server.invalid_appearance': 'Invalid appearance.',
   'server.invalid_billing_event': 'Invalid billing event.',
   'server.invalid_budget': 'Invalid budget.',
   'server.invalid_budget_type': 'Invalid budget type.',
@@ -1267,6 +1268,30 @@ const en: Record<string, string> = {
   'admin.reports.reason.ILLEGAL': 'Illegal',
   'admin.reports.reason.IRRELEVANT': 'Not relevant',
   'admin.reports.reason.OTHER': 'Other',
+
+  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  'looks.title': 'Appearance and accessibility',
+  'looks.description': 'Your HIMMIH TRIP account\'s look — the same on immitrip.com, HIMMIH Business and HIMMIH Ads — and what helps you read better on this device.',
+  'looks.appearance': 'Look',
+  'looks.dark': 'Dark',
+  'looks.light': 'Light',
+  'looks.pink': 'Pink',
+  'looks.mono': 'Black and white',
+  'looks.note': 'The look belongs to your account: change it here and it changes on immitrip.com and HIMMIH Business too. Black and white takes the colour out of everything — photos and videos included — on your screen only.',
+  'looks.vision': 'Vision',
+  'looks.textSize': 'Text size',
+  'looks.textSizeDesc': 'Only the letters change size: images, icons and the rest of the screen stay as they are.',
+  'looks.textSizeSample': 'This is how text will look.',
+  'looks.readingSpacing': 'Reading spacing',
+  'looks.readingSpacingDesc': 'More space between lines, letters and words.',
+  'looks.highContrast': 'High contrast',
+  'looks.highContrastDesc': 'Stronger text, clearer edges and underlined links. Works with every look.',
+  'looks.highContrastSystem': 'On because of your device\'s settings (Increase contrast).',
+  'looks.deviceNote': 'Text size, reading spacing, contrast and motion are saved on this device.',
+  'looks.motion': 'Motion',
+  'looks.reduceMotion': 'Reduce motion',
+  'looks.reduceMotionDesc': 'Turns off animations and transitions on this device.',
+  'looks.reduceMotionSystem': 'On by the system: your device asks for less motion and we follow it.',
 };
 
 export default en;

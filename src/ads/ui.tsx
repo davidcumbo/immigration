@@ -15,7 +15,7 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
     <div className="dash-enter mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow && <p className="mb-1 text-xs font-bold uppercase tracking-wider text-ads-accent-text">{eyebrow}</p>}
-        <h1 className="break-words text-2xl font-bold tracking-tight text-ads-text sm:text-[30px] sm:leading-tight">{title}</h1>
+        <h1 className="break-words text-2xl font-bold tracking-tight text-ads-text sm:fs-30 sm:leading-tight">{title}</h1>
         {description && <div className="mt-1.5 text-sm text-ads-muted">{description}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -31,7 +31,7 @@ export function Card({ title, actions, children, className = '', flush = false, 
       {(title || actions) && (
         <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-1">
           <div className="min-w-0">
-            {title && <h2 className="text-[15px] font-semibold text-ads-text">{title}</h2>}
+            {title && <h2 className="fs-15 font-semibold text-ads-text">{title}</h2>}
             {description && <p className="mt-0.5 text-xs text-ads-muted">{description}</p>}
           </div>
           {actions}
@@ -46,7 +46,7 @@ export function MetricCard({ label, value, hint }: { label: string; value: React
   return (
     <div className="ads-card dash-enter px-5 py-4">
       <p className="text-xs font-semibold text-ads-muted">{label}</p>
-      <p className="mt-1.5 text-[26px] font-bold leading-none tracking-tight text-ads-text">{value}</p>
+      <p className="mt-1.5 fs-26 font-bold leading-none tracking-tight text-ads-text">{value}</p>
       {hint && <p className="mt-0.5 truncate text-xs text-ads-muted">{hint}</p>}
     </div>
   );
@@ -340,7 +340,7 @@ export function AdPreview({ creative, advertiser, compact = false }: { creative:
       </div>
       <footer className="flex items-center justify-between gap-3 px-3 py-2.5">
         <div className="min-w-0">
-          {creative.destination_host && <p className="truncate text-[11px] uppercase text-ads-muted">{creative.destination_host}</p>}
+          {creative.destination_host && <p className="truncate fs-11 uppercase text-ads-muted">{creative.destination_host}</p>}
           <p className="truncate text-sm font-bold text-ads-text">{creative.headline || t('preview.headlinePlaceholder')}</p>
         </div>
         <span className="shrink-0 rounded-md bg-ads-accent px-2.5 py-1 text-xs font-extrabold text-black">{CTA_LABELS[creative.cta] ?? t('cta.LEARN_MORE')}</span>

@@ -924,6 +924,7 @@ const es: Record<string, string> = {
   'server.idempotency_key_reused_with_different_parameters': 'Clave de idempotencia reutilizada con parámetros distintos.',
   'server.insufficient_balance': 'Saldo insuficiente.',
   'server.invalid_advertiser_type': 'Tipo de anunciante no válido.',
+  'server.invalid_appearance': 'Apariencia no válida.',
   'server.invalid_billing_event': 'Evento de facturación no válido.',
   'server.invalid_budget': 'Presupuesto no válido.',
   'server.invalid_budget_type': 'Tipo de presupuesto no válido.',
@@ -1251,6 +1252,30 @@ const es: Record<string, string> = {
   'admin.reports.reason.ILLEGAL': 'Ilegal',
   'admin.reports.reason.IRRELEVANT': 'No relevante',
   'admin.reports.reason.OTHER': 'Otro motivo',
+
+  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  'looks.title': 'Apariencia y accesibilidad',
+  'looks.description': 'El modo de tu cuenta HIMMIH TRIP — el mismo en immitrip.com, HIMMIH Business y HIMMIH Ads — y lo que te ayuda a leer mejor en este dispositivo.',
+  'looks.appearance': 'Modo',
+  'looks.dark': 'Oscuro',
+  'looks.light': 'Claro',
+  'looks.pink': 'Pink',
+  'looks.mono': 'Blanco y negro',
+  'looks.note': 'El modo es de tu cuenta: si lo cambias aquí, cambia también en immitrip.com y en HIMMIH Business. Blanco y negro quita el color a todo — fotos y vídeos incluidos — solo en tu pantalla.',
+  'looks.vision': 'Visión',
+  'looks.textSize': 'Tamaño del texto',
+  'looks.textSizeDesc': 'Solo cambia el tamaño de las letras: las imágenes, los iconos y el resto de la pantalla siguen igual.',
+  'looks.textSizeSample': 'Así se verá el texto.',
+  'looks.readingSpacing': 'Espacio de lectura',
+  'looks.readingSpacingDesc': 'Más espacio entre líneas, letras y palabras.',
+  'looks.highContrast': 'Contraste alto',
+  'looks.highContrastDesc': 'Texto más marcado, bordes más visibles y enlaces subrayados. Funciona con cualquier modo.',
+  'looks.highContrastSystem': 'Activado por los ajustes de tu dispositivo (Aumentar contraste).',
+  'looks.deviceNote': 'El tamaño del texto, el espacio de lectura, el contraste y el movimiento se guardan en este dispositivo.',
+  'looks.motion': 'Movimiento',
+  'looks.reduceMotion': 'Reducir el movimiento',
+  'looks.reduceMotionDesc': 'Desactiva las animaciones y transiciones en este dispositivo.',
+  'looks.reduceMotionSystem': 'Activado por el sistema: tu dispositivo pide menos movimiento y lo respetamos.',
 };
 
 export default es;

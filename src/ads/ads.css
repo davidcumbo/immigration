@@ -13,6 +13,25 @@
  */
 @import "tailwindcss" source(none);
 @source "./";
+@import "../looks/vision.css";
+
+/* Every Tailwind text size follows the member's text size (src/looks/vision.css); `fs-N` is a one-off
+   N px size that does too — use it instead of a bare `text-[Npx]`. */
+@theme {
+  --text-xs: calc(0.75rem * var(--a11y-text, 1));
+  --text-sm: calc(0.875rem * var(--a11y-text, 1));
+  --text-base: calc(1rem * var(--a11y-text, 1));
+  --text-lg: calc(1.125rem * var(--a11y-text, 1));
+  --text-xl: calc(1.25rem * var(--a11y-text, 1));
+  --text-2xl: calc(1.5rem * var(--a11y-text, 1));
+  --text-3xl: calc(1.875rem * var(--a11y-text, 1));
+  --text-4xl: calc(2.25rem * var(--a11y-text, 1));
+  --text-5xl: calc(3rem * var(--a11y-text, 1));
+  --text-6xl: calc(3.75rem * var(--a11y-text, 1));
+}
+@utility fs-* {
+  font-size: calc(--value(number) * 1px * var(--a11y-text, 1));
+}
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -83,20 +102,116 @@
   color-scheme: light;
 }
 
+/* Pink (the owner, 2026-11-06): the light layout in rose — the values of src/index.css :root[data-mode="pink"]. */
+:root[data-mode="pink"] {
+  --ads-bg: #FDE7F0;
+  --ads-sidebar: #FFF8FB;
+  --ads-surface: #FFF8FB;
+  --ads-surface-2: #FDF1F6;
+  --ads-hover: #F9DBE8;
+  --ads-border: #F3C6DA;
+  --ads-border-strong: #E3A3C2;
+  --ads-text: #4A1030;
+  --ads-text-2: #5E2346;
+  --ads-muted: #7A2F57;
+  --ads-accent: #D6337F;
+  --ads-accent-hover: #E04A8C;
+  --ads-accent-text: #B0125F;
+  --ads-accent-soft: rgba(214, 51, 127, 0.12);
+  --ads-danger: #B3161B;
+  --ads-shadow: 0 8px 28px rgba(179, 32, 95, 0.12);
+}
+/* Preto e branco: the dark theme, no colour (the filter is in src/looks/vision.css); a light grey accent keeps black words at 10:1. */
+:root[data-mode="mono"] {
+  --ads-accent: #B8B8B8;
+  --ads-accent-hover: #A3A3A3;
+  --ads-accent-text: #D0D0D0;
+  --ads-accent-soft: rgba(184, 184, 184, 0.14);
+}
+/* High contrast (Aparência e acessibilidade › Visão): near-black and soft white, stronger words and edges. */
+:root[data-contrast="high"] {
+  --ads-bg: #0D0D0E;
+  --ads-sidebar: #0D0D0E;
+  --ads-surface: #141416;
+  --ads-surface-2: #0D0D0E;
+  --ads-hover: #26262A;
+  --ads-border: #8A8A8F;
+  --ads-border-strong: #A8A8AD;
+  --ads-text: #F2F2F2;
+  --ads-text-2: #E6E6E6;
+  --ads-muted: #CFCFCF;
+  --ads-accent: #7CC8FF;
+  --ads-accent-hover: #A3D8FF;
+  --ads-accent-text: #7CC8FF;
+  --ads-accent-soft: rgba(124, 200, 255, 0.16);
+  --ads-danger: #FF7B7F;
+  --ads-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+}
+:root[data-contrast="high"][data-theme="light"] {
+  --ads-bg: #FBFBF8;
+  --ads-sidebar: #FFFFFF;
+  --ads-surface: #FFFFFF;
+  --ads-surface-2: #F6F6F3;
+  --ads-hover: #EDEDEA;
+  --ads-border: #6B6B6B;
+  --ads-border-strong: #4A4A4A;
+  --ads-text: #111111;
+  --ads-text-2: #222222;
+  --ads-muted: #2F2F2F;
+  --ads-accent: #1A7FD0;
+  --ads-accent-hover: #2A8BDB;
+  --ads-accent-text: #0A55A3;
+  --ads-accent-soft: rgba(26, 127, 208, 0.12);
+  --ads-danger: #B3161B;
+  --ads-shadow: 0 8px 28px rgba(15, 20, 25, 0.16);
+}
+:root[data-contrast="high"][data-mode="pink"] {
+  --ads-bg: #FCEAF2;
+  --ads-sidebar: #FFFFFF;
+  --ads-surface: #FFFFFF;
+  --ads-surface-2: #FDF4F8;
+  --ads-hover: #F7DCE8;
+  --ads-border: #9A4A72;
+  --ads-border-strong: #7A2F57;
+  --ads-text: #3A0A24;
+  --ads-text-2: #4A1030;
+  --ads-muted: #5E2346;
+  --ads-accent: #D4317D;
+  --ads-accent-hover: #DE4A8C;
+  --ads-accent-text: #8E0E4B;
+  --ads-accent-soft: rgba(212, 49, 125, 0.14);
+  --ads-danger: #B3161B;
+  --ads-shadow: 0 8px 28px rgba(179, 32, 95, 0.16);
+}
+:root[data-contrast="high"][data-mode="mono"] {
+  --ads-accent: #E6E6E6;
+  --ads-accent-hover: #FFFFFF;
+  --ads-accent-text: #FFFFFF;
+  --ads-accent-soft: rgba(230, 230, 230, 0.16);
+}
+/* Aparência e acessibilidade (src/looks) draws in this product's colours. */
+:root {
+  --lk-surface: var(--ads-surface);
+  --lk-border: var(--ads-border);
+  --lk-text: var(--ads-text);
+  --lk-muted: var(--ads-muted);
+  --lk-accent: var(--ads-accent);
+}
+
 html,
 body {
   background: var(--ads-bg);
 }
 /* iPhone zooms the page into any field under 16px when it is tapped, and stays zoomed (seen on
    HIMMIH Business, 2026-10-25). Every field, unlayered so no size utility undoes it. */
-@media (pointer: coarse) { body :is(input, select, textarea) { font-size: 16px; } }
+@media (pointer: coarse) { body :is(input, select, textarea) { font-size: calc(16px * var(--a11y-text, 1)); } }
 
 .ads-root {
   min-height: 100vh;
   background: var(--ads-bg);
   color: var(--ads-text);
   font-family: var(--font-ads);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -127,7 +242,7 @@ body {
     color: #000000;
     font-weight: 800;
     padding: 0 0.9rem;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
     white-space: nowrap;
     transition: background-color 120ms ease;
   }
@@ -147,7 +262,7 @@ body {
     color: var(--ads-text);
     font-weight: 600;
     padding: 0 0.8rem;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
     white-space: nowrap;
     transition: border-color 120ms ease, background-color 120ms ease;
   }
@@ -175,7 +290,7 @@ body {
     color: var(--ads-text);
     padding: 0 0.7rem;
     height: 2.25rem;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
   }
   .ads-textarea { height: auto; padding: 0.5rem 0.7rem; }
   .ads-select { padding-right: 2rem; }
@@ -195,14 +310,14 @@ body {
 
   .ads-label {
     display: block;
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--a11y-text, 1));
     font-weight: 700;
     color: var(--ads-text-2);
     margin-bottom: 0.3rem;
   }
-  .ads-hint { font-size: 0.75rem; color: var(--ads-muted); margin-top: 0.3rem; }
+  .ads-hint { font-size: calc(0.75rem * var(--a11y-text, 1)); color: var(--ads-muted); margin-top: 0.3rem; }
 
-  .ads-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+  .ads-table { width: 100%; border-collapse: collapse; font-size: calc(0.8125rem * var(--a11y-text, 1)); }
   .ads-table thead th {
     position: sticky;
     top: 0;
@@ -210,7 +325,7 @@ body {
     text-align: left;
     font-weight: 700;
     color: var(--ads-muted);
-    font-size: 0.6875rem;
+    font-size: calc(0.6875rem * var(--a11y-text, 1));
     text-transform: uppercase;
     letter-spacing: 0.04em;
     padding: 0.55rem 0.75rem;
@@ -260,7 +375,7 @@ body {
     border-radius: 9999px;
     border: 1px solid var(--ads-border);
     padding: 0.2rem 0.65rem;
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--a11y-text, 1));
     font-weight: 600;
     color: var(--ads-text-2);
     background: var(--ads-surface);
@@ -279,7 +394,7 @@ body {
     height: 1.9rem;
     padding: 0 0.7rem;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--a11y-text, 1));
     font-weight: 600;
     color: var(--ads-muted);
   }
@@ -295,7 +410,7 @@ body {
     border-radius: 12px;
     color: var(--ads-text-2);
     font-weight: 600;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
     white-space: nowrap;
   }
   .ads-nav-link:hover { background: var(--ads-hover); color: var(--ads-text); }
@@ -305,7 +420,7 @@ body {
     height: 2.25rem;
     padding: 0 0.15rem;
     font-weight: 700;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
     color: var(--ads-muted);
     border-bottom: 2px solid transparent;
     white-space: nowrap;
@@ -326,7 +441,7 @@ body {
     gap: 0.6rem;
     padding: 0.5rem 0.75rem;
     border-radius: 10px;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
     color: var(--ads-text-2);
     text-align: left;
   }

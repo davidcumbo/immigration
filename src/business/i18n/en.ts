@@ -1628,6 +1628,32 @@ const en: Record<string, string> = {
   'admin.panfilo.audienceRefreshed': 'Statistics made.',
   'audit.action.panfilo.audience_refreshed': 'Audience statistics made by HIMMIH TRIP',
   'server.the_statistics_were_refreshed_less_than_an_hour_ago': 'The statistics were made less than an hour ago.',
+
+  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  'account.usePink': 'Use the Pink look',
+  'account.useMono': 'Use the black and white look',
+  'looks.title': 'Appearance and accessibility',
+  'looks.description': 'Your HIMMIH TRIP account\'s look — the same on immitrip.com, HIMMIH Business and HIMMIH Ads — and what helps you read better on this device.',
+  'looks.appearance': 'Look',
+  'looks.dark': 'Dark',
+  'looks.light': 'Light',
+  'looks.pink': 'Pink',
+  'looks.mono': 'Black and white',
+  'looks.note': 'The look belongs to your account: change it here and it changes on immitrip.com and HIMMIH Ads too. Black and white takes the colour out of everything — photos and videos included — on your screen only.',
+  'looks.vision': 'Vision',
+  'looks.textSize': 'Text size',
+  'looks.textSizeDesc': 'Only the letters change size: images, icons and the rest of the screen stay as they are.',
+  'looks.textSizeSample': 'This is how text will look.',
+  'looks.readingSpacing': 'Reading spacing',
+  'looks.readingSpacingDesc': 'More space between lines, letters and words.',
+  'looks.highContrast': 'High contrast',
+  'looks.highContrastDesc': 'Stronger text, clearer edges and underlined links. Works with every look.',
+  'looks.highContrastSystem': 'On because of your device\'s settings (Increase contrast).',
+  'looks.deviceNote': 'Text size, reading spacing, contrast and motion are saved on this device.',
+  'looks.motion': 'Motion',
+  'looks.reduceMotion': 'Reduce motion',
+  'looks.reduceMotionDesc': 'Turns off animations and transitions on this device.',
+  'looks.reduceMotionSystem': 'On by the system: your device asks for less motion and we follow it.',
 };
 
 export default en;

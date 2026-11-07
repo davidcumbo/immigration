@@ -145,9 +145,13 @@ describe('module graph isolation', () => {
       'src/lib/isUuid.ts',
       // The bank-transfer reference search the staff queues share (HA- here); it imports nothing.
       'src/lib/paymentReferences.ts',
+      // The account's look and Visão (text size, reading spacing, contrast, motion): framework-free.
+      'src/lib/themeModes.ts',
+      'src/lib/visionPreferences.ts',
+      'src/lib/reduceMotion.ts',
     ]);
     // The dashboard kit, shared with HIMMIH Business and the staff console (React and CSS only).
-    const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !file.startsWith('src/dashboard/') && !SHARED.has(file));
+    const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !file.startsWith('src/dashboard/') && !file.startsWith('src/looks/') && !SHARED.has(file));
     expect(outside).toEqual([]);
   });
 

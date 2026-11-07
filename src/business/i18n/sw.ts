@@ -1631,6 +1631,32 @@ const sw: Record<string, string> = {
   'admin.panfilo.audienceRefreshed': 'Takwimu zimetengenezwa.',
   'audit.action.panfilo.audience_refreshed': 'Takwimu za hadhira zimetengenezwa na HIMMIH TRIP',
   'server.the_statistics_were_refreshed_less_than_an_hour_ago': 'Takwimu zilitengenezwa chini ya saa moja iliyopita.',
+
+  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  'account.usePink': 'Tumia mwonekano wa Pink',
+  'account.useMono': 'Tumia mwonekano wa nyeusi na nyeupe',
+  'looks.title': 'Mwonekano na ufikivu',
+  'looks.description': 'Mwonekano wa akaunti yako ya HIMMIH TRIP — uleule kwenye immitrip.com, HIMMIH Business na HIMMIH Ads — na kinachokusaidia kusoma vizuri zaidi kwenye kifaa hiki.',
+  'looks.appearance': 'Hali',
+  'looks.dark': 'Giza',
+  'looks.light': 'Mwanga',
+  'looks.pink': 'Pink',
+  'looks.mono': 'Nyeusi na nyeupe',
+  'looks.note': 'Hali ni ya akaunti yako: ukiibadilisha hapa inabadilika pia kwenye immitrip.com na HIMMIH Ads. Nyeusi na nyeupe huondoa rangi kwenye kila kitu — picha na video pia — kwenye skrini yako pekee.',
+  'looks.vision': 'Uwezo wa kuona',
+  'looks.textSize': 'Ukubwa wa maandishi',
+  'looks.textSizeDesc': 'Herufi pekee ndizo hubadilika ukubwa: picha, aikoni na sehemu nyingine ya skrini hubaki kama zilivyo.',
+  'looks.textSizeSample': 'Hivi ndivyo maandishi yatakavyoonekana.',
+  'looks.readingSpacing': 'Nafasi ya kusoma',
+  'looks.readingSpacingDesc': 'Nafasi zaidi kati ya mistari, herufi na maneno.',
+  'looks.highContrast': 'Utofautishaji wa juu',
+  'looks.highContrastDesc': 'Maandishi yenye nguvu zaidi, kingo zinazoonekana vizuri na viungo vilivyopigiwa mstari. Hufanya kazi na kila hali.',
+  'looks.highContrastSystem': 'Imewashwa na mipangilio ya kifaa chako (Ongeza utofautishaji).',
+  'looks.deviceNote': 'Ukubwa wa maandishi, nafasi ya kusoma, utofautishaji na mwendo huhifadhiwa kwenye kifaa hiki.',
+  'looks.motion': 'Mwendo',
+  'looks.reduceMotion': 'Punguza mwendo',
+  'looks.reduceMotionDesc': 'Inazima uhuishaji na mipito kwenye kifaa hiki.',
+  'looks.reduceMotionSystem': 'Imewashwa na mfumo: kifaa chako kinaomba mwendo mdogo na tunakufuata.',
 };
 
 export default sw;

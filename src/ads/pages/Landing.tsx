@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import {
-  BedDouble, Briefcase, GraduationCap, Landmark, Plane, ShieldCheck, Map, Wallet, Eye, Moon, Sun, Target, ClipboardCheck, BarChart3,
+  BedDouble, Briefcase, GraduationCap, Landmark, Plane, ShieldCheck, Map, Wallet, Eye, Target, ClipboardCheck, BarChart3,
 } from 'lucide-react';
 import { AdsLogo } from '../Brand';
 import { StatusBadge } from '../ui';
 import { useAdsTheme } from '../theme';
+import { nextTheme } from '../../lib/themeModes';
+import { ThemeIcon } from '../ThemeIcon';
 import { useAdsT } from '../i18n';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import {
@@ -101,9 +103,9 @@ export function Landing() {
           <AdsLogo />
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
-            <button type="button" className="ads-icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              aria-label={theme === 'dark' ? t('landing.useLight') : t('landing.useDark')}>
-              {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+            <button type="button" className="ads-icon-btn" onClick={() => setTheme(nextTheme(theme))}
+              aria-label={`${t('looks.appearance')}: ${t(`looks.${theme}`)}`} title={t(`looks.${theme}`)}>
+              <ThemeIcon theme={theme} className="h-4 w-4" />
             </button>
             <button type="button" className="ads-btn" onClick={signIn} disabled={busy}>{t('landing.signIn')}</button>
           </div>
@@ -114,7 +116,7 @@ export function Landing() {
         <section className="grid items-center gap-12 py-16 sm:py-24 lg:grid-cols-[minmax(0,1fr)_24rem]" aria-labelledby="ads-hero">
           <div>
             <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-ads-accent-text">{t('landing.eyebrow')}</p>
-            <h1 id="ads-hero" className="max-w-3xl text-4xl font-extrabold leading-[1.1] tracking-tight text-ads-text sm:text-[3.5rem]">
+            <h1 id="ads-hero" className="max-w-3xl text-4xl font-extrabold leading-[1.1] tracking-tight text-ads-text sm:fs-56">
               {t('landing.hero')}
             </h1>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ads-text-2">{t('landing.intro')}</p>

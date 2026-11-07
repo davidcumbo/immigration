@@ -1623,6 +1623,32 @@ const pt: Record<string, string> = {
   'admin.panfilo.audienceRefreshed': 'Estatísticas calculadas.',
   'audit.action.panfilo.audience_refreshed': 'Estatísticas de públicos calculadas pela HIMMIH TRIP',
   'server.the_statistics_were_refreshed_less_than_an_hour_ago': 'As estatísticas foram calculadas há menos de uma hora.',
+
+  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  'account.usePink': 'Usar aspeto Pink',
+  'account.useMono': 'Usar aspeto preto e branco',
+  'looks.title': 'Aparência e acessibilidade',
+  'looks.description': 'O modo da sua conta HIMMIH TRIP — o mesmo no immitrip.com, no HIMMIH Business e no HIMMIH Ads — e o que o ajuda a ler melhor neste dispositivo.',
+  'looks.appearance': 'Modo',
+  'looks.dark': 'Escuro',
+  'looks.light': 'Claro',
+  'looks.pink': 'Pink',
+  'looks.mono': 'Preto e branco',
+  'looks.note': 'O modo é da sua conta: mude-o aqui e muda também no immitrip.com e no HIMMIH Ads. Preto e branco tira a cor a tudo — fotos e vídeos incluídos — só no seu ecrã.',
+  'looks.vision': 'Visão',
+  'looks.textSize': 'Tamanho do texto',
+  'looks.textSizeDesc': 'Só as letras mudam de tamanho: imagens, ícones e o resto do ecrã ficam como estão.',
+  'looks.textSizeSample': 'Assim fica o texto.',
+  'looks.readingSpacing': 'Espaço de leitura',
+  'looks.readingSpacingDesc': 'Mais espaço entre linhas, letras e palavras.',
+  'looks.highContrast': 'Contraste alto',
+  'looks.highContrastDesc': 'Texto mais forte, contornos mais visíveis e links sublinhados. Funciona com qualquer modo.',
+  'looks.highContrastSystem': 'Ligado pelas definições do seu dispositivo (Aumentar contraste).',
+  'looks.deviceNote': 'O tamanho do texto, o espaço de leitura, o contraste e o movimento ficam guardados neste dispositivo.',
+  'looks.motion': 'Movimento',
+  'looks.reduceMotion': 'Reduzir movimento',
+  'looks.reduceMotionDesc': 'Desliga as animações e as transições neste dispositivo.',
+  'looks.reduceMotionSystem': 'Ativo pelo sistema: o seu dispositivo pede menos movimento e respeitamos isso.',
 };
 
 export default pt;

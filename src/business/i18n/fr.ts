@@ -1622,6 +1622,32 @@ const fr: Record<string, string> = {
   'admin.panfilo.audienceRefreshed': 'Statistiques calculées.',
   'audit.action.panfilo.audience_refreshed': 'Statistiques de publics calculées par HIMMIH TRIP',
   'server.the_statistics_were_refreshed_less_than_an_hour_ago': 'Les statistiques ont été calculées il y a moins d’une heure.',
+
+  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  'account.usePink': 'Utiliser l\'apparence Pink',
+  'account.useMono': 'Utiliser l\'apparence noir et blanc',
+  'looks.title': 'Apparence et accessibilité',
+  'looks.description': 'L\'apparence de votre compte HIMMIH TRIP — la même sur immitrip.com, HIMMIH Business et HIMMIH Ads — et ce qui vous aide à mieux lire sur cet appareil.',
+  'looks.appearance': 'Apparence',
+  'looks.dark': 'Sombre',
+  'looks.light': 'Clair',
+  'looks.pink': 'Pink',
+  'looks.mono': 'Noir et blanc',
+  'looks.note': 'L\'apparence appartient à votre compte : changez-la ici et elle change aussi sur immitrip.com et HIMMIH Ads. Noir et blanc retire la couleur de tout — photos et vidéos comprises — sur votre écran uniquement.',
+  'looks.vision': 'Vue',
+  'looks.textSize': 'Taille du texte',
+  'looks.textSizeDesc': 'Seules les lettres changent de taille : les images, les icônes et le reste de l\'écran restent tels quels.',
+  'looks.textSizeSample': 'Voici à quoi ressemblera le texte.',
+  'looks.readingSpacing': 'Espacement de lecture',
+  'looks.readingSpacingDesc': 'Plus d\'espace entre les lignes, les lettres et les mots.',
+  'looks.highContrast': 'Contraste élevé',
+  'looks.highContrastDesc': 'Texte plus marqué, contours plus visibles et liens soulignés. Fonctionne avec toutes les apparences.',
+  'looks.highContrastSystem': 'Activé par les réglages de votre appareil (Augmenter le contraste).',
+  'looks.deviceNote': 'La taille du texte, l\'espacement de lecture, le contraste et le mouvement sont enregistrés sur cet appareil.',
+  'looks.motion': 'Mouvement',
+  'looks.reduceMotion': 'Réduire les animations',
+  'looks.reduceMotionDesc': 'Désactive les animations et les transitions sur cet appareil.',
+  'looks.reduceMotionSystem': 'Activé par le système : votre appareil demande moins d\'animations et nous le respectons.',
 };
 
 export default fr;

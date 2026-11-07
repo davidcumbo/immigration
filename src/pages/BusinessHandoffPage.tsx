@@ -5,7 +5,6 @@ import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useTheme } from '../lib/ThemeContext';
-import { baseTheme } from '../lib/themeModes';
 import { isNativeApp } from '../lib/platform';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import {
@@ -64,7 +63,7 @@ export function BusinessHandoffPage() {
         setError(body.error || t('businessHandoffError'));
         return;
       }
-      const destination = buildHandoffDestination(body.callback_url, body.code, state, language, baseTheme(theme));
+      const destination = buildHandoffDestination(body.callback_url, body.code, state, language, theme);
       if (!body.callback_url.startsWith(businessOrigin()) || !isTrustedBusinessHandoffUrl(destination) || !navigateToTrustedBusinessOrigin(destination)) {
         setError(t('businessHandoffError'));
       }

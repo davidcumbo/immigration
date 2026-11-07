@@ -144,6 +144,10 @@ export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
   ads_admin_reject_manual_deposit: "admin_money",
   // "Promote with HIMMIH Ads" from a Talent job (database checks account, organization and job).
   ads_talent_job_reference: "read",
+  // The account's look (dark, light, pink or mono), read and saved by the member for their own account only
+  // (20261107100000_looks_business_ads.sql): Ads Manager always follows it.
+  ads_account_preferences: "read",
+  ads_set_account_theme: "write",
 };
 
 /**

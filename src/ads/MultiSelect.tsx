@@ -54,7 +54,7 @@ export function MultiSelect({ label, options, value, onChange, placeholder, max 
           </span>
         ))}
         <input ref={input} id={inputId} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
-          className="h-7 min-w-[6rem] flex-1 bg-transparent px-1 text-[13px] text-ads-text outline-none placeholder:text-ads-muted"
+          className="h-7 min-w-[6rem] flex-1 bg-transparent px-1 fs-13 text-ads-text outline-none placeholder:text-ads-muted"
           placeholder={value.length ? '' : placeholder ?? t('common.any')} value={query} maxLength={60}
           onFocus={() => setOpen(true)} onChange={(e) => { setQuery(e.target.value); setActive(0); setOpen(true); }} onKeyDown={onKeyDown} />
         <ChevronDown className="mr-1 h-4 w-4 shrink-0 text-ads-muted" aria-hidden="true" />

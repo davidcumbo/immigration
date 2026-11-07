@@ -34,8 +34,14 @@ Always respect the following design instructions to maintain a cohesive, profess
   branco is the dark theme with `data-mode="mono"` (a grayscale filter on <html>, photos and videos included).
   Their colours live only in `src/index.css`'s token blocks; never name `#1d9bf0` in a new HIMMIH TRIP
   component — use the tokens (`bg-accent`, `text-accent`, `var(--color-accent)`) so every look follows. Content
-  colours (story palettes, group colours, maps, charts, canvas exports) stay literal. HIMMIH Ads and Business
-  keep dark/light only (`baseTheme`).
+  colours (story palettes, group colours, maps, charts, canvas exports) stay literal.
+- **HIMMIH Business and HIMMIH Ads always follow the account's look** (owner, 2026-11-07: "Os modos do business
+  e do ads devem obrigatoriamente seguir sempre o modo da conta do usuario"). All four looks, from
+  `business_bootstrap` / `ads_account_preferences` at every load and when the tab comes back into view; a look
+  chosen there is saved to the account (`business_set_preferences`, `ads_set_account_theme`,
+  `20261107100000_looks_business_ads.sql`). Their colours per look are the `--biz-*` / `--ads-*` blocks in
+  `business.css` / `ads.css`; their "Aparência e acessibilidade" page is the shared `src/looks/` (framework-free,
+  like `src/panfiloChat`).
 
 - **Contrast Rules**:
   - Always ensure a professional, highly readable contrast between black text and blue backgrounds (`#1d9bf0`). All lettering/icons on blue backgrounds must be black (`text-black`).
@@ -45,7 +51,8 @@ Always respect the following design instructions to maintain a cohesive, profess
 
 - **Visão** (`src/lib/visionPreferences.ts`, kept on the device like reduce motion): text size 100–200%,
   reading spacing and high contrast (also on while the system asks for `prefers-contrast: more`).
-- **Every text size on immitrip.com scales.** Write sizes through the scale: the `.text-*` utilities,
+- The same Visão exists on HIMMIH Business and HIMMIH Ads (`/appearance`, `src/looks/`), kept on that device.
+- **Every text size on immitrip.com, Business and Ads scales.** Write sizes through the scale: the `.text-*` utilities,
   `fs-N` for a one-off `N`px size (never a bare `text-[Npx]`), and `calc(Npx * var(--a11y-text, 1))` in a
   stylesheet. Line heights in rem/px take `var(--a11y-leading, 1)` too. Only what is part of a picture
   (story text, canvas exports, chart ticks, the printed CV) keeps a fixed size.

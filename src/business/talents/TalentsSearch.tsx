@@ -118,7 +118,7 @@ export function TalentsSearch() {
                 <input id="tl-lang" className="biz-input" value={spoken} maxLength={40} placeholder={t('talents.speaksPlaceholder')} onChange={(e) => setSpoken(e.target.value)} />
               </Field>
               <label className="flex items-center gap-2 text-sm font-semibold text-biz-text md:col-span-4">
-                <input type="checkbox" className="h-4 w-4 accent-[#1d9bf0]" checked={relocation} onChange={(e) => setRelocation(e.target.checked)} />
+                <input type="checkbox" className="h-4 w-4 accent-biz-accent" checked={relocation} onChange={(e) => setRelocation(e.target.checked)} />
                 {t('talents.openToRelocation')}
               </label>
             </form>

@@ -17,8 +17,7 @@ preto e branco e o sistema de acessibilidade".
   script against it).
 - The look follows the account (`profiles.theme`, widened by
   `supabase/migrations/20261106200000_profile_theme_pink_mono.sql`) and the device (`localStorage.theme`).
-  HIMMIH Ads and Business only know dark/light: the handoff passes `baseTheme(...)`, and
-  `business_bootstrap` already returns no theme for any other value.
+  HIMMIH Business and HIMMIH Ads show the same four looks and **always follow the account** (below).
 - The menu's appearance tile cycles through the four (`nextTheme`).
 - The previews in Settings are drawn from the same values (`appearancePalette.test.ts`).
 
@@ -45,3 +44,25 @@ Kept on the device (like "reduce motion"), applied before the first paint by `st
 - Pinch-to-zoom stays limited by the viewport tag (as before); the text size setting is the in-app way to
   read larger.
 - In Preto e branco the error messages are grey like everything else; they keep their ⚠ icon and wording.
+
+## HIMMIH Business and HIMMIH Ads (2026-11-07)
+
+The owner: "Implementar também todos modos para funcionar no business e no ads"; "Os modos do business e do
+ads devem obrigatoriamente seguir sempre o modo da conta do usuario"; Acessibilidade too.
+
+- **The look follows the account.** immitrip.com passes it on the handoff link (`?theme=`, all four looks),
+  then each product re-reads it at every load and whenever its tab comes back into view (at most every
+  15 s): Business from `business_bootstrap`, Ads from `ads_account_preferences`. A look chosen in Business or
+  Ads is saved to the account (`business_set_preferences`, `ads_set_account_theme`) — so it changes on
+  immitrip.com too, which re-reads the profile when its tab comes back into view (at most once a minute).
+  Migration: `supabase/migrations/20261107100000_looks_business_ads.sql` (suite: `looks_business_ads.sql`).
+- **Where:** Business › account menu › "Aparência e acessibilidade" (`/appearance`), plus the four buttons on
+  the wide-screen rail; Ads › user menu › "Aparência e acessibilidade" (`/appearance`), linked from Settings.
+  The landing pages' button goes through the four looks.
+- **Shared page:** `src/looks/LooksSettings.tsx` + `looks.css` (the four looks and Visão), with each product's
+  words and colours; `src/looks/vision.css` holds the `data-*` switches both stylesheets import.
+- **Colours:** `business.css` / `ads.css` carry `--biz-*` / `--ads-*` for Pink, Preto e branco and high contrast
+  (dark, light, Pink, mono), the same values as immitrip.com.
+- **Text size:** every Tailwind text size and every stylesheet size in Business and Ads is
+  `calc(size * var(--a11y-text, 1))`; one-off sizes are `fs-N`.
+- Visão is kept per device and per site (business.immitrip.com and ads.immitrip.com are other origins).

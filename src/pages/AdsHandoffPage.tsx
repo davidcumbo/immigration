@@ -1,3 +1,4 @@
+import { useTheme } from '../lib/ThemeContext';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Megaphone } from 'lucide-react';
@@ -25,6 +26,7 @@ import {
  */
 export function AdsHandoffPage() {
   const { t, language } = useLanguage();
+  const { theme } = useTheme();
   const { session, profile } = useAuth() as { session: unknown; profile?: { full_name?: string | null } | null };
   const [params] = useSearchParams();
   const [busy, setBusy] = useState(false);
@@ -57,8 +59,8 @@ export function AdsHandoffPage() {
         setError(body.error || t('adsHandoffError'));
         return;
       }
-      // Carries HIMMIH's language into Ads as ?lang= (see buildHandoffDestination).
-      const destination = buildHandoffDestination(body.callback_url, body.code, state, language);
+      // Carries HIMMIH's language and the account's look into Ads (see buildHandoffDestination).
+      const destination = buildHandoffDestination(body.callback_url, body.code, state, language, theme);
       if (!body.callback_url.startsWith(adsOrigin()) || !isTrustedHandoffUrl(destination) || !navigateToTrustedOrigin(destination)) {
         setError(t('adsHandoffError'));
       }

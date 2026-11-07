@@ -28,7 +28,7 @@ export default function CandidateProfile({ organizationId, applicationId }: { or
 
   const tab = (value: boolean, text: string) => (
     <button type="button" role="tab" aria-selected={current === value} onClick={() => setCurrent(value)}
-      className={`h-8 whitespace-nowrap rounded-full px-3 text-xs ${current === value ? 'bg-[#1d9bf0] font-black text-black' : 'font-semibold text-biz-muted hover:text-biz-text'}`}>
+      className={`h-8 whitespace-nowrap rounded-full px-3 text-xs ${current === value ? 'bg-biz-accent font-black text-black' : 'font-semibold text-biz-muted hover:text-biz-text'}`}>
       {text}
     </button>
   );

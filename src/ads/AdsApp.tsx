@@ -26,6 +26,7 @@ const Team = lazy(() => import('./pages/Team').then((m) => ({ default: m.Team })
 const Verification = lazy(() => import('./pages/Verification').then((m) => ({ default: m.Verification })));
 const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })));
 const Help = lazy(() => import('./pages/Help').then((m) => ({ default: m.Help })));
+const AppearancePage = lazy(() => import('./pages/Appearance').then((m) => ({ default: m.AppearancePage })));
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
 
 function Page({ children }: { children: ReactNode }) {
@@ -75,6 +76,8 @@ function AdsRoutes() {
         <Route path="/verification" element={withAccount(<Page><Verification /></Page>)} />
         <Route path="/settings" element={withAccount(<Page><SettingsPage /></Page>)} />
         <Route path="/help" element={<Page><Help /></Page>} />
+        {/* The account's look and Visão: for every signed-in member, with or without an advertiser account. */}
+        <Route path="/appearance" element={<Page><AppearancePage /></Page>} />
         <Route path="/admin" element={isStaff ? <Page><Admin /></Page> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

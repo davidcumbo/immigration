@@ -1,3 +1,5 @@
+import { startVisionPreferences } from '../lib/visionPreferences';
+import { applyStoredReduceMotion } from '../lib/reduceMotion';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
@@ -17,6 +19,9 @@ import './business.css';
  */
 export async function startBusinessApp(): Promise<void> {
   applyTheme(readTheme());
+  // Aparência e acessibilidade › Visão on this device (text size, reading spacing, high contrast).
+  startVisionPreferences();
+  applyStoredReduceMotion();
   forgetCarriedTheme();
   const language = await bootBusinessLanguage();
 

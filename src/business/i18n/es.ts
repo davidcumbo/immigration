@@ -1622,6 +1622,32 @@ const es: Record<string, string> = {
   'admin.panfilo.audienceRefreshed': 'Estadísticas calculadas.',
   'audit.action.panfilo.audience_refreshed': 'Estadísticas de públicos calculadas por HIMMIH TRIP',
   'server.the_statistics_were_refreshed_less_than_an_hour_ago': 'Las estadísticas se calcularon hace menos de una hora.',
+
+  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  'account.usePink': 'Usar apariencia Pink',
+  'account.useMono': 'Usar apariencia blanco y negro',
+  'looks.title': 'Apariencia y accesibilidad',
+  'looks.description': 'El modo de su cuenta HIMMIH TRIP — el mismo en immitrip.com, HIMMIH Business y HIMMIH Ads — y lo que le ayuda a leer mejor en este dispositivo.',
+  'looks.appearance': 'Modo',
+  'looks.dark': 'Oscuro',
+  'looks.light': 'Claro',
+  'looks.pink': 'Pink',
+  'looks.mono': 'Blanco y negro',
+  'looks.note': 'El modo es de su cuenta: si lo cambia aquí, cambia también en immitrip.com y en HIMMIH Ads. Blanco y negro quita el color a todo — fotos y vídeos incluidos — solo en su pantalla.',
+  'looks.vision': 'Visión',
+  'looks.textSize': 'Tamaño del texto',
+  'looks.textSizeDesc': 'Solo cambia el tamaño de las letras: las imágenes, los iconos y el resto de la pantalla siguen igual.',
+  'looks.textSizeSample': 'Así se verá el texto.',
+  'looks.readingSpacing': 'Espacio de lectura',
+  'looks.readingSpacingDesc': 'Más espacio entre líneas, letras y palabras.',
+  'looks.highContrast': 'Contraste alto',
+  'looks.highContrastDesc': 'Texto más marcado, bordes más visibles y enlaces subrayados. Funciona con cualquier modo.',
+  'looks.highContrastSystem': 'Activado por los ajustes de su dispositivo (Aumentar contraste).',
+  'looks.deviceNote': 'El tamaño del texto, el espacio de lectura, el contraste y el movimiento se guardan en este dispositivo.',
+  'looks.motion': 'Movimiento',
+  'looks.reduceMotion': 'Reducir el movimiento',
+  'looks.reduceMotionDesc': 'Desactiva las animaciones y transiciones en este dispositivo.',
+  'looks.reduceMotionSystem': 'Activado por el sistema: su dispositivo pide menos movimiento y lo respetamos.',
 };
 
 export default es;

@@ -942,6 +942,7 @@ const sw: Record<string, string> = {
   'server.idempotency_key_reused_with_different_parameters': 'Ufunguo wa kuzuia kurudia ombi umetumika tena ukiwa na vigezo tofauti.',
   'server.insufficient_balance': 'Salio halitoshi.',
   'server.invalid_advertiser_type': 'Aina ya mtangazaji si sahihi.',
+  'server.invalid_appearance': 'Mwonekano si sahihi.',
   'server.invalid_billing_event': 'Tukio la malipo si sahihi.',
   'server.invalid_budget': 'Bajeti si sahihi.',
   'server.invalid_budget_type': 'Aina ya bajeti si sahihi.',
@@ -1269,6 +1270,30 @@ const sw: Record<string, string> = {
   'admin.reports.reason.ILLEGAL': 'Ni kinyume cha sheria',
   'admin.reports.reason.IRRELEVANT': 'Halihusiani nami',
   'admin.reports.reason.OTHER': 'Nyingine',
+
+  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  'looks.title': 'Mwonekano na ufikivu',
+  'looks.description': 'Mwonekano wa akaunti yako ya HIMMIH TRIP — uleule kwenye immitrip.com, HIMMIH Business na HIMMIH Ads — na kinachokusaidia kusoma vizuri zaidi kwenye kifaa hiki.',
+  'looks.appearance': 'Hali',
+  'looks.dark': 'Giza',
+  'looks.light': 'Mwanga',
+  'looks.pink': 'Pink',
+  'looks.mono': 'Nyeusi na nyeupe',
+  'looks.note': 'Hali ni ya akaunti yako: ukiibadilisha hapa inabadilika pia kwenye immitrip.com na HIMMIH Business. Nyeusi na nyeupe huondoa rangi kwenye kila kitu — picha na video pia — kwenye skrini yako pekee.',
+  'looks.vision': 'Uwezo wa kuona',
+  'looks.textSize': 'Ukubwa wa maandishi',
+  'looks.textSizeDesc': 'Herufi pekee ndizo hubadilika ukubwa: picha, aikoni na sehemu nyingine ya skrini hubaki kama zilivyo.',
+  'looks.textSizeSample': 'Hivi ndivyo maandishi yatakavyoonekana.',
+  'looks.readingSpacing': 'Nafasi ya kusoma',
+  'looks.readingSpacingDesc': 'Nafasi zaidi kati ya mistari, herufi na maneno.',
+  'looks.highContrast': 'Utofautishaji wa juu',
+  'looks.highContrastDesc': 'Maandishi yenye nguvu zaidi, kingo zinazoonekana vizuri na viungo vilivyopigiwa mstari. Hufanya kazi na kila hali.',
+  'looks.highContrastSystem': 'Imewashwa na mipangilio ya kifaa chako (Ongeza utofautishaji).',
+  'looks.deviceNote': 'Ukubwa wa maandishi, nafasi ya kusoma, utofautishaji na mwendo huhifadhiwa kwenye kifaa hiki.',
+  'looks.motion': 'Mwendo',
+  'looks.reduceMotion': 'Punguza mwendo',
+  'looks.reduceMotionDesc': 'Inazima uhuishaji na mipito kwenye kifaa hiki.',
+  'looks.reduceMotionSystem': 'Imewashwa na mfumo: kifaa chako kinaomba mwendo mdogo na tunakufuata.',
 };
 
 export default sw;

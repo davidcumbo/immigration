@@ -12,6 +12,25 @@
  */
 @import "tailwindcss" source(none);
 @source "./";
+@import "../looks/vision.css";
+
+/* Every Tailwind text size follows the member's text size (src/looks/vision.css); `fs-N` is a one-off
+   N px size that does too — use it instead of a bare `text-[Npx]`. */
+@theme {
+  --text-xs: calc(0.75rem * var(--a11y-text, 1));
+  --text-sm: calc(0.875rem * var(--a11y-text, 1));
+  --text-base: calc(1rem * var(--a11y-text, 1));
+  --text-lg: calc(1.125rem * var(--a11y-text, 1));
+  --text-xl: calc(1.25rem * var(--a11y-text, 1));
+  --text-2xl: calc(1.5rem * var(--a11y-text, 1));
+  --text-3xl: calc(1.875rem * var(--a11y-text, 1));
+  --text-4xl: calc(2.25rem * var(--a11y-text, 1));
+  --text-5xl: calc(3rem * var(--a11y-text, 1));
+  --text-6xl: calc(3.75rem * var(--a11y-text, 1));
+}
+@utility fs-* {
+  font-size: calc(--value(number) * 1px * var(--a11y-text, 1));
+}
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -82,6 +101,105 @@
   color-scheme: light;
 }
 
+/* Pink (the owner, 2026-11-06): the light layout in rose — the values of src/index.css :root[data-mode="pink"]. */
+:root[data-mode="pink"] {
+  --biz-bg: #FDE7F0;
+  --biz-sidebar: #FFF8FB;
+  --biz-surface: #FFF8FB;
+  --biz-surface-2: #FDF1F6;
+  --biz-hover: #F9DBE8;
+  --biz-border: #F3C6DA;
+  --biz-border-strong: #E3A3C2;
+  --biz-text: #4A1030;
+  --biz-text-2: #5E2346;
+  --biz-muted: #7A2F57;
+  --biz-accent: #D6337F;
+  --biz-accent-hover: #E04A8C;
+  --biz-accent-text: #B0125F;
+  --biz-accent-soft: rgba(214, 51, 127, 0.12);
+  --biz-danger: #B3161B;
+  --biz-shadow: 0 8px 28px rgba(179, 32, 95, 0.12);
+}
+/* Preto e branco: the dark theme, no colour (the filter is in src/looks/vision.css); a light grey accent keeps black words at 10:1. */
+:root[data-mode="mono"] {
+  --biz-accent: #B8B8B8;
+  --biz-accent-hover: #A3A3A3;
+  --biz-accent-text: #D0D0D0;
+  --biz-accent-soft: rgba(184, 184, 184, 0.14);
+}
+/* High contrast (Aparência e acessibilidade › Visão): near-black and soft white, stronger words and edges. */
+:root[data-contrast="high"] {
+  --biz-bg: #0D0D0E;
+  --biz-sidebar: #0D0D0E;
+  --biz-surface: #141416;
+  --biz-surface-2: #0D0D0E;
+  --biz-hover: #26262A;
+  --biz-border: #8A8A8F;
+  --biz-border-strong: #A8A8AD;
+  --biz-text: #F2F2F2;
+  --biz-text-2: #E6E6E6;
+  --biz-muted: #CFCFCF;
+  --biz-accent: #7CC8FF;
+  --biz-accent-hover: #A3D8FF;
+  --biz-accent-text: #7CC8FF;
+  --biz-accent-soft: rgba(124, 200, 255, 0.16);
+  --biz-danger: #FF7B7F;
+  --biz-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+}
+:root[data-contrast="high"][data-theme="light"] {
+  --biz-bg: #FBFBF8;
+  --biz-sidebar: #FFFFFF;
+  --biz-surface: #FFFFFF;
+  --biz-surface-2: #F6F6F3;
+  --biz-hover: #EDEDEA;
+  --biz-border: #6B6B6B;
+  --biz-border-strong: #4A4A4A;
+  --biz-text: #111111;
+  --biz-text-2: #222222;
+  --biz-muted: #2F2F2F;
+  --biz-accent: #1A7FD0;
+  --biz-accent-hover: #2A8BDB;
+  --biz-accent-text: #0A55A3;
+  --biz-accent-soft: rgba(26, 127, 208, 0.12);
+  --biz-danger: #B3161B;
+  --biz-shadow: 0 8px 28px rgba(15, 20, 25, 0.16);
+}
+:root[data-contrast="high"][data-mode="pink"] {
+  --biz-bg: #FCEAF2;
+  --biz-sidebar: #FFFFFF;
+  --biz-surface: #FFFFFF;
+  --biz-surface-2: #FDF4F8;
+  --biz-hover: #F7DCE8;
+  --biz-border: #9A4A72;
+  --biz-border-strong: #7A2F57;
+  --biz-text: #3A0A24;
+  --biz-text-2: #4A1030;
+  --biz-muted: #5E2346;
+  --biz-accent: #D4317D;
+  --biz-accent-hover: #DE4A8C;
+  --biz-accent-text: #8E0E4B;
+  --biz-accent-soft: rgba(212, 49, 125, 0.14);
+  --biz-danger: #B3161B;
+  --biz-shadow: 0 8px 28px rgba(179, 32, 95, 0.16);
+}
+:root[data-contrast="high"][data-mode="mono"] {
+  --biz-accent: #E6E6E6;
+  --biz-accent-hover: #FFFFFF;
+  --biz-accent-text: #FFFFFF;
+  --biz-accent-soft: rgba(230, 230, 230, 0.16);
+}
+/* Aparência e acessibilidade (src/looks) draws in this product's colours. */
+:root {
+  /* The shared Panfilo.ai chat (src/panfiloChat) reads HIMMIH's accent token; here it is Business's. */
+  --color-accent: var(--biz-accent);
+  --color-accent-hover: var(--biz-accent-hover);
+  --lk-surface: var(--biz-surface);
+  --lk-border: var(--biz-border);
+  --lk-text: var(--biz-text);
+  --lk-muted: var(--biz-muted);
+  --lk-accent: var(--biz-accent);
+}
+
 html,
 body {
   background: var(--biz-bg);
@@ -92,7 +210,7 @@ body {
   background: var(--biz-bg);
   color: var(--biz-text);
   font-family: var(--font-biz);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -102,7 +220,7 @@ body {
 /* iPhone zooms the page into any field under 16px when it is tapped, and stays zoomed (the
    owner's screens, 2026-10-25: the whole app 3x larger and scrolling sideways). Every field,
    unlayered so no size utility undoes it. */
-@media (pointer: coarse) { body :is(input, select, textarea) { font-size: 16px; } }
+@media (pointer: coarse) { body :is(input, select, textarea) { font-size: calc(16px * var(--a11y-text, 1)); } }
 /* Under a large page zoom the bar keeps the mark only, never a name cut to one letter. */
 @media (max-width: 300px) { .biz-brand-name { display: none; } }
 
@@ -131,7 +249,7 @@ body {
     color: #000000;
     font-weight: 800;
     padding: 0 0.9rem;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
     white-space: nowrap;
     transition: background-color 120ms ease;
   }
@@ -151,7 +269,7 @@ body {
     color: var(--biz-text);
     font-weight: 600;
     padding: 0 0.8rem;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
     white-space: nowrap;
     transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
   }
@@ -179,7 +297,7 @@ body {
     color: var(--biz-text);
     padding: 0 0.85rem;
     height: 2.5rem;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
   }
   .biz-textarea { height: auto; padding: 0.6rem 0.85rem; }  .biz-select { padding-right: 2rem; }
   .biz-input:focus,
@@ -198,14 +316,14 @@ body {
 
   .biz-label {
     display: block;
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--a11y-text, 1));
     font-weight: 700;
     color: var(--biz-text-2);
     margin-bottom: 0.3rem;
   }
-  .biz-hint { font-size: 0.75rem; color: var(--biz-muted); margin-top: 0.3rem; }
+  .biz-hint { font-size: calc(0.75rem * var(--a11y-text, 1)); color: var(--biz-muted); margin-top: 0.3rem; }
 
-  .biz-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+  .biz-table { width: 100%; border-collapse: collapse; font-size: calc(0.8125rem * var(--a11y-text, 1)); }
   .biz-table thead th {
     position: sticky;
     top: 0;
@@ -213,7 +331,7 @@ body {
     text-align: left;
     font-weight: 700;
     color: var(--biz-muted);
-    font-size: 0.6875rem;
+    font-size: calc(0.6875rem * var(--a11y-text, 1));
     text-transform: uppercase;
     letter-spacing: 0.04em;
     padding: 0.55rem 0.75rem;
@@ -263,7 +381,7 @@ body {
     border-radius: 9999px;
     border: 1px solid var(--biz-border);
     padding: 0.2rem 0.65rem;
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--a11y-text, 1));
     font-weight: 600;
     color: var(--biz-text-2);
     background: var(--biz-surface);
@@ -282,7 +400,7 @@ body {
     height: 1.9rem;
     padding: 0 0.8rem;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--a11y-text, 1));
     font-weight: 600;
     color: var(--biz-muted);
   }
@@ -297,7 +415,7 @@ body {
     border-radius: 8px;
     color: var(--biz-text-2);
     font-weight: 600;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
     white-space: nowrap;
   }
   .biz-nav-link:hover { background: var(--biz-hover); color: var(--biz-text); }
@@ -307,7 +425,7 @@ body {
     height: 2.25rem;
     padding: 0 0.15rem;
     font-weight: 700;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
     color: var(--biz-muted);
     border-bottom: 2px solid transparent;
     white-space: nowrap;
@@ -328,7 +446,7 @@ body {
     gap: 0.6rem;
     padding: 0.5rem 0.75rem;
     border-radius: 10px;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--a11y-text, 1));
     color: var(--biz-text-2);
     text-align: left;
   }
@@ -455,7 +573,7 @@ body {
   }
   .biz-skip-link:focus { transform: translateY(0.75rem); }
 
-  .biz-dl { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); gap: 0.6rem 1rem; font-size: 0.8125rem; }
+  .biz-dl { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); gap: 0.6rem 1rem; font-size: calc(0.8125rem * var(--a11y-text, 1)); }
   .biz-dl dt { color: var(--biz-muted); }
   .biz-dl dd { color: var(--biz-text); min-width: 0; overflow-wrap: anywhere; }
   @media (max-width: 480px) { .biz-dl { grid-template-columns: minmax(0, 1fr); gap: 0.15rem 0; } .biz-dl dd { margin-bottom: 0.5rem; } }
@@ -475,7 +593,7 @@ body {
   .biz-form-label {
     margin: 24px 4px 8px;
     color: var(--biz-text);
-    font-size: 15px;
+    font-size: calc(15px * var(--a11y-text, 1));
     font-weight: 700;
     line-height: 1.3;
     letter-spacing: 0.01em;
@@ -500,7 +618,7 @@ body {
   .biz-form-field-label {
     padding-top: 11px;
     color: var(--biz-muted);
-    font-size: 13px;
+    font-size: calc(13px * var(--a11y-text, 1));
     font-weight: 600;
     line-height: 1.2;
   }
@@ -513,8 +631,8 @@ body {
     padding: 13px 16px;
   }
   .biz-form-row--media { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .biz-form-row-title { color: var(--biz-text); font-size: 15px; font-weight: 500; line-height: 1.35; }
-  .biz-form-row-desc { margin-top: 2px; color: var(--biz-muted); font-size: 12px; font-weight: 500; line-height: 1.4; }
+  .biz-form-row-title { color: var(--biz-text); font-size: calc(15px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.35; }
+  .biz-form-row-desc { margin-top: 2px; color: var(--biz-muted); font-size: calc(12px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.4; }
   .biz-form-thumb {
     display: grid;
     width: 44px;
@@ -538,7 +656,7 @@ body {
     border-radius: 14px;
     color: var(--biz-text);
     background: var(--biz-surface-2);
-    font-size: 15px;
+    font-size: calc(15px * var(--a11y-text, 1));
     font-weight: 500;
     line-height: 1.35;
   }
@@ -549,7 +667,7 @@ body {
   /* A field with an error is outlined in red (owner's rule): an inset ring, so the box keeps its size. */
   .biz-form-field :is(input, textarea, select)[aria-invalid="true"],
   .biz-form-input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--biz-danger); }
-  .biz-form-hint { margin: 0; padding: 0 16px 13px; color: var(--biz-muted); font-size: 12px; font-weight: 500; }
+  .biz-form-hint { margin: 0; padding: 0 16px 13px; color: var(--biz-muted); font-size: calc(12px * var(--a11y-text, 1)); font-weight: 500; }
   .biz-form-error {
     display: flex;
     align-items: center;
@@ -557,7 +675,7 @@ body {
     margin: 0;
     padding: 0 16px 13px;
     color: var(--biz-danger);
-    font-size: 13px;
+    font-size: calc(13px * var(--a11y-text, 1));
     font-weight: 600;
   }
   .biz-form-pill {
@@ -571,7 +689,7 @@ body {
     border-radius: 999px;
     color: var(--biz-text);
     background: var(--biz-surface-2);
-    font-size: 13px;
+    font-size: calc(13px * var(--a11y-text, 1));
     font-weight: 600;
     white-space: nowrap;
   }
@@ -589,7 +707,7 @@ body {
     border-radius: 999px;
     color: var(--biz-muted);
     background: var(--biz-surface-2);
-    font-size: 13px;
+    font-size: calc(13px * var(--a11y-text, 1));
     font-weight: 600;
     white-space: nowrap;
   }
@@ -624,7 +742,7 @@ body {
     border-radius: 999px;
     color: var(--biz-muted);
     background: transparent;
-    font-size: 14px;
+    font-size: calc(14px * var(--a11y-text, 1));
     font-weight: 600;
   }
   .biz-form-segmented > button[aria-pressed="true"] { color: var(--biz-text); background: var(--biz-surface); }
@@ -704,8 +822,8 @@ body {
   }
   .biz-form-dropzone[data-active="true"] { border-color: var(--biz-accent); }
   .biz-form-dropzone:disabled { cursor: default; }
-  .biz-form-dropzone-title { color: var(--biz-text); font-size: 15px; font-weight: 600; }
-  .biz-form-dropzone-hint { font-size: 12px; font-weight: 500; }
+  .biz-form-dropzone-title { color: var(--biz-text); font-size: calc(15px * var(--a11y-text, 1)); font-weight: 600; }
+  .biz-form-dropzone-hint { font-size: calc(12px * var(--a11y-text, 1)); font-weight: 500; }
   .biz-form-cover {
     position: relative;
     aspect-ratio: 16 / 9;

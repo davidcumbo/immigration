@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { BadgeCheck, Briefcase, Building2, Handshake, KeyRound, Lock, Moon, Store, Sun, Users } from 'lucide-react';
+import { BadgeCheck, Briefcase, Building2, Handshake, KeyRound, Lock, Store, Users } from 'lucide-react';
 import { BusinessLogo } from '../Brand';
 import { useBusinessTheme } from '../theme';
+import { nextTheme } from '../../lib/themeModes';
+import { ThemeIcon } from '../ThemeIcon';
 import { useBusinessT } from '../i18n';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import {
@@ -57,9 +59,9 @@ export function Landing() {
           <BusinessLogo />
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
-            <button type="button" className="biz-icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              aria-label={theme === 'dark' ? t('account.useLight') : t('account.useDark')}>
-              {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+            <button type="button" className="biz-icon-btn" onClick={() => setTheme(nextTheme(theme))}
+              aria-label={`${t('shell.appearance')}: ${t(`looks.${theme}`)}`} title={t(`looks.${theme}`)}>
+              <ThemeIcon theme={theme} className="h-4 w-4" />
             </button>
             <button type="button" className="biz-btn" onClick={signIn} disabled={busy}>{t('landing.signIn')}</button>
           </div>
@@ -69,7 +71,7 @@ export function Landing() {
       <main className="mx-auto max-w-6xl px-4 sm:px-6">
         <section className="py-16 sm:py-24" aria-labelledby="biz-hero">
           <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-biz-accent-text">{t('landing.eyebrow')}</p>
-          <h1 id="biz-hero" className="max-w-3xl text-4xl font-extrabold leading-[1.1] tracking-tight text-biz-text sm:text-[3.25rem]">
+          <h1 id="biz-hero" className="max-w-3xl text-4xl font-extrabold leading-[1.1] tracking-tight text-biz-text sm:fs-52">
             {t('landing.hero')}
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-biz-text-2">{t('landing.intro')}</p>

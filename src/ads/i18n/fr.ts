@@ -925,6 +925,7 @@ const fr: Record<string, string> = {
   'server.idempotency_key_reused_with_different_parameters': 'Clé d’idempotence réutilisée avec des paramètres différents.',
   'server.insufficient_balance': 'Solde insuffisant.',
   'server.invalid_advertiser_type': 'Type d’annonceur non valide.',
+  'server.invalid_appearance': 'Apparence non valide.',
   'server.invalid_billing_event': 'Événement de facturation non valide.',
   'server.invalid_budget': 'Budget non valide.',
   'server.invalid_budget_type': 'Type de budget non valide.',
@@ -1252,6 +1253,30 @@ const fr: Record<string, string> = {
   'admin.reports.reason.ILLEGAL': 'Illégale',
   'admin.reports.reason.IRRELEVANT': 'Pas pertinente',
   'admin.reports.reason.OTHER': 'Autre motif',
+
+  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  'looks.title': 'Apparence et accessibilité',
+  'looks.description': 'L\'apparence de votre compte HIMMIH TRIP — la même sur immitrip.com, HIMMIH Business et HIMMIH Ads — et ce qui vous aide à mieux lire sur cet appareil.',
+  'looks.appearance': 'Apparence',
+  'looks.dark': 'Sombre',
+  'looks.light': 'Clair',
+  'looks.pink': 'Pink',
+  'looks.mono': 'Noir et blanc',
+  'looks.note': 'L\'apparence appartient à votre compte : changez-la ici et elle change aussi sur immitrip.com et HIMMIH Business. Noir et blanc retire la couleur de tout — photos et vidéos comprises — sur votre écran uniquement.',
+  'looks.vision': 'Vue',
+  'looks.textSize': 'Taille du texte',
+  'looks.textSizeDesc': 'Seules les lettres changent de taille : les images, les icônes et le reste de l\'écran restent tels quels.',
+  'looks.textSizeSample': 'Voici à quoi ressemblera le texte.',
+  'looks.readingSpacing': 'Espacement de lecture',
+  'looks.readingSpacingDesc': 'Plus d\'espace entre les lignes, les lettres et les mots.',
+  'looks.highContrast': 'Contraste élevé',
+  'looks.highContrastDesc': 'Texte plus marqué, contours plus visibles et liens soulignés. Fonctionne avec toutes les apparences.',
+  'looks.highContrastSystem': 'Activé par les réglages de votre appareil (Augmenter le contraste).',
+  'looks.deviceNote': 'La taille du texte, l\'espacement de lecture, le contraste et le mouvement sont enregistrés sur cet appareil.',
+  'looks.motion': 'Mouvement',
+  'looks.reduceMotion': 'Réduire les animations',
+  'looks.reduceMotionDesc': 'Désactive les animations et les transitions sur cet appareil.',
+  'looks.reduceMotionSystem': 'Activé par le système : votre appareil demande moins d\'animations et nous le respectons.',
 };
 
 export default fr;
