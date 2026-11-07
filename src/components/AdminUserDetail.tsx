@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowLeft, Globe, MapPin, Calendar, Hash, Languages, Users, Building2,
   Sparkles, Coins, FileText, MessageSquare, CheckCircle2, XCircle, Ban, Trash2,
-  User as UserIcon, Camera, Crosshair, ExternalLink, Loader2, UserCog, X
+  User as UserIcon, Camera, Crosshair, Loader2, UserCog, X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Avatar } from './Avatar';
@@ -16,6 +16,8 @@ import { VerifiedBadge } from './VerifiedBadge';
 import { DashCard, DashFigure } from '../dashboard/DashKit';
 import { statusChipClass } from './console/consoleUi';
 import '../dashboard/people.css';
+import { EvidenceLocationPanel, EvidencePhotoPanel } from '../transferEvidence/EvidencePanels';
+import { AdminMemberTransferEvidence } from './TransferEvidence';
 import { mediaSrc } from '../lib/platform';
 
 interface AdminUserDetailProps {
@@ -479,43 +481,29 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
       {/* Verification demands + location evidence */}
       <DashCard span={6} index={next()} title={t('verificationAndLocation')} description={t('verificationHint')}>
         <div className="people-panels">
-          <div className="people-panel">
-            <p className="people-panel-label"><MapPin size={13} aria-hidden="true" /> {t('lastGpsLocation')}</p>
-            {lastLocation ? (
-              <>
-                <p className="people-value people-mono">
-                  {Number(lastLocation.latitude).toFixed(5)}, {Number(lastLocation.longitude).toFixed(5)}
-                </p>
-                <p className="dash-card-desc">
-                  {t('accuracy')}: {lastLocation.accuracy_meters ? `${Math.round(lastLocation.accuracy_meters)} m` : '—'}
-                  {' · '}{formatDateTime(lastLocation.captured_at)}
-                </p>
-                {lastLocation.client_country && (
-                  <p className="dash-card-desc">{t('ipCountry')}: {lastLocation.client_country}</p>
-                )}
-                <a
-                  href={`https://www.google.com/maps?q=${lastLocation.latitude},${lastLocation.longitude}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="dash-btn"
-                >
-                  <ExternalLink size={13} aria-hidden="true" /> {t('openInMaps')}
-                </a>
-              </>
-            ) : (
-              <p className="dash-card-desc">{t('locationNotRegistered')}</p>
-            )}
-          </div>
-
-          <div className="people-panel">
-            <p className="people-panel-label"><Camera size={13} aria-hidden="true" /> {t('lastPhotoEvidence')}</p>
-            {evidenceUrl ? (
-              <img src={mediaSrc(evidenceUrl)} alt={t('lastPhotoEvidence')} className="people-evidence" />
-            ) : (
-              <p className="dash-card-desc">{t('noPhotoEvidence')}</p>
-            )}
-          </div>
+          {/* The same two blocks the payment queues show for a bank-transfer location and selfie (src/transferEvidence/). */}
+          <EvidenceLocationPanel
+            label={t('lastGpsLocation')}
+            point={lastLocation ? { latitude: Number(lastLocation.latitude), longitude: Number(lastLocation.longitude) } : null}
+            decimals={5}
+            details={lastLocation ? [
+              <>{t('accuracy')}: {lastLocation.accuracy_meters ? `${Math.round(lastLocation.accuracy_meters)} m` : '—'}{' · '}{formatDateTime(lastLocation.captured_at)}</>,
+              lastLocation.client_country ? <>{t('ipCountry')}: {lastLocation.client_country}</> : null,
+            ] : []}
+            mapLabel={t('openInMaps')}
+            emptyText={t('locationNotRegistered')}
+          />
+          <EvidencePhotoPanel
+            label={t('lastPhotoEvidence')}
+            src={evidenceUrl}
+            alt={t('lastPhotoEvidence')}
+            emptyText={t('noPhotoEvidence')}
+            enlargeLabel={t('evidenceOpenSelfie')}
+            closeLabel={t('evidenceClose')}
+          />
         </div>
+        {/* The member's bank-transfer payments with their location and selfie, beside the compliance evidence. */}
+        <AdminMemberTransferEvidence userId={userId} />
 
         {demands.length > 0 && (
           <ul className="dash-rows">

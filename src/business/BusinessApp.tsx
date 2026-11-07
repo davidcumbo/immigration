@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { BusinessProvider, useBusiness } from './BusinessContext';
 import { BusinessShell } from './BusinessShell';
+import { BusinessDeviceHosts } from './TransferEvidence';
 import { BusinessLogo, OpeningBusiness } from './Brand';
 import { ErrorNote, Spinner } from './ui';
 import { useBusinessT } from './i18n';
@@ -142,6 +143,8 @@ export function BusinessApp() {
   return (
     <PlatformMotionProvider>
       <BusinessProvider>
+        {/* HIMMIH TRIP's own question before the browser's, and the bank-transfer selfie countdown (src/transferEvidence/). */}
+        <BusinessDeviceHosts />
         <BusinessRoutes />
       </BusinessProvider>
     </PlatformMotionProvider>

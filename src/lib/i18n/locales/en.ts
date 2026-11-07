@@ -6452,6 +6452,33 @@ const en: Record<string, string> = {
   // The theme picker's two options (menu/menuModel.ts).
   "menuDarkMode": "Dark mode",
   "menuLightMode": "Light mode",
+  "transferSelfieTitle": "Verification selfie",
+  "transferSelfieBody": "It confirms this bank-transfer payment. It is taken automatically and only HIMMIH TRIP staff see it.",
+  "transferSelfieCountdown": "Taking the photo in {n}…",
+  "transferSelfieSkip": "Not now",
+  "transferSelfieLocationNote": "Your device location is recorded with this request.",
+  "permAskCameraTransferDesc": "For the selfie that confirms your bank-transfer payment. It is taken automatically, after a 3-second countdown you see on screen.",
+  "permAskGeolocationTransferDesc": "To record where you are when you ask for this bank-transfer payment (about 10 m). Only the staff who verify payments see it.",
+  "evidenceHeading": "Transfer evidence",
+  "evidenceWhen": "Date and time",
+  "evidenceWhere": "Location",
+  "evidenceAccuracy": "±{m} m",
+  "evidenceOpenMap": "View on map",
+  "evidenceNoLocation": "No location",
+  "evidenceSelfie": "Selfie",
+  "evidenceNoSelfie": "No selfie",
+  "evidenceSelfieDeleted": "Selfie deleted",
+  "evidenceSelfieExpired": "Selfie deleted automatically",
+  "evidenceOpenSelfie": "Enlarge the selfie",
+  "evidenceDeleteSelfie": "Delete selfie",
+  "evidenceConfirmDelete": "Delete this selfie for good?",
+  "evidenceConfirm": "Delete",
+  "evidenceCancel": "Cancel",
+  "evidenceClose": "Close",
+  "evidenceFailed": "That did not work. Try again.",
+  "evidenceLoadFailed": "The evidence of this transfer could not be read.",
+  "evidenceNetwork": "Network: {country}",
+  "evidenceMemberTitle": "Bank-transfer payments"
 };
 
 export default en;

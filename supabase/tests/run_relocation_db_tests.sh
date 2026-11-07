@@ -34,6 +34,8 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 # payments suite below runs on those definitions, so the HIMMIH and Ads purposes are proven unchanged. This database has
 # no Business product (its guard skips the Business functions); the Business purposes themselves are proven by
 # business_card_payments.sql in run_business_db_tests.sh.
+# 20261106170400 (bank-transfer evidence: the stamp, the location and the selfie in every reference; "Pagar" claims its
+# reference when the member opens it) comes last and twice: it must be safe to apply again (payments_transfer_references.sql).
 MIGRATIONS=(
   20261022100000_immitrip_relocation_foundation.sql
   20261022120000_ai_subscription_stripe.sql
@@ -45,6 +47,8 @@ MIGRATIONS=(
   20261106160300_payment_references.sql
   20261106170000_transfer_references_named.sql
   20261106170300_business_card_payments.sql
+  20261106170400_transfer_evidence.sql
+  20261106170400_transfer_evidence.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"

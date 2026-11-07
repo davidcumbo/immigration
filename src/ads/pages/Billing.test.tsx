@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   cancelManualDeposit: vi.fn(),
   adminConfirmManualDeposit: vi.fn(),
   adminRejectManualDeposit: vi.fn(),
+  captureManualDepositEvidence: vi.fn(async () => undefined),
+  adminTransferEvidence: vi.fn(async () => [] as unknown[]),
   navigateToCheckout: vi.fn(),
   navigateToTrustedOrigin: vi.fn(),
   reload: vi.fn(),
@@ -31,6 +33,8 @@ vi.mock('../api', async () => ({
   cancelManualDeposit: mocks.cancelManualDeposit,
   adminConfirmManualDeposit: mocks.adminConfirmManualDeposit,
   adminRejectManualDeposit: mocks.adminRejectManualDeposit,
+  captureManualDepositEvidence: mocks.captureManualDepositEvidence,
+  adminTransferEvidence: mocks.adminTransferEvidence,
 }));
 vi.mock('../AdsContext', () => ({
   useAds: () => ({ account: mocks.ads.account, can: () => true, summary: mocks.ads.summary, bootstrap: mocks.ads.bootstrap }),
@@ -163,14 +167,17 @@ describe('Add funds, only the bank transfer open', () => {
   });
 
   it('registers a request, shows its reference and where the bank details arrive, and never starts a card payment', async () => {
-    mocks.requestManualDeposit.mockResolvedValue({ id: 'dep-1', reference: 'HA-ANA-LOPES-AB12CD', amount_cents: 10000, currency: 'EUR', status: 'PENDING', created_at: '2026-11-01T10:00:00Z' });
+    mocks.requestManualDeposit.mockResolvedValue({ id: 'dep-1', reference: 'HA-AB12CD-ANA-LOPES-20261106153045', amount_cents: 10000, currency: 'EUR', status: 'PENDING', created_at: '2026-11-01T10:00:00Z' });
     const onRequested = await renderDialog(methods(false, true));
     await click(buttonNamed('Request bank transfer'));
     expect(mocks.requestManualDeposit).toHaveBeenCalledWith('acc-1', 10000);
+    // The location and the selfie are recorded first (20261106170400), so the HA- reference can carry them.
+    expect(mocks.captureManualDepositEvidence).toHaveBeenCalledTimes(1);
+    expect(mocks.captureManualDepositEvidence.mock.invocationCallOrder[0]).toBeLessThan(mocks.requestManualDeposit.mock.invocationCallOrder[0]);
     expect(mocks.startDeposit).not.toHaveBeenCalled();
     expect(onRequested).toHaveBeenCalledTimes(1);
-    expect(text()).toContain('Request registered. Reference HA-ANA-LOPES-AB12CD.');
-    expect(text()).toContain('write the reference HA-ANA-LOPES-AB12CD in the transfer');
+    expect(text()).toContain('Request registered. Reference HA-AB12CD-ANA-LOPES-20261106153045.');
+    expect(text()).toContain('write the reference HA-AB12CD-ANA-LOPES-20261106153045 in the transfer');
     expect(text()).toContain('up to 3 days');
     await click(buttonNamed('Open HIMMIH TRIP messages'));
     expect(mocks.navigateToTrustedOrigin).toHaveBeenCalledWith('https://immitrip.com/messages?type=admin');
@@ -203,7 +210,7 @@ describe('Add funds, both ways open', () => {
   });
 
   it('switches to the bank transfer: its button, no card note, and the request goes through the bank-transfer route', async () => {
-    mocks.requestManualDeposit.mockResolvedValue({ id: 'dep-1', reference: 'HA-ANA-LOPES-AB12CD', amount_cents: 10000, currency: 'EUR', status: 'PENDING' });
+    mocks.requestManualDeposit.mockResolvedValue({ id: 'dep-1', reference: 'HA-AB12CD-ANA-LOPES-20261106153045', amount_cents: 10000, currency: 'EUR', status: 'PENDING' });
     await renderDialog(methods(true, true));
     await click(radios()[1]);
     expect(text()).not.toContain('HIMMIH TRIP never receives card numbers');
@@ -390,7 +397,7 @@ describe('Billing, coming back from the payment page', () => {
 });
 
 describe('Billing, the bank-transfer list', () => {
-  const ROW = { id: 'dep-1', reference: 'HA-ANA-LOPES-AB12CD', amount_cents: 25000, currency: 'EUR', status: 'PENDING', created_at: '2026-11-01T10:00:00Z' };
+  const ROW = { id: 'dep-1', reference: 'HA-AB12CD-ANA-LOPES-20261106153045', amount_cents: 25000, currency: 'EUR', status: 'PENDING', created_at: '2026-11-01T10:00:00Z' };
 
   it('shows nothing at all while there are no requests, so today\'s page does not change', async () => {
     await renderBilling('/billing');
@@ -398,10 +405,10 @@ describe('Billing, the bank-transfer list', () => {
   });
 
   it('lists the requests with their status and offers Cancel on a waiting one only', async () => {
-    mocks.rpcData.ads_list_manual_deposits = [ROW, { ...ROW, id: 'dep-2', reference: 'HA-ANA-LOPES-000002', status: 'CONFIRMED' }];
+    mocks.rpcData.ads_list_manual_deposits = [ROW, { ...ROW, id: 'dep-2', reference: 'HA-000002-ANA-LOPES-20261106153045', status: 'CONFIRMED' }];
     await renderBilling('/billing');
     expect(text()).toContain('Bank transfers');
-    expect(text()).toContain('HA-ANA-LOPES-AB12CD');
+    expect(text()).toContain('HA-AB12CD-ANA-LOPES-20261106153045');
     expect(text()).toContain('Waiting for transfer');
     expect(text()).toContain('Confirmed');
     expect(buttons().filter((button) => button.textContent === 'Cancel request')).toHaveLength(1);
@@ -427,7 +434,7 @@ describe('Billing, the bank-transfer list', () => {
 });
 
 const TRANSFER = {
-  id: 'dep-1', reference: 'HA-ANA-LOPES-AB12CD', amount_cents: 10000, currency: 'EUR', status: 'PENDING', created_at: '2026-11-01T10:00:00Z',
+  id: 'dep-1', reference: 'HA-AB12CD-ANA-LOPES-20261106153045', amount_cents: 10000, currency: 'EUR', status: 'PENDING', created_at: '2026-11-01T10:00:00Z',
   account_name: 'Acme Ltd', requester_name: 'Ana', received_cents: null, payment_claim_id: null,
 };
 const CLAIM = '9b2f6c1e-1d4a-4b6e-8f10-2a5c7d9e1b99';
@@ -450,24 +457,46 @@ describe('Admin, the bank-transfer queue', () => {
     await renderAdmin('/admin?section=transfers');
     expect(text()).toContain('Acme Ltd');
     expect(text()).toContain('Ana');
-    expect(text()).toContain('HA-ANA-LOPES-AB12CD');
+    expect(text()).toContain('HA-AB12CD-ANA-LOPES-20261106153045');
+  });
+
+  it('shows the transfer evidence of each request: the moment and place from the reference, and what is missing', async () => {
+    const stamped = { ...TRANSFER, reference: 'HA-AB12CD-ANA-LOPES-20261106153045S088383E0132344' };
+    await renderAdmin('/admin?section=transfers', true, { items: [stamped], pending_total: 1 });
+    await tick();
+    expect(mocks.adminTransferEvidence).toHaveBeenCalledWith([stamped.reference]);
+    const panel = host.querySelector('[data-testid="transfer-evidence"]');
+    expect(panel?.textContent).toContain('Transfer evidence');
+    expect(panel?.textContent).toContain('-8.8383, 13.2344');
+    expect(panel?.textContent).toContain('No selfie');
+    const map = panel?.querySelector('[data-testid="evidence-map"]') as HTMLAnchorElement;
+    const url = 'https://www.openstreetmap.org/?mlat=-8.8383&mlon=13.2344#map=17/-8.8383/13.2344';
+    expect(map.getAttribute('href')).toBe(url);
+    expect(map.getAttribute('target')).toBe('_blank');
+    expect(map.getAttribute('rel')).toBe('noopener noreferrer');
+    // "View on map" opens the map at the recorded point (lib/openSafeExternalUrl.ts: a new tab with no opener).
+    const opened: unknown[][] = [];
+    vi.stubGlobal('open', (...args: unknown[]) => { opened.push(args); return {}; });
+    act(() => map.click());
+    expect(opened).toEqual([[url, '_blank', 'noopener,noreferrer']]);
+    vi.unstubAllGlobals();
   });
 
   it('keeps the form to staff who may move money', async () => {
     await renderAdmin('/admin?section=transfers', false);
-    expect(text()).toContain('HA-ANA-LOPES-AB12CD');
+    expect(text()).toContain('HA-AB12CD-ANA-LOPES-20261106153045');
     expect(buttonNamed('Add funds')).toBeUndefined();
     // Only the search: no field of the money form.
     expect(host.querySelector('input:not([type=search]), textarea')).toBeNull();
   });
 
   it('finds a transfer by part of its reference as the bank statement writes it, or by who sent it', async () => {
-    const other = { ...TRANSFER, id: 'dep-2', reference: 'HA-RUI-COSTA-9Z8Y7X', account_name: 'Beta SA', requester_name: 'Rui' };
+    const other = { ...TRANSFER, id: 'dep-2', reference: 'HA-9Z8Y7X-RUI-COSTA-20261106153045', account_name: 'Beta SA', requester_name: 'Rui' };
     await renderAdmin('/admin?section=transfers', true, { items: [TRANSFER, other], pending_total: 2 });
     const search = host.querySelector('input[type=search]');
-    await typeInto(search, 'lopes ab12');
+    await typeInto(search, 'ab12cd ana');
     expect(text()).not.toContain('Beta SA');
-    await typeInto(search, 'ha-ana-lopes-ab12cd');
+    await typeInto(search, 'ha-ab12cd-ana-lopes');
     expect(text()).toContain('Acme Ltd');
     expect(text()).not.toContain('Beta SA');
     await typeInto(search, 'Rui');

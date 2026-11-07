@@ -226,7 +226,7 @@ Migration `20261005260000_himmih_business_review_policies.sql`.
   OPEN), Talents (`business_talents_require`, patched in place) and Panfilo.ai for business
   (§4h). Pausing, closing, reading applications and the pipeline never need a plan.
 - **Paying by bank transfer** (as the platform already sells plans and credits): a request with a
-  reference `HB-XXXXXXXX` and the price fixed at that moment → the organization pays and sends the
+  reference `HB-XXXXXX-<complete name>-<UTC moment[location]>` (20261106170400) and the price fixed at that moment → the organization pays and sends the
   proof in the support conversation on immitrip.com → a Business administrator approves it
   (`business_admin_review_plan_request`) and the time is added after whatever the organization
   already has. One request waits at a time; unanswered requests expire after 30 days.
@@ -279,7 +279,7 @@ HIMMIH staff can use it while off, to prepare the launch). The same Panfilo.ai, 
   `business_ai_sessions`, `business_ai_weeks`, `business_ai_turns`, `business_ai_wallets` (+ entries).
 - **Credits, as the platform sells them**: packs in US dollars (`business_ai_credit_packs`: Starter
   2 500 / $5, Growth 10 000 / $18, Scale 30 000 / $49, edited by Business administrators). By bank
-  transfer (`HC-XXXXXXXX` reference, approved in Administração › Panfilo.ai) or by card when the purpose
+  transfer (`HC-XXXXXX-<complete name>-<UTC moment[location]>` reference, approved in Administração › Panfilo.ai) or by card when the purpose
   `business_credits` is in `payment_settings.card_purposes` (the same routes as plans; the return lands
   on `/panfilo`; `payment_apply_session` → `business_credit_record_purchase`; a full refund or a dispute
   takes back what is still in the wallet, unless staff refunded with "keep"). Buying is for

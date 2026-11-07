@@ -86,8 +86,7 @@ function isSafeDynamicHref(expression, relative) {
   if (ts.isTemplateExpression(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) {
     const text = expression.getText();
     if (/^([\u0060])?[#/]/.test(text.replace(/^\u0060/, ''))) return true;
-    return relative === 'src/components/AdminUserDetail.tsx'
-      && text.includes('https://www.google.com/maps?q=');
+    return false;
   }
   if (ts.isIdentifier(expression)) {
     return relative === 'src/components/JourneyShareModal.tsx' && expression.text === 'qrCodeUrl';
@@ -296,6 +295,17 @@ requireText('worker/business/api.ts', [
 ]);
 requireCount('src/business/api.ts', "prepareImageForUpload(file, file.name || '", 2,
   'Business product photos and organization pictures must be compressed before they are sent');
+
+// Bank-transfer selfies (worker/transferEvidence.ts, shared by the three gateways): the same profile judged on the
+// bytes, re-encoded or refused, stored privately; recorded by the Worker alone; compressed on the device first.
+requireText('worker/transferEvidence.ts', [
+  'judgeImage(measured, bytes.byteLength, profile)', 'normalizeImage(env.IMAGES, bytes, profile)', 'IMAGE_HARD_LIMITS.MAX_INPUT_BYTES',
+  'private/${TRANSFER_EVIDENCE_FOLDER}/${userId.toLowerCase()}/', 'if (key && definite) await env.MEDIA!.delete(key)', 'TRANSFER_REFERENCE_MAX_LENGTH',
+]);
+for (const gateway of ['worker/index.ts', 'worker/ads/api.ts', 'worker/business/api.ts']) {
+  requireText(gateway, ['await recordTransferEvidence({', 'TRANSFER_EVIDENCE_BODY_MAX_BYTES']);
+}
+requireText('src/lib/transferEvidenceCapture.ts', ["prepareImageForUpload(shot, 'selfie.jpg', 'standard')", "openFrontCamera('transfer-evidence')"]);
 
 // The browser side: one choke point for /api/upload, and compression inside it.
 requireText('src/lib/storage.ts', ['export async function prepareUpload', 'prepareImageForUpload(', 'prepareVideoForDelivery']);
@@ -1358,6 +1368,8 @@ export const SERVICE_KEY_READERS = [
   'worker/events/fanout.ts', 'worker/events/fold.ts', 'worker/events/api.ts', 'worker/events/consumer.ts',
   'worker/cache/rpc.ts', 'worker/business/api.ts', 'worker/auth/gateway.ts', 'worker/ads/api.ts',
   'worker/billing/payments/service.ts',
+  // Bank-transfer evidence (20261106170400): record, purge_due and forget_keys only, through its own allowlist.
+  'worker/transferEvidence.ts',
 ];
 /** The regenerated database types list every function of the schema, the payment ones included. */
 const PAYMENT_RPC_NAMED_IN = new Set(['src/lib/database.types.ts']);

@@ -15579,6 +15579,8 @@ export type Database = {
       talent_profile_delete: { Args: never; Returns: Json }
       talent_profile_get_public: { Args: { p_profile_id: string }; Returns: Json }
       talent_profile_public_cv: { Args: { p_user_id: string }; Returns: string | null }
+      // 20261106170400: the member's open references, claiming the "Pagar" one when asked (after the evidence was recorded).
+      transfer_open_payment_references: { Args: { p_claim_payment?: boolean }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

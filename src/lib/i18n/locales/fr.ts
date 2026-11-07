@@ -6452,6 +6452,33 @@ const fr: Record<string, string> = {
   // The theme picker's two options (menu/menuModel.ts).
   "menuDarkMode": "Mode sombre",
   "menuLightMode": "Mode clair",
+  "transferSelfieTitle": "Selfie de vérification",
+  "transferSelfieBody": "Il confirme ce paiement par virement. Il est pris automatiquement et seule l'équipe HIMMIH TRIP le voit.",
+  "transferSelfieCountdown": "Photo dans {n}…",
+  "transferSelfieSkip": "Pas maintenant",
+  "transferSelfieLocationNote": "La position de l'appareil est enregistrée avec cette demande.",
+  "permAskCameraTransferDesc": "Pour le selfie qui confirme votre paiement par virement. Il est pris automatiquement, après un compte à rebours de 3 secondes affiché à l'écran.",
+  "permAskGeolocationTransferDesc": "Pour enregistrer où vous êtes quand vous demandez ce paiement par virement (environ 10 m). Seule l'équipe qui vérifie les paiements le voit.",
+  "evidenceHeading": "Preuve du virement",
+  "evidenceWhen": "Date et heure",
+  "evidenceWhere": "Position",
+  "evidenceAccuracy": "±{m} m",
+  "evidenceOpenMap": "Voir sur la carte",
+  "evidenceNoLocation": "Sans position",
+  "evidenceSelfie": "Selfie",
+  "evidenceNoSelfie": "Sans selfie",
+  "evidenceSelfieDeleted": "Selfie supprimé",
+  "evidenceSelfieExpired": "Selfie supprimé automatiquement",
+  "evidenceOpenSelfie": "Agrandir le selfie",
+  "evidenceDeleteSelfie": "Supprimer le selfie",
+  "evidenceConfirmDelete": "Supprimer définitivement ce selfie ?",
+  "evidenceConfirm": "Supprimer",
+  "evidenceCancel": "Annuler",
+  "evidenceClose": "Fermer",
+  "evidenceFailed": "Cela n'a pas fonctionné. Réessayez.",
+  "evidenceLoadFailed": "La preuve de ce virement n'a pas pu être lue.",
+  "evidenceNetwork": "Réseau : {country}",
+  "evidenceMemberTitle": "Paiements par virement"
 };
 
 export default fr;

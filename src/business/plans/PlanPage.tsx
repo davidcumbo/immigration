@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Briefcase, Check, Copy, CreditCard, Gem, Landmark, Lock, MessageCircle, Sparkles, UserSearch, Users } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
-import { rpc } from '../api';
+import { captureTransferEvidence, rpc } from '../api';
 import { Card, Dialog, EmptyState, ErrorNote, Notice, PageHeader, Spinner } from '../ui';
 import { formatCount, formatDate } from '../format';
 import { useBusinessT } from '../i18n';
@@ -151,6 +151,8 @@ export function PlanPage() {
     setBusy(`transfer:${transferPlan.code}`);
     setError(null);
     try {
+      // The location and the selfie first, each only if allowed: the HB- reference then carries the moment and the place.
+      await captureTransferEvidence('HB');
       const request = await rpc<TransferRequest>('business_plan_request_transfer', { p_org_id: organization!.id, p_plan_code: transferPlan.code });
       setCreated(request);
       overview.reload();

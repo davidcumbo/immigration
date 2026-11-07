@@ -6452,6 +6452,33 @@ const es: Record<string, string> = {
   // The theme picker's two options (menu/menuModel.ts).
   "menuDarkMode": "Modo oscuro",
   "menuLightMode": "Modo claro",
+  "transferSelfieTitle": "Selfie de verificación",
+  "transferSelfieBody": "Confirma este pago por transferencia. Se hace automáticamente y solo el equipo de HIMMIH TRIP la ve.",
+  "transferSelfieCountdown": "La foto se hace en {n}…",
+  "transferSelfieSkip": "Ahora no",
+  "transferSelfieLocationNote": "La ubicación del dispositivo se registra con esta solicitud.",
+  "permAskCameraTransferDesc": "Para la selfie que confirma tu pago por transferencia. Se hace automáticamente, tras una cuenta atrás de 3 segundos que ves en la pantalla.",
+  "permAskGeolocationTransferDesc": "Para registrar dónde estás cuando pides este pago por transferencia (unos 10 m). Solo el equipo que verifica los pagos lo ve.",
+  "evidenceHeading": "Prueba de la transferencia",
+  "evidenceWhen": "Fecha y hora",
+  "evidenceWhere": "Ubicación",
+  "evidenceAccuracy": "±{m} m",
+  "evidenceOpenMap": "Ver en el mapa",
+  "evidenceNoLocation": "Sin ubicación",
+  "evidenceSelfie": "Selfie",
+  "evidenceNoSelfie": "Sin selfie",
+  "evidenceSelfieDeleted": "Selfie eliminada",
+  "evidenceSelfieExpired": "Selfie eliminada automáticamente",
+  "evidenceOpenSelfie": "Ampliar la selfie",
+  "evidenceDeleteSelfie": "Eliminar selfie",
+  "evidenceConfirmDelete": "¿Eliminar esta selfie para siempre?",
+  "evidenceConfirm": "Eliminar",
+  "evidenceCancel": "Cancelar",
+  "evidenceClose": "Cerrar",
+  "evidenceFailed": "No se pudo. Inténtalo de nuevo.",
+  "evidenceLoadFailed": "No se pudo leer la prueba de esta transferencia.",
+  "evidenceNetwork": "Red: {country}",
+  "evidenceMemberTitle": "Pagos por transferencia"
 };
 
 export default es;

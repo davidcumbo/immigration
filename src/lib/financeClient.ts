@@ -343,12 +343,13 @@ export interface PaymentReference {
 /**
  * The member's open references, in the order the sheet offers them (plan, pack, other payment). Empty
  * when there are none — and when this database does not hand them out yet: the sheet then works exactly
- * as it did before references existed.
+ * as it did before references existed. `claimPayment` ("Pagar" opened, after HIMMIH TRIP recorded the bank-transfer
+ * evidence): the payment "Pagar" asks for takes its HT- reference now if it has none yet (20261106170400).
  */
-export async function getMyPaymentReferences(): Promise<PaymentReference[]> {
+export async function getMyPaymentReferences(options: { claimPayment?: boolean } = {}): Promise<PaymentReference[]> {
   // An extra on screens that work without it: no failure here may ever take the credits page or "Pagar" down.
   try {
-    const { data, error } = await supabase.rpc('fin_my_payment_references');
+    const { data, error } = await supabase.rpc('transfer_open_payment_references', { p_claim_payment: Boolean(options.claimPayment) });
     if (error || !Array.isArray(data)) return [];
     return data as unknown as PaymentReference[];
   } catch {
