@@ -337,7 +337,7 @@ new class of defect, add its rule here in the same change.
   "member links", "external share targets", the premium / second-tier / third-tier chat models). Never write
   a comparison ("as on …", "…-style").
 - **Real integrations keep working under internal names.** The service's name stays only where it is
-  required: its URL or API host, a protocol-mandated name (`twitter:*` meta tags, crawler user-agents, CSP
+  required: its URL or API host, a protocol-mandated name (social card meta tags, crawler user-agents, CSP
   origins), a vendor model id or price row, the label a member sees on that button, a production database
   column or RPC (renaming needs a migration), third-party data. Each such use is an entry in
   `scripts/vocabulary-allowlist.mjs` (file + exact token + reason); `npm run security:check` runs
