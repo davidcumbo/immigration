@@ -27,16 +27,45 @@ export const SCROLL_LOCK_ATTRIBUTE = 'data-scroll-locked';
 const holders = new Set<symbol>();
 const canUseDom = () => typeof document !== 'undefined' && !!document.documentElement && !!document.body;
 
+/**
+ * On a touch screen the page is also PINNED while locked (the owner, 2026-11-07: the page under the menu still
+ * scrolled on an iPhone). iOS Safari scrolls <body> under a fixed layer whatever `overflow` says, and a touchmove
+ * guard can lose to its momentum; a body that is `position: fixed` at its own scroll offset cannot move at all.
+ * index.css styles `body[data-scroll-pinned]` from `--scroll-pinned-top`; the offset is put back on release — only
+ * on the same page: after a navigation the new page opens at the top (the platform's rule).
+ */
+export const SCROLL_PINNED_ATTRIBUTE = 'data-scroll-pinned';
+const PINNED_TOP = '--scroll-pinned-top';
+let pinned: { y: number; href: string } | null = null;
+const touchScreen = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
+function pin(body: HTMLElement): void {
+  if (pinned || !touchScreen()) return;
+  pinned = { y: window.scrollY, href: window.location.href };
+  body.style.setProperty(PINNED_TOP, `${-pinned.y}px`);
+  body.setAttribute(SCROLL_PINNED_ATTRIBUTE, '');
+}
+
+function unpin(body: HTMLElement): void {
+  const was = pinned;
+  pinned = null;
+  body.removeAttribute(SCROLL_PINNED_ATTRIBUTE);
+  body.style.removeProperty(PINNED_TOP);
+  if (was && was.href === window.location.href && was.y > 0) window.scrollTo({ top: was.y, left: 0, behavior: 'instant' });
+}
+
 function apply(): void {
   if (!canUseDom()) return;
   const { documentElement, body } = document;
   if (holders.size > 0) {
     if (!documentElement.hasAttribute(SCROLL_LOCK_ATTRIBUTE)) documentElement.setAttribute(SCROLL_LOCK_ATTRIBUTE, '');
     if (!body.hasAttribute(SCROLL_LOCK_ATTRIBUTE)) body.setAttribute(SCROLL_LOCK_ATTRIBUTE, '');
+    pin(body);
     return;
   }
   documentElement.removeAttribute(SCROLL_LOCK_ATTRIBUTE);
   body.removeAttribute(SCROLL_LOCK_ATTRIBUTE);
+  unpin(body);
   // Whatever a legacy writer may have left inline goes with the last lock.
   if (body.style.overflow) body.style.overflow = '';
   if (documentElement.style.overflow) documentElement.style.overflow = '';
@@ -82,6 +111,7 @@ export function releaseOrphanScrollLocks(): string[] {
   if (documentElement.style.overflow) { documentElement.style.overflow = ''; cleared.push('html.style.overflow'); }
   if (body.hasAttribute(SCROLL_LOCK_ATTRIBUTE)) { body.removeAttribute(SCROLL_LOCK_ATTRIBUTE); cleared.push('body[data-scroll-locked]'); }
   if (documentElement.hasAttribute(SCROLL_LOCK_ATTRIBUTE)) { documentElement.removeAttribute(SCROLL_LOCK_ATTRIBUTE); cleared.push('html[data-scroll-locked]'); }
+  if (body.hasAttribute(SCROLL_PINNED_ATTRIBUTE)) { pinned = null; body.removeAttribute(SCROLL_PINNED_ATTRIBUTE); body.style.removeProperty(PINNED_TOP); cleared.push('body[data-scroll-pinned]'); }
   return cleared;
 }
 
