@@ -6,8 +6,9 @@
    more than the menu and, in the dark theme, dims what is behind it: with the menu's 7px the feed's
    photos showed through the words (measured on the prototype, 2026-11-07). The rest of the screen
    is blurred with the material's own blur and NOT darkened (the owner, 2026-11-07: "Não deixe o
-   resto do ecrã escuro, apenas desfocado"), with the target cut out sharp. Nothing here takes a tap
-   except the bubble. */
+   resto do ecrã escuro, apenas desfocado"), with the target cut out sharp. While the screen is blurred only
+   the target and the bubble take a tap: the four .guide-block panels around the cut-out keep the rest of the
+   screen from being operated. */
 
 .guide-root {
   /* Every colour the guide draws with, as one set. The social app's come from its glass and theme tokens
@@ -16,7 +17,9 @@
   --guide-veil: var(--lg-veil, rgba(255, 255, 255, 0.2));
   --guide-solid: var(--lg-solid, rgba(44, 44, 46, 0.96));
   --guide-sat: var(--lg-sat, 1.6);
-  --guide-backdrop-blur: var(--lg-blur, 7px);
+  /* The rest of the screen, lightly blurred: 3px (it was the menu glass's 7px; the owner, 2026-11-07: "diminua a
+     ofuscação do guia") — what is behind is still readable, only set back. */
+  --guide-backdrop-blur: 3px;
   --guide-spec: var(--lg-spec-1, rgba(255, 255, 255, 0.68));
   --guide-surface: var(--color-surface, #131315);
   --guide-border: var(--color-border, #34353a);
@@ -41,6 +44,14 @@
   z-index: var(--guide-z);
   pointer-events: none;
   opacity: 0;
+}
+/* While a bubble points at something, nothing else on the screen takes a tap: four invisible panels around the
+   target (GuideHost's spotlight), under the bubble, so "Mais tarde" is always there to put the guide away. */
+.guide-block {
+  position: fixed;
+  z-index: var(--guide-z);
+  pointer-events: auto;
+  background: transparent;
 }
 .guide-dim {
   /* The whole screen, blurred only — no tint, no darkening; the hole is cut by an even-odd mask, set

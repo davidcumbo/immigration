@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GuideChapter, GuideStep } from './chapters';
 import { SOCIAL_CHAPTERS as GUIDE_CHAPTERS } from './social/chapters';
-import { SOCIAL_GUIDE_CHAPTERS, guideFinished, parseGuideState, mergeGuideProgress, readLocalGuide, writeLocalGuide } from './core';
+import { GUIDE_EPOCH, SOCIAL_GUIDE_CHAPTERS, guideFinished, parseGuideState, mergeGuideProgress, readLocalGuide, writeLocalGuide } from './core';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Found } from './engine';
 import { TAIL, bubblePath, placeBubble } from './shapes';
 import en from '../lib/i18n/locales/en';
@@ -137,6 +137,17 @@ describe('the progress', () => {
     expect(readLocalGuide('u3')).toEqual({});
   });
 
+  it('ignores a copy from an earlier run of the guide, so a repeat for everyone is not undone by a device', () => {
+    // The first run wrote no epoch; a number from an older run is no better.
+    window.localStorage.setItem('himmih:guide:v1:u4', JSON.stringify({ feed: { step: 1, done: true } }));
+    expect(readLocalGuide('u4')).toEqual({});
+    window.localStorage.setItem('himmih:guide:v1:u4', JSON.stringify({ feed: { step: 1, done: true }, _epoch: GUIDE_EPOCH - 1 }));
+    expect(readLocalGuide('u4')).toEqual({});
+    writeLocalGuide('u4', { feed: { step: 1, done: true } });
+    expect(JSON.parse(window.localStorage.getItem('himmih:guide:v1:u4') as string)._epoch).toBe(GUIDE_EPOCH);
+    expect(readLocalGuide('u4')).toEqual({ feed: { step: 1, done: true } });
+  });
+
   it('is finished only when every chapter is done', () => {
     const all = Object.fromEntries(SOCIAL_GUIDE_CHAPTERS.map((n) => [n, { step: 1, done: true }]));
     expect(guideFinished(all, SOCIAL_GUIDE_CHAPTERS)).toBe(true);
@@ -183,5 +194,31 @@ describe('the bubbles', () => {
     expect(p.tx).toBeLessThanOrEqual(280 - 28);
     expect(p.top).toBe(226 + 10);
     expect(TAIL.card).toBeGreaterThan(0);
+  });
+});
+
+describe('the screen under the blur', () => {
+  // The owner, 2026-11-07: "quando ofuscado outros botões não podem manusear" — only the target and the bubble take a tap.
+  const view = (left: number, top: number, width: number, height: number) => ({
+    chapter: feed, index: 0, which: 0, radius: 12, screen: { width: 390, height: 844 },
+    box: { left, top, right: left + width, bottom: top + height, width, height },
+  });
+  // Only what lies on the screen counts: a panel may run a few pixels past its edge, which no finger can reach.
+  const area = (p: { left: number; top: number; width: number; height: number }) =>
+    Math.max(0, Math.min(p.left + p.width, 390) - Math.max(p.left, 0)) * Math.max(0, Math.min(p.top + p.height, 844) - Math.max(p.top, 0));
+
+  it('is kept from taps by four panels that cover everything but the target\'s cut-out', async () => {
+    const { spotlight } = await import('./GuideHost');
+    for (const v of [view(300, 700, 44, 44), view(0, 0, 390, 60), view(100, 400, 190, 40), view(346, 784, 44, 60)]) {
+      const lit = spotlight(v);
+      const hole = { left: v.box.left - 4, top: v.box.top - 4, width: v.box.width + 8, height: v.box.height + 8 };
+      const covered = lit.blocks.reduce((sum, p) => sum + area(p), 0);
+      // The panels tile the screen minus the (padded) hole: no gap for a tap to reach another control, none on the target.
+      const clipped = (Math.min(hole.left + hole.width, 390) - Math.max(hole.left, 0)) * (Math.min(hole.top + hole.height, 844) - Math.max(hole.top, 0));
+      expect(covered).toBe(390 * 844 - clipped);
+      const centre = { x: v.box.left + v.box.width / 2, y: v.box.top + v.box.height / 2 };
+      expect(lit.blocks.some((p) => centre.x >= p.left && centre.x < p.left + p.width && centre.y >= p.top && centre.y < p.top + p.height)).toBe(false);
+      expect(lit.blocks.every((p) => p.width >= 0 && p.height >= 0)).toBe(true);
+    }
   });
 });

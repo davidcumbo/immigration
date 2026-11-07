@@ -33,7 +33,7 @@ const AFTER_PUBLISH_MS = 1600;
 /** Room between the target and the cut-out around it. */
 const HOLE_PAD = 4;
 
-interface View {
+export interface View {
   chapter: GuideChapter;
   index: number;
   /** Which of the step's targets is on screen. */
@@ -103,7 +103,7 @@ function makeFinder(scrolledTo: WeakSet<Element>, smooth: boolean): Finder<HTMLE
 }
 
 /** The dimmed, blurred screen with the target cut out of it, and the ring around the cut-out. */
-function spotlight(view: View) {
+export function spotlight(view: View) {
   const hole = {
     left: view.box.left - HOLE_PAD,
     top: view.box.top - HOLE_PAD,
@@ -119,7 +119,20 @@ function spotlight(view: View) {
     borderRadius: hole.borderRadius + 2,
   };
   const mask = cutOutMask(view.screen, { ...hole, radius: hole.borderRadius });
-  return { dim: { maskImage: mask, WebkitMaskImage: mask }, ring };
+  // The four panels around the cut-out that take the taps meant for the rest of the screen (the owner, 2026-11-07:
+  // "quando ofuscado outros botões não podem manusear"). A mask cuts the blur but not the hit-test, so the screen
+  // under the blur is kept from the member's finger by these instead; the target and the bubble stay free.
+  const { width, height } = view.screen;
+  const right = hole.left + hole.width;
+  const bottom = hole.top + hole.height;
+  const panel = (left: number, top: number, w: number, h: number) => ({ left, top, width: Math.max(0, w), height: Math.max(0, h) });
+  const blocks = [
+    panel(0, 0, width, hole.top),
+    panel(0, bottom, width, height - bottom),
+    panel(0, hole.top, hole.left, hole.height),
+    panel(right, hole.top, width - right, hole.height),
+  ];
+  return { dim: { maskImage: mask, WebkitMaskImage: mask }, ring, blocks };
 }
 
 export interface GuideHostProps {
@@ -358,6 +371,7 @@ export function GuideHost({
     <div className={['guide-root', reduceMotion && 'guide-root--still', className].filter(Boolean).join(' ')}>
       <div className={`guide-dim${lit ? ' is-on' : ''}`} style={lit?.dim} aria-hidden="true" />
       <div className={`guide-ring${lit ? ' is-on' : ''}`} style={lit?.ring} aria-hidden="true" />
+      {lit?.blocks.map((style, index) => <div key={index} className="guide-block" style={style} aria-hidden="true" />)}
       {view && step && (
         <GuideBubble
           key={`${view.chapter.name}:${view.index}:${view.which}`}

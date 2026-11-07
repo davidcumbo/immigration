@@ -83,11 +83,23 @@ export function parseGuideProgress(value: unknown): GuideProgress | null {
 
 const storageKey = (userId: string) => `himmih:guide:v1:${userId}`;
 
-/** This device's copy of the member's progress; {} when there is none or it cannot be read. */
+/**
+ * Which run of the guide this device's copy belongs to. To make the guide start again for everyone (the owner,
+ * 2026-11-07: "repita guia para todos usuarios"): raise this number, deploy, THEN clear public.first_visit_guide_progress
+ * (docs/runbooks/first-visit-guide-repeat.md). A device copy written under an older number is ignored, so it cannot
+ * bring back what the database no longer has — progress is "done on either side is done" (mergeGuideProgress).
+ * Epoch 1 is the first run, which wrote no number at all.
+ */
+export const GUIDE_EPOCH = 2;
+const EPOCH_FIELD = '_epoch';
+
+/** This device's copy of the member's progress; {} when there is none, it cannot be read or it is from an earlier run. */
 export function readLocalGuide(userId: string): GuideProgress {
   try {
     const raw = window.localStorage.getItem(storageKey(userId));
-    return (raw && parseGuideProgress(JSON.parse(raw))) || {};
+    const stored = raw ? JSON.parse(raw) : null;
+    if (!stored || typeof stored !== 'object' || (stored as Record<string, unknown>)[EPOCH_FIELD] !== GUIDE_EPOCH) return {};
+    return parseGuideProgress(stored) || {};
   } catch {
     return {};
   }
@@ -95,7 +107,7 @@ export function readLocalGuide(userId: string): GuideProgress {
 
 export function writeLocalGuide(userId: string, progress: GuideProgress): void {
   try {
-    window.localStorage.setItem(storageKey(userId), JSON.stringify(progress));
+    window.localStorage.setItem(storageKey(userId), JSON.stringify({ ...progress, [EPOCH_FIELD]: GUIDE_EPOCH }));
   } catch {
     // A private window or a full store: the database still has it.
   }
