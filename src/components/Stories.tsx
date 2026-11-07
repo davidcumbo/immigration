@@ -390,7 +390,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
                   {/* Label/Description at the bottom */}
                   <div className="absolute bottom-2 left-2 right-2 z-10">
-                    <p className="text-xs font-semibold text-foreground leading-tight line-clamp-2">
+                    <p className="text-xs font-semibold text-white leading-tight line-clamp-2">
                        {item.targetScreen || t('publicity')}
                     </p>
                   </div>

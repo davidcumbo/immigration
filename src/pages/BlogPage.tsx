@@ -581,7 +581,9 @@ export function BlogPage() {
             <span className="ui-chip ui-chip--on mb-3">
               {activeReadingPost.category}
             </span>
-            <h1 className="text-xl md:text-3xl font-semibold text-foreground leading-tight tracking-tight">
+            {/* White in every look: it sits on the cover photo's black gradient. `!` because index.css
+                colours every heading inside <main> with the theme's text colour (dark in Claro). */}
+            <h1 className="text-xl md:text-3xl font-semibold !text-white leading-tight tracking-tight">
               {activeReadingPost.title}
             </h1>
           </div>

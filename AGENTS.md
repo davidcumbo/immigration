@@ -40,6 +40,9 @@ Always respect the following design instructions to maintain a cohesive, profess
   Claro and Pink. Never `color: var(--color-accent)` for words. A ground that is black in every look (a video,
   the camera) carries `data-always-dark` (or is dark glass), which puts the accent itself back; never write the
   theme's own text colour (`text-foreground`, `text-muted-foreground`) on such a ground — it is dark in Claro.
+  **Words on a photo** (a post cover's title, a caption over a card's image, an article's title on its cover)
+  are white in every look, on a dark scrim. `.ui-row-title` and headings inside `<main>` are coloured by rules
+  outside Tailwind's layers that outweigh `text-white`: give them `!text-white` (`src/lib/textOverPhotos.test.ts`).
 - **HIMMIH Business and HIMMIH Ads always follow the account's look** (owner, 2026-11-07: "Os modos do business
   e do ads devem obrigatoriamente seguir sempre o modo da conta do usuario"). All four looks, from
   `business_bootstrap` / `ads_account_preferences` at every load and when the tab comes back into view; a look

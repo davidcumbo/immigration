@@ -122,6 +122,15 @@ cut-off text, overlapping lines and sideways scrolling. What it changed:
 - **Abrir Acessibilidade** in Business and Ads could not shrink, so at 200% text it pushed the page sideways on
   a phone; it wraps now (and so does immitrip.com's).
 
+- **Words on a photo** (the owner's screenshot: a post cover's title, "VISITE ANGOLA", dark on the photo in Claro).
+  `.ui-row-title` (surface.css) and every heading inside `<main>` (index.css) paint the theme's text colour from
+  outside Tailwind's layers, so a plain `text-white` lost to them: dark words on the photo's dark scrim in Claro
+  and Pink, invisible. Fixed with `!text-white` on the post cover's title and the blog article's title; the
+  journey card's panel (a card inside a card, which surface.css makes transparent) is now a frosted dark veil
+  with white words in every look; the publicity tiles write white. The audit now compares every word drawn on a
+  photo across the looks — a word on a photo must not change colour with the look — and
+  `src/lib/textOverPhotos.test.ts` keeps these in place.
+
 Checked and left as they are (not faults): the profile's words are white over its cartaz photo in every look
 by design; carousel slides off to the side; visually hidden tab names; the active tab of the dashboard and of the sign-in switch (its pill is drawn behind
 it); post slides keep their author-chosen
