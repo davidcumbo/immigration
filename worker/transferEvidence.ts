@@ -206,9 +206,75 @@ export async function listTransferEvidence(rpc: UserRpc, references: unknown): P
     return fail(400, "Some of the information is not valid.", "evidence_invalid");
   }
   if (!references.length) return { status: 200, body: { data: [] } };
-  const result = await rpc("transfer_evidence_staff_list", { p_references: references });
+  // The staff console lists every product's queue (the owner, 2026-11-07: "os planos do business e ads devem aparecer todos
+  // aqui"): HIMMIH TRIP's references go to the platform list, HB-/HC- to Business's and HA- to Ads's — each function is the
+  // product's own staff test, so a member of one product's staff never reads another's. A product the caller is not staff of
+  // answers nothing (its references simply have no evidence for them), unless nothing at all was readable.
+  const own = references.filter((ref) => !/^H[ABC]-/i.test(ref));
+  const business = references.filter((ref) => /^H[BC]-/i.test(ref));
+  const ads = references.filter((ref) => /^HA-/i.test(ref));
+  const [platform, businessResult, adsResult] = await Promise.all([
+    own.length ? rpc("transfer_evidence_staff_list", { p_references: own }) : Promise.resolve(null),
+    business.length ? rpc("business_admin_transfer_evidence", { p_references: business }) : Promise.resolve(null),
+    ads.length ? rpc("ads_admin_transfer_evidence", { p_references: ads }) : Promise.resolve(null),
+  ]);
+  const parts = [platform, businessResult, adsResult].filter((part): part is NonNullable<typeof part> => part !== null);
+  const readable = parts.filter((part) => part.ok);
+  if (!readable.length) return refusal(parts[0].status, parts[0].data);
+  return { status: 200, body: { data: readable.flatMap((part) => (Array.isArray(part.data) ? part.data : [])) } };
+}
+
+/**
+ * The staff console's bank-transfer queues of HIMMIH Business (plans, Panfilo.ai credits) and HIMMIH Ads (deposits), each
+ * read with the CALLER's token through the product's own staff function — a product they are not staff of answers
+ * nothing. The evidence of their references is listTransferEvidence's.
+ */
+export async function listProductTransfers(rpc: UserRpc): Promise<EvidenceOutcome> {
+  const [plans, credits, deposits] = await Promise.all([
+    rpc("business_admin_plans", {}),
+    rpc("business_admin_panfilo", {}),
+    rpc("ads_admin_list_manual_deposits", { p_status: "PENDING", p_limit: 100 }),
+  ]);
+  if (!plans.ok && !credits.ok && !deposits.ok) return refusal(plans.status, plans.data);
+  const pick = (part: { ok: boolean; data: any }, key: string) => (part.ok && Array.isArray(part.data?.[key]) ? part.data[key] : []);
+  return {
+    status: 200,
+    body: {
+      data: {
+        business_plans: pick(plans, "requests"),
+        business_credits: pick(credits, "requests"),
+        ads_deposits: pick(deposits, "items"),
+      },
+    },
+  };
+}
+
+const DECISIONS = {
+  business_plan: "business_admin_review_plan_request",
+  business_credit: "business_admin_review_credit_request",
+  ads_deposit: "ads_admin_reject_manual_deposit",
+} as const;
+
+/**
+ * Staff decide a request from the console: approve or refuse a Business plan or credit request, or refuse an Ads deposit
+ * (confirming a deposit takes the amount that arrived, which is Ads Manager's own form). The product's function re-checks who
+ * may, and what the request's state allows; the note is bounded here and read by the organization.
+ */
+export async function decideProductTransfer(rpc: UserRpc, input: { kind?: unknown; id?: unknown; approve?: unknown; note?: unknown }): Promise<EvidenceOutcome> {
+  const kind = typeof input.kind === "string" && Object.prototype.hasOwnProperty.call(DECISIONS, input.kind) ? (input.kind as keyof typeof DECISIONS) : null;
+  const note = input.note === undefined || input.note === null ? null : input.note;
+  if (!kind || typeof input.id !== "string" || !UUID_RE.test(input.id) || typeof input.approve !== "boolean"
+      || (note !== null && (typeof note !== "string" || note.length > 500))
+      || (kind === "ads_deposit" && (input.approve || typeof note !== "string" || !note.trim()))
+      || (!input.approve && (typeof note !== "string" || !note.trim()))) {
+    return fail(400, "Some of the information is not valid.", "evidence_invalid");
+  }
+  const cleanNote = typeof note === "string" ? note.trim() || null : null;
+  const result = kind === "ads_deposit"
+    ? await rpc(DECISIONS[kind], { p_deposit_id: input.id, p_note: cleanNote })
+    : await rpc(DECISIONS[kind], { p_request_id: input.id, p_approve: input.approve, p_note: cleanNote });
   if (!result.ok) return refusal(result.status, result.data);
-  return { status: 200, body: { data: Array.isArray(result.data) ? result.data : [] } };
+  return { status: 200, body: { data: { ok: true } } };
 }
 
 /** The admin's user page: one member's evidence (immitrip.com only; the database decides who may, and records it). */

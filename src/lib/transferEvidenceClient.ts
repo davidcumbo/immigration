@@ -72,3 +72,32 @@ export async function deleteTransferEvidencePhoto(id: string): Promise<void> {
   });
   await answer<unknown>(response);
 }
+
+/** The Business (plans, Panfilo.ai credits) and Ads (deposits) bank-transfer queues the staff console shows next to HIMMIH TRIP's. */
+export interface ProductTransfers {
+  business_plans: Array<{ id: string; reference: string; organization_name: string; plan_name: string; duration_months: number; amount_cents: number; currency: string; created_at: string }>;
+  business_credits: Array<{ id: string; reference: string; organization_name: string; pack_name: string; credits: number; amount_cents: number; created_at: string }>;
+  ads_deposits: Array<{ id: string; reference: string; account_name: string; requester_name: string | null; amount_cents: number; currency: string; created_at: string }>;
+}
+
+export async function listProductTransfers(): Promise<ProductTransfers> {
+  const response = await fetch(platformUrl('/api/transfer-evidence/product-queues'), {
+    method: 'POST',
+    headers: { ...(await authorized()), 'Content-Type': 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(20_000),
+  });
+  const data = await answer<Partial<ProductTransfers>>(response);
+  return { business_plans: data?.business_plans ?? [], business_credits: data?.business_credits ?? [], ads_deposits: data?.ads_deposits ?? [] };
+}
+
+/** Approve or refuse a Business request, or refuse an Ads deposit (a refusal always carries the reason the requester reads). */
+export async function decideProductTransfer(input: { kind: 'business_plan' | 'business_credit' | 'ads_deposit'; id: string; approve: boolean; note?: string }): Promise<void> {
+  const response = await fetch(platformUrl('/api/transfer-evidence/product-decide'), {
+    method: 'POST',
+    headers: { ...(await authorized()), 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+    signal: AbortSignal.timeout(20_000),
+  });
+  await answer<unknown>(response);
+}

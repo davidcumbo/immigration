@@ -239,7 +239,7 @@ import { PLAN_TASK_COLUMNS, PLAN_TASK_LIMIT, orderedPlanTasks } from './relocati
 import { callSharedServiceRpc } from './cache/rpc';
 import {
   TRANSFER_EVIDENCE_BODY_MAX_BYTES, TRANSFER_EVIDENCE_FOLDER, TRANSFER_EVIDENCE_PURPOSES, deleteTransferEvidencePhoto, edgeCountry,
-  listMemberTransferEvidence, listTransferEvidence, purgeTransferEvidence, recordTransferEvidence, streamTransferEvidencePhoto, type EvidenceOutcome,
+  decideProductTransfer, listMemberTransferEvidence, listProductTransfers, listTransferEvidence, purgeTransferEvidence, recordTransferEvidence, streamTransferEvidencePhoto, type EvidenceOutcome,
 } from './transferEvidence';
 
 /**
@@ -465,6 +465,9 @@ const POST_API_PATHS = new Set([
   "/api/transfer-evidence",
   "/api/transfer-evidence/staff",
   "/api/transfer-evidence/photo/delete",
+  // The staff console's Business and Ads transfer queues, and a decision on one of their requests.
+  "/api/transfer-evidence/product-queues",
+  "/api/transfer-evidence/product-decide",
   "/api/shorts/upload/init",
   "/api/shorts/upload/complete",
   "/api/shorts/upload/abort",
@@ -4796,6 +4799,9 @@ function evidenceJson(outcome: EvidenceOutcome): Response {
  *                                             user page (the database decides who)
  *   GET  /api/transfer-evidence/photo?id=…     one selfie, streamed to staff (fetched with the token, shown as a blob)
  *   POST /api/transfer-evidence/photo/delete  { id } — staff delete a selfie
+ *   POST /api/transfer-evidence/product-queues     the Business (plans, Panfilo.ai credits) and Ads (deposits) transfer queues
+ *   POST /api/transfer-evidence/product-decide     { kind, id, approve, note } — approve/refuse one of them (the product's own
+ *                                                  staff function decides who may, and what the request's state allows)
  */
 async function handleTransferEvidence(request: Request, url: URL, env: Env): Promise<Response | null> {
   const { pathname } = url;
@@ -4822,7 +4828,9 @@ async function handleTransferEvidence(request: Request, url: URL, env: Env): Pro
   }
   const staffRoute = (pathname === "/api/transfer-evidence/staff" && request.method === "POST")
     || (pathname === "/api/transfer-evidence/photo" && request.method === "GET")
-    || (pathname === "/api/transfer-evidence/photo/delete" && request.method === "POST");
+    || (pathname === "/api/transfer-evidence/photo/delete" && request.method === "POST")
+    || (pathname === "/api/transfer-evidence/product-queues" && request.method === "POST")
+    || (pathname === "/api/transfer-evidence/product-decide" && request.method === "POST");
   if (!staffRoute) return null;
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
@@ -4834,13 +4842,15 @@ async function handleTransferEvidence(request: Request, url: URL, env: Env): Pro
     const result = await streamTransferEvidencePhoto(env, rpc, url.searchParams.get("id") || "", SECURITY_HEADERS);
     return result instanceof Response ? result : evidenceJson(result);
   }
-  let body: { references?: unknown; user_id?: unknown; id?: unknown };
+  let body: { references?: unknown; user_id?: unknown; id?: unknown; kind?: unknown; approve?: unknown; note?: unknown };
   try {
     // A staff batch: up to 200 references of up to 140 characters (a complete name and the stamp) is under 32 KB.
-    body = await readBoundedJson<{ references?: unknown; user_id?: unknown; id?: unknown }>(request, 32 * 1024);
+    body = await readBoundedJson<{ references?: unknown; user_id?: unknown; id?: unknown; kind?: unknown; approve?: unknown; note?: unknown }>(request, 32 * 1024);
   } catch (error) {
     return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
   }
+  if (pathname === "/api/transfer-evidence/product-queues") return evidenceJson(await listProductTransfers(rpc));
+  if (pathname === "/api/transfer-evidence/product-decide") return evidenceJson(await decideProductTransfer(rpc, body ?? {}));
   if (pathname === "/api/transfer-evidence/staff" && body?.user_id !== undefined) {
     return evidenceJson(await listMemberTransferEvidence(rpc, body.user_id));
   }

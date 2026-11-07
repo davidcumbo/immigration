@@ -8,6 +8,7 @@ import {
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { matchesPaymentSearch } from '../lib/paymentReferences';
 import { AdminTransferEvidenceLegend, AdminTransferEvidenceRow, useAdminTransferEvidence } from './TransferEvidence';
+import { AdminProductTransfers } from './AdminProductTransfers';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -229,7 +230,7 @@ export const AdminFinancialDashboard: React.FC = () => {
 
       {section === 'overview' && <OverviewSection />}
       {section === 'pricing' && <PricingSection canManage={access.canManage} />}
-      {section === 'payments' && <PaymentsSection canManage={access.canManage} />}
+      {section === 'payments' && <><PaymentsSection canManage={access.canManage} /><AdminProductTransfers /></>}
       {section === 'banks' && <BanksSection canManage={access.canManage} />}
       {section === 'employees' && <EmployeesSection isCeo={access.isCeo} />}
       {section === 'settings' && <SettingsSection canManage={access.canManage} isCeo={access.isCeo} />}

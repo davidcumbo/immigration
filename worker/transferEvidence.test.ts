@@ -272,6 +272,88 @@ describe('the staff side — the database decides, with the staff member\'s own 
     const tooMany = await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ references: Array(201).fill('HK-X-000000') }) }), env);
     expect(tooMany.status).toBe(400);
   });
+
+  // The staff console shows every product's queue (the owner, 2026-11-07).
+  const BIZ_REF = 'HB-5C8CC3-JEREMIAS-JR-20261107123245';
+  const ADS_REF = 'HA-7F3K2Q-ANA-20261107123245';
+  const POST = (path: string, body: unknown) => staff(path, { method: 'POST', body: JSON.stringify(body) });
+
+  it('reads the evidence of Business and Ads references through each product\'s own staff function, with the caller\'s token', async () => {
+    const calls = stubSupabase({
+      transfer_evidence_staff_list: { body: [{ id: EVIDENCE_ID, reference: 'HK-7F3K2Q-ANA-20261106153045' }] },
+      business_admin_transfer_evidence: { body: [{ id: OTHER_ID, reference: BIZ_REF }] },
+      ads_admin_transfer_evidence: { body: [{ id: EVIDENCE_ID, reference: ADS_REF }] },
+    });
+    const response = await send(POST('/api/transfer-evidence/staff', { references: ['HK-7F3K2Q-ANA-20261106153045', BIZ_REF, 'hc-1-x-1', ADS_REF] }), makeEnv().env);
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { data: Array<{ reference: string }> }).data.map((item) => item.reference).sort()).toEqual([ADS_REF, BIZ_REF, 'HK-7F3K2Q-ANA-20261106153045']);
+    expect(calls.map((call) => [call.fn, call.body.p_references, call.auth])).toEqual([
+      ['transfer_evidence_staff_list', ['HK-7F3K2Q-ANA-20261106153045'], `Bearer ${TOKEN}`],
+      ['business_admin_transfer_evidence', [BIZ_REF, 'hc-1-x-1'], `Bearer ${TOKEN}`],
+      ['ads_admin_transfer_evidence', [ADS_REF], `Bearer ${TOKEN}`],
+    ]);
+  });
+
+  it('a product the caller is not staff of just has no evidence; nothing readable at all is a refusal', async () => {
+    const denied = { status: 400, body: { code: '42501', message: 'no' } };
+    stubSupabase({ transfer_evidence_staff_list: denied, business_admin_transfer_evidence: { body: [{ id: OTHER_ID, reference: BIZ_REF }] }, ads_admin_transfer_evidence: denied });
+    const mixed = await send(POST('/api/transfer-evidence/staff', { references: ['HK-7F3K2Q-ANA-20261106153045', BIZ_REF, ADS_REF] }), makeEnv().env);
+    expect(mixed.status).toBe(200);
+    expect(((await mixed.json()) as { data: unknown[] }).data).toHaveLength(1);
+    stubSupabase({ business_admin_transfer_evidence: denied });
+    expect((await send(POST('/api/transfer-evidence/staff', { references: [BIZ_REF] }), makeEnv().env)).status).toBe(403);
+  });
+
+  it('lists the Business plan and credit requests and the Ads deposits, each product\'s own function with the caller\'s token', async () => {
+    const calls = stubSupabase({
+      business_admin_plans: { body: { requests: [{ id: EVIDENCE_ID, reference: BIZ_REF }], plans: [] } },
+      business_admin_panfilo: { body: { requests: [{ id: OTHER_ID, reference: 'HC-1-X-1' }] } },
+      ads_admin_list_manual_deposits: { body: { items: [{ id: EVIDENCE_ID, reference: ADS_REF }], pending_total: 1 } },
+    });
+    const response = await send(POST('/api/transfer-evidence/product-queues', {}), makeEnv().env);
+    expect(response.status).toBe(200);
+    const data = ((await response.json()) as { data: { business_plans: unknown[]; business_credits: unknown[]; ads_deposits: unknown[] } }).data;
+    expect([data.business_plans.length, data.business_credits.length, data.ads_deposits.length]).toEqual([1, 1, 1]);
+    expect(calls.map((call) => [call.fn, call.auth])).toEqual([
+      ['business_admin_plans', `Bearer ${TOKEN}`], ['business_admin_panfilo', `Bearer ${TOKEN}`], ['ads_admin_list_manual_deposits', `Bearer ${TOKEN}`],
+    ]);
+    expect(calls[2].body).toEqual({ p_status: 'PENDING', p_limit: 100 });
+    const denied = { status: 400, body: { code: '42501', message: 'no' } };
+    stubSupabase({ business_admin_plans: denied, business_admin_panfilo: denied, ads_admin_list_manual_deposits: { body: { items: [], pending_total: 0 } } });
+    expect((await send(POST('/api/transfer-evidence/product-queues', {}), makeEnv().env)).status).toBe(200);
+    stubSupabase({ business_admin_plans: denied, business_admin_panfilo: denied, ads_admin_list_manual_deposits: denied });
+    expect((await send(POST('/api/transfer-evidence/product-queues', {}), makeEnv().env)).status).toBe(403);
+  });
+
+  it('decides a request through the product\'s own function: a note when refusing, only a refusal for an Ads deposit, nothing else', async () => {
+    const calls = stubSupabase({ business_admin_review_plan_request: { body: { ok: true } }, business_admin_review_credit_request: { body: { ok: true } }, ads_admin_reject_manual_deposit: { body: { ok: true } } });
+    const { env } = makeEnv();
+    expect((await send(POST('/api/transfer-evidence/product-decide', { kind: 'business_plan', id: EVIDENCE_ID, approve: true }), env)).status).toBe(200);
+    expect((await send(POST('/api/transfer-evidence/product-decide', { kind: 'business_credit', id: EVIDENCE_ID, approve: false, note: ' Não recebida ' }), env)).status).toBe(200);
+    expect((await send(POST('/api/transfer-evidence/product-decide', { kind: 'ads_deposit', id: EVIDENCE_ID, approve: false, note: 'Valor errado' }), env)).status).toBe(200);
+    expect(calls.map((call) => [call.fn, call.body, call.auth])).toEqual([
+      ['business_admin_review_plan_request', { p_request_id: EVIDENCE_ID, p_approve: true, p_note: null }, `Bearer ${TOKEN}`],
+      ['business_admin_review_credit_request', { p_request_id: EVIDENCE_ID, p_approve: false, p_note: 'Não recebida' }, `Bearer ${TOKEN}`],
+      ['ads_admin_reject_manual_deposit', { p_deposit_id: EVIDENCE_ID, p_note: 'Valor errado' }, `Bearer ${TOKEN}`],
+    ]);
+    const before = calls.length;
+    for (const bad of [
+      { kind: 'business_plan', id: EVIDENCE_ID, approve: false },
+      { kind: 'business_plan', id: EVIDENCE_ID, approve: false, note: '   ' },
+      { kind: 'ads_deposit', id: EVIDENCE_ID, approve: true, note: 'x' },
+      { kind: 'ads_deposit', id: EVIDENCE_ID, approve: false },
+      { kind: 'business_plan', id: 'x', approve: true },
+      { kind: 'business_plan', id: EVIDENCE_ID, approve: 'yes' },
+      { kind: 'ads_confirm', id: EVIDENCE_ID, approve: true },
+      { kind: '__proto__', id: EVIDENCE_ID, approve: true },
+      { kind: 'business_plan', id: EVIDENCE_ID, approve: true, note: 'x'.repeat(501) },
+    ]) {
+      expect((await send(POST('/api/transfer-evidence/product-decide', bad), env)).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect(calls.length).toBe(before);
+    stubSupabase({ business_admin_review_plan_request: { status: 400, body: { code: '42501', message: 'no' } } });
+    expect((await send(POST('/api/transfer-evidence/product-decide', { kind: 'business_plan', id: EVIDENCE_ID, approve: true }), env)).status).toBe(403);
+  });
 });
 
 describe('the shared module the Ads and Business gateways call', () => {
