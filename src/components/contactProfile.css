@@ -537,7 +537,7 @@
   min-height: 0;
   padding: 7px 14px;
   font-size: calc(13px * var(--a11y-text, 1));
-  line-height: 18px;
+  line-height: calc(18px * var(--a11y-text, 1) * var(--a11y-leading, 1));
 }
 /* A tab's cards in the reference format (/profile/edit): section label, card, label, card. The
    first label sits right under the tab bar's own gap instead of adding the label's 24px to it. */

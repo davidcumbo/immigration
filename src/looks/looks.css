@@ -94,3 +94,21 @@
 .lk-size-range::-moz-range-thumb { width: 20px; height: 20px; border: 2px solid #000000; border-radius: 999px; background: #FFFFFF; }
 .lk-size-marks { display: flex; justify-content: space-between; margin-top: 4px; color: var(--lk-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .lk-size-sample { margin: 14px 0 0; padding: 12px 14px; border: 1px dashed var(--lk-border); border-radius: 12px; overflow-wrap: anywhere; font-size: calc(15px * var(--a11y-text, 1)); }
+
+/* The first row of a card has no rule above it. */
+.lk-row--first { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* Buttons: the product's accent with black words (AGENTS.md). */
+.lk-btn {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  border: 0; border-radius: 999px; background: var(--lk-accent); color: #000000; cursor: pointer;
+  font-size: calc(14px * var(--a11y-text, 1)); font-weight: 800;
+}
+.lk-btn:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 3px; }
+.lk-btn--reset { letter-spacing: 0.02em; text-transform: uppercase; }
+
+/* Aparência's way to Acessibilidade, and "Repor ajuste padrão". */
+.lk-a11y, .lk-preset-changed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.lk-a11y { margin-top: 14px; padding: 14px; border: 1px solid var(--lk-border); border-radius: 14px; }
+.lk-a11y-text { min-width: 0; flex: 1 1 220px; }
+.lk-preset-changed { margin-top: 12px; }

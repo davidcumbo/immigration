@@ -19,6 +19,7 @@ export type TextScale = (typeof TEXT_SCALES)[number];
 const KEY_SCALE = 'a11y-text-scale';
 const KEY_SPACING = 'a11y-reading-spacing';
 const KEY_CONTRAST = 'a11y-high-contrast';
+const KEY_PRESET = 'a11y-vision-preset';
 const CONTRAST_QUERY = '(prefers-contrast: more)';
 const listeners = new Set<() => void>();
 
@@ -91,6 +92,45 @@ export function setReadingSpacing(on: boolean): void {
 
 export function setHighContrast(on: boolean): void {
   write(KEY_CONTRAST, on ? 'true' : null);
+  changed();
+}
+
+/**
+ * The default vision setting (the owner, 2026-11-07: "um ajuste padrão de acessibilidade adequada para
+ * quem sofre de visão … sem necessidade de ajustar manualmente, se optar"): one switch that sets text at
+ * 150%, reading spacing and high contrast — larger letters, more room between them and stronger
+ * contrast are what low vision benefits from most. Off by default; the member opts in. If they change any
+ * of the three afterwards, "Repor ajuste padrão" puts the default back (`applyVisionPreset`).
+ */
+export const VISION_PRESET = { textScale: 1.5 as TextScale, readingSpacing: true, highContrast: true } as const;
+
+/** The member chose the default vision setting on this device (whether or not they changed it since). */
+export function visionPresetChosen(): boolean {
+  return read(KEY_PRESET) === 'true';
+}
+
+/** The current choices are exactly the default vision setting. */
+export function matchesVisionPreset(): boolean {
+  return textScaleChosen() === VISION_PRESET.textScale
+    && readingSpacingChosen() === VISION_PRESET.readingSpacing
+    && highContrastChosen() === VISION_PRESET.highContrast;
+}
+
+/** Turns the default vision setting on — or puts it back after the member changed it ("Repor ajuste padrão"). */
+export function applyVisionPreset(): void {
+  write(KEY_PRESET, 'true');
+  write(KEY_SCALE, String(VISION_PRESET.textScale));
+  write(KEY_SPACING, VISION_PRESET.readingSpacing ? 'true' : null);
+  write(KEY_CONTRAST, VISION_PRESET.highContrast ? 'true' : null);
+  changed();
+}
+
+/** Turns the default vision setting off: back to the platform's own sizes, spacing and contrast. */
+export function clearVisionPreset(): void {
+  write(KEY_PRESET, null);
+  write(KEY_SCALE, null);
+  write(KEY_SPACING, null);
+  write(KEY_CONTRAST, null);
   changed();
 }
 

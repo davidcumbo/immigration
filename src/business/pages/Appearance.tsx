@@ -2,6 +2,7 @@ import { LooksPicker } from '../../looks/LooksSettings';
 import { useBusinessT } from '../i18n';
 import { looksWords } from '../looksWords';
 import { useBusinessTheme } from '../theme';
+import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../ui';
 
 /**
@@ -12,10 +13,11 @@ import { PageHeader } from '../ui';
 export function Appearance() {
   const { t } = useBusinessT();
   const [theme, setTheme] = useBusinessTheme();
+  const navigate = useNavigate();
   return (
     <div className="mx-auto w-full max-w-3xl">
       <PageHeader title={t('looks.title')} description={t('looks.description')} />
-      <LooksPicker theme={theme} onChoose={setTheme} words={looksWords(t)} />
+      <LooksPicker theme={theme} onChoose={setTheme} words={looksWords(t)} onOpenAccessibility={() => navigate('/accessibility')} />
     </div>
   );
 }

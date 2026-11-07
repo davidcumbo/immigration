@@ -1,5 +1,6 @@
 import React from 'react';
-import { Check } from 'lucide-react';
+import { Accessibility, Check } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useTheme } from '../../lib/ThemeContext';
 import { THEMES, type Theme } from '../../lib/themeModes';
@@ -52,6 +53,7 @@ function ModePreview({ mode }: { mode: Theme }) {
 export function AppearanceSettings() {
   const { t } = useLanguage();
   const { theme, setTheme } = useTheme();
+  const navigate = useNavigate();
   return (
     <UiCard padded>
       <div className="appearance-options" role="radiogroup" aria-label={t('appearance')}>
@@ -69,6 +71,15 @@ export function AppearanceSettings() {
         })}
       </div>
       <p className="vision-note">{t('appearanceNote')}</p>
+      <div className="appearance-a11y">
+        <div className="appearance-a11y-text">
+          <p className="appearance-a11y-title">{t('appearanceA11yTitle')}</p>
+          <p className="appearance-a11y-desc">{t('appearanceA11yDesc')}</p>
+        </div>
+        <button type="button" className="settings-cta" onClick={() => navigate('/settings?section=accessibility')}>
+          <Accessibility size={16} aria-hidden="true" />{t('appearanceA11yOpen')}
+        </button>
+      </div>
     </UiCard>
   );
 }

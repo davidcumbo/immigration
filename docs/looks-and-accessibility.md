@@ -68,3 +68,18 @@ ads devem obrigatoriamente seguir sempre o modo da conta do usuario"; Acessibili
 - **Text size:** every Tailwind text size and every stylesheet size in Business and Ads is
   `calc(size * var(--a11y-text, 1))`; one-off sizes are `fs-N`.
 - Visão is kept per device and per site (business.immitrip.com and ads.immitrip.com are other origins).
+
+## Ajuste padrão para a visão and the way there (2026-11-07)
+
+The owner: "na aparência … vai mostrar um botão para abrir acessibilidade, explicando se o usuario necessita
+ajuste para a visão"; "um ajuste padrão de acessibilidade adequada … sem necessidade de ajustar manualmente,
+se optar"; "se mexer, pode clicar no botão REPOR AJUSTE PADRÃO".
+
+- **Aparência** (immitrip.com, Business, Ads) ends with "Precisa de ajuste para a visão?", a line on what
+  Acessibilidade offers, and **Abrir Acessibilidade**.
+- **Acessibilidade** starts with **Ajuste padrão para a visão**: one switch, off until the member opts in, that
+  sets text at 150%, reading spacing and high contrast (`VISION_PRESET`, `applyVisionPreset`). Once the member
+  changes any of the three, **REPOR AJUSTE PADRÃO** appears and puts the default back; switching the default
+  off returns to the platform's own sizes and contrast (`clearVisionPreset`). Kept on the device, like the rest.
+- Every button and heading on immitrip.com scales with the text size too (index.css `#root button`, `h1`–`h6`
+  and the form sizes were the last fixed sizes).

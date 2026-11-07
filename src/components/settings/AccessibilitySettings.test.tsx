@@ -53,18 +53,36 @@ describe('Settings › Acessibilidade › Visão', () => {
 
   it('reading spacing and high contrast switch the page', () => {
     act(() => root.render(<AccessibilitySettings />));
-    const [spacing, contrast, motion] = switches();
-    expect(switches()).toHaveLength(3);
+    const [, spacing, contrast, motion] = switches();
+    expect(switches()).toHaveLength(4);
     act(() => spacing.click());
     act(() => contrast.click());
     expect(document.documentElement.dataset).toMatchObject({ readingSpacing: 'true', contrast: 'high' });
     expect(motion.getAttribute('aria-label')).toBe('a11yReduceMotion');
   });
 
+  it('the default vision setting turns on with one switch, and "Repor ajuste padrão" appears after a change', () => {
+    act(() => root.render(<AccessibilitySettings />));
+    const preset = () => switches()[0];
+    expect(preset().getAttribute('aria-label')).toBe('a11yPresetTitle');
+    act(() => preset().click());
+    expect(document.documentElement.dataset).toMatchObject({ textScale: '1.5', readingSpacing: 'true', contrast: 'high' });
+    expect(range().getAttribute('aria-valuetext')).toBe('150%');
+    expect(host.querySelector('.vision-preset-reset')).toBeNull();
+    slide(5);
+    const reset = host.querySelector('.vision-preset-reset') as HTMLButtonElement;
+    expect(reset.textContent).toBe('a11yPresetReset');
+    act(() => reset.click());
+    expect(range().getAttribute('aria-valuetext')).toBe('150%');
+    expect(host.querySelector('.vision-preset-reset')).toBeNull();
+    act(() => preset().click());
+    expect(document.documentElement.dataset.textScale).toBeUndefined();
+  });
+
   it('when the device asks for more contrast, the switch shows it on and says why', () => {
     system.moreContrast = true;
     act(() => root.render(<AccessibilitySettings />));
-    const contrast = switches()[1];
+    const contrast = switches()[2];
     expect(contrast.getAttribute('aria-checked')).toBe('true');
     expect(contrast.disabled).toBe(true);
     expect(host.textContent).toContain('a11yHighContrastSystem');

@@ -51,6 +51,8 @@ Always respect the following design instructions to maintain a cohesive, profess
 
 - **Visão** (`src/lib/visionPreferences.ts`, kept on the device like reduce motion): text size 100–200%,
   reading spacing and high contrast (also on while the system asks for `prefers-contrast: more`).
+  On top, the **Ajuste padrão para a visão** (owner, 2026-11-07): one opt-in switch for text 150%, reading
+  spacing and high contrast, with **REPOR AJUSTE PADRÃO** once changed; Aparência links to Acessibilidade.
 - The same Visão exists on HIMMIH Business and HIMMIH Ads, on their own Acessibilidade page (`/accessibility`,
   `src/looks/`; owner, 2026-11-07: "Acessibilidade deve ficar mesmo na página acessibilidade"), kept on that device.
 - **Every text size on immitrip.com, Business and Ads scales.** Write sizes through the scale: the `.text-*` utilities,

@@ -20,5 +20,12 @@ export function looksWords(t: (key: string) => string): LooksWords {
     reduceMotion: t('looks.reduceMotion'),
     reduceMotionDesc: t('looks.reduceMotionDesc'),
     reduceMotionSystem: t('looks.reduceMotionSystem'),
+    a11yTitle: t('looks.a11yTitle'),
+    a11yDesc: t('looks.a11yDesc'),
+    a11yOpen: t('looks.a11yOpen'),
+    presetTitle: t('looks.presetTitle'),
+    presetDesc: t('looks.presetDesc'),
+    presetChanged: t('looks.presetChanged'),
+    presetReset: t('looks.presetReset'),
   };
 }

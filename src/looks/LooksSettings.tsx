@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Accessibility, Check } from 'lucide-react';
 import { THEMES, type Theme } from '../lib/themeModes';
 import { reduceMotionChosen, setReduceMotion, systemPrefersReducedMotion } from '../lib/reduceMotion';
 import {
-  TEXT_SCALES, highContrastChosen, readingSpacingChosen, setHighContrast, setReadingSpacing, setTextScale,
-  subscribeVisionPreferences, systemPrefersMoreContrast, textScaleChosen,
+  TEXT_SCALES, applyVisionPreset, clearVisionPreset, highContrastChosen, matchesVisionPreset, readingSpacingChosen,
+  setHighContrast, setReadingSpacing, setTextScale, subscribeVisionPreferences, systemPrefersMoreContrast, textScaleChosen,
+  visionPresetChosen,
 } from '../lib/visionPreferences';
 import './looks.css';
 
@@ -36,6 +37,15 @@ export interface LooksWords {
   reduceMotion: string;
   reduceMotionDesc: string;
   reduceMotionSystem: string;
+  /** Aparência's way to Acessibilidade. */
+  a11yTitle: string;
+  a11yDesc: string;
+  a11yOpen: string;
+  /** The default vision setting (text 150%, reading spacing, high contrast) and its reset. */
+  presetTitle: string;
+  presetDesc: string;
+  presetChanged: string;
+  presetReset: string;
 }
 
 const percent = (scale: number) => `${Math.round(scale * 100)}%`;
@@ -77,7 +87,13 @@ function Preview({ look }: { look: Theme }) {
   );
 }
 
-export function LooksPicker({ theme, onChoose, words }: { theme: Theme; onChoose: (theme: Theme) => void; words: LooksWords }) {
+export function LooksPicker({ theme, onChoose, words, onOpenAccessibility }: {
+  theme: Theme;
+  onChoose: (theme: Theme) => void;
+  words: LooksWords;
+  /** Opens the Acessibilidade page (the owner: Aparência shows the way there, for whoever needs help to see). */
+  onOpenAccessibility?: () => void;
+}) {
   return (
     <section className="lk-card" aria-labelledby="lk-appearance">
       <h2 className="lk-heading" id="lk-appearance">{words.appearance}</h2>
@@ -96,6 +112,17 @@ export function LooksPicker({ theme, onChoose, words }: { theme: Theme; onChoose
         })}
       </div>
       <p className="lk-note">{words.appearanceNote}</p>
+      {onOpenAccessibility && (
+        <div className="lk-a11y">
+          <div className="lk-a11y-text">
+            <p className="lk-row-title">{words.a11yTitle}</p>
+            <p className="lk-row-desc">{words.a11yDesc}</p>
+          </div>
+          <button type="button" className="lk-btn" onClick={onOpenAccessibility}>
+            <Accessibility size={16} aria-hidden="true" />{words.a11yOpen}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -107,11 +134,36 @@ export function VisionSettings({ words }: { words: LooksWords }) {
   const [spacing, setSpacing] = useState(readingSpacingChosen);
   const [contrast, setContrast] = useState(highContrastChosen);
   const [contrastBySystem, setContrastBySystem] = useState(systemPrefersMoreContrast);
-  useEffect(() => subscribeVisionPreferences(() => setContrastBySystem(systemPrefersMoreContrast())), []);
+  const [preset, setPreset] = useState(visionPresetChosen);
+  const [presetIntact, setPresetIntact] = useState(matchesVisionPreset);
+  // Every change — a switch here, the default setting, the system's own contrast — re-reads all of it.
+  useEffect(() => subscribeVisionPreferences(() => {
+    setScale(textScaleChosen());
+    setSpacing(readingSpacingChosen());
+    setContrast(highContrastChosen());
+    setContrastBySystem(systemPrefersMoreContrast());
+    setPreset(visionPresetChosen());
+    setPresetIntact(matchesVisionPreset());
+  }), []);
 
   const step = Math.max(0, TEXT_SCALES.indexOf(scale));
   return (
     <>
+      <section className="lk-card" aria-labelledby="lk-preset">
+        <div className="lk-row lk-row--first">
+          <div className="lk-row-text">
+            <p className="lk-row-title" id="lk-preset">{words.presetTitle}</p>
+            <p className="lk-row-desc">{words.presetDesc}</p>
+          </div>
+          <Toggle checked={preset} label={words.presetTitle} onChange={(next) => (next ? applyVisionPreset() : clearVisionPreset())} />
+        </div>
+        {preset && !presetIntact && (
+          <div className="lk-preset-changed">
+            <p className="lk-row-desc">{words.presetChanged}</p>
+            <button type="button" className="lk-btn lk-btn--reset" onClick={applyVisionPreset}>{words.presetReset}</button>
+          </div>
+        )}
+      </section>
       <section className="lk-card" aria-labelledby="lk-vision">
         <h2 className="lk-heading" id="lk-vision">{words.vision}</h2>
         <div className="lk-size">

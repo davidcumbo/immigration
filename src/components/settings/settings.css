@@ -156,3 +156,19 @@ a.ui-list-row { text-decoration: none; }
 
 /* Settings › Também da HIMMIH › a product: Continue sits under the lead, in reach without scrolling. */
 .product-continue { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }
+
+/* Settings › Acessibilidade: "Repor ajuste padrão", shown once the member changed the default vision setting. */
+.vision-preset-changed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 0 16px 14px; }
+.vision-preset-reset {
+  flex: none; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--color-accent); color: #000000;
+  font-size: calc(14px * var(--a11y-text, 1)); font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase;
+}
+.vision-preset-reset:hover { background: var(--color-accent-hover); }
+.vision-preset-reset:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+/* Settings › Aparência: the way to Acessibilidade, for whoever needs help to see. */
+.appearance-a11y { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 14px; border: 1px solid var(--color-border); border-radius: 14px; }
+.appearance-a11y-text { min-width: 0; flex: 1 1 220px; }
+.appearance-a11y-title { font-weight: 800; }
+.appearance-a11y-desc { margin-top: 2px; color: var(--color-muted-foreground); font-size: calc(13px * var(--a11y-text, 1)); }
+.appearance-a11y .settings-cta { width: auto; height: 44px; margin-top: 0; padding: 0 18px; }

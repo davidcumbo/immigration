@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  TEXT_SCALES, applyVisionPreferences, highContrastChosen, readingSpacingChosen, setHighContrast, setReadingSpacing,
-  setTextScale, startVisionPreferences, subscribeVisionPreferences, textScaleChosen,
+  TEXT_SCALES, VISION_PRESET, applyVisionPreferences, applyVisionPreset, clearVisionPreset, highContrastChosen,
+  matchesVisionPreset, readingSpacingChosen, setHighContrast, setReadingSpacing, setTextScale, startVisionPreferences,
+  subscribeVisionPreferences, textScaleChosen, visionPresetChosen,
 } from './visionPreferences';
 
 let systemMoreContrast = false;
@@ -80,6 +81,34 @@ describe('Acessibilidade › Visão', () => {
     const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
     expect(() => setHighContrast(true)).not.toThrow();
     spy.mockRestore();
+  });
+});
+
+describe('the default vision setting', () => {
+  it('is off until the member opts in, then sets text at 150%, reading spacing and high contrast', () => {
+    expect(visionPresetChosen()).toBe(false);
+    applyVisionPreset();
+    expect(VISION_PRESET).toEqual({ textScale: 1.5, readingSpacing: true, highContrast: true });
+    expect([visionPresetChosen(), matchesVisionPreset()]).toEqual([true, true]);
+    expect(root()).toMatchObject({ textScale: '1.5', readingSpacing: 'true', contrast: 'high' });
+  });
+
+  it('knows when the member changed it, and "Repor ajuste padrão" puts it back', () => {
+    applyVisionPreset();
+    setTextScale(2);
+    setHighContrast(false);
+    expect([visionPresetChosen(), matchesVisionPreset()]).toEqual([true, false]);
+    applyVisionPreset();
+    expect(matchesVisionPreset()).toBe(true);
+    expect(root()).toMatchObject({ textScale: '1.5', contrast: 'high' });
+  });
+
+  it('switching it off goes back to the platform\'s own sizes and contrast', () => {
+    applyVisionPreset();
+    clearVisionPreset();
+    expect([visionPresetChosen(), textScaleChosen(), readingSpacingChosen(), highContrastChosen()]).toEqual([false, 1, false, false]);
+    expect(root().textScale).toBeUndefined();
+    expect(root().contrast).toBeUndefined();
   });
 });
 

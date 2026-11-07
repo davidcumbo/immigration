@@ -3,6 +3,7 @@ import { useCrumb } from '../AdsManagerShell';
 import { useAdsT } from '../i18n';
 import { looksWords } from '../looksWords';
 import { useAdsTheme } from '../theme';
+import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../ui';
 
 /**
@@ -14,10 +15,11 @@ export function AppearancePage() {
   useCrumb(null);
   const { t } = useAdsT();
   const [theme, setTheme] = useAdsTheme();
+  const navigate = useNavigate();
   return (
     <div className="mx-auto w-full max-w-3xl">
       <PageHeader title={t('looks.title')} description={t('looks.description')} />
-      <LooksPicker theme={theme} onChoose={setTheme} words={looksWords(t)} />
+      <LooksPicker theme={theme} onChoose={setTheme} words={looksWords(t)} onOpenAccessibility={() => navigate('/accessibility')} />
     </div>
   );
 }

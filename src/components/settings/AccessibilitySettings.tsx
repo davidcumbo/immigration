@@ -4,8 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { reduceMotionChosen, setReduceMotion, systemPrefersReducedMotion } from '../../lib/reduceMotion';
 import {
-  TEXT_SCALES, highContrastChosen, readingSpacingChosen, setHighContrast, setReadingSpacing, setTextScale,
-  subscribeVisionPreferences, systemPrefersMoreContrast, textScaleChosen,
+  TEXT_SCALES, applyVisionPreset, clearVisionPreset, highContrastChosen, matchesVisionPreset, readingSpacingChosen,
+  setHighContrast, setReadingSpacing, setTextScale, subscribeVisionPreferences, systemPrefersMoreContrast, textScaleChosen,
+  visionPresetChosen,
 } from '../../lib/visionPreferences';
 import { safeContactHref } from '../../lib/safeUrl';
 import { CONTACT_ADDRESSES } from '../../content/legal/entity';
@@ -21,6 +22,9 @@ const percent = (scale: number) => `${Math.round(scale * 100)}%`;
  * member's own "reduce motion" (src/lib/reduceMotion.ts), the accessibility statement and where to
  * write about a barrier. High contrast and reduce motion also follow the device's own settings:
  * while the system asks for either, the switch shows it on and says why.
+ *
+ * On top, the default vision setting (the owner, 2026-11-07): one switch for text at 150%, reading
+ * spacing and high contrast, with "Repor ajuste padrão" once the member has changed any of them.
  */
 export function AccessibilitySettings() {
   const { t } = useLanguage();
@@ -31,9 +35,18 @@ export function AccessibilitySettings() {
   const [spacing, setSpacing] = useState(readingSpacingChosen);
   const [contrast, setContrast] = useState(highContrastChosen);
   const [contrastBySystem, setContrastBySystem] = useState(systemPrefersMoreContrast);
+  const [preset, setPreset] = useState(visionPresetChosen);
+  const [presetIntact, setPresetIntact] = useState(matchesVisionPreset);
 
-  // The system's contrast setting can change while this screen is open.
-  useEffect(() => subscribeVisionPreferences(() => setContrastBySystem(systemPrefersMoreContrast())), []);
+  // Every change — a switch here, the default setting, the system's own contrast — re-reads all of it.
+  useEffect(() => subscribeVisionPreferences(() => {
+    setScale(textScaleChosen());
+    setSpacing(readingSpacingChosen());
+    setContrast(highContrastChosen());
+    setContrastBySystem(systemPrefersMoreContrast());
+    setPreset(visionPresetChosen());
+    setPresetIntact(matchesVisionPreset());
+  }), []);
 
   const step = Math.max(0, TEXT_SCALES.indexOf(scale));
   const fill = `${(step / (TEXT_SCALES.length - 1)) * 100}%`;
@@ -41,6 +54,17 @@ export function AccessibilitySettings() {
   return (
     <>
       <h2 className="ui-section-label">{t('a11yVision')}</h2>
+      <UiCard className="mb-4">
+        <UiRow title={t('a11yPresetTitle')} desc={t('a11yPresetDesc')}>
+          <Switch checked={preset} label={t('a11yPresetTitle')} onChange={(next) => (next ? applyVisionPreset() : clearVisionPreset())} />
+        </UiRow>
+        {preset && !presetIntact && (
+          <div className="vision-preset-changed">
+            <p className="ui-row-desc">{t('a11yPresetChanged')}</p>
+            <button type="button" className="vision-preset-reset" onClick={applyVisionPreset}>{t('a11yPresetReset')}</button>
+          </div>
+        )}
+      </UiCard>
       <UiCard>
         <div className="vision-size">
           <div className="vision-size-head">

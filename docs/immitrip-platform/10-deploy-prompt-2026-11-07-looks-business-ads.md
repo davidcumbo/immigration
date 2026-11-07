@@ -53,6 +53,9 @@ por esta ordem, parando em qualquer passo que falhe. Nunca me peças para colar 
    - No Business, menu da conta › Aparência → Preto e branco; voltar ao separador do
      immitrip.com (passado um minuto) → também em Preto e branco; o Ads também.
    - `select theme from public.profiles where id = '<conta de teste>'` acompanha cada mudança.
+   - Aparência (nos três): o cartão "Precisa de ajuste para a visão?" abre Acessibilidade. Em Acessibilidade,
+     ligar "Ajuste padrão para a visão" põe texto a 150%, espaço de leitura e contraste alto; mudar o tamanho faz
+     aparecer REPOR AJUSTE PADRÃO, que volta ao ajuste; desligá-lo volta ao normal.
    - Business e Ads, menu da conta › Acessibilidade: tamanho do texto a 150% e 200% sem deslizar para o lado; contraste alto e espaço de
      leitura ligam e desligam; num telemóvel com "Aumentar contraste" o contraste alto aparece ligado.
    - Pagamentos, transferências e planos: exatamente como antes.

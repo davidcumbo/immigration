@@ -7,6 +7,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const state = vi.hoisted(() => ({ theme: 'dark', chosen: [] as string[] }));
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
+const navigated = vi.hoisted(() => [] as string[]);
+vi.mock('react-router-dom', () => ({ useNavigate: () => (to: string) => navigated.push(to) }));
 vi.mock('../../lib/ThemeContext', () => ({ useTheme: () => ({ theme: state.theme, setTheme: (next: string) => state.chosen.push(next) }) }));
 
 import { AppearanceSettings } from './AppearanceSettings';
@@ -41,6 +43,14 @@ describe('Settings › Aparência', () => {
     act(() => (host.querySelectorAll('[role="radio"]')[2] as HTMLButtonElement).click());
     act(() => (host.querySelectorAll('[role="radio"]')[3] as HTMLButtonElement).click());
     expect(state.chosen).toEqual(['light', 'pink', 'mono']);
+  });
+
+  it('shows the way to Acessibilidade for whoever needs help to see', () => {
+    act(() => root.render(<AppearanceSettings />));
+    expect(host.textContent).toContain('appearanceA11yTitle');
+    const open = Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.includes('appearanceA11yOpen')) as HTMLButtonElement;
+    act(() => open.click());
+    expect(navigated.at(-1)).toBe('/settings?section=accessibility');
   });
 
   it('Pink shows as chosen when it is the look', () => {
