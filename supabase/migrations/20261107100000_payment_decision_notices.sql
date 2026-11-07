@@ -109,7 +109,8 @@ $guard$;
 -- 1. The texts
 -- ---------------------------------------------------------------------------
 -- p_kind: plan | credits | claim | ad_deposit. p_decision: approved | rejected.
--- p_subject: the plan's name, the number of credits, or the amount with its currency.
+-- p_subject: the plan's name, the number of credits, or the amount with its currency, two decimals
+-- ("14.99 EUR", as the triggers below write it).
 -- p_detail: the date the plan is active until (plan approvals only).
 create or replace function public.notice_payment_decision(
   p_kind text, p_decision text, p_subject text, p_reference text, p_detail text, p_note text
@@ -170,9 +171,6 @@ begin
 end;
 $$;
 revoke all on function public.notice_payment_decision(text, text, text, text, text, text) from public, anon, authenticated;
-
--- An amount as the notices write it: two decimals and the currency code ("14.99 EUR").
--- (Inline in each trigger: to_char(x, 'FM999999999999990.00') || ' ' || currency.)
 
 -- ---------------------------------------------------------------------------
 -- 2. The writer
