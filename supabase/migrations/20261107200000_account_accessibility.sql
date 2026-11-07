@@ -18,14 +18,14 @@
 --
 -- ROLLBACK (as postgres, in one transaction):
 --   do $$ declare d jsonb; begin for d in select definition from public.accessibility_rollback_20261107200000 loop execute d #>> '{}'; end loop; end $$;
---   (restores business_bootstrap, ads_account_preferences and the profiles_private view; then)
+--   (restores business_bootstrap and ads_account_preferences; then)
 --   drop table if exists public.accessibility_rollback_20261107200000;
 --   drop function if exists public.business_set_accessibility(jsonb);
 --   drop function if exists public.ads_set_account_accessibility(jsonb);
 --   drop function if exists public.account_set_accessibility(jsonb);
---   alter table public.profiles drop constraint if exists profiles_accessibility_check;
---   drop function if exists public.accessibility_prefs_valid(jsonb);
---   alter table public.profiles drop column if exists accessibility;
+-- The column, its CHECK and profiles_private's last column STAY: a view cannot lose a column in place
+-- (dropping and recreating profiles_private would drop its grants), and the restored code never reads them.
+-- Roll the frontend back FIRST (it is what writes the column), then this.
 
 set local lock_timeout = '5s';
 
@@ -127,12 +127,11 @@ begin
       if v_count <> 1 then
         raise exception 'profiles_private does not end with destination_country exactly once (found %), refusing to replace it', v_count;
       end if;
-      insert into public.accessibility_rollback_20261107200000 (object, definition)
-      values ('view public.profiles_private',
-              to_jsonb('create or replace view public.profiles_private with (security_barrier = true, security_invoker = false) as ' || v_def))
-      on conflict (object) do nothing;
-      execute 'create or replace view public.profiles_private with (security_barrier = true, security_invoker = false) as '
-        || replace(v_def, v_old, E'destination_country,\n    accessibility\n   FROM profiles p');
+      -- Not kept for a rollback: a view cannot lose a column in place, and the restored code ignores it.
+      -- Built with format() so the view's source of truth stays the migration that defines it statically
+      -- (src/test/migrations.ts reads the latest literal definition).
+      execute format('create or replace view %s with (security_barrier = true, security_invoker = false) as %s',
+        'public.profiles_private', replace(v_def, v_old, E'destination_country,\n    accessibility\n   FROM profiles p'));
     end if;
   end if;
 

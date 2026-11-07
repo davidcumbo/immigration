@@ -108,6 +108,7 @@ describe('module graph isolation', () => {
       // The account's look and Visão (text size, reading spacing, contrast, motion): framework-free.
       'src/lib/themeModes.ts',
       'src/lib/visionPreferences.ts',
+      'src/lib/accountAccessibility.ts',
       'src/lib/reduceMotion.ts',
       // The bank-transfer reference parser and search the staff queues share (HB-/HC- here); it imports nothing.
       'src/lib/paymentReferences.ts',

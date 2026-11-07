@@ -148,6 +148,7 @@ describe('module graph isolation', () => {
       // The account's look and Visão (text size, reading spacing, contrast, motion): framework-free.
       'src/lib/themeModes.ts',
       'src/lib/visionPreferences.ts',
+      'src/lib/accountAccessibility.ts',
       'src/lib/reduceMotion.ts',
       // HIMMIH TRIP's own question before the browser's, and the bank-transfer evidence on the device (the location and
       // the selfie after a visible countdown): framework-free — no React, no Supabase, no app dictionary; the shell
