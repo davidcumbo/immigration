@@ -64,7 +64,7 @@ export interface BusinessEnv extends PaymentsEnv {
   SIGNING_SECRET: string;
   /** The platform bucket: Business reads private/talent-cv/* and writes partner-offers/*, market-listings/* and org-branding/*; the bank-transfer evidence (private/transfer-evidence/*) only through worker/transferEvidence.ts. */
   MEDIA?: R2Bucket;
-  /** Cloudflare Images: re-encodes a product photo that is outside the image profile. */
+  /** Cloudflare Images: re-encodes an uploaded picture (product photo, offer image, logo, cover) that is outside the image profile. */
   IMAGES?: ImagesBinding;
 }
 
@@ -790,68 +790,30 @@ async function readUploadedFile(request: Request, deps: BusinessDeps, maxBytes: 
   }
 }
 
-// ── HIMMIH Partners: offer images ────────────────────────────────────────────────────────
+// ── Measured pictures: HIMMIH BUY product photos, HIMMIH Partners offer images, and the ──────
+// ── organization's logo and cover ─────────────────────────────────────────────────────────
 
-const PARTNER_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
-const PARTNER_IMAGE_TYPES: Record<string, { ext: string; signature: (bytes: Uint8Array) => boolean }> = {
-  "image/jpeg": { ext: "jpg", signature: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
-  "image/png": { ext: "png", signature: (b) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v) },
-  "image/webp": {
-    ext: "webp",
-    signature: (b) => [0x52, 0x49, 0x46, 0x46].every((v, i) => b[i] === v) && [0x57, 0x45, 0x42, 0x50].every((v, i) => b[8 + i] === v),
-  },
-};
-
+const MEASURED_IMAGE_MESSAGE = "Choose a JPEG, PNG or WebP image of 15 MB or less.";
 /**
- * POST /api/biz/partners/image?org=… (multipart, field "file") — an image for an offer of an
- * APPROVED partner. Same-origin + session + CSRF like every write; the database decides whether the
- * caller may manage that organization's offers (business_partner_can_upload); the Worker checks
- * size, declared type AND file signature, then stores it under partner-offers/<org>/<uuid>.<ext>
- * — the only path business_partner_save_offer accepts for that organization.
+ * Bytes a member may upload through these routes per day, all organizations and routes together
+ * (the per-upload ceiling is IMAGE_HARD_LIMITS.MAX_INPUT_BYTES; what is stored is at most the profile's 2 MB).
  */
-async function handlePartnerImage(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
-  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
-  await rateLimit(deps, session.uid, "upload");
-  const org = url.searchParams.get("org") || "";
-  if (!UUID_RE.test(org)) throw new BusinessHttpError(400, "Invalid request.");
-  const declared = Number(request.headers.get("Content-Length") || "0");
-  if (!declared || declared > PARTNER_IMAGE_MAX_BYTES + 64 * 1024) throw new BusinessHttpError(413, "Request too large.");
-  const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
-  if (type !== "multipart/form-data") throw new BusinessHttpError(415, "Invalid request.");
-  if (!env.MEDIA) throw new BusinessHttpError(503, "HIMMIH Business is not configured yet.");
-
-  const allowed = await userRpc(env, session.at, "business_partner_can_upload", { p_org_id: org });
-  if (!allowed.ok) {
-    const mapped = mapBusinessRpcError(allowed.status, allowed.data);
-    throw new BusinessHttpError(mapped.status, mapped.error);
-  }
-
-  const file = await readUploadedFile(request, deps, PARTNER_IMAGE_MAX_BYTES + 64 * 1024);
-  if (!(file instanceof File) || file.size === 0 || file.size > PARTNER_IMAGE_MAX_BYTES) {
-    throw new BusinessHttpError(413, "Choose a JPEG, PNG or WebP image of 5 MB or less.");
-  }
-  const kind = PARTNER_IMAGE_TYPES[file.type];
-  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-  if (!kind || !kind.signature(head)) throw new BusinessHttpError(415, "Choose a JPEG, PNG or WebP image of 5 MB or less.");
-
-  const key = `partner-offers/${org.toLowerCase()}/${crypto.randomUUID()}.${kind.ext}`;
-  await env.MEDIA.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
-  logEvent("business_partner_image_uploaded", { user: session.uid, org });
-  return jsonResponse(deps, { data: { url: `/media/${key}` } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
-}
-
-// ── Measured pictures: HIMMIH BUY product photos, and the organization's logo and cover ──────
-
-const MARKET_IMAGE_MESSAGE = "Choose a JPEG, PNG or WebP image of 15 MB or less.";
-/** Stored bytes a member may add to an organization per day (the per-upload ceiling is the profile's 2 MB). */
-const MARKET_UPLOAD_DAILY_BYTES = 200 * 1024 * 1024;
+const MEASURED_UPLOAD_DAILY_BYTES = 200 * 1024 * 1024;
 
 interface MeasuredImageRoute {
   /** The database function that decides whether the caller may store this picture for the organization. */
-  permission: "business_market_can_upload" | "business_org_can_brand";
+  permission: "business_market_can_upload" | "business_org_can_brand" | "business_partner_can_upload";
   /** Where it lands, `<prefix>/<org>/<uuid>.<ext>`: the only path the matching save function accepts. */
-  prefix: "market-listings" | "org-branding";
+  prefix: "market-listings" | "org-branding" | "partner-offers";
   event: string;
+}
+
+/**
+ * POST /api/biz/partners/image?org=… (multipart, field "file") — an image for an offer of an APPROVED
+ * partner; business_partner_save_offer accepts only partner-offers/<org>/<uuid>.(jpg|png|webp) for it.
+ */
+function handlePartnerImage(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  return storeMeasuredImage(request, url, env, deps, { permission: "business_partner_can_upload", prefix: "partner-offers", event: "business_partner_image_uploaded" });
 }
 
 /**
@@ -897,18 +859,18 @@ async function storeMeasuredImage(request: Request, url: URL, env: BusinessEnv, 
 
   const file = await readUploadedFile(request, deps, IMAGE_HARD_LIMITS.MAX_INPUT_BYTES + 64 * 1024);
   if (!(file instanceof File) || file.size === 0 || file.size > IMAGE_HARD_LIMITS.MAX_INPUT_BYTES) {
-    throw new BusinessHttpError(413, MARKET_IMAGE_MESSAGE);
+    throw new BusinessHttpError(413, MEASURED_IMAGE_MESSAGE);
   }
-  if (!(await deps.allowRateLimit(session.uid, "business-upload-bytes", 86400, MARKET_UPLOAD_DAILY_BYTES, file.size))) {
+  if (!(await deps.allowRateLimit(session.uid, "business-upload-bytes", 86400, MEASURED_UPLOAD_DAILY_BYTES, file.size))) {
     throw new BusinessHttpError(429, "Too many requests. Please wait a moment and try again.");
   }
   const profile = IMAGE_PROFILES.standard;
   let bytes = new Uint8Array(await file.arrayBuffer());
   let measured = measureImage(bytes);
-  // A product photo, a logo and a cover are still pictures: an animation is refused before any decoder sees it.
-  if (measured?.format === "gif") throw new BusinessHttpError(415, MARKET_IMAGE_MESSAGE);
+  // A product photo, an offer image, a logo and a cover are still pictures: an animation is refused before any decoder sees it.
+  if (measured?.format === "gif") throw new BusinessHttpError(415, MEASURED_IMAGE_MESSAGE);
   const verdict = judgeImage(measured, bytes.byteLength, profile);
-  if (verdict.action === "reject") throw new BusinessHttpError(415, MARKET_IMAGE_MESSAGE);
+  if (verdict.action === "reject") throw new BusinessHttpError(415, MEASURED_IMAGE_MESSAGE);
   if (verdict.action === "normalize") {
     const normalized = await normalizeImage(env.IMAGES, bytes, profile);
     if (!normalized) throw new BusinessHttpError(415, "This image could not be optimized. Send a smaller JPEG or PNG.");
@@ -916,7 +878,7 @@ async function storeMeasuredImage(request: Request, url: URL, env: BusinessEnv, 
     measured = measureImage(bytes);
   }
   const stored = measured ? storedImageType(measured.format) : null;
-  if (!stored) throw new BusinessHttpError(415, MARKET_IMAGE_MESSAGE);
+  if (!stored) throw new BusinessHttpError(415, MEASURED_IMAGE_MESSAGE);
 
   const key = `${route.prefix}/${org.toLowerCase()}/${crypto.randomUUID()}.${stored.extension}`;
   await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: stored.contentType } });

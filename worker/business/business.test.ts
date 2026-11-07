@@ -400,47 +400,107 @@ describe('Talent CV download', () => {
 });
 
 describe('HIMMIH Partners offer images', () => {
-  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
-  function imageRequest(headers: Record<string, string>, bytes: Uint8Array = PNG, type = 'image/png', query = `org=${ORG}`) {
+  /** A PNG whose IHDR claims `side` × `side` pixels: enough for the profile to measure it. */
+  const png = (side: number) => {
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 0, 0, 0]);
+    new DataView(bytes.buffer).setUint32(16, side);
+    new DataView(bytes.buffer).setUint32(20, side);
+    return bytes;
+  };
+  /** A lossless WebP of 100 × 100 (VP8L header), what the IMAGES binding hands back. */
+  const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 30, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c, 10, 0, 0, 0, 0x2f, 0x63, 0xc0, 0x18, 0x00, 0, 0, 0, 0, 0, 0, 0]);
+  /** The CHECK on partner_offers.image_url and business_partner_save_offer's own test, for this organization. */
+  const SAVED_SHAPE = new RegExp(`^/media/partner-offers/${ORG}/[0-9a-f-]{36}\\.(jpg|png|webp)$`);
+  async function imageRequest(headers: Record<string, string>, bytes: Uint8Array = png(800), type = 'image/png', query = `org=${ORG}`) {
     const form = new FormData();
     form.set('file', new File([bytes], 'offer.png', { type }));
-    const request = new Request(`${BUSINESS}/api/biz/partners/image?${query}`, { method: 'POST', body: form, headers: { Origin: BUSINESS, 'Sec-Fetch-Site': 'same-origin', ...headers } });
-    return request;
+    const draft = new Request(`${BUSINESS}/api/biz/partners/image?${query}`, { method: 'POST', body: form, headers: { Origin: BUSINESS, 'Sec-Fetch-Site': 'same-origin', ...headers } });
+    const body = await draft.arrayBuffer();
+    const sized = new Headers(draft.headers);
+    sized.set('Content-Length', String(body.byteLength));
+    return new Request(draft.url, { method: 'POST', headers: sized, body });
   }
-  const withLength = async (request: Request) => {
-    const body = await request.arrayBuffer();
-    const headers = new Headers(request.headers);
-    headers.set('Content-Length', String(body.byteLength));
-    return new Request(request.url, { method: 'POST', headers, body });
-  };
-  const mediaEnv = (puts: string[]) => makeEnv({ MEDIA: { put: async (key: string) => { puts.push(key); return null; } } as unknown as R2Bucket });
+  type Put = { key: string; type?: string; bytes: number };
+  const mediaEnv = (puts: Put[], images?: BusinessEnv['IMAGES']) => makeEnv({
+    MEDIA: { put: async (key: string, body: Uint8Array, options?: { httpMetadata?: { contentType?: string } }) => { puts.push({ key, type: options?.httpMetadata?.contentType, bytes: body.byteLength }); return null; } } as unknown as R2Bucket,
+    IMAGES: images,
+  });
+  const reencoder = (decoded: unknown[] = []) => ({
+    input: (source: unknown) => { decoded.push(source); return { transform: () => ({ output: async () => ({ response: () => new Response(WEBP) }) }) }; },
+  }) as unknown as BusinessEnv['IMAGES'];
+  const allowingDb = () => vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    expect(String(input)).toBe('https://db.test/rest/v1/rpc/business_partner_can_upload');
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer biz-access');
+    expect(JSON.parse(String(init?.body))).toEqual({ p_org_id: ORG });
+    return new Response('true', { status: 200 });
+  }));
 
-  it('asks the database first, then stores a verified image under the organization prefix', async () => {
+  it('asks the database first, then stores an in-profile image as sent under the organization prefix', async () => {
     const { cookie, csrf } = await sessionCookieHeader();
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(input)).toBe('https://db.test/rest/v1/rpc/business_partner_can_upload');
-      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer biz-access');
-      return new Response('true', { status: 200 });
-    }));
-    const puts: string[] = [];
-    const response = await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf })), mediaEnv(puts));
+    allowingDb();
+    const puts: Put[] = [];
+    const response = await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }), mediaEnv(puts));
     expect(response?.status).toBe(200);
     const body = await response!.json() as { data: { url: string } };
-    expect(body.data.url).toMatch(new RegExp(`^/media/partner-offers/${ORG}/[0-9a-f-]{36}\\.png$`));
-    expect(puts).toEqual([body.data.url.slice('/media/'.length)]);
+    expect(body.data.url).toMatch(SAVED_SHAPE);
+    expect(body.data.url).toMatch(/\.png$/);
+    expect(puts).toEqual([{ key: body.data.url.slice('/media/'.length), type: 'image/png', bytes: png(800).byteLength }]);
   });
 
-  it('refuses without CSRF, cross-site, a disguised file, or when the database refuses', async () => {
+  it('re-encodes an image outside the profile and stores only the re-encoded output', async () => {
     const { cookie, csrf } = await sessionCookieHeader();
-    const puts: string[] = [];
+    allowingDb();
+    const puts: Put[] = [];
+    const response = await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, png(4000)), mediaEnv(puts, reencoder()));
+    expect(response?.status).toBe(200);
+    const body = await response!.json() as { data: { url: string } };
+    // The stored format is the measured output's, and still one the offer may be saved with.
+    expect(body.data.url).toMatch(SAVED_SHAPE);
+    expect(body.data.url).toMatch(/\.webp$/);
+    expect(puts).toEqual([{ key: body.data.url.slice('/media/'.length), type: 'image/webp', bytes: WEBP.byteLength }]);
+  });
+
+  it('refuses what it cannot measure or re-encode, and never hands a decompression bomb to a decoder', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    allowingDb();
+    const puts: Put[] = [];
+    // A PNG signature with nothing measurable behind it is not an image.
+    const headerOnly = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, headerOnly), mediaEnv(puts)))?.status).toBe(415);
+    // Out of profile with no re-encoder: refused, the oversized original is never the fallback.
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, png(4000)), mediaEnv(puts)))?.status).toBe(415);
+    const decoded: unknown[] = [];
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, png(20000)), mediaEnv(puts, reencoder(decoded))))?.status).toBe(415);
+    expect(decoded).toEqual([]);
+    const gif = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 100, 0, 100, 0, 0, 0, 0, 0, 0, 0]);
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, gif, 'image/gif'), mediaEnv(puts, reencoder())))?.status).toBe(415);
+    expect(puts).toEqual([]);
+  });
+
+  it("spends the member's daily upload budget with the bytes that arrived", async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    allowingDb();
+    const puts: Put[] = [];
+    const asked: Array<{ kind: string; max: number; cost?: number }> = [];
+    const deps = makeDeps({
+      allowRateLimit: async (_key, kind, _window, max, cost) => { asked.push({ kind, max, cost }); return kind !== 'business-upload-bytes'; },
+    });
+    const response = await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }), mediaEnv(puts), deps);
+    expect(response?.status).toBe(429);
+    expect(asked).toContainEqual({ kind: 'business-upload-bytes', max: 200 * 1024 * 1024, cost: png(800).byteLength });
+    expect(puts).toEqual([]);
+  });
+
+  it('refuses without CSRF, cross-site, a disguised file, a bad organization id, or when the database refuses', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const puts: Put[] = [];
     vi.stubGlobal('fetch', vi.fn(async () => new Response('true', { status: 200 })));
-    expect((await call(await withLength(imageRequest({ Cookie: cookie })), mediaEnv(puts)))?.status).toBe(403);
-    expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf, Origin: 'https://evil.example' })), mediaEnv(puts)))?.status).toBe(403);
-    expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, new TextEncoder().encode('<svg onload=alert(1)>'), 'image/png')), mediaEnv(puts)))?.status).toBe(415);
-    expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, PNG, 'image/svg+xml')), mediaEnv(puts)))?.status).toBe(415);
-    expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, PNG, 'image/png', 'org=x')), mediaEnv(puts)))?.status).toBe(400);
+    expect((await call(await imageRequest({ Cookie: cookie }), mediaEnv(puts)))?.status).toBe(403);
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf, Origin: 'https://evil.example' }), mediaEnv(puts)))?.status).toBe(403);
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, new TextEncoder().encode('<svg onload=alert(1)>'), 'image/png'), mediaEnv(puts)))?.status).toBe(415);
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, png(800), 'image/png', 'org=x'), mediaEnv(puts)))?.status).toBe(400);
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: '42501', message: 'business: offers open once HIMMIH approves your partnership' }), { status: 403 })));
-    expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf })), mediaEnv(puts)))?.status).toBe(403);
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }), mediaEnv(puts)))?.status).toBe(403);
     expect(puts).toEqual([]);
   });
 });

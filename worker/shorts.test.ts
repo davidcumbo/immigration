@@ -4,6 +4,7 @@ import {
   finalKeyFor,
   isShortId,
   isWebp,
+  judgePosterImage,
   mintPlaybackToken,
   posterExtensionFor,
   posterKeyFor,
@@ -131,6 +132,41 @@ describe('sniffPosterContentType', () => {
     ]))).toBeNull();
     // HTML, the classic content-sniffing payload for an object served as an image.
     expect(sniffPosterContentType(new TextEncoder().encode('<html><script>'))).toBeNull();
+  });
+});
+
+// The sniff says only what a poster claims to be. The image profile reads what it MEASURES:
+// a few bytes of WebP can declare a canvas no browser should be asked to decode.
+describe('judgePosterImage', () => {
+  const ascii = (value: string) => Array.from(value, (c) => c.charCodeAt(0));
+  const le24 = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255];
+  const be32 = (n: number) => [(n >>> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const webp = (w: number, h: number) => new Uint8Array([
+    ...ascii('RIFF'), 0, 0, 0, 0, ...ascii('WEBP'), ...ascii('VP8X'), 10, 0, 0, 0, 0, 0, 0, 0, ...le24(w - 1), ...le24(h - 1),
+  ]);
+  const png = (w: number, h: number) => new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), ...ascii('IHDR'), ...be32(w), ...be32(h), 8, 2, 0, 0, 0,
+  ]);
+
+  it('accepts the frame of a delivery-profile video in either orientation, under its measured type', () => {
+    expect(judgePosterImage(webp(720, 1280))).toEqual({ ok: true, contentType: 'image/webp' });
+    expect(judgePosterImage(png(1280, 720))).toEqual({ ok: true, contentType: 'image/png' });
+  });
+
+  it('refuses a decompression bomb outright', () => {
+    expect(judgePosterImage(webp(16383, 16383))).toEqual({ ok: false, reason: 'image_dimensions' });
+    expect(judgePosterImage(png(30_000, 30_000))).toEqual({ ok: false, reason: 'image_dimensions' });
+  });
+
+  it('refuses what the profile would only keep after re-encoding — a poster is stored as sent or not at all', () => {
+    expect(judgePosterImage(png(4000, 3000))).toEqual({ ok: false, reason: 'image_dimensions' });
+  });
+
+  it('refuses a signature with nothing readable behind it, and anything that is not a poster format', () => {
+    expect(judgePosterImage(new Uint8Array([0xff, 0xd8, 0xff, ...ascii('<script>alert(1)</script>')])))
+      .toEqual({ ok: false, reason: 'image_unreadable' });
+    expect(judgePosterImage(new Uint8Array([...ascii('GIF89a'), 1, 0, 1, 0, 0, 0, 0, 0])))
+      .toEqual({ ok: false, reason: 'poster_format' });
   });
 });
 
@@ -644,5 +680,73 @@ describe('probeMp4 — long videos', () => {
     expect((await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength)).ok).toBe(false);
     expect((await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength, 1800)).ok).toBe(true);
     expect((await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength, 1200)).ok).toBe(false);
+  });
+});
+
+// --- Hostile box trees -------------------------------------------------------------------
+// The probe reads fields at the offsets the format defines, in bytes the uploader chose. A box
+// shorter than its own layout must come back as a refusal — which is what makes the upload
+// routes delete the object and abort the session — and never as a thrown error (a 500 that
+// skipped that cleanup and left the unmeasured object in the bucket).
+describe('probeMp4 — truncated and oversized boxes', () => {
+  /** fakeEnv, recording the length of every ranged read. */
+  function recordingEnv(bytes: Uint8Array) {
+    const lengths: number[] = [];
+    const env = {
+      MEDIA: {
+        async get(_key: string, options?: { range?: { offset: number; length?: number } }) {
+          const range = options?.range;
+          if (range?.length) lengths.push(range.length);
+          const slice = range ? bytes.slice(range.offset, range.length ? range.offset + range.length : undefined) : bytes;
+          return { arrayBuffer: async () => slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength) };
+        },
+      },
+    } as unknown as Env;
+    return { env, lengths };
+  }
+
+  it('refuses a movie header cut off at the end of the file instead of throwing', async () => {
+    // A 12-byte mvhd as the file's last box: its timescale and duration lie past the last byte.
+    const ftyp = box('ftyp', new TextEncoder().encode('isom'), u32(512));
+    const bytes = concat(ftyp, box('moov', videoTrack(720, 1280), box('mvhd', u32(0))));
+    await expect(probeMp4(fakeEnv(bytes), 'k', bytes.byteLength)).resolves.toEqual({ ok: false, reason: 'unreadable_metadata' });
+  });
+
+  it('refuses a track header cut off at the end of the file instead of throwing', async () => {
+    const ftyp = box('ftyp', new TextEncoder().encode('isom'), u32(512));
+    const bytes = concat(ftyp, box('moov', mvhd(600, 6000), box('trak', box('tkhd', u32(0), u32(0), u32(0)))));
+    await expect(probeMp4(fakeEnv(bytes), 'k', bytes.byteLength)).resolves.toEqual({ ok: false, reason: 'unreadable_metadata' });
+  });
+
+  it('refuses a fragment whose run header is cut off at the end of the file instead of throwing', async () => {
+    // A trun carrying only its version/flags: the sample count lies past the last byte.
+    const moof = box('moof', box('mfhd', u32(0), u32(1)), box('traf', box('tfhd', u32(0), u32(1)), box('trun', u32(0))));
+    const ftyp = box('ftyp', new TextEncoder().encode('isom'), u32(512), new TextEncoder().encode('isomavc1'));
+    const bytes = concat(ftyp, box('moov', mvhd(1000, 0), fragmentedVideoTrack(720, 1280), mvex(1, 512)), moof);
+    await expect(probeMp4(fakeEnv(bytes), 'k', bytes.byteLength)).resolves.toEqual({ ok: false, reason: 'unreadable_metadata' });
+  });
+
+  it('never reads a fragment header that claims to be larger than any real one', async () => {
+    // A small, valid moof whose header claims 100 MB: reading "the whole fragment" would have
+    // buffered that much out of R2.
+    const moof = moofFragment({ trackId: 1, sampleCount: 75 });
+    new DataView(moof.buffer).setUint32(0, 100 * 1024 * 1024);
+    const bytes = buildFragmentedMp4([mvhd(1000, 0), fragmentedVideoTrack(720, 1280), mvex(1, 512)], []);
+    const hostile = concat(bytes, moof, box('mdat', new Uint8Array(2048)));
+    const { env, lengths } = recordingEnv(hostile);
+    const result = await probeMp4(env, 'k', hostile.byteLength);
+    expect(result).toEqual({ ok: false, reason: 'unreadable_metadata' });
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(1024 * 1024);
+  });
+
+  it('still reads a fragment header larger than the probe window when it is a real size', async () => {
+    // 3000 per-sample durations (12 KB of sample table) — past the 8 KB window, far under the cap.
+    const fragments = [moofFragment({ trackId: 1, sampleCount: 3000, perSampleDurations: Array(3000).fill(512) })];
+    const bytes = buildFragmentedMp4([mvhd(1000, 0), fragmentedVideoTrack(720, 1280), mvex(1, 512)], fragments);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 3000 * 512 / 12800 = 120 s.
+    expect(result.media.durationSeconds).toBe(120);
   });
 });

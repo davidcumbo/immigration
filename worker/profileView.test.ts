@@ -43,10 +43,35 @@ const VIEW = { profile: PROFILE, posts: POSTS, reposts: [], journeys: [], busine
 /** The view's live body, provided migrations are the source of truth. */
 const PROFILE_VIEW_SQL = latestMigrationDefinition(/create or replace function public\.get_cached_profile_view\(/i, /\n\$\$;/);
 
+/** What the per-account limiter answers, and the buckets it was asked about. */
+let limiterAllows = true;
+let limiterChecks: string[] = [];
+
+/**
+ * The RATE_LIMITER binding: the per-account limiter, and the shared-read coordinator, which is
+ * forwarded to PostgREST with the caller's headers so the tests below see the upstream call.
+ */
+function rateLimiter() {
+  return {
+    idFromName: (name: string) => name,
+    get: (name: string) => ({
+      fetch: async (input: string, init: RequestInit) => {
+        if (input.endsWith('/shared-read-rpc')) {
+          const { functionName, body } = JSON.parse(String(init.body)) as { functionName: string; body: unknown };
+          return fetch(`https://db.test/rest/v1/rpc/${functionName}`, { method: 'POST', headers: init.headers, body: JSON.stringify(body) });
+        }
+        limiterChecks.push(name);
+        return Response.json({ allowed: limiterAllows });
+      },
+    }),
+  };
+}
+
 const NO_CACHE_ENV: any = {
   SUPABASE_URL: 'https://db.test',
   SUPABASE_ANON_KEY: 'anon-key-not-a-real-secret',
   SIGNING_SECRET: 'test-secret-123',
+  RATE_LIMITER: rateLimiter(),
 };
 
 const CACHED_ENV: any = {
@@ -97,10 +122,50 @@ beforeEach(() => {
   redis.del.mockResolvedValue(1);
   resetCircuitBreaker();
   resetRedisClient();
+  limiterAllows = true;
+  limiterChecks = [];
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+/**
+ * Every cache miss of this route queues on the one shared-read Durable Object, and the id is the
+ * cache key. What one account may make that queue do is bounded, and an id that is not one is
+ * refused before the cache, the block check or the limiter is asked anything.
+ */
+describe('GET /api/profile/view — one account cannot starve the shared-read queue', () => {
+  it.each(['not-a-uuid', `${PROFILE_ID}x`, "' or 1=1 --"])('refuses the id %j before the cache is touched', async (id) => {
+    const calls = stubUpstream();
+    const response = await get(encodeURIComponent(id), CACHED_ENV, authed());
+    expect(response.status).toBe(400);
+    expect(redis.get).not.toHaveBeenCalled();
+    expect(limiterChecks).toEqual([]);
+    expect(calls.some((c) => c.url.includes('/rest/v1/'))).toBe(false);
+  });
+
+  it('answers 429 once the account is over its limit, before the block check or the cache', async () => {
+    const calls = stubUpstream();
+    limiterAllows = false;
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+    expect(response.status).toBe(429);
+    expect(redis.get).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.url.includes('/rest/v1/'))).toBe(false);
+  });
+
+  it('checks a per-minute and a per-hour window for the account', async () => {
+    stubUpstream();
+    expect((await get(PROFILE_ID, NO_CACHE_ENV, authed())).status).toBe(200);
+    expect(limiterChecks.sort()).toEqual([`profile-view-burst:${USER_ID}`, `profile-view:${USER_ID}`]);
+  });
+
+  it('keeps one cache entry per profile, however the id is spelled', async () => {
+    redis.get.mockResolvedValue(null);
+    stubUpstream();
+    await get(PROFILE_ID.toUpperCase(), CACHED_ENV, authed());
+    expect(redis.set.mock.calls.map((call) => call[0])).toContain(cacheKeys.profileView(PROFILE_ID));
+  });
+});
 
 describe('GET /api/profile/view — authorization and input', () => {
   it('refuses a caller with no Authorization header at all', async () => {

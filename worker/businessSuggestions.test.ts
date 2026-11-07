@@ -36,10 +36,35 @@ const BUSINESS_ID = 'b7f6b4d0-7777-4a11-9999-abcdefabcdef';
 const CALLER_TOKEN = `${encodeTestJwtPart({ alg: 'ES256', kid: 'legacy-test', typ: 'JWT' })}.${encodeTestJwtPart({ sub: USER_ID, exp: 4_102_444_800 })}.AA`;
 const MIGRATION = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/20260901133000_cached_shared_read_rpcs.sql'), 'utf8');
 
+/** What the per-account limiter answers, and the buckets it was asked about. */
+let limiterAllows = true;
+let limiterChecks: string[] = [];
+
+/**
+ * The RATE_LIMITER binding: the per-account limiter, and the shared-read coordinator, which is
+ * forwarded to PostgREST with the caller's headers so the tests below see the upstream call.
+ */
+function rateLimiter() {
+  return {
+    idFromName: (name: string) => name,
+    get: (name: string) => ({
+      fetch: async (input: string, init: RequestInit) => {
+        if (input.endsWith('/shared-read-rpc')) {
+          const { functionName, body } = JSON.parse(String(init.body)) as { functionName: string; body: unknown };
+          return fetch(`https://db.test/rest/v1/rpc/${functionName}`, { method: 'POST', headers: init.headers, body: JSON.stringify(body) });
+        }
+        limiterChecks.push(name);
+        return Response.json({ allowed: limiterAllows });
+      },
+    }),
+  };
+}
+
 const ENV: any = {
   SUPABASE_URL: 'https://db.test',
   SUPABASE_ANON_KEY: 'anon-key-not-a-real-secret',
   SIGNING_SECRET: 'test-secret-123',
+  RATE_LIMITER: rateLimiter(),
 };
 
 const CACHED_ENV: any = {
@@ -90,10 +115,50 @@ beforeEach(() => {
   redis.del.mockResolvedValue(1);
   resetCircuitBreaker();
   resetRedisClient();
+  limiterAllows = true;
+  limiterChecks = [];
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+/**
+ * Every cache miss of this route queues on the one shared-read Durable Object, and the id is the
+ * cache key. What one account may make that queue do is bounded, and an id that is not one is
+ * refused before the cache or the limiter is asked anything.
+ */
+describe('GET /api/business/suggestions — one account cannot starve the shared-read queue', () => {
+  it.each(['another-business', `${BUSINESS_ID}0`, '../../etc'])('refuses the id %j before the cache is touched', async (id) => {
+    const calls = stubUpstream();
+    const response = await get(encodeURIComponent(id), CACHED_ENV, authed());
+    expect(response.status).toBe(400);
+    expect(redis.get).not.toHaveBeenCalled();
+    expect(limiterChecks).toEqual([]);
+    expect(calls.some((c) => c.url.includes('/rest/v1/'))).toBe(false);
+  });
+
+  it('answers 429 once the account is over its limit, before the cache is read', async () => {
+    const calls = stubUpstream();
+    limiterAllows = false;
+    const response = await get(BUSINESS_ID, CACHED_ENV, authed());
+    expect(response.status).toBe(429);
+    expect(redis.get).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.url.includes('/rest/v1/'))).toBe(false);
+  });
+
+  it('checks a per-minute and a per-hour window for the account', async () => {
+    stubUpstream();
+    expect((await get(BUSINESS_ID, ENV, authed())).status).toBe(200);
+    expect(limiterChecks.sort()).toEqual([`business-suggestions-burst:${USER_ID}`, `business-suggestions:${USER_ID}`]);
+  });
+
+  it('keeps one cache entry per business, however the id is spelled', async () => {
+    redis.get.mockResolvedValue(null);
+    stubUpstream();
+    await get(BUSINESS_ID.toUpperCase(), CACHED_ENV, authed());
+    expect(redis.set.mock.calls.map((call) => call[0])).toContain(cacheKeys.businessSuggestions(BUSINESS_ID));
+  });
+});
 
 describe('GET /api/business/suggestions — authorization and input', () => {
   it('refuses a caller with no session', async () => {

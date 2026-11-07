@@ -7,8 +7,8 @@
  *   probeMp4()        reads the assembled object back out of R2 and parses the real
  *                     ISO-BMFF box tree for duration/dimensions/codecs. A story video goes
  *                     through the identical zero-trust check a Short does.
- *   isWebp()          re-validates the poster bytes, because that object is later served
- *                     as an image.
+ *   judgePosterImage() measures the poster bytes against the image profile, because that
+ *                     object is later served as an image on the public /media route.
  *   mintMediaToken()/ the same HMAC, under a different scope string so a Shorts token can
  *   verifyMediaToken() never be replayed against a story and vice versa.
  *

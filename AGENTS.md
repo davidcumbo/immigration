@@ -272,3 +272,40 @@ new class of defect, add its rule here in the same change.
   cleanup**, placed before any early return, and also when the permission prompt is answered after the
   component has gone. The group chat's microphone stayed live after leaving the page
   (`src/pages/groupVoiceNoteRelease.test.ts`).
+
+## Media (2026-11-07 audit — the measured store is the only way into the bucket)
+
+- **Every route that writes a picture goes through the one measured store** (`storeMeasuredImage` in
+  the Business gateway, `imageProfile` in the main Worker): measure the bytes, judge them, re-encode or
+  refuse, charge the daily byte budget. A route never stores the raw request body or `file.stream()`.
+  Partner-offer images were stored as sent after a 16-byte sniff; Short and story posters skipped the
+  image profile (a 300-byte WebP declaring 16383×16383 pixels reached every viewer).
+- **A stored format and extension come only from the measured bytes**, never from the declared MIME
+  type or the file name, and must be ones the matching database check accepts.
+- **Each client upload function compresses first** (`prepareImageForUpload`), and the gate's count of
+  those calls rises with every new upload function (`scripts/security-gate.mjs`).
+- **The gate allows exactly one `MEDIA.put` across the Business Worker modules**, the one inside the
+  measured store, and it must store the measured bytes under the measured type.
+
+## Worker routes (2026-11-07 audit — media, bodies, parsers, caches)
+
+- **A public media route serves only keys with no gate of their own**, and refuses every token-gated
+  or quarantine prefix (`private/`, `shorts/`, `stories/video/`, `stories/temp/`) before the edge cache
+  and the bucket are read. `/media/` served Short and story videos, including moderated and quarantined
+  copies, with no token (`worker/mediaRoute.test.ts`).
+- **A request body is always read through the route's own byte cap** (`readBoundedBody`): a
+  Content-Length check sees only what the client declared, and a chunked body has none. No
+  `request.arrayBuffer()`/`json()`/`text()` in `worker/index.ts` (gate).
+- **A size read from inside an uploaded file is never a read or allocation size without a fixed
+  ceiling** (`MAX_MOOF_BYTES` in `worker/shorts.ts`).
+- **A parser of uploaded bytes answers malformed input with a refusal and never throws**, so every
+  caller's cleanup runs (`withinBounds` in `worker/shorts.ts`): a truncated box left unvalidated
+  objects in the bucket.
+- **A key containing the member's id does not make it theirs.** Storage that staff keep
+  (`private/transfer-evidence/`) is refused by prefix on member routes.
+- **Any per-item database fallback on a token or feed path is deduplicated, then charged to a per-user,
+  cost-weighted budget** (`shorts-token-lookup`). The token route made one `shorts_get_one` call per
+  unknown id.
+- **Every cached route whose key the caller chooses checks the key's shape (and normalises it) before
+  the cache, and has a per-user rate limit.** One account could fill the shared-read queue with
+  made-up cursors and starve every other member's feed (`worker/feedPage.test.ts` and siblings).

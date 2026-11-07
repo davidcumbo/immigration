@@ -153,7 +153,9 @@ Migration `20261005200000_himmih_business_ads_partners.sql` (flags `business.ads
 - Partners: verified organizations apply once (type, offering, category, countries, website,
   commercial model); staff review in Business → Administration; approved partners create offers
   (each reviewed; any edit unpublishes until reviewed again; suspension pauses offers). Offer images:
-  `POST /api/biz/partners/image` (session + CSRF + database check + type/signature, ≤ 5 MB) under
+  `POST /api/biz/partners/image` (session + CSRF + database check, then the measured image store shared
+  with product photos and logos: the bytes are measured and judged, re-encoded or refused, counted against
+  the organization's daily upload budget, ≤ 15 MB; the browser compresses first) under
   `partner-offers/<org>/`. Member-facing listing of offers is the next step.
 - Tests: `supabase/tests/business_ads_partners_authorization.sql`, `worker/business/business.test.ts`.
 

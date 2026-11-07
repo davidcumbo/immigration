@@ -48,10 +48,35 @@ const EVENTS = [{ id: 'e-1', title: 'Evento', created_at: '2026-08-30T00:00:00Z'
 const HELP = [{ id: 'h-1', title: 'Ajuda', created_at: '2026-08-30T00:00:00Z' }];
 const MIGRATION = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/20260901133000_cached_shared_read_rpcs.sql'), 'utf8');
 
+/** What the per-account limiter answers, and the buckets it was asked about. */
+let limiterAllows = true;
+let limiterChecks: string[] = [];
+
+/**
+ * The RATE_LIMITER binding: the per-account limiter, and the shared-read coordinator, which is
+ * forwarded to PostgREST with the caller's headers so the tests below see the upstream call.
+ */
+function rateLimiter() {
+  return {
+    idFromName: (name: string) => name,
+    get: (name: string) => ({
+      fetch: async (input: string, init: RequestInit) => {
+        if (input.endsWith('/shared-read-rpc')) {
+          const { functionName, body } = JSON.parse(String(init.body)) as { functionName: string; body: unknown };
+          return fetch(`https://db.test/rest/v1/rpc/${functionName}`, { method: 'POST', headers: init.headers, body: JSON.stringify(body) });
+        }
+        limiterChecks.push(name);
+        return Response.json({ allowed: limiterAllows });
+      },
+    }),
+  };
+}
+
 const NO_CACHE_ENV: any = {
   SUPABASE_URL: 'https://db.test',
   SUPABASE_ANON_KEY: 'anon-key-not-a-real-secret',
   SIGNING_SECRET: 'test-secret-123',
+  RATE_LIMITER: rateLimiter(),
 };
 
 const CACHED_ENV: any = {
@@ -107,6 +132,8 @@ beforeEach(() => {
   redis.del.mockResolvedValue(1);
   resetCircuitBreaker();
   resetRedisClient();
+  limiterAllows = true;
+  limiterChecks = [];
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 
@@ -129,6 +156,60 @@ describe('GET /api/feed/page — authorization', () => {
     const response = await get(NO_CACHE_ENV, authed());
     expect(response.headers.get('Cache-Control')).toContain('private');
     expect(response.headers.get('Vary')).toBe('Authorization');
+  });
+});
+
+/**
+ * Every cache miss of this route queues on the one shared-read Durable Object, and the cache key
+ * is the caller's choice. What one account may make that queue do is bounded here, and a cursor
+ * that is not a timestamp never reaches the cache at all.
+ */
+describe('GET /api/feed/page — one account cannot starve the shared-read queue', () => {
+  const page = (query: string, env: any = CACHED_ENV) =>
+    worker.fetch(new Request(`https://immitrip.com/api/feed/page?${query}`, authed()), env, ctx);
+
+  it('answers 429 once the account is over its limit, before the cache is read', async () => {
+    const calls = stubUpstream();
+    limiterAllows = false;
+    const response = await page('page=0');
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('60');
+    expect(redis.get).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.url.includes('get_cached_feed_page'))).toBe(false);
+  });
+
+  it('checks a per-minute and a per-hour window for the account', async () => {
+    stubUpstream();
+    redis.get.mockResolvedValue(null);
+    expect((await page('page=0')).status).toBe(200);
+    expect(limiterChecks.sort()).toEqual([`feed-page-burst:${USER_ID}`, `feed-page:${USER_ID}`]);
+  });
+
+  it('fails closed when the limiter is unavailable', async () => {
+    stubUpstream();
+    const down = { idFromName: (name: string) => name, get: () => ({ fetch: async () => { throw new Error('down'); } }) };
+    expect((await page('page=0', { ...CACHED_ENV, RATE_LIMITER: down })).status).toBe(429);
+  });
+
+  it.each(['abc', '1', '2026-13-45T00:00:00Z', 'x2026-08-30T12:34:56Z', `2026-08-30T12:34:56Z${'0'.repeat(500)}`])(
+    'refuses the cursor %j before the cache is touched', async (cursor) => {
+      const calls = stubUpstream();
+      const response = await page(`page=1&turismoCursor=${encodeURIComponent(cursor)}`);
+      expect(response.status).toBe(400);
+      expect(redis.get).not.toHaveBeenCalled();
+      expect(limiterChecks).toEqual([]);
+      expect(calls.some((c) => c.url.includes('/rest/v1/'))).toBe(false);
+    },
+  );
+
+  it('accepts the cursor exactly as the database writes created_at', async () => {
+    redis.get.mockResolvedValue(null);
+    const calls = stubUpstream();
+    const cursor = '2026-08-30T12:34:56.123456+00:00';
+    const response = await page(`page=1&turismoCursor=${encodeURIComponent(cursor)}`);
+    expect(response.status).toBe(200);
+    const rpc = calls.find((c) => c.url.includes('get_cached_feed_page'));
+    expect(JSON.parse(String(rpc?.init.body))).toEqual({ p_page: 1, p_turismo_cursor: cursor });
   });
 });
 

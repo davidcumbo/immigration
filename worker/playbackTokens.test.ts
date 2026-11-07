@@ -163,6 +163,75 @@ describe('Shorts tokens — the database is not asked once per video any more', 
   });
 });
 
+/**
+ * The shared facts cannot tell a Short that does not exist from one that is only not public, so
+ * every unknown id falls to the per-viewer lookup. Those lookups are charged to the viewer's own
+ * hourly budget: random ids cannot buy a database call each without limit.
+ */
+describe('Shorts tokens — the per-viewer lookup is bounded', () => {
+  /** A limiter that records each check's bucket and cost, refusing the buckets named. */
+  function limiter(refuse: string[] = []) {
+    const checks: Array<{ name: string; cost: number }> = [];
+    const binding = {
+      idFromName: (name: string) => name,
+      get: (name: string) => ({
+        fetch: async (_input: string, init: RequestInit) => {
+          const { cost } = JSON.parse(String(init.body)) as { cost: number };
+          checks.push({ name, cost });
+          return Response.json({ allowed: !refuse.some((bucket) => name.startsWith(`${bucket}:`)) });
+        },
+      }),
+    };
+    return { binding, checks };
+  }
+
+  it('charges the budget once per batch, by the number of ids it has to look up', async () => {
+    const env = makeEnv();
+    const { binding, checks } = limiter();
+    env.RATE_LIMITER = binding;
+    stubBackend({ publicIds: [IDS[0]], blocked: [], viewerGranted: [IDS[1]], liveStories: [] });
+    const result = await mint(env, 'shorts', IDS.slice(0, 4));
+    expect(result.granted).toEqual([IDS[0], IDS[1]].sort());
+    expect(checks.filter((check) => check.name === `shorts-token-lookup:${USER_ID}`)).toEqual([
+      { name: `shorts-token-lookup:${USER_ID}`, cost: 3 },
+    ]);
+  });
+
+  it('asks the database nothing more once the budget is spent — undecided ids get no token', async () => {
+    const env = makeEnv();
+    const { binding } = limiter(['shorts-token-lookup']);
+    env.RATE_LIMITER = binding;
+    const calls = stubBackend({ publicIds: [IDS[0]], blocked: [], viewerGranted: IDS, liveStories: [] });
+    const result = await mint(env, 'shorts', IDS);
+    // The public Short is still granted from the shared facts; nothing else is looked up.
+    expect(result.status).toBe(200);
+    expect(result.granted).toEqual([IDS[0]]);
+    expect(calls.filter((call) => call === 'get_one')).toEqual([]);
+  });
+
+  it('looks up a repeated id once, and charges it once', async () => {
+    const env = makeEnv();
+    const { binding, checks } = limiter();
+    env.RATE_LIMITER = binding;
+    const calls = stubBackend({ publicIds: [], blocked: [], viewerGranted: [IDS[1]], liveStories: [] });
+    const result = await mint(env, 'shorts', Array(30).fill(IDS[1]));
+    expect(result.granted).toEqual([IDS[1]]);
+    expect(calls.filter((call) => call === 'get_one')).toEqual(['get_one']);
+    expect(checks.filter((check) => check.name === `shorts-token-lookup:${USER_ID}`)).toEqual([
+      { name: `shorts-token-lookup:${USER_ID}`, cost: 1 },
+    ]);
+  });
+
+  it('spends nothing from the budget when every id was decided by the shared facts', async () => {
+    const env = makeEnv();
+    const { binding, checks } = limiter();
+    env.RATE_LIMITER = binding;
+    stubBackend({ publicIds: IDS, blocked: [], viewerGranted: [], liveStories: [] });
+    expect((await mint(env, 'shorts', IDS)).granted).toHaveLength(IDS.length);
+    expect(checks.some((check) => check.name.startsWith('shorts-token-lookup:'))).toBe(false);
+  });
+});
+
 describe('Story tokens', () => {
   it('reads a strip of stories once, then serves later viewers from the cache', async () => {
     const env = makeEnv();

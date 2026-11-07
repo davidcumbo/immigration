@@ -25,7 +25,8 @@
  *   - POST /api/upload    → authenticated upload to R2 (public → /media, or private → signed URL)
  *   - POST /api/sign      → authenticated: mint a short-lived signed URL for an own private object
  *   - POST /api/delete    → authenticated delete of an own R2 object
- *   - GET  /media/<key>   → serve a PUBLIC R2 object (long-cache); refuses private/ keys
+ *   - GET  /media/<key>   → serve a PUBLIC R2 object (long-cache); refuses private/ and the
+ *                           token-gated Short and story-video keys (MEDIA_ROUTE_REFUSED_PREFIXES)
  *   - GET  /private/<key> → serve a PRIVATE R2 object, only with a valid ?exp&sig signature
  *   - POST /api/mentoring/join, GET /api/mentoring/upcoming
  *                         → video mentoring (worker/mentoring/api.ts): the caller's OWN RealtimeKit
@@ -173,6 +174,7 @@ import {
   posterKeyFor,
   probeMp4,
   checkDeliveryProfile,
+  judgePosterImage,
   resolvePlaybackKey,
   verifyPlaybackToken,
 } from './shorts';
@@ -191,7 +193,6 @@ import {
   mintStoryPlaybackToken,
   posterExtensionFor,
   resolveStoryPlaybackKey,
-  sniffPosterContentType,
   storyPosterCandidateKeys,
   storyPosterKeyFor,
   storyVideoKeyFor,
@@ -600,6 +601,7 @@ const SHORTS_INIT_RATE_LIMIT_MAX = 20;   // upload sessions per user per hour
 const SHORTS_PART_RATE_LIMIT_MAX = 400;  // part uploads per user per hour
 const SHORTS_TOKEN_RATE_LIMIT_MAX = 600; // playback-token mints per user per hour
 const SHORTS_MAX_TOKEN_IDS = 30;         // ids accepted per playback-token request
+const SHORTS_TOKEN_LOOKUP_MAX = 600;     // per-viewer visibility lookups (shorts_get_one) per user per hour
 
 // Story video. Lower than the Shorts equivalents across the board: a story is one 30-second
 // clip posted from a phone, not a publishing workflow, so a person legitimately hitting
@@ -620,6 +622,8 @@ function normalizeUploadType(declared: string | null | undefined): string {
 }
 const SIGNED_URL_TTL = 3600; // private signed URLs valid for 1 hour
 const PRIVATE_PREFIX = "private/";
+/** Bank-transfer selfies (worker/transferEvidence.ts): staff-held evidence, never the member's to delete. */
+const TRANSFER_EVIDENCE_KEY_PREFIX = `${PRIVATE_PREFIX}${TRANSFER_EVIDENCE_FOLDER}/`;
 const ALLOWED_UPLOAD_TYPES = [
   "image/jpeg",
   "image/png",
@@ -1397,6 +1401,21 @@ export async function readBoundedBody(request: Request, maxBytes: number): Promi
 /** Reads JSON with an enforced byte ceiling, including chunked requests. */
 async function readBoundedJson<T>(request: Request, maxBytes = MAX_JSON_BYTES): Promise<T> {
   return JSON.parse(new TextDecoder().decode(await readBoundedBody(request, maxBytes))) as T;
+}
+
+/**
+ * A raw media body (an upload part, a poster frame), read through its route's own cap. The
+ * Content-Length check each route makes first only sees a DECLARED length; a chunked body
+ * declares none, and request.arrayBuffer() would buffer whatever arrived before the size could
+ * be judged — enough to exhaust the isolate. An unreadable or missing body counts as empty.
+ */
+async function readMediaBody(request: Request, maxBytes: number): Promise<Uint8Array | "empty" | "too_large"> {
+  try {
+    const bytes = await readBoundedBody(request, maxBytes);
+    return bytes.byteLength === 0 ? "empty" : bytes;
+  } catch (error) {
+    return error instanceof RangeError ? "too_large" : "empty";
+  }
 }
 
 async function allowRateLimit(
@@ -4770,6 +4789,11 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   if (!key) return json({ error: "Missing key." }, 400);
   // Only allow deleting objects the user owns (key contains /<userId>/).
   if (!key.includes(`/${userId}/`)) return json({ error: "Forbidden." }, 403);
+  // Carrying the member's id is not the same as being the member's to delete. A bank-transfer
+  // selfie (private/transfer-evidence/<member>/…) is evidence staff keep until the retention
+  // task removes it; only staff may delete one early, through /api/transfer-evidence/photo/delete,
+  // which also records the deletion.
+  if (key.startsWith(TRANSFER_EVIDENCE_KEY_PREFIX)) return json({ error: "Forbidden." }, 403);
   await env.MEDIA.delete(key);
   // Also drop the edge copy serveMedia keeps, so a deleted image stops being served from this
   // edge location at once instead of at the end of its day. (Other locations age it out.)
@@ -4893,6 +4917,49 @@ async function handleHomeSidebar(request: Request, env: Env): Promise<Response> 
 const FEED_MAX_PAGE = 500; // generous ceiling against a malformed/abusive page param, not a real limit
 
 /**
+ * Per-account ceilings on the shared, cached read routes below (feed page, story comments,
+ * profile view, business suggestions). Every cache miss of these routes waits on the ONE
+ * shared-read Durable Object — 3 in flight, 24 queued, 503 when full (worker/cache/rpc.ts) —
+ * and the cache key is the caller's choice (a page, a cursor, an id), so a single account asking
+ * for keys nobody else wants could keep that queue full and every other member's feed answering
+ * 503. The ceilings sit far above any human pace (a fast scroll, a tray of stories swiped
+ * through) and bound what one account can make the queue do.
+ */
+const SHARED_READ_LIMITS = {
+  feedPage: { bucket: "feed-page", burst: 60, hourly: 1200 },
+  storyComments: { bucket: "story-comments", burst: 120, hourly: 1800 },
+  profileView: { bucket: "profile-view", burst: 60, hourly: 900 },
+  businessSuggestions: { bucket: "business-suggestions", burst: 60, hourly: 900 },
+} as const;
+
+/** Both windows at once — each is its own Durable Object (see handlePathsShortHub). Fails closed. */
+async function allowSharedRead(
+  userId: string, limit: { bucket: string; burst: number; hourly: number }, env: Env,
+): Promise<boolean> {
+  const [burstAllowed, hourAllowed] = await Promise.all([
+    allowRateLimit(userId, `${limit.bucket}-burst`, 60, limit.burst, env),
+    allowRateLimit(userId, limit.bucket, 3600, limit.hourly, env),
+  ]);
+  return burstAllowed && hourAllowed;
+}
+
+function sharedReadTooMany(): Response {
+  return json({ error: "Too many requests." }, 429, { "Retry-After": "60" });
+}
+
+/**
+ * The stories list's keyset cursor: the created_at of the oldest story the previous page
+ * returned, exactly as PostgREST wrote it (ISO 8601, with microseconds and an offset). It is
+ * part of the shared cache key, so anything else is refused before the cache is read — it
+ * could only ever be a miss the database then fails to cast.
+ */
+const FEED_CURSOR_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:?\d{2})?$/;
+
+function isFeedCursor(value: string): boolean {
+  return FEED_CURSOR_RE.test(value) && Number.isFinite(Date.parse(value));
+}
+
+/**
  * One page of the Feed's shared content — see worker/cache/feed.ts for why this is safe to
  * serve from one shared cache entry per (page, turismoCursor). Viewer interaction state and
  * feed ads never go through this route or through Redis at all; they stay direct, per-caller
@@ -4906,6 +4973,10 @@ async function handleFeedPage(request: Request, url: URL, env: Env): Promise<Res
   const rawPage = Number(url.searchParams.get("page") ?? "0");
   const page = Number.isInteger(rawPage) && rawPage >= 0 && rawPage <= FEED_MAX_PAGE ? rawPage : 0;
   const turismoCursor = url.searchParams.get("turismoCursor") || null;
+  if (turismoCursor !== null && !isFeedCursor(turismoCursor)) {
+    return json({ error: "Invalid turismoCursor." }, 400);
+  }
+  if (!(await allowSharedRead(userId, SHARED_READ_LIMITS.feedPage, env))) return sharedReadTooMany();
 
   const payload = await loadFeedPage(env, token, page, turismoCursor);
   const filtered = await stripBlockedFromFeedPage(payload, token, env);
@@ -4990,8 +5061,11 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
-  const storyId = url.searchParams.get("storyId");
-  if (!storyId || !UUID_RE.test(storyId)) return json({ error: "Missing or invalid storyId." }, 400);
+  const rawStoryId = url.searchParams.get("storyId");
+  if (!rawStoryId || !UUID_RE.test(rawStoryId)) return json({ error: "Missing or invalid storyId." }, 400);
+  // One spelling per story: the id is the cache key, and its letters' case would multiply it.
+  const storyId = rawStoryId.toLowerCase();
+  if (!(await allowSharedRead(userId, SHARED_READ_LIMITS.storyComments, env))) return sharedReadTooMany();
 
   const comments = await loadStoryComments(env, token, storyId);
   const filtered = await stripBlockedFromComments(comments, token, env);
@@ -5031,8 +5105,11 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
-  const profileId = url.searchParams.get("id");
-  if (!profileId) return json({ error: "Missing id." }, 400);
+  const rawProfileId = url.searchParams.get("id");
+  if (!rawProfileId || !UUID_RE.test(rawProfileId)) return json({ error: "Missing or invalid id." }, 400);
+  // One spelling per profile: the id is the cache key, and its letters' case would multiply it.
+  const profileId = rawProfileId.toLowerCase();
+  if (!(await allowSharedRead(userId, SHARED_READ_LIMITS.profileView, env))) return sharedReadTooMany();
 
   // A block hides the profile in EITHER direction, checked uncached on every request,
   // BEFORE the shared cache below. loadProfileView()'s payload is cached under a key keyed
@@ -5076,8 +5153,11 @@ async function handleBusinessSuggestions(request: Request, url: URL, env: Env): 
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
-  const businessId = url.searchParams.get("id");
-  if (!businessId) return json({ error: "Missing id." }, 400);
+  const rawBusinessId = url.searchParams.get("id");
+  if (!rawBusinessId || !UUID_RE.test(rawBusinessId)) return json({ error: "Missing or invalid id." }, 400);
+  // One spelling per business: the id is the cache key, and its letters' case would multiply it.
+  const businessId = rawBusinessId.toLowerCase();
+  if (!(await allowSharedRead(userId, SHARED_READ_LIMITS.businessSuggestions, env))) return sharedReadTooMany();
 
   const payload = await loadBusinessSuggestions(env, token, businessId);
   // Private, not public: gated behind a verified session on every request, so a shared proxy
@@ -5763,13 +5843,11 @@ async function handleShortsUploadPart(request: Request, env: Env, url: URL): Pro
     return json({ error: "Invalid upload part." }, 400);
   }
 
-  // Buffered rather than streamed: R2 needs a known part length, and the ceiling above
-  // keeps this well inside the isolate's memory budget.
-  const bytes = await request.arrayBuffer();
-  if (bytes.byteLength === 0) return json({ error: "Empty upload part." }, 400);
-  if (bytes.byteLength > SHORTS_HARD_LIMITS.MAX_PART_BYTES) {
-    return json({ error: "Upload part too large." }, 413);
-  }
+  // Buffered rather than streamed: R2 needs a known part length. The read itself stops at the
+  // ceiling, which keeps this well inside the isolate's memory budget whatever the client declared.
+  const bytes = await readMediaBody(request, SHORTS_HARD_LIMITS.MAX_PART_BYTES);
+  if (bytes === "empty") return json({ error: "Empty upload part." }, 400);
+  if (bytes === "too_large") return json({ error: "Upload part too large." }, 413);
 
   try {
     const mpu = env.MEDIA.resumeMultipartUpload(session.r2_temp_key, session.r2_multipart_id);
@@ -6075,20 +6153,22 @@ async function handleShortsPoster(request: Request, env: Env, url: URL): Promise
     if (!moderator.ok || moderator.data !== true) return json({ error: "Forbidden." }, 403);
   }
 
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength === 0) return json({ error: "Empty poster." }, 400);
-  if (bytes.byteLength > SHORTS_HARD_LIMITS.MAX_POSTER_BYTES) {
-    return json({ error: "Poster too large." }, 413);
-  }
+  const bytes = await readMediaBody(request, SHORTS_HARD_LIMITS.MAX_POSTER_BYTES);
+  if (bytes === "empty") return json({ error: "Empty poster." }, 400);
+  if (bytes === "too_large") return json({ error: "Poster too large." }, 413);
 
   // WebP, JPEG or PNG — whichever the browser could actually encode. Insisting on WebP meant
   // no Short posted from an iPhone ever got a poster (Safari ignores a WebP request from
-  // canvas.toBlob and returns PNG), which then stranded it in the discovery row. The stored
-  // Content-Type comes from this sniff of the real bytes, never from the request header.
-  const contentType = sniffPosterContentType(bytes);
-  if (!contentType) {
-    return json({ error: "Poster must be a WebP, JPEG or PNG image." }, 415);
+  // canvas.toBlob and returns PNG), which then stranded it in the discovery row. The bytes
+  // are measured like any image upload (judgePosterImage), and the stored Content-Type is the
+  // measured format's, never the request header's.
+  const poster = judgePosterImage(bytes);
+  if (!poster.ok) {
+    return poster.reason === "poster_format"
+      ? json({ error: "Poster must be a WebP, JPEG or PNG image.", code: poster.reason }, 415)
+      : json({ error: imageUploadMessage(poster.reason), code: poster.reason }, 415);
   }
+  const contentType = poster.contentType;
 
   const key = posterKeyFor(shortId, posterExtensionFor(contentType));
   await env.MEDIA.put(key, bytes, {
@@ -6143,8 +6223,10 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
   } catch {
     return json({ error: "Invalid request body." }, 400);
   }
+  // Each id once: a repeated id gets one token in the answer, so it must not cost a second
+  // lookup below, nor take the place of another id in the batch.
   const ids = Array.isArray(body.short_ids)
-    ? body.short_ids.filter(isShortId).slice(0, SHORTS_MAX_TOKEN_IDS)
+    ? Array.from(new Set(body.short_ids.filter(isShortId))).slice(0, SHORTS_MAX_TOKEN_IDS)
     : [];
   if (ids.length === 0) return json({ tokens: {} });
 
@@ -6199,7 +6281,18 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
   // a followers-only Short is decided against `business_followers`, which the database keeps
   // as a mirror of the viewer's Acompanhar relation (user_follows) — nothing in this Worker
   // writes it — and that predicate stays the database's to evaluate, never re-stated here.
-  const checks = await Promise.all(undecided.map(async (id) => {
+  //
+  // Bounded per viewer. The shared facts cannot tell a Short that does not exist from one that
+  // is only not public, so every unknown id lands here, and a client sending random ids would
+  // otherwise buy SHORTS_MAX_TOKEN_IDS database calls with every request. Each lookup is charged
+  // to the viewer's own hourly budget, sized far above what scrolling a followers-only feed or
+  // opening a page's unpublished Shorts needs. Once it is spent, an undecided id gets no token —
+  // the answer it gets when it is not visible — and nothing more reaches the database.
+  const lookups = undecided.length > 0
+    && (await allowRateLimit(userId, "shorts-token-lookup", 3600, SHORTS_TOKEN_LOOKUP_MAX, env, undecided.length))
+    ? undecided
+    : [];
+  const checks = await Promise.all(lookups.map(async (id) => {
     try {
       const result = await callUserRpc('shorts_get_one', { p_short_id: id }, token, env);
       return result.ok
@@ -6487,11 +6580,10 @@ async function handleStoryUploadPart(request: Request, env: Env, url: URL): Prom
     return json({ error: "Parte de envio inválida." }, 400);
   }
 
-  const bytes = await request.arrayBuffer();
-  if (bytes.byteLength === 0) return json({ error: "Parte vazia." }, 400);
-  if (bytes.byteLength > STORY_VIDEO_LIMITS.MAX_PART_BYTES) {
-    return json({ error: "Parte demasiado grande." }, 413);
-  }
+  // Buffered for R2's known part length; the read stops at the ceiling (see readMediaBody).
+  const bytes = await readMediaBody(request, STORY_VIDEO_LIMITS.MAX_PART_BYTES);
+  if (bytes === "empty") return json({ error: "Parte vazia." }, 400);
+  if (bytes === "too_large") return json({ error: "Parte demasiado grande." }, 413);
 
   try {
     const mpu = env.MEDIA.resumeMultipartUpload(session.r2_temp_key, session.r2_multipart_id);
@@ -6691,20 +6783,22 @@ async function handleStoryPoster(request: Request, env: Env, url: URL): Promise<
   if (row.user_id !== userId) return json({ error: "Forbidden." }, 403);
   if (row.media_type !== "video") return json({ error: "Este story não é um vídeo." }, 409);
 
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength === 0) return json({ error: "Pré-visualização vazia." }, 400);
-  if (bytes.byteLength > STORY_VIDEO_LIMITS.MAX_POSTER_BYTES) {
-    return json({ error: "Pré-visualização demasiado grande." }, 413);
-  }
+  const bytes = await readMediaBody(request, STORY_VIDEO_LIMITS.MAX_POSTER_BYTES);
+  if (bytes === "empty") return json({ error: "Pré-visualização vazia." }, 400);
+  if (bytes === "too_large") return json({ error: "Pré-visualização demasiado grande." }, 413);
 
   // WebP, JPEG or PNG — whichever the browser could actually encode. Safari ignores a
   // request for WebP from canvas.toBlob and returns PNG, so insisting on WebP here made
-  // video stories impossible to publish from an iPhone. The stored Content-Type comes from
-  // this sniff of the real bytes, never from the request header.
-  const contentType = sniffPosterContentType(bytes);
-  if (!contentType) {
-    return json({ error: "A pré-visualização tem de ser uma imagem WebP, JPEG ou PNG." }, 415);
+  // video stories impossible to publish from an iPhone. This object is served on the public
+  // /media route, so its bytes are measured like any image upload (judgePosterImage), and the
+  // stored Content-Type is the measured format's, never the request header's.
+  const poster = judgePosterImage(bytes);
+  if (!poster.ok) {
+    return poster.reason === "poster_format"
+      ? json({ error: "A pré-visualização tem de ser uma imagem WebP, JPEG ou PNG.", code: poster.reason }, 415)
+      : json({ error: imageUploadMessage(poster.reason), code: poster.reason }, 415);
   }
+  const contentType = poster.contentType;
 
   const key = storyPosterKeyFor(userId, storyId, posterExtensionFor(contentType));
   await env.MEDIA.put(key, bytes, {
@@ -6972,9 +7066,32 @@ async function purgeMediaFromCdn(key: string, env: Env): Promise<void> {
 /** Objects above this are served straight from R2: they are rare here, and video ranges are not worth a full-object warm. */
 const MEDIA_EDGE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
 
+/**
+ * Key prefixes the public /media route never serves. Each one has its own gate, and /media
+ * would bypass it:
+ *
+ *   private/        signed documents, served only by /private/ with a valid signature.
+ *   shorts/         every Short object — the video and its renditions (final/), the poster
+ *                   and thumbnails (thumbnails/) and the upload quarantine (temp/). Watching
+ *                   a Short is authorized once, when its playback token is minted against the
+ *                   database (visibility, blocks, takedowns), and /shorts-media/ checks that
+ *                   token on every request. Served here, the same bytes would skip all of it.
+ *   stories/video/  a video story's bytes, token-gated through /story-media/ for the same reason.
+ *   stories/temp/   a story upload's quarantine: unmeasured, and never addressable.
+ *
+ * An image story and a video story's poster (stories/<userId>/…) stay public on purpose: they
+ * are what the strip, the feed card and the map pin draw (docs/story-media-lifecycle.md).
+ * Keys are matched exactly as R2 stores them; a differently spelled path names another object.
+ */
+const MEDIA_ROUTE_REFUSED_PREFIXES = [PRIVATE_PREFIX, "shorts/", "stories/video/", "stories/temp/"] as const;
+
+function isPublicMediaKey(key: string): boolean {
+  return key.length > 0 && !MEDIA_ROUTE_REFUSED_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
 async function serveMedia(key: string, env: Env, request?: Request, ctx?: ExecutionContext): Promise<Response> {
-  // Public route must never serve private objects.
-  if (!key || key.startsWith(PRIVATE_PREFIX)) return new Response("Not found", { status: 404 });
+  // Checked before the edge cache as well as R2, so nothing cached under a refused key can be served.
+  if (!isPublicMediaKey(key)) return new Response("Not found", { status: 404 });
 
   // EDGE CACHE. Every avatar, post image, story photo and poster used to be read out of R2
   // on every request — the response said "immutable for a year", but that only helps the

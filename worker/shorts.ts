@@ -22,6 +22,7 @@
  */
 
 import type { Env } from './index';
+import { IMAGE_PROFILES, judgeImage, measureImage, storedImageType } from './imageProfile';
 
 // Kept in sync with src/lib/shortsConfig.ts. The database's shorts_settings row is the
 // real authority for anything that gates a write; these are the Worker's own hard ceilings
@@ -208,7 +209,30 @@ function walkBoxes(
   }
 }
 
+/**
+ * Runs a box parser over bytes the uploader chose. The parsers read each field at the offset
+ * the format defines, and a box shorter than its own layout (a truncated file, or one built to
+ * be) runs those reads past the end of the buffer, where DataView throws RangeError. That is a
+ * malformed file, not a fault of the server: it is answered as unreadable (null) so the upload
+ * routes take their refusal path — delete the object, abort the session — instead of a 500 that
+ * skips the cleanup and leaves the unmeasured object in the bucket.
+ */
+function withinBounds<T>(parse: () => T): T | null {
+  try {
+    return parse();
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
 function parseMoov(
+  view: DataView, start: number, end: number
+): { media: ProbedMedia; fragmentPlan: FragmentPlan | null } | null {
+  return withinBounds(() => parseMoovBoxes(view, start, end));
+}
+
+function parseMoovBoxes(
   view: DataView, start: number, end: number
 ): { media: ProbedMedia; fragmentPlan: FragmentPlan | null } | null {
   let timescale = 0;
@@ -441,6 +465,14 @@ function parseMoofDuration(
 const MAX_FRAGMENTS_SCANNED = 1024;
 
 /**
+ * Largest `moof` header the fragment walk will read whole. A real one describes a few seconds
+ * of samples and runs to kilobytes; even a whole-file single fragment of a long clip stays well
+ * under this. The size comes from the file's own header, so without a bound a crafted box
+ * claiming ~100 MB would make the Worker buffer that much from R2 to read it.
+ */
+const MAX_MOOF_BYTES = 1024 * 1024;
+
+/**
  * Walks a fragmented file's top-level boxes to total up its real duration.
  *
  * Only the `moof` headers are read; the `mdat` payloads between them are skipped by size,
@@ -479,13 +511,16 @@ async function probeFragmentedDuration(
       let contentEnd = Math.min(header.size, bytes.byteLength);
       if (header.size > bytes.byteLength) {
         // Rare, but a fragment can carry more sample metadata than the probe window holds.
+        // Refused rather than read when its declared size is beyond any real fragment header.
+        if (header.size > MAX_MOOF_BYTES) return null;
         const full = await env.MEDIA.get(key, { range: { offset, length: header.size } });
         if (!full) return null;
         const fullBytes = new Uint8Array(await full.arrayBuffer());
         moofView = new DataView(fullBytes.buffer, fullBytes.byteOffset, fullBytes.byteLength);
         contentEnd = Math.min(header.size, fullBytes.byteLength);
       }
-      const fragment = parseMoofDuration(moofView, header.headerSize, contentEnd, plan);
+      const fragment = withinBounds(() => parseMoofDuration(moofView, header.headerSize, contentEnd, plan));
+      if (!fragment) return null;
       ticks += fragment.ticks;
       samples += fragment.samples;
     }
@@ -731,6 +766,35 @@ export function sniffPosterContentType(bytes: Uint8Array): string | null {
     return 'image/png';
   }
   return null;
+}
+
+export type PosterRefusal = 'poster_format' | 'image_unreadable' | 'image_too_large' | 'image_dimensions';
+
+/**
+ * Whether a poster frame may be stored, and under which Content-Type — the gate both poster
+ * routes (Shorts and video stories) apply before anything is written.
+ *
+ * A magic-byte sniff says only WHAT the file claims to be. The image profile
+ * (worker/imageProfile.ts) is what every other image upload goes through, and it reads the
+ * dimensions out of the bytes: a few hundred bytes of WebP can declare 16383×16383 pixels, a
+ * decompression bomb for every browser that draws the poster. A poster is never re-encoded
+ * here — it is a frame grabbed from a video that already passed the delivery profile (720p at
+ * most), so an honest one is always accepted as sent, and anything the profile would not accept
+ * as it is gets refused.
+ */
+export function judgePosterImage(
+  bytes: Uint8Array,
+): { ok: true; contentType: string } | { ok: false; reason: PosterRefusal } {
+  const sniffed = sniffPosterContentType(bytes);
+  if (!sniffed) return { ok: false, reason: 'poster_format' };
+  const measured = measureImage(bytes);
+  const verdict = judgeImage(measured, bytes.byteLength, IMAGE_PROFILES.standard);
+  if (verdict.action === 'reject') return { ok: false, reason: verdict.reason };
+  if (verdict.action !== 'accept') return { ok: false, reason: 'image_dimensions' };
+  // The stored type is the MEASURED format's, which must also be the one the sniff saw.
+  const stored = measured ? storedImageType(measured.format) : null;
+  if (!stored || stored.contentType !== sniffed) return { ok: false, reason: 'image_unreadable' };
+  return { ok: true, contentType: stored.contentType };
 }
 
 /** File extension for a sniffed poster type. Must stay in step with THUMBNAIL_FILES. */

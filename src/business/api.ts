@@ -179,11 +179,13 @@ async function postImage(path: string, file: Blob, name: string): Promise<string
 }
 
 /**
- * Uploads an image for a HIMMIH Partners offer (approved partners). The Worker checks the session,
- * CSRF, the caller's role in the organization (in the database), size, type and file signature.
+ * Uploads an image for a HIMMIH Partners offer (approved partners). Compressed on this device first,
+ * like a product photo; the Worker measures what arrives, re-encodes or refuses it, and asks the
+ * database whether the caller may manage the organization's offers.
  */
-export function uploadPartnerImage(orgId: string, file: File): Promise<string> {
-  return postImage(`/api/biz/partners/image?org=${encodeURIComponent(orgId)}`, file, file.name || 'image');
+export async function uploadPartnerImage(orgId: string, file: File): Promise<string> {
+  const prepared = await prepareImageForUpload(file, file.name || 'image', 'standard');
+  return postImage(`/api/biz/partners/image?org=${encodeURIComponent(orgId)}`, prepared.file, prepared.name);
 }
 
 /**

@@ -285,16 +285,32 @@ requireText('worker/ads/api.ts', [
 ]);
 requireText('src/ads/api.ts', ['prepareImageForUpload(', 'prepareVideoForDelivery(']);
 
-// HIMMIH Business pictures — product photos and an organization's logo and cover — go through one
-// measured store: profile judged on the bytes, re-encoded or refused, never the oversized original.
+// HIMMIH Business pictures — product photos, HIMMIH Partners offer images and an organization's logo
+// and cover — go through one measured store: profile judged on the bytes, re-encoded or refused, never
+// the oversized original, and counted against the member's daily upload budget.
 requireText('worker/business/api.ts', [
   'judgeImage(measured, bytes.byteLength, profile)', 'normalizeImage(env.IMAGES, bytes, profile)',
-  'IMAGE_HARD_LIMITS.MAX_INPUT_BYTES',
+  'IMAGE_HARD_LIMITS.MAX_INPUT_BYTES', '"business-upload-bytes"',
   'permission: "business_market_can_upload", prefix: "market-listings"',
   'permission: "business_org_can_brand", prefix: "org-branding"',
+  'permission: "business_partner_can_upload", prefix: "partner-offers"',
 ]);
-requireCount('src/business/api.ts', "prepareImageForUpload(file, file.name || '", 2,
-  'Business product photos and organization pictures must be compressed before they are sent');
+// That store is the only place the Business gateway writes to the bucket: a second `MEDIA.put` is a
+// route that skipped the measurement (the partner offer image route once stored the raw upload).
+// Counted over every Business Worker module, and the one write must store the measured bytes.
+{
+  const bucketWrites = [];
+  for (const relative of sourceFiles.filter((file) => file.startsWith('worker/business/'))) {
+    const count = fs.readFileSync(path.join(ROOT, relative), 'utf8').split(/\bMEDIA\s*[!?]?\s*\.\s*put\s*\(/).length - 1;
+    for (let i = 0; i < count; i++) bucketWrites.push(relative);
+  }
+  if (bucketWrites.length !== 1 || bucketWrites[0] !== 'worker/business/api.ts') {
+    fail(`worker/business: expected exactly one MEDIA.put (inside storeMeasuredImage in api.ts), found ${bucketWrites.length}${bucketWrites.length ? ` (${bucketWrites.join(', ')})` : ''} — every Business picture must be measured before it is stored`);
+  }
+  requireText('worker/business/api.ts', ['await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: stored.contentType } });']);
+}
+requireCount('src/business/api.ts', "prepareImageForUpload(file, file.name || '", 3,
+  'Business product photos, partner offer images and organization pictures must be compressed before they are sent');
 
 // Bank-transfer selfies (worker/transferEvidence.ts, shared by the three gateways): the same profile judged on the
 // bytes, re-encoded or refused, stored privately; recorded by the Worker alone; compressed on the device first.
@@ -327,6 +343,45 @@ requireCount('worker/index.ts', 'headers.set("Cloudflare-CDN-Cache-Control", MED
   'serveMedia must bound the CDN lifetime of public media on both a fresh response and a cache hit');
 requireText('worker/index.ts', ['await purgeMediaFromCdn(key, env)']);
 requireText('worker/cache/playback.ts', ['export function isPlaybackFact', 'TTL.PLAYBACK_FACT_NEGATIVE']);
+
+// Token-gated video is reachable only through its token route. /media refuses every Short key
+// (video, renditions, posters, quarantine) and a video story's bytes and quarantine, before the
+// edge cache or R2 is read — a Short's bytes used to be served there to anyone naming the key.
+requireText('worker/index.ts', [
+  'const MEDIA_ROUTE_REFUSED_PREFIXES = [PRIVATE_PREFIX, "shorts/", "stories/video/", "stories/temp/"] as const;',
+  'if (!isPublicMediaKey(key)) return new Response("Not found", { status: 404 });',
+]);
+// A poster frame is measured like every image upload, on both poster routes.
+requireCount('worker/index.ts', 'const poster = judgePosterImage(bytes);', 2,
+  'the Short and story poster routes must both measure the frame against the image profile');
+requireText('worker/shorts.ts', ['judgeImage(measured, bytes.byteLength, IMAGE_PROFILES.standard)']);
+// The MP4 probe answers a malformed box tree with a refusal (so the routes delete and abort),
+// and never reads a fragment header larger than a real one.
+requireText('worker/shorts.ts', ['withinBounds(() => parseMoovBoxes(', 'if (header.size > MAX_MOOF_BYTES) return null;']);
+// The per-viewer Shorts visibility lookups are charged to the viewer's own budget, and a repeated
+// id in one request is looked up (and charged) once.
+requireText('worker/index.ts', [
+  'allowRateLimit(userId, "shorts-token-lookup", 3600, SHORTS_TOKEN_LOOKUP_MAX, env, undecided.length)',
+  'Array.from(new Set(body.short_ids.filter(isShortId))).slice(0, SHORTS_MAX_TOKEN_IDS)',
+]);
+// Staff-held transfer evidence is not deletable through the member's own delete route.
+requireText('worker/index.ts', ['if (key.startsWith(TRANSFER_EVIDENCE_KEY_PREFIX)) return json({ error: "Forbidden." }, 403);']);
+// The shared, cached read routes each carry a per-account limit before the cache is read: every
+// miss queues on the one shared-read Durable Object, and the key is the caller's choice.
+requireCount('worker/index.ts', 'await allowSharedRead(userId, SHARED_READ_LIMITS.', 4,
+  'the feed page, story comments, profile view and business suggestions routes must each be limited per account');
+
+// Every request body the main Worker reads is read through a cap (readBoundedBody /
+// readBoundedJson / readMediaBody). A Content-Length check only sees a DECLARED length; a chunked
+// body declares none, and request.arrayBuffer() would buffer whatever arrives.
+{
+  const code = fs.readFileSync(path.join(ROOT, 'worker/index.ts'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+  const unbounded = code.match(/\b(?:request|req)\.(?:json|text|arrayBuffer|formData|blob)\s*\(/g);
+  if (unbounded) {
+    fail(`worker/index.ts: ${unbounded.length} unbounded request body read(s) (${[...new Set(unbounded)].join(', ')}) — use readBoundedBody, readBoundedJson or readMediaBody with the route's cap`);
+  }
+}
 
 // Nothing else may talk to the upload routes directly: a second caller would be a second
 // place that has to remember to compress, and would not.
