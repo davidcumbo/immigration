@@ -12,6 +12,8 @@
  * on while the system asks for it, whatever the switch says — the same rule reduce motion follows.
  */
 
+import { reduceMotionChosen, setReduceMotion, subscribeReduceMotion } from './reduceMotion';
+
 /** The text sizes offered, as multipliers of the platform's own sizes (100% to 200%). */
 export const TEXT_SCALES = [1, 1.15, 1.3, 1.5, 1.75, 2] as const;
 export type TextScale = (typeof TEXT_SCALES)[number];
@@ -98,11 +100,12 @@ export function setHighContrast(on: boolean): void {
 /**
  * The default vision setting (the owner, 2026-11-07: "um ajuste padrão de acessibilidade adequada para
  * quem sofre de visão … sem necessidade de ajustar manualmente, se optar"): one switch that sets text at
- * 150%, reading spacing and high contrast — larger letters, more room between them and stronger
- * contrast are what low vision benefits from most. Off by default; the member opts in. If they change any
- * of the three afterwards, "Repor ajuste padrão" puts the default back (`applyVisionPreset`).
+ * 150%, reading spacing, high contrast and reduced motion — larger letters, more room between them and stronger
+ * contrast are what low vision benefits from most, and still screens are easier to follow (the owner, 2026-11-07:
+ * "o ajuste padrão da visão deve ativar também a redução de movimentos"). Off by default; the member opts in. If
+ * they change any of the four afterwards, "Repor ajuste padrão" puts the default back (`applyVisionPreset`).
  */
-export const VISION_PRESET = { textScale: 1.5 as TextScale, readingSpacing: true, highContrast: true } as const;
+export const VISION_PRESET = { textScale: 1.5 as TextScale, readingSpacing: true, highContrast: true, reduceMotion: true } as const;
 
 /** The member chose the default vision setting on this device (whether or not they changed it since). */
 export function visionPresetChosen(): boolean {
@@ -113,7 +116,8 @@ export function visionPresetChosen(): boolean {
 export function matchesVisionPreset(): boolean {
   return textScaleChosen() === VISION_PRESET.textScale
     && readingSpacingChosen() === VISION_PRESET.readingSpacing
-    && highContrastChosen() === VISION_PRESET.highContrast;
+    && highContrastChosen() === VISION_PRESET.highContrast
+    && reduceMotionChosen() === VISION_PRESET.reduceMotion;
 }
 
 /** Turns the default vision setting on — or puts it back after the member changed it ("Repor ajuste padrão"). */
@@ -122,23 +126,30 @@ export function applyVisionPreset(): void {
   write(KEY_SCALE, String(VISION_PRESET.textScale));
   write(KEY_SPACING, VISION_PRESET.readingSpacing ? 'true' : null);
   write(KEY_CONTRAST, VISION_PRESET.highContrast ? 'true' : null);
+  setReduceMotion(VISION_PRESET.reduceMotion);
   changed();
 }
 
-/** Turns the default vision setting off: back to the platform's own sizes, spacing and contrast. */
+/** Turns the default vision setting off: back to the platform's own sizes, spacing, contrast and motion. */
 export function clearVisionPreset(): void {
   write(KEY_PRESET, null);
   write(KEY_SCALE, null);
   write(KEY_SPACING, null);
   write(KEY_CONTRAST, null);
+  setReduceMotion(false);
   changed();
 }
 
-/** Told whenever a choice changes here, or the system's contrast setting changes. */
+/**
+ * Told whenever a choice changes here, the system's contrast setting changes, or reduce motion is switched
+ * (it is part of the default vision setting, so "Repor ajuste padrão" must notice it).
+ */
 export function subscribeVisionPreferences(listener: () => void): () => void {
   listeners.add(listener);
+  const stopMotion = subscribeReduceMotion(listener);
   return () => {
     listeners.delete(listener);
+    stopMotion();
   };
 }
 

@@ -5,6 +5,7 @@ import {
   matchesVisionPreset, readingSpacingChosen, setHighContrast, setReadingSpacing, setTextScale, startVisionPreferences,
   subscribeVisionPreferences, textScaleChosen, visionPresetChosen,
 } from './visionPreferences';
+import { reduceMotionChosen, setReduceMotion } from './reduceMotion';
 
 let systemMoreContrast = false;
 const queryListeners: Array<() => void> = [];
@@ -18,7 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   localStorage.clear();
-  for (const key of ['textScale', 'readingSpacing', 'contrast'] as const) delete document.documentElement.dataset[key];
+  for (const key of ['textScale', 'readingSpacing', 'contrast', 'reduceMotion'] as const) delete document.documentElement.dataset[key];
 });
 
 const root = () => document.documentElement.dataset;
@@ -85,12 +86,25 @@ describe('Acessibilidade › Visão', () => {
 });
 
 describe('the default vision setting', () => {
-  it('is off until the member opts in, then sets text at 150%, reading spacing and high contrast', () => {
+  it('is off until the member opts in, then sets text at 150%, reading spacing, high contrast and reduced motion', () => {
     expect(visionPresetChosen()).toBe(false);
     applyVisionPreset();
-    expect(VISION_PRESET).toEqual({ textScale: 1.5, readingSpacing: true, highContrast: true });
+    expect(VISION_PRESET).toEqual({ textScale: 1.5, readingSpacing: true, highContrast: true, reduceMotion: true });
     expect([visionPresetChosen(), matchesVisionPreset()]).toEqual([true, true]);
-    expect(root()).toMatchObject({ textScale: '1.5', readingSpacing: 'true', contrast: 'high' });
+    expect(root()).toMatchObject({ textScale: '1.5', readingSpacing: 'true', contrast: 'high', reduceMotion: 'true' });
+    expect(reduceMotionChosen()).toBe(true);
+  });
+
+  it('switching reduce motion off afterwards is a change: subscribers hear it and "Repor" puts it back', () => {
+    applyVisionPreset();
+    const seen: boolean[] = [];
+    const stop = subscribeVisionPreferences(() => seen.push(matchesVisionPreset()));
+    setReduceMotion(false);
+    expect(seen).toEqual([false]);
+    expect([visionPresetChosen(), matchesVisionPreset()]).toEqual([true, false]);
+    applyVisionPreset();
+    stop();
+    expect([reduceMotionChosen(), matchesVisionPreset(), root().reduceMotion]).toEqual([true, true, 'true']);
   });
 
   it('knows when the member changed it, and "Repor ajuste padrão" puts it back', () => {
@@ -103,10 +117,11 @@ describe('the default vision setting', () => {
     expect(root()).toMatchObject({ textScale: '1.5', contrast: 'high' });
   });
 
-  it('switching it off goes back to the platform\'s own sizes and contrast', () => {
+  it('switching it off goes back to the platform\'s own sizes, contrast and motion', () => {
     applyVisionPreset();
     clearVisionPreset();
-    expect([visionPresetChosen(), textScaleChosen(), readingSpacingChosen(), highContrastChosen()]).toEqual([false, 1, false, false]);
+    expect([visionPresetChosen(), textScaleChosen(), readingSpacingChosen(), highContrastChosen(), reduceMotionChosen()]).toEqual([false, 1, false, false, false]);
+    expect(root().reduceMotion).toBeUndefined();
     expect(root().textScale).toBeUndefined();
     expect(root().contrast).toBeUndefined();
   });

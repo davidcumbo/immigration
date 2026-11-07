@@ -1269,7 +1269,7 @@ const fr: Record<string, string> = {
   'looks.a11yDesc': 'Si la lecture est difficile ou fatigue vos yeux, Accessibilité propose un réglage par défaut prêt à l\'emploi : texte plus grand, plus d\'espace et contraste élevé.',
   'looks.a11yOpen': 'Ouvrir Accessibilité',
   'looks.presetTitle': 'Réglage par défaut pour la vue',
-  'looks.presetDesc': 'Prêt à l\'emploi, rien à régler : texte à 150 %, espacement de lecture et contraste élevé — pensé pour les personnes qui voient mal ou ont les yeux fatigués.',
+  'looks.presetDesc': 'Prêt à l\'emploi, rien à régler : texte à 150 %, espacement de lecture, contraste élevé et animations réduites — pensé pour les personnes qui voient mal ou ont les yeux fatigués.',
   'looks.presetChanged': 'Vous avez modifié le réglage par défaut. Vous pouvez y revenir à tout moment.',
   'looks.presetReset': 'Rétablir le réglage par défaut',
   'looks.vision': 'Vue',

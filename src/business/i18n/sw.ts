@@ -1649,7 +1649,7 @@ const sw: Record<string, string> = {
   'looks.a11yDesc': 'Ikiwa kusoma ni vigumu au macho yanachoka, Ufikivu una marekebisho ya kawaida yaliyo tayari: maandishi makubwa zaidi, nafasi zaidi na utofautishaji wa juu.',
   'looks.a11yOpen': 'Fungua Ufikivu',
   'looks.presetTitle': 'Marekebisho ya kawaida ya kuona',
-  'looks.presetDesc': 'Tayari kutumika, bila kurekebisha chochote: maandishi kwa 150%, nafasi ya kusoma na utofautishaji wa juu — kwa watu wenye uoni hafifu au macho yanayochoka.',
+  'looks.presetDesc': 'Tayari kutumika, bila kurekebisha chochote: maandishi kwa 150%, nafasi ya kusoma, utofautishaji wa juu na mwendo uliopunguzwa — kwa watu wenye uoni hafifu au macho yanayochoka.',
   'looks.presetChanged': 'Umebadilisha marekebisho ya kawaida. Unaweza kuyarudia wakati wowote.',
   'looks.presetReset': 'Rejesha marekebisho ya kawaida',
   'looks.vision': 'Uwezo wa kuona',

@@ -38,8 +38,10 @@ export function AccessibilitySettings() {
   const [preset, setPreset] = useState(visionPresetChosen);
   const [presetIntact, setPresetIntact] = useState(matchesVisionPreset);
 
-  // Every change — a switch here, the default setting, the system's own contrast — re-reads all of it.
+  // Every change — a switch here, the default setting (which also sets reduce motion), the system's own
+  // contrast — re-reads all of it.
   useEffect(() => subscribeVisionPreferences(() => {
+    setMotion(reduceMotionChosen());
     setScale(textScaleChosen());
     setSpacing(readingSpacingChosen());
     setContrast(highContrastChosen());

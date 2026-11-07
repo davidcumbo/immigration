@@ -1640,7 +1640,7 @@ const es: Record<string, string> = {
   'looks.a11yDesc': 'Si le cuesta leer o se le cansa la vista, en Accesibilidad hay un ajuste predeterminado listo para usar: texto más grande, más espacio y contraste alto.',
   'looks.a11yOpen': 'Abrir Accesibilidad',
   'looks.presetTitle': 'Ajuste predeterminado para la vista',
-  'looks.presetDesc': 'Listo para usar, sin ajustar nada: texto al 150 %, espacio de lectura y contraste alto — pensado para quien ve mal o cansa la vista.',
+  'looks.presetDesc': 'Listo para usar, sin ajustar nada: texto al 150 %, espacio de lectura, contraste alto y movimiento reducido — pensado para quien ve mal o cansa la vista.',
   'looks.presetChanged': 'Cambió el ajuste predeterminado. Puede volver a él cuando quiera.',
   'looks.presetReset': 'Restablecer ajuste predeterminado',
   'looks.vision': 'Visión',

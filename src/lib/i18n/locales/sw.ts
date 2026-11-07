@@ -6320,7 +6320,7 @@ const sw: Record<string, string> = {
   "a11yReduceMotionDesc": "Inazima uhuishaji na mipito ya jukwaa kwenye kifaa hiki.",
   "a11yVision": "Uwezo wa kuona",
   "a11yPresetTitle": "Marekebisho ya kawaida ya kuona",
-  "a11yPresetDesc": "Tayari kutumika, bila kurekebisha chochote: maandishi kwa 150%, nafasi ya kusoma na utofautishaji wa juu — kwa watu wenye uoni hafifu au macho yanayochoka.",
+  "a11yPresetDesc": "Tayari kutumika, bila kurekebisha chochote: maandishi kwa 150%, nafasi ya kusoma, utofautishaji wa juu na mwendo uliopunguzwa — kwa watu wenye uoni hafifu au macho yanayochoka.",
   "a11yPresetChanged": "Umebadilisha marekebisho ya kawaida. Unaweza kuyarudia wakati wowote.",
   "a11yPresetReset": "Rejesha marekebisho ya kawaida",
   "a11yTextSize": "Ukubwa wa maandishi",

@@ -1284,7 +1284,7 @@ const en: Record<string, string> = {
   'looks.a11yDesc': 'If reading is hard or tires your eyes, Accessibility has a ready-made default setting: larger text, more space and high contrast.',
   'looks.a11yOpen': 'Open Accessibility',
   'looks.presetTitle': 'Default setting for vision',
-  'looks.presetDesc': 'Ready to use, nothing to adjust: text at 150%, reading spacing and high contrast — made for people with low vision or tired eyes.',
+  'looks.presetDesc': 'Ready to use, nothing to adjust: text at 150%, reading spacing, high contrast and reduced motion — made for people with low vision or tired eyes.',
   'looks.presetChanged': 'You changed the default setting. You can go back to it at any time.',
   'looks.presetReset': 'Restore default setting',
   'looks.vision': 'Vision',

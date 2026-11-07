@@ -6340,7 +6340,7 @@ const es: Record<string, string> = {
   "a11yReduceMotionDesc": "Desactiva las animaciones y transiciones de la plataforma en este dispositivo.",
   "a11yVision": "Visión",
   "a11yPresetTitle": "Ajuste predeterminado para la vista",
-  "a11yPresetDesc": "Listo para usar, sin ajustar nada: texto al 150 %, espacio de lectura y contraste alto — pensado para quien ve mal o cansa la vista.",
+  "a11yPresetDesc": "Listo para usar, sin ajustar nada: texto al 150 %, espacio de lectura, contraste alto y movimiento reducido — pensado para quien ve mal o cansa la vista.",
   "a11yPresetChanged": "Cambiaste el ajuste predeterminado. Puedes volver a él cuando quieras.",
   "a11yPresetReset": "Restablecer ajuste predeterminado",
   "a11yTextSize": "Tamaño del texto",
