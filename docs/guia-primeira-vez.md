@@ -8,8 +8,9 @@ constrói e por que ordem.
 
 ## 1. Os cinco princípios
 
-1. **Uma vez, e nunca mais.** Cada capítulo do guia aparece só na primeira vez que o membro chega
-   àquele ecrã. Concluído ou saltado, fica registado **na base de dados** (não só no aparelho):
+1. **Uma vez, e nunca mais.** Cada capítulo do guia aparece na primeira vez que o membro abre
+   aquela página (decisão do dono: os capítulos vêm quando a página abre, não por ordem nem por
+   sessão). Concluído ou saltado, fica registado **na base de dados** (não só no aparelho):
    não volta noutro telemóvel, noutro browser nem depois de reinstalar a app.
 2. **Ensina fazendo.** O guia não tem botão "Seguinte". O balão aponta para o controlo real; o
    passo só avança quando o membro faz a acção (abre o menu, escolhe a foto, publica). O guia
@@ -32,8 +33,8 @@ desperdiçam área à volta do texto e ficam pouco sérios num ecrã de trabalho
 |---|---|---|
 | Pílula larga e baixa (linha 2, direita) | `pill` | Dica de uma linha junto a um botão pequeno: o **+**, o enviar, um ícone da barra. É a forma mais usada. |
 | Rectângulo arredondado (linha 2, esquerda) | `card` | Instrução de duas linhas, ou quando o alvo é largo (um campo, uma lista, um separador). |
-| Quadrado arredondado (linha 3, centro) | `tile` | Alvo numa coluna estreita (a coluna de ferramentas da story, o menu "…"), onde o balão fica ao lado e não por cima. |
-| Nuvem (linha 3, esquerda) | `cloud` | **Só nos passos do Panfilo.ai** — é "o pensamento" do assistente. Fica reservada a ele, para ter significado. |
+| Quadrado arredondado (linha 3, centro) | `tile` | Alvo pequeno com mais texto: publicar a story, o menu "…". |
+| Nuvem (linha 3, esquerda) | `cloud` | **Só nos passos do Panfilo.ai** (decidido): é "o pensamento" do assistente. Em vez da cauda, duas bolinhas que levam ao alvo, como num balão de pensamento. |
 
 A cauda é sempre a da imagem (um bico curvo, não um triângulo), e **aponta sempre para o alvo**: o
 componente calcula se o balão vai acima, abaixo, à esquerda ou à direita e espelha a cauda.
@@ -41,11 +42,15 @@ componente calcula se o balão vai acima, abaixo, à esquerda ou à direita e es
 ### 2.2 O vidro
 
 - O corpo do balão é o mesmo material do menu: `ui-liquid` (`src/components/ui/surface.css`),
-  com o véu, o desfoque e o contorno de 1 px do menu. Em tema escuro, `data-liquid="dark"`.
+  com o véu e o contorno de 1 px do menu (mais claro nos lados). Por levar frases e não ícones,
+  desfoca mais (18 px, brilho 0,6): no protótipo, com os 7 px do menu, o texto ficava por cima das
+  fotos do feed e lia-se mal.
 - Texto branco `#ffffff`, `font-bold`, 15 px; o "Saltar guia" em cinza `#818384`, pequeno.
 - A forma exacta da imagem (corpo + cauda num só contorno) é desenhada como um `path` SVG; a
   camada de desfoque recorta-se por esse mesmo `path` (`clip-path: path(...)`), para que o vidro
-  siga a nuvem ou a cauda e não fique um rectângulo por trás.
+  siga a nuvem ou a cauda e não fique um rectângulo por trás. O `clip-path` vai **no próprio
+  elemento que desfoca**: num antepassado, o Chromium deixa de ver o que está por trás (verificado
+  no protótipo). O contorno é o mesmo `path` num SVG, recortado por máscara para ficar só por fora.
 - Regra do `surface.css` que o guia tem de respeitar: **nenhum antepassado do vidro com
   `opacity < 1`, `filter` ou máscara.** Por isso a entrada suave não anima a opacidade do balão:
   anima a escala (0,96 → 1) e a posição (4 px) do balão, e a opacidade só do texto lá dentro.
@@ -55,7 +60,8 @@ componente calcula se o balão vai acima, abaixo, à esquerda ou à direita e es
 
 ### 2.3 Destacar o alvo
 
-- O resto do ecrã escurece ligeiramente (preto a 45 %), com um **recorte** à volta do alvo: o
+- O resto do ecrã escurece (preto a 60 %, o `--lg-scrim` que a plataforma já usa quando há frases
+  em vidro), com um **recorte** à volta do alvo: o
   alvo fica com o brilho normal e é o único sítio "aceso".
 - À volta do alvo, um anel de 2 px no azul da plataforma `#1d9bf0`, com o raio do próprio
   controlo (redondo no **+**, pílula na pílula). Sem sombra colorida.
@@ -72,8 +78,11 @@ componente calcula se o balão vai acima, abaixo, à esquerda ou à direita e es
 - Muda de passo deslizando para o alvo seguinte; sai com a mesma animação ao contrário.
 - Se o alvo sair do ecrã (scroll, teclado aberto), o balão esconde-se e volta quando o alvo volta.
   Reposiciona-se em mudanças de tamanho e de orientação.
-- **Esc** ou "Saltar guia" encerram o **capítulo** (fica registado como saltado). Não há "não
-  mostrar mais nenhum" escondido: cada capítulo pergunta só por si.
+- **Saltar e Mais tarde** (decisão de 2026-11-07). Os passos comuns têm **"Saltar"**, que salta
+  só aquela parte do capítulo (por exemplo a story) e segue para a parte seguinte. As **acções
+  essenciais** (no Feed: começar o processo de viagem, F5–F7) não se saltam: mostram **"Mais
+  tarde"**, o balão sai, e o passo volta na próxima vez que o membro abrir aquela página, até ser
+  feito. Esc faz o mesmo que o botão do balão.
 
 ### 2.5 Acessibilidade
 
@@ -137,9 +146,8 @@ capítulo.
 
 ## 5. Regras de convivência
 
-- **Um capítulo por entrada na app.** Se o membro acabou o Feed e abre logo as Mensagens, o
-  capítulo das Mensagens espera pela próxima entrada (a menos que o membro o tenha procurado a
-  partir de um balão do capítulo anterior).
+- **Cada página abre o seu capítulo na primeira visita**, mesmo que outro tenha acabado há pouco.
+  Se o membro sai de uma página a meio do capítulo, esse capítulo retoma quando lá voltar.
 - O guia fica calado durante: chamada flutuante ou sessão de mentoria, `ComplianceGate`, ecrã de
   actualização obrigatória, qualquer diálogo que não seja o do passo (pedido de permissão,
   partilha, confirmação), e o primeiro ecrã depois de uma notificação push.
@@ -202,8 +210,10 @@ alter table public.user_guide_progress enable row level security;
 - Até a migração estar aplicada a função não existe → o guia não aparece (princípio 5).
 - Um interruptor de configuração liga e desliga o guia inteiro sem deploy.
 
-**Membros que já existem:** proposta — o guia só abre para contas criadas depois de ser ligado; os
-membros actuais não o vêem. (Decisão do dono, §8.)
+**Membros que já existem** (decisão do dono, 2026-11-07): **todos fazem o guia**, contas antigas
+incluídas, porque é a primeira vez do guia para todos. O princípio 4 trata do resto: quem já
+publicou uma story começa o Feed no processo de viagem; quem já falou com o Panfilo.ai não vê F5–F7.
+Nada de backfill a marcar capítulos como vistos.
 
 **"Rever o guia"** em Definições → Ajuda: repõe os capítulos a pedido do próprio membro. Não é
 uma repetição — é ele que pede.
@@ -231,9 +241,13 @@ uma repetição — é ele que pede.
 Cada fase: protótipo dos balões no ecrã real para o dono aprovar → código → testes → deploy com o
 "go" do dono.
 
-## 8. Decisões do dono
+## 8. Decisões do dono (2026-11-07)
 
-1. Membros actuais: só contas novas (proposta) ou todos?
-2. A nuvem fica reservada ao Panfilo.ai (proposta), ou usa-se noutros passos?
-3. "Saltar guia" visível em todos os balões (proposta) ou só a partir do segundo passo?
-4. A ordem dos capítulos 2–11 da §4.
+1. **Membros actuais:** todos fazem o guia, contas antigas incluídas (§6.2).
+2. **Nuvem:** só no Panfilo.ai (§2.1).
+3. **Saltar:** nos passos comuns, salta só aquela parte. As acções essenciais têm "Mais tarde" e
+   voltam até serem feitas (§2.4).
+4. **Ordem:** cada capítulo abre na primeira visita à sua página (§5).
+
+Protótipo para aprovação do capítulo do Feed: https://claude.ai/artifact/Vnmp3ujpmrRBctkCN19po3
+(privado até o dono o partilhar).
