@@ -507,6 +507,10 @@ body .cc-tall-badge {
 /* The status line and the pager hold no glass, so they can simply fade with the tiles. */
 body .cc-status,
 body .cc-pager { animation: cc-tile-fade-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+/* The desktop card arrives with its tiles instead of popping in under them: its own glass layers
+   fade — never the card itself, which is the tiles' ancestor (see the header). */
+body .cc-panel::before,
+body .cc-panel::after { animation: cc-tile-fade-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 
 /* ── leaving ──────────────────────────────────────────────────────────────────────────────
    Closing used to be the one thing the menu did not animate: the shell nudged a few pixels and
@@ -556,6 +560,11 @@ body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager),
 body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager) {
   animation: cc-tile-fade-out 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
+/* The card's glass goes last, just inside the panel's 0.22s exit. */
+body .cc-panel[data-leaving='true']::before,
+body .cc-panel[data-leaving='true']::after {
+  animation: cc-tile-fade-out 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
 
 /* Everything the reader asked not to see move. The tiles appear; the shell still crosses the
    distance, but motion/react reads the same preference and shortens that to nothing. */
@@ -566,8 +575,12 @@ body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager) {
   body .cc-glass > *,
   body .cc-status,
   body .cc-pager,
+  body .cc-panel::before,
+  body .cc-panel::after,
   body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager),
   body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager),
+  body .cc-panel[data-leaving='true']::before,
+  body .cc-panel[data-leaving='true']::after,
   body .cc-shell[data-leaving='true'] .cc-glass,
   body .cc-shell[data-leaving='true'] .cc-glass::before,
   body .cc-shell[data-leaving='true'] .cc-glass::after,
