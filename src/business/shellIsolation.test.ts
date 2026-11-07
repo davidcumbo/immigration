@@ -105,6 +105,10 @@ describe('module graph isolation', () => {
       'src/lib/paymentReturn.ts',
       'src/lib/paymentSettle.ts',
       'src/lib/isUuid.ts',
+      // The account's look and Visão (text size, reading spacing, contrast, motion): framework-free.
+      'src/lib/themeModes.ts',
+      'src/lib/visionPreferences.ts',
+      'src/lib/reduceMotion.ts',
       // The bank-transfer reference parser and search the staff queues share (HB-/HC- here); it imports nothing.
       'src/lib/paymentReferences.ts',
       // HIMMIH TRIP's own question before the browser's, and the bank-transfer evidence on the device (the location and
@@ -124,7 +128,7 @@ describe('module graph isolation', () => {
     // on purpose: framework-free (no Supabase client, no app dictionary), and held to this same graph rule.
     // So is the dashboard kit, shared with the staff console's dashboards (React and CSS only), and the one
     // Panfilo.ai chat every product draws (AGENTS.md, "Panfilo.ai chats": React, the router and CSS only).
-    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/', 'src/dashboard/', 'src/panfiloChat/', 'src/transferEvidence/'];
+    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/', 'src/dashboard/', 'src/panfiloChat/', 'src/looks/', 'src/transferEvidence/'];
     expect(business.files.filter((file) => !SHARED_DIRS.some((dir) => file.startsWith(dir)) && !SHARED.has(file))).toEqual([]);
   });
 

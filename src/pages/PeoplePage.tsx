@@ -11,15 +11,15 @@ export function PeoplePage() {
   const { t } = useLanguage();
   const { people, loading, dismiss, dismissingId } = usePeopleSuggestions();
   return (
-    <div className="mx-auto min-h-screen w-full max-w-2xl bg-[#1a1a1b] px-4 pb-24 text-white">
+    <div className="mx-auto min-h-screen w-full max-w-2xl bg-background px-4 pb-24 text-foreground">
       <PageHeader title={t('peopleDiscoverTitle')} backTo="/" />
-      <Link to="/search" className="my-6 flex items-center gap-4 rounded-xl p-3 hover:bg-[#272729]">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#818384]"><Search size={24} /></span>
+      <Link to="/search" className="my-6 flex items-center gap-4 rounded-xl p-3 hover:bg-surface-2">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-muted-foreground"><Search size={24} /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-bold">{t('peopleFindMore')}</span>
-          <span className="block text-sm text-[#d7dadc]">{t('peopleFindMoreDescription')}</span>
+          <span className="block text-sm text-muted-foreground">{t('peopleFindMoreDescription')}</span>
         </span>
-        <ChevronRight size={20} className="shrink-0 text-[#818384]" />
+        <ChevronRight size={20} className="shrink-0 text-muted-foreground" />
       </Link>
       <h2 className="mb-3 text-lg font-bold">{t('peopleSuggestionsTitle')}</h2>
       {loading ? (
@@ -29,7 +29,7 @@ export function PeoplePage() {
       ) : people.length ? (
         <ul>{people.map((person) => <SuggestedPersonCard key={person.id} person={person} compact onDismiss={dismiss} dismissingId={dismissingId} />)}</ul>
       ) : (
-        <div className="py-12 text-center text-[#d7dadc]" role="status">
+        <div className="py-12 text-center text-muted-foreground" role="status">
           <Users size={32} className="mx-auto mb-3" /><p>{t('peopleSuggestionsEmpty')}</p>
         </div>
       )}

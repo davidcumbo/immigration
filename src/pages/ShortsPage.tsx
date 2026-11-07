@@ -133,7 +133,7 @@ export function ShortsPage() {
               }}
               aria-pressed={tab === value}
               className={cn(
-                'rounded-full px-3 py-1 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+                'rounded-full px-3 py-1 fs-11 font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
                 tab === value ? 'bg-white/90 text-black' : 'text-white/80 hover:text-white'
               )}
             >

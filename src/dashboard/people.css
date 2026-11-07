@@ -24,11 +24,11 @@
 .dash-people .people-avatar { flex: none; width: 72px; height: 72px; border-radius: 999px; object-fit: cover; background: var(--dash-tile); }
 .dash-people .people-flag {
   display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 999px;
-  background: var(--dash-tile); font-size: 28px; line-height: 1;
+  background: var(--dash-tile); font-size: calc(28px * var(--a11y-text, 1)); line-height: 1;
 }
 .dash-people .people-who { display: flex; flex: 1 1 220px; flex-direction: column; gap: 6px; min-width: 0; }
 .dash-people .people-name:not(#dash) {
-  margin: 0; font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: var(--dash-text);
+  margin: 0; font-size: calc(20px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: var(--dash-text);
   overflow-wrap: anywhere;
 }
 .dash-people .people-who > .dash-card-desc { margin: 0; overflow-wrap: anywhere; }
@@ -47,9 +47,9 @@
   display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px;
   border-radius: var(--dash-radius-sm); background: var(--dash-tile);
 }
-.dash-people .people-fact dt { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11px; font-weight: 600; color: var(--dash-muted); }
-.dash-people .people-fact dd { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-.dash-people .people-fact--mono dd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 500; }
+.dash-people .people-fact dt { display: flex; align-items: center; gap: 6px; margin: 0; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); }
+.dash-people .people-fact dd { margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.dash-people .people-fact--mono dd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: calc(12px * var(--a11y-text, 1)); font-weight: 500; }
 .dash-people .people-fact--wide { grid-column: 1 / -1; }
 .dash-people .people-fact--wide dd { font-weight: 500; line-height: 1.5; white-space: pre-line; }
 
@@ -57,7 +57,7 @@
 .dash-people .people-stats { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-width: 0; }
 .dash-people .people-stats > .dash-card { padding: 14px; }
 .dash-people .people-stats .dash-card-head { flex-wrap: nowrap; align-items: flex-start; min-height: 30px; }
-.dash-people .people-stats .dash-card-title:not(#dash) { font-size: 13px; }
+.dash-people .people-stats .dash-card-title:not(#dash) { font-size: calc(13px * var(--a11y-text, 1)); }
 @media (min-width: 641px) {
   .dash-people .people-stats--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -78,8 +78,8 @@
   border-radius: var(--dash-radius-sm); background: var(--dash-tile);
 }
 .dash-people .people-panel > p { margin: 0; max-width: 100%; }
-.dash-people .people-panel-label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--dash-muted); }
-.dash-people .people-value { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.dash-people .people-panel-label { display: flex; align-items: center; gap: 6px; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); }
+.dash-people .people-value { font-size: calc(13px * var(--a11y-text, 1)); font-weight: 700; overflow-wrap: anywhere; }
 .dash-people .people-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
 .dash-people .people-evidence { width: 112px; height: 112px; border-radius: 12px; object-fit: cover; background: var(--dash-card); }
 
@@ -92,22 +92,22 @@
 .dash-people .people-link { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 /* Words that must wrap instead of being cut with an ellipsis (a reason, a comment, an address). */
 .dash-people .dash-row-title.people-wrap, .dash-people .dash-row-desc.people-wrap { white-space: normal; overflow-wrap: anywhere; }
-.dash-people .people-text { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
+.dash-people .people-text { margin: 0; font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
 .dash-people .people-stars { color: var(--dash-accent); letter-spacing: 1px; }
 .dash-people .people-muted { color: var(--dash-muted); }
 /* A post's picture, or the mark standing in for it. */
 .dash-people .people-thumb-empty { display: grid; place-items: center; color: var(--dash-muted); }
 .dash-people .dash-thumb { width: 44px; height: 44px; border-radius: 12px; }
 .dash-people .people-center { justify-content: center; }
-.dash-people .people-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; font-size: 13px; font-weight: 600; }
+.dash-people .people-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; }
 /* The flag of a country in a list, the size of a person's photo there. */
-.dash-people .people-flag--sm { width: 36px; height: 36px; font-size: 18px; }
+.dash-people .people-flag--sm { width: 36px; height: 36px; font-size: calc(18px * var(--a11y-text, 1)); }
 
 /* ── Permissions: one tile per checkbox ───────────────────────────────────────────────────── */
 .dash-people .people-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
 .dash-people .people-check {
   display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid transparent;
-  border-radius: var(--dash-radius-sm); background: var(--dash-tile); font-size: 13px; font-weight: 600; cursor: pointer;
+  border-radius: var(--dash-radius-sm); background: var(--dash-tile); font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; cursor: pointer;
   transition: border-color 160ms ease;
 }
 .dash-people .people-check:hover { border-color: var(--dash-border); }
@@ -118,7 +118,7 @@
 /* ── The staff roster (Funcionários): a person's three periods, and what waits for them ─────── */
 .dash-people .people-figs { display: flex; flex: 0 1 auto; gap: 16px; margin: 0; padding: 0; }
 .dash-people .people-figs > div { flex: 0 0 auto; min-width: 56px; }
-.dash-people .people-figs dt { margin: 0; font-size: 11px; font-weight: 600; color: var(--dash-muted); text-align: right; white-space: nowrap; }
-.dash-people .people-figs dd { margin: 0; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.dash-people .people-figs dt { margin: 0; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); text-align: right; white-space: nowrap; }
+.dash-people .people-figs dd { margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .dash-people .people-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .dash-people .people-attn { color: var(--dash-accent); }

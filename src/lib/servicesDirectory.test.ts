@@ -167,6 +167,6 @@ describe('a service card shows nothing that does not exist', () => {
     }
     expect(PAGE).toMatch(/className=\{`ui-card transition-opacity/);
     // The book control is the platform's primary pill: black, bold letters on the blue (AGENTS.md; surface.css).
-    expect(readSource('src/components/ui/surface.css')).toMatch(/body \.ui-pill--primary \{[^}]*color: #000000;[^}]*background: #1d9bf0;/);
+    expect(readSource('src/components/ui/surface.css')).toMatch(/body \.ui-pill--primary \{[^}]*color: #000000;[^}]*background: var\(--color-accent\);/);
   });
 });

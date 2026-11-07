@@ -264,10 +264,10 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
                 onChange={(e) => setEditCity(e.target.value)}
                 placeholder={t('leadershipCityPlaceholder')}
                 autoFocus
-                className="w-full px-5 py-4 bg-border border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all"
+                className="w-full px-5 py-4 bg-input border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all"
               />
               <div className="flex gap-4 pt-6">
-                <button onClick={() => setEditingCoordinator(null)} className="flex-1 py-4 bg-border hover:bg-surface-2 text-foreground rounded-xl font-semibold text-sm transition-all active:scale-95 border border-border">
+                <button onClick={() => setEditingCoordinator(null)} className="flex-1 py-4 bg-surface-2 hover:bg-border text-foreground rounded-xl font-semibold text-sm transition-all active:scale-95 border border-border">
                   {t('cancel')}
                 </button>
                 <button
@@ -294,7 +294,7 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
               </h3>
               <p className="text-sm text-muted-foreground mb-6">{confirmRemove.label}</p>
               <div className="flex gap-4">
-                <button onClick={() => setConfirmRemove(null)} className="flex-1 py-4 bg-border hover:bg-surface-2 text-foreground rounded-xl font-semibold text-sm transition-all active:scale-95 border border-border">
+                <button onClick={() => setConfirmRemove(null)} className="flex-1 py-4 bg-surface-2 hover:bg-border text-foreground rounded-xl font-semibold text-sm transition-all active:scale-95 border border-border">
                   {t('cancel')}
                 </button>
                 <button

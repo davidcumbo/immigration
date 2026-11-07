@@ -88,7 +88,7 @@ export function YouTubePlayer({ videoId, title, autoplay = false, className }: Y
           data-testid="youtube-play"
           className="group absolute inset-0 flex items-center justify-center !rounded-none bg-black/20 !p-0 transition-colors hover:bg-black/10"
         >
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#1d9bf0] text-black transition-transform group-hover:scale-105 group-active:scale-95">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-black transition-transform group-hover:scale-105 group-active:scale-95">
             <Play size={28} fill="currentColor" strokeWidth={0} className="ml-1" />
           </span>
         </button>

@@ -349,7 +349,7 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
 
         {/* Progress of the take, with a mark where each part ends. */}
         <div className="absolute inset-x-3 top-[calc(env(safe-area-inset-top)+8px)] h-1 overflow-hidden rounded-full bg-white/25" aria-hidden="true">
-          <div className="h-full bg-[#1d9bf0]" style={{ width: `${progress * 100}%` }} />
+          <div className="h-full bg-accent" style={{ width: `${progress * 100}%` }} />
           {marks.map((mark) => (
             <span key={mark} className="absolute top-0 h-full w-0.5 bg-white" style={{ left: `${Math.min(100, (mark / limitMs) * 100)}%` }} />
           ))}
@@ -376,7 +376,7 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
             <button type="button" onClick={() => setTimer(TIMERS[(TIMERS.indexOf(timer) + 1) % TIMERS.length])}
               aria-label={`${t('shortCameraTimer')}: ${timer ? `${timer} s` : t('shortCameraTimerOff')}`} className={cn(railButton, 'relative')}>
               <Timer size={22} />
-              {timer > 0 && <span className="absolute -bottom-1 -right-1 rounded-full bg-[#1d9bf0] px-1.5 text-[10px] font-black text-black">{timer}s</span>}
+              {timer > 0 && <span className="absolute -bottom-1 -right-1 rounded-full bg-accent px-1.5 fs-10 font-black text-black">{timer}s</span>}
             </button>
             <button type="button" onClick={() => setGrid((on) => !on)} aria-pressed={grid} aria-label={t('shortCameraGrid')} className={railButton}>
               <Grid3x3 size={22} />
@@ -401,7 +401,7 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
             <p className="text-base font-bold">{t(status === 'denied' ? 'shortCameraDenied' : 'shortCameraUnavailable')}</p>
             <div className="flex flex-wrap justify-center gap-2">
               <button type="button" onClick={onPickFile}
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-[#1d9bf0] px-5 text-sm !font-black !text-black">
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-sm !font-black !text-black">
                 <ImagePlus size={16} aria-hidden="true" />{t('shortCameraUpload')}
               </button>
               {status === 'denied' && (
@@ -435,7 +435,7 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
                   <RotateCcw size={22} />
                 </button>
               ) : (
-                <button type="button" onClick={onPickFile} className="flex flex-col items-center gap-1 !p-0 text-[11px] font-bold text-white">
+                <button type="button" onClick={onPickFile} className="flex flex-col items-center gap-1 !p-0 fs-11 font-bold text-white">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-white/80 bg-white/10">
                     <ImagePlus size={20} aria-hidden="true" />
                   </span>
@@ -452,7 +452,7 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
                 className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white !p-0 disabled:opacity-40"
               >
                 <span className={cn(
-                  'block bg-[#1d9bf0] transition-all duration-200',
+                  'block bg-accent transition-all duration-200',
                   status === 'recording' ? 'h-8 w-8 rounded-lg' : 'h-[60px] w-[60px] rounded-full',
                 )} />
               </button>
@@ -460,7 +460,7 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
             <div className="flex justify-end">
               {started && elapsedMs >= MIN_CLIP_MS && (
                 <button type="button" onClick={finish} disabled={status === 'finishing'} aria-label={t('shortCameraNext')}
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-[#1d9bf0] !p-0 text-black">
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-accent !p-0 text-black">
                   <Check size={24} strokeWidth={3} />
                 </button>
               )}

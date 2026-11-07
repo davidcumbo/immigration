@@ -90,6 +90,7 @@ export function StoryAdSlide({
     <div
       ref={exposureRef}
       data-ad-unit={unit.id}
+      data-always-dark
       style={height ? { height } : undefined}
       className="relative h-full w-full snap-start"
     >

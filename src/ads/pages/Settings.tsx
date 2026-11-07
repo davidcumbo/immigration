@@ -3,7 +3,9 @@ import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
 import { rpc } from '../api';
 import { ADVERTISER_TYPES, auditActionLabel, formatDate, ROLE_LABELS, VERIFICATION_LABELS } from '../format';
+import { Link } from 'react-router-dom';
 import { useAdsTheme } from '../theme';
+import { ThemeIcon } from '../ThemeIcon';
 import { Card, EmptyState, ErrorNote, Field, Notice, PageHeader, Segmented, Spinner } from '../ui';
 import { ADS_LANGUAGES, ADS_LANGUAGE_NAMES, useAdsT, type AdsLanguage } from '../i18n';
 
@@ -38,7 +40,7 @@ export function SettingsPage() {
   useCrumb(null);
   const { account, summary, can, refresh, refreshSummary } = useAds();
   const { t, language, setLanguage } = useAdsT();
-  const [theme, setTheme] = useAdsTheme();
+  const [theme] = useAdsTheme();
   const [name, setName] = useState(account?.name ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,8 +89,13 @@ export function SettingsPage() {
           <ErrorNote message={error} />
         </Card>
         <div className="flex flex-col gap-4">
-          <Card title={t('settings.appearance')} description={t('settings.browserOnly')}>
-            <Segmented label={t('settings.appearance')} value={theme} onChange={setTheme} options={[{ value: 'dark', label: t('settings.dark') }, { value: 'light', label: t('settings.light') }]} />
+          <Card title={t('looks.title')} description={t('looks.description')}>
+            <Link to="/appearance" className="ads-btn inline-flex items-center gap-2">
+              <ThemeIcon theme={theme} className="h-4 w-4" />{t(`looks.${theme}`)}
+            </Link>
+          </Card>
+          <Card title={t('looks.accessibilityTitle')} description={t('looks.accessibilityDescription')}>
+            <Link to="/accessibility" className="ads-btn inline-flex items-center gap-2">{t('looks.accessibilityTitle')}</Link>
           </Card>
           <Card title={t('language.label')} description={t('settings.browserOnly')}>
             <Segmented<AdsLanguage> wrap label={t('language.choose')} value={language} onChange={setLanguage}

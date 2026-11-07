@@ -19,6 +19,8 @@ import { installScrollLockGuard, installTouchScrollGuard } from './lib/scrollLoc
 import { loadEditorialFont } from './lib/editorialFont';
 import { nativeBridge } from './lib/nativeBridge';
 import { NATIVE_BUILD, isNativeApp } from './lib/platform';
+import { applyThemeToDocument, storedTheme } from './lib/themeModes';
+import { startVisionPreferences } from './lib/visionPreferences';
 import './index.css';
 // After index.css on purpose: the surface language refines what the base
 // stylesheet sets, and a page opts into it with `ui-page`.
@@ -35,10 +37,11 @@ import './components/ui/surface.css';
 
 // Set both the theme attribute and browser chrome before the first paint to
 // avoid a flash of the wrong palette.
-const initialTheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
-document.documentElement.dataset.theme = initialTheme;
-document.querySelector('meta[name="theme-color"]')
-  ?.setAttribute('content', initialTheme === 'light' ? '#F5F5F2' : '#000000');
+// public/boot-splash.js already did this for the HTML page; repeated here for any entry that
+// skips it. Pink and Preto e branco ride on light/dark (see lib/themeModes.ts).
+applyThemeToDocument(storedTheme());
+// Settings › Acessibilidade › Visão (text size, reading spacing, high contrast), before the first paint.
+startVisionPreferences();
 
 // First-ever visit (no stored preference yet): default to the visitor's browser/
 // device language, falling back to English when it isn't one we support. Ensure

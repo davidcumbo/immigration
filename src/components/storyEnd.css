@@ -61,7 +61,7 @@
   cursor: pointer;
 }
 :is(#root, body) .story-end-close svg { width: 28px; height: 28px; }
-:is(#root, body) .story-end-close:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+:is(#root, body) .story-end-close:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 /* ── Stamps and emojis around the photo (StoryEndStamps) ──────────────────────────────────── */
 :is(#root, body) .story-end {
@@ -182,7 +182,7 @@
   background: #ffffff;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 30px;
+  font-size: calc(30px * var(--a11y-text, 1));
   font-weight: 900;
   line-height: 1;
   padding-top: 10px;
@@ -193,14 +193,14 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.22);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 :is(#root, body) .story-end-bubble-text {
   margin: 10px 0 0;
-  font-size: 22px;
+  font-size: calc(22px * var(--a11y-text, 1));
   font-weight: 800;
   letter-spacing: -0.01em;
   line-height: 1.18;
@@ -261,7 +261,7 @@
   border-radius: 18px;
   color: #ffffff;
   background: rgba(19, 19, 21, 0.84);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.25;
   text-align: center;

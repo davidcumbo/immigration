@@ -69,6 +69,7 @@ export const SERVER_MESSAGES: readonly string[] = [
   'idempotency key reused with different parameters',
   'insufficient balance',
   'invalid advertiser type',
+  'invalid appearance',
   'invalid billing event',
   'invalid budget',
   'invalid budget type',

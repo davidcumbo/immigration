@@ -1478,7 +1478,7 @@ export function ChatGroupPage() {
             <PageHeader showOnMobile onBack={() => screenBack(() => openScreen(null))} title={t(GROUP_SCREENS[screen].labelKey)} />
             {screen === 'info' && (
               <GroupInfoScreen
-                avatar={groupAvatarFace('text-[28px]')}
+                avatar={groupAvatarFace('fs-28')}
                 color={groupColor || '#1d9bf0'}
                 name={groupName}
                 membersCount={groupMembersCount}
@@ -1547,7 +1547,7 @@ export function ChatGroupPage() {
                 style={{ backgroundColor: groupColor || '#1d9bf0' }}
                 data-testid="group-avatar"
               >
-                {groupAvatarFace('scale-[1.45] text-[56px]')}
+                {groupAvatarFace('scale-[1.45] fs-56')}
               </div>
             </div>
 

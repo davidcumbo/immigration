@@ -41,6 +41,23 @@ describe('the appearance previews use the themes\' own colours', () => {
     for (const [pv, token] of PAIRS) expect(value(preview, pv).toLowerCase(), pv).toBe(value(theme, token).toLowerCase());
   });
 
+  it('pink preview = the Pink block', () => {
+    const theme = block(index, ':root[data-mode="pink"]');
+    const preview = block(settings, '.appearance-preview--pink');
+    for (const [pv, token] of PAIRS) expect(value(preview, pv), pv).toBe(value(theme, token));
+    expect(value(preview, '--pv-accent')).toBe(value(theme, '--theme-accent'));
+  });
+
+  it('mono preview = the dark theme, with the grey accent and no colour', () => {
+    const dark = block(index, ':root');
+    const mono = block(index, ':root[data-mode="mono"]');
+    const preview = block(settings, '.appearance-preview--mono');
+    for (const [pv, token] of PAIRS) expect(value(preview, pv).toLowerCase(), pv).toBe(value(dark, token).toLowerCase());
+    expect(value(preview, '--pv-accent')).toBe(value(mono, '--theme-accent'));
+    expect(value(preview, 'filter')).toBe('grayscale(1)');
+    expect(value(mono, 'filter')).toBe('grayscale(1)');
+  });
+
   it('light preview = the light theme', () => {
     const theme = block(index, ':root[data-theme="light"]');
     const preview = block(settings, '.appearance-preview--light');

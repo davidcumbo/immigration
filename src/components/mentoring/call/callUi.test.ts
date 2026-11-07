@@ -30,7 +30,7 @@ describe('the call is the story viewer (the owner, 2026-10-17)', () => {
   it('puts glass controls ON the video: the platform\'s liquid material, dark, blue with black icons when pressed', () => {
     expect(call('CallFrame.tsx')).toContain("'call-disc ui-liquid ui-liquid--dark'");
     const css = call('call.css');
-    expect(css).toMatch(/\.call-disc\[aria-pressed="true"\] \{ color: #000000; --lg-veil: #1d9bf0;/);
+    expect(css).toMatch(/\.call-disc\[aria-pressed="true"\] \{ color: #000000; --lg-veil: var\(--color-accent\);/);
     expect(css).toMatch(/\.call-disc \{[^}]*width: 56px;[^}]*height: 56px;/);
     const stage = call('CallStage.tsx');
     expect(stage).toContain('absolute inset-x-0 bottom-5 z-20 flex items-center justify-center');

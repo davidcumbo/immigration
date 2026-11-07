@@ -123,7 +123,7 @@
 }
 .story-ed-disc:not(:disabled):active { transform: scale(0.92); }
 .story-ed-disc:disabled { opacity: 0.4; cursor: default; }
-.story-ed-disc[aria-pressed="true"] { color: #000000; --lg-veil: #1d9bf0; --lg-veil-press: #1a8cd8; }
+.story-ed-disc[aria-pressed="true"] { color: #000000; --lg-veil: var(--color-accent); --lg-veil-press: var(--color-accent-hover); }
 .story-ed :is(button, label, [role="button"], [role="slider"]):focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px;
@@ -181,7 +181,7 @@
   position: absolute;
   z-index: 4;
   pointer-events: none;
-  background: #1d9bf0;
+  background: var(--color-accent);
 }
 .story-ed-guide--x { top: 0; bottom: 0; left: 50%; width: 1px; margin-left: -0.5px; }
 .story-ed-guide--y { left: 0; right: 0; top: 50%; height: 1px; margin-top: -0.5px; }
@@ -330,12 +330,12 @@
   border: 0;
   border-radius: 999px;
   color: #000000;
-  background: #1d9bf0;
+  background: var(--color-accent);
   cursor: pointer;
   transition: opacity 150ms, transform 150ms, background-color 150ms;
 }
 @media (hover: hover) {
-  .story-ed-send:not(:disabled):hover { background: #1a8cd8; }
+  .story-ed-send:not(:disabled):hover { background: var(--color-accent-hover); }
 }
 .story-ed-send:not(:disabled):active { transform: scale(0.92); }
 .story-ed-send:disabled { opacity: 0.35; cursor: default; }
@@ -350,7 +350,7 @@
 .story-ed-progress > span {
   display: block;
   height: 100%;
-  background: #1d9bf0;
+  background: var(--color-accent);
   transition: width 300ms;
 }
 
@@ -413,9 +413,9 @@
   .story-ed-choice:hover { background: var(--lg-disc-press); }
 }
 /* Black and bold on the blue (AGENTS.md). */
-.story-ed-choice--primary { color: #000000; background: #1d9bf0; font-weight: 800; }
+.story-ed-choice--primary { color: #000000; background: var(--color-accent); font-weight: 800; }
 @media (hover: hover) {
-  .story-ed-choice--primary:hover { background: #1a8cd8; }
+  .story-ed-choice--primary:hover { background: var(--color-accent-hover); }
 }
 
 /* ── poll ────────────────────────────────────────────────────────────────────────────────── */

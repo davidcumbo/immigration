@@ -154,7 +154,7 @@ export const PostCarousel: React.FC<PostCarouselProps> = ({
         whileHover={reduceMotion ? undefined : { scale: 1.04 }}
         whileTap={reduceMotion ? undefined : { scale: 0.96 }}
         transition={reduceMotion ? { duration: 0 } : motionSprings.control}
-        className="absolute left-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 group-focus-within/carousel:opacity-100 transition-[opacity,background-color] duration-200 motion-reduce:transition-none hidden md:flex items-center justify-center hover:bg-surface-2"
+        className="absolute left-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-surface-2 border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 group-focus-within/carousel:opacity-100 transition-[opacity,background-color] duration-200 motion-reduce:transition-none hidden md:flex items-center justify-center hover:bg-border"
       >
         <ChevronLeft size={20} aria-hidden="true" />
       </motion.button>
@@ -165,7 +165,7 @@ export const PostCarousel: React.FC<PostCarouselProps> = ({
         whileHover={reduceMotion ? undefined : { scale: 1.04 }}
         whileTap={reduceMotion ? undefined : { scale: 0.96 }}
         transition={reduceMotion ? { duration: 0 } : motionSprings.control}
-        className="absolute right-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 group-focus-within/carousel:opacity-100 transition-[opacity,background-color] duration-200 motion-reduce:transition-none hidden md:flex items-center justify-center hover:bg-surface-2"
+        className="absolute right-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-surface-2 border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 group-focus-within/carousel:opacity-100 transition-[opacity,background-color] duration-200 motion-reduce:transition-none hidden md:flex items-center justify-center hover:bg-border"
       >
         <ChevronRight size={20} aria-hidden="true" />
       </motion.button>

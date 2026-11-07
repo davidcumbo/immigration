@@ -12,7 +12,7 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: Re
     <div className="dash-enter mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow && <p className="mb-1 text-xs font-bold uppercase tracking-wider text-biz-accent-text">{eyebrow}</p>}
-        <h1 className="break-words text-2xl font-bold tracking-tight text-biz-text sm:text-[30px] sm:leading-tight">{title}</h1>
+        <h1 className="break-words text-2xl font-bold tracking-tight text-biz-text sm:fs-30 sm:leading-tight">{title}</h1>
         {description && <div className="mt-1.5 text-sm text-biz-muted">{description}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -28,7 +28,7 @@ export function Card({ title, actions, children, className = '', flush = false, 
       {(title || actions) && (
         <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-1">
           <div className="min-w-0">
-            {title && <h2 className="text-[15px] font-semibold text-biz-text">{title}</h2>}
+            {title && <h2 className="fs-15 font-semibold text-biz-text">{title}</h2>}
             {description && <p className="mt-0.5 text-xs text-biz-muted">{description}</p>}
           </div>
           {actions}
@@ -43,7 +43,7 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
   return (
     <div className="biz-card dash-enter px-5 py-4">
       <p className="text-xs font-semibold text-biz-muted">{label}</p>
-      <p className="mt-1.5 text-[26px] font-bold leading-none tracking-tight text-biz-text">{value}</p>
+      <p className="mt-1.5 fs-26 font-bold leading-none tracking-tight text-biz-text">{value}</p>
       {hint && <p className="mt-0.5 truncate text-xs text-biz-muted">{hint}</p>}
     </div>
   );

@@ -629,7 +629,7 @@ export function ProfileEditPage() {
               type="button"
               aria-label={t('photosSource')}
               title={t('photosSource')}
-              className="ui-pill !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
+              className="ui-pill !h-6 !w-6 shrink-0 !gap-0 !p-0 !fs-11 !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
               onClick={() => fileInput.current?.click()}
             >
               <ImagePlus size={13} className="shrink-0" />
@@ -640,7 +640,7 @@ export function ProfileEditPage() {
                 type="button"
                 aria-label={t('removeImage')}
                 title={t('removeImage')}
-                className="ui-pill !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
+                className="ui-pill !h-6 !w-6 shrink-0 !gap-0 !p-0 !fs-11 !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
                 onClick={() => {
                   set(picker === 'poster' ? 'poster_url' : 'avatar_url', '');
                   if (picker === 'poster') set('poster_background_id', '');

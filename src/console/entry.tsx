@@ -24,7 +24,9 @@ installTextInputSecurity();
 
 let storedTheme: string | null = null;
 try { storedTheme = localStorage.getItem('theme'); } catch { /* storage blocked: dark */ }
-document.documentElement.dataset.theme = storedTheme === 'light' ? 'light' : 'dark';
+// Pink rides on the light theme and Preto e branco on the dark one (lib/themeModes.ts); the staff
+// console keeps its own colours, so only the base theme carries over.
+document.documentElement.dataset.theme = storedTheme === 'light' || storedTheme === 'pink' ? 'light' : 'dark';
 
 loadLocale(resolveInitialLanguage())
   .catch(() => { /* loadLocale degrades internally; render regardless */ })

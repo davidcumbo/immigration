@@ -513,7 +513,7 @@ describe('the SDK stays in one lazy chunk', () => {
       expect(text, file).not.toMatch(/(bg|text|border)-red-|#ff5a5f|#c81e1e|yellow|amber|gold/i);
     }
     // The rule the host relies on, in surface.css.
-    expect(readSource('src/components/ui/surface.css')).toContain('[data-liquid="dark"]) { --color-error: var(--theme-error-on-dark); }');
+    expect(readSource('src/components/ui/surface.css')).toMatch(/body :is\(\.ui-liquid--dark, \[data-liquid="dark"\][^)]*\) \{[^}]*--color-error: var\(--theme-error-on-dark\);/);
   });
 
   it('the Join button is the platform primary pill, not a hand-rolled blue (surface.css paints it X blue, black and bold)', () => {

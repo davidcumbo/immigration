@@ -4,6 +4,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { resolveAccountPreferences } from '../lib/accountPreferences';
+import { isTheme } from '../lib/themeModes';
 
 /**
  * Applies the signed-in account's saved theme and language to this device.
@@ -15,10 +16,12 @@ import { resolveAccountPreferences } from '../lib/accountPreferences';
  *
  * Applied once per account, not on every profile reload: the account is the source of truth
  * when a session begins, and from then on the user's own choice on this device is. Re-applying
- * later would race a theme the user just switched against a profile that has not caught up.
+ * later would race a theme the user just switched against a profile that has not caught up. Only
+ * the look is re-read afterwards, when the tab comes back into view (below), so a look chosen in
+ * HIMMIH Business or Ads arrives here.
  */
 export function AccountPreferencesSync() {
-  const { profile } = useAuth();
+  const { profile, refreshProfile } = useAuth();
   const { adoptTheme } = useTheme();
   const { language, adoptLanguage } = useLanguage();
   const appliedForRef = useRef<string | null>(null);
@@ -47,6 +50,31 @@ export function AccountPreferencesSync() {
     // reloaded and `language` changes whenever the user switches it — neither is a new session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId]);
+
+  // The look also follows the account while the page is open (the owner, 2026-11-07: Business and Ads
+  // always show the account's look, and a look chosen there changes the account). A tab that comes
+  // back into view reloads the profile the session already keeps (at most once a minute) and adopts
+  // the account's look from it — only from that reload, so no other profile reload can undo a look
+  // the reader has just chosen here.
+  const followPending = useRef(false);
+  useEffect(() => {
+    if (!profileId) return undefined;
+    let last = Date.now();
+    const follow = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 60_000) return;
+      last = Date.now();
+      followPending.current = true;
+      void refreshProfile().catch(() => { followPending.current = false; });
+    };
+    document.addEventListener('visibilitychange', follow);
+    return () => document.removeEventListener('visibilitychange', follow);
+  }, [profileId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const accountTheme = profile?.theme;
+  useEffect(() => {
+    if (!followPending.current) return;
+    followPending.current = false;
+    if (isTheme(accountTheme)) adoptTheme(accountTheme);
+  }, [accountTheme]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return null;
 }

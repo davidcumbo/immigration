@@ -184,7 +184,7 @@ export function CityPicker({ label, countryCode, value, language, onChange, sugg
             </li>
           )}
           {/* The city list is GeoNames data, licensed CC BY 4.0: the credit travels with it. */}
-          <li className="px-4 py-2 text-[11px] font-medium text-muted-foreground" role="presentation">{t('geoCitiesCredit')}</li>
+          <li className="px-4 py-2 fs-11 font-medium text-muted-foreground" role="presentation">{t('geoCitiesCredit')}</li>
         </ul>
       )}
       {!showList && freeText && countryCode && (

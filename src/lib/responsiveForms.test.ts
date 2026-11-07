@@ -19,7 +19,8 @@ describe('platform responsive form contract', () => {
 
   it('protects very small phones from input zoom and horizontal clipping', () => {
     expect(css).toContain('@media (max-width: 359px)');
-    expect(css).toContain('font-size: 1rem !important');
+    // 16px times the member's text size (Acessibilidade: 1 or more), so never under the 16px iOS zooms below.
+    expect(css).toContain('font-size: calc(1rem * var(--a11y-text, 1)) !important');
   });
 
   it('locks the page underneath the scroll lock, semantic modals and legacy form modals', () => {

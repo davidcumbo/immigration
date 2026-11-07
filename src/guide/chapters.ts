@@ -236,8 +236,8 @@ export const GUIDE_CHAPTERS: readonly GuideChapter[] = [
     name: 'accessibility',
     route: /^\/settings\/?$/,
     steps: [
-      step(target(marker('settings-accessibility'), 'guideAccessibilityOpen', 'Precisa de ver melhor ou de menos movimento? Comece aqui.'), 'card'),
-      step(target(marker('a11y-reduce-motion'), 'guideAccessibilityMotion', 'Ligue para reduzir as animações do ecrã.'), 'pill'),
+      step(target(marker('settings-accessibility'), 'guideAccessibilityOpen', 'Vê mal ou cansa a vista? Comece aqui.'), 'card'),
+      step(target(marker('a11y-vision-preset'), 'guideAccessibilityVision', 'Ligue o ajuste para a visão: texto maior, mais contraste e menos movimento.'), 'card'),
     ],
   },
 ];

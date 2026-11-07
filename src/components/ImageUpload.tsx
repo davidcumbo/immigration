@@ -87,7 +87,7 @@ export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular, p
           
           {uploading && (
             <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-              <Loader2 className="animate-spin text-foreground" size={32} />
+              <Loader2 className="animate-spin text-white" size={32} />
             </div>
           )}
           

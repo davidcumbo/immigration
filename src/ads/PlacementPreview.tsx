@@ -100,7 +100,7 @@ interface View {
   sponsored: string;
 }
 
-const Mark = ({ name, size = 'h-6 w-6 text-[11px]' }: { name: string; size?: string }) => (
+const Mark = ({ name, size = 'h-6 w-6 fs-11' }: { name: string; size?: string }) => (
   <span aria-hidden="true" className={`flex ${size} shrink-0 items-center justify-center rounded-full border border-ads-border bg-ads-surface-2 font-bold text-ads-text`}>
     {initialOf(name)}
   </span>
@@ -130,7 +130,7 @@ function FeedPreview({ image, video, advertiser, headline, body, cta, host, spon
         <div className="flex items-center gap-3 border-t border-ads-border px-3 py-2.5">
           <div className="min-w-0 flex-1">
             <p className="line-clamp-2 text-sm font-bold text-ads-text">{headline}</p>
-            {host && <p className="truncate text-[11px] text-ads-muted">{host}</p>}
+            {host && <p className="truncate fs-11 text-ads-muted">{host}</p>}
           </div>
           <CtaPill label={cta} />
         </div>
@@ -149,10 +149,10 @@ function StoriesPreview({ image, video, advertiser, headline, body, cta, host, s
       <div className="absolute inset-x-2 top-2 h-0.5 overflow-hidden rounded-full bg-white/30"><div className="h-full w-2/5 bg-white" /></div>
       <div className="absolute inset-x-2.5 top-4 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Mark name={advertiser} size="h-6 w-6 text-[10px]" />
+          <Mark name={advertiser} size="h-6 w-6 fs-10" />
           <div className="min-w-0 leading-tight">
-            <p className="truncate text-[11px] font-bold text-white">{advertiser}</p>
-            <p className="text-[10px] font-semibold text-white/70">{sponsored}</p>
+            <p className="truncate fs-11 font-bold text-white">{advertiser}</p>
+            <p className="fs-10 font-semibold text-white/70">{sponsored}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 text-white">
@@ -163,9 +163,9 @@ function StoriesPreview({ image, video, advertiser, headline, body, cta, host, s
       {video && <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
       <div className="absolute inset-x-2.5 bottom-3 flex flex-col gap-1.5">
         <p className="text-xs font-bold leading-tight text-white">{headline}</p>
-        {body && <p className="line-clamp-2 text-[10px] font-semibold text-white/80">{body}</p>}
+        {body && <p className="line-clamp-2 fs-10 font-semibold text-white/80">{body}</p>}
         <CtaPill label={cta} wide />
-        {host && <p className="truncate text-center text-[10px] font-semibold text-white/60">{host}</p>}
+        {host && <p className="truncate text-center fs-10 font-semibold text-white/60">{host}</p>}
       </div>
     </div>
   );
@@ -189,12 +189,12 @@ function ShortsPreview({ image, fit, advertiser, headline, body, cta, sponsored 
       </div>
       <div className="absolute inset-x-2.5 bottom-12 flex flex-col gap-1 pr-8 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Mark name={advertiser} size="h-6 w-6 text-[10px]" />
-          <p className="min-w-0 truncate text-[11px] font-bold text-white">{advertiser}</p>
-          <span className="shrink-0 rounded-full border border-white/30 px-1.5 py-px text-[9px] font-bold text-white/85">{sponsored}</span>
+          <Mark name={advertiser} size="h-6 w-6 fs-10" />
+          <p className="min-w-0 truncate fs-11 font-bold text-white">{advertiser}</p>
+          <span className="shrink-0 rounded-full border border-white/30 px-1.5 py-px fs-9 font-bold text-white/85">{sponsored}</span>
         </div>
         <p className="line-clamp-2 text-xs font-bold leading-tight text-white">{headline}</p>
-        {body && <p className="line-clamp-2 text-[10px] font-semibold text-white/85">{body}</p>}
+        {body && <p className="line-clamp-2 fs-10 font-semibold text-white/85">{body}</p>}
       </div>
       <div className="absolute inset-x-2 bottom-2"><CtaPill label={cta} wide /></div>
     </div>
@@ -208,10 +208,10 @@ function ExplorePreview({ image, video, advertiser, sponsored }: View) {
       {Array.from({ length: 6 }, (_, cell) => (cell === 4 ? (
         <div key={cell} className="relative aspect-[3/4] overflow-hidden bg-ads-surface">
           {image && <img src={image} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}
-          <span className="absolute left-1 top-1 max-w-[calc(100%-2rem)] truncate rounded-md bg-black/55 px-1 py-0.5 text-[9px] font-bold text-white">{sponsored}</span>
+          <span className="absolute left-1 top-1 max-w-[calc(100%-2rem)] truncate rounded-md bg-black/55 px-1 py-0.5 fs-9 font-bold text-white">{sponsored}</span>
           <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white"><MoreHorizontal className="h-3 w-3" aria-hidden="true" /></span>
           {video && <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
-          <span className="absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] truncate rounded-md bg-black/55 px-1 py-0.5 text-[9px] font-bold text-white">{advertiser}</span>
+          <span className="absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] truncate rounded-md bg-black/55 px-1 py-0.5 fs-9 font-bold text-white">{advertiser}</span>
         </div>
       ) : (
         <div key={cell} aria-hidden="true" className="aspect-[3/4] bg-ads-surface" />
@@ -230,14 +230,14 @@ function CompactPreview({ image, advertiser, headline, body, cta, host, label }:
         </div>
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex min-w-0 items-center gap-1.5 pr-6">
-            <span className="shrink-0 rounded-md bg-ads-accent-soft px-1.5 py-0.5 text-[11px] font-bold text-ads-accent-text">{label}</span>
-            <span className="truncate text-[11px] font-bold text-ads-muted">{advertiser}</span>
+            <span className="shrink-0 rounded-md bg-ads-accent-soft px-1.5 py-0.5 fs-11 font-bold text-ads-accent-text">{label}</span>
+            <span className="truncate fs-11 font-bold text-ads-muted">{advertiser}</span>
           </div>
           <p className="line-clamp-2 text-sm font-semibold text-ads-text">{headline}</p>
           {body && <p className="mt-0.5 line-clamp-2 text-xs text-ads-muted">{body}</p>}
           <div className="mt-2 flex min-w-0 items-center gap-2">
             <CtaPill label={cta} />
-            {host && <span className="min-w-0 truncate text-[11px] font-bold text-ads-muted">{host}</span>}
+            {host && <span className="min-w-0 truncate fs-11 font-bold text-ads-muted">{host}</span>}
           </div>
         </div>
       </div>
@@ -253,7 +253,7 @@ function PanfiloPreview(props: View & { label: string }) {
       <div aria-hidden="true">
         <div className="mb-2 flex items-center gap-2">
           <span className="h-5 w-5 rounded-full border border-ads-border bg-ads-surface" />
-          <span className="text-[11px] font-bold text-ads-text">Panfilo.ai</span>
+          <span className="fs-11 font-bold text-ads-text">Panfilo.ai</span>
         </div>
         <div className="space-y-1.5">
           <div className="h-2 w-full rounded-full bg-ads-border" />

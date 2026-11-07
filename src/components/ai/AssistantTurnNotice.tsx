@@ -37,7 +37,7 @@ export function AssistantTurnNotice({ failure, onRetry }: { failure: TurnFailure
             type="button"
             onClick={onRetry}
             disabled={waiting}
-            className="flex shrink-0 items-center gap-1.5 rounded-full bg-cta px-3 py-1.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
+            className="flex shrink-0 items-center gap-1.5 rounded-full bg-cta px-3 py-1.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-35"
           >
             <RotateCcw size={11} aria-hidden="true" /> {t('retry')}
           </button>
@@ -45,7 +45,7 @@ export function AssistantTurnNotice({ failure, onRetry }: { failure: TurnFailure
         {failure.action === 'signin' && (
           <Link
             to="/auth"
-            className="flex shrink-0 items-center rounded-full bg-cta px-3 py-1.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8]"
+            className="flex shrink-0 items-center rounded-full bg-cta px-3 py-1.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-accent-hover"
           >
             {t('signIn')}
           </Link>

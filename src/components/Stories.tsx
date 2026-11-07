@@ -390,7 +390,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
                   {/* Label/Description at the bottom */}
                   <div className="absolute bottom-2 left-2 right-2 z-10">
-                    <p className="text-xs font-semibold text-foreground leading-tight line-clamp-2">
+                    <p className="text-xs font-semibold text-white leading-tight line-clamp-2">
                        {item.targetScreen || t('publicity')}
                     </p>
                   </div>
@@ -426,6 +426,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
             aria-label={t('publicity')}
             onClick={(event) => event.stopPropagation()}
             onWheel={(event) => event.stopPropagation()}
+            data-always-dark
             className="fixed inset-0 z-[100] flex items-center justify-center overscroll-none bg-black p-0 md:p-4"
           >
             <div className="relative w-full max-w-lg h-full overflow-hidden bg-black md:rounded-sm border border-white/5">
@@ -504,11 +505,11 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                            <div className="bg-accent text-accent-foreground text-sm font-semibold px-2 py-1 rounded-sm">
                              {item.targetScreen || t('publicity')}
                            </div>
-                           <span className="text-foreground/60 text-sm font-bold">{item.timestamp}</span>
+                           <span className="text-white/60 text-sm font-bold">{item.timestamp}</span>
                          </div>
 
                          {item.description && (
-                           <p className="text-foreground text-sm mb-6 font-medium line-clamp-3">
+                           <p className="text-white text-sm mb-6 font-medium line-clamp-3">
                              {item.description}
                            </p>
                          )}
@@ -572,7 +573,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       className="absolute top-0 left-0 right-0 h-2 bg-white/60"
                     />
                  </div>
-                 <span className="text-xs text-foreground/40 font-bold tracking-tighter">{t('scrollHint')}</span>
+                 <span className="text-xs text-white/40 font-bold tracking-tighter">{t('scrollHint')}</span>
               </div>
             </div>
           </motion.div>
@@ -623,7 +624,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       <div className="space-y-2">
                         <label className="ui-field-label ml-1">{t('targetScreen')}</label>
                         <select
-                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors text-[15px] font-medium text-foreground appearance-none"
+                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-15 font-medium text-foreground appearance-none"
                           value={newPublicityScreen}
                           onChange={(e) => setNewPublicityScreen(e.target.value)}
                         >
@@ -638,7 +639,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                         <label className="ui-field-label ml-1">{t('shortDescription')}</label>
                         <textarea
                           placeholder={t('descriptionPlaceholder')}
-                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors text-[15px] font-medium text-foreground min-h-[80px] resize-none"
+                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-15 font-medium text-foreground min-h-[80px] resize-none"
                           value={newPublicityDescription}
                           onChange={(e) => setNewPublicityDescription(e.target.value)}
                         />
@@ -649,7 +650,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                         <input
                           type="text"
                           placeholder={t('contactPlaceholder')}
-                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors text-[15px] font-medium text-foreground"
+                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-15 font-medium text-foreground"
                           value={newPublicityContact}
                           onChange={(e) => setNewPublicityContact(e.target.value)}
                         />
@@ -661,7 +662,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                           <input
                             type="text"
                             placeholder="https://..."
-                            className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors text-[15px] font-medium text-foreground"
+                            className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-15 font-medium text-foreground"
                             value={newPublicityLink}
                             onChange={(e) => setNewPublicityLink(e.target.value)}
                           />
@@ -671,7 +672,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                           <input
                             type="text"
                             placeholder="EDX-USR-..."
-                            className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors text-[15px] font-medium text-foreground"
+                            className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-15 font-medium text-foreground"
                             value={newPublicityPublicId}
                             onChange={(e) => setNewPublicityPublicId(e.target.value)}
                           />

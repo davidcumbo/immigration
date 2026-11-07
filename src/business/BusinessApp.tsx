@@ -41,6 +41,8 @@ const RelocationCase = lazy(() => import('./relocation/RelocationCase').then((m)
 const PlanPage = lazy(() => import('./plans/PlanPage').then((m) => ({ default: m.PlanPage })));
 // Panfilo.ai for business: its chat, Markdown and credits load only when it is opened.
 const PanfiloPage = lazy(() => import('./panfilo/PanfiloPage').then((m) => ({ default: m.PanfiloPage })));
+const Appearance = lazy(() => import('./pages/Appearance').then((m) => ({ default: m.Appearance })));
+const Accessibility = lazy(() => import('./pages/Accessibility').then((m) => ({ default: m.Accessibility })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
@@ -103,6 +105,9 @@ function BusinessRoutes() {
       <Routes>
         <Route path="/" element={withOrg(<Overview />)} />
         <Route path="/new" element={<Page><CreateOrganization /></Page>} />
+        {/* The account's look, and Acessibilidade (Visão, motion): for every signed-in member, with or without an organization. */}
+        <Route path="/appearance" element={<Page><Appearance /></Page>} />
+        <Route path="/accessibility" element={<Page><Accessibility /></Page>} />
         <Route path="/members" element={withOrg(<Page><Members /></Page>)} />
         <Route path="/organization" element={withOrg(<Page><OrganizationSettings /></Page>)} />
         <Route path="/verification" element={withOrg(allowed(can('verification.manage'), <Page><Verification /></Page>))} />

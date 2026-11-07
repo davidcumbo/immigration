@@ -1,0 +1,115 @@
+/*
+ * Aparência e acessibilidade (src/looks/LooksSettings.tsx) for HIMMIH Business and HIMMIH Ads.
+ * Product-neutral: each product sets the `--lk-*` colours from its own tokens (business.css, ads.css).
+ * Text sizes follow the member's text size (`--a11y-text`), except the slider's own "A" marks and
+ * steps, which show the scale and so stay put.
+ */
+.lk-card {
+  margin: 0 0 14px;
+  padding: 16px;
+  border: 1px solid var(--lk-border);
+  border-radius: 20px;
+  background: var(--lk-surface);
+  color: var(--lk-text);
+}
+.lk-heading { margin: 0 0 12px; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 800; }
+.lk-note { margin: 12px 2px 0; color: var(--lk-muted); font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.45; }
+.lk-note--outside { margin: -4px 6px 14px; }
+
+/* The four looks: two by two on a phone, four in a row where they fit. */
+.lk-looks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (min-width: 640px) { .lk-looks { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.lk-look {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 0; border: 0; background: none;
+  color: var(--lk-text); text-align: left; cursor: pointer;
+}
+.lk-look:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 4px; border-radius: 16px; }
+.lk-look-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 700; }
+.lk-look-radio {
+  display: flex; flex: none; width: 22px; height: 22px; align-items: center; justify-content: center;
+  border: 2px solid var(--lk-border); border-radius: 999px;
+}
+.lk-look[aria-checked="true"] .lk-look-radio { border-color: var(--lk-accent); background: var(--lk-accent); color: #000000; }
+.lk-look[aria-checked="true"] .lk-preview { box-shadow: 0 0 0 2px var(--lk-accent); }
+
+/* The previews: each look in its own colours, whatever the current one (the values of src/index.css). */
+.lk-preview {
+  display: flex; flex-direction: column; gap: 7px; aspect-ratio: 3 / 4; padding: 10px; overflow: hidden;
+  border: 1px solid var(--pv-border); border-radius: 14px; background: var(--pv-bg);
+}
+.lk-preview--dark { --pv-bg: #000000; --pv-surface: #131315; --pv-soft: #272729; --pv-border: #34353A; --pv-text: #FFFFFF; --pv-muted: #9A9CA3; --pv-accent: #1d9bf0; }
+.lk-preview--light { --pv-bg: #FFFFFF; --pv-surface: #F5F5F2; --pv-soft: #E9E9E6; --pv-border: #D4D4D0; --pv-text: #242426; --pv-muted: #52525A; --pv-accent: #1d9bf0; }
+.lk-preview--pink { --pv-bg: #FDE7F0; --pv-surface: #FFF8FB; --pv-soft: #F9DBE8; --pv-border: #F3C6DA; --pv-text: #4A1030; --pv-muted: #7A2F57; --pv-accent: #D6337F; }
+.lk-preview--mono {
+  --pv-bg: #000000; --pv-surface: #131315; --pv-soft: #272729; --pv-border: #34353A; --pv-text: #FFFFFF; --pv-muted: #9A9CA3; --pv-accent: #B8B8B8;
+  filter: grayscale(1);
+}
+.lk-preview--mono .lk-preview-media { background: linear-gradient(#7EC8F2 0 55%, #E76F51 55% 80%, #FFC300 80%); }
+.lk-preview-bar { display: flex; align-items: center; gap: 6px; }
+.lk-preview-dot { flex: none; width: 14px; height: 14px; border-radius: 999px; background: var(--pv-soft); }
+.lk-preview-line { display: block; height: 6px; border-radius: 3px; background: var(--pv-text); }
+.lk-preview-line--muted { background: var(--pv-muted); }
+.lk-preview-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--pv-border); border-radius: 9px; background: var(--pv-surface); }
+.lk-preview-media { display: block; height: 30px; border-radius: 6px; background: var(--pv-soft); }
+.lk-preview-pill { display: block; width: 46%; height: 12px; margin-top: auto; border-radius: 999px; background: var(--pv-accent); }
+
+/* Rows with a switch. */
+.lk-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0 0; margin-top: 14px; border-top: 1px solid var(--lk-border); }
+.lk-row-text { min-width: 0; }
+.lk-row-title { margin: 0; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; }
+.lk-row-desc { margin: 2px 0 0; color: var(--lk-muted); font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.45; }
+.lk-switch {
+  position: relative; flex: none; width: 48px; height: 24px; padding: 0; border: 0; border-radius: 999px;
+  background: var(--lk-border); cursor: pointer; transition: background-color 150ms ease;
+}
+.lk-switch > span { position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 999px; background: #FFFFFF; transition: left 150ms ease; }
+.lk-switch[aria-checked="true"] { background: var(--lk-accent); }
+.lk-switch[aria-checked="true"] > span { left: 28px; }
+.lk-switch:disabled { opacity: 0.5; cursor: default; }
+.lk-switch:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 2px; }
+
+/* The text size: a native range (keyboard, screen reader and touch for free). */
+.lk-size-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.lk-size-value { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lk-size-track { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.lk-size-a { flex: none; font-weight: 800; line-height: 1; color: var(--lk-muted); }
+.lk-size-a--small { font-size: 13px; }
+.lk-size-a--large { font-size: 24px; }
+.lk-size-slider { flex: 1; min-width: 0; }
+.lk-size-range {
+  display: block; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer;
+  -webkit-appearance: none; appearance: none; accent-color: var(--lk-accent);
+}
+.lk-size-range:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 4px; border-radius: 999px; }
+.lk-size-range::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 999px;
+  background: linear-gradient(var(--lk-accent) 0 0) 0 / var(--lk-fill, 0%) 100% no-repeat, var(--lk-border);
+}
+.lk-size-range::-moz-range-track { height: 6px; border-radius: 999px; background: var(--lk-border); }
+.lk-size-range::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--lk-accent); }
+.lk-size-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 24px; height: 24px; margin-top: -9px;
+  border: 2px solid #000000; border-radius: 999px; background: #FFFFFF;
+}
+.lk-size-range::-moz-range-thumb { width: 20px; height: 20px; border: 2px solid #000000; border-radius: 999px; background: #FFFFFF; }
+.lk-size-marks { display: flex; justify-content: space-between; margin-top: 4px; color: var(--lk-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.lk-size-sample { margin: 14px 0 0; padding: 12px 14px; border: 1px dashed var(--lk-border); border-radius: 12px; overflow-wrap: anywhere; font-size: calc(15px * var(--a11y-text, 1)); }
+
+/* The first row of a card has no rule above it. */
+.lk-row--first { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* Buttons: the product's accent with black words (AGENTS.md). */
+.lk-btn {
+  /* It may shrink and wrap its words, so at 200% text it stays inside the card on a phone. */
+  display: inline-flex; flex: 0 1 auto; max-width: 100%; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+  padding: 6px 18px; border: 0; border-radius: 999px; background: var(--lk-accent); color: #000000; cursor: pointer;
+  font-size: calc(14px * var(--a11y-text, 1)); font-weight: 800; text-align: center;
+}
+.lk-btn:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 3px; }
+.lk-btn--reset { letter-spacing: 0.02em; text-transform: uppercase; }
+
+/* Aparência's way to Acessibilidade, and "Repor ajuste padrão". */
+.lk-a11y, .lk-preset-changed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.lk-a11y { margin-top: 14px; padding: 14px; border: 1px solid var(--lk-border); border-radius: 14px; }
+.lk-a11y-text { min-width: 0; flex: 1 1 220px; }
+.lk-preset-changed { margin-top: 12px; }

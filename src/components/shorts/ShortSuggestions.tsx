@@ -12,7 +12,7 @@ function Slide({ title, href, empty, children, onContinue }: { title: string; hr
   return <section className="shorts-people-suggestions bg-black text-white" aria-labelledby={titleId}>
     <div className="flex w-full items-center justify-between gap-3 px-5">
       <h2 id={titleId} className="min-w-0 truncate text-xl font-bold">{t(title)}</h2>
-      <Link to={href} className="shrink-0 text-sm font-bold text-[#1d9bf0]">{t('seeAll')}</Link>
+      <Link to={href} className="shrink-0 text-sm font-bold text-accent">{t('seeAll')}</Link>
     </div>
     {empty ? <p className="px-5 text-center text-sm text-[#d7dadc]">{t('peopleSuggestionsEmpty')}</p> : children}
     <button type="button" onClick={onContinue} className="mx-auto flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-white hover:bg-white/10">

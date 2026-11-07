@@ -74,7 +74,7 @@ body .specialist-card-name {
   -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--color-foreground);
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-text, 1));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -109,7 +109,7 @@ body .specialist-card-name {
   border-radius: 999px;
   color: #ffffff;
   background: rgba(0, 0, 0, 0.35);
-  font-size: 11px;
+  font-size: calc(11px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
@@ -125,7 +125,7 @@ body .specialist-card-name {
   line-height: 1;
 }
 .specialist-card-rating > svg { stroke: none; }
-.specialist-card-rating > svg.specialist-star-on { fill: #1d9bf0; }
+.specialist-card-rating > svg.specialist-star-on { fill: var(--color-accent); }
 .specialist-card-rating > svg.specialist-star-off { fill: rgba(255, 255, 255, 0.6); }
 .specialist-card-rating > svg { flex: none; width: 14px; height: 14px; }
 @supports (width: 1cqi) {
@@ -133,7 +133,7 @@ body .specialist-card-name {
     left: clamp(8px, 6cqi, 12px);
     right: clamp(8px, 6cqi, 12px);
     bottom: clamp(8px, 6cqi, 12px);
-    font-size: clamp(13px, 8.6cqi, 19px);
+    font-size: calc(clamp(13px, 8.6cqi, 19px) * var(--a11y-text, 1));
   }
   .specialist-card-marks {
     top: clamp(7px, 5.5cqi, 10px);
@@ -145,7 +145,7 @@ body .specialist-card-name {
   .specialist-card-place {
     height: clamp(17px, 11cqi, 20px);
     padding: 0 clamp(5px, 3.8cqi, 7px);
-    font-size: clamp(10px, 6.2cqi, 11px);
+    font-size: calc(clamp(10px, 6.2cqi, 11px) * var(--a11y-text, 1));
   }
   .specialist-card-place > svg { width: clamp(9px, 6cqi, 11px); height: clamp(9px, 6cqi, 11px); }
   :is(#root, body) .specialist-card-seal { width: clamp(20px, 14cqi, 26px); height: clamp(20px, 14cqi, 26px); }
@@ -168,7 +168,7 @@ body .specialist-card-name {
   min-width: 0;
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.35;
 }
@@ -190,7 +190,7 @@ body .specialist-card-name {
   border-radius: 999px;
   color: var(--color-foreground);
   background: transparent;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1;
   text-decoration: none;
@@ -201,6 +201,6 @@ body .specialist-card-name {
 /* A narrow card (two across on a phone under ~360px) keeps every word: the arrow gives way and the
    letters step down a size, rather than "Ver Menu de S…". */
 @container (max-width: 175px) {
-  :is(#root, body) .specialist-card-menu { padding: 0 6px; font-size: 12px; }
+  :is(#root, body) .specialist-card-menu { padding: 0 6px; font-size: calc(12px * var(--a11y-text, 1)); }
   .specialist-card-menu > svg { display: none; }
 }

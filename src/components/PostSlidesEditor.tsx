@@ -240,7 +240,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                       if (e.key === 'Enter' || e.key === 'Escape') setRenamingKey(null);
                     }}
                     placeholder={`${t('slideSingular') || 'Slide'} ${index + 1}`}
-                    className="w-28 md:flex-1 md:w-auto min-w-0 bg-background rounded-[14px] px-1.5 py-1 text-[13px] font-medium text-foreground outline-none focus:border-accent"
+                    className="w-28 md:flex-1 md:w-auto min-w-0 bg-background rounded-[14px] px-1.5 py-1 fs-13 font-medium text-foreground outline-none focus:border-accent"
                   />
                 ) : (
                   <button

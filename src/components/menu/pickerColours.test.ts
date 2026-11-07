@@ -37,7 +37,7 @@ describe('the pickers\' colours', () => {
   // the push-down block, 2026-11-07); the "+"'s share the languages' owner exception.
   const categories = ['infantil', 'primaria', 'secundaria', 'tecnico', 'superior', 'linguas', 'especializada', 'especial', 'adultos'].map((c) => `edu-${c}`);
   const actions = ['create-story', 'create-post', 'create-journey'];
-  const tints = ['pt', 'en', 'fr', 'es', 'sw', 'dark', 'light', ...categories, ...actions];
+  const tints = ['pt', 'en', 'fr', 'es', 'sw', 'dark', 'light', 'pink', 'mono', ...categories, ...actions];
 
   it('has one colour and one ink per option: language, theme mode, category, create action', () => {
     for (const t of tints) {
@@ -64,8 +64,10 @@ describe('the pickers\' colours', () => {
     }
   });
 
-  it('keeps the theme\'s two inside the platform rule: never red, nor yellow or gold', () => {
-    for (const t of ['dark', 'light']) {
+  // Pink is the owner's own look (AGENTS.md: "Pink and Preto e branco are the owner's exceptions"), a raspberry
+  // pink, not red; Preto e branco is a neutral grey.
+  it('keeps the theme\'s four inside the platform rule: never red, nor yellow or gold', () => {
+    for (const t of ['dark', 'light', 'pink', 'mono']) {
       const h = hue(tokens[t]);
       // Red sits either side of 0°; yellow/gold/orange between 25° and 70°.
       expect(h < 0 || (h > 345 ? false : !(h < 15 || (h >= 25 && h <= 70))), `${t}=${tokens[t]} hue ${h.toFixed(0)}`).toBe(true);

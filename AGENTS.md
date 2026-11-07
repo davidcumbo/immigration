@@ -27,9 +27,55 @@ Always respect the following design instructions to maintain a cohesive, profess
     active control, green for a rise, red for a fall, and coloured initials circles (yellow included). Only
     inside `.dash`; everything else keeps the rules above.
 
+- **Looks: Pink and Preto e branco are the owner's exceptions** (owner, 2026-11-06: "um novo modo que se
+  decida mesmo a rosa", "nada tem cor, incluindo as imagens e vídeos"). immitrip.com has four looks in
+  Settings › Aparência — Escuro, Claro, Pink, Preto e branco (`src/lib/themeModes.ts`). Pink is the light theme
+  with `data-mode="pink"` (rose canvas, raspberry accent `#D6337F` carrying black words, plum text); Preto e
+  branco is the dark theme with `data-mode="mono"` (a grayscale filter on <html>, photos and videos included).
+  Their colours live only in `src/index.css`'s token blocks; never name `#1d9bf0` in a new HIMMIH TRIP
+  component — use the tokens (`bg-accent`, `text-accent`, `var(--color-accent)`) so every look follows. Content
+  colours (story palettes, group colours, maps, charts, canvas exports) stay literal.
+  **Words in the accent** read `--theme-accent-text` (`text-accent` does through Tailwind's `--text-color-accent`;
+  a stylesheet writes `color: var(--color-accent-text)`): the accent where it reads at 4.5:1, a deeper shade in
+  Claro and Pink. Never `color: var(--color-accent)` for words. A ground that is black in every look (a video,
+  the camera, the journey's share card) carries `data-always-dark` (or is dark glass), which gives its accent
+  words `--theme-accent-on-dark` (the accent where it reads on black, a lighter rose in Pink, the light blue in
+  high contrast); never write the
+  theme's own text colour (`text-foreground`, `text-muted-foreground`) on such a ground — it is dark in Claro.
+  **Words on a photo** (a post cover's title, a caption over a card's image, an article's title on its cover)
+  are white in every look, on a dark scrim. `.ui-row-title` and headings inside `<main>` are coloured by rules
+  outside Tailwind's layers that outweigh `text-white`: give them `!text-white` (`src/lib/textOverPhotos.test.ts`).
+- **HIMMIH Business and HIMMIH Ads always follow the account's look** (owner, 2026-11-07: "Os modos do business
+  e do ads devem obrigatoriamente seguir sempre o modo da conta do usuario"). All four looks, from
+  `business_bootstrap` / `ads_account_preferences` at every load and when the tab comes back into view; a look
+  chosen there is saved to the account (`business_set_preferences`, `ads_set_account_theme`,
+  `20261107140000_looks_business_ads.sql`). Their colours per look are the `--biz-*` / `--ads-*` blocks in
+  `business.css` / `ads.css`; their "Aparência" (`/appearance`) and "Acessibilidade" (`/accessibility`) pages are two
+  separate pages built from the shared `src/looks/` (framework-free, like `src/panfiloChat`).
+
 - **Contrast Rules**:
   - Always ensure a professional, highly readable contrast between black text and blue backgrounds (`#1d9bf0`). All lettering/icons on blue backgrounds must be black (`text-black`).
   - Use thick, bold weights (`font-bold`, `font-black`) for letters above the blue accent color to guarantee readability.
+
+# Accessibility (Settings › Acessibilidade)
+
+- **Visão** (`src/lib/visionPreferences.ts`, kept on the device like reduce motion): text size 100–200%,
+  reading spacing and high contrast (also on while the system asks for `prefers-contrast: more`).
+  On top, the **Ajuste padrão para a visão** (owner, 2026-11-07): one opt-in switch for text 150%, reading
+  spacing and high contrast, with **REPOR AJUSTE PADRÃO** once changed; Aparência links to Acessibilidade.
+- The same Visão exists on HIMMIH Business and HIMMIH Ads, on their own Acessibilidade page (`/accessibility`,
+  `src/looks/`; owner, 2026-11-07: "Acessibilidade deve ficar mesmo na página acessibilidade"), kept on that device.
+- **Every text size on immitrip.com, Business and Ads scales.** Write sizes through the scale: the `.text-*` utilities,
+  `fs-N` for a one-off `N`px size (never a bare `text-[Npx]`), and `calc(Npx * var(--a11y-text, 1))` in a
+  stylesheet (the responsive `sm:text-*` and `leading-N` utilities already scale; a `clamp()` size is wrapped
+  in `calc(… * var(--a11y-text, 1))`). Line heights in rem/px take `var(--a11y-text, 1)` and
+  `var(--a11y-leading, 1)` too. Only what is part of a picture
+  (story text, canvas exports, chart ticks, the printed CV) keeps a fixed size.
+- High contrast and the looks are checked by `src/lib/themeModes.test.ts` (WCAG ratios on the tokens):
+  change a token and the test tells you if it still reads.
+- In high contrast the border is a strong LINE colour, so `bg-border` is for lines only: a box that holds words
+  is `bg-surface-2` (a dialog makes it its glass disc), a field `bg-input` (`src/lib/borderFills.test.ts`).
+  Hover fills and dialogs are handled there in `src/index.css` (dialogs become solid glass).
 
 # Panfilo.ai chats
 

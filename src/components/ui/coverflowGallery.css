@@ -56,7 +56,7 @@
   }
 }
 :is(#root, body) .cf:focus-visible { outline: none; }
-:is(#root, body) .cf:focus-visible .cf-card--active { box-shadow: 0 0 0 2px #1d9bf0; }
+:is(#root, body) .cf:focus-visible .cf-card--active { box-shadow: 0 0 0 2px var(--color-accent); }
 
 /* The stage: the cards' coordinate space. `pan-y` leaves vertical scrolling to the page; only a
    gesture that is clearly horizontal moves the cards. */
@@ -206,7 +206,7 @@
   }
   :is(#root, body) .cf-stage[data-dragging="true"] .cf-arrow { opacity: 0; visibility: hidden; }
 }
-:is(#root, body) .cf-arrow:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+:is(#root, body) .cf-arrow:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 /* The skeleton (HomeFeedShell) draws the same cards, still, until the stories are known — the
    rest positions of the live strip (CoverflowGallery's SPREAD/SCALE/TILT/OPACITY; keep them in

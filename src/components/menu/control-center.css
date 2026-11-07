@@ -25,7 +25,7 @@
 
 :root {
   --cc-gap: 16px;
-  --cc-accent: #1d9bf0;
+  --cc-accent: var(--color-accent);
   --cc-scrim: rgba(0, 0, 0, 0.46);
   --cc-glass: rgba(255, 255, 255, 0.2);
   --cc-solid: rgba(62, 62, 65, 0.93);
@@ -39,6 +39,8 @@
   --cc-track: rgba(62, 62, 65, 0.93);
   --cc-pager-dim: rgba(255, 255, 255, 0.42);
   --cc-panel: rgba(30, 30, 33, 0.55);
+  /* The line between the desktop list's two groups. */
+  --cc-hairline: rgba(255, 255, 255, 0.14);
   /* The pickers' option colours (the owner, 2026-11-07: "cada língua deve ser a sua própria cor",
      "cada modo deve ter também a sua própria cor"), one per language and per theme mode, with the
      ink that reads on each at AA or better (pickerColours.test.ts computes the ratios).
@@ -92,6 +94,11 @@
   --cc-pick-dark-ink: #ffffff;
   --cc-pick-light: #bfe3ff;
   --cc-pick-light-ink: #000000;
+  /* Pink and Preto e branco (src/lib/themeModes.ts): the look's own raspberry, and a neutral grey. */
+  --cc-pick-pink: #d6337f;
+  --cc-pick-pink-ink: #000000;
+  --cc-pick-mono: #bdbdbd;
+  --cc-pick-mono-ink: #000000;
 }
 :root[data-theme="light"] {
   --cc-scrim: rgba(226, 226, 232, 0.5);
@@ -99,12 +106,22 @@
   --cc-solid: rgba(255, 255, 255, 0.94);
   --cc-disc: rgba(120, 120, 128, 0.2);
   --cc-text: #141416;
-  --cc-text-dim: rgba(60, 60, 67, 0.64);
+  /* iOS's secondary grey is 0.6 of this ink; at 0.64 the quiet tile's word (Sair) measured 3.8:1 on
+     the light glass and 3.6:1 in Pink. 0.8 keeps it quieter than the other words and above AA
+     (menuWords.test.ts). */
+  --cc-text-dim: rgba(60, 60, 67, 0.8);
   --cc-meter: #ffffff;
   --cc-meter-ink: #2b2b2e;
   --cc-track: rgba(176, 176, 184, 0.85);
   --cc-pager-dim: rgba(60, 60, 67, 0.36);
   --cc-panel: rgba(244, 244, 247, 0.62);
+  --cc-hairline: rgba(60, 60, 67, 0.18);
+}
+/* High contrast (Acessibilidade › Visão): no dimmed words in the menu — the quiet tile (Sair) and the
+   subtitles take the full ink. */
+:root[data-contrast="high"],
+:root[data-contrast="high"][data-theme="light"] {
+  --cc-text-dim: var(--cc-text);
 }
 
 /* ── the two shells ───────────────────────────────────────────────────────────────────── */
@@ -147,16 +164,15 @@ body .cc-panel-host {
      by the page's height as well as its width (.cc-grid), so a page always fits — the card just
      shows its grid a little narrower than its width, centred. */
   height: min(840px, calc(100vh - 80px));
-  width: 388px;
-  --cc-margin: 30px;
+  /* Slim, a column like the rail it opens from (the owner, 2026-11-07: "não pode ser muito largo, deve
+     ser fino"): 300px holds a rail-sized row (the rail's are 240px) with the card's margins. It was
+     388px when it held the 4-column grid. The pickers size themselves from this width (.cc-picker). */
+  width: 300px;
+  --cc-margin: 18px;
   color: var(--cc-text);
 }
 @media (min-width: 1024px) {
   body .cc-panel-host { left: 400px; }
-}
-/* A narrow desktop window: keep the panel on screen rather than letting it run off the right. */
-@media (max-width: 860px) and (min-width: 768px) {
-  body .cc-panel-host { width: calc(100vw - 320px); min-width: 300px; }
 }
 /* The desktop panel is itself liquid glass (`ui-liquid` in the markup) — with the heavier,
    darker body the phone gets from its scrim, since here it IS the tiles' backdrop. Its glass
@@ -182,6 +198,65 @@ body .cc-panel {
   --cc-page-pad: 16px;
 }
 body .cc-dismiss { position: fixed; inset: 0; z-index: 9499; }
+
+/* ── the desktop list (ControlCenter's MenuList) ─────────────────────────────────────────
+   The owner, 2026-11-07: on a computer the "Mais" buttons are a list, "exactamente como no sidebar
+   esquerdo, mas sempre glass". Each row is the rail's row (Navigation.tsx): a 24px glyph, 16px gap,
+   the large medium-weight word with its wide tracking, a full pill 16px across and 10px down, and
+   the open page bold in the accent. The rows sit on the card's glass and take a glass veil when
+   pointed at or current — the rail's hover, in the menu's material. The two pages are two groups,
+   a hairline between them. The list scrolls inside the card (the wheel and a trackpad move it; the
+   page under it never does — overscroll is contained). */
+body .cc-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cc-pager-dim) transparent;
+}
+body .cc-list-group { display: flex; flex-direction: column; gap: 4px; }
+body .cc-list-group + .cc-list-group {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cc-hairline);
+}
+body .cc-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--cc-text);
+  /* The rail's `text-lg`, as index.css's platform scale draws it (16px times the member's text size). */
+  font-size: calc(1rem * var(--a11y-text, 1));
+  line-height: calc(1.375rem * var(--a11y-text, 1) * var(--a11y-leading, 1));
+  font-weight: 500;
+  letter-spacing: 0.025em;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  animation: cc-tile-fade-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: min(calc(var(--cc-i, 0) * 8ms), 120ms);
+}
+body .cc-row:hover,
+body .cc-row:focus-visible { background: var(--cc-glass); text-decoration: none; }
+body .cc-row:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: -2px; }
+body .cc-row.cc-on { background: var(--cc-glass); color: var(--cc-accent); font-weight: 700; }
+body .cc-row.cc-quiet { color: var(--cc-text-dim); }
+body .cc-row-icon { position: relative; display: inline-flex; flex-shrink: 0; }
+body .cc-row-icon svg { width: 24px; height: 24px; transition: transform 0.2s ease; }
+body .cc-row:hover .cc-row-icon svg { transform: scale(1.05); }
+body .cc-row .cc-dot { top: -3px; right: -3px; width: 10px; height: 10px; }
+body .cc-row-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Closer to its word than the row's 16px gap, so "Educação — Categorias" fits the slim card whole. */
+body .cc-row-chev { width: 16px; height: 16px; flex-shrink: 0; margin-left: -10px; color: var(--cc-text-dim); }
 
 /* ── top bar and status row ───────────────────────────────────────────────────────────── */
 /* The two corners — Back and the close X — are glass discs of their own, 44px, lined up with the
@@ -244,8 +319,10 @@ body .cc-body {
   flex-direction: column;
 }
 body .cc-body > .cc-scroll,
+body .cc-body > .cc-list,
 body .cc-body > .cc-pager { transition: filter 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 body .cc-body[data-picker] > .cc-scroll,
+body .cc-body[data-picker] > .cc-list,
 body .cc-body[data-picker] > .cc-pager {
   filter: blur(9px) brightness(0.55);
   pointer-events: none;
@@ -822,7 +899,7 @@ body .cc-panel[data-leaving='true'] .cc-glass > * {
   animation-delay: calc(var(--cc-exit-span) - min(var(--cc-i, 0) * 10ms, 60ms));
 }
 body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word),
-body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word) {
+body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word, .cc-row) {
   animation: cc-tile-fade-out 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 /* The card's glass goes last, just inside the panel's 0.22s exit. */
@@ -841,10 +918,11 @@ body .cc-panel[data-leaving='true']::after {
   body .cc-status,
   body .cc-pager,
   body .cc-word,
+  body .cc-row,
   body .cc-panel::before,
   body .cc-panel::after,
   body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word),
-  body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word),
+  body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word, .cc-row),
   body .cc-panel[data-leaving='true']::before,
   body .cc-panel[data-leaving='true']::after,
   body .cc-shell[data-leaving='true'] .cc-glass,
@@ -863,6 +941,9 @@ body .cc-panel[data-leaving='true']::after {
   body .cc-big-disc,
   body .cc-pick-disc,
   body .cc-body > .cc-scroll,
+  body .cc-body > .cc-list,
   body .cc-body > .cc-pager,
+  body .cc-row,
+  body .cc-row-icon svg,
   body .cc-tall-fill { transition: none; }
 }

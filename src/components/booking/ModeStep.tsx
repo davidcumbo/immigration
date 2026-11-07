@@ -35,7 +35,7 @@ export function ModeStep({ titleRef, value, onChange }: {
       {/* Two columns over the segmented control's own: its 4px padding and gap, each line under its option. */}
       <div className="mt-1.5 grid grid-cols-2 gap-1 px-1">
         {MODES.map((mode) => (
-          <p key={mode} className="text-center text-[11px] font-semibold leading-snug text-muted-foreground">
+          <p key={mode} className="text-center fs-11 font-semibold leading-snug text-muted-foreground">
             {t(HINT[mode])}
           </p>
         ))}

@@ -1,18 +1,19 @@
 import { useSyncExternalStore } from 'react';
+import { applyThemeToDocument, isTheme, type Theme } from '../lib/themeModes';
 
 /**
  * Appearance for HIMMIH Business. Same mechanism HIMMIH uses (a `theme` value in localStorage and a
  * `data-theme` attribute on <html>) — not a second theme engine — but without HIMMIH's
  * ThemeContext, which reads the preference through the Supabase client Business never loads.
  *
- * The theme belongs to the HIMMIH account (profiles.theme): it arrives as `?theme=` on the link
- * from immitrip.com (first paint already right), then from business_bootstrap; a change made in
- * Business is saved back to the account (BusinessContext).
+ * The look belongs to the HIMMIH account (profiles.theme) and Business always follows it (the owner,
+ * 2026-11-07): dark, light, pink or mono (src/lib/themeModes.ts). It arrives as `?theme=` on the link
+ * from immitrip.com (first paint already right), then from business_bootstrap — at every load and
+ * whenever the tab comes back into view — and a change made in Business is saved back to the account
+ * (BusinessContext), so immitrip.com, Business and Ads show the same look.
  */
-export type BusinessTheme = 'dark' | 'light';
+export type BusinessTheme = Theme;
 const KEY = 'theme';
-
-const isTheme = (value: unknown): value is BusinessTheme => value === 'dark' || value === 'light';
 
 export function readTheme(search: string = typeof window === 'undefined' ? '' : window.location.search): BusinessTheme {
   const carried = new URLSearchParams(search).get('theme');
@@ -21,7 +22,8 @@ export function readTheme(search: string = typeof window === 'undefined' ? '' : 
     return carried;
   }
   try {
-    return window.localStorage.getItem(KEY) === 'light' ? 'light' : 'dark';
+    const stored = window.localStorage.getItem(KEY);
+    return isTheme(stored) ? stored : 'dark';
   } catch {
     return 'dark';
   }
@@ -37,8 +39,7 @@ export function forgetCarriedTheme(): void {
 }
 
 export function applyTheme(theme: BusinessTheme): void {
-  document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ffffff' : '#000000');
+  applyThemeToDocument(theme);
 }
 
 function store(theme: BusinessTheme): void {

@@ -1,10 +1,12 @@
+import { startVisionPreferences } from '../lib/visionPreferences';
+import { applyStoredReduceMotion } from '../lib/reduceMotion';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { AdsErrorBoundary } from './AdsErrorBoundary';
 import { hideBootSplash } from '../lib/bootSplash';
 import { AdsApp } from './AdsApp';
-import { applyTheme, readTheme } from './theme';
+import { applyTheme, forgetCarriedTheme, readTheme } from './theme';
 import { removeStaleSocialWorker } from './staleWorker';
 import { AdsLanguageProvider, bootAdsLanguage, t } from './i18n';
 import './ads.css';
@@ -22,6 +24,10 @@ import './ads.css';
  */
 export async function startAdsApp(): Promise<void> {
   applyTheme(readTheme());
+  forgetCarriedTheme();
+  // Acessibilidade › Visão on this device (text size, reading spacing, high contrast).
+  startVisionPreferences();
+  applyStoredReduceMotion();
   void removeStaleSocialWorker();
   const language = await bootAdsLanguage();
 

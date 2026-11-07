@@ -99,7 +99,10 @@ export const PostCoverView: React.FC<{
       >
         <div className={cn("max-h-full overflow-hidden", textAlignClass(textAlign))}>
           {title && (
-            <p className="ui-row-title text-white text-xl md:text-2xl font-semibold leading-[1.05] mb-1 drop-shadow-sm line-clamp-2">
+            // White in every look: the title sits on the photo's dark scrim, which is the same in
+            // Claro and Pink. `.ui-row-title` (surface.css, outside Tailwind's layers) paints the
+            // theme's text colour and outweighs a plain `text-white` — dark on the photo in Claro.
+            <p className="ui-row-title !text-white text-xl md:text-2xl font-semibold leading-[1.05] mb-1 drop-shadow-sm line-clamp-2">
               {title}
             </p>
           )}

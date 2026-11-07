@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowUpRight, Bell, Check, ChevronDown, ChevronsLeft, ChevronsRight, CircleHelp, Image as ImageIcon, LogOut, Menu, Moon, Plus, Sun, Target,
+  ArrowUpRight, Bell, Check, ChevronDown, ChevronsLeft, ChevronsRight, CircleHelp, Image as ImageIcon, LogOut, Menu, Plus, Target,
   MoreHorizontal, LayoutDashboard, BarChart3, Wallet, Search,
+  Accessibility,
 } from 'lucide-react';
 import { useAds, type AdsAccountSummary } from './AdsContext';
 import { logout } from './api';
@@ -10,6 +11,7 @@ import { AdsLogo } from './Brand';
 import { CommandSearch } from './CommandSearch';
 import { ADS_NAV, navVisible, sectionFor, type NavItem } from './nav';
 import { useAdsTheme } from './theme';
+import { ThemeIcon } from './ThemeIcon';
 import { Dialog, usePopover } from './ui';
 import { navigateToTrustedOrigin, socialOrigin } from '../lib/adsHandoff';
 import { VERIFICATION_LABELS } from './format';
@@ -59,7 +61,7 @@ function NavSections({ collapsed, isStaff, onNavigate }: { collapsed: boolean; i
   const business = group('business');
   const heading = (label: string) => (collapsed
     ? <div className="mx-3 my-2 border-t border-ads-border" aria-hidden="true" />
-    : <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-ads-muted">{label}</p>);
+    : <p className="px-3 pb-1 pt-4 fs-11 font-bold uppercase tracking-wider text-ads-muted">{label}</p>);
   return (
     <>
       <div className="flex flex-col gap-0.5">{group('primary').map((item) => <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
@@ -161,8 +163,8 @@ function AccountSwitcher() {
       <button type="button" aria-haspopup="menu" aria-expanded={menu.open} onClick={menu.toggle}
         className="flex h-9 max-w-[15rem] items-center gap-2 rounded-lg border border-ads-border bg-ads-surface px-2.5 text-left hover:bg-ads-hover">
         <span className="min-w-0">
-          <span className="block truncate text-[13px] font-bold leading-tight text-ads-text">{account.name}</span>
-          <span className="hidden truncate text-[11px] leading-tight text-ads-muted sm:block">{t(`tier.${account.tier}`)}</span>
+          <span className="block truncate fs-13 font-bold leading-tight text-ads-text">{account.name}</span>
+          <span className="hidden truncate fs-11 leading-tight text-ads-muted sm:block">{t(`tier.${account.tier}`)}</span>
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 text-ads-muted" aria-hidden="true" />
       </button>
@@ -194,7 +196,7 @@ function UserMenu() {
   const { t } = useAdsT();
   const navigate = useNavigate();
   const menu = usePopover();
-  const [theme, setTheme] = useAdsTheme();
+  const [theme] = useAdsTheme();
   const name = bootstrap?.access.display_name || t('user.fallbackName');
   const initials = name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
   async function signOut() {
@@ -212,9 +214,11 @@ function UserMenu() {
             <p className="truncate font-bold text-ads-text">{name}</p>
             <p className="text-xs text-ads-muted">{bootstrap?.access.is_staff ? t('user.roleStaff') : t('user.roleMember')}</p>
           </div>
-          <button type="button" role="menuitem" className="ads-menu-item" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-            {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
-            {theme === 'dark' ? t('user.lightAppearance') : t('user.darkAppearance')}
+          <button type="button" role="menuitem" className="ads-menu-item" onClick={() => { menu.setOpen(false); navigate('/appearance'); }}>
+            <ThemeIcon theme={theme} className="h-4 w-4" />{t('looks.title')}
+          </button>
+          <button type="button" role="menuitem" className="ads-menu-item" onClick={() => { menu.setOpen(false); navigate('/accessibility'); }}>
+            <Accessibility className="h-4 w-4" aria-hidden="true" />{t('looks.accessibilityTitle')}
           </button>
           {/* Language sits beside appearance: both are the reader's own preferences for this app. */}
           <div className="border-y border-ads-border py-1">
@@ -310,7 +314,7 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
               <span className="lg:hidden"><AdsLogo collapsed /></span>
               <nav aria-label={t('shell.breadcrumb')} className="min-w-0">
                 <ol className="flex min-w-0 items-center gap-1.5 text-sm">
-                  {staffArea && <li className="hidden rounded border border-ads-border px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-ads-accent-text sm:block">{t('shell.staffBadge')}</li>}
+                  {staffArea && <li className="hidden rounded border border-ads-border px-1.5 py-0.5 fs-11 font-bold uppercase tracking-wider text-ads-accent-text sm:block">{t('shell.staffBadge')}</li>}
                   <li className={`truncate ${crumb ? 'text-ads-muted' : 'font-bold text-ads-text'}`}>
                     {crumb && section ? <button type="button" className="hover:text-ads-text" onClick={() => navigate(section.to)}>{section.label}</button> : section?.label ?? 'HIMMIH Ads'}
                   </li>
@@ -344,11 +348,11 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
         {/* Mobile: monitoring-first tab bar; everything else is in the drawer. */}
         <nav aria-label={t('shell.shortcutsAria')} className="fixed inset-x-0 bottom-0 z-30 grid border-t border-ads-border bg-ads-sidebar lg:hidden" style={{ gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))` }}>
           {mobileTabs.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? 'text-ads-accent-text' : 'text-ads-muted'}`}>
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 fs-11 font-semibold ${isActive ? 'text-ads-accent-text' : 'text-ads-muted'}`}>
               <Icon className="h-5 w-5" aria-hidden="true" />{label}
             </NavLink>
           ))}
-          <button type="button" onClick={() => setDrawer(true)} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-ads-muted">
+          <button type="button" onClick={() => setDrawer(true)} className="flex flex-col items-center gap-0.5 py-2 fs-11 font-semibold text-ads-muted">
             <MoreHorizontal className="h-5 w-5" aria-hidden="true" />{t('shell.more')}
           </button>
         </nav>

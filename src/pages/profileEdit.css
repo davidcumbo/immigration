@@ -70,7 +70,7 @@
 }
 .profile-edit-picker h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: calc(17px * var(--a11y-text, 1));
   font-weight: 700;
 }
 .profile-edit-preview {

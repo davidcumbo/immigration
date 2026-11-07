@@ -581,7 +581,9 @@ export function BlogPage() {
             <span className="ui-chip ui-chip--on mb-3">
               {activeReadingPost.category}
             </span>
-            <h1 className="text-xl md:text-3xl font-semibold text-foreground leading-tight tracking-tight">
+            {/* White in every look: it sits on the cover photo's black gradient. `!` because index.css
+                colours every heading inside <main> with the theme's text colour (dark in Claro). */}
+            <h1 className="text-xl md:text-3xl font-semibold !text-white leading-tight tracking-tight">
               {activeReadingPost.title}
             </h1>
           </div>
@@ -1145,7 +1147,7 @@ export function BlogPage() {
                   <input
                     type="text"
                     required
-                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
+                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none"
                     value={postForm.title}
                     onChange={(e) => setPostForm(prev => ({ ...prev, title: e.target.value }))}
                   />

@@ -474,8 +474,10 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
           {/* Device Mockup with Custom Aspect Ratio Frame. A picture of the exported card, so it is
               `ui-embed`: the dialog's glass rules (surface.css) leave its fills, sizes and
               headings as the card draws them — and the card is always drawn dark, so it keeps its own
-              palette (journey.css `.journey-card`) in both themes. */}
+              palette (journey.css `.journey-card`) in every look, and `data-always-dark` gives its words
+              in the accent the look's accent for black grounds (surface.css). */}
           <div
+            data-always-dark
             className={`ui-embed relative bg-background journey-card overflow-hidden flex flex-col justify-between transition-all duration-300 max-w-full ${
               activeRatio === '9:16' ? 'aspect-[9/16] h-[340px] md:h-[480px]' :
               activeRatio === '4:5' ? 'aspect-[4/5] h-[340px] md:h-[420px]' :
@@ -491,7 +493,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
                 />
-                <span className="journey-card-badge absolute top-3 left-3">{t('recommended')}</span>
+                <span className="journey-card-badge journey-card-badge--photo absolute top-3 left-3">{t('recommended')}</span>
               </div>
             ) : (
               <div className="journey-card-cover w-full flex items-center justify-center shrink-0" style={{ height: '40%' }}>

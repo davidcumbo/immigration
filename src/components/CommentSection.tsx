@@ -250,7 +250,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
         >
           <Heart size={18} className={cn("transition-colors", comment.isLiked && "fill-accent text-accent")} />
           {comment.likes_count > 0 && (
-            <span className="text-[13px] font-semibold tabular-nums">{comment.likes_count}</span>
+            <span className="fs-13 font-semibold tabular-nums">{comment.likes_count}</span>
           )}
         </button>
       </div>

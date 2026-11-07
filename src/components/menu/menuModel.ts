@@ -2,8 +2,16 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Award, Baby, Bell, Book, BookOpen, Bookmark, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
   Heart, HelpCircle, Home, Languages, LayoutGrid, LogIn, MapPin, MessageSquare, Moon, Pin, Power, Search, Settings,
-  ShoppingBag, Sparkles, Star, Sun, User, Users, Wrench,
+  ShoppingBag, Sparkles, Star, Sun, User, Users, Wrench, Contrast,
 } from 'lucide-react';
+import { THEMES, baseTheme, type Theme } from '../../lib/themeModes';
+
+/** The appearance tile's glyph for each look (Settings › Aparência has the full choice). */
+const THEME_ICON: Record<Theme, LucideIcon> = { dark: Moon, light: Sun, pink: Heart, mono: Contrast };
+/** Each look's name in the menu's picker: its key and the Portuguese the menu falls back to. */
+const THEME_MENU_LABEL: Record<Theme, [string, string]> = {
+  dark: ['menuDarkMode', 'Modo escuro'], light: ['menuLightMode', 'Modo claro'], pink: ['menuPinkMode', 'Modo Pink'], mono: ['menuMonoMode', 'Preto e branco'],
+};
 
 /**
  * What the platform menu contains, as data. The menu is drawn like the iOS Control Center
@@ -100,13 +108,13 @@ export interface MenuContext {
   hasNewMessages: boolean;
   hasNewNotifications: boolean;
   handle?: string;
-  theme: 'dark' | 'light';
+  theme: Theme;
   languageCode: string;
   /** The platform's languages, in its order (SUPPORTED_LANGUAGES). */
   languages: readonly string[];
   onSupport: () => void;
   onSignOut: () => void;
-  onSetTheme: (theme: 'dark' | 'light') => void;
+  onSetTheme: (theme: Theme) => void;
   onSetLanguage: (code: string) => void;
 }
 
@@ -262,12 +270,14 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       // The reference's brightness and volume sliders. Here they are the two preferences a
       // reader actually changes on this platform: the theme, and the language. Each opens its
       // picker (the owner, 2026-11-07: "devem abrir assim quando clicamos … cada língua deve ser
-      // a sua própria cor"); every option carries its own colour token.
-      { kind: 'tall', id: 'theme', icon: theme === 'dark' ? Moon : Sun, label: L('appearance', 'Aparência'), fill: theme === 'dark' ? 0.43 : 1,
-        options: (['dark', 'light'] as const).map((mode) => ({
+      // a sua própria cor"); every option carries its own colour token. The theme's picker holds the
+      // four looks (src/lib/themeModes.ts: Escuro, Claro, Pink, Preto e branco); the pill is fuller on
+      // the light ones, as it was for Claro.
+      { kind: 'tall', id: 'theme', icon: THEME_ICON[theme], label: L('appearance', 'Aparência'), fill: baseTheme(theme) === 'dark' ? 0.43 : 1,
+        options: THEMES.map((mode) => ({
           id: mode,
-          glyph: mode === 'dark' ? Moon : Sun,
-          label: mode === 'dark' ? L('menuDarkMode', 'Modo escuro') : L('menuLightMode', 'Modo claro'),
+          glyph: THEME_ICON[mode],
+          label: L(THEME_MENU_LABEL[mode][0], THEME_MENU_LABEL[mode][1]),
           hint: theme === mode ? L('active', 'Ativo') : L('inactive', 'Desativado'),
           active: theme === mode,
           tint: mode,

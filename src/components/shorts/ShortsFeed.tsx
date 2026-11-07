@@ -765,7 +765,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
                 setExhausted(false);
                 seenIdsRef.current = new Set();
               }}
-              className="rounded-full bg-white/90 px-4 py-1.5 text-[13px] font-bold text-black transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              className="rounded-full bg-white/90 px-4 py-1.5 fs-13 font-bold text-black transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               Tentar de novo
             </button>

@@ -1,11 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Check, ChevronDown, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
+import { Accessibility, ArrowUpRight, Check, ChevronDown, Contrast, Heart, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
 import { useBusiness } from './BusinessContext';
 import { logout } from './api';
 import { BusinessLogo } from './Brand';
 import { BUSINESS_NAV, type NavItem } from './nav';
 import { useBusinessTheme, type BusinessTheme } from './theme';
+import { ThemeIcon } from './ThemeIcon';
 import { Avatar, Dialog, VerificationBadge, usePopover } from './ui';
 import { navigateToTrustedBusinessOrigin, socialOrigin } from '../lib/businessHandoff';
 import { roleLabel } from './format';
@@ -54,7 +55,7 @@ function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
 function NavSections({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useBusinessT();
   const { primary, products, staff } = useNavGroups();
-  const heading = (label: string) => <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-biz-muted">{label}</p>;
+  const heading = (label: string) => <p className="px-3 pb-1 pt-4 fs-11 font-bold uppercase tracking-wider text-biz-muted">{label}</p>;
   const links = (items: NavItem[]) => <div className="flex flex-col gap-0.5">{items.map((item) => <SidebarLink key={item.to} item={item} onNavigate={onNavigate} />)}</div>;
   return (
     <nav aria-label={t('nav.label')} className="flex min-h-0 flex-1 flex-col">
@@ -104,8 +105,10 @@ function Rail() {
   return (
     <aside className="biz-rail" aria-label={t('shell.sidebar')}>
       <div className="biz-rail-group biz-rail-group--pill" role="group" aria-label={t('shell.appearance')}>
-        {appearance('light', t('account.useLight'), Sun)}
         {appearance('dark', t('account.useDark'), Moon)}
+        {appearance('light', t('account.useLight'), Sun)}
+        {appearance('pink', t('account.usePink'), Heart)}
+        {appearance('mono', t('account.useMono'), Contrast)}
       </div>
       {products.length > 0 && <nav className="biz-rail-group" aria-label={t('nav.section.products')}>{products.map(link)}</nav>}
       {staff.length > 0 && <nav className="biz-rail-group" aria-label={t('nav.section.staff')}>{staff.map(link)}</nav>}
@@ -166,7 +169,8 @@ function OrganizationSwitcher({ onNavigate, chip = false }: { onNavigate?: () =>
 function AccountMenu() {
   const { bootstrap } = useBusiness();
   const { t } = useBusinessT();
-  const [theme, setTheme] = useBusinessTheme();
+  const [theme] = useBusinessTheme();
+  const navigate = useNavigate();
   const signOut = useSignOut();
   const menu = usePopover();
   const name = bootstrap?.access.display_name ?? t('account.you');
@@ -187,9 +191,11 @@ function AccountMenu() {
           </div>
           <LanguageMenuItems onChoose={() => menu.setOpen(false)} />
           <div className="my-1 border-t border-biz-border" />
-          <button type="button" role="menuitem" className="biz-menu-item" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-            {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
-            {theme === 'dark' ? t('account.useLight') : t('account.useDark')}
+          <button type="button" role="menuitem" className="biz-menu-item" onClick={() => { menu.setOpen(false); navigate('/appearance'); }}>
+            <ThemeIcon theme={theme} className="h-4 w-4" />{t('looks.title')}
+          </button>
+          <button type="button" role="menuitem" className="biz-menu-item" onClick={() => { menu.setOpen(false); navigate('/accessibility'); }}>
+            <Accessibility className="h-4 w-4" aria-hidden="true" />{t('looks.accessibilityTitle')}
           </button>
           <button type="button" role="menuitem" className="biz-menu-item" onClick={backToHimmih}>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />{t('account.backToHimmih')}

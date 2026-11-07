@@ -69,7 +69,7 @@ export function SessionCountdownCard({ session, phase }: { session: NextSession;
           ) : (
             <ModeIcon size={16} className="ml-1.5" aria-hidden="true" />
           )}
-          <span className="text-[13px] font-black tabular-nums">{counting ? time : t('sessionEnter')}</span>
+          <span className="fs-13 font-black tabular-nums">{counting ? time : t('sessionEnter')}</span>
         </button>
       ) : (
         <section

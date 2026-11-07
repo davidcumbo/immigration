@@ -128,7 +128,7 @@ function RailButton({
         {children}
       </button>
       {hasCount && (
-        <span className="-mt-0.5 text-[13px] font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+        <span className="-mt-0.5 fs-13 font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
           {formatShortCount(count)}
         </span>
       )}
@@ -663,6 +663,7 @@ export function ShortCard({
 
   return (
     <section
+      data-always-dark
       className="relative h-full w-full snap-start snap-always overflow-hidden bg-black [-webkit-tap-highlight-color:transparent]"
       aria-roledescription="Short"
       // Any tap anywhere on the card brings the name and caption back for a few seconds, and two
@@ -742,7 +743,7 @@ export function ShortCard({
               onClick={onFollow}
               disabled={accompanyBusy}
               aria-label={t('accompany') || 'Acompanhar'}
-              className="absolute -bottom-2.5 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-accent text-white shadow-[0_1px_4px_rgba(0,0,0,0.35)] transition-transform active:scale-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              className="absolute -bottom-2.5 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-accent text-black shadow-[0_1px_4px_rgba(0,0,0,0.35)] transition-transform active:scale-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               {accompanyBusy
                 ? <Loader2 size={13} strokeWidth={3} className="animate-spin" />
@@ -856,7 +857,7 @@ export function ShortCard({
                 no predictable background, and this is what keeps it crisp over a bright
                 frame instead of dissolving into it. Two layers — a hard 2px edge for the
                 letterforms and a wider, softer one to lift them off busy footage. */}
-            <span className="text-[15px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+            <span className="fs-15 font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
               {short.page_name ?? 'Página'}
             </span>
           </Link>
@@ -914,8 +915,8 @@ export function ShortCard({
             : 'bottom-[calc(3.875rem+env(safe-area-inset-bottom))]',
         )}
       >
-        <span className="text-[13px] font-medium text-white/70">Adicionar comentário...</span>
-        <span className="ml-auto flex items-center gap-1 text-[13px] font-bold tabular-nums text-white">
+        <span className="fs-13 font-medium text-white/70">Adicionar comentário...</span>
+        <span className="ml-auto flex items-center gap-1 fs-13 font-bold tabular-nums text-white">
           <MessageCircle size={15} strokeWidth={2.6} />
           {formatShortCount(short.comments_count)}
         </span>

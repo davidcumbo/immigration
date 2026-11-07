@@ -15,7 +15,7 @@
   border-radius: 999px;
   background: rgba(127, 127, 127, 0.12);
   color: var(--color-muted-foreground);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -25,12 +25,12 @@
 :is(#root, body) .tp-choice:disabled { opacity: 0.45; }
 :is(#root, body) .tp-choice:is([aria-pressed="true"], [aria-checked="true"]) {
   border-color: transparent;
-  background: #1d9bf0;
+  background: var(--color-accent);
   color: #000000;
   font-weight: 900;
 }
-:is(#root, body) .tp-choice:is([aria-pressed="true"], [aria-checked="true"]):hover:not(:disabled) { background: #1a8cd8; color: #000000; }
-:is(#root, body) .tp-choice--sm { height: 32px; padding: 0 12px; gap: 6px; font-size: 12px; }
+:is(#root, body) .tp-choice:is([aria-pressed="true"], [aria-checked="true"]):hover:not(:disabled) { background: var(--color-accent-hover); color: #000000; }
+:is(#root, body) .tp-choice--sm { height: 32px; padding: 0 12px; gap: 6px; font-size: calc(12px * var(--a11y-text, 1)); }
 
 /*
  * CV style picker: each card shows the top of the member's own CV in that style (an inert,
@@ -59,4 +59,4 @@
 :is(#root, body) .tp-style-pick { padding: 0 2px 2px; text-align: left; display: flex; flex-direction: column; gap: 2px; }
 :is(#root, body) .tp-style-pick::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
 :is(#root, body) .tp-style-pick:focus-visible { outline: none; }
-:is(#root, body) .tp-style-card:has(.tp-style-pick:focus-visible) { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+:is(#root, body) .tp-style-card:has(.tp-style-pick:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }

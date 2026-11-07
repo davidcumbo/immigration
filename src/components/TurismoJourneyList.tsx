@@ -837,7 +837,7 @@ export function TurismoJourneyList({
                                                 placeholder={t('bookInternalTicketsPlaceholder')}
                                                 value={newSubTitle}
                                                 onChange={(e) => setNewSubTitle(e.target.value)}
-                                                className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
+                                                className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none"
                                               />
                                             </UiField>
                                             <div className="grid grid-cols-2 gap-2">
@@ -847,7 +847,7 @@ export function TurismoJourneyList({
                                                   placeholder={t('dayTwoPlaceholder')}
                                                   value={newSubDate}
                                                   onChange={(e) => setNewSubDate(e.target.value)}
-                                                  className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
+                                                  className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none"
                                                 />
                                               </UiField>
                                               <UiField label={t('locationField')}>
@@ -856,7 +856,7 @@ export function TurismoJourneyList({
                                                   placeholder={t('luandaPlaceholder')}
                                                   value={newSubLocation}
                                                   onChange={(e) => setNewSubLocation(e.target.value)}
-                                                  className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
+                                                  className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none"
                                                 />
                                               </UiField>
                                             </div>
@@ -868,7 +868,7 @@ export function TurismoJourneyList({
                                               placeholder={t('relevantDetailsPlaceholder')}
                                               value={newSubDesc}
                                               onChange={(e) => setNewSubDesc(e.target.value)}
-                                              className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none resize-none"
+                                              className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none resize-none"
                                             />
                                           </UiField>
 

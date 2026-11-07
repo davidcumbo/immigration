@@ -498,14 +498,14 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                     showError={videoAttempted}
                     disabled={videoSubmitting}
                     previewTitle={newPostTitle}
-                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] text-foreground focus:border-accent outline-none transition-all placeholder:text-muted-foreground/50"
+                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-15 text-foreground focus:border-accent outline-none transition-all placeholder:text-muted-foreground/50"
                   />
                   <VideoTitleField
                     value={newPostTitle}
                     onChange={setNewPostTitle}
                     showError={videoAttempted}
                     disabled={videoSubmitting}
-                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-15 font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
                   />
                 </div>
               )}
@@ -537,7 +537,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                     onRouteChange={setVideoRoute}
                     showErrors={videoAttempted}
                     disabled={videoSubmitting}
-                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-15 font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
                   />
 
                   {/* Collapsed by default — this list can run to dozens of groups,
@@ -794,7 +794,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                     (postType === 'video' && (videoSubmitting || !newPostVideoUrl.trim())) ||
                     (postType === 'poll' && !isPollDraftValid(pollDraft))
                   }
-                  className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
+                  className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                 >
                   {createPostMutation.isPending || createPollPostMutation.isPending || videoSubmitting
                     ? t('posting')

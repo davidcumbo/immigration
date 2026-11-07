@@ -1,3 +1,5 @@
+import { isTheme } from '../lib/themeModes';
+import { onThemePicked, setAdsTheme } from './theme';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AdsApiError, SIGNED_OUT_EVENT, loadSession, rpc } from './api';
 import { accountAllows, type AdsPermission } from './permissions';
@@ -73,6 +75,9 @@ function storeAccount(id: string): void {
   }
 }
 
+/** How often, at most, a tab coming back into view re-reads the account's look. */
+const ACCOUNT_LOOK_EVERY_MS = 15_000;
+
 export function AdsProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +127,28 @@ export function AdsProvider({ children }: { children: ReactNode }) {
     window.addEventListener(SIGNED_OUT_EVENT, onSignedOut);
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut);
   }, []);
+
+  // Ads Manager always follows the HIMMIH account's look (the owner, 2026-11-07): read at every load
+  // and whenever the tab comes back into view; a look chosen here is saved to the account.
+  const signedIn = phase === 'ready';
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    let last = 0;
+    const follow = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < ACCOUNT_LOOK_EVERY_MS) return;
+      last = Date.now();
+      void rpc<{ theme?: unknown }>('ads_account_preferences')
+        .then((preferences) => { if (isTheme(preferences?.theme)) setAdsTheme(preferences.theme); })
+        .catch(() => undefined);
+    };
+    follow();
+    document.addEventListener('visibilitychange', follow);
+    const stopSaving = onThemePicked((theme) => { void rpc('ads_set_account_theme', { p_theme: theme }).catch(() => undefined); });
+    return () => {
+      document.removeEventListener('visibilitychange', follow);
+      stopSaving();
+    };
+  }, [signedIn]);
 
   // `?account=<id>` (from HIMMIH Business "Open Ads") selects that advertiser account — only if the
   // server listed it in this person's own accounts; anything else is ignored.

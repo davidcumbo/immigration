@@ -26,7 +26,7 @@ export function SessionTimeLine({ startsAt, endsAt, className }: SessionTimes & 
       <div className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30">
         <div className="session-bar-fill h-full" data-ending={ending ? 'true' : undefined} style={{ width: `${progress * 100}%` }} />
       </div>
-      <span className={cn('shrink-0 text-[11px] font-bold leading-none tabular-nums', ending ? 'text-error' : 'text-white')}>{time}</span>
+      <span className={cn('shrink-0 fs-11 font-bold leading-none tabular-nums', ending ? 'text-error' : 'text-white')}>{time}</span>
     </div>
   );
 }

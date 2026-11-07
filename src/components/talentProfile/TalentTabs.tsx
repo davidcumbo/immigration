@@ -29,7 +29,7 @@ export function TalentTabs({ signedIn }: { signedIn: boolean }) {
               data-guide={to === '/jobs/profile' ? 'jobs-profile' : undefined}
               className={({ isActive }) => `inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm transition-colors ${
                 isActive
-                  ? 'border-transparent bg-[#1d9bf0] font-black text-black hover:bg-[#1a8cd8]'
+                  ? 'border-transparent bg-accent font-black text-black hover:bg-accent-hover'
                   : 'border-border bg-surface-2 font-semibold text-muted-foreground hover:text-foreground'
               }`}
             >

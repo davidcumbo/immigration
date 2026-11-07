@@ -196,7 +196,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             </div>
             <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
               <span
-                className="inline-flex h-6 items-center truncate text-[15px] font-semibold leading-none text-foreground cursor-pointer hover:underline"
+                className="inline-flex h-6 items-center truncate fs-15 font-semibold leading-none text-foreground cursor-pointer hover:underline"
                 onClick={handleAuthorClick}
               >
                 {journey.author.name}
@@ -240,16 +240,20 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             )}
 
             {/* Title + objective, centred over the image — the journey's own equivalent of a post's
-                caption: it has no separate caption slot, so both stay together in one panel. */}
+                caption: it has no separate caption slot, so both stay together in one panel.
+                A frosted dark panel with white words in every look, like a post cover's title: it
+                sits on the photo, which does not change with Claro or Pink. Not a `.ui-card` — a
+                card inside a card loses its background (surface.css), which left the words on the
+                bare photo, dark in Claro. */}
             <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-6">
-              <div className="ui-card ui-card--flush ui-card--padded pointer-events-auto max-w-[80%] bg-background/90 text-center backdrop-blur-sm sm:max-w-md">
-                <p className="ui-row-title line-clamp-1 font-semibold leading-tight">
+              <div data-always-dark className="pointer-events-auto max-w-[80%] rounded-[var(--ui-radius)] border border-white/15 bg-black/55 p-[14px] text-center text-white backdrop-blur-sm sm:max-w-md">
+                <p className="ui-row-title !text-white line-clamp-1 font-semibold leading-tight">
                   {journey.title}
                 </p>
                 {journey.objective && (
-                  <div className="mt-2 border-t border-border pt-2">
-                    <span className="mb-1 block text-xs font-semibold text-accent">{t('mainGoal')}</span>
-                    <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">“{journey.objective}”</p>
+                  <div className="mt-2 border-t border-white/20 pt-2">
+                    <span className="mb-1 block text-xs font-semibold text-white/80">{t('mainGoal')}</span>
+                    <p className="line-clamp-2 text-sm font-bold leading-snug text-white">“{journey.objective}”</p>
                   </div>
                 )}
               </div>
@@ -269,7 +273,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             )}
           >
             <ReactionIcon kind="like" active={isStamped}><CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} /></ReactionIcon>
-            <span className="text-[13px] font-semibold tabular-nums">{stampsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{stampsCount}</span>
           </button>
 
           <button
@@ -279,7 +283,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2"
           >
             <MessageCircle size={18} />
-            <span className="text-[13px] font-semibold tabular-nums">{commentsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{commentsCount}</span>
           </button>
 
           <button
@@ -292,7 +296,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             )}
           >
             <ReactionIcon kind="repost" active={isReposted}><Repeat2 size={18} /></ReactionIcon>
-            <span className="text-[13px] font-semibold tabular-nums">{repostsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{repostsCount}</span>
           </button>
 
           <div className="flex min-w-0 items-center gap-0.5">

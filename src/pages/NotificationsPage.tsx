@@ -218,7 +218,9 @@ export function NotificationsPage() {
           className="mx-4 sm:mx-6"
           suppressMobileRightContainer
           right={<FilterDialog title={labels.filter} triggerLabel={labels.filter} triggerClassName="ml-auto">
-            {(['all', 'unread'] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)} className={cn('flex items-center justify-between rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold transition-colors hover:border-accent/50', filter === value && 'border-accent text-accent')}>{labels[value]}{filter === value && <CheckCircle size={17} />}</button>)}
+            {/* The chosen option is its blue frame and the check; its words stay the ink. Each option is a
+                disc on the dialog's glass, where blue words fell under 3:1 in Escuro and Preto e branco. */}
+            {(['all', 'unread'] as const).map(value => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={cn('flex items-center justify-between rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold transition-colors hover:border-accent/50', filter === value && 'border-accent')}>{labels[value]}{filter === value && <CheckCircle size={17} aria-hidden="true" />}</button>)}
             {notifications.length > 0 && <button type="button" onClick={clearAll} className="flex items-center gap-2 rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold text-muted-foreground transition-colors hover:border-accent/50 hover:text-foreground"><Trash2 size={17} />{labels.clear}</button>}
           </FilterDialog>}
         />
@@ -286,7 +288,7 @@ function NotificationRow({ notification, locale, removeLabel, onOpen, onDelete }
       <div className="relative grid size-12 place-items-center rounded-full bg-surface-2 text-foreground sm:size-14"><Icon size={24} strokeWidth={1.8} />{!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}</div>
       <button type="button" aria-label={removeLabel} onClick={event => { event.stopPropagation(); onDelete(); }} className="grid size-9 place-items-center rounded-full text-muted-foreground opacity-70 transition-all hover:bg-surface-2 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"><Trash2 size={17} /></button>
     </div>
-    <div className={cn('min-w-0 flex-1 self-center', notification.link_path && 'pr-7 sm:pr-0')}><p className="mb-1 text-[15px] leading-snug text-foreground sm:text-base">{notification.title && <strong className="font-bold">{notification.title}. </strong>}<span className="text-muted-foreground">{notification.content || ''}</span></p>{time && <time className="text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}</div>
+    <div className={cn('min-w-0 flex-1 self-center', notification.link_path && 'pr-7 sm:pr-0')}><p className="mb-1 fs-15 leading-snug text-foreground sm:text-base">{notification.title && <strong className="font-bold">{notification.title}. </strong>}<span className="text-muted-foreground">{notification.content || ''}</span></p>{time && <time className="text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}</div>
     {notification.link_path && <ChevronRight size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground sm:hidden" />}
   </motion.article>;
 }

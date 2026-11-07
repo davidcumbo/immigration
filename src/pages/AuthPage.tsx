@@ -18,6 +18,7 @@ import { useImageCropper } from '../components/useImageCropper';
 import { savePendingAvatar } from '../lib/pendingAvatar';
 import { useLanguage } from '../lib/LanguageContext';
 import { useTheme } from '../lib/ThemeContext';
+import { baseTheme } from '../lib/themeModes';
 import { useToast } from '../lib/ToastContext';
 import { TurnstileWidget, TurnstileWidgetHandle } from '../components/TurnstileWidget';
 import { LanguageSymbolMenu } from '../components/LanguageSymbolMenu';
@@ -821,7 +822,7 @@ export function AuthPage() {
         >
           <img
             className="auth-logo"
-            src={mediaSrc(theme === 'light' ? logoLight : logoDark)}
+            src={mediaSrc(baseTheme(theme) === 'light' ? logoLight : logoDark)}
             alt={t('authLogoAlt')}
             width={1058}
             height={437}
@@ -950,7 +951,7 @@ export function AuthPage() {
                         ref={turnstileRef}
                         action={ACTION_FOR_MODE[mode]}
                         size="flexible"
-                        theme={theme}
+                        theme={baseTheme(theme)}
                         language={language}
                       />
                     </div>

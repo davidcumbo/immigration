@@ -37,7 +37,7 @@
 }
 :is(#root, body) .auth-page .auth-brand img { width: auto; height: 26px; }
 :is(#root, body) .auth-page .auth-brand span {
-  font-size: 17px;
+  font-size: calc(17px * var(--a11y-text, 1));
   font-weight: 800;
   letter-spacing: 0.06em;
 }
@@ -135,7 +135,7 @@
   border-radius: 999px;
   color: var(--color-muted-foreground);
   background: transparent;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -168,7 +168,7 @@
 :is(#root, body) .auth-page .auth-title {
   margin: 0;
   color: var(--color-foreground);
-  font-size: 24px;
+  font-size: calc(24px * var(--a11y-text, 1));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -176,7 +176,7 @@
 :is(#root, body) .auth-page .auth-subtitle {
   margin: 6px 0 0;
   color: var(--color-muted-foreground);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.45;
 }
@@ -189,7 +189,7 @@
   border: 0;
   color: var(--color-muted-foreground);
   background: none;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
@@ -213,7 +213,7 @@
   border-radius: 999px;
   color: var(--color-foreground);
   background: transparent;
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
@@ -235,7 +235,7 @@
   border-radius: 999px;
   color: #000000;
   background: var(--color-accent);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 800;
   letter-spacing: 0.06em;
   line-height: 1.2;
@@ -246,7 +246,7 @@
   margin: 10px auto 0;
   max-width: 320px;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.45;
   text-align: center;
@@ -258,7 +258,7 @@
   gap: 14px;
   margin: 20px 0;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -288,16 +288,16 @@
   display: block;
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
 }
 :is(#root, body) .auth-page .auth-link {
   padding: 0;
   border: 0;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   background: none;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
@@ -335,7 +335,7 @@
   margin: 0;
   padding-top: 2px;
   color: var(--color-error);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.45;
 }
@@ -343,7 +343,7 @@
 :is(#root, body) .auth-page .auth-field-hint {
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.45;
 }
@@ -354,7 +354,7 @@
   pointer-events: none;
   transition: color 150ms;
 }
-:is(#root, body) .auth-page .auth-control:focus-within > .auth-icon { color: var(--color-accent); }
+:is(#root, body) .auth-page .auth-control:focus-within > .auth-icon { color: var(--color-accent-text); }
 :is(#root, body) .auth-page .auth-input {
   flex: 1 1 auto;
   width: 100%;
@@ -367,7 +367,7 @@
   border-radius: 0;
   color: var(--color-foreground);
   /* 16px: iOS Safari zooms into any smaller field on focus. */
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.2;
   outline: none;
@@ -427,14 +427,14 @@
 :is(#root, body) .auth-page .auth-photo-title {
   margin: 0;
   color: var(--color-foreground);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.3;
 }
 :is(#root, body) .auth-page .auth-photo-hint {
   margin: 2px 0 0;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.35;
 }
@@ -451,7 +451,7 @@
   border-radius: 999px;
   color: var(--color-foreground);
   background: var(--color-surface-2);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -475,7 +475,7 @@
   border: 1px solid var(--color-error);
   border-radius: var(--ui-radius);
   color: var(--color-error);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.4;
 }
@@ -511,7 +511,7 @@
   border-radius: 999px;
   color: var(--color-cta-foreground);
   background: var(--color-cta);
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -538,11 +538,11 @@
 :is(#root, body) .auth-page .auth-legal {
   margin: 16px 0 0;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.55;
 }
-:is(#root, body) .auth-page .auth-legal a { color: var(--color-accent); font-weight: 600; text-decoration: none; }
+:is(#root, body) .auth-page .auth-legal a { color: var(--color-accent-text); font-weight: 600; text-decoration: none; }
 :is(#root, body) .auth-page .auth-legal a:hover { text-decoration: underline; }
 
 /* ── Confirmation (email sent) ─────────────────────────────────────────── */
@@ -555,14 +555,14 @@
   margin: 4px auto 20px;
   border: 1px solid var(--color-border);
   border-radius: 999px;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   background: var(--color-input);
 }
 :is(#root, body) .auth-page .auth-sent .auth-subtitle { margin-top: 10px; }
 :is(#root, body) .auth-page .auth-sent-to {
   margin: 14px 0 0;
   color: var(--color-muted-foreground);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -590,7 +590,7 @@
 }
 :is(#root, body) .auth-page .auth-foot :is(a, span) {
   color: var(--color-muted-foreground);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.4;
   text-decoration: none;

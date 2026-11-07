@@ -160,7 +160,7 @@ export function CommunityPage() {
                   <>
                     {hasPage
                       ? <CountryFlag code={country.id} emoji={country.flag} size="avatar" />
-                      : <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-[26px] leading-none" aria-hidden="true">{country.flag}</span>}
+                      : <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center fs-26 leading-none" aria-hidden="true">{country.flag}</span>}
                     <span className="ui-list-main">
                       <span className="ui-list-title">{country.name}</span>
                       <span className="ui-list-desc">{membersLabel(country.members)} — {groupsLabel(country.groups)}</span>

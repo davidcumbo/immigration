@@ -75,7 +75,7 @@ function SettingRow({ setting, canChange, onChanged }: { setting: Setting; canCh
         <span className="min-w-0">
           <span className="block text-sm font-bold text-biz-text">{name}</span>
           {!translated && setting.description && <span className="block text-xs text-biz-muted">{setting.description}</span>}
-          <span className="block font-mono text-[11px] text-biz-muted">{setting.key}</span>
+          <span className="block font-mono fs-11 text-biz-muted">{setting.key}</span>
         </span>
         {typeof setting.value === 'boolean' ? (
           <button type="button" role="switch" aria-checked={setting.value} aria-label={name} disabled={!canChange || busy}

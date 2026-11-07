@@ -601,8 +601,8 @@ export function Admin() {
               disabled={Boolean(disabled)} title={disabled ? t('admin.section.riskLater') : undefined} onClick={() => go(id)}>
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="flex-1 truncate text-left">{t(`admin.section.${id}`)}</span>
-              {counts[id] ? <span className="rounded bg-ads-surface-2 px-1.5 text-[11px] font-bold text-ads-text">{counts[id]}</span> : null}
-              {disabled && <span className="hidden text-[10px] font-semibold uppercase text-ads-muted xl:inline">{t('admin.later')}</span>}
+              {counts[id] ? <span className="rounded bg-ads-surface-2 px-1.5 fs-11 font-bold text-ads-text">{counts[id]}</span> : null}
+              {disabled && <span className="hidden fs-10 font-semibold uppercase text-ads-muted xl:inline">{t('admin.later')}</span>}
             </button>
           ))}
         </nav>

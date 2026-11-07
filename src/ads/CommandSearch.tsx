@@ -120,7 +120,7 @@ export function CommandSearch({ autoFocus = false, shortcut = true, onNavigate }
           onChange={(event) => { setQuery(event.target.value); setActive(0); setOpen(true); }}
           onKeyDown={onKeyDown}
         />
-        <kbd className="pointer-events-none absolute right-2 rounded border border-ads-border px-1.5 text-[10px] font-semibold text-ads-muted">Ctrl K</kbd>
+        <kbd className="pointer-events-none absolute right-2 rounded border border-ads-border px-1.5 fs-10 font-semibold text-ads-muted">Ctrl K</kbd>
       </label>
       {open && query.trim() && (
         <ul id="ads-command-results" role="listbox" className="ads-popover absolute left-0 right-0 top-11 z-40 max-h-80 overflow-y-auto p-1">

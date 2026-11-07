@@ -23,11 +23,13 @@
   --imsg-field: #1c1c1e;
   --imsg-field-border: #3a3a3c;
   --imsg-sep: rgba(84, 84, 88, 0.65);
-  --imsg-link: #1f87f5;
+  /* Links in a received bubble: the look's accent for words (4.5:1 or more on every bubble). */
+  --imsg-link: var(--color-accent-text, #1d9bf0);
   --imsg-blue: var(--color-accent);
   --imsg-avatar-top: #423f66;
   --imsg-avatar-bottom: #2a2740;
-  --imsg-danger: #ff453a;
+  /* A message that failed to send is an error: the platform's error red (AGENTS.md). */
+  --imsg-danger: var(--color-error, #ff5a5f);
   --imsg-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
   background: var(--imsg-bg);
   color: var(--imsg-fg);
@@ -36,8 +38,9 @@
 :root[data-theme='light'] .imsg {
   --imsg-bg: #ffffff;
   --imsg-fg: #000000;
-  --imsg-sub: #8a8a8e;
-  --imsg-chevron: #c4c4c7;
+  /* Apple's #8a8a8e is 3.4:1 on white: the secondary words take a grey that reads (5.2:1). */
+  --imsg-sub: #6c6c70;
+  --imsg-chevron: #a1a1a6;
   --imsg-glass: rgba(246, 246, 248, 0.78);
   --imsg-glass-border: rgba(0, 0, 0, 0.08);
   --imsg-in: #e9e9eb;
@@ -47,6 +50,33 @@
   --imsg-sep: rgba(60, 60, 67, 0.22);
   --imsg-avatar-top: #9fa3b8;
   --imsg-avatar-bottom: #7d8198;
+}
+/* Pink: the same light Messages in the look's own rose and plum (src/index.css's tokens). */
+:root[data-mode='pink'] .imsg {
+  --imsg-bg: var(--theme-background);
+  --imsg-fg: var(--theme-foreground);
+  --imsg-sub: var(--theme-muted-foreground);
+  --imsg-chevron: #c98aa8;
+  --imsg-glass: rgba(255, 248, 251, 0.8);
+  --imsg-glass-border: rgba(74, 16, 48, 0.1);
+  --imsg-in: var(--theme-surface-2);
+  --imsg-in-fg: var(--theme-foreground);
+  --imsg-field: var(--theme-input);
+  --imsg-field-border: var(--theme-border);
+  --imsg-sep: rgba(122, 47, 87, 0.22);
+  --imsg-avatar-top: #c06290;
+  --imsg-avatar-bottom: #a8487a;
+}
+/* High contrast: the look's stronger words and edges. */
+:root[data-contrast='high'] .imsg {
+  --imsg-bg: var(--theme-background);
+  --imsg-fg: var(--theme-foreground);
+  --imsg-sub: var(--theme-muted-foreground);
+  --imsg-chevron: var(--theme-muted-foreground);
+  --imsg-glass-border: var(--theme-border);
+  --imsg-in-fg: var(--theme-foreground);
+  --imsg-field-border: var(--theme-border);
+  --imsg-sep: var(--theme-border);
 }
 
 /* ── Liquid-glass controls: capsules and circles floating over the content ───────────── */
@@ -80,7 +110,7 @@
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
 .imsg-circle { width: 43px; height: 43px; border-radius: 999px; }
-.imsg-capsule { height: 43px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 600; }
+.imsg-capsule { height: 43px; padding: 0 16px; border-radius: 999px; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 600; }
 .imsg-circle:active,
 .imsg-capsule:active { transform: scale(0.94); }
 
@@ -104,17 +134,17 @@
   width: 45px; height: 45px; flex: none; border-radius: 999px; overflow: hidden; margin-top: 2px;
   display: flex; align-items: center; justify-content: center;
   background: linear-gradient(to bottom, var(--imsg-avatar-top), var(--imsg-avatar-bottom));
-  color: #fff; font-size: 21px; font-weight: 600;
+  color: #fff; font-size: calc(21px * var(--a11y-text, 1)); font-weight: 600;
 }
 .imsg-avatar > * { width: 100%; height: 100%; }
 .imsg-avatar svg { width: 24px; height: 24px; opacity: 0.92; }
 .imsg-rowbody { flex: 1; min-width: 0; padding-top: 1px; }
 .imsg-rowhead { display: flex; align-items: center; gap: 6px; }
-.imsg-name { flex: 1; min-width: 0; font-size: 17px; line-height: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.imsg-time { flex: none; font-size: 14px; color: var(--imsg-sub); }
+.imsg-name { flex: 1; min-width: 0; font-size: calc(17px * var(--a11y-text, 1)); line-height: calc(22px * var(--a11y-text, 1) * var(--a11y-leading, 1)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.imsg-time { flex: none; font-size: calc(14px * var(--a11y-text, 1)); color: var(--imsg-sub); }
 .imsg-chevron { flex: none; width: 8px; height: 13px; color: var(--imsg-chevron); }
 .imsg-preview {
-  margin: 1px 22px 0 0; font-size: 15px; line-height: 20px; color: var(--imsg-sub);
+  margin: 1px 22px 0 0; font-size: calc(15px * var(--a11y-text, 1)); line-height: calc(20px * var(--a11y-text, 1) * var(--a11y-leading, 1)); color: var(--imsg-sub);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
 }
 /* Edit mode's delete control: the platform keeps red for error and warning text, never a filled button (AGENTS.md), so it
@@ -136,11 +166,11 @@
 .imsg-search svg { flex: none; width: 18px; height: 18px; }
 .imsg-search input {
   flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--imsg-fg);
-  font-size: 16px; font-weight: 600; font-family: inherit;
+  font-size: calc(16px * var(--a11y-text, 1)); font-weight: 600; font-family: inherit;
 }
 .imsg-search input::placeholder { color: var(--imsg-sub); opacity: 1; }
 
-.imsg-empty { padding: 64px 32px; text-align: center; color: var(--imsg-sub); font-size: 15px; font-weight: 600; }
+.imsg-empty { padding: 64px 32px; text-align: center; color: var(--imsg-sub); font-size: calc(15px * var(--a11y-text, 1)); font-weight: 600; }
 
 /* ── Chat ────────────────────────────────────────────────────────────────────────────── */
 .imsg-chat { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--imsg-bg); }
@@ -161,13 +191,13 @@
 .imsg-headside--right { right: 16px; }
 .imsg-headavatar {
   width: 60px; height: 60px; border-radius: 999px; overflow: hidden; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(to bottom, var(--imsg-avatar-top), var(--imsg-avatar-bottom)); color: #fff; font-size: 28px; font-weight: 600;
+  background: linear-gradient(to bottom, var(--imsg-avatar-top), var(--imsg-avatar-bottom)); color: #fff; font-size: calc(28px * var(--a11y-text, 1)); font-weight: 600;
 }
 .imsg-headavatar > * { width: 100%; height: 100%; }
 .imsg-headavatar svg { width: 32px; height: 32px; opacity: 0.92; }
 .imsg-headname {
   margin-top: -6px; max-width: min(78vw, 260px); height: 30px; padding: 0 12px; border-radius: 999px;
-  display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; cursor: default;
+  display: inline-flex; align-items: center; gap: 4px; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; cursor: default;
 }
 .imsg-headname span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imsg-headname svg { flex: none; width: 8px; height: 13px; color: var(--imsg-sub); }
@@ -177,7 +207,7 @@
 /* A session's chat carries its clock under the name (SessionChatStrip: 8px + 28px). */
 .imsg-chat[data-session='true'] .imsg-messages { padding-top: calc(env(safe-area-inset-top) + 154px); }
 .imsg-messages::-webkit-scrollbar { display: none; }
-.imsg-sep { text-align: center; font-size: 11px; line-height: 14px; font-weight: 600; color: var(--imsg-sub); margin: 22px 0 12px; }
+.imsg-sep { text-align: center; font-size: calc(11px * var(--a11y-text, 1)); line-height: calc(14px * var(--a11y-text, 1) * var(--a11y-leading, 1)); font-weight: 600; color: var(--imsg-sub); margin: 22px 0 12px; }
 
 .imsg-line { display: flex; margin-bottom: 3px; }
 .imsg-line--out { justify-content: flex-end; }
@@ -187,7 +217,7 @@
 .imsg-line--in .imsg-stack { align-items: flex-start; }
 
 .imsg-bubble {
-  position: relative; padding: 9px 14px; border-radius: 20px; font-size: 16.5px; line-height: 20px;
+  position: relative; padding: 9px 14px; border-radius: 20px; font-size: calc(16.5px * var(--a11y-text, 1)); line-height: calc(20px * var(--a11y-text, 1) * var(--a11y-leading, 1));
   background: var(--imsg-in); color: var(--imsg-in-fg); word-break: break-word; cursor: default;
 }
 .imsg-bubble--out { background: var(--imsg-out); color: var(--imsg-out-fg); }
@@ -195,7 +225,7 @@
 .imsg-bubble--pending { opacity: 0.7; }
 .imsg-bubble--failed { box-shadow: 0 0 0 1.5px var(--imsg-danger); }
 .imsg-bubble a, .imsg-bubble .imsg-link { color: var(--imsg-link); text-decoration: underline; text-decoration-thickness: 1px; }
-.imsg-bubble--out a, .imsg-bubble--out .imsg-link { color: #fff; }
+.imsg-bubble--out a, .imsg-bubble--out .imsg-link { color: var(--imsg-out-fg); }
 .imsg-bubble img { display: block; max-width: 100%; max-height: 320px; border-radius: 18px; object-fit: cover; }
 .imsg-bubble p { margin: 0; white-space: pre-wrap; }
 
@@ -211,8 +241,8 @@
 .imsg-bubble--media[data-tail='true']::before,
 .imsg-bubble--media[data-tail='true']::after { display: none; }
 
-.imsg-quote { margin: 0 4px 4px; max-width: 100%; padding: 6px 12px; border-radius: 16px; background: var(--imsg-field); color: var(--imsg-sub); font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.imsg-status { margin: 3px 4px 0; font-size: 11px; font-weight: 600; color: var(--imsg-sub); display: flex; align-items: center; gap: 4px; }
+.imsg-quote { margin: 0 4px 4px; max-width: 100%; padding: 6px 12px; border-radius: 16px; background: var(--imsg-field); color: var(--imsg-sub); font-size: calc(12.5px * var(--a11y-text, 1)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imsg-status { margin: 3px 4px 0; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--imsg-sub); display: flex; align-items: center; gap: 4px; }
 .imsg-status--failed { color: var(--imsg-danger); }
 .imsg-more { position: absolute; top: 50%; translate: 0 -50%; width: 28px; height: 28px; border-radius: 999px; display: none; align-items: center; justify-content: center; color: var(--imsg-sub); }
 .imsg-line--out .imsg-more { left: -34px; }
@@ -235,7 +265,7 @@
 }
 .imsg-field textarea {
   flex: 1; min-width: 0; max-height: 120px; resize: none; border: 0; outline: 0;
-  color: var(--imsg-fg); font-family: inherit; font-size: 16.5px; line-height: 20px; padding: 9px 0;
+  color: var(--imsg-fg); font-family: inherit; font-size: calc(16.5px * var(--a11y-text, 1)); line-height: calc(20px * var(--a11y-text, 1) * var(--a11y-leading, 1)); padding: 9px 0;
 }
 /* The pill around it IS the input surface. index.css paints every textarea on the
    platform with `background-color: var(--color-input) !important`, which draws a second
@@ -268,14 +298,14 @@
 }
 .imsg-field textarea::placeholder { color: var(--imsg-chevron); opacity: 1; }
 .imsg-send {
-  flex: none; width: 38px; height: 26px; margin-left: 6px; border-radius: 999px; background: var(--imsg-out); color: #fff;
+  flex: none; width: 38px; height: 26px; margin-left: 6px; border-radius: 999px; background: var(--imsg-out); color: var(--imsg-out-fg);
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border: 0; transition: transform 0.15s ease, opacity 0.15s ease;
 }
 .imsg-send:active { transform: scale(0.92); }
 .imsg-send[disabled] { opacity: 0; pointer-events: none; }
-.imsg-reply { margin: 0 0 8px; padding: 8px 12px; border-radius: 16px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; }
+.imsg-reply { margin: 0 0 8px; padding: 8px 12px; border-radius: 16px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; }
 .imsg-reply p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--imsg-sub); }
-.imsg-blocked { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 22px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); color: var(--imsg-sub); font-size: 13px; font-weight: 600; }
+.imsg-blocked { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 22px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); color: var(--imsg-sub); font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; }
 
 .imsg-circle--sm { width: 36px; height: 36px; }
 /* Its own modifier rather than Tailwind's `md:hidden`: these component rules are
@@ -286,8 +316,8 @@
 @media (min-width: 768px) { .imsg-circle--phoneonly { display: none; } }
 .imsg-headside--right { gap: 6px; }
 .imsg-badge {
-  position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
-  background: var(--imsg-blue); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+  position: absolute; top: -3px; right: -3px; min-width: calc(16px * var(--a11y-text, 1)); height: calc(16px * var(--a11y-text, 1)); padding: 0 4px; border-radius: 999px;
+  background: var(--imsg-blue); color: var(--color-accent-foreground, #000000); font-size: calc(10px * var(--a11y-text, 1)); font-weight: 700; line-height: calc(16px * var(--a11y-text, 1)); text-align: center;
 }
 
 /* The inbox header is the Edit Profile page's .ui-bar; here it sits at the top of the inbox

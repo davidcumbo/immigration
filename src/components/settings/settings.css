@@ -2,16 +2,16 @@
    the read-only status rows and the notes under a card. The platform's dark surfaces; blue #1d9bf0
    only as the accent, error text through the token (AGENTS.md). */
 .settings-form { display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 16px; }
-.settings-form-label { font-size: 13px; font-weight: 600; color: var(--color-muted-foreground); }
+.settings-form-label { font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; color: var(--color-muted-foreground); }
 .settings-form-input {
   display: block; width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 12px;
-  background: var(--color-background); color: var(--color-foreground); font-size: 16px;
+  background: var(--color-background); color: var(--color-foreground); font-size: calc(16px * var(--a11y-text, 1));
 }
-.settings-form-input:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
-.settings-form-error { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.settings-form-input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.settings-form-error { margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.4; }
 .settings-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
-.settings-note { margin: 10px 4px 0; font-size: 13px; line-height: 1.45; color: var(--color-muted-foreground); }
-.settings-status-value { flex: none; font-size: 14px; font-weight: 600; color: var(--color-muted-foreground); text-align: right; }
+.settings-note { margin: 10px 4px 0; font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.45; color: var(--color-muted-foreground); }
+.settings-status-value { flex: none; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 600; color: var(--color-muted-foreground); text-align: right; }
 .settings-status-value--on { color: var(--color-foreground); }
 /* A row that leaves a screen (a link, a mail address): the list row, as a link. */
 a.ui-list-row { text-decoration: none; }
@@ -25,11 +25,11 @@ a.ui-list-row { text-decoration: none; }
   border: 3px solid var(--color-background); border-radius: 999px; background: var(--color-validated); color: #000000;
 }
 .settings-hero-badge--warn { background: var(--color-surface-2); color: var(--color-error); }
-.settings-hero-mark { display: flex; width: 84px; height: 84px; align-items: center; justify-content: center; border-radius: 999px; background: var(--color-surface-2); color: #1d9bf0; }
-.settings-hero-title { margin: 6px 0 0; font-size: 26px; font-weight: 800; line-height: 1.15; color: var(--color-foreground); }
-.settings-hero-lead { max-width: 34rem; margin: 0; font-size: 15px; line-height: 1.45; color: var(--color-muted-foreground); }
-.settings-hero-link { padding: 0; background: none; color: #1d9bf0; font: inherit; font-weight: 600; }
-.settings-hero-link:hover { color: #1a8cd8; }
+.settings-hero-mark { display: flex; width: 84px; height: 84px; align-items: center; justify-content: center; border-radius: 999px; background: var(--color-surface-2); color: var(--color-accent-text); }
+.settings-hero-title { margin: 6px 0 0; font-size: calc(26px * var(--a11y-text, 1)); font-weight: 800; line-height: 1.15; color: var(--color-foreground); }
+.settings-hero-lead { max-width: 34rem; margin: 0; font-size: calc(15px * var(--a11y-text, 1)); line-height: 1.45; color: var(--color-muted-foreground); }
+.settings-hero-link { padding: 0; background: none; color: var(--color-accent-text); font: inherit; font-weight: 600; }
+.settings-hero-link:hover { color: var(--color-accent-text-hover); }
 
 /* A verdict row: the value, then a mark. The mark is the only colour on the row. */
 .settings-status-right { display: flex; flex: none; align-items: center; gap: 8px; }
@@ -40,52 +40,69 @@ a.ui-list-row { text-decoration: none; }
 /* The one wide action at the foot of a screen: the platform's blue, black bold lettering (AGENTS.md). */
 .settings-cta {
   display: flex; width: 100%; height: 48px; align-items: center; justify-content: center; gap: 8px; margin-top: 18px;
-  border-radius: 999px; background: #1d9bf0; color: #000000; font-size: 15px; font-weight: 800; transition: background-color 150ms ease;
+  border-radius: 999px; background: var(--color-accent); color: #000000; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 800; transition: background-color 150ms ease;
 }
-.settings-cta:hover { background: #1a8cd8; }
+.settings-cta:hover { background: var(--color-accent-hover); }
 .settings-cta:disabled { opacity: 0.5; cursor: not-allowed; }
-.settings-cta:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 3px; }
+.settings-cta:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .settings-actions-end { display: flex; justify-content: flex-end; margin-top: 16px; }
 
 /* The report form. */
 .settings-textarea {
   display: block; width: 100%; min-height: 140px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 14px;
-  background: var(--color-background); color: var(--color-foreground); font-size: 16px; line-height: 1.45; resize: vertical;
+  background: var(--color-background); color: var(--color-foreground); font-size: calc(16px * var(--a11y-text, 1)); line-height: 1.45; resize: vertical;
 }
-.settings-textarea:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
-.settings-counter { margin: 0; font-size: 12px; color: var(--color-muted-foreground); text-align: right; }
+.settings-textarea:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.settings-counter { margin: 0; font-size: calc(12px * var(--a11y-text, 1)); color: var(--color-muted-foreground); text-align: right; }
 
 /* The open-source notices: one line per package. */
 .settings-licenses { margin: 0; padding: 0; list-style: none; }
-.settings-licenses li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--color-border); font-size: 14px; }
+.settings-licenses li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--color-border); font-size: calc(14px * var(--a11y-text, 1)); }
 .settings-licenses li:first-child { border-top: 0; }
 .settings-license-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--color-foreground); }
 .settings-license-name a { color: inherit; text-decoration: none; }
-.settings-license-name a:hover { color: #1d9bf0; }
+.settings-license-name a:hover { color: var(--color-accent-text); }
 .settings-license-meta { flex: none; color: var(--color-muted-foreground); text-align: right; }
 
-/* Settings › Aparência: each mode drawn in its OWN colours, whatever the current theme, so both can be
-   compared side by side. Dark = the values of src/index.css :root, light = the paper palette the
-   light theme maps to (src/components/settings/appearancePalette.test.ts keeps them equal). */
-.appearance-options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+/* Settings › Aparência: each look drawn in its OWN colours, whatever the current one, so all four can
+   be compared side by side. Dark = the values of src/index.css :root, light = the paper palette the
+   light theme maps to, Pink = its block in src/index.css (appearancePalette.test.ts keeps them equal). */
+.appearance-options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 14px; }
+/* Four looks: two by two on a phone, four in a row where they fit. */
+@media (min-width: 640px) { .appearance-options { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .appearance-option {
   display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 0; border: 0; background: none;
   color: var(--color-foreground); text-align: left; cursor: pointer;
 }
-.appearance-option:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 4px; border-radius: 16px; }
+.appearance-option:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 16px; }
 .appearance-preview--dark {
   --pv-bg: #000000; --pv-surface: #131315; --pv-soft: #272729; --pv-border: #34353A; --pv-text: #FFFFFF; --pv-muted: #9A9CA3;
+  --pv-accent: #1d9bf0;
 }
 .appearance-preview--light {
   --pv-bg: var(--paper-canvas); --pv-surface: var(--paper-sheet); --pv-soft: var(--paper-soft); --pv-border: var(--paper-border);
   --pv-text: var(--paper-ink); --pv-muted: var(--paper-muted);
+  --pv-accent: #1d9bf0;
 }
+/* Pink = src/index.css :root[data-mode="pink"]. */
+.appearance-preview--pink {
+  --pv-bg: #FDE7F0; --pv-surface: #FFF8FB; --pv-soft: #F9DBE8; --pv-border: #F3C6DA; --pv-text: #4A1030; --pv-muted: #7A2F57;
+  --pv-accent: #D6337F;
+}
+/* Preto e branco = the dark theme with no colour (:root[data-mode="mono"]): its picture is a colour
+   photo the preview turns grey, as the mode does to every photo and video. */
+.appearance-preview--mono {
+  --pv-bg: #000000; --pv-surface: #131315; --pv-soft: #272729; --pv-border: #34353A; --pv-text: #FFFFFF; --pv-muted: #9A9CA3;
+  --pv-accent: #B8B8B8;
+  filter: grayscale(1);
+}
+.appearance-preview--mono .appearance-preview-media { background: linear-gradient(#7EC8F2 0 55%, #E76F51 55% 80%, #FFC300 80%); }
 .appearance-preview {
   display: flex; flex-direction: column; gap: 7px; aspect-ratio: 3 / 4; padding: 10px; overflow: hidden;
   border: 1px solid var(--pv-border); border-radius: 14px; background: var(--pv-bg);
   box-shadow: 0 0 0 2px transparent; transition: box-shadow 0.15s ease;
 }
-.appearance-option[aria-checked="true"] .appearance-preview { box-shadow: 0 0 0 2px #1d9bf0; }
+.appearance-option[aria-checked="true"] .appearance-preview { box-shadow: 0 0 0 2px var(--color-accent); }
 .appearance-preview-bar { display: flex; align-items: center; gap: 6px; }
 .appearance-preview-dot { flex: none; width: 14px; height: 14px; border-radius: 999px; background: var(--pv-soft); }
 .appearance-preview-line { display: block; height: 6px; border-radius: 3px; background: var(--pv-text); }
@@ -95,13 +112,63 @@ a.ui-list-row { text-decoration: none; }
   background: var(--pv-surface);
 }
 .appearance-preview-media { display: block; height: 30px; border-radius: 6px; background: var(--pv-soft); }
-.appearance-preview-pill { display: block; width: 46%; height: 12px; margin-top: auto; border-radius: 999px; background: #1d9bf0; }
-.appearance-option-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; font-size: 15px; font-weight: 700; }
+.appearance-preview-pill { display: block; width: 46%; height: 12px; margin-top: auto; border-radius: 999px; background: var(--pv-accent); }
+.appearance-option-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; }
 .appearance-option-radio {
   display: flex; flex: none; width: 22px; height: 22px; align-items: center; justify-content: center;
   border: 2px solid var(--color-border); border-radius: 999px;
 }
-.appearance-option[aria-checked="true"] .appearance-option-radio { border-color: #1d9bf0; background: #1d9bf0; color: #000000; }
+.appearance-option[aria-checked="true"] .appearance-option-radio { border-color: var(--color-accent); background: var(--color-accent); color: #000000; }
+
+/* Settings › Acessibilidade › Visão: the text size. A native range (keyboard, screen reader and
+   touch for free) drawn in the platform's colours, a small and a large "A" at its ends, the steps
+   under it and a sample sentence that is drawn at the size chosen. */
+.vision-size { padding: 14px 16px 16px; }
+.vision-size-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.vision-size-value { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
+.vision-size-track { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.vision-size-a { flex: none; font-weight: 800; line-height: 1; color: var(--color-muted-foreground); }
+.vision-size-a--small { font-size: 13px; }
+.vision-size-a--large { font-size: 24px; }
+.vision-size-range {
+  display: block; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer;
+  -webkit-appearance: none; appearance: none; accent-color: var(--color-accent);
+}
+.vision-size-range:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 999px; }
+.vision-size-range::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 999px;
+  background: linear-gradient(var(--color-accent) 0 0) 0 / var(--vision-fill, 0%) 100% no-repeat, var(--color-border);
+}
+.vision-size-range::-moz-range-track { height: 6px; border-radius: 999px; background: var(--color-border); }
+.vision-size-range::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--color-accent); }
+.vision-size-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 24px; height: 24px; margin-top: -9px;
+  border: 2px solid #000000; border-radius: 999px; background: #FFFFFF;
+}
+.vision-size-range::-moz-range-thumb { width: 20px; height: 20px; border: 2px solid #000000; border-radius: 999px; background: #FFFFFF; }
+.vision-size-slider { flex: 1; min-width: 0; }
+.vision-size-marks { display: flex; justify-content: space-between; margin: 4px 0 0; color: var(--color-muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
+.vision-size-sample {
+  margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--color-border); border-radius: 12px;
+  overflow-wrap: anywhere; color: var(--color-foreground);
+}
+.vision-note { margin: 10px 4px 0; color: var(--color-muted-foreground); font-size: calc(13px * var(--a11y-text, 1)); }
 
 /* Settings › Também da HIMMIH › a product: Continue sits under the lead, in reach without scrolling. */
 .product-continue { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }
+
+/* Settings › Acessibilidade: "Repor ajuste padrão", shown once the member changed the default vision setting. */
+.vision-preset-changed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 0 16px 14px; }
+.vision-preset-reset {
+  flex: none; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--color-accent); color: #000000;
+  font-size: calc(14px * var(--a11y-text, 1)); font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase;
+}
+.vision-preset-reset:hover { background: var(--color-accent-hover); }
+.vision-preset-reset:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+/* Settings › Aparência: the way to Acessibilidade, for whoever needs help to see. */
+.appearance-a11y { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 14px; border: 1px solid var(--color-border); border-radius: 14px; }
+.appearance-a11y-text { min-width: 0; flex: 1 1 220px; }
+.appearance-a11y-title { font-weight: 800; }
+.appearance-a11y-desc { margin-top: 2px; color: var(--color-muted-foreground); font-size: calc(13px * var(--a11y-text, 1)); }
+.appearance-a11y .settings-cta { width: auto; max-width: 100%; height: auto; min-height: 44px; margin-top: 0; padding: 6px 18px; text-align: center; }

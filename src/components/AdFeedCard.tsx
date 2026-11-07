@@ -71,7 +71,7 @@ function FeedAdVideo({ ad, viewerId }: { ad: FeedAd; viewerId: string | null }) 
         </button>
       )}
       {ad.preview && (
-        <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
+        <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full bg-black/60 px-2 py-0.5 fs-11 font-bold text-white">
           {t('adsPreviewBadge')}
         </span>
       )}
@@ -165,11 +165,11 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
       {/* Identity row — PostCard's, with the advertiser where the author would be. */}
       <div className="mx-auto mb-0.5 flex w-fit max-w-full items-center justify-center gap-2 px-2">
         <div className="flex h-6 min-w-0 items-center gap-2 overflow-hidden">
-          <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center text-[11px] font-bold leading-none text-foreground" style={AD_MARK_STYLE}>
+          <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center fs-11 font-bold leading-none text-foreground" style={AD_MARK_STYLE}>
             {advertiserInitial(unit.advertiser.name)}
           </span>
           <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
-            <span className="inline-flex h-6 min-w-0 items-center truncate text-[15px] font-semibold leading-none text-foreground">
+            <span className="inline-flex h-6 min-w-0 items-center truncate fs-15 font-semibold leading-none text-foreground">
               {unit.advertiser.name}
             </span>
             {unit.advertiser.verified && (
@@ -257,7 +257,7 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
             />
           )}
           {ad.preview && (
-            <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
+            <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5 fs-11 font-bold text-white">
               {t('adsPreviewBadge')}
             </span>
           )}

@@ -47,6 +47,9 @@ function storeOrganization(id: string): void {
   }
 }
 
+/** How often, at most, a tab coming back into view re-reads the account (its look and language). */
+const ACCOUNT_LOOK_EVERY_MS = 15_000;
+
 export function BusinessProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +111,21 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     if (preferences.theme) setBusinessTheme(preferences.theme);
     if (preferences.language) adoptLanguage(preferences.language);
   }, [preferences?.theme, preferences?.language, adoptLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Business always follows the account's look and language (the owner, 2026-11-07): a tab that comes
+  // back into view reloads the bootstrap, so a look chosen on immitrip.com or in Ads arrives here too.
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    let last = Date.now();
+    const follow = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < ACCOUNT_LOOK_EVERY_MS) return;
+      last = Date.now();
+      // Quietly: a failed re-read keeps what is on screen (the next one tries again).
+      void rpc<BusinessBootstrap>('business_bootstrap').then(setBootstrap).catch(() => undefined);
+    };
+    document.addEventListener('visibilitychange', follow);
+    return () => document.removeEventListener('visibilitychange', follow);
+  }, [signedIn]);
 
   // A theme or language the reader picks in Business is saved to the account, once signed in.
   useEffect(() => {

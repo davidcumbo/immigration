@@ -15,7 +15,7 @@
  */
 
 :root {
-  --himmih-accent: #1d9bf0;
+  --himmih-accent: var(--color-accent);
 }
 
 /* Full-screen backdrop behind the map/camera. Literal dark, not
@@ -36,8 +36,8 @@
 
 .himmih-search { width: min(28rem, calc(100vw - 5.25rem)); box-shadow: 0 8px 26px rgba(0,0,0,.38); }
 .himmih-search-results { max-height: min(21rem, 48vh); overflow-y: auto; }
-.himmih-map-action { min-width: 4.75rem; height: 2.75rem; padding: 0 .75rem; border-radius: .875rem; display: flex; align-items: center; justify-content: center; gap: .45rem; font-size: .72rem; font-weight: 800; }
-.himmih-map-badge { min-width: 4.75rem; padding: .55rem .65rem; border-radius: .875rem; display: flex; align-items: center; justify-content: center; gap: .35rem; color: rgba(255,255,255,.72); font-size: .65rem; font-weight: 800; }
+.himmih-map-action { min-width: 4.75rem; height: 2.75rem; padding: 0 .75rem; border-radius: .875rem; display: flex; align-items: center; justify-content: center; gap: .45rem; font-size: calc(.72rem * var(--a11y-text, 1)); font-weight: 800; }
+.himmih-map-badge { min-width: 4.75rem; padding: .55rem .65rem; border-radius: .875rem; display: flex; align-items: center; justify-content: center; gap: .35rem; color: rgba(255,255,255,.72); font-size: calc(.65rem * var(--a11y-text, 1)); font-weight: 800; }
 .himmih-map-tools { top: 1rem; right: 1rem; z-index: 5; }
 
 /* Keep MapLibre's zoom/compass controls in the same visual rail without
@@ -86,8 +86,8 @@
 /* Toggled-on state (e.g. "following my location"). */
 .himmih-ctrl-on {
   color: var(--himmih-accent);
-  border-color: rgba(29, 155, 240, 0.55);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(29, 155, 240, 0.35);
+  border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4), 0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -286,7 +286,7 @@ div.himmih-map {
   margin: -0.2rem 0 0 -0.2rem;
   border-radius: 9999px;
   background: #fff;
-  box-shadow: 0 0 10px rgba(29, 155, 240, 0.9);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 90%, transparent);
 }
 
 /* World-anchored note card. Solid enough to stay readable over any camera
@@ -303,13 +303,13 @@ div.himmih-map {
   border-radius: 999px;
   background: rgba(10, 12, 16, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 0 12px rgba(29, 155, 240, 0.25);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 25%, transparent);
 }
 
 /* Radar sweep in the camera HUD corner. */
 .himmih-radar {
-  background: radial-gradient(circle, rgba(29, 155, 240, 0.16) 0%, rgba(10, 12, 16, 0.72) 70%);
-  border: 1px solid rgba(29, 155, 240, 0.35);
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent) 16%, transparent) 0%, rgba(10, 12, 16, 0.72) 70%);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
   overflow: hidden;
 }
 
@@ -318,7 +318,7 @@ div.himmih-map {
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  background: conic-gradient(from 0deg, rgba(29, 155, 240, 0.45) 0deg, transparent 60deg);
+  background: conic-gradient(from 0deg, color-mix(in srgb, var(--color-accent) 45%, transparent) 0deg, transparent 60deg);
   animation: himmih-sweep 3.5s linear infinite;
 }
 
@@ -327,7 +327,7 @@ div.himmih-map {
 }
 
 .himmih-radar-dot {
-  box-shadow: 0 0 8px rgba(29, 155, 240, 0.9);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 90%, transparent);
 }
 
 /* Respect users who ask the OS to reduce motion. */
@@ -366,5 +366,5 @@ div.himmih-map {
 
 /* The camera's one-line notices and prompts, on the glass of the HUD. */
 .himmih-notice { padding: 0.5rem 0.75rem; border-radius: var(--ui-radius, 14px); }
-.himmih-title { margin-bottom: 0.5rem; font-size: 1rem; font-weight: 600; }
+.himmih-title { margin-bottom: 0.5rem; font-size: calc(1rem * var(--a11y-text, 1)); font-weight: 600; }
 .himmih-search-field { height: 2.75rem; }
