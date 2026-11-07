@@ -14,8 +14,8 @@ const pages: CcPage[] = [
   { id: 'compact', icon: Home, label: 'Início', tiles: [
     { kind: 'round', id: 'home', icon: Home, label: 'Início', to: '/' },
     { kind: 'tall', id: 'language', icon: Languages, label: 'Idioma', fill: 0.4, badge: 'PT', options: [
-      { id: 'en', glyph: 'EN', label: 'English', hint: 'Desativado', active: false, tint: 'en', onSelect: () => picked.push('en') },
-      { id: 'pt', glyph: 'PT', label: 'Português', hint: 'Ativo', active: true, tint: 'pt', onSelect: () => picked.push('pt') },
+      { id: 'en', glyph: 'EN', label: 'English', hint: 'Desativado', active: false, tint: 'en', solid: true, onSelect: () => picked.push('en') },
+      { id: 'pt', glyph: 'PT', label: 'Português', hint: 'Ativo', active: true, tint: 'pt', solid: true, onSelect: () => picked.push('pt') },
     ] },
   ] },
   { id: 'more', icon: LayoutGrid, label: 'Mais', tiles: [{ kind: 'round', id: 'blog', icon: LayoutGrid, label: 'Blog', to: '/blog' }] },
@@ -173,6 +173,8 @@ describe('a slider\'s picker', () => {
     expect(options.map((o) => o.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
     expect(options.map((o) => (o as HTMLElement).style.getPropertyValue('--cc-pick'))).toEqual(['var(--cc-pick-en)', 'var(--cc-pick-pt)']);
     expect(options[1].classList.contains('cc-pick--on')).toBe(true);
+    // The languages are their colour whole, chosen or not.
+    expect(options.every((o) => o.classList.contains('cc-pick--solid'))).toBe(true);
   });
 
   it('choosing applies at once and keeps the picker open', () => {

@@ -64,6 +64,9 @@ export interface CcPickOption {
   active: boolean;
   /** Its colour, by token: control-center.css `--cc-pick-<tint>` and `--cc-pick-<tint>-ink`. */
   tint: string;
+  /** The colour covers the whole circle whether chosen or not (the languages); otherwise an unchosen
+   *  option is glass with a ring of its colour (the theme's modes). */
+  solid?: boolean;
   onSelect: () => void;
 }
 
@@ -220,6 +223,7 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
           hint: ctx.language === code ? L('active', 'Ativo') : L('inactive', 'Desativado'),
           active: ctx.language === code,
           tint: code,
+          solid: true,
           onSelect: () => ctx.onSetLanguage(code),
         })) },
       { kind: 'round', ...saved },

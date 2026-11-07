@@ -41,19 +41,24 @@
   --cc-panel: rgba(30, 30, 33, 0.55);
   /* The pickers' option colours (the owner, 2026-11-07: "cada língua deve ser a sua própria cor",
      "cada modo deve ter também a sua própria cor"), one per language and per theme mode, with the
-     ink that reads on each at AA or better (pickerColours.test.ts computes the ratios: black on the
-     five languages and on the light mode, 6.5–15:1; white on the dark mode, 11:1). No red, no
-     yellow, no gradient (AGENTS.md); the platform's blue stays Portuguese's. */
-  --cc-pick-pt: #1d9bf0;
-  --cc-pick-pt-ink: #000000;
-  --cc-pick-en: #2bb673;
-  --cc-pick-en-ink: #000000;
-  --cc-pick-fr: #22b8b8;
-  --cc-pick-fr-ink: #000000;
-  --cc-pick-es: #a78bfa;
+     ink that reads on each at AA or better (pickerColours.test.ts computes the ratios).
+
+     THE FIVE LANGUAGE CIRCLES ARE THE ONE PLACE RED AND YELLOW ARE ALLOWED. The owner chose this
+     palette himself, by name (2026-11-07: "devem ser cores diferentes das outras (vermelho, amarelo,
+     verde, azul, vinho e mais)"), and it overrides AGENTS.md's no-red / no-yellow rule for these
+     five tokens only — nowhere else, and not for the theme's two, which keep the platform rule.
+     Red: Português; yellow: Español; green: Kiswahili; blue: English; wine: Français. White ink on
+     the red and the wine (5.0:1, 10:1), black on the yellow, green and blue (12.5, 8.0, 7.0:1). */
+  --cc-pick-pt: #d62828;
+  --cc-pick-pt-ink: #ffffff;
+  --cc-pick-es: #f2c230;
   --cc-pick-es-ink: #000000;
-  --cc-pick-sw: #8b8cf5;
+  --cc-pick-sw: #2bb673;
   --cc-pick-sw-ink: #000000;
+  --cc-pick-en: #1d9bf0;
+  --cc-pick-en-ink: #000000;
+  --cc-pick-fr: #7b1e3a;
+  --cc-pick-fr-ink: #ffffff;
   --cc-pick-dark: #2b2f7a;
   --cc-pick-dark-ink: #ffffff;
   --cc-pick-light: #bfe3ff;
@@ -650,6 +655,23 @@ body .cc-pick--on .cc-pick-disc {
   --lg-bright: 1;
   color: var(--cc-pick-ink);
 }
+/* A solid option (the languages — the owner: "a cor deve cobrir todo o círculo") is its colour
+   whole, chosen or not: the others a shade darker, the chosen one at full colour, a touch larger
+   and ringed in white. */
+body .cc-pick--solid .cc-pick-disc {
+  outline: none;
+  --lg-veil: color-mix(in srgb, var(--cc-pick) 80%, #000);
+  --lg-veil-press: var(--cc-pick);
+  --lg-bright: 1;
+  color: var(--cc-pick-ink);
+}
+body .cc-pick--solid.cc-pick--on .cc-pick-disc {
+  --lg-veil: var(--cc-pick);
+  outline: 3px solid var(--cc-text);
+  outline-offset: 2px;
+  transform: scale(1.08);
+}
+body .cc-pick--solid.cc-pick--on:active .cc-pick-disc { transform: scale(1.02); }
 body .cc-pick-name {
   margin-top: 7px;
   font-size: 12px;

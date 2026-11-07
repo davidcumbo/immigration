@@ -262,7 +262,7 @@ function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onB
             <button
               key={o.id}
               type="button"
-              className={cn('cc-pick', o.active && 'cc-pick--on')}
+              className={cn('cc-pick', o.active && 'cc-pick--on', o.solid && 'cc-pick--solid')}
               style={{ ['--cc-i' as string]: i + 1, ['--cc-pick' as string]: `var(--cc-pick-${o.tint})`, ['--cc-pick-ink' as string]: `var(--cc-pick-${o.tint}-ink)` } as React.CSSProperties}
               aria-pressed={o.active}
               onClick={o.onSelect}

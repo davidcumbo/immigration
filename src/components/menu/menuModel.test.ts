@@ -135,6 +135,9 @@ describe('the platform menu is well formed', () => {
     expect(language.options.map((o) => [o.id, o.glyph, o.label, o.active])).toEqual([
       ['en', 'EN', 'English', false], ['pt', 'PT', 'Português', true], ['fr', 'FR', 'Français', false], ['es', 'ES', 'Español', false], ['sw', 'SW', 'Kiswahili', false],
     ]);
+    // The languages' circles are their colour whole (the owner); the theme's are glass until chosen.
+    expect(language.options.every((o) => o.solid)).toBe(true);
+    expect(theme.options.some((o) => o.solid)).toBe(false);
     theme.options[1].onSelect();
     expect(c.onSetTheme).toHaveBeenCalledWith('light');
     language.options[4].onSelect();
