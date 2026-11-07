@@ -168,7 +168,7 @@ export function EventsPage() {
             {upcoming.length > 0 && (
               <section>
                 <h2 className="ui-list-heading">{t('upcomingEvents')}</h2>
-                <div className="ui-card">{upcoming.map(eventRow)}</div>
+                <div className="ui-card" data-guide="events-list">{upcoming.map(eventRow)}</div>
               </section>
             )}
             {completed.length > 0 && (

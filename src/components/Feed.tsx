@@ -546,7 +546,7 @@ export function Feed() {
                         2026-10-30); Panfilo.ai's "Organizar o meu processo de viagem" is below it. */}
                     <div className="grid grid-cols-2 gap-2 p-2 pb-0">
                       {CREATE_ACTIONS.filter((a) => a.id !== 'journey').map((a) => (
-                        <button key={a.id} onClick={() => performCreate(a.id)} className="ui-pill ui-pill--keep-label w-full min-w-0">
+                        <button key={a.id} onClick={() => performCreate(a.id)} data-guide={a.id === 'story' ? 'feed-story' : undefined} className="ui-pill ui-pill--keep-label w-full min-w-0">
                           <a.icon size={14} className="text-accent shrink-0" />
                           <span className="truncate">{t(a.key) || a.fallback}</span>
                         </button>
@@ -581,6 +581,7 @@ export function Feed() {
 
                 <button
                   onClick={() => setIsCreateMenuOpen((open) => !open)}
+                  data-guide="feed-create"
                   aria-label={t('createMenuBtn') || 'Criar'}
                   aria-expanded={isCreateMenuOpen}
                   // Open state says so in the language's own words (the filled primary

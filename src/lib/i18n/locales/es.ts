@@ -6500,7 +6500,28 @@ const es: Record<string, string> = {
   "evidenceRefNameTitle": "Nombre completo",
   "evidenceRefTimeTitle": "Fecha y hora (UTC)",
   "evidenceRefPlaceTitle": "Ubicación ~10 m",
-  "evidenceMemberTitle": "Pagos por transferencia"
+  "evidenceMemberTitle": "Pagos por transferencia",
+  // The first-visit guide (src/guide/; docs/guia-primeira-vez.md): its bubbles and "Mais tarde".
+  "guideLater": "Más tarde",
+  "guideStepCount": "{n} de {total}",
+  "guideFeedPlus": "Toca + para crear.",
+  "guideFeedStory": "Empieza por tu primera story.",
+  "guideFeedStoryMedia": "Elige una foto o un vídeo, o escribe un texto.",
+  "guideFeedStoryPublish": "¿Todo listo? Toca para publicar.",
+  "guideFeedJourneyPlus": "Ahora, tu viaje: toca +.",
+  "guideFeedJourney": "Toca aquí para hablar con Panfilo.ai.",
+  "guideFeedJourneySend": "Di adónde quieres ir y toca enviar.",
+  "guideJourneyTools": "Cada parte de tu viaje tiene su herramienta. Empieza aquí.",
+  "guideMenuCreate": "También puedes crear desde el menú.",
+  "guideGroupsOpen": "Toca un grupo para hablar con tu comunidad.",
+  "guideGroupsExplore": "Encuentra la comunidad de tu país y únete.",
+  "guideJobsProfile": "Crea tu perfil Talent para postularte a empleos.",
+  "guideShortsCreate": "Publica tu primer Short aquí.",
+  "guideSpecialistsServices": "Mira los servicios de un especialista y reserva una consulta.",
+  "guidePinsCreate": "Deja un pin donde estás.",
+  "guideMarketCategory": "Elige una categoría para empezar a explorar.",
+  "guideEventsOpen": "Toca un evento para ver los detalles.",
+  "guideTurismoCreate": "Comparte tu experiencia de viaje."
 };
 
 export default es;

@@ -3340,7 +3340,7 @@ export function MyJourneyPage() {
                   opens as its own screen whose bar goes back here. */}
               <section ref={tabStripRef} className="scroll-mt-20">
                 <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
-                <nav ref={measureToolsCard} className="ui-card" aria-label={t('myJourney')}>
+                <nav ref={measureToolsCard} className="ui-card" aria-label={t('myJourney')} data-guide="journey-tools">
                   {journeyTools.map((tool) => (
                     <TopicRow
                       key={tool.id}

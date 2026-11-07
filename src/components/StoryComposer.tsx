@@ -39,6 +39,7 @@ import { StoryTextEditor, type StoryEditorBox } from './story/StoryTextEditor';
 import { STORY_BAR_GAP, STORY_BAR_HEIGHT, useStoryLayout } from './story/useStoryLayout';
 import './story/storyEditor.css';
 import { mediaSrc } from '../lib/platform';
+import { guideSignal } from '../guide/core';
 
 interface StoryComposerProps {
   open: boolean;
@@ -474,8 +475,14 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       }
     }
     onPosted?.();
+    guideSignal('story-published');
     close();
   };
+
+  // The first-visit guide moves from "choose a photo" to "publish" when the story has something in it.
+  useEffect(() => {
+    if (open && mode !== 'start') guideSignal('story-media');
+  }, [open, mode]);
 
   /* ── caption auto-height ───────────────────────────────────────────────────────────────── */
 
@@ -648,7 +655,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                       </p>
                     </div>
                     <div className="story-ed-start-actions">
-                      <label className="story-ed-choice story-ed-choice--primary">
+                      <label className="story-ed-choice story-ed-choice--primary" data-guide="story-media">
                         <ImagePlus size={18} strokeWidth={2.4} />
                         <span>{t('selectPhotoOrVideo')}</span>
                         <input type="file" accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages} onChange={handleFileSelect} />
@@ -836,6 +843,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                 <button
                   type="button"
                   className="story-ed-send"
+                  data-guide="story-publish"
                   onClick={() => void publish()}
                   disabled={!canPublish}
                   data-busy={busy ? 'true' : undefined}

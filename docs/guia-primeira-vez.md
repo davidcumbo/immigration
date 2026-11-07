@@ -154,86 +154,81 @@ capítulo.
   da story), abaixo da partilha (10500) e do `WelcomeStamp` (11000). Portal para `document.body`,
   como os outros.
 
-## 6. Como se constrói
+## 6. Como está construído (2026-11-07)
 
 ### 6.1 Peças
 
 ```
 src/guide/
-  GuideProvider.tsx     estado do guia, um capítulo activo, montado em App.tsx depois do WelcomeStamp
-  GuideBubble.tsx       o balão: forma (pill/card/tile/cloud), cauda, vidro, posição
-  GuideSpotlight.tsx    o escurecimento com recorte e o anel azul
-  shapes.ts             os quatro paths SVG, com a cauda em cada lado
-  chapters/feed.ts      os passos F1–F7 (alvo, forma, chave de texto, sinal que avança)
-  chapters/*.ts         um ficheiro por capítulo
-  signals.ts            guideSignal('story.published') — o que os ecrãs emitem
-  guide.css
+  core.ts          sempre carregado e mínimo: nomes dos capítulos, guideSignal(), cópia no aparelho
+  GuideGate.tsx    em App.tsx, depois do WelcomeStamp: com tudo concluído neste aparelho não carrega nada
+  GuideHost.tsx    o motor (chunk próprio, ~6,5 KB gzip + 1,4 KB de CSS), só para quem tem capítulos por fazer
+  GuideBubble.tsx  o balão: mede as palavras, corta a forma à volta delas, vidro + contorno
+  shapes.ts        as quatro formas (caminhos SVG) e onde o balão fica
+  engine.ts        decisões puras: que capítulo, que passo, quando recuar
+  chapters.ts      os capítulos e os seus passos
+  guideClient.ts   GET/PUT /api/account/guide
+  guide.css        vidro, escurecimento, anel; tema claro e escuro; movimento reduzido
 ```
 
-- **Alvos** marcados com `data-guide="feed-create"`, `data-guide="story-publish"`… — o guia nunca
-  procura por classe CSS ou texto, que mudam.
-- **Sinais** emitidos pelos próprios ecrãs nos sítios onde a acção já acontece
-  (`setIsCreateMenuOpen`, `setIsComposingStory`, `publish()`, `PanfiloStartInput.onSend`). Uma
-  linha por sítio, sem lógica do guia dentro dos ecrãs.
-- **Textos** em `src/lib/i18n/locales/{pt,en,fr,es,sw}.ts`, chaves `guide*`, todos os idiomas no
-  mesmo commit (o `t()` devolve vazio numa chave em falta: um balão sem texto não aparece).
-- O guia é carregado só para quem tem capítulos por fazer (`import()` dinâmico): quem já o
-  concluiu não descarrega uma linha.
+- **Alvos:** atributos `data-guide="…"` nos próprios ecrãs (Feed, editor da story, caixa do
+  Panfilo.ai, Painel de Viagem, menu, Comunidades, Vagas, Shorts, Especialistas, Pins, Market,
+  Eventos, Turismo). Nunca classes nem textos.
+- **Avançar:** um toque no controlo destacado conclui o passo (ouvido na fase de captura, antes do
+  próprio botão mudar o ecrã). Três acções que um toque não mostra são sinais do próprio ecrã:
+  `story-media` (o editor recebeu foto, vídeo ou texto), `story-published` e `journey-sent`.
+- **Recuar:** quando o controlo de um passo desaparece durante 700 ms (menu fechado, story
+  abandonada), o capítulo volta ao passo anterior mais próximo que está no ecrã. Uma regra só, em
+  vez de um caso por ecrã. Coberto (um diálogo, a bandeja de publicação, o pedido de localização)
+  não é desaparecido: o guia espera.
+- **Fora de vista:** um controlo fora do ecrã (a 4.ª aba de uma faixa com scroll) é trazido à vista
+  uma vez; depois manda o scroll do membro.
+- **Peso:** o motor olha para o ecrã 4 vezes por segundo só enquanto está carregado; quem já
+  concluiu tudo não descarrega o código nem faz o pedido.
+- **Textos:** chaves `guide*` em `src/lib/i18n/locales/{pt,en,fr,es,sw}.ts`.
 
 ### 6.2 Onde fica guardado
 
-Migração nova `…_user_guide_progress.sql`:
+Migração `20261107140000_first_visit_guide.sql` (por aplicar; ensaiar antes, AGENTS.md):
 
-```sql
-create table public.user_guide_progress (
-  user_id    uuid not null references auth.users(id) on delete cascade,
-  chapter    text not null check (chapter ~ '^[a-z_]{2,40}$'),
-  step       smallint not null default 0 check (step between 0 and 30),
-  status     text not null check (status in ('in_progress','later','done')),
-  updated_at timestamptz not null default now(),
-  primary key (user_id, chapter)
-);
-alter table public.user_guide_progress enable row level security;
--- sem grants directos; só as duas funções abaixo, como notification_preferences
-```
-
-- `guide_progress_get()` → as linhas de `auth.uid()`.
-- `guide_progress_set(chapter, step, status)` → `security definer`, só para `auth.uid()`,
-  `chapter` validado contra a lista de capítulos, e **um capítulo `done` nunca volta atrás**
-  (não existe estado "saltado") (é a base de dados que garante "nunca repete", não o ecrã).
-- Apagar a conta apaga o progresso (`on delete cascade`).
-- Leitura: **uma chamada por arranque**, guardada em memória e espelhada em `localStorage`
-  (`himmih:guide:<userId>`). Cada passo concluído escreve primeiro no aparelho (para não repetir
-  mesmo sem rede) e depois na base de dados. Mais tarde pode entrar no `session_bootstrap` para
-  não ser um pedido a mais (ver `docs/onda-2-plano.md`).
-- Até a migração estar aplicada a função não existe → o guia não aparece (princípio 5).
-- Um interruptor de configuração liga e desliga o guia inteiro sem deploy.
+- `first_visit_guide_progress (user_id, chapter, step, done)`: RLS ligado, sem política, sem grant.
+- `first_visit_guide_get()` → `{enabled, chapters: {nome: {step, done}}}`;
+  `first_visit_guide_set(chapter, step, done)` → só para o próprio membro; capítulo fora de
+  `first_visit_guide_chapters()` recusado; **um capítulo concluído nunca reabre**.
+- Interruptor: `platform_settings.first_visit_guide_enabled` (ligado). Desligado, nenhum balão.
+- Worker: `GET/PUT /api/account/guide` (`worker/account/guide.ts`), 40 pedidos/min por conta,
+  corpo limitado (`readBoundedJson`), `404 GUIDE_OFF` enquanto a migração não estiver aplicada.
+- No aparelho: `localStorage` `himmih:guide:v1:<id>`, escrito primeiro (não repete sem rede) e
+  juntado com a base de dados ao carregar (concluído num lado é concluído).
+- "Mais tarde" não chega à base de dados: dura até o membro sair da página (o menu: até fechar).
 
 **Membros que já existem** (dono, 2026-11-07): **todos fazem o guia, e começa igual para todos**,
-do primeiro passo, sem olhar ao que o membro já fez. Nada de backfill a marcar capítulos como vistos.
-
-**"Rever o guia"** em Definições → Ajuda: repõe os capítulos a pedido do próprio membro. Não é
-uma repetição — é ele que pede.
+do primeiro passo, sem olhar ao que o membro já fez. Nada de backfill.
 
 ### 6.3 Testes
 
-- Unitários do motor: avança só com o sinal certo; "Mais tarde" retoma no mesmo passo; desistir
-  da story volta ao F1; um capítulo `done` nunca reabre; nenhum caminho salta um passo.
-- Base de dados (`run_platform_db_tests.sh`): RLS fechado, só o próprio lê e escreve, `done` não
-  volta a `in_progress`, capítulo fora da lista recusado.
-- Playwright: o capítulo do Feed de ponta a ponta (do **+** até ao envio para o Panfilo.ai), com
-  capturas em escuro e claro, telemóvel e desktop, e com movimento reduzido.
-- `npm run security:check`, lint, testes e build antes de cada deploy; a migração ensaiada numa
-  transacção revertida antes de produção.
+- `src/guide/guide.test.ts`: capítulos ↔ base de dados, só alvos `data-guide`, frases nas cinco
+  línguas, nuvem só no Panfilo.ai, escolha do capítulo, recuo sem nunca saltar em frente, junção do
+  progresso, formas e posição num ecrã de 320 px.
+- `worker/account/guide.test.ts`: corpo, sessão, limite, `GUIDE_OFF`, respostas ilegíveis.
+- `supabase/tests/first_visit_guide.sql` em `run_platform_db_tests.sh`: só o próprio, concluído não
+  reabre, recusas, interruptor, grants.
+- Verificado na App real (Vite, membro com sessão e servidor simulado): o Feed do + ao envio ao
+  Panfilo.ai; story abandonada volta ao +; o guia espera pelo pedido de localização e pela bandeja;
+  concluído não volta; 320 × 568; tema claro; Pins, Market e Vagas.
 
 ## 7. Entregas
 
-| Fase | Conteúdo | Pronto quando |
+| Fase | Conteúdo | Estado |
 |---|---|---|
-| 1 | Motor, balões (4 formas), destaque, migração, capítulo **Feed** | um membro novo faz F1–F7 no telemóvel e no desktop, e nunca o volta a ver noutro aparelho |
-| 2 | Painel de Viagem e Menu | continuação natural do F7 |
-| 3 | Comunidades, Mensagens, Vagas/Talent, Shorts | |
-| 4 | Especialistas, Pins, Market, Eventos; "Rever o guia" em Definições | |
+| 1 | Motor, balões (4 formas), destaque, migração, Worker, capítulo **Feed** (F1–F7) | feito, verificado na App real |
+| 2 | Painel de Viagem (ferramentas), Menu (o +) | feito (um passo cada) |
+| 3 | Comunidades, Vagas/Talent, Shorts (só quem pode publicar), Especialistas, Pins, Market, Eventos, Turismo | feito (um passo cada) |
+| — | Mensagens | sem capítulo: a página não tem uma acção principal sempre visível (só pesquisa e editar) |
+| 4 | "Rever o guia" em Definições | por fazer |
+
+Antes de produção: ensaiar a migração dentro de BEGIN … ROLLBACK e correr as suites (AGENTS.md).
+Até lá o Worker responde `404 GUIDE_OFF` e a App não mostra nenhum balão.
 
 Cada fase: protótipo dos balões no ecrã real para o dono aprovar → código → testes → deploy com o
 "go" do dono.

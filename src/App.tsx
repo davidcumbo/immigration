@@ -84,6 +84,7 @@ const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then(m 
 const SavedPage = lazy(() => import('./pages/SavedPage').then(m => ({ default: m.SavedPage })));
 const SavedCollectionPage = lazy(() => import('./pages/SavedCollectionPage').then(m => ({ default: m.SavedCollectionPage })));
 const WelcomeStamp = lazy(() => import('./components/WelcomeStamp').then(m => ({ default: m.WelcomeStamp })));
+import { GuideGate } from './guide/GuideGate';
 const SaveToCollectionHost = lazy(() => import('./components/saved/SaveToCollectionHost').then(m => ({ default: m.SaveToCollectionHost })));
 const AccommodationsPage = lazy(() => import('./pages/AccommodationsPage').then(m => ({ default: m.AccommodationsPage })));
 const EducationPage = lazy(() => import('./pages/EducationPage').then(m => ({ default: m.EducationPage })));
@@ -635,6 +636,9 @@ function AppContent() {
         {/* A new member's welcome: the APPROVED! stamp once, on the account's first sign-in —
             email or Google — after any gate above (lib/welcomeStamp.ts). */}
         {session?.user && isFirstSignIn(session.user, Date.now()) && <Suspense fallback={null}><WelcomeStamp userId={session.user.id} /></Suspense>}
+        {/* The first-visit guide: a bubble on the first visit to each page, after the stamp (src/guide/;
+            docs/guia-primeira-vez.md). Downloads nothing for a member who has finished it. */}
+        {session?.user && <GuideGate userId={session.user.id} />}
         {/* "Guardado · Guardar na coleção" after any save, and the sheet it opens. */}
         {session && <Suspense fallback={null}><SaveToCollectionHost /></Suspense>}
         {/* Shorts and stories being published in the background — on every screen, until they finish. */}

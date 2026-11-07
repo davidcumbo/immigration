@@ -6481,6 +6481,27 @@ const sw: Record<string, string> = {
   "evidenceRefTimeTitle": "Tarehe na saa (UTC)",
   "evidenceRefPlaceTitle": "Mahali ~m 10",
   "evidenceMemberTitle": "Malipo kwa uhamisho wa benki",
+  // The first-visit guide (src/guide/; docs/guia-primeira-vez.md): its bubbles and "Mais tarde".
+  "guideLater": "Baadaye",
+  "guideStepCount": "{n} kati ya {total}",
+  "guideFeedPlus": "Gusa + ili kuunda.",
+  "guideFeedStory": "Anza na story yako ya kwanza.",
+  "guideFeedStoryMedia": "Chagua picha au video, au andika maandishi.",
+  "guideFeedStoryPublish": "Uko tayari? Gusa ili kuchapisha.",
+  "guideFeedJourneyPlus": "Sasa, safari yako: gusa +.",
+  "guideFeedJourney": "Gusa hapa kuzungumza na Panfilo.ai.",
+  "guideFeedJourneySend": "Sema unakotaka kwenda kisha gusa tuma.",
+  "guideJourneyTools": "Kila sehemu ya safari yako ina zana yake. Anza hapa.",
+  "guideMenuCreate": "Unaweza pia kuunda kutoka kwenye menyu.",
+  "guideGroupsOpen": "Gusa kikundi kuzungumza na jumuiya yako.",
+  "guideGroupsExplore": "Tafuta jumuiya ya nchi yako na ujiunge nayo.",
+  "guideJobsProfile": "Unda wasifu wako wa Talent ili kuomba kazi.",
+  "guideShortsCreate": "Chapisha Short yako ya kwanza hapa.",
+  "guideSpecialistsServices": "Tazama huduma za mtaalamu na uweke miadi ya ushauri.",
+  "guidePinsCreate": "Acha pin mahali ulipo.",
+  "guideMarketCategory": "Chagua kategoria ili kuanza kuvinjari.",
+  "guideEventsOpen": "Gusa tukio kuona maelezo.",
+  "guideTurismoCreate": "Shiriki uzoefu wako wa safari.",
 };
 
 export default sw;

@@ -137,6 +137,7 @@ import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushReg
 import { ACCOUNT_DELETE_ROUTE, handleAccountDelete, purgePrefixes, userObjectPrefixes } from './account/delete';
 import { ACCOUNT_EXIT_HOLD_ROUTE, handleAccountExitHold } from './account/exitHold';
 import { NOTIFICATION_PREFERENCES_ROUTE, handleNotificationPreferences } from './account/notifications';
+import { GUIDE_ROUTE, handleGuide } from './account/guide';
 import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standing';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
@@ -7259,6 +7260,18 @@ const handlers = {
       // the phone and sent by e-mail, read and written as the member; never cached.
       if (pathname === NOTIFICATION_PREFERENCES_ROUTE && (request.method === "GET" || request.method === "PUT")) {
         return await handleNotificationPreferences(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          readBoundedJson: (req: Request, maxBytes: number) => readBoundedJson<unknown>(req, maxBytes),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+        });
+      }
+      // Where the member is in the first-visit guide (worker/account/guide.ts): read and written as
+      // the member; a finished chapter never reopens; never cached.
+      if (pathname === GUIDE_ROUTE && (request.method === "GET" || request.method === "PUT")) {
+        return await handleGuide(request, {
           getBearerToken,
           getUserId: (t: string) => getUserId(t, env),
           readBoundedJson: (req: Request, maxBytes: number) => readBoundedJson<unknown>(req, maxBytes),

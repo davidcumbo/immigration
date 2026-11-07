@@ -162,6 +162,7 @@ export function ShortsPage() {
         <button
           type="button"
           onClick={() => setComposing(true)}
+          data-guide="shorts-create"
           aria-label="Publicar um Short"
           className="ui-liquid ui-liquid--dark absolute right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full text-white"
         >
