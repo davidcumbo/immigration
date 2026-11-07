@@ -192,4 +192,15 @@ describe('cursor', () => {
     expect(decodeCursor(encodeCursor({ ...cursor, s: 'x' }))).toBeNull();
     expect(decodeCursor('a'.repeat(600))).toBeNull();
   });
+
+  it('accepts only a PostgREST timestamp as the story cursor', () => {
+    const cursor = { v: 1 as const, s: uuid(42), o: 40, p: 2, t: null };
+    expect(decodeCursor(encodeCursor({ ...cursor, t: '2026-10-01T00:00:00.123456+00:00' }))?.t).toBe('2026-10-01T00:00:00.123456+00:00');
+    expect(decodeCursor(encodeCursor({ ...cursor, t: '2026-10-01 00:00:00Z' }))?.t).toBe('2026-10-01 00:00:00Z');
+    expect(decodeCursor(encodeCursor(cursor))?.t).toBeNull();
+    // Anything else would become a distinct shared cache key and a database parameter.
+    for (const t of ['x', 'now()', '2026-13-45T00:00:00Z', "2026-10-01T00:00:00Z'); drop", '1'.repeat(64)]) {
+      expect(decodeCursor(encodeCursor({ ...cursor, t }))).toBeNull();
+    }
+  });
 });

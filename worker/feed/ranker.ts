@@ -466,6 +466,17 @@ export function encodeCursor(cursor: HomeCursor): string {
 }
 
 /** null for anything that is not a cursor this module produced: the caller starts a new session. */
+/**
+ * The shared page's story cursor is the created_at of the oldest story returned so far, exactly as
+ * PostgREST wrote it (ISO 8601, optional fraction and offset). It becomes part of a shared cache key
+ * and a database parameter, so any other shape is refused here, before either is touched.
+ */
+const STORY_CURSOR_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:?\d{2})?$/;
+
+export function isStoryCursor(value: string): boolean {
+  return value.length <= 64 && STORY_CURSOR_RE.test(value) && Number.isFinite(Date.parse(value));
+}
+
 export function decodeCursor(raw: string | null | undefined): HomeCursor | null {
   if (!raw || raw.length > CURSOR_MAX_CHARS || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
   try {
@@ -474,7 +485,7 @@ export function decodeCursor(raw: string | null | undefined): HomeCursor | null 
     if (parsed.v !== 1 || typeof parsed.s !== 'string' || !/^[0-9a-f-]{36}$/i.test(parsed.s)) return null;
     if (!Number.isInteger(parsed.o) || (parsed.o as number) < 0 || (parsed.o as number) > 10_000) return null;
     if (!Number.isInteger(parsed.p) || (parsed.p as number) < 0 || (parsed.p as number) > 500) return null;
-    const t = parsed.t === null || parsed.t === undefined ? null : typeof parsed.t === 'string' && parsed.t.length <= 64 ? parsed.t : null;
+    const t = parsed.t === null || parsed.t === undefined ? null : typeof parsed.t === 'string' && isStoryCursor(parsed.t) ? parsed.t : null;
     if (parsed.t !== undefined && parsed.t !== null && t === null) return null;
     return { v: 1, s: parsed.s.toLowerCase(), o: parsed.o as number, p: parsed.p as number, t };
   } catch {
