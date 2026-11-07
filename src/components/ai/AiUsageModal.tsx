@@ -9,9 +9,9 @@ import { formatResetCountdown, type AiUsageStatus, type AiUsageWindow } from '..
 const HOT_THRESHOLD = 80;
 
 /**
- * One "Session (5h) ──────── 87% / Resets in 1h" meter, matching Claude Code's usage
- * panel: the bar only turns red once the allowance is nearly spent, so a healthy
- * window reads as neutral rather than alarming.
+ * One "Session (5h) ──────── 87% / Resets in 1h" meter of the usage panel: the bar only
+ * turns red once the allowance is nearly spent, so a healthy window reads as neutral
+ * rather than alarming.
  */
 const UsageMeter: React.FC<{ label: string; meter: AiUsageWindow }> = ({ label, meter }) => {
   const { t } = useLanguage();
@@ -40,7 +40,7 @@ const UsageMeter: React.FC<{ label: string; meter: AiUsageWindow }> = ({ label, 
 };
 
 /**
- * The usage panel Claude Code opens from its "View usage" link — session and weekly
+ * The usage panel the banner's "View usage" link opens — session and weekly
  * allowance meters plus the way out (buy credits / change plan). Rendered as an overlay
  * over the chat it was opened from, so the user never loses their conversation.
  */

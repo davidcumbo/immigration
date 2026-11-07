@@ -395,7 +395,7 @@ export function businessToolsFor(productsOn: Partial<Record<BusinessProduct, unk
   return BUSINESS_TOOL_DEFINITIONS.filter((tool) => tool.product === "core" || productsOn?.[tool.product] === true);
 }
 
-/** The tools as the model receives them (OpenAI-compatible `tools`). */
+/** The tools as the model receives them (chat-completions `tools`). */
 export function businessToolsForModel(definitions: readonly BusinessToolDefinition[]): Array<{ type: "function"; function: { name: string; description: string; parameters: Record<string, unknown> } }> {
   return definitions.map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description, parameters: toJsonSchema(tool.input) } }));
 }

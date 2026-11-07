@@ -105,7 +105,7 @@ function readWrappedLines(span: HTMLElement, lineHeightPx: number): string[] {
 }
 
 /**
- * Typing a block — Instagram's text mode. The story dims, the words sit in the middle of what
+ * Typing a block — the story editor's text mode. The story dims, the words sit in the middle of what
  * the keyboard leaves visible, with Done at the top right, the style and alignment buttons at the
  * top left, the size slider down the left edge and the colours above the keyboard.
  *
@@ -234,7 +234,7 @@ export function StoryTextEditor({ open, draft, box, frameW, inputRef, onChange, 
         <div
           className="story-ed-textedit-middle"
           onPointerDown={(event) => {
-            // A tap beside the words finishes, as on Instagram.
+            // A tap beside the words finishes.
             if (open && event.target === event.currentTarget) { event.preventDefault(); finish(); }
           }}
         >

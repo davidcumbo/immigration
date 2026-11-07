@@ -130,7 +130,7 @@ export function edgeDbTunnelRule(): Rule {
 }
 
 /**
- * Several chat apps' preview fetchers (WhatsApp's runs on the sender's phone) are not verified
+ * Several chat apps' preview fetchers (one runs on the sender's phone) are not verified
  * bots, so SBFM would challenge them and a shared link would preview as "Just a moment...".
  * Only SBFM is skipped, only for GET/HEAD, never under /api/ — the User-Agent can be spoofed, so
  * the most a fake gets is the public SPA shell and images; the API keeps every check. Not a

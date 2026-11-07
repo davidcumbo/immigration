@@ -2,7 +2,7 @@
  * Video-id extraction against what this platform ACTUALLY stores.
  *
  * `posts.youtube_url` does not hold a URL here — it holds the full <iframe> snippet the
- * author pasted from YouTube's share dialog. Every Paths surface depends on getting an id
+ * author pasted from the video host's share dialog. Every Paths surface depends on getting an id
  * out of that markup: the related rail and the Path page build thumbnails from it, and the
  * Worker's enrichment route resolves it to fetch the video's title.
  *
@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { getYouTubeId } from '../utils';
+import { getExternalVideoId } from '../utils';
 
 /** Verbatim production values from public.posts.youtube_url. */
 const STORED_IFRAMES = {
@@ -24,37 +24,37 @@ const STORED_IFRAMES = {
     '<iframe width="560" height="315" src="https://www.youtube.com/embed/jrVgBDPOM7o?si=pQRRtPw-p1WG4F6a" title="YouTube video player" frameborder="0" allowfullscreen></iframe>',
 };
 
-describe('getYouTubeId against stored iframe markup', () => {
+describe('getExternalVideoId against stored iframe markup', () => {
   it('extracts the id from an embed iframe, not just from a bare URL', () => {
-    expect(getYouTubeId(STORED_IFRAMES.plain)).toBe('maMpXu5IXHU');
-    expect(getYouTubeId(STORED_IFRAMES.second)).toBe('jrVgBDPOM7o');
+    expect(getExternalVideoId(STORED_IFRAMES.plain)).toBe('maMpXu5IXHU');
+    expect(getExternalVideoId(STORED_IFRAMES.second)).toBe('jrVgBDPOM7o');
   });
 
   it('stops at the query string rather than swallowing the share tracker', () => {
-    // `?si=` is appended by YouTube's share dialog. Including it would produce a broken
+    // `?si=` is appended by the video host's share dialog. Including it would produce a broken
     // thumbnail URL and an oEmbed lookup for a video that does not exist.
-    expect(getYouTubeId(STORED_IFRAMES.plain)).not.toContain('si=');
+    expect(getExternalVideoId(STORED_IFRAMES.plain)).not.toContain('si=');
   });
 
   it('handles an entity-encoded ampersand in a timestamped embed', () => {
     // `&amp;start=9` is how the ampersand survives being stored as HTML. The id must come
     // back clean regardless of what follows it.
-    expect(getYouTubeId(STORED_IFRAMES.withStartParam)).toBe('Eussi4IoWTA');
+    expect(getExternalVideoId(STORED_IFRAMES.withStartParam)).toBe('Eussi4IoWTA');
   });
 
   it('still handles the ordinary URL forms', () => {
-    expect(getYouTubeId('https://www.youtube.com/watch?v=maMpXu5IXHU')).toBe('maMpXu5IXHU');
-    expect(getYouTubeId('https://youtu.be/maMpXu5IXHU')).toBe('maMpXu5IXHU');
-    expect(getYouTubeId('https://www.youtube.com/embed/maMpXu5IXHU')).toBe('maMpXu5IXHU');
+    expect(getExternalVideoId('https://www.youtube.com/watch?v=maMpXu5IXHU')).toBe('maMpXu5IXHU');
+    expect(getExternalVideoId('https://youtu.be/maMpXu5IXHU')).toBe('maMpXu5IXHU');
+    expect(getExternalVideoId('https://www.youtube.com/embed/maMpXu5IXHU')).toBe('maMpXu5IXHU');
   });
 
   it('returns null rather than a wrong id for unusable input', () => {
     // A null here means "no thumbnail, no enrichment" — which the UI handles. A wrong id
     // would mean showing one video's thumbnail on another's card.
-    expect(getYouTubeId('')).toBeNull();
-    expect(getYouTubeId('<p>no video here</p>')).toBeNull();
-    expect(getYouTubeId('https://vimeo.com/12345678')).toBeNull();
+    expect(getExternalVideoId('')).toBeNull();
+    expect(getExternalVideoId('<p>no video here</p>')).toBeNull();
+    expect(getExternalVideoId('https://vimeo.com/12345678')).toBeNull();
     // Ids are exactly 11 characters; anything else is not one.
-    expect(getYouTubeId('https://www.youtube.com/embed/tooshort')).toBeNull();
+    expect(getExternalVideoId('https://www.youtube.com/embed/tooshort')).toBeNull();
   });
 });

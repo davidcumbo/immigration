@@ -46,9 +46,9 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, formatRelativeTime } from '../lib/utils';
-import { youtubeIdOf } from '../lib/youtube';
+import { externalVideoIdOf } from '../lib/externalVideo';
 import { toPlainText } from '../lib/savedItems';
-import { YouTubePlayer } from '../components/video/YouTubePlayer';
+import { ExternalVideoPlayer } from '../components/video/ExternalVideoPlayer';
 import { VIDEO_GRID, VideoCard, VideoCardSkeleton } from '../components/video/VideoCard';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useLanguage } from '../lib/LanguageContext';
@@ -290,7 +290,7 @@ export function ChatGroupPage() {
   const [groupVideos, setGroupVideos] = useState<any[]>([]);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
-  const selectedVideoId = youtubeIdOf(selectedVideo?.youtube_url);
+  const selectedVideoId = externalVideoIdOf(selectedVideo?.youtube_url);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   // Pagination state for the active topic's history.
   const [groupMessageCursor, setGroupMessageCursor] = useState<GroupMessageCursor | null>(null);
@@ -821,7 +821,7 @@ export function ChatGroupPage() {
 
   /**
    * The group's video panel: the newest GROUP_VIDEOS_LIMIT posts shared to the group that carry
-   * a YouTube link — one request. It used to read EVERY post ever shared to the group, with its
+   * an external video link — one request. It used to read EVERY post ever shared to the group, with its
    * text and author, on every open of the group, and keep the ones with a video in the browser.
    */
   const fetchGroupVideos = async () => {
@@ -1549,7 +1549,7 @@ export function ChatGroupPage() {
           title, so the floating one that used to sit on the banner itself is gone; two
           "back"s on one screen was the thing being fixed. */}
       <PageHeader backTo="/community" title={groupName || t('discussionTopicsHeader') || 'Grupo'} />
-      {/* Reddit Style Header */}
+      {/* Group header */}
       <div className="relative bg-transparent">
         {/* Banner — close under the page bar (the owner, 2026-10-09): the bar's own 18px margin
             less 8px, instead of that margin plus another 16px. */}
@@ -1741,7 +1741,7 @@ export function ChatGroupPage() {
                   ) : (
                     <div className={VIDEO_GRID}>
                       {groupVideos.map((video) => {
-                        const videoId = youtubeIdOf(video.youtube_url);
+                        const videoId = externalVideoIdOf(video.youtube_url);
                         if (!videoId) return null;
                         return (
                           <VideoCard
@@ -2664,7 +2664,7 @@ export function ChatGroupPage() {
               </button>
 
               {selectedVideoId ? (
-                <YouTubePlayer
+                <ExternalVideoPlayer
                   videoId={selectedVideoId}
                   title={selectedVideo.title || t('video') || 'Vídeo'}
                   autoplay

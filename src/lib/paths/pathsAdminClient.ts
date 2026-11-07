@@ -141,7 +141,7 @@ export interface PathsAdminCoverage {
     no_signal: number;
     with_destination: number;
     with_intent: number;
-    /** Had its title fetched from YouTube, so the classifier had something to read. */
+    /** Had its title fetched from the video host, so the classifier had something to read. */
     enriched: number;
     awaiting_enrichment: number;
     enrichment_failed: number;
@@ -247,10 +247,10 @@ export function fetchPathsFunnel(days: PathsAdminRange) {
 }
 
 /**
- * Fetches missing video titles from YouTube and re-classifies.
+ * Fetches missing video titles from the video host and re-classifies.
  *
  * Goes through the Worker rather than straight to Supabase because the outbound request
- * to YouTube has to happen server-side — Postgres cannot make one, and doing it from the
+ * to the video host has to happen server-side — Postgres cannot make one, and doing it from the
  * browser would expose the admin's session to a third-party origin's timing.
  */
 export async function runPathsEnrichment(

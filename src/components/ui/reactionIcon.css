@@ -29,7 +29,7 @@
   0% { opacity: 0.7; transform: scale(0.4); }
   100% { opacity: 0; transform: scale(2.2); }
 }
-/* One fast, unbroken full turn, as Instagram's repost (the owner, 2026-10-24: "deve girar rápido",
+/* The repost spin: one fast, unbroken full turn (the owner, 2026-10-24: "deve girar rápido",
    "não pode colar ao girar"): rotation alone, one curve start to end, nothing that pauses it. */
 @keyframes reaction-icon-repost {
   from { transform: rotate(0deg); }

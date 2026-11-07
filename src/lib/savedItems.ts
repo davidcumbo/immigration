@@ -1,7 +1,7 @@
 import { COIN_SYMBOL } from './panfiloCoins';
 import { safeHref } from './safeUrl';
 import { normalizeUserText } from './textSecurity';
-import { getYouTubeId } from './utils';
+import { getExternalVideoId } from './utils';
 
 /**
  * What a row of `saved_items` is, and how to show it.
@@ -194,7 +194,7 @@ export function presentSavedItem(row: SavedItemRow, viewerId?: string | null): S
   switch (type) {
     case 'post': {
       const post = row.post;
-      const youtubeId = post?.youtube_url ? getYouTubeId(String(post.youtube_url)) : null;
+      const videoId = post?.youtube_url ? getExternalVideoId(String(post.youtube_url)) : null;
       return {
         ...base,
         available: !!post,
@@ -202,7 +202,7 @@ export function presentSavedItem(row: SavedItemRow, viewerId?: string | null): S
         text: toPlainText(post?.content),
         context: first(post?.author?.full_name),
         image: safeImage(post?.image_url)
-          || (youtubeId ? `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg` : ''),
+          || (videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : ''),
         canvasId: typeof post?.background_id === 'string' && post.background_id ? post.background_id : null,
         destination: targetId ? `/post/${targetId}` : null,
       };

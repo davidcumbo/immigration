@@ -27,13 +27,14 @@ import type { TurnHistoryMessage, TurnStartResult } from "./assistant";
 import { sniffReviewMimeType, toBase64, type ReviewDocumentRow, type VisionCall } from "./documentReview";
 import type { DiscoveryState, LegacyMessage } from "./journeyContext";
 import { AI_SERVER_SAFETY_RULES, withServerSafetyRules } from "./safety";
-import type {
-  BeginTurnInput,
-  BeginTurnResult,
-  ReleaseTurnResult,
-  SettleTurnInput,
-  SettleTurnResult,
-  TurnLimit,
+import {
+  AI_FEATURE,
+  type BeginTurnInput,
+  type BeginTurnResult,
+  type ReleaseTurnResult,
+  type SettleTurnInput,
+  type SettleTurnResult,
+  type TurnLimit,
 } from "./usage";
 import { isUuid } from "./validation";
 
@@ -252,7 +253,7 @@ interface ProviderUsage {
 }
 
 /**
- * Token counts from an OpenAI-compatible usage object. Providers disagree on whether hidden
+ * Token counts from a chat-completions usage object. Providers disagree on whether hidden
  * reasoning tokens are inside completion_tokens; when total_tokens says there were more, the
  * difference is billed as output too.
  */
@@ -281,7 +282,7 @@ export async function readOrIdle(reader: ReadableStreamDefaultReader<Uint8Array>
 }
 
 /**
- * Reads the provider's OpenAI-compatible SSE: hands every content delta to `onDelta`, keeps
+ * Reads the provider's chat-completions SSE: hands every content delta to `onDelta`, keeps
  * the last usage object and finish reason seen, calls `onActivity` for every chunk the provider
  * sends, and `onWorking(true)` when tools start running after the text so far, `onWorking(false)`
  * when they ran and nothing more follows (toolStream.ts). `ended` is
@@ -918,7 +919,7 @@ function textTurn(
   return {
     promptVersion: input.promptVersion,
     reservation: {
-      feature: "glm_chat",
+      feature: AI_FEATURE.chat,
       modelId: d.modelId,
       estimatedInputTokens: Math.ceil(promptChars / RESERVE_CHARS_PER_TOKEN),
       maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
@@ -1095,7 +1096,7 @@ export function interviewPlan(
       return {
         promptVersion: INTERVIEW_PROMPT_VERSION,
         reservation: {
-          feature: "gemini_vision",
+          feature: AI_FEATURE.vision,
           modelId: d.visionModelId,
           estimatedInputTokens: Math.ceil(promptChars / RESERVE_CHARS_PER_TOKEN) + FILE_TOKEN_ALLOWANCE,
           maxOutputTokens: VISION_MAX_OUTPUT_TOKENS,

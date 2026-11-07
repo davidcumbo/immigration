@@ -302,11 +302,11 @@ export function SearchPage() {
   const isDefaultView = sortBy === 'relevance' && activeCategory === 'all';
 
   /**
-   * The top grid — this platform's equivalent of Instagram's own mixed "Top" results block:
-   * one relevance-ordered grid of whatever has a thumbnail, Shorts included, rather than
-   * segregating video into a section of its own below. Instagram does not give Reels a
-   * separate heading inside search either — a Reel tile sits wherever it ranks, carrying
-   * only a small play badge (added on MediaTile below) to still read as video at a glance.
+   * The top grid — the mixed "Top" results block: one relevance-ordered grid of whatever
+   * has a thumbnail, Shorts included, rather than segregating video into a section of its
+   * own below. Shorts get no separate heading inside search either — a Short's tile sits
+   * wherever it ranks, carrying only a small play badge (added on MediaTile below) to still
+   * read as video at a glance.
    *
    * Pulled from the WHOLE ranked result list (not per group), because relevance ordering,
    * not content type, decides what leads a broad query. Capped at 9 (a clean 3x3 block) so
@@ -411,7 +411,7 @@ export function SearchPage() {
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="ui-shell">
-        {/* The field IS the header, as on Instagram (the owner, 2026-10-29: "mais profissional, não
+        {/* The field IS the header (the owner, 2026-10-29: "mais profissional, não
             fugindo do cabeçalho"): the back circle and the search pill on the bar's one line, the pill
             the same height and roundness as the bar's circles, filled, with no outline — and nothing
             between the bar and the results. Once a search has run, the types and the order are the
@@ -500,8 +500,8 @@ export function SearchPage() {
               desc={<span role="alert" className="text-error">{error}</span>}
             />
           ) : !hasQuery ? (
-            // Instagram's own Explore/search tab is never a blank "type something" prompt —
-            // it opens straight into a full grid to browse. This is that surface here: the
+            // The search tab is never a blank "type something" prompt — it opens straight
+            // into a full grid to browse: the
             // same infinite Shorts browse grid /videos mounts (fetchBrowseFeed, tokenized
             // posters, the real full-screen player on tap), reused rather than forked. It is framed
             // like the Guardados cart's grid (the owner, 2026-10-30), at this container's own gutter:
@@ -531,9 +531,8 @@ export function SearchPage() {
                       Guardados cart's, ShortsGrid.tsx). Identification
                       lives on the tile the tap lands on, not on a caption card; a search
                       result exists to be opened, and a Short in this grid carries its own
-                      play badge so it still reads as video, Instagram's own convention for
-                      mixing Reels into a single results grid instead of a section of their
-                      own. */}
+                      play badge so it still reads as video among the photo tiles, mixed into
+                      the one results grid instead of set apart in a section of its own. */}
                   <div className="ui-card ui-card--flush grid grid-cols-2 gap-[2px] sm:grid-cols-3">
                     {topGridResults.map((result, index) => (
                       <MediaTile
@@ -698,10 +697,10 @@ function GroupRow({ result, onOpen, t }: { result: SearchResult; onOpen: (result
  * A Short is rendered by the SAME tile, not a fork: its poster is never a plain public URL
  * on this platform (the bucket is not addressable directly), so it resolves through the
  * tokenized media route via the `token` SearchPage already minted for it, the same way
- * ShortsBrowseGrid/BusinessShortsTab do — and it carries a small Reel badge (top-right,
+ * ShortsBrowseGrid/BusinessShortsTab do — and it carries a small play badge (top-right,
  * the same "this is a video" marker TurismoFeedCard already uses for a video story) so it
- * still reads as video at a glance among the photo tiles, matching how Instagram's own
- * mixed search grid marks a Reel rather than giving it a section of its own.
+ * still reads as video at a glance among the photo tiles, marked in the mixed grid rather
+ * than given a section of its own.
  */
 function MediaTile({
   result, index, onOpen, token,

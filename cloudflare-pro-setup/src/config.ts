@@ -220,7 +220,7 @@ export const SBFM = {
   enable_js: false,
   /**
    * 'disabled', unlike the brief — the owner confirmed it on 2026-10-06 ("não bloquear IA"). They
-   * allowed OpenAI's and Anthropic's crawlers while the platform is being built (2026-09-05;
+   * allowed the AI crawlers on the development allow-list while the platform is being built (2026-09-05;
    * DEV_ALLOWED in scripts/cloudflare-bot-defense.mjs, worker/botDefense.ts, public/robots.txt).
    * The four fields move together: the legacy toggle and Cloudflare's 2026 AI bot policies
    * (Training / Search / Agent) — writing the first one rewrites ai_training. Set them to 'block'

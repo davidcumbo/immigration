@@ -6,7 +6,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 /**
  * The Shorts browse grid.
  *
- * This page used to list the community's YouTube videos. The two video surfaces traded
+ * This page used to list the community's external videos. The two video surfaces traded
  * places: those videos are now the Home feed's second tab, and the Shorts discovery grid
  * that lived there is here, unchanged — same query, same tokenized posters, same
  * full-screen player on tap (ShortsBrowseGrid owns all of it).

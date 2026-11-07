@@ -1,5 +1,5 @@
 /**
- * The two REQUIRED Paths fields on a Short and on a YouTube video post (owner, 2026-10-06):
+ * The two REQUIRED Paths fields on a Short and on an external video post (owner, 2026-10-06):
  * hashtags the author chooses freely, and a direction phrase ("de Angola para Portugal").
  *
  * These rules MIRROR the database's (`paths_clean_hashtags`, `paths_clean_route_phrase` in

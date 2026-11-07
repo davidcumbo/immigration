@@ -32,7 +32,7 @@ export function cornerPosition(corner: Corner, size: Size, bounds: Bounds): { le
   };
 }
 
-/** The corner a window dropped at left/top settles in: the nearest one, by its centre (WhatsApp's floating call). */
+/** The corner a window dropped at left/top settles in: the nearest one, by its centre (the floating call window). */
 export function nearestCorner(position: { left: number; top: number }, size: Size, bounds: Bounds): Corner {
   const centreX = position.left + size.width / 2;
   const centreY = position.top + size.height / 2;

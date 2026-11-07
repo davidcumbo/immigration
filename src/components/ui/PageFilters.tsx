@@ -15,7 +15,7 @@ type SearchFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value
   icon?: LucideIcon;
   wrapperClassName?: string;
   /**
-   * `filled`: the Instagram search field — a rounded, filled pill with no outline in any state
+   * `filled`: the filled search field — a rounded, filled pill with no outline in any state
    * (the owner, 2026-10-29). The default keeps the outlined field every filter bar uses.
    */
   variant?: 'outlined' | 'filled';

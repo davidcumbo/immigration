@@ -281,7 +281,7 @@ and no route, tool or page reads an outside board. Do not reintroduce one.
 | Web retrieval for the knowledge layer | Not started | `official_sources` is a curated registry; the model cites ids, it does not browse. |
 | Source verification | Seeded, unverified | `verified_at` is null on all 47 rows; `official_sources_admin_upsert` exists for staff. |
 | Card billing (HandyPay; was Stripe) | Inert | No catalogue to create: sessions are inline. Needs the secrets `HIMMIH_PAY` and `HIMMIH_PAY_WEBHOOK_SECRET`, the registered webhook endpoint with `REQUIRED_WEBHOOK_EVENTS`, an item enabled for card and `card_mode` moved from `off` by the owner, all in the order of `docs/runbooks/handypay.md`. Self-service cancel is the first-party `POST /api/billing/cancel`. |
-| GLM tool calling | Untested live | `callJourneyModelWithTools` sends OpenAI-style `tools`; if the model ignores them the turn degrades to a direct answer (no tools, no writes). |
+| GLM tool calling | Untested live | `callJourneyModelWithTools` sends `tools` in the chat-completions shape; if the model ignores them the turn degrades to a direct answer (no tools, no writes). |
 | Business relocation E2E in a browser | Not run | DB and unit suites pass; no Playwright run against the Business shell. |
 
 ## Migrations in this change (apply in order; all additive)

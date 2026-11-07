@@ -45,7 +45,7 @@ function initMeeting(options: InitOptions): Promise<Meeting> {
  * once with the ticket the session page got — no lobby, no second button (the owner: "logo que
  * o usuário clicar em entrar na sessão, a sessão deve abrir já") — joins the room at the booked
  * start, counting down until then, and draws the call full screen on its session page
- * (CallStage) or as WhatsApp's floating window anywhere else (CallMini). Leaving the page
+ * (CallStage) or as the floating call window anywhere else (CallMini). Leaving the page
  * minimises; only End, the booked end (with a notice five minutes before), the other side
  * ending it, a sign-out or a failure ends the call.
  *

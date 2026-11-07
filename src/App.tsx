@@ -119,7 +119,7 @@ import { ThemeProvider } from './lib/ThemeContext';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { BookingProvider, useBooking } from './lib/BookingContext';
 import { ToastProvider } from './lib/ToastContext';
-import { RedditNavigationManager } from './components/RedditNavigation';
+import { AppRouteTree } from './components/AppRouteTree';
 import { ComplianceGate } from './components/ComplianceGate';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { AccountPreferencesSync } from './components/AccountPreferencesSync';
@@ -296,8 +296,8 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const location = useLocation();
   const { session } = useAuth();
-  // Signed out, `/` is the full-screen "Join HIMMIH" landing (PublicLanding.tsx, drawn after
-  // Instagram's own): like the auth screens it has no navigation bars around it.
+  // Signed out, `/` is the full-screen "Join HIMMIH" landing (PublicLanding.tsx, the join
+  // screen): like the auth screens it has no navigation bars around it.
   const isAuthPage = ['/auth', '/reset-password'].includes(location.pathname) ||
     (location.pathname === '/' && !session);
   // Home shows the site header again, trimmed to just the logo/name and search
@@ -521,7 +521,7 @@ function AppContent() {
           <Layout>
             <RouteErrorBoundary>
             <Suspense fallback={<RouteShell signedIn={!!session} />}>
-            <RedditNavigationManager>
+            <AppRouteTree>
               <Route path="/" element={<HomePage />} />
               <Route path="/post/:id" element={<PostPage />} />
               {/* Signed in already: Home. Staff no longer land anywhere else — the admin and
@@ -627,7 +627,7 @@ function AppContent() {
               <Route path="/investors" element={<InvestorsPage />} />
               
               <Route path="*" element={<Navigate to="/" replace />} />
-            </RedditNavigationManager>
+            </AppRouteTree>
             </Suspense>
             </RouteErrorBoundary>
           </Layout>

@@ -20,8 +20,8 @@ import { adAudienceLines, adReasonText } from './adCopy';
 /**
  * The menu every ad carries ("…"): why am I seeing this, hide this ad, hide this advertiser,
  * report. Required on every ad by the DSA (art. 26: the advertiser and the main targeting
- * parameters, directly from the ad; art. 16: a way to report illegal content), and the same
- * controls Meta and TikTok give. A surface that places ads by what is being talked about (Panfilo)
+ * parameters, directly from the ad; art. 16: a way to report illegal content), the controls
+ * members expect on any ad. A surface that places ads by what is being talked about (Panfilo)
  * also offers "not relevant" (`onNotRelevant`); everywhere else the menu is exactly the above.
  *
  * The shared Modal, portalled to <body> with the presence boundary inside the portal — the same

@@ -11,7 +11,7 @@ const W = 1200, H = 800; // 3:2 — matches the ~672x460 feed carousel panel at 
 
 const CATALOGUE = [
   // places
-  ['places', 'praia-tropical', '37248582-ai-gerado-viajando-para-tailandia-propaganda-fundo-com-copia-de-espaco-gratis-foto.jpg'],
+  ['places', 'praia-tropical', 'praia-tropical.jpg'],
   ['places', 'baia-calcaria', 'premium_photo-1661962958462-9e52fda9954d.avif'],
   ['places', 'arco-triunfo', 'istockphoto-1278238157-612x612.jpg'],
   ['places', 'porto-douro', 'istockphoto-2159796175-612x612.jpg'],
@@ -30,7 +30,7 @@ const CATALOGUE = [
   // cities
   ['cities', 'orla-noturna', '50686598-jeddah-corniche-saudita-arabia-e-a-turista-lugar-colocar-lindo-fundo-foto.jpg'],
   ['cities', 'avenida-entardecer', 'd7.jpg'],
-  ['cities', 'chegada-cidade', 'ChatGPT Image 31 de jul. de 2026, 16_12_33.png'],
+  ['cities', 'chegada-cidade', 'chegada-cidade.png'],
   ['cities', 'skyline-noturno-mono', '034d34d2fe7769faeb1e37c8d9cc0c8c.jpg'],
   ['cities', 'orla-luanda', '50c5babcd4a6bd0da7b1613a3bfa78e0.jpg'],
   ['cities', 'avenida-africana', '680e58991d7c2a27e83224ce03708011.jpg'],
@@ -38,19 +38,19 @@ const CATALOGUE = [
   ['cities', 'skyline-nova-iorque-mono', '91a92c03d8823362d52ac3446ba882f7.jpg'],
   // travel
   ['travel', 'aterragem', '57163152-aviao-aterrissagem-em-pista-as-por-do-sol-dramatico-cloudscape-cenico-montanha-visao-ar-viagem-transporte-gratis-foto.jpeg'],
-  ['travel', 'janela-aviao', 'ChatGPT Image 31 de jul. de 2026, 16_11_31.png'],
-  ['travel', 'aeroporto-entardecer', 'ChatGPT Image 31 de jul. de 2026, 16_11_49.png'],
-  ['travel', 'terminal-partida', 'ChatGPT Image 31 de jul. de 2026, 16_11_59.png'],
+  ['travel', 'janela-aviao', 'janela-aviao.png'],
+  ['travel', 'aeroporto-entardecer', 'aeroporto-entardecer.png'],
+  ['travel', 'terminal-partida', 'terminal-partida.png'],
   // planning
-  ['planning', 'mapa-passaporte', 'ChatGPT Image 31 de jul. de 2026, 15_10_33.png'],
-  ['planning', 'planeamento-rota', 'ChatGPT Image 31 de jul. de 2026, 16_11_39.png'],
-  ['planning', 'documentos-viagem', 'ChatGPT Image 31 de jul. de 2026, 16_12_23.png'],
+  ['planning', 'mapa-passaporte', 'mapa-passaporte.png'],
+  ['planning', 'planeamento-rota', 'planeamento-rota.png'],
+  ['planning', 'documentos-viagem', 'documentos-viagem.png'],
   ['planning', 'essenciais-bagagem', 'fundo-do-mapa-mundial-dos-acessórios-de-viagem-e-férias-vista-superior-vertical-para-negócios-turismo-com-bilhetes-essenciais-198750802.webp'],
   ['planning', 'transportes-e-bagagem', '001eabd5c06ec33892d123d0cc2b7ac2.jpg'],
   // minimal
-  ['minimal', 'mapa-suave', 'ChatGPT Image 31 de jul. de 2026, 16_12_07.png'],
-  ['minimal', 'horizonte-mono', 'ChatGPT Image 31 de jul. de 2026, 16_12_44.png'],
-  ['minimal', 'ambar-quente', 'ChatGPT Image 31 de jul. de 2026, 16_12_56.png'],
+  ['minimal', 'mapa-suave', 'mapa-suave.png'],
+  ['minimal', 'horizonte-mono', 'horizonte-mono.png'],
+  ['minimal', 'ambar-quente', 'ambar-quente.png'],
   ['minimal', 'torre-eiffel-mono', '49237d312c92a9f33a8ed4efc56b8ea7.jpg'],
   ['minimal', 'big-ben-mono', '642023dd9c34efaa00b558ac0fd3c43f.jpg'],
   ['minimal', 'coliseu-mono', 'd2cef024259b8ce2e31ca3ea144bbb06.jpg'],

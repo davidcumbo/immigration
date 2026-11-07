@@ -28,7 +28,7 @@ response. See "Next steps".)
 | Inline marks (`**bold**`, `[label](target)`) → tokens, never HTML | `src/content/legal/inline.ts` |
 | The page, as React | `src/components/legal/SitePageView.tsx` + `legal.css` |
 | The route (bar, hash scroll, removes the static layer) | `src/pages/SitePageRoute.tsx` (the five `*Page.tsx` are one-liners) |
-| Title, description, canonical, Open Graph, Twitter card, JSON-LD | `src/lib/pageSeo.ts` |
+| Title, description, canonical, Open Graph, `twitter:*` card tags, JSON-LD | `src/lib/pageSeo.ts` |
 | Static HTML (head swap + article layer) | `src/lib/staticPages.ts`, run by `scripts/prerender-static-pages.ts` |
 | Language switch for the static layer | `public/seo-static.js` |
 | Social card (1200 × 630) | `public/og/himmih.png` |

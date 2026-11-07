@@ -17,9 +17,9 @@ import { shouldShowInitialSkeleton } from '../lib/initialLoading';
 import { PathVideoExtras } from '../components/paths/PathVideoExtras';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
-import { YouTubePlayer } from '../components/video/YouTubePlayer';
-import { extractYouTubeUrl } from '../lib/utils';
-import { youtubeIdOf, type VideoWatchState } from '../lib/youtube';
+import { ExternalVideoPlayer } from '../components/video/ExternalVideoPlayer';
+import { extractExternalVideoUrl } from '../lib/utils';
+import { externalVideoIdOf, type VideoWatchState } from '../lib/externalVideo';
 
 /** The author line, the actions and the description, while they load under a playing video. */
 function WatchDetailsSkeleton() {
@@ -104,7 +104,7 @@ export function PostPage() {
 
   // A video's page, from the moment there is a video to show: the player and the title
   // first (from the list that opened it, when one did), the rest of the post as it lands.
-  const videoId = youtubeIdOf(post ? (post.youtube_url || extractYouTubeUrl(post.content)) : opened?.youtubeUrl);
+  const videoId = externalVideoIdOf(post ? (post.youtube_url || extractExternalVideoUrl(post.content)) : opened?.videoUrl);
   const showWatch = Boolean(videoId) && !post?.poll && (Boolean(post) || (Boolean(opened) && loading));
   if (showWatch && videoId) {
     const videoTitle = (post ? post.title : opened?.title)?.trim() || t('video') || 'Vídeo';
@@ -112,7 +112,7 @@ export function PostPage() {
       <div className="ui-page min-h-screen bg-background pb-24 text-foreground">
         <div className="mx-auto max-w-3xl px-3 sm:px-4">
           <PageHeader backTo="/" title={t('video') || 'Vídeo'} />
-          <YouTubePlayer key={videoId} videoId={videoId} title={videoTitle} autoplay={Boolean(opened?.autoplay)} />
+          <ExternalVideoPlayer key={videoId} videoId={videoId} title={videoTitle} autoplay={Boolean(opened?.autoplay)} />
           <h1 className="mt-4 px-0.5 fs-19 font-black leading-snug text-foreground sm:fs-22">{videoTitle}</h1>
           <div className="mt-3">
             {post

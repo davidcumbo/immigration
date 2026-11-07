@@ -10,8 +10,8 @@ const WARNING_THRESHOLD = 80;
 
 /**
  * Compact header badge for AI chat surfaces. On an active plan it never shows raw session/week
- * counts — only how much of the allowance has been used, as a percentage (mirrors Claude Code's
- * own status line, which doesn't surface raw numbers either), lighting up in the accent color
+ * counts — only how much of the allowance has been used, as a percentage (the status line
+ * never surfaces raw numbers), lighting up in the accent color
  * only once there's actually something worth noticing. Credit-only users (no plan) still see
  * their raw balance, since there's no "percent of a limit" to show them.
  */

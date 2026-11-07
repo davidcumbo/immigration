@@ -70,7 +70,7 @@ describe('watchDepthFraction', () => {
   });
 
   it('falls back to dwell time when percentage is unmeasurable', () => {
-    // The normal case for a plain YouTube iframe: we know how long the page was open,
+    // The normal case for a plain external video iframe: we know how long the page was open,
     // and nothing else. That is reported honestly rather than dressed up as completion.
     expect(watchDepthFraction(null, 150, 300)).toBeCloseTo(0.5, 6);
   });

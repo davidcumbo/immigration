@@ -546,7 +546,7 @@ export function ShortCard({
     });
   }, [requireAuth, short, onCountsChange, addToast]);
 
-  // A double tap on the Short likes, as on Instagram: it never takes the like away, and on a Short
+  // A double tap on the Short likes: it never takes the like away, and on a Short
   // already liked it only stamps again.
   const [stampReplays, setStampReplays] = useState(0);
   const likeByDoubleTap = useDoubleTap(useCallback(() => {

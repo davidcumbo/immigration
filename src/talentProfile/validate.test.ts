@@ -13,7 +13,7 @@ describe('Professional Profile validation (mirrors talent_profile_save)', () => 
     expect(paths({
       ...emptyProfile(), phone: 'call me', professional_email: 'not-an-email',
       linkedin_url: 'https://evil.example/linkedin.com', portfolio_url: 'http://insecure.example.org',
-    })).toEqual(['phone:phone', 'professional_email:email', 'linkedin_url:linkedin', 'portfolio_url:https']);
+    })).toEqual(['phone:phone', 'professional_email:email', 'linkedin_url:professionalProfile', 'portfolio_url:https']);
     expect(paths({
       ...emptyProfile(), phone: '+351 912 345 678', professional_email: 'ana@example.org',
       linkedin_url: 'https://www.linkedin.com/in/ana', portfolio_url: 'https://ana.example.org',

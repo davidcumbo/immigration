@@ -62,7 +62,7 @@ parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar
      Definições › Conta › Eliminar conta; o botão existe em Definições › Conta no site.
    - Uma conta de teste: Definições › Conta › Eliminar conta → escrever a palavra → sessão termina;
      voltar a entrar com o mesmo e-mail falha; criar conta com esse e-mail volta a ser possível.
-   - Definições (2026-11-06): a lista nos grupos do Instagram; Definições › Notificações grava
+   - Definições (2026-11-06): uma só lista de linhas agrupadas; Definições › Notificações grava
      (com a terceira migração) e diz "ainda não disponível" sem ela; Segurança › Alterar
      palavra-passe funciona numa conta de e-mail; "Terminar sessão nos outros dispositivos"
      mantém a sessão atual; Acessibilidade › Reduzir movimento pára as animações nesta

@@ -3,7 +3,7 @@
  *
  * One number drives everything else — the share of the feed that may come from accounts the
  * reader does not follow. The baseline is the published industry figure (15–20 % of what
- * people see in Feed and Instagram comes from recommendations); the rules below move it
+ * people see in a large social feed comes from recommendations); the rules below move it
  * inside a band, and nothing outside this file decides cadence.
  *
  * Every rule is an ADDITIVE term with a reason code, so a cadence that feels wrong can be

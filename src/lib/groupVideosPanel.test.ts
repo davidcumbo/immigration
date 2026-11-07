@@ -4,7 +4,7 @@ import { readSource } from '../test/readSource';
 /**
  * The group chat's video panel, asserted on its source. It used to read every post ever shared
  * to the group — text and author included — on every open of the group, and keep the ones with
- * a YouTube link in the browser.
+ * a video link in the browser.
  */
 const PAGE = readSource('src/pages/ChatGroupPage.tsx');
 const LOADER = PAGE.slice(PAGE.indexOf('const fetchGroupVideos = async'), PAGE.indexOf('* Maps a raw `messages` row'));

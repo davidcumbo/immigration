@@ -1,15 +1,15 @@
 import { MonitorPlay } from 'lucide-react';
-import { youtubeIdOf, type VideoWatchState } from '../../lib/youtube';
+import { externalVideoIdOf, type VideoWatchState } from '../../lib/externalVideo';
 import { VIDEO_GRID, VideoCard, VideoCardSkeleton } from '../video/VideoCard';
 
 /**
- * One approved post carrying a YouTube link, as the grid needs it.
+ * One approved post carrying an external video link, as the grid needs it.
  *
  * Shaped by the caller's select, not by a table type: only these columns are read, and the
  * author join is the same one every author byline on the platform uses — the person's
  * profile, a specialist's included (one profile per person, 2026-10-23).
  */
-export interface YouTubeVideoPost {
+export interface ExternalVideoPost {
   id: string;
   title: string | null;
   youtube_url: string;
@@ -18,8 +18,8 @@ export interface YouTubeVideoPost {
   author: { full_name: string | null; avatar_url: string | null } | null;
 }
 
-interface YouTubeVideoGridProps {
-  videos: YouTubeVideoPost[];
+interface ExternalVideoGridProps {
+  videos: ExternalVideoPost[];
   loading: boolean;
   isError?: boolean;
   errorMessage: string;
@@ -33,18 +33,18 @@ interface YouTubeVideoGridProps {
 const GRID = `${VIDEO_GRID} px-1 sm:px-0`;
 
 /**
- * The community's YouTube videos, as a list of videos — not of players.
+ * The community's external videos, as a list of videos — not of players.
  *
- * Each card is YouTube's still of the video (a few kilobytes, lazily loaded), the title and
- * who posted it. No YouTube player is created here: one weighs close to a megabyte of script,
- * shows YouTube's own logo and title bar, and paints a blank box until it has loaded — six of
+ * Each card is the video's still (a few kilobytes, lazily loaded), the title and
+ * who posted it. No embedded player is created here: one weighs close to a megabyte of script,
+ * shows the video host's own logo and title bar, and paints a blank box until it has loaded — six of
  * them made this tab heavy and blank on opening. A tap opens the video's own page
  * (/post/:id), which starts it straight away (PostPage, router state) with its description
  * and related videos around it.
  */
-export function YouTubeVideoGrid({
+export function ExternalVideoGrid({
   videos, loading, isError, errorMessage, emptyMessage, anonymousLabel, videoLabel,
-}: YouTubeVideoGridProps) {
+}: ExternalVideoGridProps) {
   if (loading) {
     return (
       <div className={GRID}>
@@ -73,9 +73,9 @@ export function YouTubeVideoGrid({
   return (
     <div className={GRID}>
       {videos.map((video) => {
-        const videoId = youtubeIdOf(video.youtube_url);
+        const videoId = externalVideoIdOf(video.youtube_url);
         if (!videoId) return null;
-        const watchState: VideoWatchState = { video: { youtubeUrl: video.youtube_url, title: video.title, autoplay: true } };
+        const watchState: VideoWatchState = { video: { videoUrl: video.youtube_url, title: video.title, autoplay: true } };
         return (
           <VideoCard
             key={video.id}
@@ -93,4 +93,4 @@ export function YouTubeVideoGrid({
   );
 }
 
-export default YouTubeVideoGrid;
+export default ExternalVideoGrid;

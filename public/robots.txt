@@ -53,7 +53,7 @@ User-agent: Sogou web spider
 User-agent: YisouSpider
 Disallow: /
 
-# TEMPORARY, while the platform is still being built: OpenAI's and Anthropic's crawlers
+# TEMPORARY, while the platform is still being built: these answer-engine crawlers
 # (GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot, Claude-User, Claude-Web, anthropic-ai) are
 # deliberately NOT listed below, so they may read the site. To re-block them, add them back here
 # and mirror it in worker/botDefense.ts and scripts/cloudflare-bot-defense.mjs.

@@ -47,7 +47,7 @@ describe('presentSavedItem', () => {
     });
   });
 
-  it("falls back to a YouTube post's thumbnail, and keeps a Canvas background for a text post", () => {
+  it("falls back to a video post's still, and keeps a Canvas background for a text post", () => {
     const video = presentSavedItem(row({ post_id: POST, post: { youtube_url: 'https://youtu.be/dQw4w9WgXcQ' } }));
     expect(video.image).toBe('https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
     const canvas = presentSavedItem(row({ post_id: POST, post: { content: 'x', background_id: 'city-01' } }));

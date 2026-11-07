@@ -42,8 +42,8 @@ export interface AiLimitInfo {
 /**
  * Thrown when consume_ai_usage refuses the call — the active plan's session/week/advanced
  * allowance AND the purchased credit wallet are both exhausted. Carries structured info (which
- * allowance, when it resets) so the UI can render the same kind of "limit reached · resets at
- * 14:32" banner Claude Code shows, instead of just a toast string.
+ * allowance, when it resets) so the UI can render the usage banner ("limit reached · resets at
+ * 14:32") instead of just a toast string.
  */
 export class AiLimitError extends Error {
   limit: AiLimitInfo;
@@ -85,10 +85,10 @@ export function decodeUsageHeader(response: Response): AiUsageStatus | null {
 
 const GENERATE_FAILED_MESSAGE = 'Erro na resposta do servidor de IA.';
 // The server reads the answer as it is written, within an 80 s deadline for all its models
-// (worker/ai/geminiStream.ts): past this the connection is dead.
+// (worker/ai/generationStream.ts): past this the connection is dead.
 const GENERATE_TIMEOUT_MS = 90_000;
 
-// Single entry point for the authenticated Gemini proxy (POST /api/generate).
+// Single entry point for the authenticated generation endpoint (POST /api/generate).
 // Used for vision-dependent calls (document/photo image analysis) and for the
 // rarer, high-value one-shot generations where the stronger model is worth the
 // cost; casual conversation goes through streamChat() below instead. Attaches the

@@ -227,7 +227,7 @@ function useAutoAdvanceProgress({
  * (/turismo) and a story opened by id (StoryOpenHost: the publish tray's "Ver", a DM thumbnail).
  *
  * Full-screen below the desktop breakpoint — edge to edge, no rounded panel — because on a
- * phone the screen IS the frame, same as the real Instagram app. At/above it, a full-bleed
+ * phone the screen IS the frame. At/above it, a full-bleed
  * story stretched across an entire desktop browser window looked broken rather than
  * immersive, so there it stays what this viewer always was: a centred, phone-proportioned
  * card over a dimmed backdrop (see `useStoryBox`). The open/close animation is computed
@@ -247,13 +247,13 @@ function useAutoAdvanceProgress({
  * paused video's tap-to-play control swallow the swipe meant to turn the page —
  * real scrolling has no threshold to fight.
  *
- * Auto-advance mirrors Instagram: each slide fills a segmented progress bar (one
+ * Auto-advance: each slide fills a segmented progress bar (one
  * segment per story the SAME author currently has loaded) and turns the page on its
  * own — a fixed timer for photo/text/poll slides, real playback progress for video
  * (which still never autoplays; the bar simply sits at 0 until someone taps play).
  * It pauses while a sheet/menu is open, while typing a reply, or while the tab is
- * hidden. Running past the last story in the list closes the viewer, same as
- * finishing the last story of a tray returns you to the feed on Instagram.
+ * hidden. Running past the last story in the list closes the viewer, the way
+ * finishing the last story of a tray returns the reader to the feed.
  */
 export function StoryLightbox({
   stories: liveStories,
@@ -432,7 +432,7 @@ export function StoryLightbox({
     };
   }, [holding]);
 
-  // Auto-advance pauses while typing a reply — same as Instagram — so the story does not
+  // Auto-advance pauses while typing a reply, so the story does not
   // turn the page underneath someone mid-sentence.
   const [replyFocused, setReplyFocused] = useState(false);
   // ...and while the tab itself is in the background, so a story left open on an unfocused
@@ -469,7 +469,7 @@ export function StoryLightbox({
   }, [story?.id]);
 
   // Deferred until the owner actually swipes up to see it — counts and the viewer list are
-  // hidden by default (Instagram-style), so fetching them on every open of every own story
+  // hidden by default, so fetching them on every open of every own story
   // was a query nobody was about to look at most of the time.
   const { data: viewers, isLoading: viewersLoading } = useQuery({
     queryKey: ['turismo-post-viewers', story?.id],
@@ -736,8 +736,8 @@ export function StoryLightbox({
 
   /** What auto-advance calls when a slide's timer (or video) runs out: turn the page. Past
    *  the LAST story it goes on to the end-of-tray prompt when there is one, and otherwise
-   *  just stops, bar full, and stays put. It used to close the viewer here — Instagram-
-   *  style — but nobody asked for that, and to a reader who stopped on the last story to
+   *  just stops, bar full, and stays put. It used to close the viewer here, but nobody
+   *  asked for that, and to a reader who stopped on the last story to
    *  look at it (or who was about to scroll back) a viewer that shuts itself after five
    *  seconds reads as a bug. Closing is always the reader's own act: the X, Escape, or a
    *  tap outside. (`go` refuses to step past the last slot, so this needs no bounds check.) */
@@ -879,7 +879,7 @@ export function StoryLightbox({
   };
 
   /**
-   * Instagram-style story reply: the typed text is sent as an ordinary direct
+   * The story reply: the typed text is sent as an ordinary direct
    * message to the story's owner, through the same rate-limited Worker route
    * MessagesPage itself uses — not a distinct "story reply" concept in the schema,
    * just another way to start/continue that DM.
@@ -1102,8 +1102,8 @@ export function StoryLightbox({
                 const slideIsOwner = !!user && user.id === s.user_id;
                 const slideIsActive = s.id === activeId;
                 // The progress bar is segmented by AUTHOR, not by the whole (mixed-author)
-                // list — one segment per story this same person currently has loaded, same
-                // as Instagram's tray. A solo story still renders, just as a single
+                // list — one segment per story this same person currently has loaded, the
+                // segmented progress of the story tray. A solo story still renders, just as a single
                 // full-width segment.
                 const authorGroup = stories.filter((x) => x.user_id === s.user_id);
                 const groupIndex = authorGroup.findIndex((x) => x.id === s.id);
@@ -1153,7 +1153,7 @@ export function StoryLightbox({
                       />
                     )}
 
-                    {/* From here down each slide is dressed like the real Instagram story
+                    {/* From here down each slide is dressed as a full-screen story
                         reader: a segmented progress bar, a plain (no chip background) header
                         row, and everything else sitting directly on the photo under one
                         top/bottom scrim — no frame around the panel and no surfaces of its
@@ -1347,7 +1347,7 @@ export function StoryLightbox({
 
             {/* The black bar below the card, holding the reply row — chrome, not part of the
                 story, so it is rendered once for the active story rather than per slide.
-                Counts stay hidden here (Instagram-style): the owner swipes up for them,
+                Counts stay hidden here: the owner swipes up for them,
                 which is also what keeps the viewers query deferred. */}
             <div
               className="shrink-0 border-t border-black/90 bg-black/25 px-3 backdrop-blur-xl"

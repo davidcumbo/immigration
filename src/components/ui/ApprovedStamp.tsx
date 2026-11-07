@@ -19,7 +19,7 @@ const STAMP_SIGNATURE = 'Panfilo Puabo Cumbo';
  * a compact rubber stamp comes down on the middle of the media, holds, and fades. Only for the
  * viewer's own tap (useActivationPlays); a timer takes it away, so it leaves where motion is
  * reduced too. Its parent must be positioned; it never takes a tap. `replays` counts double taps
- * on something already liked: each one stamps again, as Instagram's heart does.
+ * on something already liked: each one stamps again.
  *
  * The ink is an SVG filter on a still inner layer — rubber edges that wander a hair, a fine grain
  * where the ink did not take, and a light unevenness of pressure — so it is painted once and only

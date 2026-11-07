@@ -50,8 +50,8 @@ const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
 ];
 
 /**
- * Settings as one list (the owner, 2026-10-24: "assim como do Instagram"; the groups re-drawn after
- * Instagram's own, 2026-11-06): your profile, then groups of rows — each with its current value — and
+ * Settings as one list (the owner, 2026-10-24; the groups re-drawn from the owner's reference,
+ * 2026-11-06): your profile, then groups of rows — each with its current value — and
  * every row either opens its own screen, addressed by ?section= so Back returns to the list and other
  * pages can link straight to a setting, or goes to the page that already does the job (Saved, the
  * wallet, the dashboard, Talent, Panfilo.ai…). Nothing here is a second copy of a feature.

@@ -18,7 +18,7 @@ import type { ModelToolCall, StreamedRound } from "./toolTurn";
  *   - neither arrives (the stream ends, or goes silent): the caller falls back to plain rounds.
  *
  * Hidden reasoning deltas, role-only deltas and comments are neither: they are waited through.
- * OpenAI-style providers send a tool call in fragments keyed by `index`; some send it whole in
+ * Chat-completions providers send a tool call in fragments keyed by `index`; some send it whole in
  * `message.tool_calls`. Both are read.
  *
  * TEXT, THEN A TOOL. A model often says what it is about to do ("Vou ver os horários livres") and

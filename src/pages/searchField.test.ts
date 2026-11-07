@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 
-/** The search page's field is Instagram's (the owner, 2026-10-29): a filled pill, no outline, no card, no button. */
+/** The search page's field (the owner, 2026-10-29): a filled pill, no outline, no card, no button. */
 describe('the search page field', () => {
   const page = readSource('src/pages/SearchPage.tsx');
   const field = readSource('src/components/ui/PageFilters.tsx');

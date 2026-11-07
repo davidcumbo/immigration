@@ -14,7 +14,7 @@ coverage/
 .dev.vars
 .wrangler/
 
-# Claude Code local overrides
+# Local tool overrides (per machine)
 .claude/settings.local.json
 
 # Local editor/assistant configuration and scratch Worker snapshots

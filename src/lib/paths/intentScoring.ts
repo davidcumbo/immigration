@@ -134,7 +134,7 @@ export function effectiveScore(
  * How much of a video counted as watched.
  *
  * `percentWatched` is used when a surface can genuinely measure it. When it cannot — the
- * normal case for a bare YouTube iframe — the honest fallback is dwell time, saturating at
+ * normal case for a bare external video iframe — the honest fallback is dwell time, saturating at
  * `dwellFullSeconds`. It is NOT a completion figure and is never presented as one.
  */
 export function watchDepthFraction(

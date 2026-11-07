@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DOUBLE_TAP_MS, isDoubleTap } from './doubleTap';
 import { readSource } from '../test/readSource';
 
-describe('isDoubleTap — two quick taps on the same spot like, as on Instagram', () => {
+describe('isDoubleTap — two quick taps on the same spot like', () => {
   const first = { at: 1000, x: 100, y: 200 };
 
   it('is a double tap when the second comes quickly and close', () => {

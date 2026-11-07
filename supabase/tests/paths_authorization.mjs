@@ -655,7 +655,7 @@ end $$;`;
 }
 
 // ---------------------------------------------------------------------------
-// ENRICHMENT — YouTube metadata written into the Paths sidecar.
+// ENRICHMENT — the external video's metadata (title and author) written into the Paths sidecar.
 //
 // The property that matters most here is what this must NOT do: it must never write into
 // posts.title. A fetched title is Paths' own view of a video, and silently rewriting an

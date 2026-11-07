@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 /**
  * Below this width the story viewer is genuinely full-screen (a phone IS the screen, so that's
- * what "exactly like Instagram" means there). At or above it — a real desktop window — a
+ * what full-screen focus means there). At or above it — a real desktop window — a
  * full-bleed story stretched across the whole browser width looked broken, not immersive,
  * so it goes back to what this viewer always did on desktop: a centred, phone-proportioned
  * card over a dimmed backdrop. Same breakpoint the rest of the app treats as "desktop"

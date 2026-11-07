@@ -155,7 +155,7 @@ type PageDialog = 'options' | 'edit' | 'delete' | 'unsave' | 'add-items' | 'add-
 
 /**
  * /saved/all and /saved/:collectionId — the items themselves: filter chips, the grid, and
- * Instagram's select mode (long-press a tile, or Opções › Selecionar) to add a selection to a
+ * the grid's select mode (long-press a tile, or Opções › Selecionar) to add a selection to a
  * collection, take it out of this one, or un-save it.
  *
  * /saved/cart is the market's cart button: it resolves to the person's "Carrinho" collection

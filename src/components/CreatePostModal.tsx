@@ -14,16 +14,16 @@ import { CanvasPicker } from './canvas/CanvasPicker';
 import { PostCoverEditor } from './PostCoverEditor';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
-import { cn, extractYouTubeUrl } from '../lib/utils';
+import { cn, extractExternalVideoUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { ContentTagFields } from './paths/ContentTagFields';
-import { YouTubeLinkField } from './video/YouTubeLinkField';
+import { ExternalVideoLinkField } from './video/ExternalVideoLinkField';
 import { VideoTitleField } from './video/VideoTitleField';
-import { parseYouTubeLink, youtubeWatchUrl } from '../lib/youtube';
+import { parseExternalVideoLink, externalVideoWatchUrl } from '../lib/externalVideo';
 import {
   CONTENT_TAGS_MESSAGES, cleanRoutePhrase, contentTagsErrorFrom, hashtagsError, parseHashtags, routePhraseError,
 } from '../lib/paths/contentTags';
@@ -62,7 +62,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
   const [newPostVerticalAlign, setNewPostVerticalAlign] = useState<VerticalAlign>(DEFAULT_VERTICAL_ALIGN);
   const [showCoverPicker, setShowCoverPicker] = useState(false);
   const [newPostVideoUrl, setNewPostVideoUrl] = useState('');
-  // Required on a YouTube video post (Paths, owner 2026-10-06); enforced by the database.
+  // Required on an external video post (Paths, owner 2026-10-06); enforced by the database.
   const [videoHashtags, setVideoHashtags] = useState('');
   const [videoRoute, setVideoRoute] = useState('');
   // Set by the first publish attempt: from then on every required field says what is missing.
@@ -113,10 +113,10 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
   }, []);
 
   useEffect(() => {
-    const youtubeUrl = extractYouTubeUrl(newPostContent);
-    if (youtubeUrl && postType !== 'video') {
+    const videoUrl = extractExternalVideoUrl(newPostContent);
+    if (videoUrl && postType !== 'video') {
       setPostType('video');
-      setNewPostVideoUrl(youtubeUrl);
+      setNewPostVideoUrl(videoUrl);
     }
   }, [newPostContent, postType]);
 
@@ -379,7 +379,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
       // toggle above, which is hidden while editingPostId is set). Every required
       // field is checked at once and the first one missing is brought into view;
       // each says for itself what it needs.
-      const videoId = parseYouTubeLink(newPostVideoUrl);
+      const videoId = parseExternalVideoLink(newPostVideoUrl);
       setVideoAttempted(true);
       if (!videoId || !newPostTitle.trim() || !videoTagsValid) {
         revealFirstInvalidField();
@@ -396,8 +396,8 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
             author_id: sessionUser.id,
             title: newPostTitle.trim(),
             content: newPostContent,
-            // One stored form for every video, whatever link was pasted (lib/youtube).
-            youtube_url: youtubeWatchUrl(videoId),
+            // One stored form for every video, whatever link was pasted (lib/externalVideo).
+            youtube_url: externalVideoWatchUrl(videoId),
             hashtags: parseHashtags(videoHashtags).tags,
             route_phrase: cleanRoutePhrase(videoRoute),
             referenced_article_id: referencedArticle?.id ?? null,
@@ -492,7 +492,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                   fixed-shape type-switcher + Post button). */}
               {postType === 'video' && (
                 <div className="space-y-4">
-                  <YouTubeLinkField
+                  <ExternalVideoLinkField
                     value={newPostVideoUrl}
                     onChange={setNewPostVideoUrl}
                     showError={videoAttempted}

@@ -192,7 +192,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
         </div>
       )}
 
-      {/* Search Bar (Reddit Style). Narrower than before (max-w-[690px] -> 420px) —
+      {/* Search Bar, centred in the header. Narrower than before (max-w-[690px] -> 420px) —
           the owner's call, a compact search box rather than one stretching most of
           the header. */}
       <div className="flex-1 hidden md:flex justify-center max-w-[420px]">
@@ -609,7 +609,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   }, [session]);
   const [supportMessage, setSupportMessage] = useState('');
   const [supportEmail, setSupportEmail] = useState('');
-  const [supportWhatsApp, setSupportWhatsApp] = useState('');
+  const [supportMessagingNumber, setSupportMessagingNumber] = useState('');
   const [supportFullName, setSupportFullName] = useState('');
   const [supportBusinessName, setSupportBusinessName] = useState('');
   const [sendingSupport, setSendingSupport] = useState(false);
@@ -662,7 +662,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     const body = encodeURIComponent(
       `Nome Completo: ${supportFullName}\n` +
       `Email: ${supportEmail}\n` +
-      `WhatsApp/Telefone: ${supportWhatsApp}\n` +
+      `WhatsApp/Telefone: ${supportMessagingNumber}\n` +
       `Página de Negócio: ${supportBusinessName || 'N/A'}\n\n` +
       `Mensagem:\n${supportMessage}`
     );
@@ -672,7 +672,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     
     setSupportMessage('');
     setSupportEmail('');
-    setSupportWhatsApp('');
+    setSupportMessagingNumber('');
     setSupportFullName('');
     setSupportBusinessName('');
     setShowSupportModal(false);
@@ -957,12 +957,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       />
                     </div>
                     <div className="ui-field">
-                      <label className="ui-field-label" htmlFor="support-whatsapp">{t('supportWhatsApp')}</label>
+                      <label className="ui-field-label" htmlFor="support-messaging-number">{t('supportMessagingNumber')}</label>
                       <input
-                        id="support-whatsapp"
+                        id="support-messaging-number"
                         type="text"
-                        value={supportWhatsApp}
-                        onChange={(e) => setSupportWhatsApp(e.target.value)}
+                        value={supportMessagingNumber}
+                        onChange={(e) => setSupportMessagingNumber(e.target.value)}
                         placeholder="+244..."
                       />
                     </div>

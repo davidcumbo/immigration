@@ -1,8 +1,8 @@
 /**
  * Text stories — the background presets, and the one renderer that draws them.
  *
- * A text story is the third kind of story, alongside photo and video: a short message on a
- * coloured background, the way Facebook status backgrounds work.
+ * A text story is the third kind of story, alongside photo and video: a short message painted
+ * on a coloured ground — the status background.
  *
  * WHY A FIXED ALLOWLIST, NOT A COLOUR THE CLIENT SENDS
  * The database stores only an `background_id`. It never stores CSS, a colour, or anything
@@ -84,7 +84,7 @@ export function storyBackgroundCss(background: StoryBackground): string {
 /**
  * How large the text should be for a given amount of it, as a fraction of the frame width.
  *
- * Facebook shrinks the type as a message grows, which is what keeps a two-word story
+ * The type shrinks as the message grows, which is what keeps a two-word story
  * dramatic and a long one readable. Expressed relative to the frame so the DOM preview and
  * the canvas thumbnail agree at any size.
  */

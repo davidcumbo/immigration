@@ -6,7 +6,7 @@ import { formatResetCountdown } from './resetCountdown';
 import './panfiloChat.css';
 
 /**
- * Panfilo.ai's chat, laid out like the Claude app (the owner, 2026-10-30: "a interface de chat de
+ * Panfilo.ai's chat — the assistant chat layout (the owner, 2026-10-30: "a interface de chat de
  * Panfilo.ai seja exactamente assim") — the ONE chat interface of every Panfilo.ai conversation, on
  * immitrip.com and on HIMMIH Business (AGENTS.md, "Panfilo.ai chats"):
  *

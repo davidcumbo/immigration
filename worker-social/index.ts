@@ -93,7 +93,7 @@ async function classify(content: string, env: Env): Promise<Classification> {
       max_tokens: 200, // a JSON verdict is tiny; this model has no hidden reasoning tokens
     });
     // Workers AI's .run() returns different shapes per model: some (llama-3.2-3b-instruct
-    // included) use the simple { response: string } form; others return an OpenAI-style
+    // included) use the simple { response: string } form; others return a chat-completions
     // { choices: [{ message: { content } }] } completion. Support both rather than assume.
     raw =
       typeof result?.response === "string" ? result.response :

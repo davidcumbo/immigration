@@ -57,7 +57,7 @@ const StoryEndStamps = lazy(() => import('./StoryEndStamps'));
  * The last page of the stories viewer, after the last story: the member's own photo, large, in
  * the middle, a bubble over it where their companions ask for news ("Estamos com saudades",
  * "Onde visitaste hoje?", …), a few of those companions' avatars "waiting for your story", and
- * the way to post one — laid out like the owner's reference (a Facebook profile-photo story,
+ * the way to post one — laid out as measured from the owner's reference (a profile-photo story,
  * 2026-10-09), in the platform's colours: the accent blue with black lettering, never red.
  *
  * The way to post one is the viewer's own bottom bar, where a story's comment field sits

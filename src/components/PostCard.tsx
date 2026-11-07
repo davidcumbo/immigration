@@ -9,9 +9,9 @@ import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
-import { cn, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
-import { youtubeIdOf, youtubeThumbnail } from '../lib/youtube';
-import { YouTubePlayer } from './video/YouTubePlayer';
+import { cn, extractExternalVideoUrl, formatRelativeTime } from '../lib/utils';
+import { externalVideoIdOf, externalVideoStill } from '../lib/externalVideo';
+import { ExternalVideoPlayer } from './video/ExternalVideoPlayer';
 import { REPORT_REASONS } from '../lib/reportReasons';
 import { markNotInterested } from '../lib/recommendations/client';
 import { recordRecEvent } from '../lib/recommendations/signals';
@@ -154,18 +154,18 @@ const PostCardImpl: React.FC<{
   const [isTruncated, setIsTruncated] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  const youtubeUrl = post.youtube_url || extractYouTubeUrl(post.content);
-  // Thumbnail + play overlay instead of a live iframe, so the card shows no
-  // YouTube chrome (logo, title bar, channel avatar, "Watch later"/"Share").
-  // The player only mounts inside the modal, on click (components/video/YouTubePlayer).
-  // Only an id in YouTube's own alphabet makes this a video post (lib/youtube).
-  const youtubeId = youtubeIdOf(youtubeUrl);
+  const videoUrl = post.youtube_url || extractExternalVideoUrl(post.content);
+  // Thumbnail + play overlay instead of a live iframe, so the card shows none of the
+  // video host's chrome (logo, title bar, channel avatar, its own save and share controls).
+  // The player only mounts inside the modal, on click (components/video/ExternalVideoPlayer).
+  // Only an id in the video host's own alphabet makes this a video post (lib/externalVideo).
+  const videoId = externalVideoIdOf(videoUrl);
   const [showVideoModal, setShowVideoModal] = useState(false);
-  const watch = variant === 'watch' && Boolean(youtubeId);
+  const watch = variant === 'watch' && Boolean(videoId);
 
   // Cover + slides. Video posts resolve to zero slides, so the player is untouched.
   const slides = React.useMemo(() => resolvePostSlides(post), [post.id, post.slides, post.content, post.youtube_url, post.image, post.backgroundId]);
-  const hasSlides = !youtubeId && slides.length > 0;
+  const hasSlides = !videoId && slides.length > 0;
 
   // Panel 0 is the cover, panels 1..N are the slides.
   const [slideIndex, setSlideIndex] = useState(() => getSlidePosition(post.id));
@@ -233,7 +233,7 @@ const PostCardImpl: React.FC<{
   // Reuse the exact cover selected by this card, including the shared video parser.
   // A Canvas preview is anticipated as soon as its existing query resolves.
   if (priority) {
-    preloadOpeningImages([youtubeId ? youtubeThumbnail(youtubeId, 'hq')
+    preloadOpeningImages([videoId ? externalVideoStill(videoId, 'hq')
       : canvasEntry ? resolveCanvasUrl(canvasEntry, 'preview')
       : post.backgroundId ? null : post.image]);
   }
@@ -457,7 +457,7 @@ const PostCardImpl: React.FC<{
 
     try {
       await runToggle(() => toggleSave.mutateAsync({ postId: post.id, isActive: wasSaved }));
-      // Instagram's "Guardado · Guardar na coleção" — and gone again if it was an un-save.
+      // The save prompt, "Guardado · Guardar na coleção" — and gone again if it was an un-save.
       if (wasSaved) dismissSavePrompt({ type: 'post', targetId: post.id });
       else promptSaveToCollection({ type: 'post', targetId: post.id });
     } catch (err) {
@@ -605,7 +605,7 @@ const PostCardImpl: React.FC<{
     }
   };
 
-  // A double tap on the media likes, as on Instagram: it never takes the like away, and on a post
+  // A double tap on the media likes: it never takes the like away, and on a post
   // already liked it only stamps again.
   const likeByDoubleTap = useDoubleTap(() => {
     if (isStamped) setStampReplays((count) => count + 1);
@@ -891,13 +891,13 @@ const PostCardImpl: React.FC<{
 
       {/* Media Content */}
       <div className="relative flex-1 min-h-0 overflow-hidden" onClick={likeByDoubleTap}>
-        {youtubeId ? (
+        {videoId ? (
           <div
             onClick={() => setShowVideoModal(true)}
             className="w-full h-full bg-black overflow-hidden relative cursor-pointer group/video"
           >
             <img
-              src={mediaSrc(youtubeId ? youtubeThumbnail(youtubeId, 'hq') : undefined)}
+              src={mediaSrc(videoId ? externalVideoStill(videoId, 'hq') : undefined)}
               alt={post.title || ''}
               className="w-full h-full object-cover opacity-80 group-hover/video:opacity-100 transition-opacity"
               referrerPolicy="no-referrer"
@@ -914,7 +914,7 @@ const PostCardImpl: React.FC<{
         ) : hasSlides ? (
           /* Cover first, then the slides — swipe horizontally without leaving the feed.
              Vertical scrolling still moves the feed; only the horizontal gesture
-             changes slide, as on Instagram. One fixed height for every post's
+             changes slide. One fixed height for every post's
              carousel (staticHeight) so swiping between panels never resizes the
              card — panels clip their overflow instead of growing it. */
           <PostCarousel
@@ -1084,7 +1084,7 @@ const PostCardImpl: React.FC<{
           </div>
         </div>
 
-      {/* On a video's page: the description in full, under the actions — YouTube's order. */}
+      {/* On a video's page: the description in full, under the actions — the player first, then the words. */}
       {watch && processedContent && (
         <div className="mt-3 rounded-2xl bg-surface-2 px-4 py-3" data-testid="video-description">
           {renderDescriptionHtml("prose dark:prose-invert max-w-none fs-15 leading-relaxed text-foreground")}
@@ -1092,10 +1092,10 @@ const PostCardImpl: React.FC<{
       )}
 
       {/* Video Modal — the player only exists here, on click, so the card
-          itself never shows YouTube's own chrome. */}
+          itself never shows the video host's own chrome. */}
       {createPortal(
         <AnimatePresence>
-          {showVideoModal && youtubeId && (
+          {showVideoModal && videoId && (
             <div
               className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
               onClick={() => setShowVideoModal(false)}
@@ -1115,8 +1115,8 @@ const PostCardImpl: React.FC<{
                 >
                   <X size={18} />
                 </button>
-                {youtubeId && (
-                  <YouTubePlayer videoId={youtubeId} title={post.title || t('video') || 'Vídeo'} autoplay className="rounded-none" />
+                {videoId && (
+                  <ExternalVideoPlayer videoId={videoId} title={post.title || t('video') || 'Vídeo'} autoplay className="rounded-none" />
                 )}
               </motion.div>
             </div>
@@ -1169,7 +1169,7 @@ const PostCardImpl: React.FC<{
                 <div className="divide-y divide-border pb-[env(safe-area-inset-bottom)]">
                   {isOwnPost ? (
                     <>
-                      {!youtubeId && (
+                      {!videoId && (
                         <button
                           type="button"
                           onClick={handleEditPost}
@@ -1252,7 +1252,7 @@ const PostCardImpl: React.FC<{
         document.body
       )}
 
-      {/* Comments — Instagram-style bottom sheet opened from the feed card.
+      {/* Comments — a bottom sheet opened from the feed card.
           It has its own overlay/backdrop so it remains above the card.
           Portaled to document.body for the same reason ShareMenu is below:
           this card's own root is a motion.div animating `y`, which gives it

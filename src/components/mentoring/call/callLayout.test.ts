@@ -5,7 +5,7 @@ import { cameraSide, mirrorsCamera, nextCamera } from './callDevices';
 const BOUNDS = { left: 12, top: 76, right: 378, bottom: 700 };
 const SIZE = { width: 112, height: 160 };
 
-describe('a floating window settles in a corner (WhatsApp\'s minimised call, the self view)', () => {
+describe('a floating window settles in a corner (the minimised call, the self view)', () => {
   it('sits flush against the corner it is given, inside the bounds', () => {
     expect(cornerPosition('top-left', SIZE, BOUNDS)).toEqual({ left: 12, top: 76 });
     expect(cornerPosition('top-right', SIZE, BOUNDS)).toEqual({ left: 378 - 112, top: 76 });

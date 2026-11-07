@@ -13,7 +13,7 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { youtubeIdOf, youtubeThumbnail, type VideoWatchState } from '../../lib/youtube';
+import { externalVideoIdOf, externalVideoStill, type VideoWatchState } from '../../lib/externalVideo';
 import { recordPathSignal } from '../../lib/paths/signals';
 import type { RelatedVideo } from '../../lib/paths/types';
 import { Skeleton } from '../ui/Skeleton';
@@ -27,12 +27,12 @@ interface RelatedVideosProps {
 }
 
 /**
- * YouTube's own thumbnail for a video, straight from YouTube's image host — nothing is
+ * The video's still, straight from the video host's own image server — nothing is
  * downloaded, rehosted or proxied (§19).
  */
-function thumbnailFor(youtubeUrl: string | null): string | null {
-  const id = youtubeIdOf(youtubeUrl);
-  return id ? youtubeThumbnail(id, 'mq') : null;
+function thumbnailFor(videoUrl: string | null): string | null {
+  const id = externalVideoIdOf(videoUrl);
+  return id ? externalVideoStill(id, 'mq') : null;
 }
 
 function RelatedVideoRow({ video }: { video: RelatedVideo }) {
@@ -40,7 +40,7 @@ function RelatedVideoRow({ video }: { video: RelatedVideo }) {
   const thumbnail = thumbnailFor(video.youtube_url);
   // The viewer picked this one: its page shows the player at once and starts it (PostPage).
   const watchState: VideoWatchState | undefined = video.youtube_url
-    ? { video: { youtubeUrl: video.youtube_url, title: video.title, autoplay: true } }
+    ? { video: { videoUrl: video.youtube_url, title: video.title, autoplay: true } }
     : undefined;
 
   return (

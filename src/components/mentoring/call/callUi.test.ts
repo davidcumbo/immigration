@@ -46,7 +46,7 @@ describe('the call is the story viewer (the owner, 2026-10-17)', () => {
   });
 });
 
-describe('minimised exactly like WhatsApp', () => {
+describe('the minimised call: the floating window', () => {
   it('lives above the routes: leaving the page minimises, only End hangs up', () => {
     const runtime = call('CallRuntime.tsx');
     expect(runtime).toContain('onMinimize={minimize}');

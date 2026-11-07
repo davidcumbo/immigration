@@ -3,7 +3,7 @@
  *
  * Kept as a single component so PostPage's own tree stays a one-line change and so there
  * is exactly one place where "Paths failed" is handled. It renders below the existing
- * PostCard and never wraps, replaces or reaches into it — the YouTube embed, the card and
+ * PostCard and never wraps, replaces or reaches into it — the external video embed, the card and
  * every existing interaction are untouched (§3, §24).
  *
  * TWO PATH SURFACES, NEVER BOTH AT ONCE:
@@ -47,7 +47,7 @@ export function PathVideoExtras({ postId }: PathVideoExtrasProps) {
    * One viewing session per post visit.
    *
    * Measured at the page level rather than inside the player, because the platform embeds
-   * YouTube as a plain <iframe> with no IFrame API — there is no way to observe playback
+   * the external video as a plain <iframe> with no player API — there is no way to observe playback
    * itself. What IS real is how long this page stayed open, so that is what gets recorded:
    * a `video_open` on arrival, then either a quick-abandon or a dwell-time `video_watch`
    * on leaving. No completion event and no percentage is ever emitted here, because

@@ -436,6 +436,8 @@ const PAYMENT_FILES = [
   'worker/index.ts',
   'src/lib/paymentContract.ts',
   'functions/api/[[path]].ts',
+  'functions/_middleware.ts',
+  'functions/pagesDevRedirect.ts',
   'wrangler.worker.jsonc',
   'scripts/console-isolation.mjs',
 ];

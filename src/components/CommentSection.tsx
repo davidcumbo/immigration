@@ -70,7 +70,7 @@ function countCommentTree(nodes: Comment[]): number {
   return nodes.reduce((sum, n) => sum + 1 + countCommentTree(n.replies || []), 0);
 }
 
-// Instagram keeps a conversation visually shallow even when people reply to
+// A conversation stays visually shallow even when people reply to
 // another reply. Preserve the real parent_id relationships in the database,
 // but present every descendant in one tidy reply rail under the root comment.
 function flattenCommentTree(nodes: Comment[]): Comment[] {

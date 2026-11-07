@@ -43,14 +43,13 @@ interface ShortsBrowseGridProps {
  *
  * This is the Home feed's old "Vídeos" tab, moved out whole — query, poster tokens,
  * paging and viewer — so the two video surfaces could trade places (Home now shows the
- * YouTube videos this page used to list). Nothing about playback changed in the move: the
+ * external videos this page used to list). Nothing about playback changed in the move: the
  * grid still owns no <video> of its own and still opens the same ShortViewerModal every
  * other surface opens, which is where views, likes, comments and shares are recorded.
  *
  * Recency-ordered with a before-cursor, mirroring ShortViewerModal's own paging for the
  * same shorts_browse_feed. Not exclusion-based like the swipe feed: a browse grid is
- * expected to keep showing something already watched, the same way Instagram's own Reels
- * tab does.
+ * expected to keep showing something already watched.
  */
 export function ShortsBrowseGrid({
   enabled = true, emptyMessage, endMessage, className, sponsored = false,
@@ -75,8 +74,8 @@ export function ShortsBrowseGrid({
     getNextPageParam: (lastPage) => (lastPage.items.length > 0 ? lastPage.nextBefore : undefined),
     maxPages: INFINITE_QUERY_MAX_PAGES.shorts,
     ...FEED_FRESHNESS,
-    // Unlike the vertical player, the grid does not loop — it behaves like Instagram's own
-    // Reels tab, which stops once it has shown everything rather than repeating.
+    // Unlike the vertical player, the grid does not loop — it stops once it has shown
+    // everything rather than repeating.
     enabled,
   });
 

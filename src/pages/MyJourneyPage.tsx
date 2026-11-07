@@ -211,7 +211,7 @@ interface JourneyDocument {
 const discoveryMarkdownComponents = { a: PanfiloLink };
 
 // Translation keys the discovery chat's loading indicator cycles through while waiting
-// for the first token — mirrors Claude Code's own rotating-verb spinner.
+// for the first token — the label rotates through a few verbs rather than sitting still.
 const DISCOVERY_LOADING_VERB_KEYS = [
   'panfiloThinking',
   'panfiloAnalyzing',
@@ -430,7 +430,7 @@ export function MyJourneyPage() {
   // assistant sends spends usage.
   const [discoveryAiUsage, setDiscoveryAiUsage] = useState<AiUsageStatus | null>(null);
   // Cycles the loading label ("A pensar...", "A analisar...", etc.) while waiting for the
-  // first token, the same way Claude Code's own spinner rotates verbs during long work.
+  // first token, so a long wait reads as work in progress rather than a frozen label.
   const [discoveryLoadingVerbIndex, setDiscoveryLoadingVerbIndex] = useState(0);
   // Handed over by the Home's Panfilo.ai box (lib/panfiloLaunch.ts: the member's words, or just a tap on its avatar
   // and name): the chat is open and full screen from the very first frame, never the page first and the chat after.

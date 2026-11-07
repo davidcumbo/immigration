@@ -14,7 +14,7 @@
          attributes it sets. A file, not inline: the CSP has no 'unsafe-inline'. -->
     <script src="/boot-splash.js"></script>
     <style>
-      /* Launch screen, Instagram's layout: the mark alone in the optical centre, the name at
+      /* Launch screen: the mark alone in the optical centre, the name at
          the foot. Colours are the theme tokens of src/index.css (--theme-background /
          --theme-foreground), written out because this paints before that stylesheet loads. */
       #boot-splash { display: none; }
@@ -106,7 +106,7 @@
     <meta property="og:locale:alternate" content="fr_FR" />
     <meta property="og:locale:alternate" content="es_ES" />
 
-    <!-- Twitter Card -->
+    <!-- Link-preview card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="HIMMIH TRIP — Plataforma Global de Imigração, Vistos e Mobilidade Internacional" />
     <meta name="twitter:description" content="Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes." />
@@ -146,12 +146,12 @@
          public/icons/icon-512.png (the 248px header file blurs at 168pt on a 3x
          screen; only the white connected to the edge was removed, so the plane's
          highlights stay and it still reads on black) — with the name
-         HIMMIH TRIP at the foot — the owner's call (2026-10-06), after
-         Instagram's. Dark is the default and matches manifest background_color
+         HIMMIH TRIP at the foot — the owner's call (2026-10-06).
+         Dark is the default and matches manifest background_color
          (#000000), so the OS-drawn first frame meets it without a seam; a member
          on the light theme sees that one OS frame in black. Only ever visible
          in standalone/home-screen mode (see the <head> script above) — a plain
-         browser tab never sees it, same as Instagram's own web vs. app split.
+         browser tab never sees it: the web and the installed app split there.
          Plain static markup on purpose: it has to paint before the stylesheet,
          the fonts, or any JS has loaded, which is the whole point (replacing
          what would otherwise be a blank flash on a cold app launch). Removed

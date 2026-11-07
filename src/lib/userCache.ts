@@ -99,7 +99,7 @@ export function purgeCacheEntries(): void {
 /**
  * Secrets the app once kept in the browser and no longer reads.
  *
- * A Gemini API key the user pasted into their profile used to be stored here, un-namespaced,
+ * A model API key the user pasted into their profile used to be stored here, un-namespaced,
  * with no way to remove it — and nothing uses it any more (AI calls go through the Worker).
  * It outlived sign-out, so the next account on a shared device could read someone else's key.
  * Forgotten at startup as well as at sign-out: nothing needs it to survive even one load.

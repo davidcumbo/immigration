@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import type { SavedItemRef } from './savedItems';
 
 /**
- * The "Guardado · Guardar na coleção" prompt, as on Instagram: saving anything raises a short
- * snackbar, and its action opens the "Guardar em" sheet for that item.
+ * The "Guardado · Guardar na coleção" save prompt: saving anything raises a short
+ * snackbar, and its action opens the collection chooser ("Guardar em") for that item.
  *
  * A module store rather than a context, so any save button — the feed card, a Short, a job, a
  * stay — can raise it with one call and no provider threading. SaveToCollectionHost (mounted

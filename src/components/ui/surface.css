@@ -524,7 +524,7 @@ body .ui-field textarea,
 body textarea.ui-input { resize: vertical; }
 body .ui-field :is(input, textarea, select):focus,
 body .ui-input:focus { outline: none; }
-/* The filled search field (SearchField variant="filled", Instagram's): no outline in any state —
+/* The filled search field (SearchField variant="filled"): no outline in any state —
    the caret shows where the typing goes (the owner, 2026-10-29). */
 body input.ui-search-filled:focus,
 body input.ui-search-filled:focus-visible,

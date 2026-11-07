@@ -119,7 +119,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
     // sideways on a 320px phone, whatever a long client name or price does.
     // One column like a phone's settings: the panel lists the statistics and the tools, and each
     // tool opens as its own screen whose bar goes back to the panel (the owner, 2026-10-24:
-    // "organize o painel … assim como do Instagram").
+    // "organize o painel").
     <div className="ui-page min-h-screen bg-background text-foreground overflow-x-hidden">
       <div className="hub-shell mx-auto px-1 sm:px-4 pb-16">
         {onPanel ? (

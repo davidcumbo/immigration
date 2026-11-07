@@ -148,7 +148,7 @@ export function ContentPreferences() {
         />
       </UiCard>
 
-      {/* Starting over (Instagram's "reset suggested content"): the behavioural profile is erased
+      {/* Starting over (resetting the suggested content): the behavioural profile is erased
           server-side — the same erasure the activity switch does when turned off — and learning
           resumes at once if it was on. The explicit objectives above are kept: they were chosen. */}
       <UiSectionLabel>{t('recResetTitle')}</UiSectionLabel>

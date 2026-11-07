@@ -81,7 +81,7 @@ export function SavedThumb({ view, tokens, iconSize = 18 }: { view?: SavedItemVi
 
 /**
  * A collection's picture. A chosen cover fills it; otherwise the four newest items make a 2×2
- * mosaic (fewer than four leave the remaining cells as quiet surface, as on Instagram); an empty
+ * mosaic (fewer than four leave the remaining cells as quiet surface); an empty
  * collection shows the bookmark.
  */
 export function SavedCover({
@@ -130,7 +130,7 @@ const LONG_PRESS_MS = 450;
 
 /**
  * One saved item in the grid. A tap opens it (or toggles it while selecting); a long press
- * starts selecting with this tile chosen — the gesture Instagram uses on the same grid.
+ * starts selecting with this tile chosen.
  */
 export function SavedTile({
   view,

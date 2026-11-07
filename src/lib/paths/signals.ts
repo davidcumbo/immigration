@@ -6,8 +6,8 @@
  * blocks, or ever awaits on the render path — a telemetry failure must be invisible to
  * someone watching a video (§24, §27).
  *
- * WHAT MAY BE EMITTED (§19). The platform embeds YouTube as a plain <iframe> with no
- * IFrame API, so from that surface we genuinely cannot know whether a video finished or
+ * WHAT MAY BE EMITTED (§19). The platform embeds external video as a plain <iframe> without
+ * the host's player API, so from that surface we genuinely cannot know whether a video finished or
  * what fraction was watched. This module therefore never emits `video_complete` and never
  * sets `percentWatched` for embed playback; it reports real elapsed dwell time instead.
  * Fabricating a completion figure would corrupt the scoring with data nobody measured.

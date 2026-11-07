@@ -12,7 +12,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { safeInstagramHref, safeWhatsAppHref } from '../lib/safeUrl';
+import { socialHandleHref, messagingNumberHref } from '../lib/safeUrl';
 import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
@@ -654,10 +654,10 @@ export function RelationshipsPage() {
                     contacts={(cand.whatsapp || cand.instagram) && (
                       <span className="mt-1 flex flex-wrap gap-2">
                         {cand.whatsapp && (
-                          <a href={safeWhatsAppHref(cand.whatsapp)} target="_blank" rel="noopener noreferrer" className="ui-chip" title="WhatsApp">WhatsApp</a>
+                          <a href={messagingNumberHref(cand.whatsapp)} target="_blank" rel="noopener noreferrer" className="ui-chip" title="WhatsApp">WhatsApp</a>
                         )}
                         {cand.instagram && (
-                          <a href={safeInstagramHref(cand.instagram)} target="_blank" rel="noopener noreferrer" className="ui-chip" title="Instagram">Instagram</a>
+                          <a href={socialHandleHref(cand.instagram)} target="_blank" rel="noopener noreferrer" className="ui-chip" title="Instagram">Instagram</a>
                         )}
                       </span>
                     )}
@@ -722,7 +722,7 @@ export function RelationshipsPage() {
               </label>
               {/* Social media connections — dating-specific contact details */}
               <label className="ui-field">
-                <span className="ui-field-label">{t('instagramOptional')}</span>
+                <span className="ui-field-label">{t('socialHandleOptional')}</span>
                 <input
                   type="text"
                   value={datingSettings.instagram}
@@ -732,7 +732,7 @@ export function RelationshipsPage() {
                 />
               </label>
               <label className="ui-field">
-                <span className="ui-field-label">{t('whatsappOptional')}</span>
+                <span className="ui-field-label">{t('messagingNumberOptional')}</span>
                 <input
                   type="text"
                   value={datingSettings.whatsapp}

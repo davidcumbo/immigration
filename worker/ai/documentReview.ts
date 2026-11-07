@@ -8,7 +8,7 @@ import {
   type DocumentReview,
 } from "../../src/lib/panfiloDocumentReview";
 import { AI_SERVER_SAFETY_RULES } from "./safety";
-import type { BeginTurnInput, BeginTurnResult, ReleaseTurnResult, SettleTurnInput, SettleTurnResult, TurnLimit } from "./usage";
+import { AI_FEATURE, type BeginTurnInput, type BeginTurnResult, type ReleaseTurnResult, type SettleTurnInput, type SettleTurnResult, type TurnLimit } from "./usage";
 
 /**
  * POST /api/ai/document-review — the Documents tab's AI analysis, done by the server.
@@ -184,7 +184,7 @@ export async function runDocumentReview(input: ReviewInput, deps: ReviewDeps): P
   });
 
   const reservation = await deps.usage.begin({
-    feature: "gemini_vision",
+    feature: AI_FEATURE.vision,
     modelId: deps.modelId,
     estimatedInputTokens: Math.ceil((prompt.length + AI_SERVER_SAFETY_RULES.length) / RESERVE_CHARS_PER_TOKEN) + REVIEW_FILE_TOKEN_ALLOWANCE,
     maxOutputTokens: REVIEW_MAX_OUTPUT_TOKENS,

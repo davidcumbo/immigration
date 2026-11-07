@@ -3,7 +3,7 @@
  *
  * `planCompression` is the whole decision of what happens to a picked video. The cases are
  * the real files found in the catalogue when it was audited: 15 Mbps 1080p camera clips of
- * 70 MB, already-light WhatsApp forwards, HEVC from newer phones.
+ * 70 MB, already-light forwards from a chat app, HEVC from newer phones.
  */
 import { describe, expect, it } from 'vitest';
 import { SHORTS_DELIVERY } from './shortsConfig';

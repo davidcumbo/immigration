@@ -2,7 +2,7 @@
  * Paths — shared vocabulary.
  *
  * Paths is an intelligence layer over content that already exists. It does not replace the
- * feed, Shorts, the YouTube embed or any recommender; it adds a content graph, an intent
+ * feed, Shorts, the external video embed or any recommender; it adds a content graph, an intent
  * layer and a Path layer on top of them.
  *
  * The five concepts stay deliberately distinct (and so do the types below):
@@ -61,8 +61,8 @@ export function mayInfluenceRanking(confidence: PathConfidence): boolean {
 /**
  * Behavioural signal types.
  *
- * IMPORTANT — only emit what can genuinely be measured (§19). The platform embeds YouTube
- * as a plain <iframe> with no IFrame API, so on that surface there is no way to know
+ * IMPORTANT — only emit what can genuinely be measured (§19). The platform embeds external
+ * video as a plain <iframe> without the host's player API, so on that surface there is no way to know
  * whether a video finished. `video_complete` and `percentWatched` therefore must NOT be
  * emitted from the embed; the honest substitute is dwell time on `video_watch`. Both
  * remain in the vocabulary for surfaces that can really measure them.

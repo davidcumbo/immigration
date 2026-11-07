@@ -9,7 +9,7 @@ import { LIST_SECTIONS, meaningful, type ListSection, type TalentProfile } from 
  * title nor a company) are not errors: they are simply not saved until they do (savePayload).
  */
 
-export type IssueCode = 'phone' | 'email' | 'linkedin' | 'https' | 'year' | 'tooLong' | 'tooMany';
+export type IssueCode = 'phone' | 'email' | 'professionalProfile' | 'https' | 'year' | 'tooLong' | 'tooMany';
 
 export interface Issue {
   /** `phone`, `linkedin_url`, `experiences.2.start_year`, … */
@@ -19,7 +19,7 @@ export interface Issue {
 
 const PHONE = /^\+?[0-9 ()./-]{5,30}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const LINKEDIN = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/[^\s@]*$/i;
+const PROFESSIONAL_PROFILE_URL = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/[^\s@]*$/i;
 const HTTPS = /^https:\/\/[^/?#@\s]+\.[^/?#@\s]+/;
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -61,8 +61,8 @@ export function profileIssues(profile: TalentProfile): Issue[] {
   if (phone && !PHONE.test(phone)) issues.push({ path: 'phone', code: 'phone' });
   const email = text(profile.professional_email);
   if (email && !EMAIL.test(email)) issues.push({ path: 'professional_email', code: 'email' });
-  const linkedin = text(profile.linkedin_url);
-  if (linkedin && !LINKEDIN.test(linkedin)) issues.push({ path: 'linkedin_url', code: 'linkedin' });
+  const professionalProfile = text(profile.linkedin_url);
+  if (professionalProfile && !PROFESSIONAL_PROFILE_URL.test(professionalProfile)) issues.push({ path: 'linkedin_url', code: 'professionalProfile' });
   const portfolio = text(profile.portfolio_url);
   if (portfolio && !HTTPS.test(portfolio)) issues.push({ path: 'portfolio_url', code: 'https' });
 

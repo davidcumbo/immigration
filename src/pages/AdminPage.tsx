@@ -429,7 +429,7 @@ export function AdminPage() {
   // Same sub-tab treatment for Desativados (users vs. businesses) and Geral
   // (charts grouped by concern instead of one long scroll).
 
-  // --- AI plans (Claude-Code-style session/week allowances) + manual subscriptions ---
+  // --- AI plans (the allowance layer: session/week allowances) + manual subscriptions ---
   const [aiPlans, setAiPlans] = useState<AiPlan[]>(() => cachedAdminPage?.aiPlans || []);
   const [aiPendingRequests, setAiPendingRequests] = useState<AiSubscriptionRequestRow[]>(() => cachedAdminPage?.aiPendingRequests || []);
   // One search for both request queues: part of a transfer reference (HP-/HK-, as on the bank statement), a name or an e-mail.
@@ -2286,7 +2286,7 @@ export function AdminPage() {
                 </DashTabs>
               </div>
 
-              {/* AI plans (Claude-Code-style session/week allowances). */}
+              {/* AI plans (the allowance layer: session/week allowances). */}
               {creditsSection === 'ai_plans' && (
                 <DashCard
                   span={12}

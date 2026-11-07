@@ -20,15 +20,15 @@
 
 @theme {
   /* The interface face is the device's own system font — SF Pro on iPhone/Mac, Segoe UI on
-     Windows, Roboto on Android — the same stack Instagram uses, so the platform reads like the
-     social apps its members already know (owner's call). Newsreader stays only where the
+     Windows, Roboto on Android — the system font stack, so the platform reads like the
+     apps its members already know (owner's call). Newsreader stays only where the
      content itself is typeset: post slides, story polls and the journey report ask for it
      explicitly through `font-serif` / inline styles. */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-serif: "Newsreader", ui-serif, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
-  /* The platform's reading size is 14px on a 20px line (Instagram's scale). The `.text-base`
+  /* The platform's reading size is 14px on a 20px line. The `.text-base`
      utility below already said so, but `@apply text-base` reads THIS token, which Tailwind
      defaults to 16px — so unclassed body text, paragraphs and list items were 16px while
      every `text-base` element was 14px. One token, one size. */
@@ -127,8 +127,8 @@
 :root {
   /* Shared editorial palette. The light UI and printable-looking documents use
      the same paper, ink and divider values, so they cannot visually drift.
-     The canvas is pure white (owner's call — a Twitter-white light mode, not the
-     warm #EEEEEB it used to be). Changed here rather than only on
+     The canvas is pure white (owner's call — not the warm #EEEEEB it used to be).
+     Changed here rather than only on
      `--theme-background` below so the journey document's own canvas follows the
      UI instead of drifting away from it, which is what this shared block is for.
      Legibility only improves: white is the lightest possible ground, so every
@@ -436,7 +436,7 @@
   body {
     @apply bg-background text-foreground font-sans text-base;
     font-family: var(--font-sans);
-    /* 14px text on a 20px line — Instagram's reading size with iOS's rhythm. */
+    /* 14px text on a 20px line — the platform reading scale with iOS's rhythm. */
     line-height: 1.43;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -559,7 +559,7 @@
     background-color: var(--color-input) !important;
   }
 
-  /* The filled search field (SearchField variant="filled", Instagram's search) is the one input
+  /* The filled search field (SearchField variant="filled", the search page's field) is the one input
      drawn on a fill of its own: the text colour at 12 %, a lighter grey than the page in dark mode
      and a darker one in light mode (the owner, 2026-10-29). */
   #root input.ui-search-filled {
@@ -691,7 +691,7 @@ body[data-scroll-pinned] {
   }
 }
 
-/* Instagram-like platform scale: compact 14px reading text, 12px metadata and
+/* The platform reading scale: compact 14px reading text, 12px metadata and
    restrained headings. Keeping the scale here makes every page consistent,
    including legacy components that still use Tailwind size utilities. */
 @layer utilities {
@@ -708,7 +708,7 @@ body[data-scroll-pinned] {
 }
 
 /* Remove illegibly small one-off values left in older cards and mobile views.
-   Instagram-style metadata never drops below 12px. */
+   Metadata never drops below 12px. */
 #root :where(
   .fs-6\.5,
   .fs-8\.5,
@@ -1112,7 +1112,7 @@ body::-webkit-scrollbar {
   font-size: smaller;
 }
 
-/* Full-screen focus logic - Hides app bars when TikTok-style modals are active */
+/* Full-screen focus logic - Hides app bars while a full-screen viewer is open */
 body.no-nav nav,
 body.no-nav [role="navigation"],
 body.no-nav .fixed.bottom-6,

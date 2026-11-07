@@ -6,8 +6,8 @@
  * Run after `vite build` (package.json: build, build:web, pages:deploy, cf:deploy). It reads the
  * built dist/index.html, so each page keeps the hashed bundles of that build, and writes
  * dist/about.html, dist/terms.html, ... — Cloudflare serves /about from about.html. Each file is
- * index.html with the page's own head (title, description, canonical, Open Graph, Twitter card,
- * JSON-LD) and its whole article in the body; see src/lib/staticPages.ts for how and why.
+ * index.html with the page's own head (title, description, canonical, Open Graph, twitter:* card
+ * tags, JSON-LD) and its whole article in the body; see src/lib/staticPages.ts for how and why.
  *
  * It fails (non-zero) rather than write a page with the wrong head: an index.html that no longer
  * matches what the transform expects, a missing stylesheet, or a missing public/seo-static.js.

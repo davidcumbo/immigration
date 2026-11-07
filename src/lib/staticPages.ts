@@ -7,7 +7,7 @@
  * JavaScript ran did /about become "About". A crawler that does not run JavaScript, a link
  * preview, and Google's first pass all saw "/about is a copy of the home page". Here each of the
  * five pages gets its own file: the built index.html with that page's head (title, description,
- * canonical, Open Graph, Twitter card, JSON-LD) and its full article in the body.
+ * canonical, Open Graph, the `twitter:*` card tags, JSON-LD) and its full article in the body.
  *
  * The article is drawn by the same component the app uses (SitePageView), shown as a full-screen
  * layer (#seo-static) above the empty #root until the app has painted the real page, which then

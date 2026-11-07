@@ -27,7 +27,7 @@ function windowLabel(type: AiLimitType, t: Translate): string {
   return t('aiWindowCredits');
 }
 
-/** "You've hit your weekly limit · resets in 5d" — Claude Code's exact one-line phrasing. */
+/** "You've hit your weekly limit · resets in 5d" — the limit notice in one line. */
 function limitReachedText(limit: AiLimitError['limit'], t: Translate): string {
   // "You've hit your AI credits" doesn't parse — the wallet gets its own sentence.
   const head =
@@ -46,7 +46,7 @@ function approachingText(percent: number, type: AiLimitType, resetsAt: string | 
 }
 
 /**
- * The in-chat usage notice, styled after Claude Code's: a single compact line pinned
+ * The in-chat usage notice: a single compact line pinned
  * directly above the composer, with a "View usage" link that opens the usage panel and an
  * × to dismiss. Kept red in both states (approaching AND reached) per the owner's explicit
  * instruction — red text and border, never a red fill (AGENTS.md) — this bar only ever appears
@@ -137,8 +137,8 @@ export const AiUsageBanner: React.FC<{
 /**
  * The same limit message as a dim bullet line inside the transcript itself, standing in for
  * the assistant reply that was refused — so a user scrolling back sees WHY the conversation
- * stopped there, instead of an unexplained gap. Mirrors how Claude Code prints its limit
- * notice into the message stream.
+ * stopped there, instead of an unexplained gap. The limit notice becomes part of the
+ * message stream itself.
  */
 export const AiLimitInlineNotice: React.FC<{ limitError: AiLimitError | null }> = ({ limitError }) => {
   const { t } = useLanguage();

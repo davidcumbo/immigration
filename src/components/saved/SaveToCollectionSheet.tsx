@@ -23,7 +23,7 @@ import { SavedCover, formatSavedCount } from './SavedMedia';
 import './saved.css';
 
 /**
- * "Guardar em" — Instagram's collection chooser.
+ * "Guardar em" — the collection chooser.
  *
  * With `item`, each row toggles that one thing in or out of a collection and the sheet stays open
  * (a thing can live in several). With `savedItemIds` (a selection on the Saved page), a row adds

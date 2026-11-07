@@ -419,7 +419,7 @@ describe('Short card caption: never changes under a finger', () => {
     .find((node) => node.textContent === 'Visto Fácil')!
     .closest('div.absolute')!;
 
-  it('draws the name bold and the description in regular weight, as Instagram does', async () => {
+  it('draws the name bold and the description in regular weight', async () => {
     await render({ overrides: { caption: 'Como tirar o visto' } });
     const name = [...host.querySelectorAll('a[href="/profile/author"] span')].find((node) => node.textContent === 'Visto Fácil')!;
     expect(name.className).toContain('font-bold');

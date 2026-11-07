@@ -405,8 +405,8 @@ lento que o desenho transformou em falha.
   do painel faz 1 chamada sem ferramentas e 2–4 com ferramentas: **≈ 5–20 turnos/min na plataforma
   inteira** antes de o modelo principal responder 429.
 - `@cf/zai-org/glm-4.7-flash`: 300 pedidos/min (o tecto por defeito de geração de texto).
-- Gemini (`google-ai-studio/gemini-2.5-flash`, chave guardada no gateway) e OpenAI
-  (`gpt-4.1-mini`, chave da Worker): os tectos são os do escalão de cada conta — não verificados.
+- Segundo nível de reserva (`google-ai-studio/gemini-2.5-flash`, chave guardada no gateway) e
+  terceiro (`gpt-4.1-mini`, chave da Worker): os tectos são os do escalão de cada conta — não verificados.
   A nota F8 de 2026-10-05 dá o `gemini-2.5-flash` como possivelmente retirado.
 - Por turno do painel, além do modelo: ~6–10 chamadas ao Postgres (`ai_begin_turn`,
   `ai_settle_turn`, `log_ai_instruction_usage`, `relocation_dashboard_v1`, perfil, documentos,
@@ -425,7 +425,7 @@ e a página volta a tentar. **Mas responder a todos exige capacidade contratada,
   pré-pagos do AI Gateway e pôr o Workers AI em Unified Billing (20 → 50/min), e pedir um limite
   maior para o GLM-5.3-Flash no *Custom Requirements Form* do Workers AI.
 - **> 100 turnos/min sustentados** (`ai_turn_served` nos Workers Logs): contratar débito com tecto
-  publicado (escalão da OpenAI e/ou Gemini pago, ou um modelo Workers AI de 300/min como principal
+  publicado (escalão pago do fornecedor do terceiro e/ou do segundo nível, ou um modelo Workers AI de 300/min como principal
   dos turnos sem ferramentas) e repartir a cadeia por capacidade — não só em fallback.
 - **`ai_begin_turn` + `ai_settle_turn` > 50 chamadas/s ou p95 > 50 ms:** a instância (§1); o dinheiro
   fica no Postgres (decisão tomada), o que cresce é a base.

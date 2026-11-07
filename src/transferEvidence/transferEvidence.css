@@ -1,6 +1,6 @@
 /* Bank-transfer evidence (src/transferEvidence/): the selfie countdown, HIMMIH TRIP's question in HIMMIH Ads and HIMMIH
    Business, and the staff panel's extras. The platform's ultra-dark surface (AGENTS.md): black canvas, #131315 cards,
-   #0A0A0B fields, #34353A borders, white text, slate grey for the rest, Twitter blue with black letters. immitrip.com's
+   #0A0A0B fields, #34353A borders, white text, slate grey for the rest, the platform blue with black letters. immitrip.com's
    light theme gets the light counterparts. No red here: errors take each app's own error class. The staff panel itself
    is drawn with the dashboard kit (src/dashboard/people.css), like the admin's user page. */
 .te-selfie, .te-ask-backdrop, .te-lightbox {

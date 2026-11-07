@@ -8,7 +8,7 @@ import { UiCard, UiSectionLabel } from '../ui/Surface';
 import './settings.css';
 
 /**
- * Settings › Ajuda e apoio, after Instagram's own: the ways to get help that already
+ * Settings › Ajuda e apoio, one settings list: the ways to get help that already
  * exist — reporting a problem to the team, the account's standing, the plan, the community's help
  * requests, the support conversation in Messages, the support mailbox — then "your support
  * activity", and Panfilo.ai as the one wide action. Nothing here is a new channel; this is the one

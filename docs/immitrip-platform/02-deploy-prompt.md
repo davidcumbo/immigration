@@ -1,6 +1,6 @@
 # Prompt de deploy — trabalho de 2026-10-22 (branch `claude/optimistic-faraday-us4nfd`)
 
-Cole o texto abaixo no Claude Code da sua máquina, dentro da pasta do projeto, com o `wrangler`
+Cole o texto abaixo numa sessão da sua máquina, dentro da pasta do projeto, com o `wrangler`
 já autenticado e o `.mcp.json` (token de gestão do Supabase) presente. Nada aqui pede tokens em
 chat: as credenciais ficam na sua máquina.
 
@@ -93,8 +93,8 @@ e itens reais clicáveis no chat; marcações pelo Panfilo com cartão de confir
 sugeridas pelo tipo de caso. O branch já inclui o `main` até `f77b50d` (perfil, especialista = perfil,
 artigos, Gostar/Repostar), para o deploy não retirar nada do que está em produção.
 
-Não há migrações novas de hoje nem segredos novos: só o Worker e o site. Cole o texto abaixo no Claude
-Code da sua máquina, dentro da pasta do projeto, com o `wrangler` autenticado e o `.mcp.json` presente.
+Não há migrações novas de hoje nem segredos novos: só o Worker e o site. Cole o texto abaixo numa
+sessão da sua máquina, dentro da pasta do projeto, com o `wrangler` autenticado e o `.mcp.json` presente.
 
 ---
 

@@ -137,7 +137,7 @@ const INTENT_LEXICON: Readonly<Record<Exclude<SearchIntent, 'entity_lookup' | 'g
     'communaute', 'communautes', 'groupe', 'groupes', 'association', 'membres',
     'comunidad', 'grupo', 'grupos', 'asociacion', 'miembros',
   ],
-  // Format words, not topical ones - "Youtube" is not ABOUT anything, so no caption or
+  // Format words, not topical ones - a video host's name is not ABOUT anything, so no caption or
   // post body will ever mention it on its own. This intent exists specifically so a
   // navigational query for a media KIND still lands on shorts/posts/articles instead of
   // depending on their text to coincidentally mention it (see the projection-side keyword

@@ -1,6 +1,6 @@
 /**
  * The head of an institutional page in the browser: what usePageTitle (App.tsx) writes into the
- * document — title, description, canonical URL, Open Graph, Twitter card, JSON-LD — and how it puts the
+ * document — title, description, canonical URL, Open Graph, the `twitter:*` card tags, JSON-LD — and how it puts the
  * home page's head back.
  *
  * Kept apart from src/lib/pageSeo.ts, which builds the head FROM the pages' text: this module is part
@@ -19,8 +19,8 @@ export const SOCIAL_IMAGE = Object.freeze({ path: '/og/himmih.png', width: 1200,
 export const HOME_HEAD = Object.freeze({
   title: 'HIMMIH TRIP — Plataforma Global de Imigração, Vistos e Mobilidade Internacional',
   description: 'Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes. Do planeamento à chegada, o HIMMIH TRIP acompanha todo o processo.',
-  /** index.html's Twitter description is the shorter one. */
-  twitterDescription: 'Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes.',
+  /** index.html's `twitter:description` is the shorter one. */
+  cardDescription: 'Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes.',
   canonical: `${SITE_ORIGIN}/`,
   ogImage: `${SITE_ORIGIN}${SOCIAL_IMAGE.path}`,
   ogLocale: 'pt_PT',
@@ -82,7 +82,7 @@ export function applyHeadSeo(seo: HeadSeo | null, doc: Document | undefined = ty
     setContent(doc, 'meta[property="og:image"]', HOME_HEAD.ogImage);
     setContent(doc, 'meta[property="og:locale"]', HOME_HEAD.ogLocale);
     setContent(doc, 'meta[name="twitter:title"]', HOME_HEAD.title);
-    setContent(doc, 'meta[name="twitter:description"]', HOME_HEAD.twitterDescription);
+    setContent(doc, 'meta[name="twitter:description"]', HOME_HEAD.cardDescription);
     setContent(doc, 'meta[name="twitter:image"]', HOME_HEAD.ogImage);
     setPageGraph(doc, null);
     return;

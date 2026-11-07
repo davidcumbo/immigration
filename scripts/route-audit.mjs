@@ -252,8 +252,8 @@ if (consoleContainers.length !== 1 || !consoleContainers[0].startsWith('src/cons
 }
 if (socialContainers.length !== 1) {
   failures.push('Expected exactly one mounted <Routes> tree, found ' + socialContainers.length);
-} else if (!socialContainers[0].startsWith('src/components/RedditNavigation.tsx:')) {
-  failures.push('The single <Routes> tree must be owned by RedditNavigationManager');
+} else if (!socialContainers[0].startsWith('src/components/AppRouteTree.tsx:')) {
+  failures.push('The single <Routes> tree must be owned by AppRouteTree');
 }
 if (adsContainers.length !== 1 || !adsContainers[0].startsWith('src/ads/AdsApp.tsx:')) {
   failures.push('HIMMIH Ads must have exactly one <Routes> tree, in src/ads/AdsApp.tsx (found ' + adsContainers.length + ')');
@@ -270,12 +270,12 @@ for (const navigation of navigationTargets) {
 }
 
 const navigationManager = fs.readFileSync(
-  path.join(ROOT, 'src/components/RedditNavigation.tsx'),
+  path.join(ROOT, 'src/components/AppRouteTree.tsx'),
   'utf8',
 );
 for (const forbidden of ['pendingLocation', 'displayLocation', 'useIsFetching', 'preloading-container']) {
   if (navigationManager.includes(forbidden)) {
-    failures.push('src/components/RedditNavigation.tsx: forbidden intermediate navigation state: ' + forbidden);
+    failures.push('src/components/AppRouteTree.tsx: forbidden intermediate navigation state: ' + forbidden);
   }
 }
 

@@ -4,7 +4,7 @@ import { Play } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn, formatRelativeTime } from '../../lib/utils';
-import { youtubeThumbnail, youtubeThumbnailSrcSet, type VideoWatchState } from '../../lib/youtube';
+import { externalVideoStill, externalVideoStillSrcSet, type VideoWatchState } from '../../lib/externalVideo';
 import { Skeleton } from '../ui/Skeleton';
 import { mediaSrc } from '../../lib/platform';
 
@@ -19,7 +19,7 @@ const INFO_ROW = 'mt-2.5 flex min-w-0 gap-2 px-0.5 min-[360px]:gap-3';
 const AVATAR = 'h-7 w-7 shrink-0 rounded-full min-[360px]:h-9 min-[360px]:w-9';
 
 interface VideoCardProps {
-  /** A validated id (lib/youtube): the still is rebuilt from it, never taken from a link. */
+  /** A validated id (lib/externalVideo): the still is rebuilt from it, never taken from a link. */
   videoId: string;
   /** What the card reads — the caller's fallback already applied to an untitled post. */
   title: string;
@@ -35,9 +35,9 @@ interface VideoCardProps {
 }
 
 /**
- * One video in a list: YouTube's still (a few kilobytes, lazily loaded) with the platform's
+ * One video in a list: the video's still (a few kilobytes, lazily loaded) with the platform's
  * play badge, the author's picture, the title and "author · when". No player is created here
- * — see components/video/YouTubePlayer for the page or the panel a tap opens.
+ * — see components/video/ExternalVideoPlayer for the page or the panel a tap opens.
  */
 export function VideoCard({
   videoId, title, authorName, authorPath, avatarUrl, createdAt, tap,
@@ -54,8 +54,8 @@ export function VideoCard({
       {opener('group relative block aspect-video overflow-hidden rounded-2xl bg-surface-2', (
         <>
           <img
-            src={mediaSrc(youtubeThumbnail(videoId, 'hq'))}
-            srcSet={youtubeThumbnailSrcSet(videoId)}
+            src={mediaSrc(externalVideoStill(videoId, 'hq'))}
+            srcSet={externalVideoStillSrcSet(videoId)}
             sizes="(min-width: 640px) 240px, 50vw"
             alt=""
             loading="lazy"

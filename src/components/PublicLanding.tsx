@@ -11,8 +11,8 @@ import luanda from '../assets/images/landing/city-luanda.webp';
 import himmihIcon from '../assets/images/himmih-icon-hd.png';
 
 /**
- * What a signed-out visitor sees at `/` — the owner's reference is Instagram's "Join Instagram"
- * screen (2026-10-06), with city photographs instead of people: three story cards fanned out
+ * What a signed-out visitor sees at `/` — the join screen, measured from the owner's reference
+ * (2026-10-06), with city photographs instead of people: three story cards fanned out
  * (Paris in front — owner's call — New York and Lisbon behind), the reference's four stickers at its positions
  * (bubble, heart, badge, story ring — the platform's colours, no gradients, no red), and in the
  * free corners emigration and travel: two embassy visa stamps ("VISTO APROVADO!", "AUTORIZADO"),

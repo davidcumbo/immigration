@@ -48,7 +48,7 @@ describe('a video page\'s description (PostCard variant="watch")', () => {
     expect(doc.querySelector(`img[src*="${VIDEO_ID}"]`)).toBeNull();
   });
 
-  it('preloads the same safe YouTube still rendered by a priority feed card', () => {
+  it('preloads the same safe video still rendered by a priority feed card', () => {
     preload.mockClear();
     const markup = renderToStaticMarkup(React.createElement(PostCard, {
       post: videoPost('<p>About</p>'), session: null, priority: true,
@@ -64,7 +64,7 @@ describe('a video page\'s description (PostCard variant="watch")', () => {
     expect(doc.querySelector('iframe')).toBeNull();
   });
 
-  it('in the feed shows YouTube\'s still, never a live player', () => {
+  it('in the feed shows the video\'s still, never a live player', () => {
     const markup = renderToStaticMarkup(React.createElement(PostCard, { post: videoPost('<p>About</p>'), session: null }));
     const doc = new DOMParser().parseFromString(markup, 'text/html');
     expect(doc.querySelector('iframe')).toBeNull();

@@ -209,7 +209,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let isMounted = true;
     mountedRef.current = true;
 
-    // A secret an earlier version left in this browser (a pasted Gemini API key) is removed
+    // A secret an earlier version left in this browser (a pasted model API key) is removed
     // on every load, whoever is signed in — see forgetRetiredSecrets.
     forgetRetiredSecrets();
 

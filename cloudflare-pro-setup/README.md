@@ -96,7 +96,7 @@ Cloudflare ou o código do repositório.
 | `browser_integrity_check` | `browser_check` | É o nome real da definição na API. |
 | SBFM só por dashboard | API, com o dashboard como alternativa | `PUT /zones/:id/bot_management` (permissão *Bot Management Write*). |
 | SBFM: JavaScript detections ON | **OFF** | Injeta um script inline. O CSP do site (`public/_headers`) não permite inline nem tem nonce, por isso o browser recusaria o script em todas as páginas. Primeiro é preciso um CSP com nonce, nunca `unsafe-inline`. |
-| SBFM: Block AI Bots ON | **disabled** | O dono permitiu os crawlers da OpenAI e da Anthropic enquanto a plataforma é construída (2026-09-05). Para levantar a exceção, mudar os três sítios ao mesmo tempo: `DEV_ALLOWED` no script de bots, `worker/botDefense.ts` e `public/robots.txt`. Depois, `ai_bots_protection: 'block'`. Há um teste que falha se as camadas discordarem. |
+| SBFM: Block AI Bots ON | **disabled** | O dono permitiu os crawlers de IA da lista de desenvolvimento enquanto a plataforma é construída (2026-09-05). Para levantar a exceção, mudar os três sítios ao mesmo tempo: `DEV_ALLOWED` no script de bots, `worker/botDefense.ts` e `public/robots.txt`. Depois, `ai_bots_protection: 'block'`. Há um teste que falha se as camadas discordarem. |
 | SBFM: Likely automated | não existe no Pro | Só existe no Business e acima. |
 | Botão "Speed optimizations" do dashboard | definições ligadas uma a uma | O pacote não diz o que liga. O código fixa o Rocket Loader em off e regista cada definição. |
 
@@ -132,7 +132,7 @@ Use isto só se não der para usar a API (token sem *Bot Management → Edit*). 
   as entregas que tenham falhado.
 - **Webhook pela edge**: um `POST` não assinado a `/api/credits/webhook` tem de receber o erro JSON do Worker,
   e não `cf-mitigated: challenge`.
-- **Link previews**: partilhar um link do immitrip.com no WhatsApp e no Telegram mostra título e imagem.
+- **Link previews**: partilhar um link do immitrip.com nas apps de conversa mostra título e imagem.
 - **Ads/Business**: abrir o Ads e o Business a partir do HIMMIH (o SSO tem de funcionar).
 - **Admin**: abrir `/admin` diretamente. Pode aparecer um desafio rápido; o painel tem de funcionar depois.
 - **Google**: Search Console → *URL Inspection* numa página pública.

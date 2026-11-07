@@ -24,7 +24,7 @@ const socialImports = vi.hoisted(() => [] as string[]);
 vi.mock('../App', () => { socialImports.push('App'); return {}; });
 vi.mock('../socialMain', () => { socialImports.push('socialMain'); return {}; });
 vi.mock('../components/Navigation', () => { socialImports.push('Navigation (Navbar/Sidebar/BottomNav)'); return {}; });
-vi.mock('../components/RedditNavigation', () => { socialImports.push('RedditNavigation'); return {}; });
+vi.mock('../components/AppRouteTree', () => { socialImports.push('AppRouteTree'); return {}; });
 vi.mock('../components/Feed', () => { socialImports.push('Feed'); return {}; });
 vi.mock('../components/Stories', () => { socialImports.push('Stories'); return {}; });
 vi.mock('../components/StoriesCoverflow', () => { socialImports.push('StoriesCoverflow'); return {}; });
@@ -172,7 +172,7 @@ describe('module graph isolation', () => {
 
   it('never reaches the social shell, feed, stories, the Supabase client or social CSS', () => {
     for (const forbidden of [
-      'src/App.tsx', 'src/socialMain.tsx', 'src/components/Navigation.tsx', 'src/components/RedditNavigation.tsx',
+      'src/App.tsx', 'src/socialMain.tsx', 'src/components/Navigation.tsx', 'src/components/AppRouteTree.tsx',
       'src/components/Feed.tsx', 'src/components/Stories.tsx', 'src/components/StoriesCoverflow.tsx',
       'src/lib/supabase.ts', 'src/lib/AuthContext.tsx', 'src/lib/ThemeContext.tsx', 'src/index.css', 'src/components/ui/surface.css',
     ]) {

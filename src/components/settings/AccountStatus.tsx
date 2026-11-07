@@ -12,7 +12,7 @@ import { UiCard, UiRow } from '../ui/Surface';
 import './settings.css';
 
 /**
- * Settings › Estado da conta, after Instagram's own: the picture with a mark, one headline that
+ * Settings › Estado da conta: the picture with a mark, one headline that
  * says whether the account is in good standing, then a verdict per area. Every value is something
  * the platform holds: the account's status, the posts moderation refused (worker/account/standing.ts,
  * read as the member), the professional page's state, the e-mail, the second factor, since when.

@@ -1,41 +1,41 @@
-import Anthropic from "@anthropic-ai/sdk";
+import PremiumModelSdk from "@anthropic-ai/sdk";
 import type { ModelMessage } from "./turn";
 
 /**
- * Claude Haiku 5.5 as a provider of the journey chats, through the official SDK.
+ * The premium chat model as a provider of the journey chats, through its vendor's SDK.
  *
  * The rest of the turn (toolStream.ts, readUpstream in turn.ts) reads one stream shape: the
- * OpenAI-compatible SSE every Workers AI and AI Gateway provider sends. So this asks Claude with
- * the Messages API and writes its answer back in that shape — text deltas as `delta.content`, each
+ * chat-completions SSE every Workers AI and AI Gateway provider sends. So this asks the model with
+ * its Messages API and writes its answer back in that shape — text deltas as `delta.content`, each
  * finished tool call as one `delta.tool_calls` entry, the stop reason as `finish_reason`, and one
  * usage line at the end — and nothing downstream has to know which provider answered.
  *
  * A tool call is written only once its block has closed: a call cut by max_tokens never reaches the
  * executor. API errors come back as a Response with the provider's status (and Retry-After), so the
- * provider chain and the breaker treat Claude exactly like any other provider.
+ * provider chain and the breaker treat this model exactly like any other provider.
  */
 
-export const CLAUDE_CHAT_MODEL = "claude-haiku-5-5";
+export const PREMIUM_CHAT_MODEL = "claude-haiku-5-5";
 
 interface ChainTool {
   function?: { name?: unknown; description?: unknown; parameters?: unknown };
 }
 
-export interface ClaudeRequest {
+export interface PremiumChatRequest {
   system: string;
-  messages: Anthropic.MessageParam[];
-  tools: Anthropic.Tool[];
+  messages: PremiumModelSdk.MessageParam[];
+  tools: PremiumModelSdk.Tool[];
 }
 
 /**
- * The chain's conversation as Claude takes it: every system message joined into `system`, and the
- * user/assistant turns in order. Claude needs the first turn to be the member's, so an opening the
+ * The chain's conversation as the premium chat model takes it: every system message joined into `system`, and the
+ * user/assistant turns in order. The model needs the first turn to be the member's, so an opening the
  * assistant wrote is told in `system`. It refuses a last turn that is the assistant's own (prefill),
  * so a text it already showed in this answer (a continuation after tools) becomes a system message
- * at the very end, right after the member's question — told only in `system`, Claude wrote the whole
+ * at the very end, right after the member's question — told only in `system`, the model wrote the whole
  * answer again ("Obrigado, David…" twice, 2026-10-25).
  */
-export function claudeRequest(conversation: ReadonlyArray<ModelMessage>, tools: ReadonlyArray<unknown> = []): ClaudeRequest | null {
+export function premiumChatRequest(conversation: ReadonlyArray<ModelMessage>, tools: ReadonlyArray<unknown> = []): PremiumChatRequest | null {
   const system: string[] = [];
   const turns: Array<{ role: "user" | "assistant"; content: string }> = [];
   for (const message of conversation) {
@@ -49,7 +49,7 @@ export function claudeRequest(conversation: ReadonlyArray<ModelMessage>, tools: 
   while (turns.length > 0 && turns[turns.length - 1].role === "assistant") shown.unshift(turns.pop()!.content);
   if (turns.length === 0) return null;
   if (opening.length > 0) system.push(`A conversa começou com esta mensagem tua:\n«${opening.join("\n\n")}»`);
-  const messages: Anthropic.MessageParam[] = [...turns];
+  const messages: PremiumModelSdk.MessageParam[] = [...turns];
   if (shown.length > 0) {
     messages.push({
       role: "system",
@@ -62,7 +62,7 @@ export function claudeRequest(conversation: ReadonlyArray<ModelMessage>, tools: 
     tools: tools.flatMap((raw) => {
       const fn = (raw as ChainTool | null)?.function;
       if (!fn || typeof fn.name !== "string") return [];
-      const schema = fn.parameters && typeof fn.parameters === "object" ? (fn.parameters as Anthropic.Tool.InputSchema) : { type: "object" as const };
+      const schema = fn.parameters && typeof fn.parameters === "object" ? (fn.parameters as PremiumModelSdk.Tool.InputSchema) : { type: "object" as const };
       return [{ name: fn.name, description: typeof fn.description === "string" ? fn.description : "", input_schema: schema, eager_input_streaming: true }];
     }),
   };
@@ -71,21 +71,21 @@ export function claudeRequest(conversation: ReadonlyArray<ModelMessage>, tools: 
 const FINISH: Record<string, string> = { end_turn: "stop", stop_sequence: "stop", max_tokens: "length", tool_use: "tool_calls", refusal: "stop", pause_turn: "stop" };
 
 /**
- * One streamed call to Claude. Resolves when Claude accepted the request (its stream then starts at
+ * One streamed call to the premium chat model. Resolves when the model accepted the request (its stream then starts at
  * once); an API error resolves to an empty Response with its status; a network failure throws.
  */
-export async function streamClaude(
+export async function streamPremiumChat(
   input: { conversation: ReadonlyArray<ModelMessage>; tools?: ReadonlyArray<unknown>; maxTokens: number; signal?: AbortSignal },
   deps: { apiKey: string; fetch?: typeof fetch },
 ): Promise<Response> {
-  const request = claudeRequest(input.conversation, input.tools);
+  const request = premiumChatRequest(input.conversation, input.tools);
   if (!request) return new Response(null, { status: 400 });
   // Only the Worker's own key: no credential the SDK could pick up from the environment instead.
-  const client = new Anthropic({ apiKey: deps.apiKey, authToken: null, maxRetries: 0, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
-  let stream: AsyncIterable<Anthropic.MessageStreamEvent> & { controller: AbortController };
+  const client = new PremiumModelSdk({ apiKey: deps.apiKey, authToken: null, maxRetries: 0, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+  let stream: AsyncIterable<PremiumModelSdk.MessageStreamEvent> & { controller: AbortController };
   try {
     stream = await client.messages.create({
-      model: CLAUDE_CHAT_MODEL,
+      model: PREMIUM_CHAT_MODEL,
       max_tokens: input.maxTokens,
       system: request.system,
       messages: request.messages,
@@ -95,7 +95,7 @@ export async function streamClaude(
       stream: true,
     }, { signal: input.signal });
   } catch (error) {
-    if (error instanceof Anthropic.APIError && typeof error.status === "number") {
+    if (error instanceof PremiumModelSdk.APIError && typeof error.status === "number") {
       const retryAfter = error.headers?.get("retry-after");
       return new Response(null, { status: error.status, headers: retryAfter ? { "Retry-After": retryAfter } : {} });
     }
@@ -111,14 +111,14 @@ export async function streamClaude(
   let stopReason: string | null = null;
   const events = stream[Symbol.asyncIterator]();
 
-  /** The SSE lines one Claude event becomes (none for most). */
-  const translate = (event: Anthropic.MessageStreamEvent): Uint8Array[] => {
+  /** The SSE lines one model event becomes (none for most). */
+  const translate = (event: PremiumModelSdk.MessageStreamEvent): Uint8Array[] => {
     switch (event.type) {
       case "message_start": {
         const usage = event.message.usage;
         inputTokens = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
         outputTokens = usage.output_tokens;
-        return [encoder.encode(": claude\n\n")];
+        return [encoder.encode(": premium-chat\n\n")];
       }
       case "content_block_start":
         if (event.content_block.type === "tool_use") {
@@ -144,7 +144,7 @@ export async function streamClaude(
         outputTokens = event.usage.output_tokens;
         return [];
       case "message_stop":
-        if (stopReason === "refusal") console.warn(JSON.stringify({ event: "ai_claude_refusal" }));
+        if (stopReason === "refusal") console.warn(JSON.stringify({ event: "ai_premium_chat_refusal" }));
         return [
           data({ choices: [{ index: 0, delta: {}, finish_reason: FINISH[stopReason ?? "end_turn"] ?? "stop" }] }),
           data({ choices: [], usage: { prompt_tokens: inputTokens, completion_tokens: outputTokens } }),

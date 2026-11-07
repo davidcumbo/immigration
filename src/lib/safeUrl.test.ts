@@ -6,9 +6,9 @@ import {
   safeExternalHref,
   safeHref,
   safeHttpsHref,
-  safeInstagramHref,
+  socialHandleHref,
   safeMediaSrc,
-  safeWhatsAppHref,
+  messagingNumberHref,
 } from './safeUrl';
 
 describe('safeMediaSrc: the one rule for a picture the platform loads', () => {
@@ -87,9 +87,9 @@ describe('safeHref', () => {
   });
 
   it('constructs social links only from validated identifiers', () => {
-    expect(safeWhatsAppHref('+244 900-000-000')).toBe('https://wa.me/244900000000');
-    expect(safeWhatsAppHref('1javascript:alert(1)')).toBeUndefined();
-    expect(safeInstagramHref('@valid.name')).toBe('https://www.instagram.com/valid.name/');
-    expect(safeInstagramHref('../attacker')).toBeUndefined();
+    expect(messagingNumberHref('+244 900-000-000')).toBe('https://wa.me/244900000000');
+    expect(messagingNumberHref('1javascript:alert(1)')).toBeUndefined();
+    expect(socialHandleHref('@valid.name')).toBe('https://www.instagram.com/valid.name/');
+    expect(socialHandleHref('../attacker')).toBeUndefined();
   });
 });

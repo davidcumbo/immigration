@@ -12,7 +12,7 @@ import {
   publishChatHistory,
   enqueueModeration,
   classifyChatTier,
-  isTransientGeminiFailure,
+  isTransientGenerationFailure,
   RateLimiter,
 } from './index';
 import { AI_SERVER_SAFETY_RULES, withServerSafetyRules } from './ai/safety';
@@ -259,7 +259,7 @@ describe('Shorts playback authorization', () => {
   });
 });
 
-describe('normalizeContents (Gemini payload translation)', () => {
+describe('normalizeContents (generation request payload translation)', () => {
   it('wraps a plain string prompt', () => {
     expect(normalizeContents('hello')).toEqual([{ role: 'user', parts: [{ text: 'hello' }] }]);
   });
@@ -563,7 +563,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     },
   };
 
-  it('falls back through the managed Gemini gateway while consuming the plan exactly once', async () => {
+  it('falls back through the managed second-tier gateway while consuming the plan exactly once', async () => {
     const rpcCalls: string[] = [];
     const aiBodies: any[] = [];
     const aiHeaders: Headers[] = [];
@@ -662,7 +662,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     expect(aiBodies[0].reasoning_effort).toBeUndefined();
   });
 
-  it('falls all the way through to ChatGPT when GLM and Gemini both fail, and skips it when unconfigured', async () => {
+  it('falls all the way through to the third-tier fallback when the first two tiers fail, and skips it when unconfigured', async () => {
     const modelsCalled: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -680,7 +680,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       if (url.includes('/openai/chat/completions')) {
         modelsCalled.push(JSON.parse(String(init?.body ?? '{}')).model);
         return new Response(
-          'data: {"choices":[{"delta":{"content":"Resposta do ChatGPT"}}]}\n\ndata: [DONE]\n\n',
+          'data: {"choices":[{"delta":{"content":"Resposta do terceiro nível"}}]}\n\ndata: [DONE]\n\n',
           { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
         );
       }
@@ -694,7 +694,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain('Resposta do ChatGPT');
+    expect(await response.text()).toContain('Resposta do terceiro nível');
     expect(modelsCalled).toEqual([
       'workers-ai/@cf/zai-org/glm-4.7-flash',
       'google-ai-studio/gemini-3.5-flash',
@@ -702,8 +702,8 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     ]);
   });
 
-  it('skips the ChatGPT stage entirely when OPENAI_API_KEY is not configured', async () => {
-    let openAiCalled = false;
+  it('skips the third-tier stage entirely when OPENAI_API_KEY is not configured', async () => {
+    let thirdTierCalled = false;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -715,14 +715,14 @@ describe('streaming chat failover, privacy, and plan limits', () => {
         if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
       }
       if (url.includes('/compat/chat/completions')) return new Response('unavailable', { status: 503 });
-      if (url.includes('/openai/')) { openAiCalled = true; return new Response('should not be called', { status: 500 }); }
+      if (url.includes('/openai/')) { thirdTierCalled = true; return new Response('should not be called', { status: 500 }); }
       throw new Error(`Unexpected fetch: ${url}`);
     }));
 
     const response = await worker.fetch(chatRequest(), chatEnv, { waitUntil: vi.fn() } as any);
 
     expect(response.status).toBe(502);
-    expect(openAiCalled).toBe(false);
+    expect(thirdTierCalled).toBe(false);
   });
 
   it('streams the answer to the client and separately enqueues one history job, without a second AI call', async () => {
@@ -1615,17 +1615,17 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_model_id: '@cf/zai-org/glm-4.7-flash' });
     });
 
-    it('with ANTHROPIC_API_KEY set, Claude Haiku 5.5 answers first, with the tools, and the turn is billed as Claude', async () => {
+    it('with ANTHROPIC_API_KEY set, the premium chat model answers first, with the tools, and the turn is billed to it', async () => {
       const { env, rpc, modelBodies } = await realObjectEnv();
       const inner = globalThis.fetch;
-      const claudeCalls: Array<{ headers: Headers; body: any }> = [];
+      const premiumChatCalls: Array<{ headers: Headers; body: any }> = [];
       const sse = (type: string, body: Record<string, unknown>) => `event: ${type}\ndata: ${JSON.stringify({ type, ...body })}\n\n`;
       vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = input instanceof Request ? input.url : String(input);
         if (url.startsWith('https://api.anthropic.com/')) {
           const headers = new Headers(input instanceof Request ? input.headers : undefined);
           new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
-          claudeCalls.push({ headers, body: JSON.parse(String(init?.body)) });
+          premiumChatCalls.push({ headers, body: JSON.parse(String(init?.body)) });
           return new Response(
             sse('message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 2000, output_tokens: 1 } } })
             + sse('content_block_start', { index: 0, content_block: { type: 'text', text: '' } })
@@ -1642,12 +1642,12 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
         const { events } = await journeyTurn({ ...env, ANTHROPIC_API_KEY: 'sk-test' } as typeof env);
         expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
         expect(events.find((e) => e.type === 'delta').text).toBe('Olá, sou o Panfilo.');
-        expect(claudeCalls).toHaveLength(1);
+        expect(premiumChatCalls).toHaveLength(1);
         // The SDK sends the key as a bearer credential: it is the Worker's own, never one from the environment.
-        expect(claudeCalls[0].headers.get('authorization')).toBe('Bearer sk-test');
-        expect(claudeCalls[0].body).toMatchObject({ model: 'claude-haiku-5-5', stream: true, tool_choice: { type: 'auto' } });
-        expect(claudeCalls[0].body.tools.length).toBeGreaterThan(0);
-        expect(claudeCalls[0].body.messages[0].role).toBe('user');
+        expect(premiumChatCalls[0].headers.get('authorization')).toBe('Bearer sk-test');
+        expect(premiumChatCalls[0].body).toMatchObject({ model: 'claude-haiku-5-5', stream: true, tool_choice: { type: 'auto' } });
+        expect(premiumChatCalls[0].body.tools.length).toBeGreaterThan(0);
+        expect(premiumChatCalls[0].body.messages[0].role).toBe('user');
         // Workers AI was never asked.
         expect(modelBodies).toHaveLength(0);
         expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_model_id: 'claude-haiku-5-5', p_input_tokens: 2000, p_output_tokens: 12 });
@@ -1899,13 +1899,13 @@ describe('vision requests (/api/generate): attachments the model would not recei
     });
 
   const usageSuccess = { success: true, source: 'plan', usage_event_id: 'usage-1', balance: 9, status: {} };
-  /** Gemini's streamed answer (streamGenerateContent?alt=sse): the text in pieces, the last one finished. */
-  const geminiStream = (...pieces: string[]) => new Response(
+  /** The generation model's streamed answer (streamGenerateContent?alt=sse): the text in pieces, the last one finished. */
+  const generationStream = (...pieces: string[]) => new Response(
     pieces.map((text, index) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, ...(index === pieces.length - 1 ? { finishReason: 'STOP' } : {}) }] })}\r\n\r\n`).join(''),
     { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
   );
 
-  function stubGenerateFetch(rpcCalls: string[], geminiBodies: any[]) {
+  function stubGenerateFetch(rpcCalls: string[], generationBodies: any[]) {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
@@ -1917,8 +1917,8 @@ describe('vision requests (/api/generate): attachments the model would not recei
         if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
       }
       if (url.includes(':streamGenerateContent?alt=sse')) {
-        geminiBodies.push(JSON.parse(String(init?.body ?? '{}')));
-        return geminiStream('{"status":', '"needs_correction"}');
+        generationBodies.push(JSON.parse(String(init?.body ?? '{}')));
+        return generationStream('{"status":', '"needs_correction"}');
       }
       throw new Error(`Unexpected fetch: ${url}`);
     }));
@@ -1926,9 +1926,9 @@ describe('vision requests (/api/generate): attachments the model would not recei
 
   it('refuses an oversized attachment with 422 before consuming usage or calling the model', async () => {
     const rpcCalls: string[] = [];
-    const geminiBodies: any[] = [];
+    const generationBodies: any[] = [];
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    stubGenerateFetch(rpcCalls, geminiBodies);
+    stubGenerateFetch(rpcCalls, generationBodies);
 
     const response = await worker.fetch(
       generateRequest({
@@ -1947,14 +1947,14 @@ describe('vision requests (/api/generate): attachments the model would not recei
     expect(response.status).toBe(422);
     expect((await response.json() as { code?: string }).code).toBe('attachment_rejected');
     expect(rpcCalls).not.toContain('consume_ai_usage');
-    expect(geminiBodies).toHaveLength(0);
+    expect(generationBodies).toHaveLength(0);
   });
 
   it('refuses a document type the model cannot read instead of answering from the text alone', async () => {
     const rpcCalls: string[] = [];
-    const geminiBodies: any[] = [];
+    const generationBodies: any[] = [];
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    stubGenerateFetch(rpcCalls, geminiBodies);
+    stubGenerateFetch(rpcCalls, generationBodies);
 
     const response = await worker.fetch(
       generateRequest({
@@ -1966,13 +1966,13 @@ describe('vision requests (/api/generate): attachments the model would not recei
 
     expect(response.status).toBe(422);
     expect(rpcCalls).not.toContain('consume_ai_usage');
-    expect(geminiBodies).toHaveLength(0);
+    expect(generationBodies).toHaveLength(0);
   });
 
   it('analyses a valid attachment with the server rules first in the system instruction', async () => {
     const rpcCalls: string[] = [];
-    const geminiBodies: any[] = [];
-    stubGenerateFetch(rpcCalls, geminiBodies);
+    const generationBodies: any[] = [];
+    stubGenerateFetch(rpcCalls, generationBodies);
 
     const response = await worker.fetch(
       generateRequest({
@@ -1986,21 +1986,21 @@ describe('vision requests (/api/generate): attachments the model would not recei
 
     expect(response.status).toBe(200);
     expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
-    expect(geminiBodies).toHaveLength(1);
-    const systemText = geminiBodies[0].systemInstruction.parts[0].text as string;
+    expect(generationBodies).toHaveLength(1);
+    const systemText = generationBodies[0].systemInstruction.parts[0].text as string;
     expect(systemText).toBe(withServerSafetyRules('Responde só em JSON.'));
     expect(systemText.startsWith(AI_SERVER_SAFETY_RULES)).toBe(true);
-    expect(geminiBodies[0].contents[0].parts[1].inlineData.mimeType).toBe('image/jpeg');
+    expect(generationBodies[0].contents[0].parts[1].inlineData.mimeType).toBe('image/jpeg');
   });
 
   it('applies the server rules even when the caller sends no system instruction', async () => {
-    const geminiBodies: any[] = [];
-    stubGenerateFetch([], geminiBodies);
+    const generationBodies: any[] = [];
+    stubGenerateFetch([], generationBodies);
 
     const response = await worker.fetch(generateRequest({ contents: 'Lista os documentos.' }), aiEnv, { waitUntil: vi.fn() } as any);
 
     expect(response.status).toBe(200);
-    expect(geminiBodies[0].systemInstruction.parts[0].text).toBe(AI_SERVER_SAFETY_RULES);
+    expect(generationBodies[0].systemInstruction.parts[0].text).toBe(AI_SERVER_SAFETY_RULES);
   });
 
   it('tries Flash-Lite first and, when it fails, answers with the requested model instead of failing', async () => {
@@ -2014,7 +2014,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
       if (model) {
         models.push(model);
         if (model === 'gemini-3.1-flash-lite') throw new DOMException('The operation timed out.', 'TimeoutError');
-        return geminiStream('ok');
+        return generationStream('ok');
       }
       throw new Error(`Unexpected fetch: ${url}`);
     }));
@@ -2085,8 +2085,8 @@ describe('vision requests (/api/generate): attachments the model would not recei
   });
 
   it('treats a timeout, 408, 429 and 5xx as worth another try, and nothing else', () => {
-    expect([0, 408, 429, 500, 503].every(isTransientGeminiFailure)).toBe(true);
-    expect([400, 401, 403, 404].some(isTransientGeminiFailure)).toBe(false);
+    expect([0, 408, 429, 500, 503].every(isTransientGenerationFailure)).toBe(true);
+    expect([400, 401, 403, 404].some(isTransientGenerationFailure)).toBe(false);
   });
 });
 

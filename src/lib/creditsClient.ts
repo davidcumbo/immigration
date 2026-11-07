@@ -14,6 +14,16 @@ export interface CreditWallet {
   updated_at: string;
 }
 
+/**
+ * The feature keys the ledger records (`ai_usage_events.feature`, the ai price rows). The values
+ * are the production keys and must stay as written; the code reads them by these names.
+ */
+export const AI_FEATURE = Object.freeze({
+  chat: 'glm_chat',
+  generate: 'gemini_generate',
+  vision: 'gemini_vision',
+} as const);
+
 export interface CreditTransaction {
   id: string;
   user_id: string;
@@ -234,11 +244,11 @@ export function describeTransaction(tx: CreditTransaction, t: (key: string) => s
   if (tx.type === 'admin_grant') return t('creditsTxAdminGrant');
   if (tx.type === 'admin_adjustment') return t('creditsTxAdminAdjustment');
   switch (tx.feature) {
-    case 'glm_chat':
+    case AI_FEATURE.chat:
       return t('creditsTxChat');
-    case 'gemini_generate':
+    case AI_FEATURE.generate:
       return t('creditsTxGenerate');
-    case 'gemini_vision':
+    case AI_FEATURE.vision:
       return t('creditsTxVision');
     default:
       return t('creditsTxUsage');

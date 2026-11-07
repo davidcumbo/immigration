@@ -12,7 +12,7 @@ const COMMIT_THRESHOLD = 6;
 export type PullPhase = 'idle' | 'pulling' | 'ready' | 'refreshing';
 
 /**
- * Instagram-style pull-to-refresh: only arms when the page is already scrolled
+ * Pull to refresh that arms at the top: it only arms when the page is already scrolled
  * to the very top (so it never fires mid-scroll), rubber-bands the indicator
  * distance rather than following the finger 1:1, and calls `onRefresh` once on
  * release past the threshold — staying pinned at the threshold distance while

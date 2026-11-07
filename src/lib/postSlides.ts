@@ -8,7 +8,7 @@
  * data migration and without losing a character.
  */
 
-import { extractYouTubeUrl } from './utils';
+import { extractExternalVideoUrl } from './utils';
 import { DEFAULT_SLIDE_COLOR, normalizeHex } from './slideThemes';
 import { isPickedCover } from './postCovers';
 
@@ -142,7 +142,7 @@ interface SlideSourcePost {
 export function resolvePostSlides(post: SlideSourcePost): PostSlide[] {
   if (post.slides && post.slides.length > 0) return post.slides;
 
-  const isVideoPost = !!(post.youtube_url || extractYouTubeUrl(post.content || ''));
+  const isVideoPost = !!(post.youtube_url || extractExternalVideoUrl(post.content || ''));
   const hasPickedCover = !!post.backgroundId || isPickedCover(post.image);
   if (isVideoPost || isBlankHtml(post.content) || hasPickedCover) return [];
 

@@ -1,5 +1,5 @@
 /**
- * One Gemini answer read as it is written (streamGenerateContent, server-sent events), for POST /api/generate.
+ * One generation answer read as it is written (streamGenerateContent, server-sent events), for POST /api/generate.
  *
  * A long answer — the interview preparation runs to six to eleven thousand characters — takes longer than any
  * single timeout on the whole answer would allow. Measured 2026-10-31 on production: with 25 s for the whole
@@ -19,10 +19,10 @@ export interface StreamClocks {
 }
 
 /** A failed call, with the HTTP status that decides whether the next model is tried (0: a timeout or the network). */
-export class GeminiStreamError extends Error {
+export class GenerationStreamError extends Error {
   readonly status: number;
   constructor(status: number) {
-    super("GEMINI_UPSTREAM_ERROR");
+    super("GENERATION_UPSTREAM_ERROR");
     this.status = status;
   }
 }
@@ -44,10 +44,10 @@ function readChunk(chunk: unknown): { text: string; finished: boolean; blocked: 
 }
 
 /**
- * The whole answer of one streamed call. Throws GeminiStreamError: the HTTP status of a refusal; 0 when the first
+ * The whole answer of one streamed call. Throws GenerationStreamError: the HTTP status of a refusal; 0 when the first
  * words, a pause or the deadline ran out, the network failed, or the stream ended without the model finishing.
  */
-export async function callGeminiStreamed(url: string, init: RequestInit, clocks: StreamClocks, now: () => number = Date.now): Promise<string> {
+export async function callGenerationStreamed(url: string, init: RequestInit, clocks: StreamClocks, now: () => number = Date.now): Promise<string> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const arm = (ms: number) => {
@@ -60,11 +60,11 @@ export async function callGeminiStreamed(url: string, init: RequestInit, clocks:
     try {
       response = await fetch(url, { ...init, signal: controller.signal });
     } catch {
-      throw new GeminiStreamError(0);
+      throw new GenerationStreamError(0);
     }
     if (!response.ok || !response.body) {
       await response.body?.cancel().catch(() => undefined);
-      throw new GeminiStreamError(response.ok ? 0 : response.status);
+      throw new GenerationStreamError(response.ok ? 0 : response.status);
     }
     const reader = response.body.getReader();
     // A clock that runs out ends the read itself, whether or not the runtime ties the body to the signal.
@@ -80,7 +80,7 @@ export async function callGeminiStreamed(url: string, init: RequestInit, clocks:
       try {
         read = await reader.read();
       } catch {
-        throw new GeminiStreamError(0);
+        throw new GenerationStreamError(0);
       }
       if (read.done) break;
       buffer += decoder.decode(read.value, { stream: true });
@@ -96,14 +96,14 @@ export async function callGeminiStreamed(url: string, init: RequestInit, clocks:
           continue;
         }
         const piece = readChunk(chunk);
-        if (piece.blocked) throw new GeminiStreamError(400);
+        if (piece.blocked) throw new GenerationStreamError(400);
         text += piece.text;
         finished = finished || piece.finished;
       }
       // Every byte that arrives — the first words or the next ones — restarts the pause clock.
       arm(clocks.idleMs);
     }
-    if (!finished) throw new GeminiStreamError(0);
+    if (!finished) throw new GenerationStreamError(0);
     return text;
   } finally {
     if (timer !== undefined) clearTimeout(timer);

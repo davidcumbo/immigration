@@ -3,7 +3,7 @@
 -- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_platform_db_tests.sh).
 --
 --   DISCOVERY   Who can be discovered: taking part, active, and not excluded for this viewer.
---   CONTACTS    WhatsApp and Instagram reach another person only after mutual interest —
+--   CONTACTS    The messaging number and the social handle reach another person only after mutual interest —
 --               through no function before that, and through no direct read ever.
 --   SILENCE     A refusal caused by a block reads exactly like "not in discovery".
 --   MUTE        One-way: it hides the muted from the muter and changes nothing for the muted.
@@ -66,7 +66,7 @@ begin
     insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@dating-test.invalid');
     insert into public.profiles (id, full_name, bio, country) values (v, 'User ' || n, 'Bio ' || n, 'Angola');
     insert into public.dating_profiles (user_id, participating, looking_for, interests, whatsapp, instagram, updated_at)
-    values (v, n <> 'N', 'both', array['viagens'], '+2449000' || n, 'insta_' || lower(n), now() - (ascii(n) || ' minutes')::interval);
+    values (v, n <> 'N', 'both', array['viagens'], '+2449000' || n, 'handle_' || lower(n), now() - (ascii(n) || ' minutes')::interval);
   end loop;
   update public.profiles set status = 'banned', is_banned = true where id = pg_temp.id('X');
   insert into public.user_blocks (blocker_id, blocked_id, kind) values
@@ -85,7 +85,7 @@ select pg_temp.check(not exists (
   select 1 from jsonb_array_elements(public.dating_discover()) e
    where e ? 'whatsapp' or e ? 'instagram' or (e -> 'profile') ? 'whatsapp' or (e -> 'profile') ? 'instagram'),
   'discovery carries no contact field');
-select pg_temp.check(public.dating_discover()::text !~ '2449000' and public.dating_discover()::text !~ 'insta_',
+select pg_temp.check(public.dating_discover()::text !~ '2449000' and public.dating_discover()::text !~ 'handle_',
   'discovery carries no contact value');
 select pg_temp.check(jsonb_array_length(public.dating_discover(1, 0)) = 1, 'discovery is paged');
 select pg_temp.check(pg_temp.who(public.dating_discover(1, 0)) <> pg_temp.who(public.dating_discover(1, 1)), 'the second page is another person');
@@ -122,7 +122,7 @@ select pg_temp.check(public.dating_matches() = '[]'::jsonb, 'B has no connection
 select pg_temp.run(pg_temp.like_sql('B', 'A'));
 -- ── CONTACTS: after mutual interest, through the connections answer only ───────────────────
 select pg_temp.check(pg_temp.who(public.dating_matches()) = 'A', 'mutual interest is a connection');
-select pg_temp.check((public.dating_matches() -> 0 ->> 'whatsapp') = '+2449000A' and (public.dating_matches() -> 0 ->> 'instagram') = 'insta_a',
+select pg_temp.check((public.dating_matches() -> 0 ->> 'whatsapp') = '+2449000A' and (public.dating_matches() -> 0 ->> 'instagram') = 'handle_a',
   'a connection carries the other person''s contacts');
 select pg_temp.check((select count(*) from public.dating_profiles where user_id = pg_temp.id('A')) = 0, 'and still not through the table');
 reset role;

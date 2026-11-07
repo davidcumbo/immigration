@@ -28,18 +28,18 @@ describe('providerHealth — a provider that just failed is tried last, never dr
 
   it('doubles the cooldown for a provider that keeps failing, up to the ceiling', () => {
     const { health, tick } = clocked();
-    health.failed('gemini');
+    health.failed('second-tier');
     tick(PROVIDER_COOLDOWN_MS);
-    health.failed('gemini');
+    health.failed('second-tier');
     tick(PROVIDER_COOLDOWN_MS);
-    expect(health.isAvailable('gemini')).toBe(false);
+    expect(health.isAvailable('second-tier')).toBe(false);
     tick(PROVIDER_COOLDOWN_MS);
-    expect(health.isAvailable('gemini')).toBe(true);
-    for (let i = 0; i < 12; i += 1) health.failed('gemini');
+    expect(health.isAvailable('second-tier')).toBe(true);
+    for (let i = 0; i < 12; i += 1) health.failed('second-tier');
     tick(PROVIDER_COOLDOWN_MAX_MS - 1);
-    expect(health.isAvailable('gemini')).toBe(false);
+    expect(health.isAvailable('second-tier')).toBe(false);
     tick(1);
-    expect(health.isAvailable('gemini')).toBe(true);
+    expect(health.isAvailable('second-tier')).toBe(true);
   });
 
   it('honours a longer Retry-After the provider asked for, within the ceiling', () => {
@@ -49,19 +49,19 @@ describe('providerHealth — a provider that just failed is tried last, never dr
     expect(health.isAvailable('glm-5.3')).toBe(false);
     tick(60_000 - PROVIDER_COOLDOWN_MS);
     expect(health.isAvailable('glm-5.3')).toBe(true);
-    health.failed('openai', 10 * PROVIDER_COOLDOWN_MAX_MS);
+    health.failed('third-tier', 10 * PROVIDER_COOLDOWN_MAX_MS);
     tick(PROVIDER_COOLDOWN_MAX_MS);
-    expect(health.isAvailable('openai')).toBe(true);
+    expect(health.isAvailable('third-tier')).toBe(true);
   });
 
   it('orders a chain with the available providers first and the cooling ones last — every one is still tried', () => {
     const { health } = clocked();
-    const chain = [{ provider: 'glm-5.3' }, { provider: 'glm-4.7' }, { provider: 'gemini' }, { provider: 'openai' }];
+    const chain = [{ provider: 'glm-5.3' }, { provider: 'glm-4.7' }, { provider: 'second-tier' }, { provider: 'third-tier' }];
     health.failed('glm-5.3');
-    health.failed('gemini');
-    expect(providersInOrder(chain, health).map((stage) => stage.provider)).toEqual(['glm-4.7', 'openai', 'glm-5.3', 'gemini']);
+    health.failed('second-tier');
+    expect(providersInOrder(chain, health).map((stage) => stage.provider)).toEqual(['glm-4.7', 'third-tier', 'glm-5.3', 'second-tier']);
     health.failed('glm-4.7');
-    health.failed('openai');
+    health.failed('third-tier');
     expect(providersInOrder(chain, health)).toHaveLength(4);
     health.reset();
     expect(providersInOrder(chain, health)).toEqual(chain);

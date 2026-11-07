@@ -1,6 +1,6 @@
 # Prompt de deploy — trabalho de 2026-10-29 e 2026-10-30 (branch `claude/optimistic-faraday-us4nfd`)
 
-Cole o texto abaixo no Claude Code da sua máquina, dentro da pasta do projeto, com o `wrangler`
+Cole o texto abaixo numa sessão da sua máquina, dentro da pasta do projeto, com o `wrangler`
 já autenticado e o `.mcp.json` (token de gestão do Supabase) presente. Nada aqui pede tokens em
 chat: as credenciais ficam na sua máquina. Este prompt continua o `02-deploy-prompt.md` (trabalho
 até 2026-10-24).
@@ -85,7 +85,7 @@ ajuda chegue já ao feed, apaga as chaves `feedPage` dessa KV. Se não apagares,
   que abrem e fecham, as fontes e o separador **Comunidade** com os grupos do país e o líder
   nacional. Na página **Comunidade**, tocar num país abre essa página, já no separador Comunidade.
 - **Resto:** perfil com cartaz por defeito do Canvas e grelha de posts/Shorts; serviços em lista;
-  Pesquisar e Empregos com o campo do Instagram; CV sem imprimir; HIMMIH BUY com "Minhas compras" no
+  Pesquisar e Empregos com o campo de pesquisa em pílula, sem contorno; CV sem imprimir; HIMMIH BUY com "Minhas compras" no
   carrinho, foto inteira e produtos semelhantes; Mensagens sem as linhas claras nas bordas.
 - `wrangler tail` durante dois minutos: sem erros novos.
 

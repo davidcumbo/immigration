@@ -1,11 +1,11 @@
 /**
  * Text written ON a story — the composer's "Aa" tool.
  *
- * The owner's reference is Instagram's story editor (screenshot, 2026-10-02): the author types
+ * The story editor, measured from the owner's reference (screenshot, 2026-10-02): the author types
  * over the photo or the Canvas background, drags the words where they want them, pinches them
  * bigger or smaller, turns them, and picks a colour and a box style. What gets POSTED is a
- * picture — at publish time the text is painted into the 1080×1920 image itself, as Instagram
- * does — so `media_url` stays a real image and every surface that shows a story (coverflow,
+ * picture — at publish time the text is painted into the 1080×1920 image itself — so
+ * `media_url` stays a real image and every surface that shows a story (coverflow,
  * /turismo grid, feed card, map pin, both viewers) needs no change at all. That invariant is
  * the one docs/story-media-lifecycle.md is built on.
  *
@@ -91,7 +91,7 @@ export interface StoryTextOverlay {
   text: string;
   /**
    * The words as they wrapped when the author finished typing. Frozen on purpose: pinching a
-   * block scales it rather than re-flowing it (Instagram's behaviour), and the exported image
+   * block scales it rather than re-flowing it, and the exported image
    * draws exactly these lines. Empty until the block has been laid out once.
    */
   lines: string[];
@@ -183,7 +183,7 @@ export interface StoryTextSnap {
   guideY: boolean;
 }
 
-/** Instagram's centre guides: near the middle, a block clicks onto it and a line shows. */
+/** The centre guides: near the middle, a block clicks onto it and a line shows. */
 export function snapStoryTextPosition(x: number, y: number, rotation: number): StoryTextSnap {
   const guideX = Math.abs(x - 0.5) <= STORY_TEXT_SNAP_DISTANCE;
   const guideY = Math.abs(y - 0.5) <= STORY_TEXT_SNAP_DISTANCE;
@@ -215,8 +215,8 @@ export interface StoryTextPaint {
 }
 
 /**
- * The three styles, Instagram's: `box` — a solid box of the colour with legible letters on it
- * (the reference: black box, white words); `soft` — the same box at half strength; `plain` —
+ * The three text styles: `box` — a solid box of the colour with legible letters on it
+ * (the owner's reference: black box, white words); `soft` — the same box at half strength; `plain` —
  * the letters in the colour, no box.
  */
 export function storyTextPaint(overlay: Pick<StoryTextOverlay, 'colorId' | 'style'>): StoryTextPaint {
@@ -249,7 +249,7 @@ export interface StoryLineBox {
  * Turns each line's horizontal extent (where its words start and end, in block pixels) into the
  * box drawn behind it. Boxes touch exactly — line i ends where line i+1 begins — so a stack
  * reads as one shape; the first line gets the extra sliver above and the last the sliver
- * below. A blank line (an empty paragraph) has no box, as on Instagram.
+ * below. A blank line (an empty paragraph) has no box.
  */
 export function stackLineBoxes(extents: (StoryLineExtent | null)[], fontPx: number): (StoryLineBox | null)[] {
   const padX = STORY_TEXT_PAD_X * fontPx;

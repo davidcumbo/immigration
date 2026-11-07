@@ -1,9 +1,9 @@
 import { supabase } from './supabase';
 
 // --- AI usage/plans client ----------------------------------------------------------------
-// Claude-Code-style layer on top of the pay-as-you-go AI credits system (creditsClient.ts):
+// The allowance layer on top of the pay-as-you-go AI credits system (creditsClient.ts):
 // a monthly PLAN gives a per-session (rolling 5h window) and per-week allowance, plus a smaller
-// weekly allowance for the "advanced" (Gemini document/photo) features; once exhausted, usage
+// weekly allowance for the "advanced" (document/photo) features; once exhausted, usage
 // falls through to the purchased credit wallet before finally being refused. See
 // supabase/migrations/20260814120000_ai_plans_session_and_weekly_limits.sql and
 // 20260814130000_ai_plans_named_tiers_and_billing_cycle_fix.sql for the server side.
@@ -11,7 +11,7 @@ import { supabase } from './supabase';
 // Reads and the two user-facing writes (request/cancel a subscription) go straight to Supabase —
 // every RPC here is self-scoped via auth.uid() in Postgres, same pattern as creditsClient.ts.
 // Only the AI calls themselves (consume_ai_usage) go through the Worker, since that's what also
-// calls the paid Gemini/GLM backends.
+// calls the paid model backends.
 
 export type AiLimitType = 'session' | 'week' | 'advanced' | 'credits';
 export type AiBillingInterval = 'monthly' | 'quarterly' | 'semiannual' | 'annual';
@@ -443,7 +443,7 @@ export function currentPlanIdOf(usage: AiUsageStatus | null | undefined): string
 }
 
 /**
- * Minutes/hours-aware "resets in …" countdown in Claude Code's exact compact form
+ * Minutes/hours-aware "resets in …" countdown in its compact form
  * ("30min", "1h", "5d" — no space), since it renders inline mid-sentence in the usage
  * banner and modal where a space would read as a separate word.
  */

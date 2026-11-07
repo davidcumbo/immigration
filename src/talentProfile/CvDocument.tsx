@@ -174,7 +174,7 @@ function ContactList({ profile, locale, icons }: { profile: TalentProfile; local
   if (profile.professional_email?.trim()) rows.push({ key: 'email', icon: Mail, node: profile.professional_email.trim() });
   const location = [profile.address?.trim(), place(locale, profile.city, profile.country_code)].filter(Boolean).join(', ');
   if (location) rows.push({ key: 'place', icon: MapPin, node: location });
-  if (safeHttpsHref(profile.linkedin_url ?? '')) rows.push({ key: 'linkedin', icon: Link2, node: <ExternalLink url={profile.linkedin_url} /> });
+  if (safeHttpsHref(profile.linkedin_url ?? '')) rows.push({ key: 'professionalProfile', icon: Link2, node: <ExternalLink url={profile.linkedin_url} /> });
   if (safeHttpsHref(profile.portfolio_url ?? '')) rows.push({ key: 'web', icon: Globe2, node: <ExternalLink url={profile.portfolio_url} /> });
   if (!rows.length) return null;
   return (

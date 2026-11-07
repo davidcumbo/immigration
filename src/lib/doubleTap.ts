@@ -2,8 +2,8 @@ import { useCallback, useRef } from 'react';
 import type React from 'react';
 
 /**
- * Double tap to like, as on Instagram (the owner, 2026-10-24: "o usuario também pode gostar post ou
- * short clicando duas vezes nele"): two taps close in time and place on the media. Built on clicks,
+ * Double tap to like (the owner, 2026-10-24: "o usuario também pode gostar post ou
+ * short clicando duas vezes nele"): two quick taps on the same spot of the media. Built on clicks,
  * not on the browser's dblclick, which iOS does not send for a tap.
  */
 export const DOUBLE_TAP_MS = 300;

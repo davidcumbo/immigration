@@ -414,7 +414,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
         )}
       </div>
 
-      {/* Publicity Viewer Modal - TikTok Style Vertical Scrolling */}
+      {/* Publicity Viewer Modal - full-screen vertical scrolling */}
       <AnimatePresence>
         {selectedPublicity && (
           <motion.div 
@@ -480,7 +480,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                     <div className="absolute inset-0 z-10 pointer-events-none">
                       <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80" />
                       
-                      {/* Interaction Buttons (Tiktok Style Sidebar) */}
+                      {/* Interaction Buttons (right-edge column) */}
                       <div className="absolute right-4 bottom-32 flex flex-col items-center gap-6 pointer-events-auto">
                         <button 
                           onClick={(e) => { e.stopPropagation(); setIsMuted(!isMuted); }}

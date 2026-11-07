@@ -398,7 +398,7 @@ export function deviceErrorClearedBy(key: DeviceErrorKey, kind: 'audio' | 'video
 }
 
 /**
- * A link opened inside another app's web view (Instagram, Facebook, TikTok, an Android WebView):
+ * A link opened inside another app's web view (a social app's built-in browser, an Android WebView):
  * most of them refuse the camera or have no permission prompt at all, so the person is told to
  * open the page in the real browser. A hint beside the error, never a block.
  */

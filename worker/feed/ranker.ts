@@ -13,7 +13,7 @@
  * horizontally. Here the candidates arrive pre-selected and shared (worker/feed/leaves.ts: the
  * pools), the viewer arrives as a small cached vector, and the scoring is a few hundred
  * multiplications in the isolate that already holds the request. The database is asked for
- * nothing. This is the Facebook shape the owner described: pre-ranked candidate lists kept in
+ * nothing. This is the pre-ranked feed the owner described: candidate lists kept in
  * the background, a fast in-memory sort of ids at request time.
  *
  * KNOWN DIFFERENCES FROM THE SQL (documented, not hidden):

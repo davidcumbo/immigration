@@ -47,8 +47,8 @@ const UA = {
     'Mozilla/5.0 (compatible; Google-InspectionTool/1.0; +https://developers.google.com/search/docs/crawling-indexing/overview-google-crawlers)',
   adsbot: 'AdsBot-Google (+http://www.google.com/adsbot.html)',
   bingbot: 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
-  facebook: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
-  whatsapp: 'WhatsApp/2.23.20.0 A',
+  socialLinkPreview: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+  chatLinkPreview: 'WhatsApp/2.23.20.0 A',
   chrome:
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
   safariIphone:
@@ -56,7 +56,7 @@ const UA = {
   ahrefs: 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)',
   semrush: 'Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)',
   bytespider: 'Mozilla/5.0 (compatible; Bytespider; spider-feedback@bytedance.com)',
-  gptbot: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.1; +https://openai.com/gptbot',
+  devAllowedCrawler: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.1; +https://openai.com/gptbot',
   ccbot: 'CCBot/2.0 (https://commoncrawl.org/faq/)',
   sqlmap: 'sqlmap/1.8.2#stable (https://sqlmap.org)',
   nikto: 'Mozilla/5.00 (Nikto/2.5.0) (Evasions:None) (Test:Port Check)',
@@ -104,8 +104,8 @@ describe('classifyUserAgent', () => {
       'googleInspection',
       'adsbot',
       'bingbot',
-      'facebook',
-      'whatsapp',
+      'socialLinkPreview',
+      'chatLinkPreview',
     ] as const) {
       expect(classifyUserAgent(UA[key]), key).toBe('allow');
     }
@@ -129,11 +129,11 @@ describe('classifyUserAgent', () => {
     expect(classifyUserAgent('Mozilla/5.0 (compatible; PerplexityBot/1.0)')).toBe('ai');
   });
 
-  it("lets OpenAI's and Anthropic's crawlers through while the platform is in development", () => {
+  it('lets the AI crawlers on the development allow-list through while the platform is in development', () => {
     // Temporary exception, requested 2026-09-05. When it is lifted these become 'ai' again —
     // this test is the reminder that three files (here, the WAF script, robots.txt) must agree.
     for (const ua of [
-      UA.gptbot,
+      UA.devAllowedCrawler,
       'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
       'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0',
       'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ClaudeBot/1.0; +claudebot@anthropic.com',
@@ -172,9 +172,9 @@ describe('worker bot defense', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('lets GPTBot and ClaudeBot reach the API during development', async () => {
+  it('lets the development allow-list crawlers reach the API during development', async () => {
     stubRpc(SEO_RPC);
-    expect((await fetchAs(SEO_PATH, UA.gptbot)).status).toBe(200);
+    expect((await fetchAs(SEO_PATH, UA.devAllowedCrawler)).status).toBe(200);
     expect(
       (await fetchAs(SEO_PATH, 'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)')).status,
     ).toBe(200);
@@ -195,7 +195,7 @@ describe('worker bot defense', () => {
 
   it('lets bingbot and link-preview crawlers through too', async () => {
     stubRpc(SEO_RPC);
-    for (const ua of [UA.bingbot, UA.facebook, UA.whatsapp, UA.googleInspection]) {
+    for (const ua of [UA.bingbot, UA.socialLinkPreview, UA.chatLinkPreview, UA.googleInspection]) {
       expect((await fetchAs(SEO_PATH, ua)).status, ua).toBe(200);
     }
   });

@@ -99,13 +99,13 @@ export function safeContactHref(value: unknown): string | undefined {
   return safeHref(value, { allowContact: true });
 }
 
-export function safeWhatsAppHref(value: unknown): string | undefined {
+export function messagingNumberHref(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const phone = value.replace(/\D/g, '');
   return phone.length >= 7 && phone.length <= 15 ? `https://wa.me/${phone}` : undefined;
 }
 
-export function safeInstagramHref(value: unknown): string | undefined {
+export function socialHandleHref(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const handle = value.trim().replace(/^@/, '');
   return /^[A-Za-z0-9._]{1,30}$/.test(handle)

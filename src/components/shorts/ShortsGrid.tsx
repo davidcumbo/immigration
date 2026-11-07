@@ -23,8 +23,8 @@ interface ShortsGridProps {
 /**
  * The Shorts browse grid — the discovery half of the Shorts surface.
  *
- * Three tight columns of compact 3:4 poster crops, matching the Reels discovery grid and
- * showing more Shorts per screen. The original 9:16 video is preserved in the player;
+ * Three tight columns of compact 3:4 poster crops, the platform's discovery grid, showing
+ * more Shorts per screen. The original 9:16 video is preserved in the player;
  * only this browse thumbnail is cropped. Deliberately NOT a second vertical player:
  * tapping one hands the Short to the existing full-screen modal player rather than
  * navigating through an intermediate page or forking a parallel playback implementation.

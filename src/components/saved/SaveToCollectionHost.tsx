@@ -14,7 +14,7 @@ import './saved.css';
 const SNACKBAR_MS = 5000;
 
 /**
- * Mounted once (App.tsx, signed-in only). After any save it shows Instagram's prompt —
+ * Mounted once (App.tsx, signed-in only). After any save it shows the save prompt —
  * "Guardado · Guardar na coleção" — for five seconds; its action opens the "Guardar em" sheet.
  * Save buttons raise it through `promptSaveToCollection` (lib/savePrompt.ts).
  *

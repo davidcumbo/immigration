@@ -30,7 +30,7 @@ describe('the home head (index.html) and HOME_HEAD', () => {
     expect(metaContent(doc, 'meta[property="og:image"]')).toBe(HOME_HEAD.ogImage);
     expect(metaContent(doc, 'meta[property="og:locale"]')).toBe(HOME_HEAD.ogLocale);
     expect(metaContent(doc, 'meta[name="twitter:title"]')).toBe(HOME_HEAD.title);
-    expect(metaContent(doc, 'meta[name="twitter:description"]')).toBe(HOME_HEAD.twitterDescription);
+    expect(metaContent(doc, 'meta[name="twitter:description"]')).toBe(HOME_HEAD.cardDescription);
     expect(metaContent(doc, 'meta[name="twitter:image"]')).toBe(HOME_HEAD.ogImage);
   });
 
@@ -164,7 +164,7 @@ describe('applyHeadSeo', () => {
     expect(metaContent(doc, 'meta[property="og:url"]')).toBe(HOME_HEAD.canonical);
     expect(metaContent(doc, 'meta[property="og:image"]')).toBe(HOME_HEAD.ogImage);
     expect(metaContent(doc, 'meta[property="og:title"]')).toBe(HOME_HEAD.title);
-    expect(metaContent(doc, 'meta[name="twitter:description"]')).toBe(HOME_HEAD.twitterDescription);
+    expect(metaContent(doc, 'meta[name="twitter:description"]')).toBe(HOME_HEAD.cardDescription);
     expect(doc.documentElement.hasAttribute('data-seo-page')).toBe(false);
     expect(doc.head.querySelectorAll('script[data-jsonld="page"]')).toHaveLength(0);
     expect(doc.head.querySelectorAll('script[type="application/ld+json"]')).toHaveLength(2);

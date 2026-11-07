@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
-import { VIDEO_POST_TITLE_MAX } from '../../lib/youtube';
+import { VIDEO_POST_TITLE_MAX } from '../../lib/externalVideo';
 
 interface VideoTitleFieldProps {
   value: string;
@@ -15,7 +15,7 @@ interface VideoTitleFieldProps {
 }
 
 /**
- * The title of a YouTube video post — required: unlike a photo post there is no cover text
+ * The title of an external video post — required: unlike a photo post there is no cover text
  * to read in its place, and it is what the video lists and the video's page lead with.
  */
 export function VideoTitleField({ value, onChange, showError, disabled, inputClassName }: VideoTitleFieldProps) {

@@ -130,7 +130,7 @@ export interface StoryTextLayerProps {
 }
 
 /**
- * The text blocks on the frame and every gesture on them, Instagram's way: drag to move, two
+ * The text blocks on the frame and every gesture on them: drag to move, two
  * fingers to resize and turn (the second finger can land anywhere on the story), a tap to edit,
  * and drop on the bin to delete. Near the centre a block clicks onto a guide line. On a desktop
  * the mouse drags and the wheel resizes.

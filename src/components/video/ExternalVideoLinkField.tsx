@@ -2,10 +2,10 @@ import { useId, useState } from 'react';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
-import { parseYouTubeLink } from '../../lib/youtube';
-import { YouTubePlayer } from './YouTubePlayer';
+import { parseExternalVideoLink } from '../../lib/externalVideo';
+import { ExternalVideoPlayer } from './ExternalVideoPlayer';
 
-interface YouTubeLinkFieldProps {
+interface ExternalVideoLinkFieldProps {
   value: string;
   onChange: (value: string) => void;
   /** Say what is wrong now — after a publish attempt — even if the field was never left. */
@@ -18,35 +18,35 @@ interface YouTubeLinkFieldProps {
 }
 
 /**
- * The link of a YouTube video post, recognised as it is pasted.
+ * The link of an external video post, recognised as it is pasted.
  *
- * A link in any of YouTube's forms (watch, youtu.be, Shorts, live, the mobile site) is
- * reduced to the video's id (lib/youtube) and the video's own still appears under the field,
+ * A link in any of the video host's forms (watch, short link, Shorts, live, the mobile site) is
+ * reduced to the video's id (lib/externalVideo) and the video's own still appears under the field,
  * so the author sees which video they are about to publish — and can tap it to play it —
  * before anything is sent. The still is the whole preview's weight: the player is only
  * created on a tap. Anything else is said in red under the field once the author has
  * finished with it (left it, pasted, or pressed publish), never while they are still typing.
  */
-export function YouTubeLinkField({
+export function ExternalVideoLinkField({
   value, onChange, showError, disabled, inputClassName, previewTitle,
-}: YouTubeLinkFieldProps) {
+}: ExternalVideoLinkFieldProps) {
   const { t } = useLanguage();
   const id = useId();
   const helpId = `${id}-help`;
   const [settled, setSettled] = useState(false);
 
-  const videoId = parseYouTubeLink(value);
+  const videoId = parseExternalVideoLink(value);
   const filled = value.trim().length > 0;
   const error = videoId || !(showError || (settled && filled))
     ? null
     : filled
-      ? t('youtubeLinkInvalid') || 'Este link não é de um vídeo do YouTube.'
-      : t('youtubeLinkRequired') || 'Cole o link do vídeo do YouTube.';
+      ? t('videoLinkInvalid') || 'Este link não é de um vídeo do YouTube.'
+      : t('videoLinkRequired') || 'Cole o link do vídeo do YouTube.';
 
   return (
     <div>
       <label htmlFor={id} className="ui-field-label mb-1.5 flex items-center gap-1">
-        {t('youtubeLinkLabel') || 'Link do vídeo do YouTube'}
+        {t('videoLinkLabel') || 'Link do vídeo do YouTube'}
         <span className="text-danger" aria-hidden="true">*</span>
       </label>
       <div className="relative">
@@ -71,14 +71,14 @@ export function YouTubeLinkField({
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="next"
-          placeholder={t('youtubeLinkFieldPlaceholder') || 'https://youtu.be/…'}
+          placeholder={t('videoLinkFieldPlaceholder') || 'https://youtu.be/…'}
           className={cn(inputClassName, filled && !disabled && 'pr-10', error && 'border border-error')}
         />
         {filled && !disabled && (
           <button
             type="button"
             onClick={() => { onChange(''); setSettled(false); }}
-            aria-label={t('youtubeLinkClear') || 'Apagar o link'}
+            aria-label={t('videoLinkClear') || 'Apagar o link'}
             className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center !rounded-full !p-0 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
           >
             <X size={15} />
@@ -98,17 +98,17 @@ export function YouTubeLinkField({
         <span>
           {error
             || (videoId
-              ? t('youtubeLinkRecognised') || 'Vídeo reconhecido. Toque na imagem para confirmar que é o vídeo certo.'
-              : t('youtubeLinkHint') || 'Cole o link de um vídeo do YouTube (youtube.com ou youtu.be).')}
+              ? t('videoLinkRecognised') || 'Vídeo reconhecido. Toque na imagem para confirmar que é o vídeo certo.'
+              : t('videoLinkHint') || 'Cole o link de um vídeo do YouTube (youtube.com ou youtu.be).')}
         </span>
       </p>
       {videoId && (
-        <div className="mt-3 max-w-md" data-testid="youtube-link-preview">
-          <YouTubePlayer key={videoId} videoId={videoId} title={previewTitle?.trim() || t('video') || 'Vídeo'} />
+        <div className="mt-3 max-w-md" data-testid="external-video-link-preview">
+          <ExternalVideoPlayer key={videoId} videoId={videoId} title={previewTitle?.trim() || t('video') || 'Vídeo'} />
         </div>
       )}
     </div>
   );
 }
 
-export default YouTubeLinkField;
+export default ExternalVideoLinkField;

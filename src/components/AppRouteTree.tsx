@@ -12,7 +12,7 @@ const NavigationContext = createContext<NavigationContextType>({
   progress: 0,
 });
 
-export const useRedditNavigation = () => useContext(NavigationContext);
+export const useRouteTransition = () => useContext(NavigationContext);
 
 /**
  * Owns the application's single route tree.
@@ -23,7 +23,7 @@ export const useRedditNavigation = () => useContext(NavigationContext);
  * visitor was still using. React.lazy and React Query already provide route and
  * data loading, so a second mounted tree is both slower and unsafe.
  */
-export function RedditNavigationManager({ children }: { children: React.ReactNode }) {
+export function AppRouteTree({ children }: { children: React.ReactNode }) {
   return (
     <NavigationContext.Provider value={{ isPending: false, progress: 0 }}>
       <RouteScrollRestoration />

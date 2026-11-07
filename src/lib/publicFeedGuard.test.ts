@@ -65,7 +65,7 @@ describe('Feed renders a static landing view for anonymous visitors', () => {
   });
 
   it('the landing view links to the public legal pages and to auth, and renders no post content', () => {
-    // The anonymous branch hands the whole screen to PublicLanding (Instagram's "Join" screen,
+    // The anonymous branch hands the whole screen to PublicLanding (the join screen,
     // owner's call 2026-10-06), so the links and the no-content guarantee are read from there.
     const branchStart = FEED_SOURCE.indexOf('if (isAnonymous) {');
     const branchEnd = FEED_SOURCE.indexOf('const showFeedSkeleton');

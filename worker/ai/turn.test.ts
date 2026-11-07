@@ -38,7 +38,7 @@ const STATE: DiscoveryState = {
   brain: [{ id: 'b1', title: 'Tom', category: 'regra', content: 'Sê caloroso.' }],
 };
 
-/** An OpenAI-compatible SSE upstream. `hangAfter` stops producing until cancelled. */
+/** An upstream in the chat-completions stream shape. `hangAfter` stops producing until cancelled. */
 function sseUpstream(
   events: unknown[],
   options: { breakAfter?: number; hangAfter?: number; onCancel?: () => void } = {},
@@ -438,7 +438,7 @@ describe('runAssistantTurn — refusals before the model runs', () => {
   });
 
   it('gives the whole reservation back when no provider answers, says so on the open stream, and stores nothing', async () => {
-    const { turn, settle, conversation, runDiscovery } = harness({ text: { callModel: vi.fn(async () => ({ upstream: null, stage: 'fallback:chatgpt', modelId: GLM })) } });
+    const { turn, settle, conversation, runDiscovery } = harness({ text: { callModel: vi.fn(async () => ({ upstream: null, stage: 'fallback:third-tier', modelId: GLM })) } });
     const events = await readEvents(await runDiscovery());
     await settle();
     expect(events.map((e) => e.type)).toEqual(['start', 'error']);
@@ -860,7 +860,7 @@ describe('runAssistantTurn — the tool rounds that already ran are paid for on 
     const h = harness();
     for (const upstream of [null, new Response('busy', { status: 503 })]) {
       vi.mocked(h.turn.usage.settle).mockClear();
-      const events = await readEvents(await runAssistantTurn('Olá', withCall(h, async () => ({ upstream, stage: 'fallback:chatgpt', modelId: GLM, extraUsage: ROUNDS })), h.turn));
+      const events = await readEvents(await runAssistantTurn('Olá', withCall(h, async () => ({ upstream, stage: 'fallback:third-tier', modelId: GLM, extraUsage: ROUNDS })), h.turn));
       await h.settle();
       expect(events.map((e) => e.type)).toEqual(['start', 'error']);
       expect(events[1].code).toBe('upstream');

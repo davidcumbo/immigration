@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cn, getYouTubeId, getYouTubeEmbedUrl, extractYouTubeUrl } from './utils';
+import { cn, getExternalVideoId, getExternalVideoEmbedUrl, extractExternalVideoUrl } from './utils';
 
 describe('cn', () => {
   it('joins class names', () => {
@@ -13,37 +13,37 @@ describe('cn', () => {
   });
 });
 
-describe('getYouTubeId', () => {
+describe('getExternalVideoId', () => {
   it('parses standard watch URLs', () => {
-    expect(getYouTubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(getExternalVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
   });
   it('parses youtu.be short URLs', () => {
-    expect(getYouTubeId('https://youtu.be/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(getExternalVideoId('https://youtu.be/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
   });
   it('parses shorts URLs', () => {
-    expect(getYouTubeId('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(getExternalVideoId('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
   });
-  it('returns null for non-YouTube input', () => {
-    expect(getYouTubeId('https://example.com/video')).toBeNull();
-    expect(getYouTubeId('')).toBeNull();
+  it('returns null for a link that is not an external video', () => {
+    expect(getExternalVideoId('https://example.com/video')).toBeNull();
+    expect(getExternalVideoId('')).toBeNull();
   });
 });
 
-describe('getYouTubeEmbedUrl', () => {
+describe('getExternalVideoEmbedUrl', () => {
   it('builds an embed URL from a short link', () => {
-    expect(getYouTubeEmbedUrl('https://youtu.be/dQw4w9WgXcQ')).toBe(
+    expect(getExternalVideoEmbedUrl('https://youtu.be/dQw4w9WgXcQ')).toBe(
       'https://www.youtube.com/embed/dQw4w9WgXcQ'
     );
   });
 });
 
-describe('extractYouTubeUrl', () => {
-  it('finds a YouTube URL inside a block of text', () => {
-    expect(extractYouTubeUrl('watch this https://youtu.be/dQw4w9WgXcQ it is great')).toBe(
+describe('extractExternalVideoUrl', () => {
+  it('finds an external video link inside a block of text', () => {
+    expect(extractExternalVideoUrl('watch this https://youtu.be/dQw4w9WgXcQ it is great')).toBe(
       'https://youtu.be/dQw4w9WgXcQ'
     );
   });
-  it('returns null when there is no YouTube link', () => {
-    expect(extractYouTubeUrl('no links here at all')).toBeNull();
+  it('returns null when there is no video link', () => {
+    expect(extractExternalVideoUrl('no links here at all')).toBeNull();
   });
 });

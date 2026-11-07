@@ -19,7 +19,7 @@ interface ContentTagFieldsProps {
 }
 
 /**
- * The two required Paths fields of a Short / YouTube video post. The examples are
+ * The two required Paths fields of a Short / external video post. The examples are
  * PLACEHOLDERS (owner: "é um exemplo para orientar o usuário") — the author writes whatever
  * words they want. Rules mirror the database (src/lib/paths/contentTags.ts).
  */

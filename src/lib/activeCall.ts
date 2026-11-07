@@ -3,8 +3,8 @@ import type { DeviceErrorKey, StoredJoin } from './mentoring';
 
 /**
  * The video call in progress, if any — the one piece of state that lets a call outlive the page
- * that opened it (the owner, 2026-10-17: "o usuário pode minimizar o vídeo exactamente como
- * acontece no WhatsApp").
+ * that opened it (the owner, 2026-10-17: "o usuário pode minimizar o vídeo" — the call carries on
+ * in the floating call window).
  *
  * The session page (/session/:bookingId) only resolves the ticket. Once the Worker says ready, it
  * hands the call to this store, and the host mounted once for the whole app

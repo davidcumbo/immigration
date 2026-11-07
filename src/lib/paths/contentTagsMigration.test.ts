@@ -30,7 +30,7 @@ describe('required Paths fields — database rules', () => {
     expect(SQL).toContain('DROP FUNCTION IF EXISTS public.shorts_publish(uuid, text, text, uuid, text, text);');
   });
 
-  it('enforces the fields on YouTube posts in a BEFORE trigger, and recomputes route countries', () => {
+  it('enforces the fields on external video posts in a BEFORE trigger, and recomputes route countries', () => {
     expect(SQL).toMatch(/CREATE TRIGGER paths_enforce_post_tags_trg\s+BEFORE INSERT OR UPDATE ON public\.posts/);
     const body = fn('paths_enforce_post_tags');
     expect(body).toContain('paths_clean_hashtags(NEW.hashtags, v_video)');

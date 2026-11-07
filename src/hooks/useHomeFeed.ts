@@ -503,7 +503,7 @@ export function useHomeFeed({
     // Keyed on turismoData rather than postsData: session mode can leave postsData already
     // filled while turismo/journeys/events still need their normal fetch.
     if (turismoData === null) {
-      // posts.youtube_url stays excluded from this feed: a post carrying a pasted YouTube link
+      // posts.youtube_url stays excluded from this feed: a post carrying a pasted external video link
       // belongs to the Vídeos tab, which lists exactly those rows.
       const postsQuery = supabase
         .from('posts')

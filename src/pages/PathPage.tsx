@@ -16,7 +16,7 @@ import { UiBar } from '../components/ui/Surface';
 import { PathActions } from '../components/paths/PathActions';
 import { usePathDetail, useSetPathState } from '../hooks/usePaths';
 import { useLanguage } from '../lib/LanguageContext';
-import { youtubeIdOf, youtubeThumbnail, type VideoWatchState } from '../lib/youtube';
+import { externalVideoIdOf, externalVideoStill, type VideoWatchState } from '../lib/externalVideo';
 import { recordPathSignal } from '../lib/paths/signals';
 import type { PathStage } from '../lib/paths/types';
 import '../components/ui/listRows.css';
@@ -45,9 +45,9 @@ function StageCard({ stage }: { stage: PathStage }) {
         </div>
       ) : (
         stage.videos.map((video) => {
-          const id = youtubeIdOf(video.youtube_url);
+          const id = externalVideoIdOf(video.youtube_url);
           const watchState: VideoWatchState | undefined = video.youtube_url
-            ? { video: { youtubeUrl: video.youtube_url, title: video.title, autoplay: true } }
+            ? { video: { videoUrl: video.youtube_url, title: video.title, autoplay: true } }
             : undefined;
           return (
             <Link
@@ -62,7 +62,7 @@ function StageCard({ stage }: { stage: PathStage }) {
               <span className="content-thumb">
                 {id && (
                   <img
-                    src={mediaSrc(youtubeThumbnail(id, 'mq'))}
+                    src={mediaSrc(externalVideoStill(id, 'mq'))}
                     alt=""
                     loading="lazy"
                     decoding="async"

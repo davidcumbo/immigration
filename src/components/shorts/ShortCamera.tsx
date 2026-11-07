@@ -30,7 +30,7 @@ const MIN_CLIP_MS = 1000;
 const CONTAINER_UNITS = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('width', '1cqw');
 
 /**
- * The Shorts camera: record in the app, the way creators expect from TikTok — full screen,
+ * The Shorts camera: record in the app, the way creators expect — full screen,
  * flip, flash, countdown, grid, a duration limit and recording in parts (tap to pause, tap to
  * carry on). It is loaded only when someone opens the composer, and it adds no library: the
  * browser records (MediaRecorder) and the composer's existing pipeline turns the result into

@@ -2,14 +2,14 @@
  * Immigration — Cloudflare Worker (production backend)
  *
  * Replaces the Express `server.ts` in production. Responsibilities:
- *   - POST /api/generate  → authenticated Gemini proxy (JWT + KV rate limit, AI-credit deduction,
+ *   - POST /api/generate  → authenticated generation-model proxy (JWT + KV rate limit, AI-credit deduction,
  *                           model cascade). Used for vision-dependent calls (document/photo image
  *                           analysis) that a text-only chat model cannot perform, AND for the
  *                           rarer/high-value one-shot generations (document generation, interview
  *                           prep, situation analysis, auto-list-documents) where the stronger
  *                           model is worth the extra cost. Everything else stays on GLM below.
  *   - POST /api/chat      → authenticated Cloudflare Workers AI (GLM-4.7-Flash) proxy, via AI
- *                           Gateway when configured. Streams OpenAI-compatible SSE back to the
+ *                           Gateway when configured. Streams the chat-completions SSE shape back to the
  *                           client — casual/high-volume conversational use only (the site-wide
  *                           chat widget, the interview-simulation live chat).
  *   - POST /api/credits/checkout, POST /api/billing/{subscribe,confirm,cancel}, GET /api/billing/methods
@@ -42,7 +42,7 @@
  *
  * AI credits: both AI routes above debit a per-user Postgres wallet (ai_credit_wallets, see
  * supabase/migrations/20260726000000_ai_credits_system.sql) BEFORE calling the actual model, so
- * a drained wallet can never trigger Gemini/Workers-AI spend. This sits in front of, and does not
+ * a drained wallet can never trigger generation-model/Workers-AI spend. This sits in front of, and does not
  * replace, the per-minute/per-hour Durable Object rate limits below.
  *
  * Bindings (see wrangler.worker.jsonc): ASSETS (static), MEDIA (R2), RATE_LIMITER
@@ -50,12 +50,12 @@
  * eventually consistent and must not be used for a spend-control limit.
  * Secrets (wrangler secret put): SUPABASE_ANON_KEY, SIGNING_SECRET, CLOUDFLARE_API_TOKEN
  *   (Workers AI scope), CF_AI_GATEWAY_TOKEN (AI Gateway "Run" scope — sent as the
- *   `cf-aig-authorization` header for both the GLM chat calls and the Gemini vision calls
+ *   `cf-aig-authorization` header for both the GLM chat calls and the vision calls
  *   below, since the immigration-chatbot gateway has Authenticated Gateway enabled).
- *   GEMINI_API_KEY is now OPTIONAL: Gemini calls are routed through the AI Gateway's
- *   `google-ai-studio` provider, which holds the Gemini key as a managed Provider Key
+ *   GEMINI_API_KEY is now OPTIONAL: generation-model calls are routed through the AI Gateway's
+ *   `google-ai-studio` provider, which holds that key as a managed Provider Key
  *   (Cloudflare Secrets Store) — the raw key is only needed as a fallback if the gateway
- *   is ever unconfigured (see geminiRequest()).
+ *   is ever unconfigured (see generationRequest()).
  *   SUPABASE_SERVICE_ROLE_KEY, HIMMIH_PAY, HIMMIH_PAY_WEBHOOK_SECRET (and, only during a rotation,
  *   HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS) are for the payments system. In this file's own code
  *   SUPABASE_SERVICE_ROLE_KEY is used only by the RateLimiter object below and by
@@ -116,10 +116,10 @@ import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn
 import { panelPlan } from './ai/panelTurn';
 import { panfiloUpdateTurn, readPanfiloEvent } from './ai/panfiloUpdate';
 import { translateRequestText } from './ai/panfiloTranslate';
-import { callGeminiStreamed } from './ai/geminiStream';
+import { callGenerationStreamed } from './ai/generationStream';
 import { isPanfiloUpdateMessage } from '../src/lib/panfiloUpdates';
 import { readToolStream, type ContinueAfter } from './ai/toolStream';
-import { CLAUDE_CHAT_MODEL, streamClaude } from './ai/claude';
+import { PREMIUM_CHAT_MODEL, streamPremiumChat } from './ai/premiumChat';
 import { signRefund } from './ai/refundSignature';
 import { readUpstream } from './ai/turn';
 import { isProviderFault, providerHealth, providersInOrder, retryAfterMs } from './ai/providerHealth';
@@ -127,7 +127,7 @@ import { runAssessment, type AssessmentModelCall } from './ai/assessment';
 import { describeTools, runTool, type ExecutorDeps, type ToolRunOutcome } from './ai/tools/executor';
 import { TOOL_DEFINITIONS, type MentoringUpcoming, type ToolDeps, type ToolKind } from './ai/tools/registry';
 import { configuredTravelProviders, type TravelEnv } from './travel/providers';
-import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn, type TurnLimit } from './ai/usage';
+import { AI_FEATURE, beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn, type AIFeature, type TurnLimit } from './ai/usage';
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
@@ -285,10 +285,10 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   APP_STORE_URL_ANDROID?: string;
   /** The Firebase service account JSON, for push notifications to the native app (worker/push/fcm.ts). Absent: none sent. */
   FCM_SERVICE_ACCOUNT?: string;
-  // Third-tier chat fallback (GLM/Llama -> Gemini -> ChatGPT). Optional: the chain simply
+  // Third-tier chat fallback (GLM/Llama -> second tier -> third tier). Optional: the chain simply
   // skips this stage when unset, exactly like GEMINI_API_KEY/AI_GATEWAY_ID being optional.
   OPENAI_API_KEY?: string;
-  // Claude (worker/ai/claude.ts): when set, the journey chats' first model, tools included.
+  // The premium chat model (worker/ai/premiumChat.ts): when set, the journey chats' first model, tools included.
   ANTHROPIC_API_KEY?: string;
   // Upstash Redis (cache only — never authoritative). Both are Cloudflare Worker Secrets and
   // are read exclusively inside worker/cache/redis.ts. Optional by design: with either one
@@ -414,7 +414,7 @@ export interface ChatHistoryJobV1 {
   createdAt: string;
 }
 
-const RATE_LIMIT_MAX = 15; // AI requests per user per minute (Gemini endpoint: vision + heavy generations)
+const RATE_LIMIT_MAX = 15; // AI requests per user per minute (generation endpoint: vision + heavy generations)
 const CHAT_RATE_LIMIT_MAX = 100; // GLM-4.7-Flash streaming chat messages per user per hour
 const CHAT_MAX_MESSAGES = 12; // recent turns are enough for continuity and materially reduce TTFT
 const CHAT_MAX_CHARS = 2400; // per-message character cap (defense against abuse/cost)
@@ -429,14 +429,14 @@ const LLAMA_FAST_MODEL = "@cf/meta/llama-3.2-3b-instruct"; // fast tier — no h
 const JOURNEY_CHAT_MODEL = "@cf/zai-org/glm-5.3-flash";
 // gemini-2.5-flash was retired (404 on every fallback, seen 2026-10-24); 3.5 Flash is the one vision already uses.
 const CHAT_FALLBACK_MODEL = "google-ai-studio/gemini-3.5-flash"; // 2nd-tier fallback
-const CHATGPT_FALLBACK_MODEL = "gpt-4.1-mini"; // 3rd-tier fallback, only when OPENAI_API_KEY is set
+const THIRD_TIER_FALLBACK_MODEL = "gpt-4.1-mini"; // 3rd-tier fallback, only when OPENAI_API_KEY is set
 const MAX_JSON_BYTES = 512 * 1024;
 const MAX_CHAT_TOKENS = 1536;
-const MAX_GEMINI_TOKENS = 8192;
-const MAX_GEMINI_CASCADE_ATTEMPTS = 3;
+const MAX_GENERATION_TOKENS = 8192;
+const MAX_GENERATION_CASCADE_ATTEMPTS = 3;
 const UPLOAD_RATE_LIMIT_MAX = 40; // uploads per account/hour
 const UPLOAD_DAILY_BYTES_MAX = 250 * 1024 * 1024; // 250 MiB/account/day
-const ALLOWED_GEMINI_MODELS = new Set([
+const ALLOWED_GENERATION_MODELS = new Set([
   "gemini-3.5-flash",
   "gemini-3.1-flash-lite",
   "gemini-2.5-flash",
@@ -593,7 +593,7 @@ const PUBLIC_API_PATHS = new Set([
 // Shorts rate limits, layered on top of the per-page quotas the database enforces.
 // Counting PARTS rather than only sessions is what stops a caller from opening one upload
 // and then hammering the part endpoint.
-// Paths metadata enrichment. Each run makes one outbound request per video to YouTube's
+// Paths metadata enrichment. Each run makes one outbound request per video to the video host's
 // public oEmbed endpoint, so it is rate limited per admin as well as bounded per batch.
 const PATHS_ENRICH_RATE_LIMIT_MAX = 20;  // enrichment runs per admin per hour
 const PATHS_ENRICH_MAX_BATCH = 25;       // videos resolved in one run
@@ -732,7 +732,7 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
 //
 // frame-src has to spell out 'self' and the media hosts: naming any source at all
 // stops it falling back to default-src, so Turnstile alone silently blocked every
-// other iframe the app renders — YouTube video posts (PostCard and ChatGroupPage
+// other iframe the app renders — external video posts (PostCard and ChatGroupPage
 // embed www.youtube.com/embed/<id>) and the PDF document viewer in
 // MyJourneyPage, whose src is a stored document URL on 'self', the legacy
 // immi7.pages.dev domain, or Supabase storage. img.youtube.com/i.ytimg.com are the
@@ -790,7 +790,7 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 // Bounds every outbound fetch this Worker makes. Without this, an upstream hang
-// (Supabase, HandyPay, Workers AI, Gemini) propagates into a request that never
+// (Supabase, HandyPay, Workers AI, the generation model) propagates into a request that never
 // resolves — the caller waits until the platform itself kills the connection,
 // with no error surfaced. Durations are per-call-shape, not one global number:
 // auth/RPC calls hit PostgREST and should be fast; the AI calls are given more
@@ -798,8 +798,8 @@ const SECURITY_HEADERS: Record<string, string> = {
 const FETCH_TIMEOUT = {
   AUTH_MS: 10_000, // getUserId() — on the critical path of every authenticated route
   RPC_MS: 10_000, // PostgREST RPC calls
-  GEMINI_MS: 25_000, // callGeminiRaw() — the document review's single call
-  // POST /api/generate reads the answer as it is written (worker/ai/geminiStream.ts): silence allowed before the
+  REVIEW_MS: 25_000, // callGenerationModel() — the document review's single call
+  // POST /api/generate reads the answer as it is written (worker/ai/generationStream.ts): silence allowed before the
   // first words (a thinking model can take a while) and between two pieces, and the whole cascade's deadline —
   // under the page's own 90 s (GENERATE_TIMEOUT_MS in src/lib/aiClient.ts).
   GENERATE_FIRST_BYTE_MS: 30_000,
@@ -2508,12 +2508,11 @@ async function handleGroupMessageCreate(request: Request, env: Env, ctx: Executi
   return json({ success: true, id: messageId });
 }
 
-// --- AI usage gating: Claude-Code-style plan session/week allowances that fall through to the
+// --- AI usage gating: the allowance layer — plan session/week allowances that fall through to the
 // pay-as-you-go credit wallet when exhausted (see supabase/migrations/20260814120000_* and
 // 20260814130000_*). consume_ai_usage() is self-scoped via auth.uid() in Postgres — we just
 // forward the caller's own bearer token, the same technique getUserId() already uses against
-// Supabase Auth. ---
-type AIFeature = "glm_chat" | "gemini_generate" | "gemini_vision";
+// Supabase Auth. The ledger's `feature` values are AI_FEATURE (worker/ai/usage.ts). ---
 
 type AiLimitType = "session" | "week" | "advanced" | "credits";
 
@@ -2574,7 +2573,7 @@ const LIMIT_MESSAGES: Record<AiLimitType, string> = {
 // Debits usage BEFORE the AI call, in this order: (1) the active plan's session/week/advanced
 // allowance — free at point of use; (2) purchased ai_credit_wallets balance, the "extra usage"
 // path; (3) refusal, carrying WHICH allowance was hit and WHEN it resets so the client can render
-// the same kind of "limit reached · resets at 14:32" notice Claude Code shows.
+// the usage countdown ("limit reached · resets at 14:32").
 async function consumeUsage(token: string, feature: AIFeature, env: Env): Promise<UsageResult> {
   const { ok, data } = await callUserRpc("consume_ai_usage", { p_feature: feature }, token, env);
   if (ok && data?.success) {
@@ -2664,7 +2663,7 @@ function usageErrorResponse(err: UsageLimitErr | UsageAuthErr): Response {
 
 // Small, header-safe encoding of the post-call usage snapshot so streaming SSE responses (which
 // can't carry a JSON body) can still hand the client fresh session/week/credit numbers for the
-// usage banner, without touching the OpenAI-compatible stream format itself.
+// usage banner, without touching the chat-completions stream shape itself.
 function encodeUsageStatusHeader(status: unknown): string {
   try {
     return btoa(encodeURIComponent(JSON.stringify(status)));
@@ -2673,7 +2672,7 @@ function encodeUsageStatusHeader(status: unknown): string {
   }
 }
 
-// --- GLM-4.7-Flash (Cloudflare Workers AI, OpenAI-compatible chat endpoint) ---
+// --- GLM-4.7-Flash (Cloudflare Workers AI, chat-completions endpoint) ---
 interface ChatTurn {
   role: "user" | "assistant";
   content: string;
@@ -2767,7 +2766,7 @@ async function fetchStreamingWithFirstByteTimeout(
   return streamWithFirstByteTimeout((signal) => fetch(url, { ...init, signal }), timeoutMs, init.signal);
 }
 
-/** The same first-byte guard for any streaming call that takes an AbortSignal (e.g. the Claude SDK). */
+/** The same first-byte guard for any streaming call that takes an AbortSignal (e.g. the premium chat model's SDK). */
 async function streamWithFirstByteTimeout(
   open: (signal: AbortSignal) => Promise<Response>,
   timeoutMs: number,
@@ -2824,7 +2823,7 @@ async function callWorkersAIModel(
   opts: ChatCallOptions = {}
 ): Promise<Response> {
   // The primary model is Cloudflare-hosted Workers AI. The separately authorized
-  // Gemini fallback below still passes through the same authenticated AI Gateway.
+  // second-tier fallback below still passes through the same authenticated AI Gateway.
   const useGateway = !opts.direct && !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
   const url = useGateway
     ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
@@ -2923,17 +2922,17 @@ const callWorkersAIFallback = (
   }, opts.timeoutMs);
 };
 
-// Third-tier fallback — OpenAI via the same AI Gateway used for Gemini, using the
-// gateway's key-passthrough mode (the OpenAI key travels as this request's own
+// Third-tier fallback — through the same AI Gateway as the second tier, using the
+// gateway's key-passthrough mode (OPENAI_API_KEY travels as this request's own
 // Authorization header; the gateway forwards it, it is never stored as a managed
 // Provider Key). Inert until OPENAI_API_KEY is configured — see chatAttempts().
-const callOpenAIFallback = (
+const callThirdTierFallback = (
   conversation: Array<{ role: string; content: string }>,
   env: Env,
   opts: ChatCallOptions = {}
 ) => {
   if (!env.OPENAI_API_KEY || !env.AI_GATEWAY_ID || !env.CF_AI_GATEWAY_TOKEN) {
-    throw new Error("CHATGPT_FALLBACK_NOT_CONFIGURED");
+    throw new Error("THIRD_TIER_FALLBACK_NOT_CONFIGURED");
   }
   const url = `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/openai/chat/completions`;
   return fetchStreamingWithFirstByteTimeout(url, {
@@ -2948,7 +2947,7 @@ const callOpenAIFallback = (
       ...(opts.sessionAffinity ? { "x-session-affinity": opts.sessionAffinity.slice(0, 128) } : {}),
     },
     body: JSON.stringify({
-      model: CHATGPT_FALLBACK_MODEL,
+      model: THIRD_TIER_FALLBACK_MODEL,
       messages: conversation,
       stream: true,
       max_tokens: opts.maxTokens ?? MAX_CHAT_TOKENS,
@@ -3055,7 +3054,7 @@ async function chatSessionAffinity(userId: string, env: Env): Promise<string> {
 }
 
 // The provider chain shared by /api/chat and the v2 turn: the tier's Workers AI model, then
-// the Gemini and ChatGPT fallbacks when configured. Later hops use a shorter first-byte
+// the second- and third-tier fallbacks when configured. Later hops use a shorter first-byte
 // budget so a full 3-provider chain can't compound into a worse worst case than the old
 // 2-stage chain's ~24s. `modelId` names the model that actually answered.
 async function runChatModelChain(
@@ -3075,25 +3074,25 @@ async function runChatModelChain(
         : callWorkersAI(conversation, env, primaryOptions),
     },
     {
-      stage: "fallback:gemini",
+      stage: "fallback:second-tier",
       provider: CHAT_FALLBACK_MODEL,
       configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
       call: () => callWorkersAIFallback(conversation, env, fallbackOptions),
     },
     {
-      stage: "fallback:chatgpt",
-      provider: CHATGPT_FALLBACK_MODEL,
+      stage: "fallback:third-tier",
+      provider: THIRD_TIER_FALLBACK_MODEL,
       configured: !!(env.OPENAI_API_KEY && env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
-      call: () => callOpenAIFallback(conversation, env, fallbackOptions),
+      call: () => callThirdTierFallback(conversation, env, fallbackOptions),
     },
   ], primaryOptions.signal);
-  const modelId = stage === "fallback:gemini" ? CHAT_FALLBACK_MODEL
-    : stage === "fallback:chatgpt" ? CHATGPT_FALLBACK_MODEL
+  const modelId = stage === "fallback:second-tier" ? CHAT_FALLBACK_MODEL
+    : stage === "fallback:third-tier" ? THIRD_TIER_FALLBACK_MODEL
     : tier === "fast" ? LLAMA_FAST_MODEL : GLM_MODEL;
   return { upstream, stage, modelId };
 }
 
-// The journey chats' chain (v2 /api/ai/turn): Claude Haiku 5.5 when its key is set, then
+// The journey chats' chain (v2 /api/ai/turn): the premium chat model when its key is set, then
 // GLM-5.3-Flash, then GLM-4.7-Flash with its thinking switched off (fast, and no hidden tokens to
 // eat the answer), then the shared external fallbacks, then — only when AI Gateway is in the path,
 // and everything through it failed — GLM-4.7 straight from Workers AI, willing to wait for
@@ -3107,11 +3106,11 @@ async function runJourneyModelChain(
   const fallbackOptions: ChatCallOptions = { ...primaryOptions, timeoutMs: 8_000, includeUsage: false };
   const { upstream, stage } = await runChatAttempts([
     {
-      stage: "primary:claude",
-      provider: CLAUDE_CHAT_MODEL,
+      stage: "primary:premium",
+      provider: PREMIUM_CHAT_MODEL,
       configured: !!env.ANTHROPIC_API_KEY,
       call: () => streamWithFirstByteTimeout(
-        (signal) => streamClaude({ conversation, maxTokens: primaryOptions.maxTokens ?? MAX_CHAT_TOKENS, signal }, { apiKey: env.ANTHROPIC_API_KEY! }),
+        (signal) => streamPremiumChat({ conversation, maxTokens: primaryOptions.maxTokens ?? MAX_CHAT_TOKENS, signal }, { apiKey: env.ANTHROPIC_API_KEY! }),
         primaryOptions.timeoutMs ?? FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
         primaryOptions.signal,
       ),
@@ -3129,16 +3128,16 @@ async function runJourneyModelChain(
       call: () => callWorkersAIModel(GLM_MODEL, conversation, env, { ...primaryOptions, disableThinking: true, timeoutMs: 10_000 }),
     },
     {
-      stage: "fallback:gemini",
+      stage: "fallback:second-tier",
       provider: CHAT_FALLBACK_MODEL,
       configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
       call: () => callWorkersAIFallback(conversation, env, fallbackOptions),
     },
     {
-      stage: "fallback:chatgpt",
-      provider: CHATGPT_FALLBACK_MODEL,
+      stage: "fallback:third-tier",
+      provider: THIRD_TIER_FALLBACK_MODEL,
       configured: !!(env.OPENAI_API_KEY && env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
-      call: () => callOpenAIFallback(conversation, env, fallbackOptions),
+      call: () => callThirdTierFallback(conversation, env, fallbackOptions),
     },
     {
       stage: "fallback:direct",
@@ -3147,10 +3146,10 @@ async function runJourneyModelChain(
       call: () => callWorkersAIModel(GLM_MODEL, conversation, env, { ...primaryOptions, disableThinking: true, direct: true }),
     },
   ], primaryOptions.signal);
-  const modelId = stage === "primary:claude" ? CLAUDE_CHAT_MODEL
+  const modelId = stage === "primary:premium" ? PREMIUM_CHAT_MODEL
     : stage === "fallback:glm-4.7" || stage === "fallback:direct" ? GLM_MODEL
-    : stage === "fallback:gemini" ? CHAT_FALLBACK_MODEL
-    : stage === "fallback:chatgpt" ? CHATGPT_FALLBACK_MODEL
+    : stage === "fallback:second-tier" ? CHAT_FALLBACK_MODEL
+    : stage === "fallback:third-tier" ? THIRD_TIER_FALLBACK_MODEL
     : JOURNEY_CHAT_MODEL;
   return { upstream, stage, modelId };
 }
@@ -3160,7 +3159,7 @@ async function runJourneyModelChain(
 // limit can't silently change how much of the answer gets persisted.
 const MAX_HISTORY_CAPTURE_CHARS = 4000;
 
-// Consumes a tee'd branch of the OpenAI-compatible chat-completions SSE stream and returns
+// Consumes a tee'd branch of the chat-completions SSE stream and returns
 // the concatenated assistant text. A network chunk boundary can land mid-line, so partial
 // lines are buffered across reads rather than assumed to be complete `data:` events.
 export async function captureAssistantText(stream: ReadableStream<Uint8Array>): Promise<string> {
@@ -3259,7 +3258,7 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
 
   // Consume usage BEFORE calling the model — plan allowance first, then credits, then refuse —
   // so an exhausted user never reaches Workers AI.
-  const usage = await consumeUsage(token, "glm_chat", env);
+  const usage = await consumeUsage(token, AI_FEATURE.chat, env);
   if (!usage.ok) return usageErrorResponse(usage);
 
   const clientSystem = typeof body.system === "string" && body.system.trim() ? body.system : null;
@@ -3325,7 +3324,7 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
     // Once the stream has started successfully, it's billable — a mid-stream cutoff after this
     // point is a known, accepted v1 simplification (see the migration/plan notes) rather than a
     // guarantee we can keep for a piped SSE response. The usage snapshot rides along as a header
-    // (never inside the SSE body, so the OpenAI-compatible stream shape stays untouched) — the
+    // (never inside the SSE body, so the chat-completions stream shape stays untouched) — the
     // client reads it to update the session/week/credit banner without a second round trip.
     //
     // History capture taps a tee'd branch of the same bytes already flowing to the client —
@@ -3596,12 +3595,12 @@ async function handleAiDataDelete(request: Request, env: Env): Promise<Response>
 
 // The journey's vision model (document review, the interview officer looking at a document).
 // Chosen 2026-10-05 in the owner-requested evaluation (production review prompt, three specimen
-// documents with a defect each): Gemini 3.5 Flash took 25–93 s through the gateway — past the
+// documents with a defect each): gemini-3.5-flash took 25–93 s through the gateway — past the
 // 25 s timeout, so every review failed — and once returned invalid JSON; Gemma 4 (Workers AI)
 // caught the expired passport but took 30–45 s and returned invalid JSON on the bank statement;
-// Llama 4 Scout approved both defective documents. Gemini 3.1 Flash-Lite answered in 3–6 s with
+// Llama 4 Scout approved both defective documents. gemini-3.1-flash-lite answered in 3–6 s with
 // the right verdict every time. Swapping it is these two lines plus a price row.
-const REVIEW_GEMINI_MODEL = "gemini-3.1-flash-lite";
+const REVIEW_MODEL = "gemini-3.1-flash-lite";
 const REVIEW_MODEL_ID = "google-ai-studio/gemini-3.1-flash-lite";
 const USER_SINGULAR: Record<string, string> = { pt: "Utilizador", en: "User", es: "Usuario", fr: "Utilisateur", sw: "Mtumiaji" };
 
@@ -3797,8 +3796,8 @@ async function streamModelWithToolsOnce(
     : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
   let upstream: Response;
   try {
-    upstream = model === CLAUDE_CHAT_MODEL ? await streamWithFirstByteTimeout(
-      (signal) => streamClaude({ conversation: input.conversation, tools: input.tools, maxTokens: input.maxTokens ?? TURN_MAX_OUTPUT_TOKENS, signal }, { apiKey: env.ANTHROPIC_API_KEY ?? "" }),
+    upstream = model === PREMIUM_CHAT_MODEL ? await streamWithFirstByteTimeout(
+      (signal) => streamPremiumChat({ conversation: input.conversation, tools: input.tools, maxTokens: input.maxTokens ?? TURN_MAX_OUTPUT_TOKENS, signal }, { apiKey: env.ANTHROPIC_API_KEY ?? "" }),
       firstByteMs,
       input.signal,
     ) : await fetchStreamingWithFirstByteTimeout(url, {
@@ -3852,15 +3851,15 @@ async function streamModelWithToolsOnce(
 }
 
 /**
- * The models a tool round may use, in order, each with how long it may take to start. Claude Haiku
- * 5.5 first when its key is set (worker/ai/claude.ts). GLM-5.3 is a paid Workers AI model capped at
+ * The models a tool round may use, in order, each with how long it may take to start. The premium
+ * chat model first when its key is set (worker/ai/premiumChat.ts). GLM-5.3 is a paid Workers AI model capped at
  * 20 requests a minute for the whole account; under load it starts in 12–30 s or not at all. GLM-4.7
  * does tool calling too (300 a minute). A model that does not start in time hands the round to the
  * next WITH the tools, instead of handing the answer to a model that has none — the member who asked
  * to book is then told the free times, not "I can't book" (2026-10-24).
  */
 const TOOL_ROUND_MODELS: ReadonlyArray<{ model: string; firstByteMs: number }> = [
-  { model: CLAUDE_CHAT_MODEL, firstByteMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS },
+  { model: PREMIUM_CHAT_MODEL, firstByteMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS },
   { model: JOURNEY_CHAT_MODEL, firstByteMs: FETCH_TIMEOUT.JOURNEY_TOOL_FIRST_BYTE_MS },
   { model: GLM_MODEL, firstByteMs: FETCH_TIMEOUT.TOOL_ROUND_FIRST_BYTE_MS },
 ];
@@ -3876,17 +3875,17 @@ function toolModelThinking(model: string): Record<string, unknown> {
 
 /** The tool models to ask now: those configured and not cooling down after a failure (worker/ai/providerHealth.ts). */
 function toolRoundModels(env: Env): Array<{ model: string; firstByteMs: number }> {
-  return TOOL_ROUND_MODELS.filter((entry) => (entry.model !== CLAUDE_CHAT_MODEL || !!env.ANTHROPIC_API_KEY) && providerHealth.isAvailable(entry.model));
+  return TOOL_ROUND_MODELS.filter((entry) => (entry.model !== PREMIUM_CHAT_MODEL || !!env.ANTHROPIC_API_KEY) && providerHealth.isAvailable(entry.model));
 }
 
-/** One plain tool round (worker/ai/toolTurn.ts): the first Workers AI tool model that answers (Claude always streams). */
+/** One plain tool round (worker/ai/toolTurn.ts): the first Workers AI tool model that answers (the premium chat model always streams). */
 async function callJourneyModelWithTools(
   input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; maxTokens: number; signal?: AbortSignal },
   env: Env,
   sessionAffinity: string,
 ): Promise<ToolRound> {
   let round: ToolRound = { ok: false, calls: [], text: null, usage: null };
-  for (const { model, firstByteMs } of toolRoundModels(env).filter((entry) => entry.model !== CLAUDE_CHAT_MODEL)) {
+  for (const { model, firstByteMs } of toolRoundModels(env).filter((entry) => entry.model !== PREMIUM_CHAT_MODEL)) {
     if (input.signal?.aborted) break;
     round = await callModelWithToolsOnce(input, env, sessionAffinity, model, firstByteMs);
     if (round.ok) return round;
@@ -3908,8 +3907,8 @@ async function streamJourneyModelWithTools(
     if (input.signal?.aborted) break;
     const round = await streamModelWithToolsOnce(input, env, sessionAffinity, model, firstByteMs);
     if (round.kind === "answer") return { ...round, model };
-    // A Claude refusal of the request is not a reason to drop the tools: the next model gets the round.
-    if (round.kind === "round" || (round.reason === "refused" && model !== CLAUDE_CHAT_MODEL)) return round;
+    // A refusal by the premium chat model is not a reason to drop the tools: the next model gets the round.
+    if (round.kind === "round" || (round.reason === "refused" && model !== PREMIUM_CHAT_MODEL)) return round;
   }
   return { kind: "unavailable", reason: "outage" };
 }
@@ -4141,7 +4140,7 @@ async function readJourneyFile(key: string, env: Env): Promise<Uint8Array | null
 }
 
 /**
- * One Gemini vision call: the answer text (thoughts dropped) and the provider's token counts.
+ * One vision call: the answer text (thoughts dropped) and the provider's token counts.
  * A transient failure (timeout, network, 429, 5xx) is retried once — the model answers in a few
  * seconds, so one retry still fits comfortably in the time a user waits.
  */
@@ -4149,7 +4148,7 @@ async function callJourneyVision(body: unknown, env: Env): Promise<VisionCall> {
   let lastStatus = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const data = await callGeminiRaw(REVIEW_GEMINI_MODEL, body, env);
+      const data = await callGenerationModel(REVIEW_MODEL, body, env);
       const parts = data?.candidates?.[0]?.content?.parts ?? [];
       const text = parts.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("");
       const meta = data?.usageMetadata;
@@ -4159,7 +4158,7 @@ async function callJourneyVision(body: unknown, env: Env): Promise<VisionCall> {
       return { ok: true, status: 200, text, usage };
     } catch (error) {
       lastStatus = Number((error as any)?.status) || 0;
-      if (!isTransientGeminiFailure(lastStatus)) break;
+      if (!isTransientGenerationFailure(lastStatus)) break;
       if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 800));
     }
   }
@@ -4275,7 +4274,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       loadDocument: (id) => loadReviewDocument(token, id, env),
       readFile: (key) => readJourneyFile(key, env),
       visionModelId: REVIEW_MODEL_ID,
-      callVision: (geminiBody) => callJourneyVision(geminiBody, env),
+      callVision: (visionBody) => callJourneyVision(visionBody, env),
       findPlatform,
     });
   } else if (body.assistant === "dashboard") {
@@ -4386,7 +4385,7 @@ async function handleAiDocumentReview(request: Request, env: Env): Promise<Respo
       release: (reservationId, reason) => releaseAiTurn(token, reservationId, reason, env),
     },
     modelId: REVIEW_MODEL_ID,
-    callVision: (geminiBody) => callJourneyVision(geminiBody, env),
+    callVision: (visionBody) => callJourneyVision(visionBody, env),
     signingKey: env.AI_REVIEW_SIGNING_KEY,
     record: async ({ documentId, storageKey, issuedAtMs, review, signature }) => {
       const { ok, status, data } = await callUserRpc("journey_record_ai_review", {
@@ -4407,17 +4406,17 @@ async function handleAiDocumentReview(request: Request, env: Env): Promise<Respo
   });
 }
 
-// --- Gemini payload translation (SDK-shaped request → REST v1beta) ---
+// --- Generation request payload translation (SDK-shaped request → REST v1beta) ---
 export function normalizeContents(contents: any): any[] {
   return sanitizeAiContents(contents);
 }
 export function buildRestBody(contents: any, config: any): any {
   const body: any = { contents: normalizeContents(contents) };
-  const gc: any = { maxOutputTokens: MAX_GEMINI_TOKENS };
+  const gc: any = { maxOutputTokens: MAX_GENERATION_TOKENS };
   if (typeof config?.temperature === "number" && Number.isFinite(config.temperature)) gc.temperature = Math.min(2, Math.max(0, config.temperature));
   if (typeof config?.topP === "number" && Number.isFinite(config.topP)) gc.topP = Math.min(1, Math.max(0, config.topP));
   if (typeof config?.maxOutputTokens === "number" && Number.isFinite(config.maxOutputTokens)) {
-    gc.maxOutputTokens = Math.min(MAX_GEMINI_TOKENS, Math.max(1, Math.trunc(config.maxOutputTokens)));
+    gc.maxOutputTokens = Math.min(MAX_GENERATION_TOKENS, Math.max(1, Math.trunc(config.maxOutputTokens)));
   }
   if (config?.responseMimeType === "application/json" || config?.responseMimeType === "text/plain") gc.responseMimeType = config.responseMimeType;
   if (Object.keys(gc).length) body.generationConfig = gc;
@@ -4426,17 +4425,17 @@ export function buildRestBody(contents: any, config: any): any {
   return body;
 }
 
-/** A failed Gemini call worth trying again: a timeout or network error (no status), 429 or 5xx. */
-export function isTransientGeminiFailure(status: number): boolean {
+/** A failed generation call worth trying again: a timeout or network error (no status), 429 or 5xx. */
+export function isTransientGenerationFailure(status: number): boolean {
   return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
 /**
- * Where a Gemini call goes and with which headers. Prefer routing through the AI Gateway, which holds the Gemini
+ * Where a generation call goes and with which headers. Prefer routing through the AI Gateway, which holds the provider
  * key as a managed Provider Key (Secrets Store) — the raw key never has to live in this Worker's own secrets. Falls
- * back to calling Google directly with GEMINI_API_KEY only if the gateway isn't configured.
+ * back to calling the provider directly with GEMINI_API_KEY only if the gateway isn't configured.
  */
-function geminiRequest(model: string, method: "generateContent" | "streamGenerateContent", body: unknown, env: Env): { url: string; init: RequestInit } {
+function generationRequest(model: string, method: "generateContent" | "streamGenerateContent", body: unknown, env: Env): { url: string; init: RequestInit } {
   const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
   const query = method === "streamGenerateContent" ? "?alt=sse" : "";
   const url = useGateway
@@ -4462,12 +4461,12 @@ function geminiRequest(model: string, method: "generateContent" | "streamGenerat
 }
 
 /** The whole generateContent response (text AND usageMetadata, which the v2 review settles from). */
-async function callGeminiRaw(model: string, body: any, env: Env): Promise<any> {
-  const { url, init } = geminiRequest(model, "generateContent", body, env);
-  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT.GEMINI_MS) });
+async function callGenerationModel(model: string, body: any, env: Env): Promise<any> {
+  const { url, init } = generationRequest(model, "generateContent", body, env);
+  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT.REVIEW_MS) });
   if (!r.ok) {
     await discardUpstream(r);
-    const err = new Error("GEMINI_UPSTREAM_ERROR");
+    const err = new Error("GENERATION_UPSTREAM_ERROR");
     (err as any).status = r.status;
     throw err;
   }
@@ -4512,7 +4511,7 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     return json({ error: "Invalid request body." }, 400);
   }
   const { model, contents, config } = requestBody;
-  if (model !== undefined && (typeof model !== "string" || !ALLOWED_GEMINI_MODELS.has(model))) {
+  if (model !== undefined && (typeof model !== "string" || !ALLOWED_GENERATION_MODELS.has(model))) {
     return json({ error: "Unsupported AI model." }, 400);
   }
   // An attachment the sanitizer had to drop (too large, unreadable type, malformed) used to
@@ -4526,43 +4525,43 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   const body = buildRestBody(contents, config);
   // The server's own rules go first, ahead of any instruction the caller supplied.
   body.systemInstruction = { parts: [{ text: withServerSafetyRules(body.systemInstruction?.parts?.[0]?.text) }] };
-  const feature: AIFeature = isVisionRequest(body.contents) ? "gemini_vision" : "gemini_generate";
+  const feature: AIFeature = isVisionRequest(body.contents) ? AI_FEATURE.vision : AI_FEATURE.generate;
 
-  // Consume usage BEFORE calling Gemini — plan allowance first, then credits, then refuse — so
+  // Consume usage BEFORE calling the generation model — plan allowance first, then credits, then refuse — so
   // an exhausted user never reaches the model.
   const usage = await consumeUsage(token, feature, env);
   if (!usage.ok) return usageErrorResponse(usage);
 
   // Model cascade to survive timeouts and 429/5xx. Flash-Lite goes first: measured 2026-10-05,
-  // Gemini 3.5 Flash took 25–93 s through the gateway (past the 25 s timeout, so every
+  // gemini-3.5-flash took 25–93 s through the gateway (past the 25 s timeout, so every
   // generation failed) while 3.1 Flash-Lite answered in 3–6 s. The requested model stays as the
   // fallback. (2.5 and 1.5 are retired — Google answers 404 for them.)
-  const cascade = Array.from(new Set(["gemini-3.1-flash-lite", model || "gemini-3.5-flash"])).slice(0, MAX_GEMINI_CASCADE_ATTEMPTS);
+  const cascade = Array.from(new Set(["gemini-3.1-flash-lite", model || "gemini-3.5-flash"])).slice(0, MAX_GENERATION_CASCADE_ATTEMPTS);
   // The answer is read as it is written: a long one (the interview preparation) is waited for while the model
-  // writes, within one deadline for the whole cascade (worker/ai/geminiStream.ts).
+  // writes, within one deadline for the whole cascade (worker/ai/generationStream.ts).
   const deadline = Date.now() + FETCH_TIMEOUT.GENERATE_DEADLINE_MS;
 
   let lastError: any = null;
   for (let attempt = 0; attempt < cascade.length && Date.now() < deadline; attempt++) {
     const chosen = cascade[attempt];
     try {
-      const { url, init } = geminiRequest(chosen, "streamGenerateContent", body, env);
-      const text = await callGeminiStreamed(url, init, { firstByteMs: FETCH_TIMEOUT.GENERATE_FIRST_BYTE_MS, idleMs: FETCH_TIMEOUT.GENERATE_IDLE_MS, deadline });
+      const { url, init } = generationRequest(chosen, "streamGenerateContent", body, env);
+      const text = await callGenerationStreamed(url, init, { firstByteMs: FETCH_TIMEOUT.GENERATE_FIRST_BYTE_MS, idleMs: FETCH_TIMEOUT.GENERATE_IDLE_MS, deadline });
       // usage rides along in the JSON body here (unlike the streaming /api/chat route, which
       // has to use a header) — the client updates its session/week/credit banner from this.
       return json({ text, usage: usage.status });
     } catch (error: any) {
       lastError = error;
       // A timeout or network failure is as transient as a 503: the next model may answer.
-      if (!isTransientGeminiFailure(Number(error?.status) || 0)) break; // bad request etc.
+      if (!isTransientGenerationFailure(Number(error?.status) || 0)) break; // bad request etc.
       await new Promise((res) => setTimeout(res, Math.min(2 ** attempt * 500, 4000)));
     }
   }
   // Every cascade attempt failed — no content was ever delivered, so refund the deduction.
-  await refundUsage(token, usage.usageEventId, "Gemini generation failed", env);
+  await refundUsage(token, usage.usageEventId, "Generation failed", env);
   // Preserve operational status without persisting prompts, document payloads, provider
   // response bodies, credential-bearing URLs, or exception messages.
-  console.error("gemini_cascade_exhausted", { status: Number(lastError?.status ?? 0) });
+  console.error("generation_cascade_exhausted", { status: Number(lastError?.status ?? 0) });
   return json({ error: "Não foi possível gerar o conteúdo. Tenta novamente em instantes." }, 500);
 }
 
@@ -5379,34 +5378,34 @@ async function handleSearchSuggestions(request: Request, url: URL, env: Env): Pr
   );
 }
 
-// --- Paths: YouTube metadata enrichment ----------------------------------------------------
+// --- Paths: external video metadata enrichment ---------------------------------------------
 /**
  * The video id inside a stored `posts.youtube_url`.
  *
  * That column does not hold a URL on this platform — it holds a full <iframe> snippet the
  * author pasted. The pattern therefore has to match an embed URL sitting inside markup,
- * and it mirrors src/lib/utils.ts getYouTubeId() so both ends agree on what an id is.
+ * and it mirrors src/lib/utils.ts getExternalVideoId() so both ends agree on what an id is.
  */
-const YOUTUBE_ID_PATTERN =
+const EXTERNAL_VIDEO_ID_PATTERN =
   /(?:youtu\.be\/|\/v\/|\/embed\/|watch\?v=|&v=|\/shorts\/)([A-Za-z0-9_-]{11})/;
 
-function extractYouTubeId(raw: string | null | undefined): string | null {
+function extractExternalVideoId(raw: string | null | undefined): string | null {
   if (typeof raw !== "string" || !raw) return null;
-  const match = YOUTUBE_ID_PATTERN.exec(raw);
+  const match = EXTERNAL_VIDEO_ID_PATTERN.exec(raw);
   return match ? match[1] : null;
 }
 
 /**
- * One video's public metadata from YouTube's oEmbed endpoint.
+ * One video's public metadata from the video host's oEmbed endpoint.
  *
  * oEmbed is a documented, key-less, read-only endpoint that returns the title and channel
  * for a public video. Nothing is downloaded, rehosted, proxied or scraped, and playback is
- * untouched — this asks YouTube for the same title it already shows on the embed.
+ * untouched — this asks the video host for the same title it already shows on the embed.
  *
  * Never throws: a deleted, private or region-locked video is a normal outcome, recorded as
  * a failed attempt so it stops being retried rather than failing the whole run.
  */
-async function fetchYouTubeOEmbed(
+async function fetchExternalVideoOEmbed(
   videoId: string
 ): Promise<{ ok: boolean; title?: string; author?: string }> {
   try {
@@ -5428,7 +5427,7 @@ async function fetchYouTubeOEmbed(
 /**
  * POST /api/paths/enrich — fill in titles for video posts that have no text of their own.
  *
- * Why this route exists: most YouTube posts here carry no title and no body, so the Paths
+ * Why this route exists: most external video posts here carry no title and no body, so the Paths
  * classifier has nothing to read, the content graph stays empty and no intent can ever
  * accumulate. Fetching the video's own title is what gives the engine its input.
  *
@@ -5484,16 +5483,16 @@ async function handlePathsEnrich(request: Request, env: Env): Promise<Response> 
   }
 
   // Sequential on purpose. This is an admin-triggered maintenance action against a
-  // third-party endpoint, not a hot path, and a burst of parallel requests to YouTube
+  // third-party endpoint, not a hot path, and a burst of parallel requests to the video host
   // from one Worker IP is exactly what gets an IP throttled.
   const items: Array<{ postId: string; ok: boolean; title?: string; author?: string }> = [];
   for (const row of pending) {
-    const videoId = extractYouTubeId(row.youtube_url);
+    const videoId = extractExternalVideoId(row.youtube_url);
     if (!videoId) {
       items.push({ postId: row.post_id, ok: false });
       continue;
     }
-    const meta = await fetchYouTubeOEmbed(videoId);
+    const meta = await fetchExternalVideoOEmbed(videoId);
     items.push({ postId: row.post_id, ...meta });
   }
 

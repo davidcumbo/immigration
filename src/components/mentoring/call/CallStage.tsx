@@ -82,7 +82,7 @@ const SELF_INSET = { side: 12, top: 64, bottom: 100 };
 
 /**
  * The small window on the card: dragged anywhere, it settles in the nearest corner; tapped, it
- * swaps with the big picture (WhatsApp's call). Its corner is kept for the rest of the call.
+ * swaps with the big picture (the self view). Its corner is kept for the rest of the call.
  */
 function FloatingTile({ card, children, onTap, label }: { card: { width: number; height: number }; children: ReactNode; onTap: () => void; label: string }) {
   const [corner, setCorner] = useState<Corner>('bottom-right');

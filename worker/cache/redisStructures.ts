@@ -3,7 +3,7 @@
  *
  * KV is a key → blob store with eventual consistency; it is the right tier for a shared page
  * everyone reads. It has no sorted sets, no sets and no atomic counters. Three things in the
- * Facebook-shaped feed need exactly those:
+ * pre-ranked feed need exactly those:
  *
  *   feed:following:{viewer}   ZSET  score = publish time, member = post id — the per-viewer list
  *                                   of posts by the accounts and pages the viewer follows, filled

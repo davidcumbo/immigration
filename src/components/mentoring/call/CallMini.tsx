@@ -48,7 +48,7 @@ function readLayout(): Layout {
 let lastCorner: Corner = 'bottom-right';
 
 /**
- * The call, minimised (the owner, 2026-10-17: "exactamente como acontece no WhatsApp"): a small
+ * The call, minimised — the floating call window (the owner, 2026-10-17): a small
  * floating picture over whatever page the person went to, the call going on — sound and all —
  * underneath. Dragged anywhere, it settles in the nearest corner clear of the bars; tapped, it
  * opens the call full screen again.

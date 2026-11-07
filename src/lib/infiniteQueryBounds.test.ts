@@ -36,10 +36,10 @@ interface InfiniteQuerySite {
 
 const SITES: InfiniteQuerySite[] = [
   { file: 'src/hooks/useHomeFeed.ts', queryKeyContains: 'queryKey: FEED_QUERY_KEY,', maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.feed' },
-  // The two video surfaces traded places: Home's second tab is now the YouTube videos
+  // The two video surfaces traded places: Home's second tab is now the external videos
   // (the query /videos used to own) and the Shorts browse grid moved into its own
   // component, which /videos mounts. Both bounds moved with their query.
-  { file: 'src/components/Feed.tsx', queryKeyContains: "'youtube-video-posts'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.feed' },
+  { file: 'src/components/Feed.tsx', queryKeyContains: "'external-video-posts'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.feed' },
   { file: 'src/components/TurismoStories.tsx', queryKeyContains: "'turismo-posts'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.stories' },
   { file: 'src/components/shorts/ShortsBrowseGrid.tsx', queryKeyContains: 'queryKeys.feed.shortsGrid(viewerId)', maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.shorts' },
   // Every directory (specialists, services, accommodations, scholarships, market, journeys)

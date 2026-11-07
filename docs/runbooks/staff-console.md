@@ -69,8 +69,8 @@ DNS: `AAAA ‹console host› 100::`, proxied (originless). Created LAST, after 
   everything it prints, wrangler's output included.
 - **Enforced by** `scripts/console-isolation.mjs`: no unpublished single-label `*.immitrip.com` name
   outside tests; on any machine with the secrets file, not even in tests, docs or build output.
-- **To give it to a new staff member:** say it or show it on a screen. Do not send it by WhatsApp,
-  Telegram or e-mail — link previews make the provider fetch it, and chats are backed up.
+- **To give it to a new staff member:** say it or show it on a screen. Do not send it through a chat
+  app or by e-mail — link previews make the provider fetch it, and chats are backed up.
 - **Keep the bookmark, not the history:** the staff member bookmarks it on their own browser.
 
 ## Go-live (first time). The order is the security design.

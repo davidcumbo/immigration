@@ -1,4 +1,4 @@
-/* The story composer — Instagram's story editor, measured from the owner's reference
+/* The story composer — the story editor, measured from the owner's reference
    (iPhone screenshot, 1125×2436 @3x = 375×812pt, 2026-10-02). The numbers, in CSS px:
    - the story is a 9:16 card the full width of the phone, starting right under the status
      bar, corners 21px (63 device px);
@@ -137,8 +137,8 @@
   letter-spacing: -0.02em;
 }
 
-/* The chrome that sits on the photo — it steps aside while a block is being dragged, as on
-   Instagram, so the author sees the whole story and the bin. */
+/* The chrome that sits on the photo — it steps aside while a block is being dragged, so the
+   author sees the whole story and the bin. */
 .story-ed-chrome { transition: opacity 160ms; }
 .story-ed[data-dragging="true"] .story-ed-chrome,
 .story-ed[data-editing="true"] .story-ed-chrome {
@@ -575,7 +575,7 @@
   user-select: text;
 }
 .story-ed-textedit-input::placeholder { color: currentColor; opacity: 0.55; }
-/* Instagram's size slider: a tapered track down the left edge, its knob the size. */
+/* The size slider: a tapered track down the left edge, its knob the size. */
 .story-ed-size {
   position: absolute;
   left: 4px;

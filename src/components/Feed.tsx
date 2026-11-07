@@ -4,7 +4,7 @@ import { ChevronRight, FileText, MapPin, Search, MessageSquare, Bell, Plus, Moni
 import { CREATE_ACTIONS, onCreateRequested, type CreateAction } from './createActions';
 import { cn } from '../lib/utils';
 import { isWireBooleanOrNull, isWireRecord, isWireStringListOrNull, isWireStringOrNull } from '../lib/schedulingWire';
-import { youtubeIdOf } from '../lib/youtube';
+import { externalVideoIdOf } from '../lib/externalVideo';
 import { supabase } from '../lib/supabase';
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { useNavigate, Link } from 'react-router-dom';
@@ -44,7 +44,7 @@ import { recordImpressions } from '../lib/recommendations/signals';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { FeedListSkeleton, PostSkeleton, RailRowsSkeleton } from './ui/Skeleton';
 import { Avatar } from './Avatar';
-import { YouTubeVideoGrid, type YouTubeVideoPost } from './videos/YouTubeVideoGrid';
+import { ExternalVideoGrid, type ExternalVideoPost } from './videos/ExternalVideoGrid';
 // Lazy on purpose: Feed sits in the entry chunk, and pulling the player (ShortsFeed ->
 // ShortCard -> playback) in eagerly put ~25KB of video code into every Home load for
 // something only a tile tap needs. Measured: entry 609.86KB -> 635.36KB eager.
@@ -92,9 +92,9 @@ const isFeedMode = (value: unknown): value is FeedMode => value === 'text' || va
 // "verified" specialist and two listings that did not exist, linking to pages that 404.
 // On a platform whose readers act on what they see, an empty rail says so.
 
-// How many YouTube video posts the video tab fetches per page. Each one mounts an iframe,
+// How many external video posts the video tab fetches per page. Each one mounts an iframe,
 // so this stays deliberately small.
-const YOUTUBE_PAGE_SIZE = 12;
+const EXTERNAL_VIDEO_PAGE_SIZE = 12;
 
 /**
  * How far below the screen the next page starts loading. Far enough that a reader
@@ -387,41 +387,41 @@ export function Feed() {
     if (item.type === 'turismo_group') recordImpressions('story', (item.posts ?? []).map((story: any) => story.id), 'stories');
   }, [isAnonymous]);
 
-  // --- YouTube videos (the "Vídeos" tab) ------------------------------------------------
-  // The community's posts that carry a YouTube link, newest first. Its own query because it
+  // --- External videos (the "Vídeos" tab) -----------------------------------------------
+  // The community's posts that carry a video link, newest first. Its own query because it
   // is a different data shape, and it only runs while this tab is actually open.
   const {
-    data: youtubeData,
-    fetchNextPage: fetchNextYoutubePage,
-    hasNextPage: hasNextYoutubePage,
-    isFetchingNextPage: isFetchingNextYoutubePage,
-    isLoading: isLoadingYoutube,
-    isError: isYoutubeError,
+    data: externalVideoData,
+    fetchNextPage: fetchNextExternalVideoPage,
+    hasNextPage: hasNextExternalVideoPage,
+    isFetchingNextPage: isFetchingNextExternalVideoPage,
+    isLoading: isLoadingExternalVideos,
+    isError: isExternalVideoError,
   } = useInfiniteQuery({
-    queryKey: ['youtube-video-posts'],
+    queryKey: ['external-video-posts'],
     initialPageParam: 0,
     queryFn: async ({ pageParam }: { pageParam: number }) => {
-      const from = pageParam * YOUTUBE_PAGE_SIZE;
+      const from = pageParam * EXTERNAL_VIDEO_PAGE_SIZE;
       const { data: rows, error } = await supabase
         .from('posts')
         .select('id, title, youtube_url, created_at, author_id, author:profiles(full_name, avatar_url)')
         .eq('status', 'approved')
         .not('youtube_url', 'is', null)
         .order('created_at', { ascending: false })
-        .range(from, from + YOUTUBE_PAGE_SIZE - 1);
+        .range(from, from + EXTERNAL_VIDEO_PAGE_SIZE - 1);
 
       if (error) throw error;
 
-      // A row whose stored link holds no YouTube video id has nothing to show — dropped
+      // A row whose stored link holds no external video id has nothing to show — dropped
       // here rather than rendered as an empty card. The page param still advances on the
       // RAW row count, so a page that filters down to nothing still pages on.
       const videos = (rows || [])
         .map((row: any) => ({ ...row, youtube_url: row.youtube_url || '' }))
-        .filter((row: YouTubeVideoPost) => !!youtubeIdOf(row.youtube_url));
+        .filter((row: ExternalVideoPost) => !!externalVideoIdOf(row.youtube_url));
 
       return {
-        videos: videos as YouTubeVideoPost[],
-        nextPage: rows?.length === YOUTUBE_PAGE_SIZE ? pageParam + 1 : undefined,
+        videos: videos as ExternalVideoPost[],
+        nextPage: rows?.length === EXTERNAL_VIDEO_PAGE_SIZE ? pageParam + 1 : undefined,
       };
     },
     getNextPageParam: (lastPage) => lastPage.nextPage,
@@ -430,9 +430,9 @@ export function Feed() {
     enabled: !isAnonymous && feedMode === 'video',
   });
 
-  const youtubeVideos = useMemo(
-    () => youtubeData?.pages.flatMap((page) => page.videos) ?? [],
-    [youtubeData]
+  const externalVideos = useMemo(
+    () => externalVideoData?.pages.flatMap((page) => page.videos) ?? [],
+    [externalVideoData]
   );
 
   // The Short opened from the viral strip below, and the poster token that strip already
@@ -449,17 +449,17 @@ export function Feed() {
   );
 
   // Whichever tab is open drives the shared scroll-triggered pagination below.
-  const activeHasNextPage = feedMode === 'video' ? Boolean(hasNextYoutubePage) : feed.hasMore;
-  const activeIsFetchingNextPage = feedMode === 'video' ? isFetchingNextYoutubePage : feed.isFetchingMore;
+  const activeHasNextPage = feedMode === 'video' ? Boolean(hasNextExternalVideoPage) : feed.hasMore;
+  const activeIsFetchingNextPage = feedMode === 'video' ? isFetchingNextExternalVideoPage : feed.isFetchingMore;
   const activeLoadMore = useCallback(() => {
     if (feedMode === 'video') {
-      if (hasNextYoutubePage && !isFetchingNextYoutubePage) void fetchNextYoutubePage({ cancelRefetch: false });
+      if (hasNextExternalVideoPage && !isFetchingNextExternalVideoPage) void fetchNextExternalVideoPage({ cancelRefetch: false });
       return;
     }
     // Pages first; once the feed has none, the next lap of it.
     if (feed.hasMore) { feed.loadMore(); return; }
     if (feed.status === 'ready' && !feed.isFetchingMore) setLaps((current) => (current < extraLapsAllowed ? current + 1 : current));
-  }, [feedMode, hasNextYoutubePage, isFetchingNextYoutubePage, fetchNextYoutubePage, feed.loadMore, feed.hasMore, feed.status, feed.isFetchingMore, extraLapsAllowed]);
+  }, [feedMode, hasNextExternalVideoPage, isFetchingNextExternalVideoPage, fetchNextExternalVideoPage, feed.loadMore, feed.hasMore, feed.status, feed.isFetchingMore, extraLapsAllowed]);
 
   // The next page starts loading well before the reader reaches the end (PREFETCH_MARGIN).
   // Re-created whenever what "load more" means changes — after every page, and on a tab switch
@@ -482,7 +482,7 @@ export function Feed() {
   // session). `/` stays indexable — this view is what a crawler and a logged-out visitor
   // actually see — while the feed itself stays behind a session.
   if (isAnonymous) {
-    // Instagram's "Join" screen with city photographs (PublicLanding.tsx): static, no queries.
+    // The join screen with city photographs (PublicLanding.tsx): static, no queries.
     return <PublicLanding />;
   }
 
@@ -521,7 +521,7 @@ export function Feed() {
 
                 The + expands this same card in place — "post a story" grows in above the row,
                 "create a post" below it. `overflow-hidden` is what makes the height animation
-                clip cleanly. Narrower than the col-span-8 slot on desktop: a Twitter-width
+                clip cleanly. Narrower than the col-span-8 slot on desktop: a 480px
                 reading column. */}
             <div className={cn(
               // 14px to the first card comes from `.ui-card`'s own margin-bottom.
@@ -683,12 +683,12 @@ export function Feed() {
             </AnimatePresence>
 
             {feedMode === 'video' ? (
-              /* The Vídeos tab lists the community's YouTube videos. */
+              /* The Vídeos tab lists the community's external videos. */
               <div className="lg:max-w-[480px] lg:mx-auto">
-              <YouTubeVideoGrid
-                videos={youtubeVideos}
-                loading={isLoadingYoutube}
-                isError={isYoutubeError}
+              <ExternalVideoGrid
+                videos={externalVideos}
+                loading={isLoadingExternalVideos}
+                isError={isExternalVideoError}
                 errorMessage={t('errorLoadingVideos') || 'Não foi possível carregar os vídeos.'}
                 emptyMessage={t('noVideoPosts') || 'Ainda não há vídeos publicados.'}
                 anonymousLabel={t('anonymous') || 'Anónimo'}
@@ -848,7 +848,7 @@ export function Feed() {
                   </button>
                 </div>
               )}
-              {feedMode === 'video' && !activeHasNextPage && !activeIsFetchingNextPage && youtubeVideos.length > 0 && (
+              {feedMode === 'video' && !activeHasNextPage && !activeIsFetchingNextPage && externalVideos.length > 0 && (
                 <p className="text-muted-foreground text-sm">{t('noMorePosts') || 'Você chegou ao fim do feed.'}</p>
               )}
             </div>

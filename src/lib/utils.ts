@@ -5,28 +5,28 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function getYouTubeId(url: string): string | null {
+export function getExternalVideoId(url: string): string | null {
   if (!url) return null;
   const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/;
   const match = url.match(regExp);
   return (match && match[2].length === 11) ? match[2] : null;
 }
 
-export function getYouTubeEmbedUrl(url: string): string | null {
-  const id = getYouTubeId(url);
+export function getExternalVideoEmbedUrl(url: string): string | null {
+  const id = getExternalVideoId(url);
   return id ? `https://www.youtube.com/embed/${id}` : null;
 }
 
-export function extractYouTubeUrl(text: string): string | null {
+export function extractExternalVideoUrl(text: string): string | null {
   if (!text) return null;
-  const youtubeRegex = /https?:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)[A-Za-z0-9_-]{11}/;
-  const match = text.match(youtubeRegex);
+  const externalVideoLinkPattern = /https?:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)[A-Za-z0-9_-]{11}/;
+  const match = text.match(externalVideoLinkPattern);
   return match ? match[0] : null;
 }
 
 type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw';
 
-// Facebook-style relative timestamps ("agora mesmo", "há 2min", "há 1 dia", "há 1 sem",
+// Compact relative timestamps ("agora mesmo", "há 2min", "há 1 dia", "há 1 sem",
 // "há 2 meses", "há 2 anos"), always lowercase. Centralized here because the same logic
 // used to be copy-pasted (and buggy) in PostCard and TurismoJourneyFeedCard.
 const relativeTimeUnits: Record<RelativeTimeLanguage, {

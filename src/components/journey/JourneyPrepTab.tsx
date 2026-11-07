@@ -207,7 +207,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // at all times, adding real height to it — now tucked behind a single
   // button that opens them in a modal instead.
   const [showConversationSettings, setShowConversationSettings] = useState(false);
-  // Claude-Code-style usage banner: the latest session/week/advanced/credit snapshot (refreshed
+  // The usage banner of the allowance layer: the latest session/week/advanced/credit snapshot (refreshed
   // after every AI call).
   const [aiUsage, setAiUsage] = useState<AiUsageStatus | null>(null);
 

@@ -115,7 +115,7 @@ describe('Test 1 — logout', () => {
     expect(localStorage.getItem('edx_feed_cache')).toBeNull();
   });
 
-  it('removes a Gemini API key an earlier version stored — a secret must not reach the next account', () => {
+  it('removes a model API key an earlier version stored — a secret must not reach the next account', () => {
     localStorage.setItem('GEMINI_API_KEY', 'AIza-someone-elses-key');
 
     runSessionPurge();

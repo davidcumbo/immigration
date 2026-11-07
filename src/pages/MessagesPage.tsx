@@ -1526,7 +1526,7 @@ export function MessagesPage({
                                      </div>
                                    </div>
                                 )}
-                                {/* Instagram-style story reply: a small thumbnail snapshot of the story's
+                                {/* A story reply: a small thumbnail snapshot of the story's
                                     own photo (see story_preview_url on the migration), not a live join —
                                     it keeps rendering after the story itself expires and is hard-deleted. */}
                                 {msg.story_preview_url && (

@@ -22,7 +22,7 @@ function isDesktopMessagesViewport(): boolean {
   return window.matchMedia?.(DESKTOP_MESSAGES_QUERY).matches ?? window.innerWidth >= 768;
 }
 
-/** Reuses the inbox in a Reddit-style desktop dock without changing mobile routing. */
+/** Reuses the inbox in a desktop dock pinned to the corner, without changing mobile routing. */
 export function DesktopMessagesDock() {
   const { session } = useAuth();
   const { t } = useLanguage();

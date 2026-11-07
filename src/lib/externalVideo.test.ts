@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  parseYouTubeLink, youtubeEmbedUrl, youtubeIdOf, youtubeThumbnail, youtubeThumbnailSrcSet, youtubeWatchUrl,
-} from './youtube';
+  parseExternalVideoLink, externalVideoEmbedUrl, externalVideoIdOf, externalVideoStill, externalVideoStillSrcSet, externalVideoWatchUrl,
+} from './externalVideo';
 
 const ID = 'dQw4w9WgXcQ';
 
-describe('parseYouTubeLink', () => {
+describe('parseExternalVideoLink', () => {
   it.each([
     `https://www.youtube.com/watch?v=${ID}`,
     `https://youtube.com/watch?v=${ID}&t=42s`,
@@ -20,7 +20,7 @@ describe('parseYouTubeLink', () => {
     `youtube.com/watch?v=${ID}`,
     `  https://youtu.be/${ID}  `,
   ])('finds the video in %s', (link) => {
-    expect(parseYouTubeLink(link)).toBe(ID);
+    expect(parseExternalVideoLink(link)).toBe(ID);
   });
 
   it.each([
@@ -34,37 +34,37 @@ describe('parseYouTubeLink', () => {
     `javascript:alert(1)//youtube.com/watch?v=${ID}`,
     `https://youtu.be/${ID} trailing words`,
   ])('refuses %s', (link) => {
-    expect(parseYouTubeLink(link)).toBeNull();
+    expect(parseExternalVideoLink(link)).toBeNull();
   });
 });
 
-describe('youtubeIdOf (stored posts)', () => {
+describe('externalVideoIdOf (stored posts)', () => {
   it('reads strict links and, for older posts, the old pattern — but only a real id', () => {
-    expect(youtubeIdOf(`https://www.youtube.com/watch?v=${ID}`)).toBe(ID);
-    expect(youtubeIdOf(`www.youtube.com/watch?v=${ID}`)).toBe(ID);
-    expect(youtubeIdOf(null)).toBeNull();
-    expect(youtubeIdOf('https://www.youtube.com/watch?v=abc"onerr')).toBeNull();
+    expect(externalVideoIdOf(`https://www.youtube.com/watch?v=${ID}`)).toBe(ID);
+    expect(externalVideoIdOf(`www.youtube.com/watch?v=${ID}`)).toBe(ID);
+    expect(externalVideoIdOf(null)).toBeNull();
+    expect(externalVideoIdOf('https://www.youtube.com/watch?v=abc"onerr')).toBeNull();
   });
 });
 
 describe('what is built from an id', () => {
   it('stores one canonical link', () => {
-    expect(youtubeWatchUrl(ID)).toBe(`https://www.youtube.com/watch?v=${ID}`);
+    expect(externalVideoWatchUrl(ID)).toBe(`https://www.youtube.com/watch?v=${ID}`);
   });
 
-  it('takes thumbnails from YouTube\'s image host', () => {
-    expect(youtubeThumbnail(ID)).toBe(`https://i.ytimg.com/vi/${ID}/hqdefault.jpg`);
-    expect(youtubeThumbnail(ID, 'mq')).toBe(`https://i.ytimg.com/vi/${ID}/mqdefault.jpg`);
-    expect(youtubeThumbnailSrcSet(ID)).toContain('320w');
+  it('takes the still from the video host\'s own image server', () => {
+    expect(externalVideoStill(ID)).toBe(`https://i.ytimg.com/vi/${ID}/hqdefault.jpg`);
+    expect(externalVideoStill(ID, 'mq')).toBe(`https://i.ytimg.com/vi/${ID}/mqdefault.jpg`);
+    expect(externalVideoStillSrcSet(ID)).toContain('320w');
   });
 
   it('embeds without other channels\' videos, inline, and plays only when asked', () => {
-    const url = new URL(youtubeEmbedUrl(ID, { autoplay: true }));
+    const url = new URL(externalVideoEmbedUrl(ID, { autoplay: true }));
     expect(url.origin).toBe('https://www.youtube.com');
     expect(url.pathname).toBe(`/embed/${ID}`);
     expect(url.searchParams.get('rel')).toBe('0');
     expect(url.searchParams.get('playsinline')).toBe('1');
     expect(url.searchParams.get('autoplay')).toBe('1');
-    expect(new URL(youtubeEmbedUrl(ID)).searchParams.has('autoplay')).toBe(false);
+    expect(new URL(externalVideoEmbedUrl(ID)).searchParams.has('autoplay')).toBe(false);
   });
 });

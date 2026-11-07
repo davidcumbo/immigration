@@ -2,7 +2,7 @@ import { normalizeUserText } from "../../../src/lib/textSecurity";
 
 /**
  * The input contract of every Panfilo.ai tool, in the subset of JSON Schema the model receives
- * (OpenAI-compatible function calling) and the Worker enforces before any tool runs.
+ * (chat-completions function calling) and the Worker enforces before any tool runs.
  *
  * One schema, two uses: it is sent to the model as the function's `parameters`, and every call —
  * from the model or from the dashboard's own buttons — is validated against it here. Unknown

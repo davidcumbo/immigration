@@ -17,6 +17,14 @@ import { callUserRpc, type SupabaseRpcEnv } from "../supabaseRpc";
  * reserved amount.
  */
 
+/**
+ * The ledger's `feature` values (ai_usage_events.feature and the ai price rows), by what they
+ * meter: the chat, a one-shot generation and a vision call. The stored values are fixed by the
+ * database; the code names them here.
+ */
+export const AI_FEATURE = { chat: "glm_chat", generate: "gemini_generate", vision: "gemini_vision" } as const;
+export type AIFeature = (typeof AI_FEATURE)[keyof typeof AI_FEATURE];
+
 export interface BeginTurnInput {
   feature: string;
   modelId: string;

@@ -51,8 +51,8 @@ const allowedHtmlSinks = new Map([
 const safeHrefFunctions = new Set([
   'safeExternalHref',
   'safeContactHref',
-  'safeWhatsAppHref',
-  'safeInstagramHref',
+  'messagingNumberHref',
+  'socialHandleHref',
 ]);
 
 function location(node, sourceFile, relative) {
@@ -578,7 +578,7 @@ for (const relative of sourceFiles) {
 // insert skips every rule the database enforces. booking_slots_shared is service-role only.
 // Relationships: another person's contacts come only from dating_matches(), after mutual
 // interest. Reading participants or received interests from the tables is what put every
-// participant's WhatsApp and Instagram in every browser.
+// participant's messaging number and social handle in every browser.
 // The database refuses both on its own; this keeps the screens from drifting back.
 // ---------------------------------------------------------------------------
 requireText('src/lib/bookings.ts', ["const BOOKING_SLOTS_PATH = '/api/bookings/slots'", '${BOOKING_SLOTS_PATH}?${query.toString()}', "rpc('booking_create'"]);

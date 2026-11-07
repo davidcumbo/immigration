@@ -8,7 +8,7 @@
  * 2 h, a pool every 10 min or on the 5-minute cron). A webhook makes that prompt: the card is
  * forgotten the moment it changes, the pool is rebuilt within seconds (coalesced — see below),
  * and a newly approved post is fanned out to its author's followers' lists (Redis) by the
- * queue. This is the "fan-out on write" half of the Facebook shape; the aggregator reads what
+ * queue. This is the "fan-out on write" half of the pre-ranked feed; the aggregator reads what
  * it wrote (supabase/migrations/20261007121000 is the database half).
  *
  * TRUST. pg_net is an outbound HTTP client with no identity of its own, so the trigger signs

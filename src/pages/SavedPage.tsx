@@ -31,7 +31,7 @@ function CollectionTile({ name, count, cover, onOpen }: {
 }
 
 /**
- * Guardados — /saved. Instagram's Saved screen: "Todos os guardados" first, then each
+ * Guardados — /saved. The saved screen: "Todos os guardados" first, then each
  * collection with its cover or a mosaic of its four newest items, then "Nova coleção" while the
  * person has fewer than 20.
  */

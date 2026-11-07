@@ -85,7 +85,7 @@ function pollHasContent(draft: PollDraft): boolean {
 }
 
 /**
- * "Post a story" — Instagram's story editor (the owner's reference screenshot, 2026-10-02).
+ * "Post a story" — the story editor (measured from the owner's reference screenshot, 2026-10-02).
  *
  * The story is a 9:16 card with a close disc top-left and the tools top-right; the caption is
  * typed on the card's foot; under it, "Your story" and the blue send button. The photo, the
@@ -95,14 +95,14 @@ function pollHasContent(draft: PollDraft): boolean {
  * What is stored, per kind — every surface outside the two viewers only ever shows `media_url`
  * as a picture, and that invariant is kept:
  *   PHOTO, no text  — the file as picked, straight to R2's `stories/` prefix (unchanged).
- *   PHOTO with text — the photo and the text painted into one 1080×1920 image (what Instagram
- *                     posts too), so the text is in every thumbnail as well as the story.
+ *   PHOTO with text — the photo and the text painted into one 1080×1920 image, so the text
+ *                     is in every thumbnail as well as the story.
  *   CANVAS          — the same: the library photo (or the dark gradient) with the author's text,
  *                     painted to one image and stored as an ordinary photo story.
  *   VIDEO           — the Shorts pipeline (resumable upload, server-side probe, publish). The
  *                     text tool is not offered: words cannot be painted into a video here.
  *   POLL            — unchanged: a preview image plus the `polls` row the viewer draws from.
- * The caption is `description`, which the viewer shows on the photo's foot like Instagram's.
+ * The caption is `description`, which the viewer shows on the photo's foot.
  *
  * Portalled to <body> and always dark, like the story viewer it opens over: an immersive
  * editor, not a dialog — only its "discard?" prompt is the platform's liquid card.
@@ -147,8 +147,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const textInputRef = useRef<HTMLTextAreaElement>(null);
   const captionRef = useRef<HTMLTextAreaElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  // The colour, style, alignment and size the author last used — a new block starts from them,
-  // as on Instagram.
+  // The colour, style, alignment and size the author last used — a new block starts from them.
   const lastLook = useRef<Pick<StoryTextOverlay, 'colorId' | 'style' | 'align' | 'size'> | null>(null);
   // Object URLs, not data: URLs — a phone photo read through FileReader is base64'd into memory
   // and arrives seconds later; an object URL shows the picture immediately.
@@ -659,8 +658,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                         onClick={() => {
                           setError(null);
                           setMode('canvas');
-                          // Straight into typing, like Instagram's "Create": the keyboard comes up
-                          // with the first tap.
+                          // Straight into typing: the keyboard comes up with the first tap.
                           openEditor(createStoryTextOverlay(lastLook.current ?? {}));
                         }}
                       >
@@ -878,7 +876,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                   >
                     <h3 className="ui-section-label">{t('discardChanges')}</h3>
                     <p className="ui-row-desc">{t('storyDiscardBody') || 'Se sair agora, a história não é publicada e perde as alterações.'}</p>
-                    {/* Stacked, as on Instagram — and so neither label wraps on a 320px phone. */}
+                    {/* Stacked, so neither label wraps on a 320px phone. */}
                     <div className="ui-dialog-foot" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
                       <button type="button" className="ui-pill ui-pill--danger ui-pill--keep-label" onClick={close}>
                         {t('storyDiscard') || 'Descartar'}

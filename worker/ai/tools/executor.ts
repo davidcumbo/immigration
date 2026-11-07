@@ -122,7 +122,7 @@ function failure(tool: ToolDefinition, error: unknown): ToolRunOutcome {
   return { status: "error", name: tool.name, code: "unavailable", message: "The tool is unavailable right now." };
 }
 
-/** The tools as the model receives them (OpenAI-compatible `tools`). */
+/** The tools as the model receives them (chat-completions `tools`). */
 export function toolsForModel(definitions: readonly ToolDefinition[]): Array<{ type: "function"; function: { name: string; description: string; parameters: Record<string, unknown> } }> {
   return definitions.map((tool) => ({
     type: "function",

@@ -1,6 +1,6 @@
 /**
  * What a search engine and a link preview read from the <head> of each institutional page —
- * title, description, canonical URL, Open Graph, Twitter card and schema.org JSON-LD — built from
+ * title, description, canonical URL, Open Graph, the `twitter:*` card tags and schema.org JSON-LD — built from
  * the same content the page shows (src/content/legal).
  *
  * Two callers, one source:

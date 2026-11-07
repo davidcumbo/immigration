@@ -47,7 +47,7 @@ describe('VideoCard', () => {
     expect(host.querySelector('button')).toBeNull();
   });
 
-  it('shows YouTube\'s still, never a player', () => {
+  it('shows the video\'s still, never a player', () => {
     const host = render({ ...CARD, tap: { to: '/post/p1' } });
     expect(host.querySelector('iframe')).toBeNull();
     expect(host.querySelector('img')?.getAttribute('src')).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');

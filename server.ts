@@ -53,8 +53,8 @@ const CHAT_MAX_CHARS = 6000;
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
 const MAX_JSON_BYTES = "5mb"; // accommodates compressed vision inputs; uploads stay on R2
 const MAX_CHAT_TOKENS = 4096;
-const MAX_GEMINI_TOKENS = 8192;
-const ALLOWED_GEMINI_MODELS = new Set([
+const MAX_GENERATION_TOKENS = 8192;
+const ALLOWED_GENERATION_MODELS = new Set([
   "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-1.5-flash", "gemini-1.5-pro",
 ]);
 const chatRateBuckets = new Map<string, { count: number; windowStart: number }>();
@@ -114,7 +114,9 @@ function sanitizeChatMessages(messages: unknown): { role: "user" | "assistant"; 
 // plan session/week allowance first, then the pay-as-you-go credit wallet, then refusal — so an
 // exhausted user never triggers real AI spend. See supabase/migrations/20260814120000_* and
 // 20260814130000_* for the plan/session/week model this mirrors.
-type AIFeature = "glm_chat" | "gemini_generate" | "gemini_vision";
+// The ledger's `feature` values (ai_usage_events.feature), by what they meter — the same as worker/ai/usage.ts.
+const AI_FEATURE = { chat: "glm_chat", generate: "gemini_generate", vision: "gemini_vision" } as const;
+type AIFeature = (typeof AI_FEATURE)[keyof typeof AI_FEATURE];
 
 // Flat shape rather than a discriminated union: this project's tsconfig has strictNullChecks
 // off, so union narrowing on a boolean literal doesn't apply here.
@@ -296,7 +298,7 @@ async function startServer() {
         return res.status(422).json({ error: ATTACHMENT_REJECTED_MESSAGE, code: "attachment_rejected" });
       }
       if (safeContents.length === 0) return res.status(400).json({ error: "No valid AI content provided." });
-      if (model !== undefined && (typeof model !== "string" || !ALLOWED_GEMINI_MODELS.has(model))) {
+      if (model !== undefined && (typeof model !== "string" || !ALLOWED_GENERATION_MODELS.has(model))) {
         return res.status(400).json({ error: "Unsupported AI model." });
       }
       const apiKey = process.env.GEMINI_API_KEY;
@@ -305,8 +307,8 @@ async function startServer() {
         return res.status(500).json({ error: "GEMINI_API_KEY is not defined in the environment." });
       }
 
-      // --- AI usage: consume plan allowance / credits BEFORE calling Gemini ---
-      const usage = await consumeUsage(token, isVisionRequest(safeContents) ? "gemini_vision" : "gemini_generate");
+      // --- AI usage: consume plan allowance / credits BEFORE calling the generation model ---
+      const usage = await consumeUsage(token, isVisionRequest(safeContents) ? AI_FEATURE.vision : AI_FEATURE.generate);
       if (!usage.ok) {
         if (usage.limit?.resetsAt) {
           const retryAfter = Math.max(1, Math.ceil((new Date(usage.limit.resetsAt).getTime() - Date.now()) / 1000));
@@ -343,7 +345,7 @@ async function startServer() {
         // Each fallback model is attempted at most once.
         const chosenModel = uniqueModels[attempt];
         try {
-          console.log(`Gemini API: Attempt ${attempt + 1} using model ${chosenModel}...`);
+          console.log(`Generation API: Attempt ${attempt + 1} using model ${chosenModel}...`);
           const response = await ai.models.generateContent({
             model: chosenModel,
             contents: safeContents,
@@ -353,7 +355,7 @@ async function startServer() {
             ...(typeof config?.topP === "number" && Number.isFinite(config.topP)
               ? { topP: Math.min(1, Math.max(0, config.topP)) } : {}),
             ...(typeof config?.maxOutputTokens === "number" && Number.isFinite(config.maxOutputTokens)
-              ? { maxOutputTokens: Math.min(MAX_GEMINI_TOKENS, Math.max(1, Math.trunc(config.maxOutputTokens))) } : { maxOutputTokens: MAX_GEMINI_TOKENS }),
+              ? { maxOutputTokens: Math.min(MAX_GENERATION_TOKENS, Math.max(1, Math.trunc(config.maxOutputTokens))) } : { maxOutputTokens: MAX_GENERATION_TOKENS }),
             ...(config?.responseMimeType === "application/json" || config?.responseMimeType === "text/plain"
               ? { responseMimeType: config.responseMimeType } : {}),
             systemInstruction: withServerSafetyRules(sanitizeAiSystemInstruction(config?.systemInstruction)),
@@ -363,7 +365,7 @@ async function startServer() {
         } catch (error: any) {
           attempt++;
           lastError = error;
-          console.warn(`Gemini API attempt ${attempt} failed with model ${chosenModel}:`, error.message || error);
+          console.warn(`Generation API attempt ${attempt} failed with model ${chosenModel}:`, error.message || error);
 
           const errorStr = (error.message || "").toLowerCase();
           const isTransient = error.status === 503 || 
@@ -392,13 +394,13 @@ async function startServer() {
       }
 
       // Every attempt failed — no content was delivered, so reverse the deduction.
-      await refundUsage(token, usage.usageEventId!, "Gemini generation failed");
+      await refundUsage(token, usage.usageEventId!, "Generation failed");
       throw lastError || new Error("Failed to generate content after retries.");
     } catch (error: any) {
       // Dev-only mirror of worker/index.ts's handleGenerate — same fix applied there:
       // error.message can carry raw upstream response text, not something to hand
       // back to the client even in local dev.
-      console.error("Gemini API proxy error:", error.message || error);
+      console.error("Generation API proxy error:", error.message || error);
       res.status(500).json({ error: "Não foi possível gerar o conteúdo. Tenta novamente em instantes." });
     }
   });
@@ -445,7 +447,7 @@ async function startServer() {
       }
 
       // --- AI usage: consume plan allowance / credits BEFORE calling the model ---
-      const usage = await consumeUsage(token, "glm_chat");
+      const usage = await consumeUsage(token, AI_FEATURE.chat);
       if (!usage.ok) {
         if (usage.limit?.resetsAt) {
           const retryAfter = Math.max(1, Math.ceil((new Date(usage.limit.resetsAt).getTime() - Date.now()) / 1000));

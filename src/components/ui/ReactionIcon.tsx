@@ -8,7 +8,7 @@ export type ReactionKind = 'like' | 'repost' | 'save';
 /**
  * The moment a reaction is taken (the owner, 2026-10-24: "motion nos botões de Gostar, repostar e
  * guardar … nos posts, Shorts e stories, de forma altamente profissional de acordo a cada coisa"):
- * a like pops with a ring that spreads and fades, a repost spins round fast (as Instagram's does),
+ * a like pops with a ring that spreads and fades, a repost spins round fast in one unbroken turn,
  * a save drops into place. It plays when the reaction turns ON — the viewer's tap — never for one
  * already taken when the post, Short or story appears, and never when it is undone. Transforms
  * and opacity only.

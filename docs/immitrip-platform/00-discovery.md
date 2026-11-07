@@ -13,7 +13,7 @@ changed; this is the map the implementation stages build on.
 | Edge state | Durable Objects (`RateLimiter`, `AiAssistant` per user, `FeedPoolRefresher`), KV (`CACHE_KV`), R2 (`MEDIA`, `SEARCH_INDEX`), Hyperdrive, Queues, Analytics Engine, Upstash Redis (cache only) | `wrangler.worker.jsonc` |
 | Database | Supabase Postgres, RLS on every table, SECURITY DEFINER RPCs for every money and authorization rule; 379 migrations, production at `20261017100000` | `supabase/migrations` |
 | Pages | Cloudflare Pages project `immi7` proxies `/api/*` to the Worker through a service binding (`functions/api/[[path]].ts`) | `functions/` |
-| AI providers | Cloudflare Workers AI through AI Gateway (GLM-5.3-Flash, GLM-4.7-Flash, Llama 3.2 3B), Gemini (3.1 Flash-Lite for vision, 2.5 Flash fallback), OpenAI (optional third fallback) | `worker/index.ts` provider chain |
+| AI providers | Cloudflare Workers AI through AI Gateway (GLM-5.3-Flash, GLM-4.7-Flash, Llama 3.2 3B), the generation model (3.1 Flash-Lite for vision, 2.5 Flash fallback), the third-tier chat fallback (optional) | `worker/index.ts` provider chain |
 | Billing | The member chooses: **card** through HandyPay (hosted checkout + signature-verified webhook, `worker/billing/payments/`; it replaced the Stripe Checkout this record first found) or **manual bank transfer** (credit packs and AI plans: payment claim, then staff activation; Ads deposits: a staff-confirmed request). Card is closed until the go-live steps of `docs/runbooks/handypay.md` | `worker/billing/`, `supabase/migrations/*ai_credits*`, `*recurring_billing*`, `*payments_core*` |
 
 Environment variable **names** (values live in Wrangler secrets, never in the repository):
@@ -28,7 +28,7 @@ Environment variable **names** (values live in Wrangler secrets, never in the re
 
 - **Entry points**: `POST /api/ai/turn` (v2, the journey's discovery chat and the interview
   simulation), `POST /api/chat` (legacy streaming chat with a client-built system prompt),
-  `POST /api/generate` (Gemini one-shot/vision), `POST /api/ai/document-review` (signed verdicts).
+  `POST /api/generate` (the generation model, one-shot/vision), `POST /api/ai/document-review` (signed verdicts).
 - **Conversation store**: one SQLite Durable Object per user (`worker/ai/assistant.ts`), EU
   jurisdiction, owner pinned, one turn at a time per user.
 - **Prompts**: pure modules shared by the Worker and the page — `src/lib/panfiloDiscovery.ts`
@@ -48,7 +48,7 @@ Environment variable **names** (values live in Wrangler secrets, never in the re
   `gemini_generate`, `gemini_vision`), plan allowances then credits, compliance lock honoured.
 - **Streaming**: the Worker's own SSE protocol (`start`, `delta`, `done`, `error`) with keep-alives;
   the client is `src/lib/aiAssistantClient.ts`.
-- **Model function calling**: not used anywhere yet. The OpenAI-compatible endpoint the Worker
+- **Model function calling**: not used anywhere yet. The chat-completions endpoint the Worker
   already calls accepts `tools`; this is the extension point for the typed tool layer.
 
 ## 3. Data model already present (reused, not rebuilt)

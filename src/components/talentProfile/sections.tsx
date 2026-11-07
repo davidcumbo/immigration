@@ -251,7 +251,7 @@ export function PersonalSection(props: SectionProps & { himmihAvatar: string | n
         </div>
       </div>
       <div className={grid2}>
-        <TextInput label={t('tpLinkedin')} value={profile.linkedin_url} max={LIMITS.url} type="url" inputMode="url" placeholder="https://www.linkedin.com/in/…"
+        <TextInput label={t('tpProfessionalProfile')} value={profile.linkedin_url} max={LIMITS.url} type="url" inputMode="url" placeholder="https://www.linkedin.com/in/…"
           issue={issueFor(issues, 'linkedin_url')} onChange={(linkedin_url) => patch({ linkedin_url })} />
         <TextInput label={t('tpPortfolio')} value={profile.portfolio_url} max={LIMITS.url} type="url" inputMode="url" placeholder="https://…"
           issue={issueFor(issues, 'portfolio_url')} onChange={(portfolio_url) => patch({ portfolio_url })} />

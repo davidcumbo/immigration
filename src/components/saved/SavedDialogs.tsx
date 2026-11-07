@@ -162,7 +162,7 @@ export function SavedOptionsSheet({
 
 /**
  * Create a collection, or edit one: its name, and its cover — one of its own items, or the
- * automatic mosaic of the four newest. Instagram's "Editar coleção", minus the delete (that is
+ * automatic mosaic of the four newest. "Editar coleção", without the delete (that is
  * in the page's options, behind its own confirmation).
  */
 export function CollectionEditorDialog({

@@ -2,7 +2,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { YouTubeVideoGrid, type YouTubeVideoPost } from './YouTubeVideoGrid';
+import { ExternalVideoGrid, type ExternalVideoPost } from './ExternalVideoGrid';
 vi.mock('react-router-dom', () => ({
   Link: ({ to, state: _state, children, ...rest }: { to: string; state?: unknown; children?: React.ReactNode }) =>
     React.createElement('a', { href: to, ...rest }, children),
@@ -10,22 +10,22 @@ vi.mock('react-router-dom', () => ({
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../Avatar', () => ({ Avatar: () => null }));
 
-function video(id: string, youtubeUrl: string, title: string | null): YouTubeVideoPost {
+function video(id: string, videoUrl: string, title: string | null): ExternalVideoPost {
   return {
-    id, title, youtube_url: youtubeUrl, created_at: new Date().toISOString(), author_id: 'author',
+    id, title, youtube_url: videoUrl, created_at: new Date().toISOString(), author_id: 'author',
     author: { full_name: 'Ana Costa', avatar_url: null },
   };
 }
 
-function render(videos: YouTubeVideoPost[]) {
-  const markup = renderToStaticMarkup(React.createElement(YouTubeVideoGrid, {
+function render(videos: ExternalVideoPost[]) {
+  const markup = renderToStaticMarkup(React.createElement(ExternalVideoGrid, {
     videos, loading: false, errorMessage: 'erro', emptyMessage: 'vazio', anonymousLabel: 'Anónimo', videoLabel: 'Vídeo',
   }));
   return new DOMParser().parseFromString(markup, 'text/html');
 }
 
 describe('the Vídeos tab', () => {
-  it('lists each video as YouTube\'s still and a link to its own page — never a player', () => {
+  it('lists each video as its still and a link to its own page — never a player', () => {
     const doc = render([
       video('a', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'Como pedir o visto'),
       video('b', 'https://youtu.be/abcdefghij1', null),

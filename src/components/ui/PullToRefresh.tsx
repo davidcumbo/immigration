@@ -10,7 +10,7 @@ interface Props {
 }
 
 /**
- * Instagram-style "pull down at the top to refresh" for a page that scrolls at
+ * "Pull down at the top to refresh" for a page that scrolls at
  * the document level (see usePullToRefresh's own header comment). Renders a
  * small spinner that slides in from under the Navbar as the user pulls,
  * spins in place once released past the threshold, and springs back once

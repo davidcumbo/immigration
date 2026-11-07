@@ -24,7 +24,7 @@ import { TurnstileWidget, TurnstileWidgetHandle } from '../components/TurnstileW
 import { LanguageSymbolMenu } from '../components/LanguageSymbolMenu';
 import './auth.css';
 
-// The brand's slogan logo (icons/ChatGPT Image 12 de set. de 2026, 13_53_57.png), cut from its
+// The brand's slogan logo (icons/brand-slogan-logo.png), cut from its
 // white ground. The dark-theme file is the same drawing reversed for the black canvas: the plane
 // and slogan white, the blue as the platform accent (#1d9bf0) — the artwork's royal blue is ~2:1
 // on black and disappears there.

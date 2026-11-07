@@ -72,7 +72,7 @@ describe('startVideoWatch — only what can actually be measured', () => {
   });
 
   it('never fabricates a completion or a percentage from an iframe', () => {
-    // The platform embeds YouTube as a plain <iframe> with no IFrame API. Neither
+    // The platform embeds external video as a plain <iframe> without the host's player API. Neither
     // completion nor percent watched is observable, and inventing them would corrupt
     // every score downstream.
     vi.useFakeTimers();

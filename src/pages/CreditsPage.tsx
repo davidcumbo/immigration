@@ -61,8 +61,8 @@ const PLAN_ENDING_NOTICE_DAYS = 7;
 
 const FEATURE_LABEL_KEYS: Record<string, string> = {
   glm_chat: 'featureGlmChat',
-  gemini_generate: 'featureGeminiGenerate',
-  gemini_vision: 'featureGeminiVision',
+  gemini_generate: 'featureGenerate',
+  gemini_vision: 'featureVision',
 };
 
 const STATUS_LABEL_KEYS: Record<string, string> = {
@@ -582,7 +582,7 @@ export function CreditsPage() {
               </div>
             </section>
 
-            {/* Usage overview: session / week / advanced allowances, Claude-Code style — only
+            {/* Usage overview: session / week / advanced allowances (the allowance layer) — only
                 meaningful for users on an actual plan. Without one (the default, since there's no
                 free plan tier), usage is pay-as-you-go against the credit balance shown above, so
                 these meters would just be three empty bars and are skipped entirely. */}

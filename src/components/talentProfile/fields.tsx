@@ -12,7 +12,7 @@ import './editor.css';
  */
 
 export const ISSUE_KEYS: Record<Issue['code'], string> = {
-  phone: 'tpErrPhone', email: 'tpErrEmail', linkedin: 'tpErrLinkedin', https: 'tpErrHttps', year: 'tpErrYear',
+  phone: 'tpErrPhone', email: 'tpErrEmail', professionalProfile: 'tpErrProfessionalProfile', https: 'tpErrHttps', year: 'tpErrYear',
   tooLong: 'tpErrTooLong', tooMany: 'tpErrTooMany',
 };
 
