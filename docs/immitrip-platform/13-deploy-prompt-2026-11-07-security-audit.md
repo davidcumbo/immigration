@@ -117,6 +117,6 @@ por esta ordem, parando em qualquer passo que falhe. Nunca me peças para colar 
 - Cloudflare › My Profile › Authentication: ativar o 2FA; depois, exigir 2FA a todos os membros da conta.
 - Nas definições do ambiente da sessão REVISÃO DO CÓDIGO: substituir o segredo "API cloudflare" pelo token novo
   (para criar o Access de `*.immi7.pages.dev` e ler o DNS); no fim, revogar esse token.
-- Google Cloud › APIs & Services › Credentials: revogar a chave Gemini que esteve pública no projeto
+- Google Cloud › APIs & Services › Credentials: revogar a chave de API que esteve pública no projeto
   `edximmigration` (o projeto já foi apagado).
 - Dizer o que é o IP `88.214.172.116` na lista de acesso à base de dados; se não for teu, retira-se.
