@@ -1,13 +1,25 @@
 // @vitest-environment jsdom
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { Home, Languages, LayoutGrid } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ControlCenter, PAGER_FLICK_PX, PAGER_WHEEL_MS } from './ControlCenter';
 import type { CcPage } from './menuModel';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+// The Feed's Panfilo input, as the menu loads it: a stand-in that keeps its contract — a field, and a
+// send that hands the navigation to `onLaunch` (PanfiloStartBox.test.tsx covers the real one).
+const launched: string[] = [];
+vi.mock('../PanfiloStartBox', () => ({
+  PanfiloStartInput: ({ onLaunch }: { onLaunch: (go: () => void) => void }) => (
+    <div>
+      <textarea data-test="panfilo-start" />
+      <button type="button" data-test="panfilo-send" onClick={() => onLaunch(() => launched.push('/my-journey'))}>send</button>
+    </div>
+  ),
+}));
 
 const picked: string[] = [];
 const pages: CcPage[] = [
@@ -18,7 +30,12 @@ const pages: CcPage[] = [
       { id: 'pt', glyph: 'PT', label: 'Português', hint: 'Ativo', active: true, tint: 'pt', solid: true, onSelect: () => picked.push('pt') },
     ] },
   ] },
-  { id: 'more', icon: LayoutGrid, label: 'Mais', tiles: [{ kind: 'round', id: 'blog', icon: LayoutGrid, label: 'Blog', to: '/blog' }] },
+  { id: 'more', icon: LayoutGrid, label: 'Mais', tiles: [
+    { kind: 'round', id: 'blog', icon: LayoutGrid, label: 'Blog', to: '/blog' },
+    { kind: 'pill', id: 'edu-categories', icon: Home, label: 'Categorias', options: [
+      { id: 'edu-infantil', glyph: Home, label: 'Infantil', active: false, tint: 'edu-infantil', solid: true, to: '/education?category=infantil' },
+    ] },
+  ] },
 ];
 const labels = { menu: 'Menu', back: 'Voltar', create: 'Criar', brand: 'HIMMIH TRIP', pages: 'Páginas' };
 
@@ -42,9 +59,17 @@ const arrivedAt = (id: string) => act(() => {
 });
 
 /** The menu as the Sidebar holds it: open until `onClose`, which is what lets its history step go. */
+let at = '';
+function Where() {
+  const l = useLocation();
+  at = l.pathname + l.search;
+  return null;
+}
 function Host({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = React.useState(true);
   return (
+    <>
+    <Where />
     <ControlCenter
       open={open}
       variant="phone"
@@ -55,6 +80,7 @@ function Host({ signedIn }: { signedIn: boolean }) {
       languageCode="PT"
       labels={labels}
     />
+    </>
   );
 }
 function mount(signedIn = true) {
@@ -64,7 +90,8 @@ function mount(signedIn = true) {
   act(() => root!.render(<MemoryRouter><Host signedIn={signedIn} /></MemoryRouter>));
 }
 const corner = (name: string) => document.querySelector(`.cc-top button[aria-label="${name}"]`) as HTMLButtonElement;
-const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 30)));
+// jsdom traverses history in a task of its own — a slow one on a loaded machine.
+const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 150)));
 const nav = () => document.querySelector('nav.cc-pager') as HTMLElement;
 const touch = (type: string, y: number) => {
   const ev = new Event(type, { bubbles: true, cancelable: true });
@@ -78,6 +105,7 @@ beforeEach(() => {
   closes = 0;
   created.length = 0;
   picked.length = 0;
+  launched.length = 0;
   scrolledTo.length = 0;
   // jsdom has no layout: the glide is recorded, not performed.
   Element.prototype.scrollIntoView = function () { scrolledTo.push((this as HTMLElement).dataset.page || ''); };
@@ -205,30 +233,113 @@ describe('a slider\'s picker', () => {
 });
 
 // The owner, 2026-11-07: the Feed bar's "+" in the top-right corner, opening the same options in the glass.
-describe('the "+"', () => {
-  const options = () => [...document.querySelectorAll('.cc-create .cc-pill')].map((b) => b.textContent);
-
-  it('opens the Feed bar\'s create options at the top of the first page, above its tiles, and closes them again', async () => {
-    expect(options()).toEqual([]);
-    act(() => { corner('Criar').click(); });
-    expect(corner('Criar').getAttribute('aria-expanded')).toBe('true');
-    expect(options()).toEqual(['Postar Story', 'Criar Publicação', 'Organizar o meu processo de viagem']);
-    const first = document.querySelector('[data-page="compact"]') as HTMLElement;
-    expect(first.firstElementChild?.classList.contains('cc-create')).toBe(true);
-    expect(first.querySelector('.cc-create + .cc-grid')).not.toBeNull();
-    expect(document.querySelectorAll('[data-page]').length).toBe(2);
-    act(() => { corner('Criar').click(); });
+// The owner, 2026-11-07: no page may grow ("nada de rolar") — the education categories open as a picker.
+describe('a tile with options (Educação — Categorias)', () => {
+  it('opens its options as a picker over the page, and choosing one closes the menu, then goes there', async () => {
+    act(() => { (document.querySelector('button[aria-haspopup="dialog"].cc-pill') as HTMLButtonElement).click(); });
+    expect(document.querySelector('.cc-picker')?.getAttribute('aria-label')).toBe('Categorias');
+    const option = document.querySelector('.cc-picker .cc-pick') as HTMLButtonElement;
+    expect(option.className).toContain('cc-pick--action');
+    act(() => { option.click(); });
+    expect(closes).toBe(1);
+    expect(at).toBe('/');
     await settle();
-    expect(corner('Criar').getAttribute('aria-expanded')).toBe('false');
+    expect(at).toBe('/education?category=infantil');
+  });
+});
+
+// The owner, 2026-11-07: "ao clicar no botão + do menu, deve abrir como abre o botão de línguas".
+describe('the "+"', () => {
+  const options = () => [...document.querySelectorAll('.cc-picker .cc-pick')] as HTMLButtonElement[];
+  const names = () => options().map((o) => o.querySelector('.cc-pick-name')?.textContent);
+  const open = () => act(() => { corner('Criar').click(); });
+
+  it('opens a picker like the language one: the grid blurred behind, a full-colour circle per create action, no state line', () => {
+    expect(document.querySelector('.cc-picker')).toBeNull();
+    open();
+    expect(corner('Criar').getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('.cc-body')?.getAttribute('data-picker')).toBe('true');
+    expect(document.querySelector('.cc-picker-pill')?.classList.contains('cc-picker-pill--glyph')).toBe(true);
+    // One word under each circle; the Feed bar's own words are each option's accessible name.
+    expect(names()).toEqual(['Postar Story', 'Criar Publicação', 'Panfilo.ai']);
+    expect(options().map((o) => o.getAttribute('aria-label'))).toEqual(['Postar Story', 'Criar Publicação', 'Organizar o meu processo de viagem']);
+    expect(options().map((o) => o.style.getPropertyValue('--cc-pick'))).toEqual([
+      'var(--cc-pick-create-story)', 'var(--cc-pick-create-post)', 'var(--cc-pick-create-journey)',
+    ]);
+    for (const o of options()) {
+      expect(o.className).toContain('cc-pick--solid');
+      expect(o.className).toContain('cc-pick--action');
+      expect(o.querySelector('.cc-pick-hint')).toBeNull();
+      expect(o.hasAttribute('aria-pressed')).toBe(false);
+    }
+    // No block pushes the tiles down any more: the first page is its grid alone.
+    expect(document.querySelector('[data-page="compact"]')?.children.length).toBe(1);
   });
 
-  it('choosing one closes the menu and performs that action once the menu\'s step is gone', async () => {
-    act(() => { corner('Criar').click(); });
-    act(() => { (document.querySelectorAll('.cc-create .cc-pill')[1] as HTMLButtonElement).click(); });
+  it('choosing a story or a post closes the menu and hands it to the Feed once the menu\'s step is gone', async () => {
+    open();
+    act(() => { options()[1].click(); });
     expect(closes).toBe(1);
     expect(created).toEqual([]);
     await settle();
     expect(created).toEqual(['post']);
     expect(window.history.state).toEqual({ idx: 0 });
+  });
+
+  it('Back, Escape and the "+" again return to the grid, not out of the menu', () => {
+    open();
+    act(() => { corner('Voltar').click(); });
+    expect(document.querySelector('.cc-picker')).toBeNull();
+    open();
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(document.querySelector('.cc-picker')).toBeNull();
+    open();
+    open();
+    expect(document.querySelector('.cc-picker')).toBeNull();
+    expect(closes).toBe(0);
+  });
+});
+
+// The owner, 2026-11-07: "o Panfilo do feed deve abrir aí mesmo no menu … digitar no menu".
+describe('Panfilo\'s input in the menu', () => {
+  const card = () => document.querySelector('.cc-picker--panfilo');
+  const chooseJourney = async () => {
+    act(() => { (document.querySelectorAll('.cc-picker .cc-pick')[2] as HTMLButtonElement).click(); });
+    await settle();
+  };
+  const openPanfilo = async () => {
+    act(() => { corner('Criar').click(); });
+    await chooseJourney();
+  };
+
+  it('opens the Feed\'s own input right there, without closing the menu or going anywhere', async () => {
+    await openPanfilo();
+    expect(card()).not.toBeNull();
+    expect(card()?.querySelector('textarea[data-test="panfilo-start"]')).not.toBeNull();
+    expect(closes).toBe(0);
+    expect(created).toEqual([]);
+  });
+
+  it('sending closes the menu first, then goes where the Feed\'s box goes', async () => {
+    await openPanfilo();
+    act(() => { (card()?.querySelector('button[data-test="panfilo-send"]') as HTMLButtonElement).click(); });
+    expect(closes).toBe(1);
+    expect(launched).toEqual([]);
+    await settle();
+    expect(launched).toEqual(['/my-journey']);
+    expect(window.history.state).toEqual({ idx: 0 });
+  });
+
+  it('Back and Escape step back to the "+"\'s options, not out of the menu', async () => {
+    await openPanfilo();
+    act(() => { corner('Voltar').click(); });
+    expect(card()).toBeNull();
+    expect(document.querySelectorAll('.cc-picker .cc-pick').length).toBe(3);
+    await chooseJourney();
+    expect(card()).not.toBeNull();
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(card()).toBeNull();
+    expect(document.querySelectorAll('.cc-picker .cc-pick').length).toBe(3);
+    expect(closes).toBe(0);
   });
 });

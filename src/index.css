@@ -567,8 +567,9 @@
   }
 
   /* Panfilo.ai's composer (components/ai/panfiloChat.css) is one rounded box with the text on top:
-     its field has no fill of its own, so the box does not show a second box inside it. */
-  #root textarea.pf-composer-field {
+     its field has no fill of its own, so the box does not show a second box inside it — in the
+     page, and in the platform menu, which is portaled to <body> (its "+" opens the same composer). */
+  :is(#root, body) textarea.pf-composer-field {
     background-color: transparent !important;
   }
 

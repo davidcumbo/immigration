@@ -25,23 +25,8 @@ export function PanfiloStartBox({ open, onOpenChange, onLaunch }: {
   onLaunch?: () => void;
 }) {
   const { t } = useLanguage();
-  const navigate = useNavigate();
   const reduceMotion = usePlatformReducedMotion();
   const started = usePanfiloConversationStarted(true);
-  const [text, setText] = useState('');
-
-  const send = () => {
-    const message = text.trim();
-    if (!message) return;
-    onLaunch?.();
-    navigate('/my-journey', { state: panfiloStartState(message) });
-  };
-
-  // Panfilo.ai's avatar and name: the chat itself, full screen, without typing a word first.
-  const openChat = () => {
-    onLaunch?.();
-    navigate('/my-journey', { state: panfiloOpenState() });
-  };
 
   const transition = reduceMotion ? { duration: 0 } : motionSprings.panel;
   const label = started ? t('feedContinueJourney') : t('feedOrganizeJourney');
@@ -84,23 +69,50 @@ export function PanfiloStartBox({ open, onOpenChange, onLaunch }: {
             transition={transition}
             className="overflow-hidden"
           >
-            <PanfiloComposer
-              flush
-              autoFocus
-              identity
-              onIdentityClick={openChat}
-              value={text}
-              onChange={(value) => setText(value.slice(0, PANFILO_START_MAX_LENGTH))}
-              onSend={send}
-              sending={false}
-              sendDisabled={!text.trim()}
-              placeholder={t('feedOrganizeJourneyPlaceholder')}
-              status={null}
-              safeAreaBottom={false}
-            />
+            <PanfiloStartInput flush onLaunch={(go) => { onLaunch?.(); go(); }} />
           </motion.div>
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/**
+ * The input itself — the same one the chat has — and what sending does: the Painel de Viagem's chat,
+ * carrying on with what was written. The Feed's box above and the platform menu's "+" (ControlCenter,
+ * the owner, 2026-11-07: "o Panfilo do feed deve abrir aí mesmo no menu, com as mesmas funções") both
+ * draw THIS, so the two can never drift. `onLaunch` is handed the navigation and decides when it runs:
+ * the Feed folds its menu and goes at once; the platform menu closes first and goes once its history
+ * step is gone.
+ */
+export function PanfiloStartInput({ flush = false, onLaunch }: { flush?: boolean; onLaunch: (go: () => void) => void }) {
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const [text, setText] = useState('');
+
+  const send = () => {
+    const message = text.trim();
+    if (!message) return;
+    onLaunch(() => navigate('/my-journey', { state: panfiloStartState(message) }));
+  };
+
+  // Panfilo.ai's avatar and name: the chat itself, full screen, without typing a word first.
+  const openChat = () => onLaunch(() => navigate('/my-journey', { state: panfiloOpenState() }));
+
+  return (
+    <PanfiloComposer
+      flush={flush}
+      autoFocus
+      identity
+      onIdentityClick={openChat}
+      value={text}
+      onChange={(value) => setText(value.slice(0, PANFILO_START_MAX_LENGTH))}
+      onSend={send}
+      sending={false}
+      sendDisabled={!text.trim()}
+      placeholder={t('feedOrganizeJourneyPlaceholder')}
+      status={null}
+      safeAreaBottom={false}
+    />
   );
 }

@@ -32,7 +32,7 @@ vi.mock('motion/react', async () => {
   };
 });
 
-import { PanfiloStartBox } from './PanfiloStartBox';
+import { PanfiloStartBox, PanfiloStartInput } from './PanfiloStartBox';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -165,5 +165,35 @@ describe('the Home\'s create menu', () => {
     expect(feed).toContain('{isCreateMenuOpen && !isPanfiloInputOpen && (');
     expect(feed).toContain('useEffect(() => { if (!isCreateMenuOpen) setIsPanfiloInputOpen(false); }, [isCreateMenuOpen]);');
     expect(feed).toContain('<PanfiloStartBox open={isPanfiloInputOpen} onOpenChange={setIsPanfiloInputOpen}');
+  });
+});
+
+// The platform menu's "+" draws this same input (ControlCenter, the owner, 2026-11-07: "o Panfilo do feed
+// deve abrir aí mesmo no menu, com as mesmas funções"), and decides when the hand-over runs.
+describe('the input the Feed\'s box and the platform menu share', () => {
+  it('is what the Feed\'s box draws, and what the menu loads', () => {
+    expect(readSource('src/components/PanfiloStartBox.tsx')).toContain('<PanfiloStartInput flush onLaunch={(go) => { onLaunch?.(); go(); }} />');
+    expect(readSource('src/components/menu/ControlCenter.tsx')).toContain("import('../PanfiloStartBox').then((m) => ({ default: m.PanfiloStartInput }))");
+  });
+
+  it('hands the trip to the Painel de Viagem to its caller, who runs it when it chooses', () => {
+    act(() => root.unmount());
+    root = createRoot(host);
+    let go: (() => void) | null = null;
+    act(() => root.render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<PanfiloStartInput onLaunch={(next) => { go = next; }} />} />
+          <Route path="/my-journey" element={<Landing />} />
+        </Routes>
+      </MemoryRouter>,
+    ));
+    expect(document.activeElement).toBe(host.querySelector('textarea'));
+    type('Quero estudar no Canadá');
+    act(() => (host.querySelector('button.pf-send') as HTMLButtonElement).click());
+    // Not yet: the caller (the menu) closes first.
+    expect(host.querySelector('[data-testid="landed"]')).toBeNull();
+    act(() => go!());
+    expect(host.querySelector('[data-testid="landed"]')?.textContent).toBe('{"panfiloStart":"Quero estudar no Canadá"}');
   });
 });
