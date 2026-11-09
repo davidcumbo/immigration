@@ -323,12 +323,55 @@ body .ui-sheet-head > .ui-control { position: absolute; top: 10px; right: 14px; 
 }
 .ui-card {
   margin-bottom: 14px;
+  /* Clip as a last resort; the rules below keep buttons and letters inside without relying on it. */
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--color-border);
   border-radius: var(--ui-radius);
   background: var(--color-surface);
 }
 .ui-card--padded { padding: 14px; }
+
+/*
+ * Card containment (owner, 2026-11-10): buttons and letters inside a card must never stick out of it.
+ * Flex/grid children default to min-width:auto and a nowrap pill can push past the card edge on a
+ * phone; long words in titles do the same. Every control and reading line is capped to the card.
+ */
+:is(#root, body) .ui-card :where(.grid, .flex) > * { min-width: 0; }
+:is(#root, body) .ui-card :where(
+  h1, h2, h3, h4, h5, h6, p, li, label,
+  .ui-list-title, .ui-list-desc, .ui-list-value, .ui-row-title, .ui-row-desc, .ui-section-label, .ui-card-hint
+) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+:is(#root, body) .ui-card :where(button, .ui-pill, a.ui-pill, [role="button"]) {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+/* A long label wraps inside the pill instead of escaping the card; single-line pills keep 38px. */
+:is(#root, body) .ui-card .ui-pill {
+  height: auto;
+  min-height: 38px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.25;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+/* Icon-only circle pills must stay a fixed 38×38 — wrapping would turn them into ovals. */
+@media (max-width: 639px) {
+  :is(#root, body) .ui-card .ui-pill:has(> svg):not(.ui-pill--keep-label) {
+    height: 38px;
+    min-height: 38px;
+    padding-top: 0;
+    padding-bottom: 0;
+    white-space: nowrap;
+  }
+}
 /* A bottom sheet: anchored to the screen edge on a phone, so only its top corners are
    round and it has no bottom border to draw; a centred card from 640px up. A rounded-*
    utility cannot do this — `.ui-card` is unlayered and out-ranks Tailwind's layer. */
@@ -468,7 +511,8 @@ body .ui-page :where(.grid, .flex) > * { min-width: 0; }
    and hairline as `.ui-field`, so the two interleave in one card without a seam. */
 .ui-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* max-content (not auto): a nowrap control cannot grow the row past the card. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
@@ -492,7 +536,7 @@ body .ui-card > :where(.ui-field, .ui-row) + :where(.ui-field, .ui-row) {
 /* A row that leads with a picture — a product, a group, a booking, a review: the picture, the
    words, then the row's own control. Same padding and hairline as `.ui-row`, so a list inside a
    card is rows, never little boxes. */
-.ui-row.ui-row--media { grid-template-columns: auto minmax(0, 1fr) auto; }
+.ui-row.ui-row--media { grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content); }
 .ui-row-thumb {
   width: 44px;
   height: 44px;
@@ -558,7 +602,8 @@ body .ui-pill {
   border-radius: 999px;
   color: var(--color-foreground);
   background: var(--color-surface-2);
-  font-size: calc(13px * var(--a11y-text, 1));
+  /* 14px / 600 — Instagram-like control label (owner, 2026-11-10). */
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
 }
 /* On a phone a pill that has an icon shows only the icon: the words would push a row
@@ -580,7 +625,7 @@ body .ui-pill {
     gap: 0;
     font-size: 0;
   }
-  :is(#root, body) .ui-pill:has(> svg):not(.ui-pill--keep-label) > svg { font-size: calc(13px * var(--a11y-text, 1)); }
+  :is(#root, body) .ui-pill:has(> svg):not(.ui-pill--keep-label) > svg { font-size: calc(14px * var(--a11y-text, 1)); }
   :is(#root, body) .ui-pill:has(> svg):not(.ui-pill--keep-label) .ui-pill-label { display: none; }
 }
 /* The page filter trigger in the bar: the bar's own round glass control on a phone, the
@@ -659,7 +704,8 @@ body .ui-chip {
   border-radius: 999px;
   color: var(--color-muted-foreground);
   background: var(--color-surface-2);
-  font-size: calc(13px * var(--a11y-text, 1));
+  /* Same 14px control label as .ui-pill (Instagram-like). */
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
 }
 body .ui-chip--on { border-color: var(--color-accent); color: #000000; font-weight: 700; background: var(--color-accent); }

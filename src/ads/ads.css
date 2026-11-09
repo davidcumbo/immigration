@@ -52,7 +52,8 @@
   --color-ads-accent-text: var(--ads-accent-text);
   --color-ads-accent-soft: var(--ads-accent-soft);
   --color-ads-danger: var(--ads-danger);
-  --font-ads: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Same Instagram-like system face as social (--font-sans): SF Pro / Segoe / Roboto. */
+  --font-ads: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
 }
 
 :root,
@@ -229,6 +230,27 @@ body {
     border-radius: 20px;
     /* As a grid/flex item a card must shrink to its track; wide tables scroll inside it. */
     min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  /* Buttons and letters stay inside the card (owner, 2026-11-10). */
+  .ads-card :where(.grid, .flex) > * { min-width: 0; }
+  .ads-card :where(h1, h2, h3, h4, p, li, label, td, th, dd, dt) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .ads-card :is(.ads-btn, .ads-btn-primary) {
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 2.375rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    line-height: 1.25;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+    box-sizing: border-box;
   }
 
   .ads-btn-primary {
@@ -236,14 +258,16 @@ body {
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    height: 2.25rem;
+    height: 2.375rem;
     border-radius: 999px;
     background: var(--ads-accent);
     color: #000000;
     font-weight: 800;
     padding: 0 0.9rem;
-    font-size: calc(0.8125rem * var(--a11y-text, 1));
+    font-size: calc(0.875rem * var(--a11y-text, 1));
     white-space: nowrap;
+    max-width: 100%;
+    box-sizing: border-box;
     transition: background-color 120ms ease;
   }
   .ads-btn-primary:hover:not(:disabled) { background: var(--ads-accent-hover); }
@@ -255,15 +279,17 @@ body {
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    height: 2.25rem;
+    height: 2.375rem;
     border-radius: 999px;
     border: 1px solid var(--ads-border);
     background: var(--ads-surface);
     color: var(--ads-text);
     font-weight: 600;
     padding: 0 0.8rem;
-    font-size: calc(0.8125rem * var(--a11y-text, 1));
+    font-size: calc(0.875rem * var(--a11y-text, 1));
     white-space: nowrap;
+    max-width: 100%;
+    box-sizing: border-box;
     transition: border-color 120ms ease, background-color 120ms ease;
   }
   .ads-btn:hover:not(:disabled) { background: var(--ads-hover); border-color: var(--ads-border-strong); }
