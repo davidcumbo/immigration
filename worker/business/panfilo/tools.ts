@@ -198,21 +198,21 @@ const PRODUCT_LISTING_FIELDS = {
 
 function campaignDraftSummary(language: string, name: string): string {
   switch (language) {
-    case "pt": return `Guardar a campanha «${name}» como rascunho no HIMMIH Ads (não é publicada)`;
-    case "fr": return `Enregistrer la campagne « ${name} » comme brouillon dans HIMMIH Ads (elle n’est pas publiée)`;
-    case "es": return `Guardar la campaña «${name}» como borrador en HIMMIH Ads (no se publica)`;
-    case "sw": return `Hifadhi kampeni “${name}” kama rasimu katika HIMMIH Ads (haichapishwi)`;
-    default: return `Save the campaign “${name}” as a draft in HIMMIH Ads (it is not published)`;
+    case "pt": return `Guardar a campanha «${name}» como rascunho (confirma neste chat; ainda não é publicada)`;
+    case "fr": return `Enregistrer la campagne « ${name} » comme brouillon (confirmez ici ; elle n’est pas encore publiée)`;
+    case "es": return `Guardar la campaña «${name}» como borrador (confirma en este chat; aún no se publica)`;
+    case "sw": return `Hifadhi kampeni “${name}” kama rasimu (thibitisha hapa; bado haichapishwi)`;
+    default: return `Save the campaign “${name}” as a draft (confirm in this chat; not published yet)`;
   }
 }
 
 function creativeDraftSummary(language: string, name: string): string {
   switch (language) {
-    case "pt": return `Guardar o criativo «${name}» na conta Ads (a campanha não é publicada)`;
-    case "fr": return `Enregistrer la création « ${name} » sur le compte Ads (la campagne n’est pas publiée)`;
-    case "es": return `Guardar el creativo «${name}» en la cuenta Ads (la campaña no se publica)`;
-    case "sw": return `Hifadhi ubunifu “${name}” katika akaunti ya Ads (kampeni haichapishwi)`;
-    default: return `Save the creative “${name}” on the Ads account (the campaign is not published)`;
+    case "pt": return `Guardar o criativo «${name}» (carrega a imagem e confirma neste chat)`;
+    case "fr": return `Enregistrer la création « ${name} » (téléversez l’image et confirmez ici)`;
+    case "es": return `Guardar el creativo «${name}» (sube la imagen y confirma en este chat)`;
+    case "sw": return `Hifadhi ubunifu “${name}” (pakia picha na thibitisha hapa)`;
+    default: return `Save the creative “${name}” (upload the image and confirm in this chat)`;
   }
 }
 
@@ -228,11 +228,11 @@ function attachCreativesSummary(language: string, count: number): string {
 
 function submitCampaignSummary(language: string, name: string): string {
   switch (language) {
-    case "pt": return `Submeter a campanha «${name}» a revisão no HIMMIH Ads (pode reservar orçamento)`;
-    case "fr": return `Soumettre la campagne « ${name} » à révision dans HIMMIH Ads (peut réserver le budget)`;
-    case "es": return `Enviar la campaña «${name}» a revisión en HIMMIH Ads (puede reservar presupuesto)`;
-    case "sw": return `Wasilisha kampeni “${name}” kwa ukaguzi katika HIMMIH Ads (inaweza kuhifadhi bajeti)`;
-    default: return `Submit the campaign “${name}” for review in HIMMIH Ads (may reserve budget)`;
+    case "pt": return `Submeter a campanha «${name}» a revisão neste chat (pode reservar orçamento)`;
+    case "fr": return `Soumettre la campagne « ${name} » à révision dans ce chat (peut réserver le budget)`;
+    case "es": return `Enviar la campaña «${name}» a revisión en este chat (puede reservar presupuesto)`;
+    case "sw": return `Wasilisha kampeni “${name}” kwa ukaguzi hapa kwenye gumzo (inaweza kuhifadhi bajeti)`;
+    default: return `Submit the campaign “${name}” for review in this chat (may reserve budget)`;
   }
 }
 
@@ -995,7 +995,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "save_campaign_draft",
-    description: "Proposes saving a HIMMIH Ads campaign as a DRAFT on a linked advertiser account (never published or charged: the team opens it in Ads to add creatives and submit). The member confirms on a card first. Call get_ads_overview first to get account_id. Creatives are not created here.",
+    description: "Proposes saving a HIMMIH Ads campaign as a DRAFT on a linked advertiser account. The member confirms on a card in THIS chat. Not published or charged yet — next steps also stay in chat: save_creative_draft (upload on card), attach_creatives_to_campaign, then submit_campaign_draft when they ask to go live. Call get_ads_overview first for account_id. Creatives are not created here.",
     input: {
       type: "object",
       properties: {
@@ -1128,7 +1128,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "save_creative_draft",
-    description: "Proposes saving a new Ads creative (image already uploaded on the confirmation card as media_asset_id). The member confirms on a card first. Never publishes a campaign.",
+    description: "Proposes saving a new Ads creative. The member uploads the image and confirms on a card in THIS chat (media_asset_id is filled then). Does not publish; after this, attach_creatives_to_campaign then submit_campaign_draft stay in chat.",
     input: {
       type: "object",
       properties: {
@@ -1176,7 +1176,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "attach_creatives_to_campaign",
-    description: "Proposes attaching 1–5 existing creatives to a DRAFT campaign. Call get_ads_campaign first for version. The member confirms on a card.",
+    description: "Proposes attaching 1–5 existing creatives to a DRAFT campaign, confirmed on a card in THIS chat. Call get_ads_campaign first for version. Next: submit_campaign_draft in chat when they ask to go live.",
     input: {
       type: "object",
       properties: {
@@ -1217,7 +1217,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "submit_campaign_draft",
-    description: "Proposes submitting a DRAFT campaign for Ads review (may reserve budget). Call get_ads_campaign first for name and version. The member confirms on a card.",
+    description: "Proposes submitting a DRAFT campaign for Ads review (may reserve budget). Confirmed on a card in THIS chat — do not send the member to the Ads UI. Call get_ads_campaign first for name and version.",
     input: {
       type: "object",
       properties: {
