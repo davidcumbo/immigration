@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isPanfiloStep, type GuideChapter, type GuideStep } from './chapters';
 import {
-  guideFinished, mergeGuideProgress, onGuideSignal, readLocalGuide, writeLocalGuide,
-  type GuideChapterName, type GuideOutcome, type GuideProgress,
+  GUIDE_LATER_MS, guideFinished, guideLaterSet, mergeGuideProgress, onGuideSignal,
+  readLocalGuide, readLocalGuideLater, writeLocalGuide, writeLocalGuideLater,
+  type GuideChapterName, type GuideLaterUntil, type GuideOutcome, type GuideProgress,
 } from './core';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Finder } from './engine';
-import { GuideBubble } from './GuideBubble';
+import { GuideBubble, visibleScreen } from './GuideBubble';
 import { useScrollLock } from '../lib/scrollLock';
 import { cutOutMask, type Box } from './shapes';
 import './guide.css';
@@ -21,7 +22,7 @@ import './guide.css';
  *
  * It never takes a tap: the dimmed screen and the ring let every touch through, and a step is done
  * when the member taps the real control (or the screen signals the action). "Mais tarde" puts the
- * chapter away until the page is opened again; nothing is ever skipped.
+ * chapter away for hours on this device; nothing is ever skipped.
  */
 
 const LOOK_EVERY_MS = 250;
@@ -33,6 +34,15 @@ const BETWEEN_MS = 450;
 const AFTER_PUBLISH_MS = 1600;
 /** Room between the target and the cut-out around it. */
 const HOLE_PAD = 4;
+/**
+ * Margin inside the visible viewport before a target counts as comfortably on screen. On a phone the
+ * browser chrome and the on-screen keyboard shrink what is really on show without changing
+ * window.innerHeight (same reason GuideBubble uses visualViewport) — without this pad the ring sat
+ * on the bottom edge and the member could not see the focus (the owner, 2026-11-09).
+ */
+const VIEW_PAD = 48;
+/** How many times the guide may scroll a target into view before waiting for the next look. */
+const SCROLL_TRIES = 6;
 
 export interface View {
   chapter: GuideChapter;
@@ -74,27 +84,46 @@ function firstDrawn(selector: string): { el: HTMLElement; rect: DOMRect } | null
 
 const isDrawn = (selector: string) => firstDrawn(selector) !== null;
 
+/** The rectangle of the screen the member can actually see (visual viewport, not the layout window). */
+export function visibleFrame(): { top: number; left: number; right: number; bottom: number } {
+  const band = visibleScreen();
+  const visual = typeof window !== 'undefined' ? window.visualViewport : null;
+  const left = visual?.offsetLeft ?? 0;
+  const width = visual?.width ?? (typeof window !== 'undefined' ? window.innerWidth : 0);
+  return { top: band.top, bottom: band.bottom, left, right: left + width };
+}
+
+/** True when the whole target sits inside the visible frame with room for the ring. */
+export function comfortablyVisible(rect: { top: number; left: number; right: number; bottom: number }, frame: { top: number; left: number; right: number; bottom: number }, pad = VIEW_PAD): boolean {
+  return rect.top >= frame.top + pad
+    && rect.bottom <= frame.bottom - pad
+    && rect.left >= frame.left
+    && rect.right <= frame.right;
+}
+
 /**
  * How a step's target is found on the page: the first of its targets that is drawn, and whether
  * the member can tap it now. A control just out of reach (the fourth tab of a strip scrolled
- * sideways, a list below the fold) is brought into view once; after that the member's own
- * scrolling wins.
+ * sideways, a list below the fold, a row under the keyboard) is scrolled to the centre of what is
+ * on show until it fits; the bubble stays hidden meanwhile so the scroll lock never freezes it mid-way.
  */
-function makeFinder(scrolledTo: WeakSet<Element>, smooth: boolean): Finder<HTMLElement> {
+function makeFinder(scrollTries: WeakMap<Element, number>, smooth: boolean): Finder<HTMLElement> {
   return (step: GuideStep) => {
     for (let which = 0; which < step.targets.length; which++) {
       const drawn = firstDrawn(step.targets[which].selector);
       if (!drawn) continue;
       const { el, rect } = drawn;
       if (el.closest('[inert], [aria-hidden="true"]')) return { el, which, state: 'covered' };
-      const inView = rect.top >= 0 && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.right <= window.innerWidth;
-      if (!inView) {
-        if (!scrolledTo.has(el)) {
-          scrolledTo.add(el);
-          el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+      const frame = visibleFrame();
+      if (!comfortablyVisible(rect, frame)) {
+        const tries = scrollTries.get(el) ?? 0;
+        if (tries < SCROLL_TRIES) {
+          scrollTries.set(el, tries + 1);
+          el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
         }
         return { el, which, state: 'covered' };
       }
+      scrollTries.delete(el);
       // On top where it is drawn? A sheet, the menu or a dialog over it means it cannot be tapped.
       const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       return { el, which, state: hit && el.contains(hit) ? 'visible' : 'covered' };
@@ -162,15 +191,15 @@ export function GuideHost({
   const [view, setView] = useState<View | null>(null);
 
   const progress = useRef<GuideProgress>(readLocalGuide(storageId));
-  /** Chapters put away with "Mais tarde" during this visit to the page. */
-  const later = useRef(new Set<GuideChapterName>());
+  /** Chapters put away with "Mais tarde" until a timestamp on this device (hours, not just this visit). */
+  const laterUntil = useRef<GuideLaterUntil>(readLocalGuideLater(storageId));
   /** Since when each chapter's current control has been missing. */
   const goneSince = useRef(new Map<GuideChapterName, number>());
   const quietUntil = useRef(0);
   const viewRef = useRef<View | null>(null);
   const targetRef = useRef<HTMLElement | null>(null);
   const pathnameRef = useRef(pathname);
-  const scrolledTo = useRef(new WeakSet<Element>());
+  const scrollTries = useRef(new WeakMap<Element, number>());
   /** The last step written per chapter, so the same write is never sent twice. */
   const lastSent = useRef(new Map<GuideChapterName, string>());
 
@@ -217,12 +246,13 @@ export function GuideHost({
     return () => { live = false; };
   }, [load, names, send, storageId]);
 
-  // A new page is a new visit: "Mais tarde" lasts until the member leaves the page.
+  // A new page clears "gone" timers; "Mais tarde" is kept for hours on this device (not cleared here).
   useEffect(() => {
     pathnameRef.current = pathname;
-    later.current.clear();
     goneSince.current.clear();
-  }, [pathname]);
+    scrollTries.current = new WeakMap();
+    laterUntil.current = readLocalGuideLater(storageId);
+  }, [pathname, storageId]);
 
   // ── Moving on ─────────────────────────────────────────────────────────────────────────────
 
@@ -245,9 +275,14 @@ export function GuideHost({
   const putAway = useCallback(() => {
     const current = viewRef.current;
     if (!current) return;
-    later.current.add(current.chapter.name);
+    const next: GuideLaterUntil = {
+      ...readLocalGuideLater(storageId),
+      [current.chapter.name]: Date.now() + GUIDE_LATER_MS,
+    };
+    laterUntil.current = next;
+    writeLocalGuideLater(storageId, next);
     hide();
-  }, [hide]);
+  }, [hide, storageId]);
 
   // ── Looking at the screen ─────────────────────────────────────────────────────────────────
 
@@ -257,16 +292,19 @@ export function GuideHost({
       hide();
       return;
     }
-    const find = makeFinder(scrolledTo.current, !reduceMotion);
+    const find = makeFinder(scrollTries.current, !reduceMotion);
     const savedStep = (name: GuideChapterName) => progress.current[name]?.step ?? 0;
-
-    // The menu's chapter, put away, comes back the next time the menu opens.
-    for (const name of later.current) {
-      const chapter = chapters.find((c) => c.name === name);
-      if (chapter?.route === null && stepMissing(chapter, savedStep(name), find)) later.current.delete(name);
+    // Drop chapters whose "Mais tarde" hours have passed, and keep the set in sync with storage.
+    const clock = Date.now();
+    const activeLater = guideLaterSet(laterUntil.current, clock);
+    if (Object.keys(laterUntil.current).length !== activeLater.size) {
+      const trimmed: GuideLaterUntil = {};
+      for (const name of activeLater) trimmed[name] = laterUntil.current[name]!;
+      laterUntil.current = trimmed;
+      writeLocalGuideLater(storageId, trimmed);
     }
 
-    for (const chapter of candidateChapters(chapters, pathnameRef.current, progress.current, later.current)) {
+    for (const chapter of candidateChapters(chapters, pathnameRef.current, progress.current, activeLater)) {
       let saved = savedStep(chapter.name);
       const settled = passSettledSteps(chapter, saved, isDrawn);
       if (settled !== saved) {
@@ -302,7 +340,7 @@ export function GuideHost({
       return;
     }
     hide();
-  }, [chapters, hide, record, reduceMotion]);
+  }, [chapters, hide, record, reduceMotion, storageId]);
 
   useEffect(() => {
     if (state !== 'on') return;

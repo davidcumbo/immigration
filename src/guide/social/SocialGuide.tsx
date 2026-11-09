@@ -22,7 +22,7 @@ export default function SocialGuide({ storageId }: { storageId: string }) {
     [storageId],
   );
   const stepCount = useCallback(
-    (n: number, total: number) => (t('guideStepCount') || '{n} de {total}').replace('{n}', String(n)).replace('{total}', String(total)),
+    (n: number, total: number) => (t('guideStepCount') || '{n} of {total}').replace('{n}', String(n)).replace('{total}', String(total)),
     [t],
   );
   return (
@@ -32,7 +32,7 @@ export default function SocialGuide({ storageId }: { storageId: string }) {
       pathname={pathname}
       reduceMotion={reduceMotion}
       translate={t}
-      laterLabel={t('guideLater') || 'Mais tarde'}
+      laterLabel={t('guideLater') || 'Later'}
       stepCount={stepCount}
       load={load}
       save={save}

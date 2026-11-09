@@ -254,7 +254,9 @@ Migração `20261107180000_first_visit_guide.sql` (por aplicar; ensaiar antes, A
   corpo limitado (`readBoundedJson`), `404 GUIDE_OFF` enquanto a migração não estiver aplicada.
 - No aparelho: `localStorage` `himmih:guide:v1:<id>`, escrito primeiro (não repete sem rede) e
   juntado com a base de dados ao carregar (concluído num lado é concluído).
-- "Mais tarde" não chega à base de dados: dura até o membro sair da página (o menu: até fechar).
+- "Mais tarde" não chega à base de dados: fica neste aparelho por **4 horas** (`GUIDE_LATER_MS` em
+  `src/guide/core.ts`); depois o capítulo volta no mesmo passo. Mudar de página ou fechar o menu
+  já não o traz de imediato.
 
 **Membros que já existem** (dono, 2026-11-07): **todos fazem o guia, e começa igual para todos**,
 do primeiro passo, sem olhar ao que o membro já fez. Nada de backfill.
@@ -295,7 +297,7 @@ Cada fase: protótipo dos balões no ecrã real para o dono aprovar → código 
 
 1. **Membros actuais:** todos fazem o guia, e começa igual para todos (§1, §6.2).
 2. **Nuvem:** só no Panfilo.ai (§2.1).
-3. **Saltar:** nenhuma acção do + se salta; só "Mais tarde", que volta no mesmo passo (§2.4).
+3. **Saltar:** nenhuma acção do + se salta; só "Mais tarde", que volta no mesmo passo após horas (§6.2).
 4. **Ordem:** cada capítulo abre na primeira visita à sua página (§5).
 
 Protótipo para aprovação do capítulo do Feed: https://claude.ai/artifact/Vnmp3ujpmrRBctkCN19po3

@@ -2,8 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import type { GuideChapter, GuideStep } from './chapters';
 import { SOCIAL_CHAPTERS as GUIDE_CHAPTERS } from './social/chapters';
-import { GUIDE_EPOCH, SOCIAL_GUIDE_CHAPTERS, guideFinished, parseGuideState, mergeGuideProgress, readLocalGuide, writeLocalGuide } from './core';
+import {
+  GUIDE_EPOCH, GUIDE_LATER_MS, SOCIAL_GUIDE_CHAPTERS, guideFinished, guideLaterSet,
+  parseGuideState, mergeGuideProgress, readLocalGuide, readLocalGuideLater, writeLocalGuide, writeLocalGuideLater,
+} from './core';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Found } from './engine';
+import { comfortablyVisible } from './GuideHost';
 import { TAIL, bubblePath, placeBubble } from './shapes';
 import en from '../lib/i18n/locales/en';
 import pt from '../lib/i18n/locales/pt';
@@ -162,6 +166,32 @@ describe('the progress', () => {
     expect(parseGuideState({ enabled: 'yes', chapters: {} })).toBeNull();
     expect(parseGuideState({ enabled: true, chapters: { feed: { step: -1, done: false } } })).toBeNull();
     expect(parseGuideState(null)).toBeNull();
+  });
+
+  it('keeps "Mais tarde" on this device for hours and drops it when the time has passed', () => {
+    // The owner, 2026-11-09: clicking Later must wait hours before the chapter returns — not just leaving the page.
+    const now = 1_700_000_000_000;
+    writeLocalGuide('u5', { feed: { step: 1, done: false } });
+    writeLocalGuideLater('u5', { feed: now + GUIDE_LATER_MS, journey: now - 1 });
+    expect(readLocalGuideLater('u5', now)).toEqual({ feed: now + GUIDE_LATER_MS });
+    expect(guideLaterSet(readLocalGuideLater('u5', now), now).has('feed')).toBe(true);
+    expect(guideLaterSet(readLocalGuideLater('u5', now), now).has('journey')).toBe(false);
+    expect(readLocalGuideLater('u5', now + GUIDE_LATER_MS + 1)).toEqual({});
+    // Writing progress must not wipe the snooze.
+    writeLocalGuide('u5', { feed: { step: 2, done: false } });
+    expect(readLocalGuideLater('u5', now)).toEqual({ feed: now + GUIDE_LATER_MS });
+    expect(readLocalGuide('u5')).toEqual({ feed: { step: 2, done: false } });
+  });
+});
+
+describe('bringing the focus into view', () => {
+  it('needs the whole target inside the visible frame with padding, not just touching the edge', () => {
+    // A row flush with the bottom of the visual viewport used to count as "in view" and the ring was cut off.
+    const frame = { top: 0, left: 0, right: 390, bottom: 700 };
+    const flush = { top: 652, left: 16, right: 374, bottom: 700 };
+    expect(comfortablyVisible(flush, frame)).toBe(false);
+    const centred = { top: 300, left: 16, right: 374, bottom: 360 };
+    expect(comfortablyVisible(centred, frame)).toBe(true);
   });
 });
 
