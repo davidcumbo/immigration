@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { GuideChapter, GuideStep } from './chapters';
 import { SOCIAL_CHAPTERS as GUIDE_CHAPTERS } from './social/chapters';
 import {
@@ -7,7 +7,7 @@ import {
   parseGuideState, mergeGuideProgress, readLocalGuide, readLocalGuideLater, writeLocalGuide, writeLocalGuideLater,
 } from './core';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Found } from './engine';
-import { comfortablyVisible } from './GuideHost';
+import { bringGuideTargetIntoView, comfortablyVisible, isViewportPinned, makeFinder, mostlyInFrame } from './GuideHost';
 import { TAIL, bubblePath, placeBubble } from './shapes';
 import en from '../lib/i18n/locales/en';
 import pt from '../lib/i18n/locales/pt';
@@ -198,6 +198,62 @@ describe('bringing the focus into view', () => {
     const keyboard = { top: 0, left: 0, right: 390, bottom: 280 };
     const field = { top: 40, left: 10, right: 380, bottom: 240 };
     expect(comfortablyVisible(field, keyboard)).toBe(true);
+  });
+
+  it('does not scroll a fixed "+" — scrolling under it only shakes the screen', () => {
+    // The owner, 2026-11-09: the Feed/menu create button is fixed; centering the page made the ring tremble.
+    document.body.innerHTML = '';
+    const bar = document.createElement('div');
+    bar.style.position = 'fixed';
+    bar.style.top = '0';
+    const plus = document.createElement('button');
+    plus.setAttribute('data-guide', 'feed-create');
+    bar.appendChild(plus);
+    document.body.appendChild(bar);
+    expect(isViewportPinned(plus)).toBe(true);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    expect(bringGuideTargetIntoView(plus, { top: 0, bottom: 480 })).toBe(0);
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
+    document.body.innerHTML = '';
+  });
+
+  it('stops re-centering once most of a list row is already on a short screen', () => {
+    // Journey / market rows that nearly fit must not loop every 250 ms.
+    const frame = { top: 0, left: 0, right: 320, bottom: 480 };
+    const nearly = { top: 40, left: 16, right: 304, bottom: 100 };
+    expect(mostlyInFrame(nearly, frame)).toBe(true);
+    const barely = { top: 450, left: 16, right: 304, bottom: 520 };
+    expect(mostlyInFrame(barely, frame)).toBe(false);
+  });
+
+  it('finder never scrolls a fixed Feed "+" even when the pad says it is uncomfortable', () => {
+    document.body.innerHTML = '';
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 480 });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
+    const bar = document.createElement('div');
+    bar.style.position = 'fixed';
+    bar.style.top = '0';
+    const plus = document.createElement('button');
+    plus.setAttribute('data-guide', 'feed-create');
+    plus.getBoundingClientRect = () => ({
+      x: 280, y: 8, top: 8, left: 280, width: 36, height: 36,
+      right: 316, bottom: 44, toJSON() { return this; },
+    }) as DOMRect;
+    bar.appendChild(plus);
+    document.body.appendChild(bar);
+    document.elementFromPoint = () => plus;
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const find = makeFinder();
+    const feed = GUIDE_CHAPTERS.find((c) => c.name === 'feed')!;
+    const create = feed.steps.find((s) => s.targets.some((t) => t.selector === PLUS))!;
+    expect(find(create)?.state).toBe('visible');
+    expect(scrollTo).not.toHaveBeenCalled();
+    // Looking again must not start scrolling either.
+    expect(find(create)?.state).toBe('visible');
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
+    document.body.innerHTML = '';
   });
 });
 

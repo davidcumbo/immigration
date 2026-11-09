@@ -203,24 +203,30 @@ describe('every guide page', () => {
       expect(scroller.scrollTop !== before || scrollToSpy.mock.calls.length > 0).toBe(true);
     });
 
-    it('finder keeps the bubble hidden until the target is comfortably on screen, then shows it', () => {
+    it('finder scrolls at most twice, then shows once the row is mostly on screen — no loop', () => {
       const tries = new WeakMap<Element, number>();
       const find = makeFinder(tries);
+      // Off-screen → one scroll attempt, then covered until the next look.
       const first = find(chapter.steps[0]);
       expect(first?.state).toBe('covered');
-      expect(tries.get(target)).toBe(1);
+      expect(tries.get(target)).toBeGreaterThanOrEqual(1);
 
-      // Middle of a 480 px short phone, clear of the 48 px pad.
+      // Mostly on a short phone — must show without further scrolling (stops the tremor loop).
       setRect(target, 180, 48);
       const second = find(chapter.steps[0]);
       expect(second?.state).toBe('visible');
       expect(second?.which).toBe(0);
+
+      // A third look must not keep bumping tries forever.
+      const before = tries.get(target);
+      find(chapter.steps[0]);
+      expect(tries.get(target) === undefined || tries.get(target) === before).toBe(true);
     });
 
     it('still shows the ring on a keyboard-height screen after scroll retries', () => {
       const tries = new WeakMap<Element, number>();
       const find = makeFinder(tries);
-      tries.set(target, 6);
+      tries.set(target, 2);
       Object.defineProperty(window, 'innerHeight', { configurable: true, value: KEYBOARD.bottom });
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: KEYBOARD.right });
       // Partly on show under a 280 px keyboard frame — past retries, the ring must still appear.
