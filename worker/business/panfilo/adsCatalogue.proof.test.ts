@@ -19,9 +19,53 @@ describe('Panfilo Ads catalogue proof (YO / The Kubiiko)', () => {
       'save_creative_draft',
       'attach_creatives_to_campaign',
       'submit_campaign_draft',
+      'list_ads_ad_sets',
+      'get_ads_report',
+      'get_ads_billing',
+      'list_ads_team',
+      'get_ads_account',
+      'pause_ads_campaign',
+      'withdraw_ads_campaign',
+      'change_ads_campaign_budget',
+      'update_ads_campaign',
+      'update_ads_creative',
+      'link_ads_account',
+      'unlink_ads_account',
+      'request_ads_verification',
       'get_community_pulse',
       'get_audience_insights',
     ]);
+  });
+
+  it('ad-set audience projection keeps targeting countries without personal data', () => {
+    const tool = BUSINESS_TOOL_DEFINITIONS.find((entry) => entry.name === 'list_ads_ad_sets')!;
+    const projected = tool.forModel!([{
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      name: 'Set A',
+      placement_mode: 'AUTO',
+      placements: [],
+      billing_event: 'CPM',
+      frequency_cap_per_day: 3,
+      ad_count: 2,
+      campaign: { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: 'GTV', status: 'DRAFT' },
+      targeting: { destination_countries: ['PT', 'ES'], contexts: ['RELOCATION'] },
+    }]) as { ad_sets: Array<{ campaign_name: string | null; destination_countries: string[] }> };
+    expect(projected.ad_sets[0]).toMatchObject({
+      campaign_name: 'GTV',
+      destination_countries: ['PT', 'ES'],
+    });
+  });
+
+  it('team projection never exposes member names', () => {
+    const tool = BUSINESS_TOOL_DEFINITIONS.find((entry) => entry.name === 'list_ads_team')!;
+    const projected = tool.forModel!({
+      members: [
+        { user_id: '11111111-1111-4111-8111-111111111111', role: 'OWNER', name: 'Secret Person', is_me: true },
+        { user_id: '22222222-2222-4222-8222-222222222222', role: 'ADMIN', name: 'Other Person', is_me: false },
+      ],
+    }) as { member_count: number; roles: Record<string, number>; my_role: string | null; note?: string };
+    expect(projected).toMatchObject({ member_count: 2, roles: { OWNER: 1, ADMIN: 1 }, my_role: 'OWNER' });
+    expect(JSON.stringify(projected)).not.toMatch(/Secret|Other Person/i);
   });
 
   it('overview forModel keeps drafts/completed visible when active_campaigns is 0', () => {

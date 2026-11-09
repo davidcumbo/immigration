@@ -124,6 +124,9 @@ describe('the tools: as the member, by product, no personal data for the model',
     expect(businessToolsFor({ ads: true }).map((tool) => tool.name)).toEqual([
       'get_ads_overview', 'list_ads_campaigns', 'list_ads', 'save_campaign_draft', 'list_ads_creatives', 'get_ads_campaign',
       'save_creative_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft',
+      'list_ads_ad_sets', 'get_ads_report', 'get_ads_billing', 'list_ads_team', 'get_ads_account',
+      'pause_ads_campaign', 'withdraw_ads_campaign', 'change_ads_campaign_budget', 'update_ads_campaign',
+      'update_ads_creative', 'link_ads_account', 'unlink_ads_account', 'request_ads_verification',
       'get_community_pulse', 'get_audience_insights',
     ]);
     // Audience + community pulse: offered whatever is on.
@@ -412,6 +415,59 @@ describe('an Ads creative: proposed on a card, saved only with media + confirmat
     }).rpc;
     expect(await runBusinessTool({ name: 'submit_campaign_draft', args: submitArgs, confirmToken: submitProposal.token }, executor(submitRpc)))
       .toMatchObject({ status: 'ok', result: { id: CAMPAIGN, status: 'PENDING_REVIEW' } });
+  });
+});
+
+describe('Ads ops the member asks for: pause, edit creative, link — only after a card', () => {
+  const CREATIVE = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+  it('pauses only after confirmation', async () => {
+    const args = { account_id: ACCOUNT, campaign_id: CAMPAIGN, paused: true, name: 'GTV' };
+    const proposal = await runBusinessTool({ name: 'pause_ads_campaign', args }, executor(rpcMock({}).rpc));
+    expect(proposal).toMatchObject({ status: 'confirmation_required', name: 'pause_ads_campaign' });
+    if (proposal.status !== 'confirmation_required') throw new Error('expected a proposal');
+    const { rpc, calls } = rpcMock({
+      business_ads_set_campaign_paused: { ok: true, status: 200, data: { id: CAMPAIGN, account_id: ACCOUNT, paused: true } },
+    });
+    expect(await runBusinessTool({ name: 'pause_ads_campaign', args, confirmToken: proposal.token }, executor(rpc)))
+      .toMatchObject({ status: 'ok', result: { id: CAMPAIGN, paused: true, surface: 'ads' } });
+    expect(calls[0]).toEqual({
+      fn: 'business_ads_set_campaign_paused',
+      args: { p_org_id: ORG, p_account_id: ACCOUNT, p_campaign_id: CAMPAIGN, p_paused: true },
+    });
+  });
+
+  it('updates a creative without requiring a new image', async () => {
+    const args = {
+      account_id: ACCOUNT,
+      creative_id: CREATIVE,
+      name: 'Emigracao',
+      headline: 'VIDA NA EUROPA',
+      primary_text: 'Updated',
+      cta: 'VIEW_PROFILE',
+      destination_url: 'https://a-consulting.pt/',
+    };
+    const proposal = await runBusinessTool({ name: 'update_ads_creative', args }, executor(rpcMock({}).rpc));
+    if (proposal.status !== 'confirmation_required') throw new Error('expected a proposal');
+    const { rpc, calls } = rpcMock({
+      business_ads_update_creative: { ok: true, status: 200, data: { id: CREATIVE, account_id: ACCOUNT } },
+    });
+    expect(await runBusinessTool({ name: 'update_ads_creative', args, confirmToken: proposal.token }, executor(rpc)))
+      .toMatchObject({ status: 'ok', result: { id: CREATIVE, account_id: ACCOUNT } });
+    expect(calls[0].args.p_draft).not.toHaveProperty('media_asset_id');
+  });
+
+  it('links an Ads account only after confirmation', async () => {
+    const args = { account_id: ACCOUNT, name: 'YO' };
+    const proposal = await runBusinessTool({ name: 'link_ads_account', args }, executor(rpcMock({}).rpc));
+    expect(proposal).toMatchObject({ status: 'confirmation_required' });
+    if (proposal.status !== 'confirmation_required') throw new Error('expected a proposal');
+    const { rpc, calls } = rpcMock({
+      business_ads_link_account: { ok: true, status: 200, data: { ok: true } },
+    });
+    expect(await runBusinessTool({ name: 'link_ads_account', args, confirmToken: proposal.token }, executor(rpc)))
+      .toMatchObject({ status: 'ok', result: { linked: true, account_id: ACCOUNT } });
+    expect(calls[0].fn).toBe('business_ads_link_account');
   });
 });
 

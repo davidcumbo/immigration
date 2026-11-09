@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Briefcase, Check, ImagePlus, Megaphone, Package, X } from 'lucide-react';
 import { safeExternalHref } from '../../lib/safeUrl';
-import { adsCampaignEditUrl, adsCreativesUrl } from '../adsProduct/adsLink';
+import { adsAccountUrl, adsCampaignEditUrl, adsCreativesUrl } from '../adsProduct/adsLink';
 import { panfiloPost, uploadPanfiloCreativeImage } from '../api';
 import { useBusinessT } from '../i18n';
 import type { PanfiloProposal } from './types';
@@ -36,23 +36,36 @@ type CardKind =
   | 'save_campaign_draft'
   | 'save_creative_draft'
   | 'attach_creatives_to_campaign'
-  | 'submit_campaign_draft';
+  | 'submit_campaign_draft'
+  | 'pause_ads_campaign'
+  | 'withdraw_ads_campaign'
+  | 'change_ads_campaign_budget'
+  | 'update_ads_campaign'
+  | 'update_ads_creative'
+  | 'link_ads_account'
+  | 'unlink_ads_account'
+  | 'request_ads_verification';
+
+const CARD_KINDS = new Set<string>([
+  'save_job_draft', 'publish_job', 'evaluate_application', 'move_application_stage',
+  'save_product_draft', 'update_product', 'publish_product', 'pause_product',
+  'set_relocation_stage',
+  'save_campaign_draft', 'save_creative_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft',
+  'pause_ads_campaign', 'withdraw_ads_campaign', 'change_ads_campaign_budget', 'update_ads_campaign',
+  'update_ads_creative', 'link_ads_account', 'unlink_ads_account', 'request_ads_verification',
+]);
 
 function isCardKind(tool: string): tool is CardKind {
-  return tool === 'save_job_draft'
-    || tool === 'publish_job'
-    || tool === 'evaluate_application'
-    || tool === 'move_application_stage'
-    || tool === 'save_product_draft'
-    || tool === 'update_product'
-    || tool === 'publish_product'
-    || tool === 'pause_product'
-    || tool === 'set_relocation_stage'
-    || tool === 'save_campaign_draft'
-    || tool === 'save_creative_draft'
-    || tool === 'attach_creatives_to_campaign'
-    || tool === 'submit_campaign_draft';
+  return CARD_KINDS.has(tool);
 }
+
+const CAMPAIGN_ADS_TOOLS = new Set<CardKind>([
+  'save_campaign_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft',
+  'pause_ads_campaign', 'withdraw_ads_campaign', 'change_ads_campaign_budget', 'update_ads_campaign',
+]);
+
+const CREATIVE_ADS_TOOLS = new Set<CardKind>(['save_creative_draft', 'update_ads_creative']);
+const ACCOUNT_ADS_TOOLS = new Set<CardKind>(['link_ads_account', 'unlink_ads_account', 'request_ads_verification']);
 
 function sameArgs(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -113,6 +126,8 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
           return;
         }
         confirmArgs = { ...args, media_asset_id: mediaAssetId };
+      } else if (proposal.tool === 'update_ads_creative' && mediaAssetId) {
+        confirmArgs = { ...args, media_asset_id: mediaAssetId };
       }
 
       let token = proposal.token;
@@ -134,18 +149,25 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
         onOutcome({ state: 'error', message: result?.message || t('panfilo.card.failed') });
         return;
       }
-      if (proposal.tool === 'save_campaign_draft' || proposal.tool === 'attach_creatives_to_campaign' || proposal.tool === 'submit_campaign_draft') {
-        const id = typeof result.result?.id === 'string' ? result.result.id : null;
-        const acc = typeof result.result?.account_id === 'string' ? result.result.account_id : null;
+      if (CAMPAIGN_ADS_TOOLS.has(proposal.tool)) {
+        const id = typeof result.result?.id === 'string' ? result.result.id : (typeof args.campaign_id === 'string' ? args.campaign_id : null);
+        const acc = typeof result.result?.account_id === 'string' ? result.result.account_id : accountId || null;
         onOutcome(id && acc
           ? { state: 'saved', link: adsCampaignEditUrl(acc, id), external: true }
           : { state: 'error', message: t('panfilo.card.failed') });
         return;
       }
-      if (proposal.tool === 'save_creative_draft') {
+      if (CREATIVE_ADS_TOOLS.has(proposal.tool)) {
         const acc = typeof result.result?.account_id === 'string' ? result.result.account_id : accountId || null;
         onOutcome(acc
           ? { state: 'saved', link: adsCreativesUrl(acc), external: true }
+          : { state: 'error', message: t('panfilo.card.failed') });
+        return;
+      }
+      if (ACCOUNT_ADS_TOOLS.has(proposal.tool)) {
+        const acc = typeof result.result?.account_id === 'string' ? result.result.account_id : accountId || null;
+        onOutcome(acc
+          ? { state: 'saved', link: adsAccountUrl(acc), external: true }
           : { state: 'error', message: t('panfilo.card.failed') });
         return;
       }
@@ -180,6 +202,14 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
     attach_creatives_to_campaign: t('panfilo.card.attachCreatives'),
     submit_campaign_draft: t('panfilo.card.submitCampaign'),
     save_campaign_draft: t('panfilo.card.campaignDraft'),
+    pause_ads_campaign: args.paused === false ? t('panfilo.card.resumeCampaign') : t('panfilo.card.pauseCampaign'),
+    withdraw_ads_campaign: t('panfilo.card.withdrawCampaign'),
+    change_ads_campaign_budget: t('panfilo.card.changeBudget'),
+    update_ads_campaign: t('panfilo.card.updateCampaign'),
+    update_ads_creative: t('panfilo.card.updateCreative'),
+    link_ads_account: t('panfilo.card.linkAccount'),
+    unlink_ads_account: t('panfilo.card.unlinkAccount'),
+    request_ads_verification: t('panfilo.card.requestVerification'),
   };
   const kindLabel = kindLabels[proposal.tool] ?? t('panfilo.card.campaignDraft');
   const Icon = (proposal.tool === 'save_job_draft' || proposal.tool === 'publish_job'
@@ -189,7 +219,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
       || proposal.tool === 'publish_product' || proposal.tool === 'pause_product')
       ? Package
       : Megaphone;
-  const title = text('name') || text('title') || text('job_title') || text('label') || kindLabel;
+  const title = text('name') || text('title') || text('job_title') || text('label') || text('legal_name') || kindLabel;
   const notes: Partial<Record<CardKind, string>> = {
     save_job_draft: t('panfilo.card.note'),
     publish_job: t('panfilo.card.jobPublishNote'),
@@ -204,6 +234,14 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
     attach_creatives_to_campaign: t('panfilo.card.attachNote'),
     submit_campaign_draft: t('panfilo.card.submitNote'),
     save_campaign_draft: t('panfilo.card.campaignNote'),
+    pause_ads_campaign: args.paused === false ? t('panfilo.card.resumeNote') : t('panfilo.card.pauseNote'),
+    withdraw_ads_campaign: t('panfilo.card.withdrawNote'),
+    change_ads_campaign_budget: t('panfilo.card.budgetNote'),
+    update_ads_campaign: t('panfilo.card.updateCampaignNote'),
+    update_ads_creative: t('panfilo.card.updateCreativeNote'),
+    link_ads_account: t('panfilo.card.linkNote'),
+    unlink_ads_account: t('panfilo.card.unlinkNote'),
+    request_ads_verification: t('panfilo.card.verificationNote'),
   };
   const note = notes[proposal.tool] ?? t('panfilo.card.campaignNote');
   const confirmLabel = proposal.tool === 'submit_campaign_draft'
@@ -212,9 +250,21 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
       ? t('panfilo.card.confirmAttach')
       : (proposal.tool === 'publish_product' || proposal.tool === 'publish_job')
         ? t('panfilo.card.confirmPublish')
-        : proposal.tool === 'pause_product'
+        : (proposal.tool === 'pause_product' || (proposal.tool === 'pause_ads_campaign' && args.paused !== false))
           ? t('panfilo.card.confirmPause')
-          : t('panfilo.card.confirm');
+          : proposal.tool === 'pause_ads_campaign'
+            ? t('panfilo.card.confirmResume')
+            : proposal.tool === 'withdraw_ads_campaign'
+              ? t('panfilo.card.confirmWithdraw')
+              : proposal.tool === 'unlink_ads_account'
+                ? t('panfilo.card.confirmUnlink')
+                : proposal.tool === 'link_ads_account'
+                  ? t('panfilo.card.confirmLink')
+                  : proposal.tool === 'request_ads_verification'
+                    ? t('panfilo.card.confirmVerification')
+                    : (proposal.tool === 'update_ads_campaign' || proposal.tool === 'update_ads_creative' || proposal.tool === 'change_ads_campaign_budget')
+                      ? t('panfilo.card.confirmUpdate')
+                      : t('panfilo.card.confirm');
 
   const description = text('description') || text('scorecard') || text('primary_text') || text('headline');
   const salary = proposal.tool === 'save_job_draft' && (typeof args.salary_min === 'number' || typeof args.salary_max === 'number')
@@ -246,17 +296,18 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
               ].filter(Boolean).join(' · ')}
             </span>
           )}
-          {proposal.tool === 'save_campaign_draft' && (
+          {(proposal.tool === 'save_campaign_draft' || proposal.tool === 'update_ads_campaign' || proposal.tool === 'change_ads_campaign_budget') && (
             <span className="block text-sm text-biz-muted">
               {[
                 text('objective'),
                 typeof args.budget_cents === 'number'
-                  ? `${(args.budget_cents / 100).toFixed(2)} · ${text('budget_type') === 'LIFETIME' ? t('panfilo.card.budgetLifetime') : t('panfilo.card.budgetDaily')}`
+                  ? `${(args.budget_cents / 100).toFixed(2)}${text('budget_type') ? ` · ${text('budget_type') === 'LIFETIME' ? t('panfilo.card.budgetLifetime') : t('panfilo.card.budgetDaily')}` : ''}`
                   : null,
+                text('requested_level'),
               ].filter(Boolean).join(' · ')}
             </span>
           )}
-          {proposal.tool === 'save_creative_draft' && (
+          {(proposal.tool === 'save_creative_draft' || proposal.tool === 'update_ads_creative') && (
             <span className="block text-sm text-biz-muted">
               {[text('cta'), text('destination_url')].filter(Boolean).join(' · ')}
             </span>
@@ -264,6 +315,11 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
           {proposal.tool === 'attach_creatives_to_campaign' && (
             <span className="block text-sm text-biz-muted">
               {t('panfilo.card.creativeCount').replace('{n}', String(creativeCount))}
+            </span>
+          )}
+          {proposal.tool === 'request_ads_verification' && (
+            <span className="block text-sm text-biz-muted">
+              {[text('requested_level'), text('country_code'), text('legal_name')].filter(Boolean).join(' · ')}
             </span>
           )}
         </span>
@@ -274,7 +330,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
           {[args.visa_sponsorship === true ? t('panfilo.card.visa') : null, args.relocation_support === true ? t('panfilo.card.relocation') : null].filter(Boolean).join(' · ')}
         </p>
       )}
-      {proposal.tool === 'save_campaign_draft' && (
+      {(proposal.tool === 'save_campaign_draft' || proposal.tool === 'update_ads_campaign') && (
         <p className="mt-2 text-sm text-biz-text-2">
           {[
             Array.isArray(args.destination_countries) && args.destination_countries.length
@@ -286,7 +342,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
           ].filter(Boolean).join(' · ') || t('panfilo.card.campaignAudienceOpen')}
         </p>
       )}
-      {description && proposal.tool !== 'save_creative_draft' && (
+      {description && proposal.tool !== 'save_creative_draft' && proposal.tool !== 'update_ads_creative' && (
         <>
           <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-biz-text-2">
             {expanded || description.length <= DESCRIPTION_PREVIEW ? description : `${description.slice(0, DESCRIPTION_PREVIEW).trimEnd()}…`}
@@ -298,7 +354,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
           )}
         </>
       )}
-      {proposal.tool === 'save_creative_draft' && (
+      {(proposal.tool === 'save_creative_draft' || proposal.tool === 'update_ads_creative') && (
         <div className="mt-3 space-y-2">
           {text('headline') && <p className="text-sm font-semibold text-biz-text">{text('headline')}</p>}
           {text('primary_text') && <p className="whitespace-pre-line text-sm text-biz-text-2">{text('primary_text')}</p>}
@@ -317,7 +373,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
             onClick={() => fileInput.current?.click()}
           >
             <ImagePlus className="h-4 w-4" aria-hidden="true" />
-            {uploadName || t('panfilo.card.uploadImage')}
+            {uploadName || (proposal.tool === 'update_ads_creative' ? t('panfilo.card.replaceImage') : t('panfilo.card.uploadImage'))}
           </button>
           {mediaAssetId && <p className="text-xs text-biz-muted">{t('panfilo.card.imageReady')}</p>}
           {uploadError && <p className="text-sm font-semibold text-biz-danger" role="alert">{uploadError}</p>}
@@ -328,7 +384,14 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
       {outcome?.state === 'saved' ? (
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-biz-text">
           <Check className="h-4 w-4 text-biz-accent-text" aria-hidden="true" />
-          {proposal.tool === 'submit_campaign_draft' ? t('panfilo.card.submitted') : t('panfilo.card.saved')}
+          {proposal.tool === 'submit_campaign_draft'
+            ? t('panfilo.card.submitted')
+            : (proposal.tool === 'pause_ads_campaign' || proposal.tool === 'withdraw_ads_campaign'
+              || proposal.tool === 'link_ads_account' || proposal.tool === 'unlink_ads_account'
+              || proposal.tool === 'request_ads_verification' || proposal.tool === 'change_ads_campaign_budget'
+              || proposal.tool === 'update_ads_campaign' || proposal.tool === 'update_ads_creative')
+              ? t('panfilo.card.done')
+              : t('panfilo.card.saved')}
           {outcome.external ? (
             <a href={safeExternalHref(outcome.link)} className="biz-btn" target="_blank" rel="noopener noreferrer">{t('panfilo.card.openAds')}</a>
           ) : (

@@ -236,6 +236,126 @@ function submitCampaignSummary(language: string, name: string): string {
   }
 }
 
+function pauseCampaignSummary(language: string, name: string, paused: boolean): string {
+  if (paused) {
+    switch (language) {
+      case "pt": return `Pausar a campanha «${name}» neste chat`;
+      case "fr": return `Mettre en pause la campagne « ${name} » dans ce chat`;
+      case "es": return `Pausar la campaña «${name}» en este chat`;
+      case "sw": return `Sitisha kampeni “${name}” hapa kwenye gumzo`;
+      default: return `Pause the campaign “${name}” in this chat`;
+    }
+  }
+  switch (language) {
+    case "pt": return `Retomar a campanha «${name}» neste chat`;
+    case "fr": return `Reprendre la campagne « ${name} » dans ce chat`;
+    case "es": return `Reanudar la campaña «${name}» en este chat`;
+    case "sw": return `Endeleza kampeni “${name}” hapa kwenye gumzo`;
+    default: return `Resume the campaign “${name}” in this chat`;
+  }
+}
+
+function withdrawCampaignSummary(language: string, name: string): string {
+  switch (language) {
+    case "pt": return `Retirar a campanha «${name}» da revisão / do ar neste chat`;
+    case "fr": return `Retirer la campagne « ${name} » de la révision / de la diffusion dans ce chat`;
+    case "es": return `Retirar la campaña «${name}» de la revisión / del aire en este chat`;
+    case "sw": return `Ondoa kampeni “${name}” kutoka ukaguzi / hewani hapa`;
+    default: return `Withdraw the campaign “${name}” from review / delivery in this chat`;
+  }
+}
+
+function changeBudgetSummary(language: string, name: string, cents: number): string {
+  const amount = (cents / 100).toFixed(2);
+  switch (language) {
+    case "pt": return `Alterar o orçamento da campanha «${name}» para ${amount} neste chat`;
+    case "fr": return `Modifier le budget de la campagne « ${name} » à ${amount} dans ce chat`;
+    case "es": return `Cambiar el presupuesto de la campaña «${name}» a ${amount} en este chat`;
+    case "sw": return `Badilisha bajeti ya kampeni “${name}” kuwa ${amount} hapa`;
+    default: return `Change the budget of campaign “${name}” to ${amount} in this chat`;
+  }
+}
+
+function updateCampaignSummary(language: string, name: string): string {
+  switch (language) {
+    case "pt": return `Editar a campanha em rascunho «${name}» neste chat`;
+    case "fr": return `Modifier la campagne brouillon « ${name} » dans ce chat`;
+    case "es": return `Editar la campaña en borrador «${name}» en este chat`;
+    case "sw": return `Hariri kampeni rasimu “${name}” hapa kwenye gumzo`;
+    default: return `Edit the draft campaign “${name}” in this chat`;
+  }
+}
+
+function updateCreativeSummary(language: string, name: string): string {
+  switch (language) {
+    case "pt": return `Editar o criativo «${name}» neste chat`;
+    case "fr": return `Modifier la création « ${name} » dans ce chat`;
+    case "es": return `Editar el creativo «${name}» en este chat`;
+    case "sw": return `Hariri ubunifu “${name}” hapa kwenye gumzo`;
+    default: return `Edit the creative “${name}” in this chat`;
+  }
+}
+
+function linkAdsSummary(language: string, name: string, link: boolean): string {
+  if (link) {
+    switch (language) {
+      case "pt": return `Ligar a conta Ads «${name}» a esta organização neste chat`;
+      case "fr": return `Lier le compte Ads « ${name} » à cette organisation dans ce chat`;
+      case "es": return `Vincular la cuenta Ads «${name}» a esta organización en este chat`;
+      case "sw": return `Unganisha akaunti ya Ads “${name}” na shirika hili hapa`;
+      default: return `Link Ads account “${name}” to this organization in this chat`;
+    }
+  }
+  switch (language) {
+    case "pt": return `Desligar a conta Ads «${name}» desta organização neste chat`;
+    case "fr": return `Délier le compte Ads « ${name} » de cette organisation dans ce chat`;
+    case "es": return `Desvincular la cuenta Ads «${name}» de esta organización en este chat`;
+    case "sw": return `Tenganisha akaunti ya Ads “${name}” na shirika hili hapa`;
+    default: return `Unlink Ads account “${name}” from this organization in this chat`;
+  }
+}
+
+function verificationSummary(language: string, level: string): string {
+  switch (language) {
+    case "pt": return `Pedir verificação Ads «${level}» neste chat`;
+    case "fr": return `Demander la vérification Ads « ${level} » dans ce chat`;
+    case "es": return `Pedir verificación Ads «${level}» en este chat`;
+    case "sw": return `Omba uthibitisho wa Ads “${level}” hapa`;
+    default: return `Request Ads verification “${level}” in this chat`;
+  }
+}
+
+function buildCampaignDraft(args: Record<string, unknown>): Record<string, unknown> {
+  const targeting: Record<string, string[]> = {};
+  const destinations = iso2List(args.destination_countries);
+  const current = iso2List(args.current_countries);
+  const languages = langList(args.languages);
+  const contexts = contextList(args.contexts);
+  if (destinations?.length) targeting.destination_countries = destinations;
+  if (current?.length) targeting.current_countries = current;
+  if (languages?.length) targeting.languages = languages;
+  if (contexts?.length) targeting.contexts = contexts;
+  return {
+    name: String(args.name).trim(),
+    objective: args.objective,
+    budget_type: args.budget_type,
+    budget_cents: args.budget_cents,
+    start_at: typeof args.start_at === "string" && args.start_at ? args.start_at : null,
+    end_at: typeof args.end_at === "string" && args.end_at ? args.end_at : null,
+    ad_set: {
+      placement_mode: "AUTO",
+      placements: [],
+      billing_event: "CPM",
+      frequency_cap_per_day: 3,
+      targeting,
+    },
+    creative_ids: Array.isArray(args.creative_ids) ? args.creative_ids.filter(isUuid).slice(0, 5) : [],
+  };
+}
+
+const ISO_DATE = "^\\d{4}-\\d{2}-\\d{2}$";
+const ADS_VERIFY_LEVELS = ["BASIC_VERIFIED", "BUSINESS_VERIFIED", "ENTERPRISE_VERIFIED"] as const;
+
 const ADS_OBJECTIVES = ["REACH", "TRAFFIC", "PROFILE_VISITS", "POST_ENGAGEMENT", "MESSAGES", "LEADS", "VIDEO_VIEWS"] as const;
 const ADS_CTAS = ["LEARN_MORE", "BOOK_NOW", "APPLY_NOW", "CONTACT_US", "SIGN_UP", "GET_QUOTE", "SEND_MESSAGE", "VIEW_PROFILE"] as const;
 const ADS_CONTEXTS = [
@@ -1115,34 +1235,9 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       return { summary: campaignDraftSummary(deps.language, name) };
     },
     run: async (args, deps) => {
-      const targeting: Record<string, string[]> = {};
-      const destinations = iso2List(args.destination_countries);
-      const current = iso2List(args.current_countries);
-      const languages = langList(args.languages);
-      const contexts = contextList(args.contexts);
-      if (destinations?.length) targeting.destination_countries = destinations;
-      if (current?.length) targeting.current_countries = current;
-      if (languages?.length) targeting.languages = languages;
-      if (contexts?.length) targeting.contexts = contexts;
-      const draft = {
-        name: String(args.name).trim(),
-        objective: args.objective,
-        budget_type: args.budget_type,
-        budget_cents: args.budget_cents,
-        start_at: typeof args.start_at === "string" && args.start_at ? args.start_at : null,
-        end_at: typeof args.end_at === "string" && args.end_at ? args.end_at : null,
-        ad_set: {
-          placement_mode: "AUTO",
-          placements: [],
-          billing_event: "CPM",
-          frequency_cap_per_day: 3,
-          targeting,
-        },
-        creative_ids: [],
-      };
       const saved = await call(deps, "business_ads_save_campaign_draft", {
         p_account_id: args.account_id,
-        p_draft: draft,
+        p_draft: buildCampaignDraft(args),
       });
       const id = (saved as { id?: unknown } | null)?.id;
       const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
@@ -1178,7 +1273,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "get_ads_campaign",
-    description: "One campaign on a linked Ads account (any status): id, name, status, version (needed to attach creatives or submit a DRAFT), objective, budget, creative_ids. Call list_ads_campaigns first for the id.",
+    description: "One campaign on a linked Ads account (any status): id, name, status, version (needed to attach, submit, edit, pause, budget), objective, budget, creative_ids, audience targeting from its ad set. Call list_ads_campaigns first for the id.",
     input: {
       type: "object",
       properties: {
@@ -1194,15 +1289,31 @@ const DEFINITIONS: BusinessToolDefinition[] = [
     forModel: (result) => {
       const value = (result ?? {}) as Record<string, any>;
       const campaign = value.campaign ?? {};
+      const adSet = value.ad_set && typeof value.ad_set === "object" ? value.ad_set as Record<string, any> : {};
+      const targeting = adSet.targeting && typeof adSet.targeting === "object" && !Array.isArray(adSet.targeting)
+        ? adSet.targeting as Record<string, unknown>
+        : {};
       return {
         id: isUuid(campaign.id) ? campaign.id : null,
         name: str(campaign.name, 120),
         status: str(campaign.status, 30),
         version: num(campaign.version),
         objective: str(campaign.objective, 40),
+        budget_type: str(campaign.budget_type, 20),
         budget_cents: num(campaign.budget_cents),
+        currency: str(campaign.currency, 3),
         creative_ids: Array.isArray(value.creative_ids) ? value.creative_ids.filter(isUuid).slice(0, 5) : [],
         account_id: isUuid(value.account_id) ? value.account_id : null,
+        ad_set: {
+          id: isUuid(adSet.id) ? adSet.id : null,
+          placement_mode: str(adSet.placement_mode, 20),
+          billing_event: str(adSet.billing_event, 20),
+          frequency_cap_per_day: num(adSet.frequency_cap_per_day),
+          destination_countries: strings(targeting.destination_countries, 20),
+          current_countries: strings(targeting.current_countries, 20),
+          languages: strings(targeting.languages, 20),
+          contexts: strings(targeting.contexts, 20),
+        },
       };
     },
   },
@@ -1325,6 +1436,473 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
       console.log(JSON.stringify({ event: "business_panfilo_campaign_submitted" }));
       return { id, account_id: accountId, status, surface: "ads" };
+    },
+  },
+  {
+    name: "list_ads_ad_sets",
+    description: "Ad sets (placements + audience targeting) on a linked Ads account: campaign name/status, placements, destination/current countries, languages, contexts. This is the Ads 'públicos' / audience view. Call get_ads_overview first for account_id.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["account_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "ads",
+    run: (args, deps) => call(deps, "business_ads_list_ad_sets", { p_account_id: args.account_id }),
+    forModel: (result) => ({
+      ad_sets: rows(result).slice(0, MAX_ROWS).map((row) => {
+        const campaign = row.campaign && typeof row.campaign === "object" ? row.campaign as Record<string, unknown> : {};
+        const targeting = row.targeting && typeof row.targeting === "object" && !Array.isArray(row.targeting)
+          ? row.targeting as Record<string, unknown>
+          : {};
+        return {
+          id: isUuid(row.id) ? row.id : null,
+          name: str(row.name, 120),
+          placement_mode: str(row.placement_mode, 20),
+          placements: strings(row.placements, 12),
+          billing_event: str(row.billing_event, 20),
+          frequency_cap_per_day: num(row.frequency_cap_per_day),
+          ad_count: num(row.ad_count),
+          campaign_id: isUuid(campaign.id) ? String(campaign.id) : null,
+          campaign_name: str(campaign.name, 120),
+          campaign_status: str(campaign.status, 30),
+          destination_countries: strings(targeting.destination_countries, 20),
+          current_countries: strings(targeting.current_countries, 20),
+          languages: strings(targeting.languages, 20),
+          contexts: strings(targeting.contexts, 20),
+        };
+      }),
+    }),
+  },
+  {
+    name: "get_ads_report",
+    description: "Performance report for a linked Ads account between two dates (inclusive): impressions, clicks, spend, by day/campaign when available. Call get_ads_overview first. Optional campaign_id or placement filter.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        from: { type: "string", pattern: ISO_DATE, description: "Start date YYYY-MM-DD." },
+        to: { type: "string", pattern: ISO_DATE, description: "End date YYYY-MM-DD." },
+        campaign_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        placement: { type: "string", maxLength: 40 },
+      },
+      required: ["account_id", "from", "to"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "ads",
+    run: (args, deps) => {
+      if (String(args.to) < String(args.from)) throw new BusinessToolError("invalid", "The end date must be on or after the start date");
+      return call(deps, "business_ads_report", {
+        p_account_id: args.account_id,
+        p_from: args.from,
+        p_to: args.to,
+        p_campaign_id: args.campaign_id ?? null,
+        p_placement: typeof args.placement === "string" && args.placement.trim() ? args.placement.trim().slice(0, 40) : null,
+      });
+    },
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      return {
+        from: day(value.from) ?? day(value.p_from),
+        to: day(value.to) ?? day(value.p_to),
+        totals: value.totals && typeof value.totals === "object" && !Array.isArray(value.totals)
+          ? {
+            impressions: num((value.totals as Record<string, unknown>).impressions),
+            clicks: num((value.totals as Record<string, unknown>).clicks),
+            spend_cents: num((value.totals as Record<string, unknown>).spend_cents),
+            reach: num((value.totals as Record<string, unknown>).reach),
+          }
+          : {
+            impressions: num(value.impressions),
+            clicks: num(value.clicks),
+            spend_cents: num(value.spend_cents),
+          },
+        rows: rows(value.rows ?? value.days ?? value.items).slice(0, MAX_ROWS).map((row) => ({
+          day: day(row.day) ?? day(row.date),
+          campaign_id: isUuid(row.campaign_id) ? row.campaign_id : null,
+          campaign_name: str(row.campaign_name ?? row.name, 120),
+          impressions: num(row.impressions),
+          clicks: num(row.clicks),
+          spend_cents: num(row.spend_cents),
+          placement: str(row.placement, 40),
+        })),
+      };
+    },
+  },
+  {
+    name: "get_ads_billing",
+    description: "Billing overview for a linked Ads account: available, reserved, spent balances (cents), currency. Call get_ads_overview first. Does not move money.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["account_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "ads",
+    run: (args, deps) => call(deps, "business_ads_billing_overview", { p_account_id: args.account_id }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      const ledger = value.ledger && typeof value.ledger === "object" ? value.ledger as Record<string, unknown> : value;
+      return {
+        currency: str(value.currency ?? ledger.currency, 3),
+        available_cents: num(ledger.available_cents),
+        reserved_cents: num(ledger.reserved_cents),
+        spent_cents: num(ledger.spent_cents),
+        deposited_cents: num(ledger.deposited_cents),
+      };
+    },
+  },
+  {
+    name: "list_ads_team",
+    description: "Ads account team roles (OWNER/ADMIN/…) and count — never names or contacts. Call get_ads_overview first.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["account_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "ads",
+    run: (args, deps) => call(deps, "business_ads_list_members", { p_account_id: args.account_id }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      const members = rows(value.members ?? result);
+      const byRole: Record<string, number> = {};
+      let myRole: string | null = null;
+      for (const row of members.slice(0, 50)) {
+        const role = str(row.role, 40);
+        if (role) byRole[role] = (byRole[role] ?? 0) + 1;
+        if (row.is_me === true && role) myRole = role;
+      }
+      return { member_count: members.length, roles: byRole, my_role: myRole, note: "Roles only — never names or contacts." };
+    },
+  },
+  {
+    name: "get_ads_account",
+    description: "Linked Ads account summary: status, currency, verification level/status, role. Call get_ads_overview first. Use before request_ads_verification.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["account_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "ads",
+    run: (args, deps) => call(deps, "business_ads_account_summary", { p_account_id: args.account_id }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      const account = value.account && typeof value.account === "object" ? value.account as Record<string, unknown> : value;
+      const verification = value.verification && typeof value.verification === "object"
+        ? value.verification as Record<string, unknown>
+        : (account.verification && typeof account.verification === "object" ? account.verification as Record<string, unknown> : {});
+      return {
+        id: isUuid(account.id) ? account.id : null,
+        name: str(account.name, 80),
+        status: str(account.status, 20),
+        currency: str(account.currency, 3),
+        my_role: str(value.my_role ?? account.my_role, 40),
+        verification_level: str(verification.level ?? account.verification_level, 40),
+        verification_status: str(verification.status ?? account.verification_status, 40),
+      };
+    },
+  },
+  {
+    name: "pause_ads_campaign",
+    description: "Proposes pausing or resuming an existing Ads campaign. Confirmed on a card in THIS chat after the member asks. Call get_ads_campaign first for name/status. paused=true pauses; paused=false resumes.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        campaign_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        paused: { type: "boolean" },
+        name: { type: "string", minLength: 1, maxLength: 120, description: "Campaign name for the confirmation card." },
+      },
+      required: ["account_id", "campaign_id", "paused", "name"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `campaign-pause:${String(args.campaign_id ?? "")}:${args.paused === true ? "1" : "0"}`,
+    prepare: async (args, deps) => ({
+      summary: pauseCampaignSummary(deps.language, String(args.name ?? "").trim() || "campaign", args.paused === true),
+    }),
+    run: async (args, deps) => {
+      const saved = await call(deps, "business_ads_set_campaign_paused", {
+        p_account_id: args.account_id,
+        p_campaign_id: args.campaign_id,
+        p_paused: args.paused === true,
+      });
+      const id = (saved as { id?: unknown } | null)?.id ?? args.campaign_id;
+      const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
+      if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_campaign_paused", paused: args.paused === true }));
+      return { id, account_id: accountId, paused: args.paused === true, surface: "ads" };
+    },
+  },
+  {
+    name: "withdraw_ads_campaign",
+    description: "Proposes withdrawing an Ads campaign from review or delivery (Ads rules apply). Confirmed on a card in THIS chat when the member asks. Call get_ads_campaign first.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        campaign_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        name: { type: "string", minLength: 1, maxLength: 120 },
+      },
+      required: ["account_id", "campaign_id", "name"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `campaign-withdraw:${String(args.campaign_id ?? "")}`,
+    prepare: async (args, deps) => ({
+      summary: withdrawCampaignSummary(deps.language, String(args.name ?? "").trim() || "campaign"),
+    }),
+    run: async (args, deps) => {
+      const saved = await call(deps, "business_ads_withdraw_campaign", {
+        p_account_id: args.account_id,
+        p_campaign_id: args.campaign_id,
+      });
+      const id = (saved as { id?: unknown } | null)?.id ?? args.campaign_id;
+      const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
+      if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_campaign_withdrawn" }));
+      return { id, account_id: accountId, surface: "ads" };
+    },
+  },
+  {
+    name: "change_ads_campaign_budget",
+    description: "Proposes changing the budget (cents) of an existing campaign. Confirmed on a card in THIS chat. Call get_ads_campaign first for name and expected_version. For full draft edits use update_ads_campaign (DRAFT/REJECTED only).",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        campaign_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        budget_cents: { type: "integer", minimum: 100, maximum: 100000000 },
+        expected_version: { type: "integer", minimum: 1, maximum: 1000000 },
+        name: { type: "string", minLength: 1, maxLength: 120 },
+      },
+      required: ["account_id", "campaign_id", "budget_cents", "expected_version", "name"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `campaign-budget:${String(args.campaign_id ?? "")}`,
+    prepare: async (args, deps) => ({
+      summary: changeBudgetSummary(deps.language, String(args.name ?? "").trim() || "campaign", Number(args.budget_cents) || 0),
+    }),
+    run: async (args, deps) => {
+      const saved = await call(deps, "business_ads_change_campaign_budget", {
+        p_account_id: args.account_id,
+        p_campaign_id: args.campaign_id,
+        p_budget_cents: args.budget_cents,
+        p_expected_version: args.expected_version,
+      });
+      const id = (saved as { id?: unknown } | null)?.id ?? args.campaign_id;
+      const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
+      if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_campaign_budget_changed" }));
+      return { id, account_id: accountId, budget_cents: args.budget_cents, surface: "ads" };
+    },
+  },
+  {
+    name: "update_ads_campaign",
+    description: "Proposes editing an existing DRAFT/REJECTED/PENDING_PAYMENT campaign (name, objective, budget, audience). Confirmed on a card in THIS chat when the member asks. Call get_ads_campaign first for expected_version and current fields; pass the full intended draft. ACTIVE campaigns: use pause_ads_campaign / change_ads_campaign_budget / withdraw_ads_campaign instead.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        campaign_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        expected_version: { type: "integer", minimum: 1, maximum: 1000000 },
+        name: { type: "string", minLength: 2, maxLength: 120 },
+        objective: { type: "string", enum: [...ADS_OBJECTIVES] },
+        budget_type: { type: "string", enum: ["DAILY", "LIFETIME"] },
+        budget_cents: { type: "integer", minimum: 100, maximum: 100000000 },
+        start_at: { type: "string" },
+        end_at: { type: "string" },
+        destination_countries: { type: "array", items: { type: "string", pattern: ISO2 } },
+        current_countries: { type: "array", items: { type: "string", pattern: ISO2 } },
+        languages: { type: "array", items: { type: "string", pattern: "[a-z]{2}" } },
+        contexts: { type: "array", items: { type: "string", enum: [...ADS_CONTEXTS] } },
+        creative_ids: {
+          type: "array",
+          maxItems: 5,
+          items: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        },
+      },
+      required: ["account_id", "campaign_id", "expected_version", "name", "objective", "budget_type", "budget_cents"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `campaign-update:${String(args.campaign_id ?? "")}`,
+    prepare: async (args, deps) => {
+      iso2List(args.destination_countries);
+      iso2List(args.current_countries);
+      langList(args.languages);
+      contextList(args.contexts);
+      if (typeof args.start_at === "string" && typeof args.end_at === "string" && args.end_at && args.start_at && args.end_at <= args.start_at) {
+        throw new BusinessToolError("invalid", "The end date must be after the start date");
+      }
+      return { summary: updateCampaignSummary(deps.language, String(args.name ?? "").trim()) };
+    },
+    run: async (args, deps) => {
+      const saved = await call(deps, "business_ads_update_campaign", {
+        p_account_id: args.account_id,
+        p_campaign_id: args.campaign_id,
+        p_expected_version: args.expected_version,
+        p_draft: buildCampaignDraft(args),
+      });
+      const id = (saved as { id?: unknown } | null)?.id ?? args.campaign_id;
+      const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
+      if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_campaign_updated" }));
+      return { id, account_id: accountId, status: "DRAFT", surface: "ads" };
+    },
+  },
+  {
+    name: "update_ads_creative",
+    description: "Proposes editing an existing saved creative (name, headline, text, CTA, destination; optional new image on the card). Confirmed in THIS chat when the member asks. Call list_ads_creatives first. Omit media_asset_id to keep the current image.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        creative_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        name: { type: "string", minLength: 2, maxLength: 120 },
+        headline: { type: "string", minLength: 2, maxLength: 60 },
+        primary_text: { type: "string", maxLength: 300 },
+        cta: { type: "string", enum: [...ADS_CTAS] },
+        destination_url: { type: "string", minLength: 12, maxLength: 500 },
+        media_asset_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", description: "Optional: new image after upload on the card." },
+      },
+      required: ["account_id", "creative_id", "name", "headline", "cta", "destination_url"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `creative-update:${String(args.creative_id ?? "")}`,
+    prepare: async (args, deps) => {
+      const destination = String(args.destination_url ?? "").trim();
+      if (!/^https:\/\//i.test(destination)) throw new BusinessToolError("invalid", "The destination must be a public https:// address");
+      return { summary: updateCreativeSummary(deps.language, String(args.name ?? "").trim()) };
+    },
+    run: async (args, deps) => {
+      const draft: Record<string, unknown> = {
+        name: String(args.name).trim(),
+        headline: String(args.headline).trim(),
+        primary_text: typeof args.primary_text === "string" ? args.primary_text.trim() : "",
+        cta: args.cta,
+        destination_url: String(args.destination_url).trim(),
+      };
+      if (isUuid(args.media_asset_id)) draft.media_asset_id = args.media_asset_id;
+      const saved = await call(deps, "business_ads_update_creative", {
+        p_account_id: args.account_id,
+        p_creative_id: args.creative_id,
+        p_draft: draft,
+      });
+      const id = (saved as { id?: unknown } | null)?.id ?? args.creative_id;
+      const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
+      if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_creative_updated" }));
+      return { id, account_id: accountId, surface: "ads" };
+    },
+  },
+  {
+    name: "link_ads_account",
+    description: "Proposes linking an Ads advertiser account the member owns to this Business organization. Confirmed on a card in THIS chat when they ask. Call get_ads_overview first — use an id from accounts_that_could_be_linked.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        name: { type: "string", minLength: 1, maxLength: 80, description: "Account name for the confirmation card." },
+      },
+      required: ["account_id", "name"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `ads-link:${String(args.account_id ?? "")}`,
+    prepare: async (args, deps) => ({
+      summary: linkAdsSummary(deps.language, String(args.name ?? "").trim() || "Ads", true),
+    }),
+    run: async (args, deps) => {
+      await call(deps, "business_ads_link_account", { p_account_id: args.account_id });
+      console.log(JSON.stringify({ event: "business_panfilo_ads_linked" }));
+      return { id: args.account_id, account_id: args.account_id, linked: true, surface: "ads" };
+    },
+  },
+  {
+    name: "unlink_ads_account",
+    description: "Proposes unlinking a linked Ads account from this organization (Ads account stays; Business loses the link). Confirmed on a card in THIS chat when the member asks. Call get_ads_overview first.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        name: { type: "string", minLength: 1, maxLength: 80 },
+      },
+      required: ["account_id", "name"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `ads-unlink:${String(args.account_id ?? "")}`,
+    prepare: async (args, deps) => ({
+      summary: linkAdsSummary(deps.language, String(args.name ?? "").trim() || "Ads", false),
+    }),
+    run: async (args, deps) => {
+      await call(deps, "business_ads_unlink_account", { p_account_id: args.account_id });
+      console.log(JSON.stringify({ event: "business_panfilo_ads_unlinked" }));
+      return { id: args.account_id, account_id: args.account_id, linked: false, surface: "ads" };
+    },
+  },
+  {
+    name: "request_ads_verification",
+    description: "Proposes requesting advertiser verification (BASIC_VERIFIED / BUSINESS_VERIFIED / ENTERPRISE_VERIFIED). Confirmed on a card in THIS chat when the member asks and provides the legal details. Call get_ads_account first.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        requested_level: { type: "string", enum: [...ADS_VERIFY_LEVELS] },
+        legal_name: { type: "string", minLength: 2, maxLength: 200 },
+        registration_number: { type: "string", minLength: 2, maxLength: 80 },
+        website_url: { type: "string", maxLength: 500, description: "Optional https:// website." },
+        country_code: { type: "string", pattern: ISO2 },
+      },
+      required: ["account_id", "requested_level", "legal_name", "registration_number", "country_code"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `ads-verify:${String(args.account_id ?? "")}`,
+    prepare: async (args, deps) => {
+      const site = typeof args.website_url === "string" ? args.website_url.trim() : "";
+      if (site && !/^https:\/\//i.test(site)) throw new BusinessToolError("invalid", "The website must be a public https:// address");
+      return { summary: verificationSummary(deps.language, String(args.requested_level ?? "")) };
+    },
+    run: async (args, deps) => {
+      const saved = await call(deps, "business_ads_request_verification", {
+        p_account_id: args.account_id,
+        p_requested_level: args.requested_level,
+        p_legal_name: String(args.legal_name).trim(),
+        p_registration_number: String(args.registration_number).trim(),
+        p_website_url: typeof args.website_url === "string" && args.website_url.trim() ? args.website_url.trim() : null,
+        p_country_code: args.country_code,
+      });
+      const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
+      if (!isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_verification_requested" }));
+      return { id: accountId, account_id: accountId, requested_level: args.requested_level, surface: "ads" };
     },
   },
   {
