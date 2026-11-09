@@ -1249,7 +1249,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "get_community_pulse",
-    description: "Recent conversation themes in HIMMIH's public community groups (platform-administered): group name, country, message volume and short quotes without author names. Use for community strategy. Not private DMs. Optionally one group_id.",
+    description: "Recent conversation themes in HIMMIH's public community groups (platform-administered): group name, origin_country (diaspora from), host_country (where the group is), live member_count, messages_7d and short quotes without author names. Report host vs origin exactly as given — do not invent member totals. Not private DMs. Optionally one group_id.",
     input: {
       type: "object",
       properties: {
@@ -1269,8 +1269,8 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           id: isUuid(row.id) ? row.id : null,
           name: str(row.name, 120),
           category: str(row.category, 60),
-          country: str(row.country, 8),
-          origin: str(row.origin, 8),
+          origin_country: str(row.origin_country, 2),
+          host_country: str(row.host_country, 2),
           member_count: num(row.member_count),
           messages_7d: num(row.messages_7d),
           sample_quotes: rows(row.sample_quotes).slice(0, 8).map((q) => ({

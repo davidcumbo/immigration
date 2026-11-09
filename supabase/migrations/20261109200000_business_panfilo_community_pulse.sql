@@ -28,9 +28,11 @@ begin
         'id', g.id,
         'name', left(g.name, 120),
         'category', left(coalesce(g.category, ''), 60),
-        'country', left(coalesce(g.country_code, g.host_country_code, ''), 8),
-        'origin', left(coalesce(g.origin_country_code, ''), 8),
-        'member_count', coalesce(g.member_count, g.members_count, 0),
+        -- Diaspora groups: origin = where people are from, host = where the group is.
+        -- Never use the legacy member_count seed column (often thousands vs 1 real member).
+        'origin_country', nullif(upper(btrim(coalesce(nullif(g.origin_country_code, ''), g.country_code, ''))), ''),
+        'host_country', nullif(upper(btrim(coalesce(g.host_country_code, ''))), ''),
+        'member_count', coalesce(g.members_count, (select count(*)::int from public.group_members gm where gm.group_id = g.id), 0),
         'messages_7d', (
           select count(*)::int from public.messages m
           where m.group_id = g.id
@@ -48,6 +50,8 @@ begin
              where m2.group_id = g.id
                and coalesce(m2.text, '') <> ''
                and m2.created_at > now() - interval '14 days'
+               -- Skip emoji-only / punctuation-only lines so the model does not treat them as content.
+               and m2.text ~ '[[:alnum:]]'
              order by m2.created_at desc
              limit 8
           ) m
