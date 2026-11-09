@@ -16,7 +16,8 @@
   min-height: 1123px;
   background: var(--tp-paper);
   color: var(--tp-ink);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Editor chrome uses the platform face; CV style packs may override via --tp-hfont. */
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif);
   font-size: 13px;
   line-height: 1.5;
   text-align: left;

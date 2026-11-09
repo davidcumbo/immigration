@@ -177,7 +177,7 @@
 .guide-bubble-sep { width: 1px; align-self: stretch; margin: 2px 0; background: currentColor; opacity: 0.22; }
 .guide-bubble-later {
   font: inherit;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 700;
   color: var(--guide-quiet);
   opacity: 0.78;
