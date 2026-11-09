@@ -185,6 +185,8 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_ads_promote_targets: "read",
   business_ads_link_account: "write",
   business_ads_unlink_account: "write",
+  // Panfilo.ai draft campaign on a linked Ads account (never published from Business).
+  business_ads_save_campaign_draft: "write",
   // HIMMIH Partners V1.
   business_partner_overview: "read",
   business_partner_list_offers: "read",

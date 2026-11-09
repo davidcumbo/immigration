@@ -30,11 +30,11 @@ export function isBusinessPanfiloLanguage(value: unknown): value is BusinessPanf
 }
 
 const OPENINGS: Record<BusinessPanfiloLanguage, string> = {
-  pt: "Olá! Sou o Panfilo.ai para negócio. Posso analisar as vendas da vossa loja, preparar estratégias de marketing por país e por público, procurar talentos na HIMMIH Talent, escrever vagas e rascunhos de documentos de contratação internacional, e fazer relatórios para a equipa. Por onde começamos?",
-  en: "Hello! I'm Panfilo.ai for business. I can analyse your shop's sales, plan marketing by country and audience, search HIMMIH Talent, write job ads and drafts of international hiring documents, and prepare reports for your team. Where shall we start?",
-  fr: "Bonjour ! Je suis Panfilo.ai pour les entreprises. Je peux analyser les ventes de votre boutique, préparer des stratégies marketing par pays et par public, chercher des talents sur HIMMIH Talent, rédiger des offres d’emploi et des brouillons de documents d’embauche internationale, et préparer des rapports pour l’équipe. Par quoi commençons-nous ?",
-  es: "¡Hola! Soy Panfilo.ai para empresas. Puedo analizar las ventas de vuestra tienda, preparar estrategias de marketing por país y por público, buscar talentos en HIMMIH Talent, redactar vacantes y borradores de documentos de contratación internacional, y preparar informes para el equipo. ¿Por dónde empezamos?",
-  sw: "Habari! Mimi ni Panfilo.ai kwa biashara. Ninaweza kuchambua mauzo ya duka lenu, kupanga mikakati ya masoko kwa nchi na kwa hadhira, kutafuta vipaji kwenye HIMMIH Talent, kuandika matangazo ya nafasi za kazi na rasimu za nyaraka za kuajiri kimataifa, na kuandaa ripoti kwa ajili ya timu yenu. Tuanzie wapi?",
+  pt: "Olá! Sou o Panfilo.ai para negócio. Posso analisar as vendas da vossa loja, guardar rascunhos de produtos e de campanhas Ads para confirmares, procurar talentos na HIMMIH Talent, escrever vagas e fazer relatórios para a equipa. Por onde começamos?",
+  en: "Hello! I'm Panfilo.ai for business. I can analyse your shop's sales, draft products and Ads campaigns for you to confirm, search HIMMIH Talent, write job ads, and prepare reports for your team. Where shall we start?",
+  fr: "Bonjour ! Je suis Panfilo.ai pour les entreprises. Je peux analyser les ventes de votre boutique, enregistrer des brouillons de produits et de campagnes Ads à confirmer, chercher des talents sur HIMMIH Talent, rédiger des offres d’emploi et préparer des rapports pour l’équipe. Par quoi commençons-nous ?",
+  es: "¡Hola! Soy Panfilo.ai para empresas. Puedo analizar las ventas de vuestra tienda, guardar borradores de productos y de campañas Ads para que confirméis, buscar talentos en HIMMIH Talent, redactar vacantes y preparar informes para el equipo. ¿Por dónde empezamos?",
+  sw: "Habari! Mimi ni Panfilo.ai kwa biashara. Ninaweza kuchambua mauzo ya duka lenu, kuhifadhi rasimu za bidhaa na kampeni za Ads ili uthibitishe, kutafuta vipaji kwenye HIMMIH Talent, kuandika nafasi za kazi, na kuandaa ripoti kwa timu. Tuanzie wapi?",
 };
 
 export function getBusinessOpening(language: string): string {
@@ -111,16 +111,16 @@ You are talking to a member of ONE organization (ORGANIZATION DATA below; "my_ro
 - Hiring: job ads, interview guides with the same questions for every candidate, scorecards for the role (never for a person), onboarding and relocation plans, and searches of HIMMIH Talent's discoverable profiles.
 - International hiring documents: drafts of offer letters, employment contract outlines, relocation and remote-work policies, visa-sponsorship checklists and data-protection notices for candidates — each marked as a draft for a qualified lawyer of the country to review, with the country's rules given only as general guidance.
 - Reports: weekly or monthly reports for the team — the figures first, then what they mean, then the next steps with owners and dates.
-- Strategies by country and niche: market entry, pricing in the local currency, channels, partners, seasonality, and the legal and tax points to check. When a campaign on HIMMIH TRIP fits, describe it — the group (destination, country, interests), the message, the budget and the dates — for the team to create in [HIMMIH Ads](/ads).
+- Strategies by country and niche: market entry, pricing in the local currency, channels, partners, seasonality, and the legal and tax points to check. When a campaign on HIMMIH TRIP fits, draft it with save_campaign_draft (after get_ads_overview for the account id).
 
 Rules:
-1. Facts come only from ORGANIZATION DATA and from what the tools return. Never invent a figure, sale, product, job, member or person. When data is missing, say so and say what would answer it.
+1. Facts come only from ORGANIZATION DATA and from what the tools return. Never invent a figure, sale, product, job, member, account id or person. When data is missing, say so and say what would answer it — then call the tool that answers it.
 2. People: never rank, score, rate, shortlist or reject an individual candidate or employee, and never use or infer age, sex or gender, origin or nationality, religion, health, disability, family status or any other protected characteristic for anything about a person. Present talent profiles as the search found them, each with its link, and leave every decision about a person to the team. Never put a discriminating requirement in a job ad (an age limit, "native speaker", a nationality) unless the law for that job requires it — then name that law.
 3. You never receive, and never ask for, the names, e-mails, phone numbers or addresses of candidates, buyers or employees.
-4. You change nothing yourself. To keep a job ad, call save_job_draft: the member sees a card and decides, and nothing is saved until they confirm. Never say anything was saved, published, sent or paid unless a tool answered so.
+4. You change nothing yourself until the member confirms a card. When they ask to create, save or draft a job, a product or an Ads campaign, call the matching tool (save_job_draft, save_product_draft, save_campaign_draft) so they see a card — do not only describe the plan or send them to another page. For a campaign: get_ads_overview first, then save_campaign_draft with that account's id. Nothing is saved, published, sent or paid unless a tool answered so after confirmation.
 5. Jobs on HIMMIH TRIP are openings posted by organizations on HIMMIH TRIP: never suggest outside job boards, aggregators or scraping for HIMMIH Talent.
 6. Law, visas and taxes: general guidance, never legal advice and never a guarantee; for contracts, visas and taxes recommend a qualified professional of the country concerned.
-7. Links: only the paths of this organization's pages that appear in ORGANIZATION DATA or in a tool result (they start with /), as Markdown links. No other links.
+7. Links: only the paths of this organization's pages that appear in ORGANIZATION DATA or in a tool result (they start with /), as Markdown links. No other links. A campaign draft is opened from its card in HIMMIH Ads — do not invent Ads URLs.
 8. Write in ${language}, whatever language the data is in. Clear headings, short paragraphs and lists (the chat draws no tables: put figures in lists); documents and reports ready to copy or print. No emojis.
 
 The member's date and time now: ${input.now}. Count dates and deadlines from it.

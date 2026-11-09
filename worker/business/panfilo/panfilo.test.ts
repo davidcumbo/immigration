@@ -113,8 +113,9 @@ describe('the organization’s money: begin, settle, release', () => {
 
 describe('the tools: as the member, by product, no personal data for the model', () => {
   it('offers only the tools of the products that are on', () => {
-    expect(businessToolsFor({ market: true }).map((tool) => tool.name)).toEqual(['get_sales_overview', 'list_products', 'get_audience_insights']);
+    expect(businessToolsFor({ market: true }).map((tool) => tool.name)).toEqual(['get_sales_overview', 'list_products', 'save_product_draft', 'get_audience_insights']);
     expect(businessToolsFor({ talent: true, relocation: false }).map((tool) => tool.name)).toEqual(['get_hiring_overview', 'search_talents', 'save_job_draft', 'get_audience_insights']);
+    expect(businessToolsFor({ ads: true }).map((tool) => tool.name)).toEqual(['get_ads_overview', 'save_campaign_draft', 'get_audience_insights']);
     // The audience figures serve sales and hiring alike: offered whatever is on.
     expect(businessToolsFor(null).map((tool) => tool.name)).toEqual(['get_audience_insights']);
     // Business has its own tools: none of the member's journey tools.
@@ -186,6 +187,28 @@ describe('the tools: as the member, by product, no personal data for the model',
   });
 });
 
+const ACCOUNT = '88888888-8888-4888-8888-888888888888';
+const CAMPAIGN = '99999999-9999-4999-8999-999999999999';
+const PRODUCT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+const PRODUCT_DRAFT = {
+  name: 'Guia de visto Schengen',
+  description: 'PDF com o checklist actualizado para o visto Schengen, em português.',
+  subcategory: 'livros_ebooks',
+  price: 19.9,
+  is_digital: true,
+};
+
+const CAMPAIGN_DRAFT = {
+  account_id: ACCOUNT,
+  name: 'Estudantes para Portugal',
+  objective: 'TRAFFIC',
+  budget_type: 'DAILY',
+  budget_cents: 2500,
+  destination_countries: ['PT'],
+  contexts: ['STUDY_ABROAD', 'INTERNATIONAL_EDUCATION'],
+};
+
 describe('a job draft: proposed on a card, saved only with the member’s confirmation', () => {
   it('first answers with a card and a token, and writes nothing', async () => {
     const { rpc } = rpcMock({});
@@ -229,6 +252,87 @@ describe('a job draft: proposed on a card, saved only with the member’s confir
       .toMatchObject({ status: 'error', code: 'invalid' });
     expect(await runBusinessTool({ name: 'save_job_draft', args: { ...DRAFT, salary_min: 1200 } }, executor(rpc)))
       .toMatchObject({ status: 'error', code: 'invalid' });
+  });
+});
+
+describe('a product draft: proposed on a card, saved only with confirmation', () => {
+  it('first answers with a card and writes nothing', async () => {
+    const { rpc } = rpcMock({});
+    const outcome = await runBusinessTool({ name: 'save_product_draft', args: PRODUCT_DRAFT }, executor(rpc));
+    expect(outcome).toMatchObject({ status: 'confirmation_required', name: 'save_product_draft', target: 'product:guia de visto schengen' });
+    if (outcome.status !== 'confirmation_required') throw new Error('expected a proposal');
+    expect(outcome.summary).toContain('Guia de visto Schengen');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('saves a digital product draft after confirmation', async () => {
+    const proposal = await runBusinessTool({ name: 'save_product_draft', args: PRODUCT_DRAFT }, executor(rpcMock({}).rpc));
+    if (proposal.status !== 'confirmation_required') throw new Error('expected a proposal');
+    const { rpc, calls } = rpcMock({ business_market_save_listing: { ok: true, status: 200, data: { id: PRODUCT, status: 'draft' } } });
+    const saved = await runBusinessTool({ name: 'save_product_draft', args: PRODUCT_DRAFT, confirmToken: proposal.token }, executor(rpc));
+    expect(saved).toEqual({ status: 'ok', name: 'save_product_draft', kind: 'write', result: { id: PRODUCT, status: 'draft', link: `/market/${PRODUCT}` } });
+    expect(calls[0].args.p_listing).toMatchObject({ name: PRODUCT_DRAFT.name, is_digital: true, currency: 'E', subcategory: 'livros_ebooks' });
+  });
+
+  it('refuses a physical product without a country', async () => {
+    const { rpc } = rpcMock({});
+    expect(await runBusinessTool({
+      name: 'save_product_draft',
+      args: { ...PRODUCT_DRAFT, is_digital: false },
+    }, executor(rpc))).toMatchObject({ status: 'error', code: 'invalid' });
+  });
+});
+
+describe('an Ads campaign draft: proposed on a card, saved only with confirmation', () => {
+  it('gives the model the account ids from the overview', () => {
+    const tool = BUSINESS_TOOL_DEFINITIONS.find((entry) => entry.name === 'get_ads_overview')!;
+    const projected = tool.forModel!({
+      accounts: [{ id: ACCOUNT, name: 'YO', status: 'active', currency: 'USD', my_role: 'OWNER', active_campaigns: 0, spend_month_cents: 0 }],
+      linkable: [],
+    }) as { accounts: Array<{ id: string | null }> };
+    expect(projected.accounts[0].id).toBe(ACCOUNT);
+  });
+
+  it('first answers with a card and writes nothing', async () => {
+    const { rpc } = rpcMock({});
+    const outcome = await runBusinessTool({ name: 'save_campaign_draft', args: CAMPAIGN_DRAFT }, executor(rpc));
+    expect(outcome).toMatchObject({ status: 'confirmation_required', name: 'save_campaign_draft' });
+    if (outcome.status !== 'confirmation_required') throw new Error('expected a proposal');
+    expect(outcome.summary).toContain('Estudantes para Portugal');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('saves the draft on the linked account after confirmation', async () => {
+    const proposal = await runBusinessTool({ name: 'save_campaign_draft', args: CAMPAIGN_DRAFT }, executor(rpcMock({}).rpc));
+    if (proposal.status !== 'confirmation_required') throw new Error('expected a proposal');
+    const { rpc, calls } = rpcMock({
+      business_ads_save_campaign_draft: { ok: true, status: 200, data: { id: CAMPAIGN, status: 'DRAFT', account_id: ACCOUNT, version: 1 } },
+    });
+    const saved = await runBusinessTool({ name: 'save_campaign_draft', args: CAMPAIGN_DRAFT, confirmToken: proposal.token }, executor(rpc));
+    expect(saved).toEqual({
+      status: 'ok', name: 'save_campaign_draft', kind: 'write',
+      result: { id: CAMPAIGN, account_id: ACCOUNT, status: 'DRAFT', surface: 'ads' },
+    });
+    expect(calls[0].args).toMatchObject({
+      p_org_id: ORG, p_account_id: ACCOUNT,
+      p_draft: expect.objectContaining({
+        name: 'Estudantes para Portugal', objective: 'TRAFFIC', budget_type: 'DAILY', budget_cents: 2500,
+        ad_set: expect.objectContaining({
+          placement_mode: 'AUTO',
+          targeting: { destination_countries: ['PT'], contexts: ['STUDY_ABROAD', 'INTERNATIONAL_EDUCATION'] },
+        }),
+      }),
+    });
+  });
+
+  it('refuses a bad account id or an end before the start', async () => {
+    const { rpc } = rpcMock({});
+    expect(await runBusinessTool({ name: 'save_campaign_draft', args: { ...CAMPAIGN_DRAFT, account_id: 'not-a-uuid' } }, executor(rpc)))
+      .toMatchObject({ status: 'refused', code: 'invalid_args' });
+    expect(await runBusinessTool({
+      name: 'save_campaign_draft',
+      args: { ...CAMPAIGN_DRAFT, start_at: '2026-12-10T00:00:00Z', end_at: '2026-12-01T00:00:00Z' },
+    }, executor(rpc))).toMatchObject({ status: 'error', code: 'invalid' });
   });
 });
 
@@ -356,7 +460,7 @@ describe('the turn plan', () => {
     const prepared = await plan.prepare([], 'How are sales?', []);
     if (prepared instanceof Response) throw new Error('expected a turn');
     const call = await prepared.call();
-    expect((toolCalls[0].tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name)).toEqual(['get_sales_overview', 'list_products', 'get_audience_insights']);
+    expect((toolCalls[0].tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name)).toEqual(['get_sales_overview', 'list_products', 'save_product_draft', 'get_audience_insights']);
     expect(runTool).toHaveBeenCalledWith('get_sales_overview', {});
     expect(call.extraUsage).toEqual({ inputTokens: 220, outputTokens: 15 });
     // The answer call offers no tools and carries the tool's result.

@@ -19,9 +19,10 @@ import type { BusinessRpc } from "./usage";
  * model each profile's link and professional facts; the person behind it is for the recruiter to
  * open, read and decide about.
  *
- * NOTHING CHANGES ON THE MODEL'S SAY-SO. The only write (a job saved as a DRAFT, never published)
- * answers first with a proposal and a token bound to this member, this organization and these exact
- * arguments; it runs only when the member presses Confirm on the card (POST /api/biz/panfilo/tool).
+ * NOTHING CHANGES ON THE MODEL'S SAY-SO. Every write (a job, a product or an Ads campaign saved as a
+ * DRAFT, never published) answers first with a proposal and a token bound to this member, this
+ * organization and these exact arguments; it runs only when the member presses Confirm on the card
+ * (POST /api/biz/panfilo/tool).
  */
 
 /** "core": offered whatever products are on (the audience figures serve sales and hiring alike). */
@@ -68,7 +69,8 @@ const LINK_OR_EMAIL = /(https?:\/\/|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})
 /** A database refusal as a tool outcome: the migrations' own words ("business: …"), or a generic one. */
 function refusal(result: { status: number; data: any }): BusinessToolError {
   const code = String(result.data?.code ?? "");
-  const raw = typeof result.data?.message === "string" && result.data.message.startsWith("business: ") ? result.data.message.slice(10, 310) : null;
+  const msg = typeof result.data?.message === "string" ? result.data.message : "";
+  const raw = msg.startsWith("business: ") ? msg.slice(10, 310) : msg.startsWith("ads: ") ? msg.slice(5, 305) : null;
   const own = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : null;
   if (code === "P0002") return new BusinessToolError("not_found", own ?? "Not found.");
   if (["22023", "22001", "23514", "22P02"].includes(code)) return new BusinessToolError("invalid", own ?? "Some of the information is not valid.");
@@ -106,6 +108,75 @@ function draftSummary(language: string, title: string): string {
     case "sw": return `Hifadhi nafasi ya kazi “${title}” kama rasimu katika Nafasi za kazi (haichapishwi)`;
     default: return `Save the job “${title}” as a draft in Jobs (it is not published)`;
   }
+}
+
+function productDraftSummary(language: string, name: string): string {
+  switch (language) {
+    case "pt": return `Guardar o produto «${name}» como rascunho na loja (não fica à venda)`;
+    case "fr": return `Enregistrer le produit « ${name} » comme brouillon dans la boutique (il n’est pas en vente)`;
+    case "es": return `Guardar el producto «${name}» como borrador en la tienda (no queda a la venta)`;
+    case "sw": return `Hifadhi bidhaa “${name}” kama rasimu katika duka (haiuzwi)`;
+    default: return `Save the product “${name}” as a draft in the shop (it is not on sale)`;
+  }
+}
+
+function campaignDraftSummary(language: string, name: string): string {
+  switch (language) {
+    case "pt": return `Guardar a campanha «${name}» como rascunho no HIMMIH Ads (não é publicada)`;
+    case "fr": return `Enregistrer la campagne « ${name} » comme brouillon dans HIMMIH Ads (elle n’est pas publiée)`;
+    case "es": return `Guardar la campaña «${name}» como borrador en HIMMIH Ads (no se publica)`;
+    case "sw": return `Hifadhi kampeni “${name}” kama rasimu katika HIMMIH Ads (haichapishwi)`;
+    default: return `Save the campaign “${name}” as a draft in HIMMIH Ads (it is not published)`;
+  }
+}
+
+const MARKET_SUBCATEGORIES = [
+  "tenis_sapatilhas", "telemoveis_tecnologia", "moda_masculina", "moda_feminina", "relogios_acessorios",
+  "computadores_tablets", "eletrodomesticos_cozinha", "perfumes_cosmeticos", "saude_suplementos",
+  "desporto_fitness", "consolas_jogos", "joias_bijuteria", "livros_ebooks", "casa_jardim_decoracao",
+  "malas_mochilas", "calcado_feminino", "auscultadores_colunas", "brinquedos_hobbies", "animais_estimacao",
+  "ferramentas_bricolage", "camaras_fotografia", "acessorios_carros", "oculos_acessorios", "bebes_criancas", "outros",
+] as const;
+
+const ADS_OBJECTIVES = ["REACH", "TRAFFIC", "PROFILE_VISITS", "POST_ENGAGEMENT", "MESSAGES", "LEADS", "VIDEO_VIEWS"] as const;
+const ADS_CONTEXTS = [
+  "ACCOMMODATION", "FLIGHTS", "IMMIGRATION_SERVICES", "INTERNATIONAL_EDUCATION", "LANGUAGE_COURSES",
+  "MONEY_TRANSFER", "RELOCATION", "STUDY_ABROAD", "TELECOMMUNICATIONS", "TOURISM", "TRAINING",
+  "TRANSPORT", "TRAVEL_INSURANCE", "TRAVEL_PLANNING", "WORK_ABROAD",
+] as const;
+
+function iso2List(value: unknown, max = 20): string[] | null {
+  if (value === undefined || value === null) return null;
+  if (!Array.isArray(value)) throw new BusinessToolError("invalid", "Check the country list");
+  const out: string[] = [];
+  for (const entry of value.slice(0, max)) {
+    if (typeof entry !== "string" || !/^[A-Z]{2}$/.test(entry)) throw new BusinessToolError("invalid", "Countries must be ISO alpha-2 (e.g. PT, BR)");
+    if (!out.includes(entry)) out.push(entry);
+  }
+  return out;
+}
+
+function langList(value: unknown, max = 12): string[] | null {
+  if (value === undefined || value === null) return null;
+  if (!Array.isArray(value)) throw new BusinessToolError("invalid", "Check the language list");
+  const out: string[] = [];
+  for (const entry of value.slice(0, max)) {
+    if (typeof entry !== "string" || !/^[a-z]{2}$/.test(entry)) throw new BusinessToolError("invalid", "Languages must be ISO 639-1 (e.g. pt, en)");
+    if (!out.includes(entry)) out.push(entry);
+  }
+  return out;
+}
+
+function contextList(value: unknown, max = 12): string[] | null {
+  if (value === undefined || value === null) return null;
+  if (!Array.isArray(value)) throw new BusinessToolError("invalid", "Check the interest list");
+  const allowed = new Set<string>(ADS_CONTEXTS);
+  const out: string[] = [];
+  for (const entry of value.slice(0, max)) {
+    if (typeof entry !== "string" || !allowed.has(entry)) throw new BusinessToolError("invalid", "Unknown interest for Ads targeting");
+    if (!out.includes(entry)) out.push(entry);
+  }
+  return out;
 }
 
 const DEFINITIONS: BusinessToolDefinition[] = [
@@ -297,6 +368,65 @@ const DEFINITIONS: BusinessToolDefinition[] = [
     },
   },
   {
+    name: "save_product_draft",
+    description: "Proposes saving a product as a DRAFT in the organization's HIMMIH BUY shop (never on sale: the team adds a photo and publishes it). The member confirms on a card first. Prefer a digital product when nothing needs shipping; for a physical one, say the country it is in.",
+    input: {
+      type: "object",
+      properties: {
+        name: { type: "string", minLength: 3, maxLength: 150 },
+        description: { type: "string", minLength: 10, maxLength: 5000 },
+        subcategory: { type: "string", enum: [...MARKET_SUBCATEGORIES] },
+        price: { type: "number", minimum: 0.1, maximum: 99999999.99 },
+        currency: { type: "string", enum: ["E", "EUR", "USD", "GBP", "CHF", "BRL", "AOA", "XOF", "MZN", "CAD", "AUD", "JPY"], description: "E = PanfiloCoins (default)." },
+        is_digital: { type: "boolean", description: "Digital product (no stock, no shipping). Default true." },
+        condition: { type: "string", enum: ["new", "like_new", "used", "refurbished"] },
+        brand: { type: "string", maxLength: 60 },
+        location_country: { type: "string", pattern: ISO2, description: "Where a physical product is, ISO alpha-2." },
+        location_city: { type: "string", maxLength: 80 },
+        stock: { type: "integer", minimum: 0, maximum: 1000000 },
+      },
+      required: ["name", "description", "subcategory", "price"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "market",
+    target: (args) => `product:${String(args.name ?? "").toLowerCase()}`,
+    prepare: async (args, deps) => {
+      const name = String(args.name ?? "");
+      const digital = args.is_digital !== false;
+      if (!digital && (typeof args.location_country !== "string" || !/^[A-Z]{2}$/.test(args.location_country))) {
+        throw new BusinessToolError("invalid", "A physical product needs the country it is in (ISO alpha-2)");
+      }
+      return { summary: productDraftSummary(deps.language, name) };
+    },
+    run: async (args, deps) => {
+      const digital = args.is_digital !== false;
+      const listing: Record<string, unknown> = {
+        name: args.name,
+        description: args.description,
+        subcategory: args.subcategory,
+        price: args.price,
+        currency: typeof args.currency === "string" ? args.currency : "E",
+        is_digital: digital,
+        condition: typeof args.condition === "string" ? args.condition : "new",
+        brand: typeof args.brand === "string" ? args.brand : "",
+      };
+      if (!digital) {
+        listing.location_country = args.location_country;
+        listing.location_city = typeof args.location_city === "string" ? args.location_city : "";
+        listing.stock = typeof args.stock === "number" ? args.stock : 1;
+        listing.pickup_available = true;
+        listing.local_contact = false;
+        listing.shipping_options = [];
+      }
+      const saved = await call(deps, "business_market_save_listing", { p_item_id: null, p_listing: listing });
+      const id = (saved as { id?: unknown } | null)?.id;
+      if (!isUuid(id)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_product_draft_saved" }));
+      return { id, status: "draft", link: `/market/${id}` };
+    },
+  },
+  {
     name: "get_relocation_overview",
     description: "The organization's employee relocation cases in figures: cases by status and stage, linked and invited employees, open and overdue tasks, the budget, and the next arrivals (destination, date and stage — no names).",
     input: { type: "object", properties: {} },
@@ -325,7 +455,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "get_ads_overview",
-    description: "The organization's HIMMIH Ads accounts: status, currency, active campaigns and this month's spend (in cents of the account's currency).",
+    description: "The organization's HIMMIH Ads accounts: id (needed to draft a campaign), name, status, currency, active campaigns and this month's spend (in cents of the account's currency). Call this before save_campaign_draft.",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,
@@ -335,15 +465,99 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       const value = (result ?? {}) as Record<string, any>;
       return {
         accounts: rows(value.accounts).slice(0, 10).map((row) => ({
+          id: isUuid(row.id) ? row.id : null,
           name: str(row.name, 80),
           status: str(row.status, 20),
           currency: str(row.currency, 3),
+          my_role: str(row.my_role, 40),
           active_campaigns: num(row.active_campaigns),
           spend_this_month_cents: num(row.spend_month_cents),
+          can_draft_campaign: typeof row.my_role === "string" && row.my_role.length > 0,
         })),
-        accounts_that_could_be_linked: rows(value.linkable).length,
+        accounts_that_could_be_linked: rows(value.linkable).map((row) => ({
+          id: isUuid(row.id) ? row.id : null,
+          name: str(row.name, 80),
+        })),
         link: "/ads",
       };
+    },
+  },
+  {
+    name: "save_campaign_draft",
+    description: "Proposes saving a HIMMIH Ads campaign as a DRAFT on a linked advertiser account (never published or charged: the team opens it in Ads to add creatives and submit). The member confirms on a card first. Call get_ads_overview first to get account_id. Creatives are not created here.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", description: "The linked Ads account id from get_ads_overview." },
+        name: { type: "string", minLength: 2, maxLength: 120 },
+        objective: { type: "string", enum: [...ADS_OBJECTIVES] },
+        budget_type: { type: "string", enum: ["DAILY", "LIFETIME"] },
+        budget_cents: { type: "integer", minimum: 100, maximum: 100000000, description: "Budget in cents of the account's currency (e.g. 5000 = 50.00)." },
+        start_at: { type: "string", description: "ISO start (optional)." },
+        end_at: { type: "string", description: "ISO end (optional; after start)." },
+        destination_countries: { type: "array", items: { type: "string", pattern: ISO2 }, description: "Audience destination countries, ISO alpha-2." },
+        current_countries: { type: "array", items: { type: "string", pattern: ISO2 }, description: "Where the audience is now, ISO alpha-2." },
+        languages: { type: "array", items: { type: "string", pattern: "[a-z]{2}" }, description: "Audience languages, ISO 639-1." },
+        contexts: {
+          type: "array",
+          items: { type: "string", enum: [...ADS_CONTEXTS] },
+          description: "Travel/immigration interest categories for targeting.",
+        },
+      },
+      required: ["account_id", "name", "objective", "budget_type", "budget_cents"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `campaign:${String(args.account_id ?? "")}:${String(args.name ?? "").toLowerCase()}`,
+    prepare: async (args, deps) => {
+      if (!isUuid(args.account_id)) throw new BusinessToolError("invalid", "Choose a linked Ads account");
+      const name = String(args.name ?? "").trim();
+      if (!name) throw new BusinessToolError("invalid", "The campaign needs a name");
+      iso2List(args.destination_countries);
+      iso2List(args.current_countries);
+      langList(args.languages);
+      contextList(args.contexts);
+      if (typeof args.start_at === "string" && typeof args.end_at === "string" && args.end_at <= args.start_at) {
+        throw new BusinessToolError("invalid", "The end date must be after the start date");
+      }
+      return { summary: campaignDraftSummary(deps.language, name) };
+    },
+    run: async (args, deps) => {
+      const targeting: Record<string, string[]> = {};
+      const destinations = iso2List(args.destination_countries);
+      const current = iso2List(args.current_countries);
+      const languages = langList(args.languages);
+      const contexts = contextList(args.contexts);
+      if (destinations?.length) targeting.destination_countries = destinations;
+      if (current?.length) targeting.current_countries = current;
+      if (languages?.length) targeting.languages = languages;
+      if (contexts?.length) targeting.contexts = contexts;
+      const draft = {
+        name: String(args.name).trim(),
+        objective: args.objective,
+        budget_type: args.budget_type,
+        budget_cents: args.budget_cents,
+        start_at: typeof args.start_at === "string" && args.start_at ? args.start_at : null,
+        end_at: typeof args.end_at === "string" && args.end_at ? args.end_at : null,
+        ad_set: {
+          placement_mode: "AUTO",
+          placements: [],
+          billing_event: "CPM",
+          frequency_cap_per_day: 3,
+          targeting,
+        },
+        creative_ids: [],
+      };
+      const saved = await call(deps, "business_ads_save_campaign_draft", {
+        p_account_id: args.account_id,
+        p_draft: draft,
+      });
+      const id = (saved as { id?: unknown } | null)?.id;
+      const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
+      if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_campaign_draft_saved" }));
+      return { id, account_id: accountId, status: "DRAFT", surface: "ads" };
     },
   },
   {
