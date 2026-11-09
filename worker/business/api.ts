@@ -41,6 +41,7 @@ import {
 } from "../sso/core";
 import { BUSINESS_SESSION_COOKIE, businessSessionCodec as codec, type BusinessSession } from "./session";
 import { IMAGE_HARD_LIMITS, IMAGE_PROFILES, judgeImage, measureImage, normalizeImage, storedImageType, type ImagesBinding } from "../imageProfile";
+import { AD_IMAGE_MAX_BYTES, AdImageError, inspectAdImage } from "../ads/media";
 import { formatPromptNow } from "../../src/lib/panfiloText";
 import { normalizeUserText } from "../../src/lib/textSecurity";
 import type { TurnHistoryMessage } from "../ai/assistant";
@@ -187,6 +188,12 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_ads_unlink_account: "write",
   // Panfilo.ai draft campaign on a linked Ads account (never published from Business).
   business_ads_save_campaign_draft: "write",
+  // business_ads_can_upload_creative is Worker-only (panfilo/media), like market/partner/org can_upload.
+  business_ads_list_creatives: "read",
+  business_ads_get_campaign: "read",
+  business_ads_save_creative: "write",
+  business_ads_attach_creatives: "write",
+  business_ads_submit_campaign: "write",
   // HIMMIH Partners V1.
   business_partner_overview: "read",
   business_partner_list_offers: "read",
@@ -258,7 +265,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
 };
 
 /** Service-role functions the Business Worker may call — and nothing else with that key. */
-const BUSINESS_SERVICE_RPCS = new Set(["platform_sso_redeem"]);
+const BUSINESS_SERVICE_RPCS = new Set(["platform_sso_redeem", "ads_register_media_asset"]);
 
 class BusinessHttpError extends Error {
   constructor(readonly status: number, message: string, readonly clearCookie = false) {
@@ -809,10 +816,12 @@ const MEASURED_UPLOAD_DAILY_BYTES = 200 * 1024 * 1024;
 
 interface MeasuredImageRoute {
   /** The database function that decides whether the caller may store this picture for the organization. */
-  permission: "business_market_can_upload" | "business_org_can_brand" | "business_partner_can_upload";
-  /** Where it lands, `<prefix>/<org>/<uuid>.<ext>`: the only path the matching save function accepts. */
-  prefix: "market-listings" | "org-branding" | "partner-offers";
+  permission: "business_market_can_upload" | "business_org_can_brand" | "business_partner_can_upload" | "business_ads_can_upload_creative";
+  /** Where it lands for org pictures; Ads creatives use `ads/<account>/…` instead. */
+  prefix: "market-listings" | "org-branding" | "partner-offers" | "ads";
   event: string;
+  /** Ads creative: also needs `account` query param; runs inspectAdImage and registers the asset. */
+  adsCreative?: boolean;
 }
 
 /**
@@ -840,33 +849,56 @@ function handleOrgImage(request: Request, url: URL, env: BusinessEnv, deps: Busi
 }
 
 /**
+ * POST /api/biz/panfilo/media?org=…&account=… (multipart, field "file") — a creative image for a
+ * linked Ads account, from a Panfilo.ai card. Same imageProfile + Ads inspectAdImage chain as
+ * /api/ads/creatives/upload; registered with ads_register_media_asset (service role) for this member.
+ */
+function handlePanfiloCreativeMedia(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  return storeMeasuredImage(request, url, env, deps, {
+    permission: "business_ads_can_upload_creative",
+    prefix: "ads",
+    event: "business_panfilo_creative_media_uploaded",
+    adsCreative: true,
+  });
+}
+
+/**
  * Stores one picture for an organization. Same-origin + session + CSRF like every write; the database
  * decides whether the caller may (route.permission). What is stored is decided by what the file
  * MEASURES (worker/imageProfile.ts, as the social upload route does): a readable image inside the
  * standard profile is kept as sent, one outside it is re-encoded here through the IMAGES binding, and
  * anything else — unreadable, a decompression bomb, a file that cannot be re-encoded, an animation —
- * is refused; the oversized original is never a fallback.
+ * is refused; the oversized original is never a fallback. Ads creatives then pass inspectAdImage and
+ * register through ads_register_media_asset — still one MEDIA.put.
  */
 async function storeMeasuredImage(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps, route: MeasuredImageRoute): Promise<Response> {
   const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
   await rateLimit(deps, session.uid, "upload");
   const org = url.searchParams.get("org") || "";
+  const accountId = url.searchParams.get("account") || "";
   if (!UUID_RE.test(org)) throw new BusinessHttpError(400, "Invalid request.");
+  if (route.adsCreative && !UUID_RE.test(accountId)) throw new BusinessHttpError(400, "Invalid request.");
+  const maxBytes = route.adsCreative ? AD_IMAGE_MAX_BYTES : IMAGE_HARD_LIMITS.MAX_INPUT_BYTES;
   const declared = Number(request.headers.get("Content-Length") || "0");
-  if (!declared || declared > IMAGE_HARD_LIMITS.MAX_INPUT_BYTES + 64 * 1024) throw new BusinessHttpError(413, "Request too large.");
+  if (!declared || declared > maxBytes + 64 * 1024) throw new BusinessHttpError(413, "Request too large.");
   const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
   if (type !== "multipart/form-data") throw new BusinessHttpError(415, "Invalid request.");
   if (!env.MEDIA) throw new BusinessHttpError(503, "HIMMIH Business is not configured yet.");
 
-  const allowed = await userRpc(env, session.at, route.permission, { p_org_id: org });
+  const allowed = await userRpc(
+    env,
+    session.at,
+    route.permission,
+    route.adsCreative ? { p_org_id: org, p_account_id: accountId } : { p_org_id: org },
+  );
   if (!allowed.ok) {
     const mapped = mapBusinessRpcError(allowed.status, allowed.data);
     throw new BusinessHttpError(mapped.status, mapped.error);
   }
 
-  const file = await readUploadedFile(request, deps, IMAGE_HARD_LIMITS.MAX_INPUT_BYTES + 64 * 1024);
-  if (!(file instanceof File) || file.size === 0 || file.size > IMAGE_HARD_LIMITS.MAX_INPUT_BYTES) {
-    throw new BusinessHttpError(413, MEASURED_IMAGE_MESSAGE);
+  const file = await readUploadedFile(request, deps, maxBytes + 64 * 1024);
+  if (!(file instanceof File) || file.size === 0 || file.size > maxBytes) {
+    throw new BusinessHttpError(413, route.adsCreative ? "Images must be 5 MB or smaller." : MEASURED_IMAGE_MESSAGE);
   }
   if (!(await deps.allowRateLimit(session.uid, "business-upload-bytes", 86400, MEASURED_UPLOAD_DAILY_BYTES, file.size))) {
     throw new BusinessHttpError(429, "Too many requests. Please wait a moment and try again.");
@@ -884,11 +916,51 @@ async function storeMeasuredImage(request: Request, url: URL, env: BusinessEnv, 
     bytes = normalized;
     measured = measureImage(bytes);
   }
-  const stored = measured ? storedImageType(measured.format) : null;
+  let stored = measured ? storedImageType(measured.format) : null;
   if (!stored) throw new BusinessHttpError(415, MEASURED_IMAGE_MESSAGE);
 
-  const key = `${route.prefix}/${org.toLowerCase()}/${crypto.randomUUID()}.${stored.extension}`;
+  let width: number | null = measured?.width ?? null;
+  let height: number | null = measured?.height ?? null;
+  if (route.adsCreative) {
+    // Ads rules on exactly what will be stored (same as /api/ads/creatives/upload).
+    try {
+      const image = inspectAdImage(bytes);
+      bytes = image.bytes;
+      stored = { extension: image.extension, contentType: image.type };
+      width = image.width;
+      height = image.height;
+    } catch (error) {
+      throw new BusinessHttpError(415, error instanceof AdImageError ? error.message : "The image could not be read.");
+    }
+  }
+
+  const key = route.adsCreative
+    ? `ads/${accountId.toLowerCase()}/${crypto.randomUUID()}.${stored.extension}`
+    : `${route.prefix}/${org.toLowerCase()}/${crypto.randomUUID()}.${stored.extension}`;
   await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: stored.contentType } });
+
+  if (route.adsCreative) {
+    const registered = await businessServiceRpc(env, "ads_register_media_asset", {
+      p_account_id: accountId,
+      p_user_id: session.uid,
+      p_media_key: key,
+      p_media_type: stored.contentType,
+      p_width: width,
+      p_height: height,
+      p_byte_size: bytes.byteLength,
+      p_sha256: await sha256Hex(bytes),
+    });
+    if (!registered.ok || !registered.data?.id) {
+      await env.MEDIA.delete(key).catch(() => undefined);
+      const mapped = mapBusinessRpcError(registered.status, registered.data);
+      throw new BusinessHttpError(mapped.status, mapped.error);
+    }
+    logEvent(route.event, { user: session.uid, org, account: accountId, normalized: verdict.action === "normalize" });
+    return jsonResponse(deps, {
+      data: { id: registered.data.id, media_key: key, width, height },
+    }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
+  }
+
   logEvent(route.event, { user: session.uid, org, format: measured?.format, normalized: verdict.action === "normalize" });
   return jsonResponse(deps, { data: { url: `/media/${key}` } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
 }
@@ -1057,6 +1129,7 @@ export async function handleBusinessRequest(request: Request, url: URL, env: Bus
     if (pathname === "/api/biz/panfilo/conversation" && request.method === "POST") return await handlePanfiloConversation(request, url, env, deps);
     if (pathname === "/api/biz/panfilo/reset" && request.method === "POST") return await handlePanfiloReset(request, url, env, deps);
     if (pathname === "/api/biz/panfilo/tool" && request.method === "POST") return await handlePanfiloTool(request, url, env, deps);
+    if (pathname === "/api/biz/panfilo/media" && request.method === "POST") return await handlePanfiloCreativeMedia(request, url, env, deps);
     if (pathname === "/api/biz/billing/card" && request.method === "POST") return await handleCardStart(request, url, env, deps);
     if (pathname === "/api/biz/billing/methods" && request.method === "GET") return await handleCardMethods(request, url, env, deps);
     if (pathname === "/api/biz/billing/confirm" && request.method === "POST") return await handleCardConfirm(request, url, env, deps);

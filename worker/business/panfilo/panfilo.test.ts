@@ -115,7 +115,10 @@ describe('the tools: as the member, by product, no personal data for the model',
   it('offers only the tools of the products that are on', () => {
     expect(businessToolsFor({ market: true }).map((tool) => tool.name)).toEqual(['get_sales_overview', 'list_products', 'save_product_draft', 'get_audience_insights']);
     expect(businessToolsFor({ talent: true, relocation: false }).map((tool) => tool.name)).toEqual(['get_hiring_overview', 'search_talents', 'save_job_draft', 'get_audience_insights']);
-    expect(businessToolsFor({ ads: true }).map((tool) => tool.name)).toEqual(['get_ads_overview', 'save_campaign_draft', 'get_audience_insights']);
+    expect(businessToolsFor({ ads: true }).map((tool) => tool.name)).toEqual([
+      'get_ads_overview', 'save_campaign_draft', 'list_ads_creatives', 'get_ads_campaign',
+      'save_creative_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft', 'get_audience_insights',
+    ]);
     // The audience figures serve sales and hiring alike: offered whatever is on.
     expect(businessToolsFor(null).map((tool) => tool.name)).toEqual(['get_audience_insights']);
     // Business has its own tools: none of the member's journey tools.
@@ -333,6 +336,71 @@ describe('an Ads campaign draft: proposed on a card, saved only with confirmatio
       name: 'save_campaign_draft',
       args: { ...CAMPAIGN_DRAFT, start_at: '2026-12-10T00:00:00Z', end_at: '2026-12-01T00:00:00Z' },
     }, executor(rpc))).toMatchObject({ status: 'error', code: 'invalid' });
+  });
+});
+
+describe('an Ads creative: proposed on a card, saved only with media + confirmation', () => {
+  const CREATIVE = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const MEDIA = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const CREATIVE_DRAFT = {
+    account_id: ACCOUNT,
+    name: 'Study in Lisbon',
+    headline: 'Study in Lisbon',
+    primary_text: 'Open day for international students.',
+    cta: 'LEARN_MORE',
+    destination_url: 'https://a-consulting.pt/',
+  };
+
+  it('proposes without writing, and refuses confirm without media_asset_id', async () => {
+    const { rpc } = rpcMock({});
+    const proposal = await runBusinessTool({ name: 'save_creative_draft', args: CREATIVE_DRAFT }, executor(rpc));
+    expect(proposal).toMatchObject({ status: 'confirmation_required', name: 'save_creative_draft' });
+    if (proposal.status !== 'confirmation_required') throw new Error('expected a proposal');
+    expect(rpc).not.toHaveBeenCalled();
+    expect(await runBusinessTool({
+      name: 'save_creative_draft', args: CREATIVE_DRAFT, confirmToken: proposal.token,
+    }, executor(rpc))).toMatchObject({ status: 'error', code: 'invalid' });
+  });
+
+  it('saves the creative after confirmation with media_asset_id', async () => {
+    const withMedia = { ...CREATIVE_DRAFT, media_asset_id: MEDIA };
+    const proposal = await runBusinessTool({ name: 'save_creative_draft', args: withMedia }, executor(rpcMock({}).rpc));
+    if (proposal.status !== 'confirmation_required') throw new Error('expected a proposal');
+    const { rpc, calls } = rpcMock({
+      business_ads_save_creative: { ok: true, status: 200, data: { id: CREATIVE, account_id: ACCOUNT } },
+    });
+    const saved = await runBusinessTool({ name: 'save_creative_draft', args: withMedia, confirmToken: proposal.token }, executor(rpc));
+    expect(saved).toEqual({
+      status: 'ok', name: 'save_creative_draft', kind: 'write',
+      result: { id: CREATIVE, account_id: ACCOUNT, surface: 'ads' },
+    });
+    expect(calls[0].args).toMatchObject({
+      p_org_id: ORG, p_account_id: ACCOUNT,
+      p_draft: expect.objectContaining({ name: 'Study in Lisbon', media_asset_id: MEDIA, cta: 'LEARN_MORE' }),
+    });
+  });
+
+  it('attaches creatives and submits only after confirmation', async () => {
+    const attachArgs = {
+      account_id: ACCOUNT, campaign_id: CAMPAIGN, creative_ids: [CREATIVE], expected_version: 1,
+    };
+    const proposal = await runBusinessTool({ name: 'attach_creatives_to_campaign', args: attachArgs }, executor(rpcMock({}).rpc));
+    expect(proposal).toMatchObject({ status: 'confirmation_required' });
+    if (proposal.status !== 'confirmation_required') throw new Error('expected a proposal');
+    const { rpc } = rpcMock({
+      business_ads_attach_creatives: { ok: true, status: 200, data: { id: CAMPAIGN, account_id: ACCOUNT, version: 2 } },
+    });
+    expect(await runBusinessTool({ name: 'attach_creatives_to_campaign', args: attachArgs, confirmToken: proposal.token }, executor(rpc)))
+      .toMatchObject({ status: 'ok', result: { id: CAMPAIGN, account_id: ACCOUNT, version: 2, status: 'DRAFT' } });
+
+    const submitArgs = { account_id: ACCOUNT, campaign_id: CAMPAIGN, expected_version: 2, name: 'Students PT' };
+    const submitProposal = await runBusinessTool({ name: 'submit_campaign_draft', args: submitArgs }, executor(rpcMock({}).rpc));
+    if (submitProposal.status !== 'confirmation_required') throw new Error('expected a proposal');
+    const submitRpc = rpcMock({
+      business_ads_submit_campaign: { ok: true, status: 200, data: { id: CAMPAIGN, account_id: ACCOUNT, status: 'PENDING_REVIEW' } },
+    }).rpc;
+    expect(await runBusinessTool({ name: 'submit_campaign_draft', args: submitArgs, confirmToken: submitProposal.token }, executor(submitRpc)))
+      .toMatchObject({ status: 'ok', result: { id: CAMPAIGN, status: 'PENDING_REVIEW' } });
   });
 });
 

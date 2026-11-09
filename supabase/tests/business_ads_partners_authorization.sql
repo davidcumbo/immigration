@@ -184,6 +184,16 @@ select pg_temp.check((public.business_ads_save_campaign_draft(
 ) ->> 'status') = 'DRAFT', 'recruiter campaign manager drafts');
 reset role;
 
+-- Panfilo creative upload gate + list/get on the linked account.
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.check(public.business_ads_can_upload_creative(pg_temp.id('OA'), pg_temp.id('AD1')) is true, 'owner may upload creative media');
+select pg_temp.check(jsonb_typeof(public.business_ads_list_creatives(pg_temp.id('OA'), pg_temp.id('AD1'))) = 'array', 'list creatives');
+select pg_temp.check((public.business_ads_get_campaign(pg_temp.id('OA'), pg_temp.id('AD1'), pg_temp.id('CAMP')) -> 'campaign' ->> 'status') = 'DRAFT', 'get draft campaign');
+reset role;
+select pg_temp.act('N'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.business_ads_can_upload_creative(%L, %L)$q$, pg_temp.id('OA'), pg_temp.id('AD1')), 'not found');
+reset role;
+
 -- Unlink by the organization owner; Ads access stays as it was.
 select pg_temp.act('A'); set local role authenticated;
 select public.business_ads_unlink_account(pg_temp.id('OA'), pg_temp.id('AD3'));

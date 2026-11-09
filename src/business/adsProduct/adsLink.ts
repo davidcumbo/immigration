@@ -27,6 +27,11 @@ export function adsCampaignEditUrl(accountId: string, campaignId: string): strin
   return `${base}/campaigns/${encodeURIComponent(campaignId)}/edit?account=${encodeURIComponent(accountId)}`;
 }
 
+/** Opens the creatives library for one advertiser account. */
+export function adsCreativesUrl(accountId: string): string {
+  return `${adsOrigin()}/creatives?account=${encodeURIComponent(accountId)}`;
+}
+
 export function formatMoney(cents: number, currency: string): string {
   try {
     return new Intl.NumberFormat(activeBusinessLocale(), { style: 'currency', currency }).format(Number(cents || 0) / 100);

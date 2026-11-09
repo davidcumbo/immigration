@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Briefcase, Check, Megaphone, Package, X } from 'lucide-react';
+import { Briefcase, Check, ImagePlus, Megaphone, Package, X } from 'lucide-react';
 import { safeExternalHref } from '../../lib/safeUrl';
-import { adsCampaignEditUrl } from '../adsProduct/adsLink';
-import { panfiloPost } from '../api';
+import { adsCampaignEditUrl, adsCreativesUrl } from '../adsProduct/adsLink';
+import { panfiloPost, uploadPanfiloCreativeImage } from '../api';
 import { useBusinessT } from '../i18n';
 import type { PanfiloProposal } from './types';
 
@@ -17,21 +17,37 @@ interface ToolOutcome {
   status: 'ok' | 'confirmation_required' | 'refused' | 'error';
   code?: string;
   message?: string;
+  token?: string;
   result?: { link?: unknown; id?: unknown; account_id?: unknown; surface?: unknown };
 }
 
 const DESCRIPTION_PREVIEW = 420;
 
-type CardKind = 'save_job_draft' | 'save_product_draft' | 'save_campaign_draft';
+type CardKind =
+  | 'save_job_draft'
+  | 'save_product_draft'
+  | 'save_campaign_draft'
+  | 'save_creative_draft'
+  | 'attach_creatives_to_campaign'
+  | 'submit_campaign_draft';
 
 function isCardKind(tool: string): tool is CardKind {
-  return tool === 'save_job_draft' || tool === 'save_product_draft' || tool === 'save_campaign_draft';
+  return tool === 'save_job_draft'
+    || tool === 'save_product_draft'
+    || tool === 'save_campaign_draft'
+    || tool === 'save_creative_draft'
+    || tool === 'attach_creatives_to_campaign'
+    || tool === 'submit_campaign_draft';
+}
+
+function sameArgs(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /**
- * A change Panfilo.ai proposed — a job, a product or an Ads campaign kept as a DRAFT. Nothing
- * happened yet: the member reads what would be saved and decides. Confirm sends the card back with
- * its token; the Worker runs it only for this member, this organization and exactly these arguments.
+ * A change Panfilo.ai proposed — a job, a product, an Ads campaign/creative, or a submit.
+ * Nothing happened yet: the member reads what would be saved and decides. Confirm sends the card
+ * back with its token; the Worker runs it only for this member, this organization and these args.
  */
 export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: {
   proposal: PanfiloProposal;
@@ -43,26 +59,79 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
   const { t } = useBusinessT();
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [mediaAssetId, setMediaAssetId] = useState(
+    typeof proposal.args.media_asset_id === 'string' ? proposal.args.media_asset_id : '',
+  );
+  const [uploadName, setUploadName] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   if (!isCardKind(proposal.tool)) return null;
   const args = proposal.args;
   const text = (key: string) => (typeof args[key] === 'string' ? args[key] as string : '');
   const expired = proposal.expiresAt > 0 && proposal.expiresAt < Date.now();
+  const accountId = text('account_id');
+
+  async function onCreativeFile(file: File | undefined) {
+    if (!file || !accountId) return;
+    setUploadError(null);
+    setBusy(true);
+    try {
+      const id = await uploadPanfiloCreativeImage(orgId, accountId, file);
+      setMediaAssetId(id);
+      setUploadName(file.name);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : t('panfilo.card.uploadFailed'));
+      setMediaAssetId('');
+      setUploadName(null);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function confirm() {
     setBusy(true);
+    setUploadError(null);
     try {
+      let confirmArgs: Record<string, unknown> = { ...args };
+      if (proposal.tool === 'save_creative_draft') {
+        if (!mediaAssetId) {
+          onOutcome({ state: 'error', message: t('panfilo.card.needImage') });
+          return;
+        }
+        confirmArgs = { ...args, media_asset_id: mediaAssetId };
+      }
+
+      let token = proposal.token;
+      if (!sameArgs(confirmArgs, args)) {
+        const remint = await panfiloPost<ToolOutcome>('tool', {
+          org_id: orgId, tool: proposal.tool, args: confirmArgs, language,
+        });
+        if (remint?.status !== 'confirmation_required' || typeof remint.token !== 'string') {
+          onOutcome({ state: 'error', message: remint?.message || t('panfilo.card.failed') });
+          return;
+        }
+        token = remint.token;
+      }
+
       const result = await panfiloPost<ToolOutcome>('tool', {
-        org_id: orgId, tool: proposal.tool, args, confirmToken: proposal.token, language,
+        org_id: orgId, tool: proposal.tool, args: confirmArgs, confirmToken: token, language,
       });
       if (result?.status !== 'ok') {
-        onOutcome({ state: 'error', message: t('panfilo.card.failed') });
+        onOutcome({ state: 'error', message: result?.message || t('panfilo.card.failed') });
         return;
       }
-      if (proposal.tool === 'save_campaign_draft') {
+      if (proposal.tool === 'save_campaign_draft' || proposal.tool === 'attach_creatives_to_campaign' || proposal.tool === 'submit_campaign_draft') {
         const id = typeof result.result?.id === 'string' ? result.result.id : null;
-        const accountId = typeof result.result?.account_id === 'string' ? result.result.account_id : null;
-        onOutcome(id && accountId
-          ? { state: 'saved', link: adsCampaignEditUrl(accountId, id), external: true }
+        const acc = typeof result.result?.account_id === 'string' ? result.result.account_id : null;
+        onOutcome(id && acc
+          ? { state: 'saved', link: adsCampaignEditUrl(acc, id), external: true }
+          : { state: 'error', message: t('panfilo.card.failed') });
+        return;
+      }
+      if (proposal.tool === 'save_creative_draft') {
+        const acc = typeof result.result?.account_id === 'string' ? result.result.account_id : accountId || null;
+        onOutcome(acc
+          ? { state: 'saved', link: adsCreativesUrl(acc), external: true }
           : { state: 'error', message: t('panfilo.card.failed') });
         return;
       }
@@ -82,19 +151,42 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
     ? t('panfilo.card.jobDraft')
     : proposal.tool === 'save_product_draft'
       ? t('panfilo.card.productDraft')
-      : t('panfilo.card.campaignDraft');
+      : proposal.tool === 'save_creative_draft'
+        ? t('panfilo.card.creativeDraft')
+        : proposal.tool === 'attach_creatives_to_campaign'
+          ? t('panfilo.card.attachCreatives')
+          : proposal.tool === 'submit_campaign_draft'
+            ? t('panfilo.card.submitCampaign')
+            : t('panfilo.card.campaignDraft');
   const Icon = proposal.tool === 'save_job_draft' ? Briefcase : proposal.tool === 'save_product_draft' ? Package : Megaphone;
-  const title = proposal.tool === 'save_product_draft' ? text('name') : text('name') || text('title');
+  const title = proposal.tool === 'save_product_draft' || proposal.tool === 'save_creative_draft' || proposal.tool === 'save_campaign_draft' || proposal.tool === 'submit_campaign_draft'
+    ? text('name') || text('title')
+    : proposal.tool === 'attach_creatives_to_campaign'
+      ? t('panfilo.card.attachCreatives')
+      : text('name') || text('title');
   const note = proposal.tool === 'save_job_draft'
     ? t('panfilo.card.note')
     : proposal.tool === 'save_product_draft'
       ? t('panfilo.card.productNote')
-      : t('panfilo.card.campaignNote');
+      : proposal.tool === 'save_creative_draft'
+        ? t('panfilo.card.creativeNote')
+        : proposal.tool === 'attach_creatives_to_campaign'
+          ? t('panfilo.card.attachNote')
+          : proposal.tool === 'submit_campaign_draft'
+            ? t('panfilo.card.submitNote')
+            : t('panfilo.card.campaignNote');
+  const confirmLabel = proposal.tool === 'submit_campaign_draft'
+    ? t('panfilo.card.confirmSubmit')
+    : proposal.tool === 'attach_creatives_to_campaign'
+      ? t('panfilo.card.confirmAttach')
+      : t('panfilo.card.confirm');
 
-  const description = text('description');
+  const description = text('description') || text('primary_text') || text('headline');
   const salary = proposal.tool === 'save_job_draft' && (typeof args.salary_min === 'number' || typeof args.salary_max === 'number')
     ? `${[args.salary_min, args.salary_max].filter((n) => typeof n === 'number').join(' – ')} ${text('salary_currency')} · ${t(`panfilo.card.period.${text('salary_period') || 'MONTH'}`)}`
     : null;
+  const creativeCount = Array.isArray(args.creative_ids) ? args.creative_ids.filter((id) => typeof id === 'string').length : 0;
+  const confirmDisabled = busy || (proposal.tool === 'save_creative_draft' && !mediaAssetId);
 
   return (
     <section className="mt-4 rounded-2xl border border-biz-border bg-biz-surface p-4" aria-label={proposal.summary} data-testid="panfilo-proposal">
@@ -129,6 +221,16 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
               ].filter(Boolean).join(' · ')}
             </span>
           )}
+          {proposal.tool === 'save_creative_draft' && (
+            <span className="block text-sm text-biz-muted">
+              {[text('cta'), text('destination_url')].filter(Boolean).join(' · ')}
+            </span>
+          )}
+          {proposal.tool === 'attach_creatives_to_campaign' && (
+            <span className="block text-sm text-biz-muted">
+              {t('panfilo.card.creativeCount').replace('{n}', String(creativeCount))}
+            </span>
+          )}
         </span>
       </header>
       {salary && <p className="mt-2 text-sm text-biz-text-2">{salary}</p>}
@@ -149,7 +251,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
           ].filter(Boolean).join(' · ') || t('panfilo.card.campaignAudienceOpen')}
         </p>
       )}
-      {description && (
+      {description && proposal.tool !== 'save_creative_draft' && (
         <>
           <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-biz-text-2">
             {expanded || description.length <= DESCRIPTION_PREVIEW ? description : `${description.slice(0, DESCRIPTION_PREVIEW).trimEnd()}…`}
@@ -161,11 +263,37 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
           )}
         </>
       )}
+      {proposal.tool === 'save_creative_draft' && (
+        <div className="mt-3 space-y-2">
+          {text('headline') && <p className="text-sm font-semibold text-biz-text">{text('headline')}</p>}
+          {text('primary_text') && <p className="whitespace-pre-line text-sm text-biz-text-2">{text('primary_text')}</p>}
+          <input
+            ref={fileInput}
+            id="panfilo-creative-file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={(event) => void onCreativeFile(event.target.files?.[0])}
+          />
+          <button
+            type="button"
+            className="biz-btn"
+            disabled={busy || expired || outcome?.state === 'saved' || outcome?.state === 'dismissed'}
+            onClick={() => fileInput.current?.click()}
+          >
+            <ImagePlus className="h-4 w-4" aria-hidden="true" />
+            {uploadName || t('panfilo.card.uploadImage')}
+          </button>
+          {mediaAssetId && <p className="text-xs text-biz-muted">{t('panfilo.card.imageReady')}</p>}
+          {uploadError && <p className="text-sm font-semibold text-biz-danger" role="alert">{uploadError}</p>}
+        </div>
+      )}
       <p className="mt-3 text-xs text-biz-muted">{note}</p>
 
       {outcome?.state === 'saved' ? (
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-biz-text">
-          <Check className="h-4 w-4 text-biz-accent-text" aria-hidden="true" />{t('panfilo.card.saved')}
+          <Check className="h-4 w-4 text-biz-accent-text" aria-hidden="true" />
+          {proposal.tool === 'submit_campaign_draft' ? t('panfilo.card.submitted') : t('panfilo.card.saved')}
           {outcome.external ? (
             <a href={safeExternalHref(outcome.link)} className="biz-btn" target="_blank" rel="noopener noreferrer">{t('panfilo.card.openAds')}</a>
           ) : (
@@ -178,8 +306,8 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
         <p className="mt-3 text-sm text-biz-muted">{t('panfilo.card.expired')}</p>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="biz-btn-primary" disabled={busy} onClick={() => void confirm()}>
-            <Check className="h-4 w-4" aria-hidden="true" />{busy ? t('common.sending') : t('panfilo.card.confirm')}
+          <button type="button" className="biz-btn-primary" disabled={confirmDisabled} onClick={() => void confirm()}>
+            <Check className="h-4 w-4" aria-hidden="true" />{busy ? t('common.sending') : confirmLabel}
           </button>
           <button type="button" className="biz-btn" disabled={busy} onClick={() => onOutcome({ state: 'dismissed' })}>
             <X className="h-4 w-4" aria-hidden="true" />{t('panfilo.card.dismiss')}

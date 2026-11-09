@@ -297,7 +297,8 @@ HIMMIH staff can use it while off, to prepare the launch). The same Panfilo.ai, 
   (with ids), and three changes proposed on a card and run only when the member confirms
   (`POST /api/biz/panfilo/tool`, a token bound to the member, the organization and the exact
   arguments): a job DRAFT, a shop product DRAFT, and an Ads campaign DRAFT on a linked account
-  (`business_ads_save_campaign_draft` — never published or charged; the team finishes creatives in
+  (`business_ads_save_campaign_draft`, creatives via `business_ads_save_creative` + `/api/biz/panfilo/media`,
+  attach/submit bridges — never published or charged without a confirmation card; the team can also finish creatives in
   Ads). It never ranks, scores or decides about a person; documents are drafts for a lawyer.
 - **Target groups and country strategies** (`20261106160200_himmih_business_audience.sql`, not
   applied): the tool `get_audience_insights` (offered whatever products are on) reads a daily

@@ -130,6 +130,36 @@ function campaignDraftSummary(language: string, name: string): string {
   }
 }
 
+function creativeDraftSummary(language: string, name: string): string {
+  switch (language) {
+    case "pt": return `Guardar o criativo «${name}» na conta Ads (a campanha não é publicada)`;
+    case "fr": return `Enregistrer la création « ${name} » sur le compte Ads (la campagne n’est pas publiée)`;
+    case "es": return `Guardar el creativo «${name}» en la cuenta Ads (la campaña no se publica)`;
+    case "sw": return `Hifadhi ubunifu “${name}” katika akaunti ya Ads (kampeni haichapishwi)`;
+    default: return `Save the creative “${name}” on the Ads account (the campaign is not published)`;
+  }
+}
+
+function attachCreativesSummary(language: string, count: number): string {
+  switch (language) {
+    case "pt": return `Associar ${count} criativo(s) à campanha em rascunho`;
+    case "fr": return `Associer ${count} création(s) à la campagne brouillon`;
+    case "es": return `Asociar ${count} creativo(s) a la campaña en borrador`;
+    case "sw": return `Ambatisha ubunifu ${count} kwenye kampeni rasimu`;
+    default: return `Attach ${count} creative(s) to the draft campaign`;
+  }
+}
+
+function submitCampaignSummary(language: string, name: string): string {
+  switch (language) {
+    case "pt": return `Submeter a campanha «${name}» a revisão no HIMMIH Ads (pode reservar orçamento)`;
+    case "fr": return `Soumettre la campagne « ${name} » à révision dans HIMMIH Ads (peut réserver le budget)`;
+    case "es": return `Enviar la campaña «${name}» a revisión en HIMMIH Ads (puede reservar presupuesto)`;
+    case "sw": return `Wasilisha kampeni “${name}” kwa ukaguzi katika HIMMIH Ads (inaweza kuhifadhi bajeti)`;
+    default: return `Submit the campaign “${name}” for review in HIMMIH Ads (may reserve budget)`;
+  }
+}
+
 const MARKET_SUBCATEGORIES = [
   "tenis_sapatilhas", "telemoveis_tecnologia", "moda_masculina", "moda_feminina", "relogios_acessorios",
   "computadores_tablets", "eletrodomesticos_cozinha", "perfumes_cosmeticos", "saude_suplementos",
@@ -139,6 +169,7 @@ const MARKET_SUBCATEGORIES = [
 ] as const;
 
 const ADS_OBJECTIVES = ["REACH", "TRAFFIC", "PROFILE_VISITS", "POST_ENGAGEMENT", "MESSAGES", "LEADS", "VIDEO_VIEWS"] as const;
+const ADS_CTAS = ["LEARN_MORE", "BOOK_NOW", "APPLY_NOW", "CONTACT_US", "SIGN_UP", "GET_QUOTE", "SEND_MESSAGE", "VIEW_PROFILE"] as const;
 const ADS_CONTEXTS = [
   "ACCOMMODATION", "FLIGHTS", "IMMIGRATION_SERVICES", "INTERNATIONAL_EDUCATION", "LANGUAGE_COURSES",
   "MONEY_TRANSFER", "RELOCATION", "STUDY_ABROAD", "TELECOMMUNICATIONS", "TOURISM", "TRAINING",
@@ -558,6 +589,182 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
       console.log(JSON.stringify({ event: "business_panfilo_campaign_draft_saved" }));
       return { id, account_id: accountId, status: "DRAFT", surface: "ads" };
+    },
+  },
+  {
+    name: "list_ads_creatives",
+    description: "Creatives already on a linked Ads account: id, name, headline, CTA, review status. Call before attach_creatives_to_campaign.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["account_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "ads",
+    run: (args, deps) => call(deps, "business_ads_list_creatives", { p_account_id: args.account_id }),
+    forModel: (result) => ({
+      creatives: rows(result).slice(0, MAX_ROWS).map((row) => ({
+        id: isUuid(row.id) ? row.id : null,
+        name: str(row.name, 80),
+        headline: str(row.headline, 60),
+        cta: str(row.cta, 40),
+        review_status: str(row.review_status, 20),
+        format: str(row.format, 20),
+      })),
+    }),
+  },
+  {
+    name: "get_ads_campaign",
+    description: "One draft campaign on a linked Ads account: id, name, status, version (needed to attach creatives or submit), and creative_ids already on it.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        campaign_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["account_id", "campaign_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "ads",
+    run: (args, deps) => call(deps, "business_ads_get_campaign", { p_account_id: args.account_id, p_campaign_id: args.campaign_id }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      const campaign = value.campaign ?? {};
+      return {
+        id: isUuid(campaign.id) ? campaign.id : null,
+        name: str(campaign.name, 120),
+        status: str(campaign.status, 30),
+        version: num(campaign.version),
+        objective: str(campaign.objective, 40),
+        budget_cents: num(campaign.budget_cents),
+        creative_ids: Array.isArray(value.creative_ids) ? value.creative_ids.filter(isUuid).slice(0, 5) : [],
+        account_id: isUuid(value.account_id) ? value.account_id : null,
+      };
+    },
+  },
+  {
+    name: "save_creative_draft",
+    description: "Proposes saving a new Ads creative (image already uploaded on the confirmation card as media_asset_id). The member confirms on a card first. Never publishes a campaign.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        name: { type: "string", minLength: 2, maxLength: 120 },
+        headline: { type: "string", minLength: 2, maxLength: 60 },
+        primary_text: { type: "string", maxLength: 300 },
+        cta: { type: "string", enum: [...ADS_CTAS] },
+        destination_url: { type: "string", minLength: 12, maxLength: 500, description: "Public https:// destination." },
+        media_asset_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", description: "Filled after the member uploads the image on the card." },
+      },
+      required: ["account_id", "name", "headline", "cta", "destination_url"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `creative:${String(args.account_id ?? "")}:${String(args.name ?? "").toLowerCase()}`,
+    prepare: async (args, deps) => {
+      if (!isUuid(args.account_id)) throw new BusinessToolError("invalid", "Choose a linked Ads account");
+      const name = String(args.name ?? "").trim();
+      if (!name) throw new BusinessToolError("invalid", "The creative needs a name");
+      const destination = String(args.destination_url ?? "").trim();
+      if (!/^https:\/\//i.test(destination)) throw new BusinessToolError("invalid", "The destination must be a public https:// address");
+      return { summary: creativeDraftSummary(deps.language, name) };
+    },
+    run: async (args, deps) => {
+      if (!isUuid(args.media_asset_id)) throw new BusinessToolError("invalid", "Upload an image for this ad on the card first");
+      const saved = await call(deps, "business_ads_save_creative", {
+        p_account_id: args.account_id,
+        p_draft: {
+          name: String(args.name).trim(),
+          headline: String(args.headline).trim(),
+          primary_text: typeof args.primary_text === "string" ? args.primary_text.trim() : "",
+          cta: args.cta,
+          destination_url: String(args.destination_url).trim(),
+          media_asset_id: args.media_asset_id,
+        },
+      });
+      const id = (saved as { id?: unknown } | null)?.id;
+      const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
+      if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_creative_saved" }));
+      return { id, account_id: accountId, surface: "ads" };
+    },
+  },
+  {
+    name: "attach_creatives_to_campaign",
+    description: "Proposes attaching 1–5 existing creatives to a DRAFT campaign. Call get_ads_campaign first for version. The member confirms on a card.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        campaign_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        creative_ids: {
+          type: "array",
+          maxItems: 5,
+          items: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        },
+        expected_version: { type: "integer", minimum: 1, maximum: 1000000 },
+      },
+      required: ["account_id", "campaign_id", "creative_ids", "expected_version"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `campaign-attach:${String(args.campaign_id ?? "")}`,
+    prepare: async (args, deps) => {
+      const ids = Array.isArray(args.creative_ids) ? args.creative_ids.filter(isUuid) : [];
+      if (!ids.length) throw new BusinessToolError("invalid", "Choose between 1 and 5 creatives");
+      return { summary: attachCreativesSummary(deps.language, ids.length) };
+    },
+    run: async (args, deps) => {
+      const saved = await call(deps, "business_ads_attach_creatives", {
+        p_account_id: args.account_id,
+        p_campaign_id: args.campaign_id,
+        p_creative_ids: args.creative_ids,
+        p_expected_version: args.expected_version,
+      });
+      const id = (saved as { id?: unknown } | null)?.id ?? args.campaign_id;
+      const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
+      const version = (saved as { version?: unknown } | null)?.version;
+      if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_creatives_attached" }));
+      return { id, account_id: accountId, version, status: "DRAFT", surface: "ads" };
+    },
+  },
+  {
+    name: "submit_campaign_draft",
+    description: "Proposes submitting a DRAFT campaign for Ads review (may reserve budget). Call get_ads_campaign first for name and version. The member confirms on a card.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        campaign_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        expected_version: { type: "integer", minimum: 1, maximum: 1000000 },
+        name: { type: "string", minLength: 1, maxLength: 120, description: "Campaign name for the confirmation card (from get_ads_campaign)." },
+      },
+      required: ["account_id", "campaign_id", "expected_version", "name"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "ads",
+    target: (args) => `campaign-submit:${String(args.campaign_id ?? "")}`,
+    prepare: async (args, deps) => ({ summary: submitCampaignSummary(deps.language, String(args.name ?? "").trim() || "campaign") }),
+    run: async (args, deps) => {
+      const saved = await call(deps, "business_ads_submit_campaign", {
+        p_account_id: args.account_id,
+        p_campaign_id: args.campaign_id,
+        p_expected_version: args.expected_version,
+      });
+      const id = (saved as { id?: unknown } | null)?.id ?? args.campaign_id;
+      const accountId = (saved as { account_id?: unknown } | null)?.account_id ?? args.account_id;
+      const status = str((saved as { status?: unknown } | null)?.status, 40) ?? "PENDING_REVIEW";
+      if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_campaign_submitted" }));
+      return { id, account_id: accountId, status, surface: "ads" };
     },
   },
   {
