@@ -1285,7 +1285,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           analysis_excerpts: rows(row.sample_quotes).slice(0, 8).map((q) => str(q.excerpt, 160)).filter(Boolean),
         })),
         never_quote_messages: true,
-        note: "total_groups is internal context (full catalogue or filter match). Do not tell the member that number unless they ask how many groups exist. groups is a top slice by fit — recommend by origin/host/activity, never invent 'only one group'. Excerpts for analysis only; never quote. No 20-member floor here.",
+        note: "total_groups is internal only — do not state it unless asked. Pick a few groups that fit THIS organization's markets/sector (say how many align and name them with why). Never invent 'only one group'. Excerpts for analysis only; never quote. No 20-member floor here.",
       };
     },
   },
