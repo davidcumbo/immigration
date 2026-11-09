@@ -44,6 +44,7 @@ export default function AdsGuideHost({ storageId }: { storageId: string }) {
       reduceMotion={reduceMotion}
       translate={translate}
       laterLabel={t('guide.later')}
+      ignoreLabel={t('guide.ignore')}
       stepCount={stepCount}
       load={load}
       save={save}

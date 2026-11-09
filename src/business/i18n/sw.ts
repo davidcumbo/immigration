@@ -1713,6 +1713,7 @@ const sw: Record<string, string> = {
 
   // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
   'guide.later': 'Baadaye',
+  'guide.ignore': 'Puuza',
   'guide.stepCount': '{n} kati ya {total}',
   'guide.startCreate': 'Unda shirika lako ili kuanza.',
   'guide.createName': 'Andika jina la shirika lako.',

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isPanfiloStep, type GuideChapter, type GuideStep } from './chapters';
 import {
-  GUIDE_LATER_MS, guideFinished, guideLaterSet, mergeGuideProgress, onGuideSignal,
+  dismissGuideChapter, guideFinished, guideLaterSet, mergeGuideProgress, onGuideSignal,
   readLocalGuide, readLocalGuideLater, writeLocalGuide, writeLocalGuideLater,
   type GuideChapterName, type GuideLaterUntil, type GuideOutcome, type GuideProgress,
 } from './core';
@@ -22,7 +22,7 @@ import './guide.css';
  *
  * It never takes a tap: the dimmed screen and the ring let every touch through, and a step is done
  * when the member taps the real control (or the screen signals the action). "Mais tarde" puts the
- * chapter away for hours on this device; nothing is ever skipped.
+ * chapter away for hours on this device; on payment / optional chapters "Ignorar" marks it done.
  */
 
 const LOOK_EVERY_MS = 250;
@@ -273,6 +273,8 @@ export interface GuideHostProps {
   /** The product's words for a key, or '' when it has none (the step's own fallback is shown). */
   translate: (key: string) => string;
   laterLabel: string;
+  /** "Ignorar" / "Ignore" — used on chapters that must not force a payment or optional step. */
+  ignoreLabel: string;
   /** "2 de 7", in the product's language. */
   stepCount: (n: number, total: number) => string;
   load: () => Promise<GuideOutcome>;
@@ -282,7 +284,7 @@ export interface GuideHostProps {
 }
 
 export function GuideHost({
-  storageId, chapters, pathname, reduceMotion, translate, laterLabel, stepCount, load, save, className,
+  storageId, chapters, pathname, reduceMotion, translate, laterLabel, ignoreLabel, stepCount, load, save, className,
 }: GuideHostProps) {
   const names = useMemo(() => chapters.map((c) => c.name), [chapters]);
   const [state, setState] = useState<'loading' | 'on' | 'off'>('loading');
@@ -373,14 +375,21 @@ export function GuideHost({
   const putAway = useCallback(() => {
     const current = viewRef.current;
     if (!current) return;
+    const action = dismissGuideChapter(current.chapter);
+    if (action.kind === 'ignore') {
+      // Payment / booking / optional invites: count as done so the score is not held to a purchase.
+      record(current.chapter.name, action.step, action.done);
+      hide();
+      return;
+    }
     const next: GuideLaterUntil = {
       ...readLocalGuideLater(storageId),
-      [current.chapter.name]: Date.now() + GUIDE_LATER_MS,
+      [current.chapter.name]: action.until,
     };
     laterUntil.current = next;
     writeLocalGuideLater(storageId, next);
     hide();
-  }, [hide, storageId]);
+  }, [hide, record, storageId]);
 
   // ── Looking at the screen ─────────────────────────────────────────────────────────────────
 
@@ -484,7 +493,7 @@ export function GuideHost({
     });
   }, [advance, chapters, state]);
 
-  // Escape is "Mais tarde".
+  // Escape is the same exit as the bubble button (Mais tarde or Ignorar).
   useEffect(() => {
     if (!view) return;
     const onKey = (event: KeyboardEvent) => {
@@ -497,7 +506,7 @@ export function GuideHost({
   // The blurred screen does not scroll (the owner, 2026-11-07: "NÃO PODE FAZER SCROLLING na tela fusca"): the platform's one
   // counted lock (lib/scrollLock.ts — overflow, the touch guard and the iOS pin) is held while a bubble points at something
   // and let go the moment it does not, so a step that needs the page to move (a control just out of reach, which the guide
-  // brings into view itself) is never held still. The bubble's own "Mais tarde" is the way out.
+  // brings into view itself) is never held still. The bubble's own exit is the way out.
   useScrollLock(state === 'on' && view !== null, 'first-visit-guide');
 
   if (state !== 'on') return null;
@@ -509,6 +518,7 @@ export function GuideHost({
     : isPanfiloStep(step) ? 'Panfilo.ai'
     : count > 1 ? stepCount(view.index + 1, count)
     : null;
+  const exitLabel = view?.chapter.dismiss === 'ignore' ? ignoreLabel : laterLabel;
 
   return createPortal(
     <div className={['guide-root', reduceMotion && 'guide-root--still', className].filter(Boolean).join(' ')}>
@@ -520,7 +530,7 @@ export function GuideHost({
           key={`${view.chapter.name}:${view.index}:${view.which}`}
           text={translate(step.targets[view.which].text) || step.targets[view.which].fallback}
           tag={tag}
-          laterLabel={laterLabel}
+          laterLabel={exitLabel}
           shape={step.shape}
           place={step.place}
           target={view.box}

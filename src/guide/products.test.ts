@@ -67,11 +67,11 @@ function markersOf(chapters: readonly GuideChapter[]): string[] {
 
 const PRODUCTS = [
   { name: 'social', chapters: SOCIAL_CHAPTERS, names: SOCIAL_GUIDE_CHAPTERS, dirs: ['src/components', 'src/pages', 'src/panfiloChat'],
-    dictionaries: [socialEn, socialPt, socialFr, socialEs, socialSw], extra: ['guideLater', 'guideStepCount'] },
+    dictionaries: [socialEn, socialPt, socialFr, socialEs, socialSw], extra: ['guideLater', 'guideIgnore', 'guideStepCount'] },
   { name: 'HIMMIH Ads', chapters: ADS_CHAPTERS, names: ADS_GUIDE_CHAPTERS, dirs: ['src/ads'],
-    dictionaries: [adsEn, adsPt, adsFr, adsEs, adsSw], extra: ['guide.later', 'guide.stepCount'] },
+    dictionaries: [adsEn, adsPt, adsFr, adsEs, adsSw], extra: ['guide.later', 'guide.ignore', 'guide.stepCount'] },
   { name: 'HIMMIH Business', chapters: BUSINESS_CHAPTERS, names: BUSINESS_GUIDE_CHAPTERS, dirs: ['src/business'],
-    dictionaries: [bizEn, bizPt, bizFr, bizEs, bizSw], extra: ['guide.later', 'guide.stepCount'] },
+    dictionaries: [bizEn, bizPt, bizFr, bizEs, bizSw], extra: ['guide.later', 'guide.ignore', 'guide.stepCount'] },
 ] as const;
 
 describe('the guide in every product', () => {

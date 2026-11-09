@@ -1339,6 +1339,7 @@ const pt: Record<string, string> = {
 
   // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
   'guide.later': 'Mais tarde',
+  'guide.ignore': 'Ignorar',
   'guide.stepCount': '{n} de {total}',
   'guide.accountName': 'Dê um nome à sua conta de anunciante.',
   'guide.createPage': 'Os anúncios saem em nome de uma Página. Crie a sua primeiro.',

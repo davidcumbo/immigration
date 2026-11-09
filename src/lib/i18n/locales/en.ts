@@ -6522,8 +6522,9 @@ const en: Record<string, string> = {
   "evidenceRefTimeTitle": "Date and time (UTC)",
   "evidenceRefPlaceTitle": "Location ~10 m",
   "evidenceMemberTitle": "Bank-transfer payments",
-  // The first-visit guide (src/guide/; docs/guia-primeira-vez.md): its bubbles and "Mais tarde".
+  // The first-visit guide (src/guide/; docs/guia-primeira-vez.md): its bubbles, "Mais tarde" and "Ignorar".
   "guideLater": "Later",
+  "guideIgnore": "Ignore",
   "guideStepCount": "{n} of {total}",
   "guideFeedPlus": "Tap + to create.",
   "guideFeedStory": "Start with your first story.",

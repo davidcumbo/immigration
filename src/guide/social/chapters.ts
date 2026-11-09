@@ -118,6 +118,8 @@ export const SOCIAL_CHAPTERS: readonly GuideChapter[] = [
   {
     name: 'specialists',
     route: /^\/specialists\/?$/,
+    // Booking a consultation can cost money — Ignorar counts as done.
+    dismiss: 'ignore',
     steps: [
       step(target(marker('directory-search'), 'guideSpecialistsSearch', 'Procure um especialista pelo nome, país ou área.'), 'card'),
       step(target(`${marker('specialists-list')} ${marker('specialist-services')}`, 'guideSpecialistsServices', 'Veja os serviços de um especialista e marque uma consulta.'), 'card'),
@@ -126,6 +128,8 @@ export const SOCIAL_CHAPTERS: readonly GuideChapter[] = [
   {
     name: 'services',
     route: /^\/services\/?$/,
+    // Booking a paid service — Ignorar counts as done so nobody is forced to pay.
+    dismiss: 'ignore',
     steps: [
       step(target(marker('directory-search'), 'guideServicesSearch', 'Procure o serviço de que precisa.'), 'card'),
       step(target(marker('service-book'), 'guideServicesBook', 'Toque em Marcar para escolher o dia e a hora.'), 'card'),
@@ -134,6 +138,8 @@ export const SOCIAL_CHAPTERS: readonly GuideChapter[] = [
   {
     name: 'market',
     route: /^\/market\/?$/,
+    // Selling opens HIMMIH Business — optional commerce, Ignorar counts as done.
+    dismiss: 'ignore',
     steps: [
       step(target(`${marker('market-categories')} a`, 'guideMarketCategory', 'Escolha uma categoria para começar a explorar.'), 'card'),
       step(target(marker('market-sell'), 'guideMarketSell', 'Quer vender? Abra a sua loja no HIMMIH Business.'), 'card'),
@@ -186,6 +192,8 @@ export const SOCIAL_CHAPTERS: readonly GuideChapter[] = [
   {
     name: 'accessibility',
     route: /^\/settings\/?$/,
+    // Only for members who need it — Ignorar counts as done for everyone else.
+    dismiss: 'ignore',
     steps: [
       step(target(marker('settings-accessibility'), 'guideAccessibilityOpen', 'Vê mal ou cansa a vista? Comece aqui.'), 'card'),
       step(target(marker('a11y-vision-preset'), 'guideAccessibilityVision', 'Ligue o ajuste para a visão: texto maior, mais contraste e menos movimento.'), 'card'),

@@ -32,6 +32,8 @@ export const BUSINESS_CHAPTERS: readonly GuideChapter[] = [
   {
     name: 'biz_members',
     route: /^\/members\/?$/,
+    // Solo founders: Ignorar counts as done — inviting a team is optional.
+    dismiss: 'ignore',
     steps: [
       step(target(marker('biz-invite'), 'guide.membersInvite', 'Invite your team.'), 'card'),
       step(target(marker('biz-invite-email'), 'guide.membersEmail', 'Write their e-mail, choose the role and send.'), 'card'),
@@ -63,6 +65,8 @@ export const BUSINESS_CHAPTERS: readonly GuideChapter[] = [
   {
     name: 'biz_plan',
     route: /^\/plan\/?$/,
+    // Payment: Ignorar counts as done so the score never requires a purchase.
+    dismiss: 'ignore',
     steps: [step(target(marker('biz-plan-pay'), 'guide.planPay', 'Choose a plan and how to pay for it.'), 'card')],
   },
   {
