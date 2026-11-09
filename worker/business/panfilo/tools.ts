@@ -966,7 +966,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "get_ads_overview",
-    description: "The organization's HIMMIH Ads accounts: id (needed to draft a campaign), name, status, currency, active campaigns and this month's spend (in cents of the account's currency). Call this before save_campaign_draft.",
+    description: "The organization's linked HIMMIH Ads accounts: id (needed for every Ads tool), name, status, currency, campaigns_total, campaigns_by_status (DRAFT/ACTIVE/COMPLETED/… — never assume empty because active_campaigns is 0), creatives_total, ads_total, spend this month. Call this first; then list_ads_campaigns / list_ads_creatives / list_ads for the catalogue.",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,
@@ -982,6 +982,12 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           currency: str(row.currency, 3),
           my_role: str(row.my_role, 40),
           active_campaigns: num(row.active_campaigns),
+          campaigns_total: num(row.campaigns_total),
+          campaigns_by_status: row.campaigns_by_status && typeof row.campaigns_by_status === "object" && !Array.isArray(row.campaigns_by_status)
+            ? Object.fromEntries(Object.entries(row.campaigns_by_status as Record<string, unknown>).slice(0, 12).map(([k, v]) => [String(k).slice(0, 24), num(v)]))
+            : {},
+          creatives_total: num(row.creatives_total),
+          ads_total: num(row.ads_total),
           spend_this_month_cents: num(row.spend_month_cents),
           can_draft_campaign: typeof row.my_role === "string" && row.my_role.length > 0,
         })),
@@ -989,9 +995,83 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           id: isUuid(row.id) ? row.id : null,
           name: str(row.name, 80),
         })),
-        link: "/ads",
+        note: "campaigns_total/creatives_total/ads_total are the catalogue. active_campaigns is only status ACTIVE — drafts and completed still exist. Use list_ads_campaigns, list_ads_creatives, list_ads next.",
       };
     },
+  },
+  {
+    name: "list_ads_campaigns",
+    description: "Campaigns on a linked Ads account (newest first, up to 50): id, name, status (DRAFT, ACTIVE, COMPLETED, …), objective, budget, version. Optional status filter. Call get_ads_overview first for account_id. Use before get_ads_campaign / attach / submit.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        status: {
+          type: "string",
+          enum: ["DRAFT", "PENDING_PAYMENT", "PENDING_REVIEW", "APPROVED", "ACTIVE", "REJECTED", "LIMITED", "PAUSED", "SUSPENDED", "COMPLETED"],
+          description: "Optional: only this status.",
+        },
+      },
+      required: ["account_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "ads",
+    run: (args, deps) => call(deps, "business_ads_list_campaigns", {
+      p_account_id: args.account_id,
+      p_status: args.status ?? null,
+    }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      return {
+        campaigns: rows(value.items).slice(0, MAX_ROWS).map((row) => ({
+          id: isUuid(row.id) ? row.id : null,
+          name: str(row.name, 120),
+          status: str(row.status, 30),
+          objective: str(row.objective, 40),
+          budget_type: str(row.budget_type, 20),
+          budget_cents: num(row.budget_cents),
+          currency: str(row.currency, 3),
+          version: num(row.version),
+          impressions: num(row.impressions),
+          clicks: num(row.clicks),
+        })),
+      };
+    },
+  },
+  {
+    name: "list_ads",
+    description: "Ads on a linked Ads account (each is a creative running in a campaign): creative name/headline/CTA/review, campaign name/status. Call get_ads_overview first for account_id.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["account_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "ads",
+    run: (args, deps) => call(deps, "business_ads_list_ads", { p_account_id: args.account_id }),
+    forModel: (result) => ({
+      ads: rows(result).slice(0, MAX_ROWS).map((row) => {
+        const campaign = row.campaign && typeof row.campaign === "object" ? row.campaign as Record<string, unknown> : {};
+        const creative = row.creative && typeof row.creative === "object" ? row.creative as Record<string, unknown> : {};
+        return {
+          id: isUuid(row.id) ? row.id : null,
+          status: str(row.status, 30),
+          campaign_id: isUuid(campaign.id) ? String(campaign.id) : null,
+          campaign_name: str(campaign.name, 120),
+          campaign_status: str(campaign.status, 30),
+          creative_id: isUuid(creative.id) ? String(creative.id) : null,
+          creative_name: str(creative.name, 80),
+          headline: str(creative.headline, 60),
+          cta: str(creative.cta, 40),
+          review_status: str(creative.review_status, 20),
+          format: str(creative.format, 20),
+        };
+      }),
+    }),
   },
   {
     name: "save_campaign_draft",
@@ -1073,7 +1153,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "list_ads_creatives",
-    description: "Creatives already on a linked Ads account: id, name, headline, CTA, review status. Call before attach_creatives_to_campaign.",
+    description: "Creatives already on a linked Ads account (the library): id, name, headline, CTA, review status, format. Call get_ads_overview first for account_id. Use before attach_creatives_to_campaign or when the member asks what creatives exist.",
     input: {
       type: "object",
       properties: {
@@ -1098,7 +1178,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "get_ads_campaign",
-    description: "One draft campaign on a linked Ads account: id, name, status, version (needed to attach creatives or submit), and creative_ids already on it.",
+    description: "One campaign on a linked Ads account (any status): id, name, status, version (needed to attach creatives or submit a DRAFT), objective, budget, creative_ids. Call list_ads_campaigns first for the id.",
     input: {
       type: "object",
       properties: {

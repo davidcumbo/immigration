@@ -481,19 +481,26 @@ describe('runAssistantTurn — turns that end without an answer', () => {
     expect((await conversation()).messages).toHaveLength(1);
   });
 
-  it('cancels the model call when the browser goes away, settles, stores nothing and frees the lock', async () => {
+  it('keeps the model call when the browser goes away mid-answer, then stores and settles', async () => {
     const onCancel = vi.fn();
-    const hanging = vi.fn(async () => ({ upstream: sseUpstream([delta('Começo')], { hangAfter: 1, onCancel }), stage: 'primary:reasoning', modelId: GLM }));
-    const h = harness({ text: { callModel: hanging } });
+    const streaming = vi.fn(async () => ({
+      upstream: sseUpstream(
+        [delta('Começo'), delta(' e fim'), { choices: [], usage: { prompt_tokens: 100, completion_tokens: 10, total_tokens: 110 } }],
+        { onCancel },
+      ),
+      stage: 'primary:reasoning',
+      modelId: GLM,
+    }));
+    const h = harness({ text: { callModel: streaming } });
     const response = await h.runDiscovery();
     const reader = response.body!.getReader();
     await reader.read(); // start
     await reader.read(); // first delta
     await reader.cancel();
     await h.settle();
-    expect(onCancel).toHaveBeenCalled();
-    expect(h.turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ tokensEstimated: true }));
-    expect((await h.conversation()).messages).toHaveLength(1);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(h.turn.usage.settle).toHaveBeenCalled();
+    expect((await h.conversation()).messages).toHaveLength(3);
 
     const next = await h.runDiscovery('De novo', { ...h.discovery, callModel: vi.fn(async () => ({ upstream: okAnswer(), stage: 'primary:reasoning', modelId: GLM })) });
     expect(next.status).toBe(200);
@@ -546,16 +553,20 @@ describe('runAssistantTurn — the browser always hears from the server, and not
     expect((await h.runDiscovery('De novo', { ...h.discovery, callModel: okModel() })).status).toBe(200);
   });
 
-  it('gives the money back, cancels the call and frees the lock when the member leaves before the answer starts', async () => {
-    const never = vi.fn((_input: { signal?: AbortSignal }) => new Promise<TurnModelCall>(() => {}));
-    const h = harness({ text: { callModel: never } });
+  it('keeps the call going when the member leaves before the answer starts, then stores and settles it', async () => {
+    let answer: (call: TurnModelCall) => void = () => {};
+    const pending = vi.fn((signal?: AbortSignal) => new Promise<TurnModelCall>((resolve) => { answer = resolve; void signal; }));
+    const h = harness({ text: { callModel: pending } });
     const reader = (await h.runDiscovery()).body!.getReader();
     await reader.read(); // start
-    await reader.cancel();
+    await vi.waitFor(() => expect(pending).toHaveBeenCalled());
+    await reader.cancel(); // tab closed — the Worker must not stop
+    expect((pending.mock.calls[0]?.[0] as { signal?: AbortSignal } | undefined)?.signal?.aborted).toBe(false);
+    answer({ upstream: okAnswer(), stage: 'primary:journey', modelId: GLM });
     await h.settle();
-    await vi.waitFor(() => expect(h.turn.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String)));
-    expect(never.mock.calls[0][0].signal?.aborted).toBe(true);
-    expect(h.turn.usage.settle).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(h.turn.usage.settle).toHaveBeenCalled());
+    expect(h.turn.usage.release).not.toHaveBeenCalled();
+    expect((await h.conversation()).messages).toHaveLength(3);
     expect((await h.runDiscovery('De novo', { ...h.discovery, callModel: okModel() })).status).toBe(200);
   });
 
@@ -611,15 +622,15 @@ describe('runAssistantTurn — the browser always hears from the server, and not
     expect((await h.runDiscovery('Agora sim', { ...h.discovery, callModel: okModel() })).status).toBe(200);
   });
 
-  it('lets go of a browser that stopped reading without closing (a half-open connection): nothing stored, lock and turn freed', async () => {
+  it('finishes and stores the answer when a browser stops reading without closing (half-open connection)', async () => {
     vi.useFakeTimers();
     const h = harness();
     const reader = (await h.runDiscovery()).body!.getReader();
     await reader.read(); // start — and this browser never takes another byte
     await vi.advanceTimersByTimeAsync(CLIENT_STALL_MS + 5_000);
     await h.settle();
-    expect((await h.conversation()).messages).toHaveLength(1);
-    // The turn did not hang renewing its lock: the member's next message runs at once.
+    expect((await h.conversation()).messages).toHaveLength(3);
+    expect(h.turn.usage.settle).toHaveBeenCalled();
     expect((await h.runDiscovery('De novo', { ...h.discovery, callModel: okModel() })).status).toBe(200);
   });
 
@@ -814,19 +825,28 @@ describe('runAssistantTurn — the tool rounds that already ran are paid for on 
     expect(h.turn.usage.release).not.toHaveBeenCalled();
   };
 
-  it('settles them when the member leaves before the answer starts, instead of giving the whole hold back', async () => {
+  it('finishes tool rounds and stores the answer when the member leaves before it streams', async () => {
+    let answer: (call: TurnModelCall) => void = () => {};
     const h = harness();
-    const reader = (await runAssistantTurn('Marca-me uma consulta', withCall(h, windsDownOnCancel(ROUNDS)), h.turn)).body!.getReader();
+    const call = vi.fn((_signal?: AbortSignal) => new Promise<TurnModelCall>((resolve) => { answer = resolve; }));
+    const reader = (await runAssistantTurn('Marca-me uma consulta', withCall(h, call), h.turn)).body!.getReader();
     await reader.read(); // start
-    await reader.cancel();
+    await vi.waitFor(() => expect(call).toHaveBeenCalled());
+    await reader.cancel(); // leave — work continues
+    answer({ upstream: okAnswer(), stage: 'tools', modelId: GLM, extraUsage: ROUNDS });
     await h.settle();
-    roundsSettled(h);
-    expect((await h.conversation()).messages).toHaveLength(1);
-    // The lock is free: the next message is answered.
+    await vi.waitFor(() => expect(h.turn.usage.settle).toHaveBeenCalled());
+    expect(h.turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({
+      reservationId: RESERVATION,
+      inputTokens: 1200 + ROUNDS.inputTokens,
+      modelId: GLM,
+    }));
+    expect(h.turn.usage.release).not.toHaveBeenCalled();
+    expect((await h.conversation()).messages).toHaveLength(3);
     expect((await h.runDiscovery('De novo')).status).toBe(200);
-  });
+  }, 30_000);
 
-  it('gives the hold back when a cancelled call does not wind down in time — the turn waits only briefly', async () => {
+  it('gives the hold back when a timed-out call does not wind down in time — the turn waits only briefly', async () => {
     vi.useFakeTimers();
     const h = harness();
     const late = (signal?: AbortSignal) => new Promise<TurnModelCall>((resolve) => {
@@ -834,10 +854,11 @@ describe('runAssistantTurn — the tool rounds that already ran are paid for on 
       if (signal?.aborted) stop();
       else signal?.addEventListener('abort', stop, { once: true });
     });
-    const reader = (await runAssistantTurn('Olá', withCall(h, late), h.turn)).body!.getReader();
-    await reader.read(); // start
-    await reader.cancel();
-    await vi.advanceTimersByTimeAsync(ABANDONED_CALL_WAIT_MS + 100);
+    const raw = (await runAssistantTurn('Olá', withCall(h, late), h.turn)).text();
+    await vi.advanceTimersByTimeAsync(ANSWER_START_DEADLINE_MS + ABANDONED_CALL_WAIT_MS + 100);
+    const events = parse(await raw);
+    expect(events.map((e) => e.type)).toEqual(['start', 'error']);
+    expect(events[1].code).toBe('timeout');
     await vi.waitFor(() => expect(h.turn.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String)));
     expect(h.turn.usage.settle).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(10_000);

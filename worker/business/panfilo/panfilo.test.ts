@@ -122,7 +122,7 @@ describe('the tools: as the member, by product, no personal data for the model',
       'evaluate_application', 'move_application_stage', 'publish_job', 'get_community_pulse', 'get_audience_insights',
     ]);
     expect(businessToolsFor({ ads: true }).map((tool) => tool.name)).toEqual([
-      'get_ads_overview', 'save_campaign_draft', 'list_ads_creatives', 'get_ads_campaign',
+      'get_ads_overview', 'list_ads_campaigns', 'list_ads', 'save_campaign_draft', 'list_ads_creatives', 'get_ads_campaign',
       'save_creative_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft',
       'get_community_pulse', 'get_audience_insights',
     ]);
@@ -297,10 +297,14 @@ describe('an Ads campaign draft: proposed on a card, saved only with confirmatio
   it('gives the model the account ids from the overview', () => {
     const tool = BUSINESS_TOOL_DEFINITIONS.find((entry) => entry.name === 'get_ads_overview')!;
     const projected = tool.forModel!({
-      accounts: [{ id: ACCOUNT, name: 'YO', status: 'active', currency: 'USD', my_role: 'OWNER', active_campaigns: 0, spend_month_cents: 0 }],
+      accounts: [{
+        id: ACCOUNT, name: 'YO', status: 'active', currency: 'USD', my_role: 'OWNER',
+        active_campaigns: 0, campaigns_total: 4, campaigns_by_status: { DRAFT: 2, COMPLETED: 2 },
+        creatives_total: 2, ads_total: 4, spend_month_cents: 0,
+      }],
       linkable: [],
-    }) as { accounts: Array<{ id: string | null }> };
-    expect(projected.accounts[0].id).toBe(ACCOUNT);
+    }) as { accounts: Array<{ id: string | null; campaigns_total: number | null; creatives_total: number | null; ads_total: number | null }> };
+    expect(projected.accounts[0]).toMatchObject({ id: ACCOUNT, campaigns_total: 4, creatives_total: 2, ads_total: 4 });
   });
 
   it('first answers with a card and writes nothing', async () => {

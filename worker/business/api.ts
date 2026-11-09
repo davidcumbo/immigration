@@ -190,6 +190,8 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_ads_save_campaign_draft: "write",
   // business_ads_can_upload_creative is Worker-only (panfilo/media), like market/partner/org can_upload.
   business_ads_list_creatives: "read",
+  business_ads_list_campaigns: "read",
+  business_ads_list_ads: "read",
   business_ads_get_campaign: "read",
   business_ads_save_creative: "write",
   business_ads_attach_creatives: "write",
