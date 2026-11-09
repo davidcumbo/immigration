@@ -86,7 +86,7 @@
 }
 #root .contact-profile-page,
 #root .contact-profile-page :where(h1, h2, h3, h4, p, span, button, a, input, textarea, select) {
-  /* Same Instagram-like system face as the rest of the platform. */
+  /* Same system face as the rest of the platform. */
   font-family: var(--font-sans) !important;
 }
 .contact-profile-layout {

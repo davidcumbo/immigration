@@ -602,7 +602,7 @@ body .ui-pill {
   border-radius: 999px;
   color: var(--color-foreground);
   background: var(--color-surface-2);
-  /* 14px / 600 — Instagram-like control label (owner, 2026-11-10). */
+  /* 14px / 600 — system control label (owner, 2026-11-10). */
   font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
 }
@@ -704,7 +704,7 @@ body .ui-chip {
   border-radius: 999px;
   color: var(--color-muted-foreground);
   background: var(--color-surface-2);
-  /* Same 14px control label as .ui-pill (Instagram-like). */
+  /* Same 14px control label as .ui-pill. */
   font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
 }
