@@ -113,14 +113,21 @@ describe('the organization’s money: begin, settle, release', () => {
 
 describe('the tools: as the member, by product, no personal data for the model', () => {
   it('offers only the tools of the products that are on', () => {
-    expect(businessToolsFor({ market: true }).map((tool) => tool.name)).toEqual(['get_sales_overview', 'list_products', 'save_product_draft', 'get_audience_insights']);
-    expect(businessToolsFor({ talent: true, relocation: false }).map((tool) => tool.name)).toEqual(['get_hiring_overview', 'search_talents', 'save_job_draft', 'get_audience_insights']);
+    expect(businessToolsFor({ market: true }).map((tool) => tool.name)).toEqual([
+      'get_sales_overview', 'list_products', 'save_product_draft', 'get_product', 'update_product',
+      'publish_product', 'pause_product', 'list_orders', 'get_community_pulse', 'get_audience_insights',
+    ]);
+    expect(businessToolsFor({ talent: true, relocation: false }).map((tool) => tool.name)).toEqual([
+      'get_hiring_overview', 'search_talents', 'save_job_draft', 'list_applications', 'get_application',
+      'evaluate_application', 'move_application_stage', 'publish_job', 'get_community_pulse', 'get_audience_insights',
+    ]);
     expect(businessToolsFor({ ads: true }).map((tool) => tool.name)).toEqual([
       'get_ads_overview', 'save_campaign_draft', 'list_ads_creatives', 'get_ads_campaign',
-      'save_creative_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft', 'get_audience_insights',
+      'save_creative_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft',
+      'get_community_pulse', 'get_audience_insights',
     ]);
-    // The audience figures serve sales and hiring alike: offered whatever is on.
-    expect(businessToolsFor(null).map((tool) => tool.name)).toEqual(['get_audience_insights']);
+    // Audience + community pulse: offered whatever is on.
+    expect(businessToolsFor(null).map((tool) => tool.name)).toEqual(['get_community_pulse', 'get_audience_insights']);
     // Business has its own tools: none of the member's journey tools.
     expect(BUSINESS_TOOL_DEFINITIONS.map((tool) => tool.name)).not.toContain('get_relocation_plan');
   });
@@ -512,7 +519,7 @@ describe('the turn plan', () => {
     if (prepared instanceof Response) throw new Error('expected a turn');
     expect(prepared.reservation.feature).toBe('glm_chat');
     await prepared.call();
-    expect((toolCalls[0].tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name)).toEqual(['get_audience_insights']);
+    expect((toolCalls[0].tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name)).toEqual(['get_community_pulse', 'get_audience_insights']);
     expect(calls).toHaveLength(1);
     expect(calls[0][0].content.startsWith(AI_SERVER_SAFETY_RULES)).toBe(true);
     expect(calls[0][0].content).toContain('Write in European Portuguese');
@@ -528,7 +535,10 @@ describe('the turn plan', () => {
     const prepared = await plan.prepare([], 'How are sales?', []);
     if (prepared instanceof Response) throw new Error('expected a turn');
     const call = await prepared.call();
-    expect((toolCalls[0].tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name)).toEqual(['get_sales_overview', 'list_products', 'save_product_draft', 'get_audience_insights']);
+    expect((toolCalls[0].tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name)).toEqual([
+      'get_sales_overview', 'list_products', 'save_product_draft', 'get_product', 'update_product',
+      'publish_product', 'pause_product', 'list_orders', 'get_community_pulse', 'get_audience_insights',
+    ]);
     expect(runTool).toHaveBeenCalledWith('get_sales_overview', {});
     expect(call.extraUsage).toEqual({ inputTokens: 220, outputTokens: 15 });
     // The answer call offers no tools and carries the tool's result.

@@ -120,6 +120,82 @@ function productDraftSummary(language: string, name: string): string {
   }
 }
 
+function productUpdateSummary(language: string, name: string): string {
+  switch (language) {
+    case "pt": return `Atualizar o produto «${name}» na loja`;
+    case "fr": return `Mettre à jour le produit « ${name} » dans la boutique`;
+    case "es": return `Actualizar el producto «${name}» en la tienda`;
+    case "sw": return `Sasisha bidhaa “${name}” katika duka`;
+    default: return `Update the product “${name}” in the shop`;
+  }
+}
+
+function productStatusSummary(language: string, name: string, status: string): string {
+  const action = status === "active"
+    ? { pt: "Publicar", fr: "Publier", es: "Publicar", sw: "Chapisha", en: "Publish" }
+    : { pt: "Pausar", fr: "Mettre en pause", es: "Pausar", sw: "Sitisha", en: "Pause" };
+  switch (language) {
+    case "pt": return `${action.pt} o produto «${name}»`;
+    case "fr": return `${action.fr} le produit « ${name} »`;
+    case "es": return `${action.es} el producto «${name}»`;
+    case "sw": return `${action.sw} bidhaa “${name}”`;
+    default: return `${action.en} the product “${name}”`;
+  }
+}
+
+const MARKET_SUBCATEGORIES = [
+  "tenis_sapatilhas", "telemoveis_tecnologia", "moda_masculina", "moda_feminina", "relogios_acessorios",
+  "computadores_tablets", "eletrodomesticos_cozinha", "perfumes_cosmeticos", "saude_suplementos",
+  "desporto_fitness", "consolas_jogos", "joias_bijuteria", "livros_ebooks", "casa_jardim_decoracao",
+  "malas_mochilas", "calcado_feminino", "auscultadores_colunas", "brinquedos_hobbies", "animais_estimacao",
+  "ferramentas_bricolage", "camaras_fotografia", "acessorios_carros", "oculos_acessorios", "bebes_criancas", "outros",
+] as const;
+
+function buildProductListing(args: Record<string, unknown>): Record<string, unknown> {
+  const digital = args.is_digital !== false;
+  const listing: Record<string, unknown> = {
+    name: args.name,
+    description: args.description,
+    subcategory: args.subcategory,
+    price: args.price,
+    currency: typeof args.currency === "string" ? args.currency : "E",
+    is_digital: digital,
+    condition: typeof args.condition === "string" ? args.condition : "new",
+    brand: typeof args.brand === "string" ? args.brand : "",
+  };
+  if (!digital) {
+    listing.location_country = args.location_country;
+    listing.location_city = typeof args.location_city === "string" ? args.location_city : "";
+    listing.stock = typeof args.stock === "number" ? args.stock : 1;
+    listing.pickup_available = args.pickup_available !== false;
+    listing.local_contact = args.local_contact === true;
+    listing.shipping_options = Array.isArray(args.shipping_options) ? args.shipping_options : [];
+  }
+  return listing;
+}
+
+const PRODUCT_LISTING_FIELDS = {
+  name: { type: "string", minLength: 3, maxLength: 150 },
+  description: { type: "string", minLength: 10, maxLength: 5000 },
+  subcategory: { type: "string", enum: [...MARKET_SUBCATEGORIES] },
+  price: { type: "number", minimum: 0.1, maximum: 99999999.99 },
+  currency: { type: "string", enum: ["E", "EUR", "USD", "GBP", "CHF", "BRL", "AOA", "XOF", "MZN", "CAD", "AUD", "JPY"], description: "E = PanfiloCoins (default)." },
+  is_digital: { type: "boolean", description: "Digital product (no stock, no shipping). Default true." },
+  condition: { type: "string", enum: ["new", "like_new", "used", "refurbished"] },
+  brand: { type: "string", maxLength: 60 },
+  location_country: { type: "string", pattern: ISO2, description: "Where a physical product is, ISO alpha-2." },
+  location_city: { type: "string", maxLength: 80 },
+  stock: { type: "integer", minimum: 0, maximum: 1000000 },
+  pickup_available: { type: "boolean", description: "Physical: buyer can pick up. Default true when physical." },
+  local_contact: { type: "boolean", description: "Physical: arrange delivery locally." },
+  shipping_options: {
+    type: "array",
+    maxItems: 20,
+    items: { type: "string", pattern: ISO2 },
+    description: "Physical: destination countries for shipping, ISO alpha-2.",
+  },
+} as const;
+
 function campaignDraftSummary(language: string, name: string): string {
   switch (language) {
     case "pt": return `Guardar a campanha «${name}» como rascunho no HIMMIH Ads (não é publicada)`;
@@ -159,14 +235,6 @@ function submitCampaignSummary(language: string, name: string): string {
     default: return `Submit the campaign “${name}” for review in HIMMIH Ads (may reserve budget)`;
   }
 }
-
-const MARKET_SUBCATEGORIES = [
-  "tenis_sapatilhas", "telemoveis_tecnologia", "moda_masculina", "moda_feminina", "relogios_acessorios",
-  "computadores_tablets", "eletrodomesticos_cozinha", "perfumes_cosmeticos", "saude_suplementos",
-  "desporto_fitness", "consolas_jogos", "joias_bijuteria", "livros_ebooks", "casa_jardim_decoracao",
-  "malas_mochilas", "calcado_feminino", "auscultadores_colunas", "brinquedos_hobbies", "animais_estimacao",
-  "ferramentas_bricolage", "camaras_fotografia", "acessorios_carros", "oculos_acessorios", "bebes_criancas", "outros",
-] as const;
 
 const ADS_OBJECTIVES = ["REACH", "TRAFFIC", "PROFILE_VISITS", "POST_ENGAGEMENT", "MESSAGES", "LEADS", "VIDEO_VIEWS"] as const;
 const ADS_CTAS = ["LEARN_MORE", "BOOK_NOW", "APPLY_NOW", "CONTACT_US", "SIGN_UP", "GET_QUOTE", "SEND_MESSAGE", "VIEW_PROFILE"] as const;
@@ -399,23 +467,174 @@ const DEFINITIONS: BusinessToolDefinition[] = [
     },
   },
   {
-    name: "save_product_draft",
-    description: "Proposes saving a product as a DRAFT in the organization's HIMMIH BUY shop (never on sale: the team adds a photo and publishes it). The member confirms on a card first. Prefer a digital product when nothing needs shipping; for a physical one, say the country it is in.",
+    name: "list_applications",
+    description: "Applications to the organization's jobs (newest first, at most 25): stage, job title, whether a CV is attached, and a link. Never includes candidate names for the model — open the link to review a person.",
     input: {
       type: "object",
       properties: {
-        name: { type: "string", minLength: 3, maxLength: 150 },
-        description: { type: "string", minLength: 10, maxLength: 5000 },
-        subcategory: { type: "string", enum: [...MARKET_SUBCATEGORIES] },
-        price: { type: "number", minimum: 0.1, maximum: 99999999.99 },
-        currency: { type: "string", enum: ["E", "EUR", "USD", "GBP", "CHF", "BRL", "AOA", "XOF", "MZN", "CAD", "AUD", "JPY"], description: "E = PanfiloCoins (default)." },
-        is_digital: { type: "boolean", description: "Digital product (no stock, no shipping). Default true." },
-        condition: { type: "string", enum: ["new", "like_new", "used", "refurbished"] },
-        brand: { type: "string", maxLength: 60 },
-        location_country: { type: "string", pattern: ISO2, description: "Where a physical product is, ISO alpha-2." },
-        location_city: { type: "string", maxLength: 80 },
-        stock: { type: "integer", minimum: 0, maximum: 1000000 },
+        job_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        stage: { type: "string", enum: ["APPLIED", "SCREENING", "INTERVIEW", "OFFER", "HIRED", "REJECTED", "WITHDRAWN"] },
       },
+    },
+    kind: "read",
+    consequential: false,
+    product: "talent",
+    run: (args, deps) => call(deps, "business_talent_list_applications", {
+      p_job_id: args.job_id ?? null,
+      p_stage: args.stage ?? null,
+    }),
+    forModel: (result) => ({
+      applications: rows(result).slice(0, MAX_ROWS).map((row) => {
+        const job = (row.job ?? {}) as Record<string, unknown>;
+        return {
+          id: isUuid(row.id) ? row.id : null,
+          stage: str(row.stage, 20),
+          job_title: str(job.title, 120),
+          job_id: isUuid(job.id) ? job.id : null,
+          has_cv: row.has_cv === true,
+          created: day(row.created_at),
+          link: isUuid(row.id) && isUuid(job.id) ? `/jobs/${job.id}/applications/${row.id}` : null,
+        };
+      }),
+    }),
+  },
+  {
+    name: "get_application",
+    description: "One application: stage, job, cover letter excerpt, CV flag, interview counts. Professional facts only for the model — never the candidate's name, city or contact. Open the link to review the person.",
+    input: {
+      type: "object",
+      properties: {
+        application_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["application_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "talent",
+    run: (args, deps) => call(deps, "business_talent_get_application", { p_application_id: args.application_id }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      const job = (value.job ?? {}) as Record<string, unknown>;
+      const candidate = (value.candidate ?? {}) as Record<string, unknown>;
+      return {
+        id: isUuid(value.id) ? value.id : null,
+        stage: str(value.stage, 20),
+        job_title: str(job.title, 120),
+        job_status: str(job.status, 20),
+        has_cv: value.has_cv === true,
+        cover_letter_excerpt: str(value.cover_letter, 400),
+        profession: str(candidate.profession, 80),
+        languages: strings(candidate.spoken_languages, 6),
+        interviews: rows(value.interviews).length,
+        notes_count: rows(value.notes).length,
+        link: isUuid(value.id) && isUuid(job.id) ? `/jobs/${job.id}/applications/${value.id}` : null,
+      };
+    },
+  },
+  {
+    name: "evaluate_application",
+    description: "Proposes saving a scorecard note on one application against the job requirements (never a ranking vs other people, never protected characteristics). The member confirms on a card. Body is the written scorecard.",
+    input: {
+      type: "object",
+      properties: {
+        application_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        job_title: { type: "string", minLength: 1, maxLength: 120, description: "Job title for the card (from get_application)." },
+        scorecard: { type: "string", minLength: 30, maxLength: 4000, description: "Scorecard vs this job only: requirements met/missed, evidence from the application, open questions. No ranking vs others." },
+      },
+      required: ["application_id", "job_title", "scorecard"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "talent",
+    target: (args) => `app-eval:${String(args.application_id ?? "")}`,
+    prepare: async (args, deps) => {
+      const title = String(args.job_title ?? "").trim() || "job";
+      switch (deps.language) {
+        case "pt": return { summary: `Guardar avaliação da candidatura a «${title}» (só contra a vaga)` };
+        case "fr": return { summary: `Enregistrer l’évaluation de la candidature pour « ${title} » (uniquement contre l’offre)` };
+        case "es": return { summary: `Guardar evaluación de la candidatura a «${title}» (solo frente a la vacante)` };
+        case "sw": return { summary: `Hifadhi tathmini ya maombi kwa “${title}” (dhidi ya nafasi pekee)` };
+        default: return { summary: `Save evaluation of the application for “${title}” (against this job only)` };
+      }
+    },
+    run: async (args, deps) => {
+      const body = `Scorecard (vs job only):\n${String(args.scorecard).trim()}`;
+      const saved = await call(deps, "business_talent_add_note", { p_application_id: args.application_id, p_body: body });
+      const id = (saved as { id?: unknown } | null)?.id;
+      console.log(JSON.stringify({ event: "business_panfilo_application_evaluated" }));
+      return { note_id: isUuid(id) ? id : null, application_id: args.application_id };
+    },
+  },
+  {
+    name: "move_application_stage",
+    description: "Proposes moving one application to another pipeline stage. The member confirms on a card. HIRED and REJECTED notify the candidate.",
+    input: {
+      type: "object",
+      properties: {
+        application_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        stage: { type: "string", enum: ["APPLIED", "SCREENING", "INTERVIEW", "OFFER", "HIRED", "REJECTED"] },
+        job_title: { type: "string", minLength: 1, maxLength: 120 },
+      },
+      required: ["application_id", "stage", "job_title"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "talent",
+    target: (args) => `app-stage:${String(args.application_id ?? "")}:${String(args.stage ?? "")}`,
+    prepare: async (args, deps) => {
+      const title = String(args.job_title ?? "").trim();
+      const stage = String(args.stage ?? "");
+      switch (deps.language) {
+        case "pt": return { summary: `Mover candidatura a «${title}» para ${stage}` };
+        case "fr": return { summary: `Déplacer la candidature pour « ${title} » vers ${stage}` };
+        case "es": return { summary: `Mover candidatura a «${title}» a ${stage}` };
+        case "sw": return { summary: `Hamisha maombi ya “${title}” hadi ${stage}` };
+        default: return { summary: `Move application for “${title}” to ${stage}` };
+      }
+    },
+    run: async (args, deps) => {
+      await call(deps, "business_talent_move_application", { p_application_id: args.application_id, p_stage: args.stage });
+      console.log(JSON.stringify({ event: "business_panfilo_application_moved" }));
+      return { application_id: args.application_id, stage: args.stage };
+    },
+  },
+  {
+    name: "publish_job",
+    description: "Proposes publishing a DRAFT job (status OPEN). The member confirms on a card.",
+    input: {
+      type: "object",
+      properties: {
+        job_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        title: { type: "string", minLength: 1, maxLength: 120 },
+      },
+      required: ["job_id", "title"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "talent",
+    target: (args) => `job-publish:${String(args.job_id ?? "")}`,
+    prepare: async (args, deps) => {
+      const title = String(args.title ?? "").trim();
+      switch (deps.language) {
+        case "pt": return { summary: `Publicar a vaga «${title}»` };
+        case "fr": return { summary: `Publier l’offre « ${title} »` };
+        case "es": return { summary: `Publicar la vacante «${title}»` };
+        case "sw": return { summary: `Chapisha nafasi “${title}”` };
+        default: return { summary: `Publish the job “${title}”` };
+      }
+    },
+    run: async (args, deps) => {
+      await call(deps, "business_talent_set_job_status", { p_job_id: args.job_id, p_status: "OPEN" });
+      console.log(JSON.stringify({ event: "business_panfilo_job_published" }));
+      return { id: args.job_id, status: "OPEN", link: `/jobs/${args.job_id}` };
+    },
+  },
+  {
+    name: "save_product_draft",
+    description: "Proposes saving a product as a DRAFT in the organization's HIMMIH BUY shop (never on sale: the team adds a photo and publishes it). The member confirms on a card first. Prefer a digital product when nothing needs shipping; for a physical one, say the country it is in and at least one of pickup, local contact or shipping_options.",
+    input: {
+      type: "object",
+      properties: { ...PRODUCT_LISTING_FIELDS },
       required: ["name", "description", "subcategory", "price"],
     },
     kind: "write",
@@ -431,31 +650,160 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       return { summary: productDraftSummary(deps.language, name) };
     },
     run: async (args, deps) => {
-      const digital = args.is_digital !== false;
-      const listing: Record<string, unknown> = {
-        name: args.name,
-        description: args.description,
-        subcategory: args.subcategory,
-        price: args.price,
-        currency: typeof args.currency === "string" ? args.currency : "E",
-        is_digital: digital,
-        condition: typeof args.condition === "string" ? args.condition : "new",
-        brand: typeof args.brand === "string" ? args.brand : "",
-      };
-      if (!digital) {
-        listing.location_country = args.location_country;
-        listing.location_city = typeof args.location_city === "string" ? args.location_city : "";
-        listing.stock = typeof args.stock === "number" ? args.stock : 1;
-        listing.pickup_available = true;
-        listing.local_contact = false;
-        listing.shipping_options = [];
-      }
-      const saved = await call(deps, "business_market_save_listing", { p_item_id: null, p_listing: listing });
+      const saved = await call(deps, "business_market_save_listing", { p_item_id: null, p_listing: buildProductListing(args) });
       const id = (saved as { id?: unknown } | null)?.id;
       if (!isUuid(id)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
       console.log(JSON.stringify({ event: "business_panfilo_product_draft_saved" }));
       return { id, status: "draft", link: `/market/${id}` };
     },
+  },
+  {
+    name: "get_product",
+    description: "One product of the organization's shop: status, price, stock, category, shipping flags and open orders by status. Call before update_product or publish_product.",
+    input: {
+      type: "object",
+      properties: {
+        product_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["product_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "market",
+    run: (args, deps) => call(deps, "business_market_get_listing", { p_item_id: args.product_id }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      return {
+        id: isUuid(value.id) ? value.id : null,
+        name: str(value.name, 150),
+        status: str(value.status, 20),
+        price: num(value.price),
+        currency: str(value.currency, 3),
+        category: str(value.subcategory ?? value.category, 60),
+        digital: value.is_digital === true,
+        stock: num(value.stock),
+        sold: num(value.sales_count),
+        country: str(value.location_country, 2),
+        city: str(value.location_city, 80),
+        has_photo: typeof value.image === "string" && value.image.length > 0,
+        orders_by_status: counts(value.orders),
+        link: isUuid(value.id) ? `/market/${value.id}` : null,
+      };
+    },
+  },
+  {
+    name: "update_product",
+    description: "Proposes updating an existing product (not archived). The member confirms on a card. Call get_product first. Does not publish.",
+    input: {
+      type: "object",
+      properties: {
+        product_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        ...PRODUCT_LISTING_FIELDS,
+      },
+      required: ["product_id", "name", "description", "subcategory", "price"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "market",
+    target: (args) => `product-update:${String(args.product_id ?? "")}`,
+    prepare: async (args, deps) => {
+      const digital = args.is_digital !== false;
+      if (!digital && (typeof args.location_country !== "string" || !/^[A-Z]{2}$/.test(args.location_country))) {
+        throw new BusinessToolError("invalid", "A physical product needs the country it is in (ISO alpha-2)");
+      }
+      return { summary: productUpdateSummary(deps.language, String(args.name ?? "")) };
+    },
+    run: async (args, deps) => {
+      const saved = await call(deps, "business_market_save_listing", {
+        p_item_id: args.product_id,
+        p_listing: buildProductListing(args),
+      });
+      const id = (saved as { id?: unknown } | null)?.id ?? args.product_id;
+      const status = str((saved as { status?: unknown } | null)?.status, 20) ?? "draft";
+      if (!isUuid(id)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_product_updated" }));
+      return { id, status, link: `/market/${id}` };
+    },
+  },
+  {
+    name: "publish_product",
+    description: "Proposes publishing a draft/paused product (status active). Needs a photo on the product and a verified organization. The member confirms on a card.",
+    input: {
+      type: "object",
+      properties: {
+        product_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        name: { type: "string", minLength: 1, maxLength: 150, description: "Product name for the confirmation card (from get_product)." },
+      },
+      required: ["product_id", "name"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "market",
+    target: (args) => `product-publish:${String(args.product_id ?? "")}`,
+    prepare: async (args, deps) => ({ summary: productStatusSummary(deps.language, String(args.name ?? ""), "active") }),
+    run: async (args, deps) => {
+      const saved = await call(deps, "business_market_set_listing_status", { p_item_id: args.product_id, p_status: "active" });
+      const id = (saved as { id?: unknown } | null)?.id ?? args.product_id;
+      if (!isUuid(id)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_product_published" }));
+      return { id, status: "active", link: `/market/${id}` };
+    },
+  },
+  {
+    name: "pause_product",
+    description: "Proposes pausing an active product (taken off sale, not archived). The member confirms on a card.",
+    input: {
+      type: "object",
+      properties: {
+        product_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        name: { type: "string", minLength: 1, maxLength: 150, description: "Product name for the confirmation card (from get_product)." },
+      },
+      required: ["product_id", "name"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "market",
+    target: (args) => `product-pause:${String(args.product_id ?? "")}`,
+    prepare: async (args, deps) => ({ summary: productStatusSummary(deps.language, String(args.name ?? ""), "paused") }),
+    run: async (args, deps) => {
+      const saved = await call(deps, "business_market_set_listing_status", { p_item_id: args.product_id, p_status: "paused" });
+      const id = (saved as { id?: unknown } | null)?.id ?? args.product_id;
+      if (!isUuid(id)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
+      console.log(JSON.stringify({ event: "business_panfilo_product_paused" }));
+      return { id, status: "paused", link: `/market/${id}` };
+    },
+  },
+  {
+    name: "list_orders",
+    description: "Orders for the organization's shop (newest first, at most 25): status, totals, product name, created date. Open ones only when open_only is true. Never includes buyer contact details for the model.",
+    input: {
+      type: "object",
+      properties: {
+        status: { type: "string", enum: ["paid", "processing", "shipped", "delivered", "cancelled", "refunded"] },
+        open_only: { type: "boolean", description: "Only paid, processing and shipped orders." },
+      },
+    },
+    kind: "read",
+    consequential: false,
+    product: "market",
+    run: (args, deps) => call(deps, "business_market_list_orders", {
+      p_status: args.status ?? null,
+      p_limit: 25,
+      p_before: null,
+      p_open: args.open_only === true,
+    }),
+    forModel: (result) => ({
+      orders: rows(result).slice(0, MAX_ROWS).map((row) => ({
+        id: isUuid(row.id) ? row.id : null,
+        status: str(row.status, 20),
+        total: num(row.total ?? row.amount ?? row.price),
+        currency: str(row.currency, 3),
+        product: str(row.item_name ?? row.product_name ?? (row.listing as Record<string, unknown> | undefined)?.name, 120),
+        quantity: num(row.quantity),
+        created: day(row.created_at),
+        link: isUuid(row.id) ? `/market/orders/${row.id}` : null,
+      })),
+    }),
   },
   {
     name: "get_relocation_overview",
@@ -482,6 +830,138 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           link: isUuid(row.id) ? `/relocation/${row.id}` : null,
         })),
       };
+    },
+  },
+  {
+    name: "list_relocation_cases",
+    description: "Relocation cases of the organization (at most 25): destination, stage, status, open tasks — employee names omitted for the model; open the link to see them.",
+    input: {
+      type: "object",
+      properties: { status: { type: "string", enum: ["open", "on_hold", "completed", "cancelled"] } },
+    },
+    kind: "read",
+    consequential: false,
+    product: "relocation",
+    run: (args, deps) => call(deps, "business_relocation_list_cases", { p_status: args.status ?? null }),
+    forModel: (result) => ({
+      cases: rows(result).slice(0, MAX_ROWS).map((row) => ({
+        id: isUuid(row.id) ? row.id : null,
+        status: str(row.status, 20),
+        stage: str(row.stage, 40),
+        destination: str(row.destination_country, 2),
+        city: str(row.destination_city, 80),
+        target_date: day(row.target_date),
+        open_tasks: num(row.open_tasks),
+        link: isUuid(row.id) ? `/relocation/${row.id}` : null,
+      })),
+    }),
+  },
+  {
+    name: "get_relocation_case",
+    description: "One relocation case: stage, destination, checklist task counts and employee journey progress counts (never the employee's documents or notes). Open the link for names.",
+    input: {
+      type: "object",
+      properties: {
+        case_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["case_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "relocation",
+    run: (args, deps) => call(deps, "business_relocation_get_case", { p_case_id: args.case_id }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      const progress = (value.employee_progress ?? {}) as Record<string, unknown>;
+      return {
+        id: isUuid(value.id) ? value.id : null,
+        status: str(value.status, 20),
+        stage: str(value.stage, 40),
+        destination: str(value.destination_country, 2),
+        city: str(value.destination_city, 80),
+        origin: str(value.origin_country, 2),
+        target_date: day(value.target_date),
+        tasks: rows(value.tasks).slice(0, 20).map((task) => ({
+          title: str(task.title, 120),
+          status: str(task.status, 20),
+          due: day(task.due_date),
+        })),
+        employee_progress: {
+          stage: str(progress.stage, 40),
+          open_tasks: num(progress.open_tasks),
+          done_tasks: num(progress.done_tasks),
+        },
+        link: isUuid(value.id) ? `/relocation/${value.id}` : null,
+      };
+    },
+  },
+  {
+    name: "suggest_relocation_documents",
+    description: "Suggests checklist documents/steps the organization should handle for a relocation case, from the case stage and destination — never opens the employee's personal journey files. Read-only guidance for the team.",
+    input: {
+      type: "object",
+      properties: {
+        case_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+      required: ["case_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "relocation",
+    run: (args, deps) => call(deps, "business_relocation_get_case", { p_case_id: args.case_id }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      const stage = str(value.stage, 40) ?? "unknown";
+      const destination = str(value.destination_country, 2) ?? "??";
+      const open = rows(value.tasks).filter((task) => task.status !== "done").map((task) => str(task.title, 120)).filter(Boolean);
+      return {
+        case_id: isUuid(value.id) ? value.id : null,
+        stage,
+        destination,
+        open_checklist: open.slice(0, 15),
+        suggested_org_steps: [
+          `Confirm work authorization / visa path for ${destination} at stage ${stage}`,
+          "Collect employment contract and offer letter drafts for legal review",
+          "Align relocation package (travel, temporary housing, allowance) with policy",
+          "Request employee consent for any document the org must file on their behalf",
+          "Schedule kickoff with the employee using the case checklist (do not open their private journey files)",
+        ],
+        link: isUuid(value.id) ? `/relocation/${value.id}` : null,
+        note: "Suggestions for the organization only; employee journey documents stay private.",
+      };
+    },
+  },
+  {
+    name: "set_relocation_stage",
+    description: "Proposes changing the stage of a relocation case. The member confirms on a card.",
+    input: {
+      type: "object",
+      properties: {
+        case_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        stage: { type: "string", minLength: 2, maxLength: 40 },
+        label: { type: "string", minLength: 1, maxLength: 120, description: "Short label for the confirmation card (destination or employee role)." },
+      },
+      required: ["case_id", "stage", "label"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "relocation",
+    target: (args) => `reloc-stage:${String(args.case_id ?? "")}`,
+    prepare: async (args, deps) => {
+      const label = String(args.label ?? "").trim();
+      const stage = String(args.stage ?? "");
+      switch (deps.language) {
+        case "pt": return { summary: `Atualizar estágio de relocação «${label}» para ${stage}` };
+        case "fr": return { summary: `Mettre à jour l’étape de relocalisation « ${label} » vers ${stage}` };
+        case "es": return { summary: `Actualizar etapa de reubicación «${label}» a ${stage}` };
+        case "sw": return { summary: `Sasisha hatua ya kuhamia “${label}” hadi ${stage}` };
+        default: return { summary: `Update relocation stage for “${label}” to ${stage}` };
+      }
+    },
+    run: async (args, deps) => {
+      await call(deps, "business_relocation_set_stage", { p_case_id: args.case_id, p_stage: args.stage });
+      console.log(JSON.stringify({ event: "business_panfilo_relocation_stage_set" }));
+      return { id: args.case_id, stage: args.stage, link: `/relocation/${args.case_id}` };
     },
   },
   {
@@ -765,6 +1245,41 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       if (!isUuid(id) || !isUuid(accountId)) throw new BusinessToolError("unavailable", "This is unavailable right now.");
       console.log(JSON.stringify({ event: "business_panfilo_campaign_submitted" }));
       return { id, account_id: accountId, status, surface: "ads" };
+    },
+  },
+  {
+    name: "get_community_pulse",
+    description: "Recent conversation themes in HIMMIH's public community groups (platform-administered): group name, country, message volume and short quotes without author names. Use for community strategy. Not private DMs. Optionally one group_id.",
+    input: {
+      type: "object",
+      properties: {
+        group_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+      },
+    },
+    kind: "read",
+    consequential: false,
+    product: "core",
+    run: (args, deps) => call(deps, "business_panfilo_community_pulse", { p_group_id: args.group_id ?? null }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      return {
+        as_of: day(value.as_of),
+        scope: str(value.scope, 40),
+        groups: rows(value.groups).slice(0, 12).map((row) => ({
+          id: isUuid(row.id) ? row.id : null,
+          name: str(row.name, 120),
+          category: str(row.category, 60),
+          country: str(row.country, 8),
+          origin: str(row.origin, 8),
+          member_count: num(row.member_count),
+          messages_7d: num(row.messages_7d),
+          sample_quotes: rows(row.sample_quotes).slice(0, 8).map((q) => ({
+            excerpt: str(q.excerpt, 160),
+            at: day(q.at),
+          })),
+        })),
+        note: str(value.note, 200),
+      };
     },
   },
   {

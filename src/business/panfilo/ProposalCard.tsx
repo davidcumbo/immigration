@@ -25,7 +25,14 @@ const DESCRIPTION_PREVIEW = 420;
 
 type CardKind =
   | 'save_job_draft'
+  | 'publish_job'
+  | 'evaluate_application'
+  | 'move_application_stage'
   | 'save_product_draft'
+  | 'update_product'
+  | 'publish_product'
+  | 'pause_product'
+  | 'set_relocation_stage'
   | 'save_campaign_draft'
   | 'save_creative_draft'
   | 'attach_creatives_to_campaign'
@@ -33,7 +40,14 @@ type CardKind =
 
 function isCardKind(tool: string): tool is CardKind {
   return tool === 'save_job_draft'
+    || tool === 'publish_job'
+    || tool === 'evaluate_application'
+    || tool === 'move_application_stage'
     || tool === 'save_product_draft'
+    || tool === 'update_product'
+    || tool === 'publish_product'
+    || tool === 'pause_product'
+    || tool === 'set_relocation_stage'
     || tool === 'save_campaign_draft'
     || tool === 'save_creative_draft'
     || tool === 'attach_creatives_to_campaign'
@@ -135,11 +149,16 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
           : { state: 'error', message: t('panfilo.card.failed') });
         return;
       }
+      if (proposal.tool === 'evaluate_application' || proposal.tool === 'move_application_stage') {
+        onOutcome({ state: 'saved', link: '/jobs' });
+        return;
+      }
       const link = typeof result.result?.link === 'string' ? result.result.link : null;
-      const ok = proposal.tool === 'save_job_draft'
-        ? link?.startsWith('/jobs/')
-        : link?.startsWith('/market/');
-      onOutcome(ok && link ? { state: 'saved', link } : { state: 'error', message: t('panfilo.card.failed') });
+      const ok = link
+        && (link.startsWith('/jobs/') || link.startsWith('/market/') || link.startsWith('/relocation/'));
+      onOutcome(ok && link
+        ? { state: 'saved', link }
+        : { state: 'error', message: t('panfilo.card.failed') });
     } catch (err) {
       onOutcome({ state: 'error', message: err instanceof Error ? err.message : t('panfilo.card.failed') });
     } finally {
@@ -147,41 +166,57 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
     }
   }
 
-  const kindLabel = proposal.tool === 'save_job_draft'
-    ? t('panfilo.card.jobDraft')
-    : proposal.tool === 'save_product_draft'
-      ? t('panfilo.card.productDraft')
-      : proposal.tool === 'save_creative_draft'
-        ? t('panfilo.card.creativeDraft')
-        : proposal.tool === 'attach_creatives_to_campaign'
-          ? t('panfilo.card.attachCreatives')
-          : proposal.tool === 'submit_campaign_draft'
-            ? t('panfilo.card.submitCampaign')
-            : t('panfilo.card.campaignDraft');
-  const Icon = proposal.tool === 'save_job_draft' ? Briefcase : proposal.tool === 'save_product_draft' ? Package : Megaphone;
-  const title = proposal.tool === 'save_product_draft' || proposal.tool === 'save_creative_draft' || proposal.tool === 'save_campaign_draft' || proposal.tool === 'submit_campaign_draft'
-    ? text('name') || text('title')
-    : proposal.tool === 'attach_creatives_to_campaign'
-      ? t('panfilo.card.attachCreatives')
-      : text('name') || text('title');
-  const note = proposal.tool === 'save_job_draft'
-    ? t('panfilo.card.note')
-    : proposal.tool === 'save_product_draft'
-      ? t('panfilo.card.productNote')
-      : proposal.tool === 'save_creative_draft'
-        ? t('panfilo.card.creativeNote')
-        : proposal.tool === 'attach_creatives_to_campaign'
-          ? t('panfilo.card.attachNote')
-          : proposal.tool === 'submit_campaign_draft'
-            ? t('panfilo.card.submitNote')
-            : t('panfilo.card.campaignNote');
+  const kindLabels: Partial<Record<CardKind, string>> = {
+    save_job_draft: t('panfilo.card.jobDraft'),
+    publish_job: t('panfilo.card.jobPublish'),
+    evaluate_application: t('panfilo.card.evaluateApplication'),
+    move_application_stage: t('panfilo.card.moveApplication'),
+    save_product_draft: t('panfilo.card.productDraft'),
+    update_product: t('panfilo.card.productUpdate'),
+    publish_product: t('panfilo.card.productPublish'),
+    pause_product: t('panfilo.card.productPause'),
+    set_relocation_stage: t('panfilo.card.relocationStage'),
+    save_creative_draft: t('panfilo.card.creativeDraft'),
+    attach_creatives_to_campaign: t('panfilo.card.attachCreatives'),
+    submit_campaign_draft: t('panfilo.card.submitCampaign'),
+    save_campaign_draft: t('panfilo.card.campaignDraft'),
+  };
+  const kindLabel = kindLabels[proposal.tool] ?? t('panfilo.card.campaignDraft');
+  const Icon = (proposal.tool === 'save_job_draft' || proposal.tool === 'publish_job'
+    || proposal.tool === 'evaluate_application' || proposal.tool === 'move_application_stage')
+    ? Briefcase
+    : (proposal.tool === 'save_product_draft' || proposal.tool === 'update_product'
+      || proposal.tool === 'publish_product' || proposal.tool === 'pause_product')
+      ? Package
+      : Megaphone;
+  const title = text('name') || text('title') || text('job_title') || text('label') || kindLabel;
+  const notes: Partial<Record<CardKind, string>> = {
+    save_job_draft: t('panfilo.card.note'),
+    publish_job: t('panfilo.card.jobPublishNote'),
+    evaluate_application: t('panfilo.card.evaluateNote'),
+    move_application_stage: t('panfilo.card.moveNote'),
+    save_product_draft: t('panfilo.card.productNote'),
+    update_product: t('panfilo.card.productUpdateNote'),
+    publish_product: t('panfilo.card.productPublishNote'),
+    pause_product: t('panfilo.card.productPauseNote'),
+    set_relocation_stage: t('panfilo.card.relocationStageNote'),
+    save_creative_draft: t('panfilo.card.creativeNote'),
+    attach_creatives_to_campaign: t('panfilo.card.attachNote'),
+    submit_campaign_draft: t('panfilo.card.submitNote'),
+    save_campaign_draft: t('panfilo.card.campaignNote'),
+  };
+  const note = notes[proposal.tool] ?? t('panfilo.card.campaignNote');
   const confirmLabel = proposal.tool === 'submit_campaign_draft'
     ? t('panfilo.card.confirmSubmit')
     : proposal.tool === 'attach_creatives_to_campaign'
       ? t('panfilo.card.confirmAttach')
-      : t('panfilo.card.confirm');
+      : (proposal.tool === 'publish_product' || proposal.tool === 'publish_job')
+        ? t('panfilo.card.confirmPublish')
+        : proposal.tool === 'pause_product'
+          ? t('panfilo.card.confirmPause')
+          : t('panfilo.card.confirm');
 
-  const description = text('description') || text('primary_text') || text('headline');
+  const description = text('description') || text('scorecard') || text('primary_text') || text('headline');
   const salary = proposal.tool === 'save_job_draft' && (typeof args.salary_min === 'number' || typeof args.salary_max === 'number')
     ? `${[args.salary_min, args.salary_max].filter((n) => typeof n === 'number').join(' – ')} ${text('salary_currency')} · ${t(`panfilo.card.period.${text('salary_period') || 'MONTH'}`)}`
     : null;
@@ -202,10 +237,10 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
               {[t(`talent.type.${text('employment_type')}`), t(`talent.workplace.${text('workplace')}`), [text('city'), text('country_code')].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
             </span>
           )}
-          {proposal.tool === 'save_product_draft' && (
+          {(proposal.tool === 'save_product_draft' || proposal.tool === 'update_product') && (
             <span className="block text-sm text-biz-muted">
               {[
-                t(`market.category.${text('subcategory')}`),
+                text('subcategory') ? t(`market.category.${text('subcategory')}`) : null,
                 typeof args.price === 'number' ? `${args.price} ${text('currency') || 'E'}` : null,
                 args.is_digital === false ? [text('location_city'), text('location_country')].filter(Boolean).join(', ') : t('panfilo.card.digital'),
               ].filter(Boolean).join(' · ')}
