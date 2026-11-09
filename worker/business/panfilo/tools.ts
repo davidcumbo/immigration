@@ -1249,7 +1249,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "get_community_pulse",
-    description: "Recent conversation themes in HIMMIH's public community groups (platform-administered): group name, origin_country (diaspora from), host_country (where the group is), live member_count, messages_7d and short quotes without author names. Report host vs origin exactly as given — do not invent member totals. Not private DMs. Optionally one group_id.",
+    description: "Public community groups for strategy: name, origin_country, host_country, live member_count, messages_7d, and analysis_excerpts (message text for YOUR analysis only — never quote, paste or read them aloud to the member; only summarize themes in your own words). Not private DMs. Optionally one group_id.",
     input: {
       type: "object",
       properties: {
@@ -1273,12 +1273,11 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           host_country: str(row.host_country, 2),
           member_count: num(row.member_count),
           messages_7d: num(row.messages_7d),
-          sample_quotes: rows(row.sample_quotes).slice(0, 8).map((q) => ({
-            excerpt: str(q.excerpt, 160),
-            at: day(q.at),
-          })),
+          // For theme analysis only — the prompt forbids quoting these to the member.
+          analysis_excerpts: rows(row.sample_quotes).slice(0, 8).map((q) => str(q.excerpt, 160)).filter(Boolean),
         })),
-        note: str(value.note, 200),
+        never_quote_messages: true,
+        note: "Message excerpts are for your analysis only. Tell the member themes and fit, never the message text.",
       };
     },
   },
