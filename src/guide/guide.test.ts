@@ -193,6 +193,12 @@ describe('bringing the focus into view', () => {
     const centred = { top: 300, left: 16, right: 374, bottom: 360 };
     expect(comfortablyVisible(centred, frame)).toBe(true);
   });
+
+  it('on a short / keyboard frame, shrinks the pad so a large control can still count as visible', () => {
+    const keyboard = { top: 0, left: 0, right: 390, bottom: 280 };
+    const field = { top: 40, left: 10, right: 380, bottom: 240 };
+    expect(comfortablyVisible(field, keyboard)).toBe(true);
+  });
 });
 
 describe('the bubbles', () => {
@@ -214,6 +220,15 @@ describe('the bubbles', () => {
     expect(placeBubble('pill', 200, 44, top, viewport, 'above').side).toBe('up');
     const bottom = { left: 140, top: 500, right: 180, bottom: 540, width: 40, height: 40 };
     expect(placeBubble('card', 260, 70, bottom, viewport, 'below').side).toBe('down');
+  });
+
+  it('keeps the card on the upper side when the focus is very low, even if the step prefers below', () => {
+    // The owner, 2026-11-09: with the ring at the bottom of a short phone the text must sit above it.
+    const low = { left: 20, top: 480, right: 300, bottom: 520, width: 280, height: 40 };
+    const short = { width: 320, height: 568, top: 0, bottom: 0, margin: 10 };
+    const p = placeBubble('card', 260, 70, low, short, 'below');
+    expect(p.side).toBe('down');
+    expect(p.top + 70 + TAIL.card).toBeLessThanOrEqual(low.top);
   });
 
   it('go above a field when the keyboard covers the room below it, and the Panfilo.ai field asks for above anyway', () => {

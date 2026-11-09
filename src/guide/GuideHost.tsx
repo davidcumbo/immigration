@@ -93,12 +93,67 @@ export function visibleFrame(): { top: number; left: number; right: number; bott
   return { top: band.top, bottom: band.bottom, left, right: left + width };
 }
 
-/** True when the whole target sits inside the visible frame with room for the ring. */
-export function comfortablyVisible(rect: { top: number; left: number; right: number; bottom: number }, frame: { top: number; left: number; right: number; bottom: number }, pad = VIEW_PAD): boolean {
-  return rect.top >= frame.top + pad
-    && rect.bottom <= frame.bottom - pad
+/**
+ * How much vertical margin the target can afford inside the frame. On a short phone (or with the
+ * keyboard up) a fixed 48 px pad can be larger than the free space, so the target would NEVER count
+ * as visible and the guide would keep scrolling forever without showing the ring.
+ */
+export function viewPadFor(rectHeight: number, frameHeight: number, preferred = VIEW_PAD): number {
+  const room = Math.max(0, frameHeight - rectHeight);
+  return Math.min(preferred, Math.floor(room / 2));
+}
+
+/** True when the whole target sits inside the visible frame with as much ring room as the screen allows. */
+export function comfortablyVisible(
+  rect: { top: number; left: number; right: number; bottom: number },
+  frame: { top: number; left: number; right: number; bottom: number },
+  preferredPad = VIEW_PAD,
+): boolean {
+  const padY = viewPadFor(rect.bottom - rect.top, frame.bottom - frame.top, preferredPad);
+  return rect.top >= frame.top + padY
+    && rect.bottom <= frame.bottom - padY
     && rect.left >= frame.left
     && rect.right <= frame.right;
+}
+
+/** Any part of the target overlaps the visible frame (used after scroll retries on a short screen). */
+export function overlapsFrame(
+  rect: { top: number; left: number; right: number; bottom: number },
+  frame: { top: number; left: number; right: number; bottom: number },
+): boolean {
+  return rect.bottom > frame.top && rect.top < frame.bottom && rect.right > frame.left && rect.left < frame.right;
+}
+
+/**
+ * Scroll every scrollable ancestor so `el` lands near the centre of what is on show. `scrollIntoView`
+ * alone is not enough on short phones: a nested `overflow: auto` tray (journey tools, modals) often
+ * owns the scroll, and smooth scrolling races the guide's 250 ms look — so this is always instant.
+ */
+export function bringGuideTargetIntoView(el: HTMLElement, frame: { top: number; bottom: number }): void {
+  const rect = el.getBoundingClientRect();
+  const targetMid = (rect.top + rect.bottom) / 2;
+  const frameMid = (frame.top + frame.bottom) / 2;
+  let delta = targetMid - frameMid;
+  if (Math.abs(delta) < 1) {
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+    return;
+  }
+  let node: HTMLElement | null = el.parentElement;
+  while (node && Math.abs(delta) >= 1) {
+    const style = getComputedStyle(node);
+    const canY = /(auto|scroll|overlay)/.test(style.overflowY) || /(auto|scroll|overlay)/.test(style.overflow);
+    if (canY && node.scrollHeight > node.clientHeight + 1) {
+      const before = node.scrollTop;
+      const max = node.scrollHeight - node.clientHeight;
+      node.scrollTop = Math.max(0, Math.min(max, before + delta));
+      delta -= node.scrollTop - before;
+    }
+    node = node.parentElement;
+  }
+  if (Math.abs(delta) >= 1) {
+    const before = window.scrollY;
+    window.scrollTo({ top: before + delta, left: window.scrollX, behavior: 'auto' });
+  }
 }
 
 /**
@@ -106,8 +161,9 @@ export function comfortablyVisible(rect: { top: number; left: number; right: num
  * the member can tap it now. A control just out of reach (the fourth tab of a strip scrolled
  * sideways, a list below the fold, a row under the keyboard) is scrolled to the centre of what is
  * on show until it fits; the bubble stays hidden meanwhile so the scroll lock never freezes it mid-way.
+ * Exported so every product chapter can be exercised on a short screen in tests.
  */
-function makeFinder(scrollTries: WeakMap<Element, number>, smooth: boolean): Finder<HTMLElement> {
+export function makeFinder(scrollTries: WeakMap<Element, number> = new WeakMap()): Finder<HTMLElement> {
   return (step: GuideStep) => {
     for (let which = 0; which < step.targets.length; which++) {
       const drawn = firstDrawn(step.targets[which].selector);
@@ -119,9 +175,12 @@ function makeFinder(scrollTries: WeakMap<Element, number>, smooth: boolean): Fin
         const tries = scrollTries.get(el) ?? 0;
         if (tries < SCROLL_TRIES) {
           scrollTries.set(el, tries + 1);
-          el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+          bringGuideTargetIntoView(el, frame);
+          return { el, which, state: 'covered' };
         }
-        return { el, which, state: 'covered' };
+        // Short screen / oversized target: show the ring once we have scrolled as far as we can and
+        // at least part of the control is on show — otherwise the guide never appears.
+        if (!overlapsFrame(rect, frame)) return { el, which, state: 'covered' };
       }
       scrollTries.delete(el);
       // On top where it is drawn? A sheet, the menu or a dialog over it means it cannot be tapped.
@@ -292,7 +351,7 @@ export function GuideHost({
       hide();
       return;
     }
-    const find = makeFinder(scrollTries.current, !reduceMotion);
+    const find = makeFinder(scrollTries.current);
     const savedStep = (name: GuideChapterName) => progress.current[name]?.step ?? 0;
     // Drop chapters whose "Mais tarde" hours have passed, and keep the set in sync with storage.
     const clock = Date.now();

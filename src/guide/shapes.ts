@@ -126,6 +126,10 @@ export interface Box { left: number; top: number; right: number; bottom: number;
  * Where a bubble of `width` × `height` goes for a target: above or below it as `prefer` says when
  * there is room, otherwise the other way; centred on it, kept `margin` inside the viewport, its tail
  * pointing at the target's middle.
+ *
+ * When the focus sits in the lower half of what is on show, the card stays on the UPPER side
+ * (the owner, 2026-11-09): a bottom control with `prefer: 'below'` used to park the text under the
+ * ring, where a short phone or the browser chrome cut it off.
  */
 export function placeBubble(
   shape: GuideShape, width: number, height: number, target: Box,
@@ -133,15 +137,29 @@ export function placeBubble(
   prefer: 'above' | 'below', gap = 10,
 ): Placement {
   const total = height + TAIL[shape];
-  const roomAbove = target.top - gap - total >= viewport.top + viewport.margin;
-  const roomBelow = target.bottom + gap + total <= viewport.height - viewport.bottom - viewport.margin;
-  let side: TailSide = prefer === 'above' ? 'down' : 'up';
+  const frameTop = viewport.top + viewport.margin;
+  const frameBottom = viewport.height - viewport.bottom - viewport.margin;
+  const roomAbove = target.top - gap - total >= frameTop;
+  const roomBelow = target.bottom + gap + total <= frameBottom;
+  const targetMid = target.top + target.height / 2;
+  const focusLow = targetMid >= (frameTop + frameBottom) / 2;
+
+  // side 'down' = card above the target (tail points down); 'up' = card below.
+  let side: TailSide = (prefer === 'above' || focusLow) ? 'down' : 'up';
   if (side === 'down' && !roomAbove && roomBelow) side = 'up';
   else if (side === 'up' && !roomBelow && roomAbove) side = 'down';
+  else if (!roomAbove && !roomBelow) {
+    const abovePx = Math.max(0, target.top - frameTop);
+    const belowPx = Math.max(0, frameBottom - target.bottom);
+    side = abovePx >= belowPx ? 'down' : 'up';
+  }
+
   const centre = target.left + target.width / 2;
   const maxLeft = viewport.width - viewport.margin - width;
   const left = Math.max(viewport.margin, Math.min(centre - width / 2, maxLeft));
-  const top = side === 'up' ? target.bottom + gap : target.top - gap - total;
+  let top = side === 'up' ? target.bottom + gap : target.top - gap - total;
+  // Keep the card itself inside the visible frame when neither side had full room.
+  top = Math.max(frameTop, Math.min(top, frameBottom - total));
   const inset = tailInset(shape, height);
   const tx = Math.max(inset, Math.min(centre - left, width - inset));
   return { left, top, side, tx };
