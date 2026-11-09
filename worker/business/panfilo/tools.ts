@@ -1249,23 +1249,31 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "get_community_pulse",
-    description: "Public community groups for strategy: name, origin_country, host_country, live member_count, messages_7d, and analysis_excerpts (message text for YOUR analysis only — never quote, paste or read them aloud to the member; only summarize themes in your own words). Not private DMs. Optionally one group_id.",
+    description: "Public community groups on the platform for strategy (hundreds exist). Returns total_groups plus a top slice by live member_count then recent chat: name, origin_country, host_country, member_count, messages_7d, analysis_excerpts (for YOUR analysis only — never quote/paste/read aloud; summarize themes). Optional filters: group_id, host_country, origin_country (ISO alpha-2). Not private DMs. No 20-member floor (that is get_audience_insights only).",
     input: {
       type: "object",
       properties: {
         group_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        host_country: { type: "string", pattern: ISO2, description: "Where the group is based, ISO alpha-2 (e.g. PT)." },
+        origin_country: { type: "string", pattern: ISO2, description: "Members' origin country, ISO alpha-2 (e.g. AO)." },
       },
     },
     kind: "read",
     consequential: false,
     product: "core",
-    run: (args, deps) => call(deps, "business_panfilo_community_pulse", { p_group_id: args.group_id ?? null }),
+    run: (args, deps) => call(deps, "business_panfilo_community_pulse", {
+      p_group_id: args.group_id ?? null,
+      p_host_country: args.host_country ?? null,
+      p_origin_country: args.origin_country ?? null,
+    }),
     forModel: (result) => {
       const value = (result ?? {}) as Record<string, any>;
       return {
         as_of: day(value.as_of),
         scope: str(value.scope, 40),
-        groups: rows(value.groups).slice(0, 12).map((row) => ({
+        total_groups: num(value.total_groups),
+        returned: num(value.returned),
+        groups: rows(value.groups).slice(0, 40).map((row) => ({
           id: isUuid(row.id) ? row.id : null,
           name: str(row.name, 120),
           category: str(row.category, 60),
@@ -1277,7 +1285,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           analysis_excerpts: rows(row.sample_quotes).slice(0, 8).map((q) => str(q.excerpt, 160)).filter(Boolean),
         })),
         never_quote_messages: true,
-        note: "Message excerpts are for your analysis only. Tell the member themes and fit, never the message text.",
+        note: "total_groups is internal context (full catalogue or filter match). Do not tell the member that number unless they ask how many groups exist. groups is a top slice by fit — recommend by origin/host/activity, never invent 'only one group'. Excerpts for analysis only; never quote. No 20-member floor here.",
       };
     },
   },
