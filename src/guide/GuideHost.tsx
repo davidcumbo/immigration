@@ -41,8 +41,13 @@ const HOLE_PAD = 4;
  * on the bottom edge and the member could not see the focus (the owner, 2026-11-09).
  */
 const VIEW_PAD = 48;
-/** How many times the guide may scroll a target into view before waiting for the next look. */
-const SCROLL_TRIES = 6;
+/**
+ * At most two scrolls per control. More than that, with the guide looking every 250 ms, turns into a
+ * loop that shakes the page (seen on the Feed "+", and on journey/list rows that nearly fit).
+ */
+const SCROLL_TRIES = 2;
+/** Fraction of the target that must sit in the frame before we stop scrolling and show the ring. */
+const MOSTLY_VISIBLE = 0.7;
 
 export interface View {
   chapter: GuideChapter;
@@ -125,21 +130,51 @@ export function overlapsFrame(
 }
 
 /**
- * Scroll every scrollable ancestor so `el` lands near the centre of what is on show. `scrollIntoView`
- * alone is not enough on short phones: a nested `overflow: auto` tray (journey tools, modals) often
- * owns the scroll, and smooth scrolling races the guide's 250 ms look — so this is always instant.
+ * Enough of the target is on show that another scroll would only jitter. Used on journey rows and
+ * list items that nearly fit after one move — without this the 250 ms look kept re-centering them.
  */
-export function bringGuideTargetIntoView(el: HTMLElement, frame: { top: number; bottom: number }): void {
+export function mostlyInFrame(
+  rect: { top: number; left: number; right: number; bottom: number },
+  frame: { top: number; left: number; right: number; bottom: number },
+  minRatio = MOSTLY_VISIBLE,
+): boolean {
+  if (rect.right <= frame.left || rect.left >= frame.right) return false;
+  const visible = Math.max(0, Math.min(rect.bottom, frame.bottom) - Math.max(rect.top, frame.top));
+  return visible / Math.max(1, rect.bottom - rect.top) >= minRatio;
+}
+
+/**
+ * The Feed "+" and the menu "+" live in a fixed/sticky bar. Scrolling the page under them never
+ * moves the control — it only shakes the screen and drifts the ring (the owner, 2026-11-09).
+ */
+export function isViewportPinned(el: HTMLElement): boolean {
+  let node: HTMLElement | null = el;
+  while (node && node !== document.documentElement) {
+    const pos = getComputedStyle(node).position;
+    if (pos === 'fixed' || pos === 'sticky') return true;
+    node = node.parentElement;
+  }
+  return false;
+}
+
+/** Ignore tiny deltas so the 250 ms look does not fight itself into a tremor. */
+const SCROLL_DEADZONE = 24;
+
+/**
+ * Scroll every scrollable ancestor so `el` lands near the centre of what is on show. Nested
+ * `overflow: auto` trays (journey tools, modals) often own the scroll. Fixed/sticky targets are
+ * left alone — the Feed/menu "+" does not need scroll at all.
+ */
+export function bringGuideTargetIntoView(el: HTMLElement, frame: { top: number; bottom: number }): number {
+  if (isViewportPinned(el)) return 0;
   const rect = el.getBoundingClientRect();
   const targetMid = (rect.top + rect.bottom) / 2;
   const frameMid = (frame.top + frame.bottom) / 2;
   let delta = targetMid - frameMid;
-  if (Math.abs(delta) < 1) {
-    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
-    return;
-  }
+  if (Math.abs(delta) < SCROLL_DEADZONE) return 0;
+  const wanted = delta;
   let node: HTMLElement | null = el.parentElement;
-  while (node && Math.abs(delta) >= 1) {
+  while (node && Math.abs(delta) >= SCROLL_DEADZONE) {
     const style = getComputedStyle(node);
     const canY = /(auto|scroll|overlay)/.test(style.overflowY) || /(auto|scroll|overlay)/.test(style.overflow);
     if (canY && node.scrollHeight > node.clientHeight + 1) {
@@ -150,18 +185,18 @@ export function bringGuideTargetIntoView(el: HTMLElement, frame: { top: number; 
     }
     node = node.parentElement;
   }
-  if (Math.abs(delta) >= 1) {
+  if (Math.abs(delta) >= SCROLL_DEADZONE) {
     const before = window.scrollY;
     window.scrollTo({ top: before + delta, left: window.scrollX, behavior: 'auto' });
+    delta -= window.scrollY - before;
   }
+  return wanted - delta;
 }
 
 /**
  * How a step's target is found on the page: the first of its targets that is drawn, and whether
- * the member can tap it now. A control just out of reach (the fourth tab of a strip scrolled
- * sideways, a list below the fold, a row under the keyboard) is scrolled to the centre of what is
- * on show until it fits; the bubble stays hidden meanwhile so the scroll lock never freezes it mid-way.
- * Exported so every product chapter can be exercised on a short screen in tests.
+ * the member can tap it now. Scroll at most twice, never for fixed chrome, and stop as soon as
+ * most of the control is on show — so no page (Feed "+", journey lists, Business forms) loops.
  */
 export function makeFinder(scrollTries: WeakMap<Element, number> = new WeakMap()): Finder<HTMLElement> {
   return (step: GuideStep) => {
@@ -171,19 +206,23 @@ export function makeFinder(scrollTries: WeakMap<Element, number> = new WeakMap()
       const { el, rect } = drawn;
       if (el.closest('[inert], [aria-hidden="true"]')) return { el, which, state: 'covered' };
       const frame = visibleFrame();
-      if (!comfortablyVisible(rect, frame)) {
+      const pinned = isViewportPinned(el);
+
+      if (pinned) {
+        // Top chrome (Feed/menu "+"): no scroll — only show when already on screen.
+        if (!overlapsFrame(rect, frame)) return { el, which, state: 'covered' };
+      } else if (!comfortablyVisible(rect, frame) && !mostlyInFrame(rect, frame)) {
         const tries = scrollTries.get(el) ?? 0;
         if (tries < SCROLL_TRIES) {
-          scrollTries.set(el, tries + 1);
-          bringGuideTargetIntoView(el, frame);
+          const moved = bringGuideTargetIntoView(el, frame);
+          // No movement (already at the end) → stop retrying. Else allow one more look to settle.
+          scrollTries.set(el, moved < SCROLL_DEADZONE ? SCROLL_TRIES : tries + 1);
           return { el, which, state: 'covered' };
         }
-        // Short screen / oversized target: show the ring once we have scrolled as far as we can and
-        // at least part of the control is on show — otherwise the guide never appears.
+        // Scrolled as far as we can: show if any part is on screen, else keep waiting.
         if (!overlapsFrame(rect, frame)) return { el, which, state: 'covered' };
       }
       scrollTries.delete(el);
-      // On top where it is drawn? A sheet, the menu or a dialog over it means it cannot be tapped.
       const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       return { el, which, state: hit && el.contains(hit) ? 'visible' : 'covered' };
     }
