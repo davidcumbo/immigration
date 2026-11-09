@@ -92,6 +92,9 @@ const storageKey = (userId: string) => `himmih:guide:v1:${userId}`;
  */
 export const GUIDE_EPOCH = 2;
 const EPOCH_FIELD = '_epoch';
+/** How long "Mais tarde" / "Later" keeps a chapter quiet on this device (the owner, 2026-11-09). */
+export const GUIDE_LATER_MS = 4 * 60 * 60 * 1000;
+const LATER_FIELD = '_later';
 
 /** This device's copy of the member's progress; {} when there is none, it cannot be read or it is from an earlier run. */
 export function readLocalGuide(userId: string): GuideProgress {
@@ -107,10 +110,74 @@ export function readLocalGuide(userId: string): GuideProgress {
 
 export function writeLocalGuide(userId: string, progress: GuideProgress): void {
   try {
-    window.localStorage.setItem(storageKey(userId), JSON.stringify({ ...progress, [EPOCH_FIELD]: GUIDE_EPOCH }));
+    const raw = window.localStorage.getItem(storageKey(userId));
+    let later: unknown;
+    try {
+      later = raw ? (JSON.parse(raw) as Record<string, unknown>)[LATER_FIELD] : undefined;
+    } catch {
+      later = undefined;
+    }
+    const payload: Record<string, unknown> = { ...progress, [EPOCH_FIELD]: GUIDE_EPOCH };
+    if (later && typeof later === 'object' && !Array.isArray(later)) payload[LATER_FIELD] = later;
+    window.localStorage.setItem(storageKey(userId), JSON.stringify(payload));
   } catch {
     // A private window or a full store: the database still has it.
   }
+}
+
+/**
+ * Chapters put away with "Mais tarde" until a timestamp (ms since epoch). Expired rows are dropped.
+ * Lives only on this device — never sent to the database (docs/guia-primeira-vez.md).
+ */
+export type GuideLaterUntil = Partial<Record<GuideChapterName, number>>;
+
+export function readLocalGuideLater(userId: string, now = Date.now()): GuideLaterUntil {
+  try {
+    const raw = window.localStorage.getItem(storageKey(userId));
+    const stored = raw ? JSON.parse(raw) : null;
+    if (!stored || typeof stored !== 'object' || (stored as Record<string, unknown>)[EPOCH_FIELD] !== GUIDE_EPOCH) return {};
+    const later = (stored as Record<string, unknown>)[LATER_FIELD];
+    if (!later || typeof later !== 'object' || Array.isArray(later)) return {};
+    const out: GuideLaterUntil = {};
+    for (const [name, until] of Object.entries(later as Record<string, unknown>)) {
+      if (!isName(name) || typeof until !== 'number' || !Number.isFinite(until) || until <= now) continue;
+      out[name] = until;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function writeLocalGuideLater(userId: string, later: GuideLaterUntil): void {
+  try {
+    const raw = window.localStorage.getItem(storageKey(userId));
+    let progress: GuideProgress = {};
+    try {
+      const stored = raw ? JSON.parse(raw) : null;
+      if (stored && typeof stored === 'object' && (stored as Record<string, unknown>)[EPOCH_FIELD] === GUIDE_EPOCH) {
+        progress = parseGuideProgress(stored) || {};
+      }
+    } catch {
+      progress = {};
+    }
+    window.localStorage.setItem(storageKey(userId), JSON.stringify({
+      ...progress,
+      [EPOCH_FIELD]: GUIDE_EPOCH,
+      [LATER_FIELD]: later,
+    }));
+  } catch {
+    // Same as writeLocalGuide: the bubble is already gone for this visit.
+  }
+}
+
+/** Active "Mais tarde" chapters as a set the engine can filter on. */
+export function guideLaterSet(later: GuideLaterUntil, now = Date.now()): Set<GuideChapterName> {
+  const out = new Set<GuideChapterName>();
+  for (const [name, until] of Object.entries(later) as [GuideChapterName, number | undefined][]) {
+    if (typeof until === 'number' && until > now) out.add(name);
+  }
+  return out;
 }
 
 /** Every one of `names` is done in `progress`: that product's gate does not load the guide at all. */
