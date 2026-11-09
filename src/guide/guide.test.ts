@@ -3,9 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GuideChapter, GuideStep } from './chapters';
 import { SOCIAL_CHAPTERS as GUIDE_CHAPTERS } from './social/chapters';
 import {
-  GUIDE_EPOCH, GUIDE_LATER_MS, SOCIAL_GUIDE_CHAPTERS, guideFinished, guideLaterSet,
+  GUIDE_EPOCH, GUIDE_LATER_MS, SOCIAL_GUIDE_CHAPTERS, dismissGuideChapter, guideFinished, guideLaterSet,
   parseGuideState, mergeGuideProgress, readLocalGuide, readLocalGuideLater, writeLocalGuide, writeLocalGuideLater,
 } from './core';
+import { ADS_CHAPTERS } from '../ads/guide/chapters';
+import { BUSINESS_CHAPTERS } from '../business/guide/chapters';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Found } from './engine';
 import { bringGuideTargetIntoView, comfortablyVisible, isViewportPinned, makeFinder, mostlyInFrame } from './GuideHost';
 import { TAIL, bubblePath, placeBubble } from './shapes';
@@ -51,10 +53,18 @@ describe('the chapters', () => {
   });
 
   it('have every sentence in every language', () => {
-    const keys = ['guideLater', 'guideStepCount', ...GUIDE_CHAPTERS.flatMap((c) => c.steps.flatMap((s) => s.targets.map((x) => x.text)))];
+    const keys = ['guideLater', 'guideIgnore', 'guideStepCount', ...GUIDE_CHAPTERS.flatMap((c) => c.steps.flatMap((s) => s.targets.map((x) => x.text)))];
     for (const dictionary of [en, pt, fr, es, sw]) {
       for (const key of keys) expect(dictionary[key], key).toBeTruthy();
     }
+  });
+
+  it('offers Ignorar (done) on payment, booking and optional chapters — never forces a purchase', () => {
+    // The owner, 2026-11-09: payment/subscription and steps that push a paid booking must not hold the score.
+    const ignore = (chapters: readonly GuideChapter[]) => chapters.filter((c) => c.dismiss === 'ignore').map((c) => c.name).sort();
+    expect(ignore(GUIDE_CHAPTERS)).toEqual(['accessibility', 'market', 'services', 'specialists']);
+    expect(ignore(ADS_CHAPTERS)).toEqual(['ads_billing', 'ads_team']);
+    expect(ignore(BUSINESS_CHAPTERS)).toEqual(['biz_members', 'biz_plan']);
   });
 
   it('keep the cloud for Panfilo.ai alone', () => {
@@ -181,6 +191,14 @@ describe('the progress', () => {
     writeLocalGuide('u5', { feed: { step: 2, done: false } });
     expect(readLocalGuideLater('u5', now)).toEqual({ feed: now + GUIDE_LATER_MS });
     expect(readLocalGuide('u5')).toEqual({ feed: { step: 2, done: false } });
+  });
+
+  it('Ignorar finishes the chapter; Mais tarde only snoozes it', () => {
+    const now = 1_700_000_000_000;
+    const pay = BUSINESS_CHAPTERS.find((c) => c.name === 'biz_plan')!;
+    expect(dismissGuideChapter(pay, now)).toEqual({ kind: 'ignore', step: 1, done: true });
+    const feedChapter = GUIDE_CHAPTERS.find((c) => c.name === 'feed')!;
+    expect(dismissGuideChapter(feedChapter, now)).toEqual({ kind: 'later', until: now + GUIDE_LATER_MS });
   });
 });
 

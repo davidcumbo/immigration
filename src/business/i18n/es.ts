@@ -1705,6 +1705,7 @@ const es: Record<string, string> = {
 
   // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
   'guide.later': 'Más tarde',
+  'guide.ignore': 'Ignorar',
   'guide.stepCount': '{n} de {total}',
   'guide.startCreate': 'Crea tu organización para empezar.',
   'guide.createName': 'Escribe el nombre de tu organización.',

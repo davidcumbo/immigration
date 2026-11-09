@@ -6524,6 +6524,7 @@ const es: Record<string, string> = {
   "evidenceMemberTitle": "Pagos por transferencia",
   // The first-visit guide (src/guide/; docs/guia-primeira-vez.md): its bubbles and "Mais tarde".
   "guideLater": "Más tarde",
+  "guideIgnore": "Ignorar",
   "guideStepCount": "{n} de {total}",
   "guideFeedPlus": "Toca + para crear.",
   "guideFeedStory": "Empieza por tu primera story.",

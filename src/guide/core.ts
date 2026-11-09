@@ -94,6 +94,22 @@ export const GUIDE_EPOCH = 2;
 const EPOCH_FIELD = '_epoch';
 /** How long "Mais tarde" / "Later" keeps a chapter quiet on this device (the owner, 2026-11-09). */
 export const GUIDE_LATER_MS = 4 * 60 * 60 * 1000;
+
+/**
+ * What tapping the bubble's exit does: snooze for hours, or finish the chapter (payment / optional
+ * steps — the owner, 2026-11-09: Ignorar so the score is not held to a purchase).
+ */
+export type GuideDismissAction =
+  | { kind: 'later'; until: number }
+  | { kind: 'ignore'; step: number; done: true };
+
+export function dismissGuideChapter(
+  chapter: { dismiss?: 'later' | 'ignore'; steps: readonly unknown[] },
+  now = Date.now(),
+): GuideDismissAction {
+  if (chapter.dismiss === 'ignore') return { kind: 'ignore', step: chapter.steps.length, done: true };
+  return { kind: 'later', until: now + GUIDE_LATER_MS };
+}
 const LATER_FIELD = '_later';
 
 /** This device's copy of the member's progress; {} when there is none, it cannot be read or it is from an earlier run. */

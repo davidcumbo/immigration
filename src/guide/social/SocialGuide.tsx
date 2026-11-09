@@ -33,6 +33,7 @@ export default function SocialGuide({ storageId }: { storageId: string }) {
       reduceMotion={reduceMotion}
       translate={t}
       laterLabel={t('guideLater') || 'Later'}
+      ignoreLabel={t('guideIgnore') || 'Ignore'}
       stepCount={stepCount}
       load={load}
       save={save}

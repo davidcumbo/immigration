@@ -1355,6 +1355,7 @@ const en: Record<string, string> = {
 
   // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
   'guide.later': 'Later',
+  'guide.ignore': 'Ignore',
   'guide.stepCount': '{n} of {total}',
   'guide.accountName': 'Give your advertiser account a name.',
   'guide.createPage': 'Ads run in the name of a Page. Create yours first.',

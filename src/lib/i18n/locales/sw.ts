@@ -6504,6 +6504,7 @@ const sw: Record<string, string> = {
   "evidenceMemberTitle": "Malipo kwa uhamisho wa benki",
   // The first-visit guide (src/guide/; docs/guia-primeira-vez.md): its bubbles and "Mais tarde".
   "guideLater": "Baadaye",
+  "guideIgnore": "Puuza",
   "guideStepCount": "{n} kati ya {total}",
   "guideFeedPlus": "Gusa + ili kuunda.",
   "guideFeedStory": "Anza na story yako ya kwanza.",

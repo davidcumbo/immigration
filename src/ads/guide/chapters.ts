@@ -52,6 +52,8 @@ export const ADS_CHAPTERS: readonly GuideChapter[] = [
   {
     name: 'ads_billing',
     route: /^\/billing\/?$/,
+    // Payment: Ignorar counts as done so the score never requires adding funds.
+    dismiss: 'ignore',
     steps: [
       step(target(marker('ads-add-funds'), 'guide.billingAdd', 'Add funds to put your campaigns live.'), 'card'),
       step(target(`${marker('ads-deposit-amounts')} button`, 'guide.billingAmount', 'Choose an amount, or write your own.'), 'card'),
@@ -65,6 +67,8 @@ export const ADS_CHAPTERS: readonly GuideChapter[] = [
   {
     name: 'ads_team',
     route: /^\/team\/?$/,
+    // Solo advertisers: Ignorar counts as done — inviting is optional.
+    dismiss: 'ignore',
     steps: [step(target(marker('ads-team-invite'), 'guide.teamInvite', 'Invite the people who work with you.'), 'card')],
   },
 ];

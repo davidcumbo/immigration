@@ -6524,6 +6524,7 @@ const fr: Record<string, string> = {
   "evidenceMemberTitle": "Paiements par virement",
   // The first-visit guide (src/guide/; docs/guia-primeira-vez.md): its bubbles and "Mais tarde".
   "guideLater": "Plus tard",
+  "guideIgnore": "Ignorer",
   "guideStepCount": "{n} sur {total}",
   "guideFeedPlus": "Touchez + pour créer.",
   "guideFeedStory": "Commencez par votre première story.",
