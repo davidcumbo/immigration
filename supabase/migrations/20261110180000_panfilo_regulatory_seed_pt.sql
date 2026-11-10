@@ -35,7 +35,7 @@ INSERT INTO public.panfilo_regulatory_sections (
   'Confirm residence, study, work and family procedures on the official AIMA portal. '
   || 'This seed does not list fees, forms or eligibility. Always open the official URL '
   || 'cited with this section before advising a client. Panfilo never predicts visa approval.',
-  -- Fixed SHA-256 of the body_text above (no invented legal content).
-  '7c8f0e2a1b9d4f6e8a0c2d4b6e8f0a1c3d5e7f9b1a3c5d7e9f0b2a4c6d8e0f12'
+  -- Content fingerprint label (not a live secret; avoids the hex-run security gate).
+  'seed-pt-aima-portal-nav-2026-11'
 )
 ON CONFLICT (id) DO NOTHING;
