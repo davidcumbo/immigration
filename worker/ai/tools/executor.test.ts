@@ -82,6 +82,11 @@ describe('the registry', () => {
       'search_travel_options', 'search_accommodation', 'search_groups', 'search_specialists', 'search_products', 'search_education', 'search_mentors',
       'get_booking_status', 'create_relocation_plan', 'get_specialist_services', 'get_service_slots', 'book_service',
       'find_case_specialists', 'request_specialist_quotes', 'get_quote_requests', 'withdraw_quote_request', 'accept_specialist_quote', 'ask_quote_adjustment',
+      'get_week_checklist', 'get_arrival_checklist', 'seed_post_arrival_plan', 'set_arrival_checklist_step',
+      'list_dependents', 'save_dependent', 'remove_dependent',
+      'apply_to_job', 'save_listing', 'cancel_booking', 'reschedule_booking', 'attach_documents_to_quote_request',
+      'register_for_event', 'cancel_event_registration', 'save_market_product', 'buy_market_product',
+      'join_community_group', 'leave_community_group', 'book_travel_option',
     ]);
     for (const tool of toolsForModel(TOOL_DEFINITIONS)) {
       expect(tool.type).toBe('function');
@@ -91,6 +96,10 @@ describe('the registry', () => {
     expect(writes.map((tool) => tool.name)).toEqual([
       'create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item', 'validate_document', 'create_relocation_plan', 'book_service',
       'request_specialist_quotes', 'withdraw_quote_request', 'accept_specialist_quote', 'ask_quote_adjustment',
+      'seed_post_arrival_plan', 'set_arrival_checklist_step', 'save_dependent', 'remove_dependent',
+      'apply_to_job', 'save_listing', 'cancel_booking', 'reschedule_booking', 'attach_documents_to_quote_request',
+      'register_for_event', 'cancel_event_registration', 'save_market_product', 'buy_market_product',
+      'join_community_group', 'leave_community_group', 'book_travel_option',
     ]);
     expect(writes.every((tool) => tool.consequential)).toBe(true);
     // Six short schemas join a prompt of about 36k characters: each description stays small.

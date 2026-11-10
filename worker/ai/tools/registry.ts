@@ -26,6 +26,10 @@ import { TRAVEL_PENDING_MESSAGE, type TravelKind, type TravelProvider } from "..
 import { sha256Hex } from "../documentReview";
 import { requestTranslations, type RequestText } from "../panfiloTranslate";
 import { canonicalJson, type ObjectSchema } from "./schema";
+import { ToolError } from "./toolError";
+import { MEMBER_OPS_TOOLS } from "./memberOps";
+
+export { ToolError };
 
 /**
  * Panfilo.ai's typed tools — what the assistant (and the dashboard's own buttons) may read and
@@ -227,13 +231,6 @@ export interface ToolDefinition {
    * (a specialist's note is shown to the member and to nobody else).
    */
   forModel?(result: unknown): unknown;
-}
-
-export class ToolError extends Error {
-  constructor(readonly code: "unavailable" | "not_found" | "invalid", message: string) {
-    super(message);
-    this.name = "ToolError";
-  }
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -2709,6 +2706,7 @@ const DEFINITIONS: ToolDefinition[] = [
       return adjustmentAsked(request, recipient);
     },
   },
+  ...MEMBER_OPS_TOOLS,
 ];
 
 export const TOOL_DEFINITIONS: readonly ToolDefinition[] = Object.freeze(DEFINITIONS);
