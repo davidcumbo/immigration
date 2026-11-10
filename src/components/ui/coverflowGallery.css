@@ -225,6 +225,19 @@
    its edges — never under the side rail or past the screen. */
 :is(#root, body) .cf-column { overflow-x: clip; }
 
+/* Idle collapse (StoriesCoverflow → StoriesStripFrame): same heights as the empty strip, soft
+   height + card fade only — no Motion, no layout thrash on the feed (motionEase / ~normal). */
+:is(#root, body) .home-stories-frame {
+  transition: height 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+:is(#root, body) .home-stories-frame .cf-column > * {
+  transition: opacity 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+:is(#root, body) .home-stories-frame--idle .cf-column > * {
+  opacity: 0;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :is(#root, body) .cf-photo,
   :is(#root, body) .cf-name,
@@ -232,4 +245,6 @@
   :is(#root, body) .cf:hover .cf-arrow,
   :is(#root, body) .cf[data-keyboard] .cf-arrow { transition: none; }
   :is(#root, body) .cf-arrow:active { transform: translateY(-50%); }
+  :is(#root, body) .home-stories-frame,
+  :is(#root, body) .home-stories-frame .cf-column > * { transition: none; }
 }

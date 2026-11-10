@@ -77,8 +77,12 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
  * 2026-11-06: "muitíssimo próximo") — plus the 48 px at the bottom that the feed column is pulled over (its
  * mode bar sits on the band's lower edge): 140 / 172. Keep HOME_FEED_LAYOUT.rail's -mt
  * in step with the `sm` height.
+ *
+ * Idle collapse (StoriesCoverflow): after a few quiet seconds the populated strip takes the same
+ * heights as `empty` and fades the cards (coverflowGallery.css `.home-stories-frame`); any pointer,
+ * touch, key or scroll opens it again. From `sm` the height stays 172 px so the side rail does not jump.
  */
-export function StoriesStripFrame({ children, empty = false }: {
+export function StoriesStripFrame({ children, empty = false, collapsed = false }: {
   children: React.ReactNode;
   /**
    * No stories to show: on a phone the band keeps only the 48 px the mode bar is pulled up over, plus 6 px
@@ -87,9 +91,21 @@ export function StoriesStripFrame({ children, empty = false }: {
    * which the side rail's negative margin is measured against.
    */
   empty?: boolean;
+  /**
+   * Populated strip at rest: same height as `empty`, cards faded out. Soft height/opacity live in
+   * `.home-stories-frame` (coverflowGallery.css) — no Motion on the feed for this.
+   */
+  collapsed?: boolean;
 }) {
+  const shrink = empty || collapsed;
   return (
-    <div className={cn('relative w-full', empty ? 'h-[54px] sm:h-[172px]' : 'h-[140px] sm:h-[172px]')}>
+    <div
+      className={cn(
+        'home-stories-frame relative w-full overflow-hidden',
+        shrink ? 'h-[54px] sm:h-[172px]' : 'h-[140px] sm:h-[172px]',
+        collapsed && !empty && 'home-stories-frame--idle',
+      )}
+    >
       {/* The band, painted as its own layer so it can reach past this component on both sides: on a
           computer the page sits in the platform's column (`.platform-column`, index.css), narrower than
           the screen, and the band still runs from edge to edge. Layout's root clips the overflow
