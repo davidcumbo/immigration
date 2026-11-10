@@ -51,7 +51,7 @@
   --color-biz-accent-text: var(--biz-accent-text);
   --color-biz-accent-soft: var(--biz-accent-soft);
   --color-biz-danger: var(--biz-danger);
-  /* Same Instagram-like system face as social (--font-sans): SF Pro / Segoe / Roboto. */
+  /* Same system face as social (--font-sans): SF Pro / Segoe / Roboto. */
   --font-biz: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
 }
 

@@ -3,22 +3,22 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The platform UI face is Instagram-like: the device system stack (SF Pro / Segoe / Roboto),
+ * The platform UI face is the device system stack (SF Pro / Segoe / Roboto),
  * never Inter or a random ui-sans-serif drift (owner, 2026-11-10).
  */
 const root = resolve(__dirname, '../..');
 const read = (rel: string) => readFileSync(resolve(root, rel), 'utf8');
 
-const IG_MARKERS = ['SF Pro Text', 'Segoe UI', 'Roboto', 'Helvetica Neue'];
+const SYSTEM_FACE = ['SF Pro Text', 'Segoe UI', 'Roboto', 'Helvetica Neue'];
 
 describe('platform typeface', () => {
-  it('keeps the same Instagram-like stack on social, Business and Ads', () => {
+  it('keeps the same system stack on social, Business and Ads', () => {
     const social = read('index.css');
     const biz = read('business/business.css');
     const ads = read('ads/ads.css');
     expect(social).toMatch(/--font-sans:\s*-apple-system,\s*BlinkMacSystemFont,\s*"SF Pro Text"/);
     for (const css of [social, biz, ads]) {
-      for (const marker of IG_MARKERS) expect(css, marker).toContain(marker);
+      for (const marker of SYSTEM_FACE) expect(css, marker).toContain(marker);
       expect(css).not.toMatch(/--font-(?:sans|biz|ads):[^;]*\bInter\b/);
     }
     expect(biz).toMatch(/--font-biz:\s*-apple-system/);
