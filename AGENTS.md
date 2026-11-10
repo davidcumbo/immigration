@@ -166,6 +166,26 @@ Always respect the following design instructions to maintain a cohesive, profess
 - Move a date in `src/content/legal/dates.ts` only with a real change to that page's text: it is the
   "Last updated" line, the structured-data `dateModified` and the sitemap `<lastmod>`.
 
+# Production Pages deploy (immi7 / immitrip.com)
+
+- **One tip only.** Production (`npm run pages:deploy -- --project-name=immi7 --branch=main`)
+  must publish a **clean** checkout of **`origin/main`** — the same commit every agent shares.
+  `scripts/pages-deploy-gate.mjs` refuses dirty trees and any HEAD that is not `origin/main`.
+- **Merge first, then deploy.** Never `pages:deploy --branch=main` from a feature/release
+  worktree or with uncommitted edits: that steals immitrip.com's aliases and drops the last
+  shared release (owner, 2026-11-10). Preview branches (`--branch=feat/…`) stay previews.
+- Do not set `PAGES_DEPLOY_ALLOW_DIRTY=1` in normal agent work.
+
+# Production Pages deploy (immi7 / immitrip.com)
+
+- **One tip only.** Production (`npm run pages:deploy -- --project-name=immi7 --branch=main`)
+  must publish a **clean** checkout of **`origin/main`** — the same commit every agent shares.
+  `scripts/pages-deploy-gate.mjs` refuses dirty trees and any HEAD that is not `origin/main`.
+- **Merge first, then deploy.** Never `pages:deploy --branch=main` from a feature/release
+  worktree or with uncommitted edits: that steals immitrip.com's aliases and drops the last
+  shared release (owner, 2026-11-10). Preview branches (`--branch=feat/…`) stay previews.
+- Do not set `PAGES_DEPLOY_ALLOW_DIRTY=1` in normal agent work.
+
 # Security Inheritance
 
 - Treat every text field, chat, comment, review, rich-text block, link, AI prompt,
