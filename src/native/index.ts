@@ -14,7 +14,7 @@ import { initializeSocialLogin, nativeSignIn, nativeSignInProviders } from './au
 import { openExternal, shareNative, watchAppUrls, watchResume } from './links';
 import { startPush } from './push';
 import { prepareSecureSessionStorage } from './sessionStorage';
-import { configureKeyboard, hideLaunchScreen, syncStatusBarWithTheme } from './ui';
+import { configureKeyboard, hideLaunchScreen, setStatusBarHidden, syncStatusBarWithTheme } from './ui';
 import { enforceMinimumVersion, isRecheckDue } from './version';
 
 export async function startNative(): Promise<void> {
@@ -42,6 +42,7 @@ export async function startNative(): Promise<void> {
     firstPaint: () => {
       void hideLaunchScreen();
     },
+    setStatusBarHidden,
     openUrl: openExternal,
     share: shareNative,
     signIn: nativeSignIn,

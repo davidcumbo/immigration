@@ -9,6 +9,7 @@ import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import { ShortsFeed } from './ShortsFeed';
 import { ShortsChromeIdleProvider, useShortsChromeIdle } from './ShortsChromeIdle';
+import { useShortsImmersive } from '../../hooks/useShortsImmersive';
 import './shortChrome.css';
 import { cn } from '../../lib/utils';
 
@@ -46,6 +47,7 @@ export function ShortViewerModal({
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
   const short = initialShort ?? fetchedShort;
+  useShortsImmersive();
 
   // One counted scroll lock for the whole platform (lib/scrollLock.ts): the Path drawer that opens
   // inside this viewer holds its own token, so closing them in any order — or both at once on a

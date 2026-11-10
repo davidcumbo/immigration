@@ -7,8 +7,11 @@ import { POINTER_IDLE_MS, usePointerIdle } from './usePointerIdle';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let seen: boolean[] = [];
+let wakeFn: (() => void) | null = null;
 function Probe({ enabled }: { enabled: boolean }) {
-  seen.push(usePointerIdle(enabled, POINTER_IDLE_MS));
+  const { idle, wake } = usePointerIdle(enabled, POINTER_IDLE_MS);
+  seen.push(idle);
+  wakeFn = wake;
   return null;
 }
 
@@ -38,6 +41,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   frames.length = 0;
   seen = [];
+  wakeFn = null;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     frames.push(callback);
     return frames.length;
@@ -66,7 +70,25 @@ describe('usePointerIdle', () => {
     expect(now()).toBe(true);
   });
 
-  it('wakes on pointer move and restarts the quiet window', () => {
+  it('does not expand on pointerdown while idle — click bubble wakes after the control', () => {
+    render(true);
+    advance(POINTER_IDLE_MS);
+    expect(now()).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    });
+    flushFrame();
+    // Still collapsed so the forthcoming click reaches the button first.
+    expect(now()).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new Event('click', { bubbles: true }));
+    });
+    expect(now()).toBe(false);
+  });
+
+  it('wakes on pointer move when not in a deferred press', () => {
     render(true);
     advance(POINTER_IDLE_MS);
     expect(now()).toBe(true);
@@ -75,13 +97,19 @@ describe('usePointerIdle', () => {
     });
     flushFrame();
     expect(now()).toBe(false);
-    advance(POINTER_IDLE_MS);
-    expect(now()).toBe(true);
   });
 
   it('never idles while disabled', () => {
     render(false);
     advance(POINTER_IDLE_MS * 2);
+    expect(now()).toBe(false);
+  });
+
+  it('wake() opens immediately', () => {
+    render(true);
+    advance(POINTER_IDLE_MS);
+    expect(now()).toBe(true);
+    act(() => { wakeFn?.(); });
     expect(now()).toBe(false);
   });
 });

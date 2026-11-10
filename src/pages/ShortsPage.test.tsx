@@ -34,6 +34,7 @@ vi.mock('../components/shorts/ShortsFeed', () => ({
 }));
 
 import { ShortsPage } from './ShortsPage';
+import { resetShortsImmersive } from '../lib/shortsImmersive';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -61,6 +62,7 @@ beforeEach(async () => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  resetShortsImmersive();
 });
 
 describe('Shorts page', () => {
@@ -71,6 +73,11 @@ describe('Shorts page', () => {
 
   it('opts the whole surface out of the route spring and scroll reveals', () => {
     expect((host.firstElementChild as HTMLElement).getAttribute('data-motion')).toBe('off');
+  });
+
+  it('marks the document immersive so the Short fills to the phone top without the status bar', () => {
+    expect(document.documentElement.dataset.shortsImmersive).toBe('1');
+    expect(readSource('src/pages/ShortsPage.tsx')).toContain('useShortsImmersive()');
   });
 
   it('is not slid by the main container easing its padding away on the way in (App.tsx)', () => {
