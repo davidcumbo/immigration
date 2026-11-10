@@ -9,7 +9,7 @@ import {
 import { ADS_CHAPTERS } from '../ads/guide/chapters';
 import { BUSINESS_CHAPTERS } from '../business/guide/chapters';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Found } from './engine';
-import { bringGuideTargetIntoView, comfortablyVisible, isViewportPinned, makeFinder, mostlyInFrame } from './GuideHost';
+import { bringGuideTargetIntoView, comfortablyVisible, isViewportPinned, makeFinder, mostlyInFrame, nearFrameCenter } from './GuideHost';
 import { TAIL, bubblePath, placeBubble } from './shapes';
 import en from '../lib/i18n/locales/en';
 import pt from '../lib/i18n/locales/pt';
@@ -236,17 +236,20 @@ describe('bringing the focus into view', () => {
     document.body.innerHTML = '';
   });
 
-  it('stops re-centering once most of a list row is already on a short screen', () => {
-    // Journey / market rows that nearly fit must not loop every 250 ms.
+  it('stops re-centering once a list row is already near the centre of a short screen', () => {
+    // Journey / market rows must sit mid-phone; "mostly visible" at the top is not enough.
     const frame = { top: 0, left: 0, right: 320, bottom: 480 };
-    const nearly = { top: 40, left: 16, right: 304, bottom: 100 };
-    expect(mostlyInFrame(nearly, frame)).toBe(true);
+    const centred = { top: 216, left: 16, right: 304, bottom: 264 };
+    expect(nearFrameCenter(centred, frame)).toBe(true);
+    expect(mostlyInFrame(centred, frame)).toBe(true);
+    const topHeavy = { top: 40, left: 16, right: 304, bottom: 100 };
+    expect(nearFrameCenter(topHeavy, frame)).toBe(false);
     const barely = { top: 450, left: 16, right: 304, bottom: 520 };
     expect(mostlyInFrame(barely, frame)).toBe(false);
   });
 
-  it('after a settings row is mostly on screen, looking again never re-centers (no tremor)', () => {
-    // The owner, 2026-11-10: Definições › Acessibilidade shook because scroll → look wiped tries.
+  it('centres a settings row on a small phone and never re-scrolls (no tremor)', () => {
+    // The owner, 2026-11-10: Definições › Acessibilidade must land mid-screen and stay still.
     document.body.innerHTML = '';
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 480 });
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
@@ -260,19 +263,20 @@ describe('bringing the focus into view', () => {
     document.body.appendChild(row);
     document.elementFromPoint = () => row;
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {
-      top = 180; // land mid-frame after the first scroll
+      top = 216; // land at the vertical centre of a 480 px phone
     });
     const tries = new WeakMap<Element, number>();
     const find = makeFinder(tries);
     const chapter = GUIDE_CHAPTERS.find((c) => c.name === 'accessibility')!;
     const first = find(chapter.steps[0]);
     expect(first?.state).toBe('visible');
+    expect(nearFrameCenter({ top, bottom: top + 48 }, { top: 0, bottom: 480 })).toBe(true);
     expect(scrollTo).toHaveBeenCalledTimes(1);
     // Later looks (and scroll events) must not scroll again — tries stay locked.
     find(chapter.steps[0]);
     find(chapter.steps[0]);
     expect(scrollTo).toHaveBeenCalledTimes(1);
-    expect(tries.get(row)).toBe(2);
+    expect(tries.get(row)).toBe(3);
     scrollTo.mockRestore();
     document.body.innerHTML = '';
   });
