@@ -183,7 +183,25 @@ export async function uploadCaseDocument(input: {
     .select("id, case_id, document_type, r2_key, sha256, status, confidence, created_at")
     .single();
   if (error) throw error;
-  return data as PanfiloDocument;
+  const doc = data as PanfiloDocument;
+
+  // Assisted validation: enqueue extract intent (OCR adapter; stub escalates to human review).
+  // Failures here must not undo the upload — checklist/docs remain the source of truth.
+  try {
+    await sendPanfiloCaseMessage({
+      caseId: input.caseId,
+      tenantId: input.tenantId,
+      message: `Extract document ${doc.id}`,
+      intent: "extract",
+      conversationId: `extract:${doc.id}`,
+      documentId: doc.id,
+      r2Key: doc.r2_key,
+    });
+  } catch {
+    /* degraded: document stays needs_review for the consultant desk */
+  }
+
+  return doc;
 }
 
 export async function listPendingApprovals(tenantId?: string): Promise<PanfiloApproval[]> {
@@ -252,6 +270,8 @@ export async function sendPanfiloCaseMessage(input: {
   jurisdiction?: string | null;
   visaCategory?: string | null;
   intent?: "answer" | "extract" | "request_doc";
+  documentId?: string;
+  r2Key?: string;
 }): Promise<PanfiloCaseMessageResult> {
   const headers = await bearerHeaders(true);
   const res = await fetch(platformUrl("/api/panfilo/case/message"), {
@@ -265,6 +285,8 @@ export async function sendPanfiloCaseMessage(input: {
       jurisdiction: input.jurisdiction || undefined,
       visaCategory: input.visaCategory || undefined,
       intent: input.intent || "answer",
+      documentId: input.documentId,
+      r2Key: input.r2Key,
       agent: "trip_agent",
     }),
   });

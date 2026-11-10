@@ -24,6 +24,8 @@ export interface PanfiloChatEventV1 {
     jurisdiction?: string;
     visa_category?: string;
     intent?: "answer" | "extract" | "request_doc";
+    document_id?: string;
+    r2_key?: string;
   };
 }
 

@@ -25,6 +25,17 @@ uvicorn app.main:app --reload --port 8081
 
 Health: `GET /healthz` (reports whether approvals/regulations adapters are Supabase-backed).
 
+## Production hosting (preferred order)
+
+1. **Cloudflare Containers** (same account as Workers):
+   - Requires Docker Desktop (or Workers Builds with containers).
+   - `npm run cf:deploy:ai` → Worker `immigration-ai` + container image from `apps/ai/Dockerfile`.
+   - Secrets: `npx wrangler secret put AI_RUNTIME_SHARED_SECRET --config wrangler.ai.jsonc`
+   - Secrets: `npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config wrangler.ai.jsonc`
+   - Set `AI_RUNTIME_URL` in `wrangler.panfilo.jsonc` to `https://immigration-ai.<subdomain>.workers.dev`
+   - Then `npm run cf:deploy:panfilo`
+2. **Fly.io** fallback: see `apps/ai/fly.toml` (`flyctl auth login` then `flyctl deploy`).
+
 ## Docker (production-shaped local / Fly / Cloud Run)
 
 ```bash

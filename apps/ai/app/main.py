@@ -111,6 +111,8 @@ class IntakeRequest(BaseModel):
     jurisdiction: str | None = None
     visa_category: str | None = None
     intent: str = "answer"
+    document_id: str | None = None
+    r2_key: str | None = None
 
 
 def _require_internal_auth(authorization: str | None) -> None:
@@ -166,6 +168,14 @@ async def intake(
             "document_type": "supporting_document",
             "reason": "member_requested_document",
             "channel": "in_app",
+        }
+    elif intent == "extract":
+        doc_id = body.document_id
+        if not doc_id and body.conversation_id.startswith("extract:"):
+            doc_id = body.conversation_id.removeprefix("extract:")
+        state["answer"] = {
+            "document_id": doc_id,
+            "r2_key": body.r2_key,
         }
 
     started = time.perf_counter()
@@ -260,5 +270,7 @@ async def consume_chat_event(
         jurisdiction=event.payload.get("jurisdiction"),
         visa_category=event.payload.get("visa_category"),
         intent=str(event.payload.get("intent") or "answer"),
+        document_id=str(event.payload["document_id"]) if event.payload.get("document_id") else None,
+        r2_key=str(event.payload["r2_key"]) if event.payload.get("r2_key") else None,
     )
     return await intake(body, authorization=authorization)

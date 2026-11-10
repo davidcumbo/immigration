@@ -113,6 +113,10 @@ export async function handlePanfiloCaseMessage(
       jurisdiction: typeof body.jurisdiction === "string" ? body.jurisdiction : undefined,
       visa_category: typeof body.visaCategory === "string" ? body.visaCategory : undefined,
       intent: body.intent === "extract" || body.intent === "request_doc" ? body.intent : "answer",
+      document_id: typeof body.documentId === "string" && isUuid(body.documentId) ? body.documentId : undefined,
+      r2_key: typeof body.r2Key === "string" && body.r2Key.length > 0 && body.r2Key.length < 500
+        ? body.r2Key
+        : undefined,
     },
   };
 
