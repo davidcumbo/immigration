@@ -330,6 +330,9 @@
     // 2026-10-08: "on" for everyone on the owner's instruction ("liga tudo já").
     "HOME_AGGREGATOR": "on",
     "HOME_AGGREGATOR_PERCENT": "100",
+    // Capacity soaks (himmih-soak UA): skip HOME_RATE_LIMIT even if SIGNING_SECRET drifts
+    // between workers (HMAC soakOk false). Still needs a valid JWT.
+    "SOAK_HOME_BYPASS": "on",
     // The aggregator's Redis structures (the viewer's following list and seen set,
     // worker/cache/redisStructures.ts): "off" | "on". Needs the Upstash secrets
     // (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN) AND a measured round trip from the

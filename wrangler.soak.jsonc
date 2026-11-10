@@ -1,0 +1,52 @@
+{
+  // Multi-colo load generator. Deploy: npx wrangler deploy --config wrangler.soak.jsonc
+  // NOT the product Worker — only talks outbound to the API under soak authorization.
+  "name": "himmih-soak",
+  "main": "worker-soak/index.ts",
+  "compatibility_date": "2026-08-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  "workers_dev": true,
+  "preview_urls": false,
+
+  "secrets": {
+    "required": [
+      "SIGNING_SECRET",
+      "SOAK_ORCHESTRATOR_SECRET"
+    ]
+  },
+
+  "vars": {
+    // Filled per soak window by the orchestrator (custom host). Service binding is preferred.
+    "SOAK_TARGET_BASE": ""
+  },
+
+  // Worker→Worker must use a service binding (CF error 1042 blocks fetch to *.workers.dev).
+  "services": [
+    { "binding": "TARGET", "service": "immigration" }
+  ],
+
+  "queues": {
+    "producers": [
+      { "queue": "himmih-soak-jobs", "binding": "SOAK_JOBS" }
+    ],
+    "consumers": [
+      {
+        "queue": "himmih-soak-jobs",
+        // Many batches in flight across the network = multi-colo concurrency.
+        "max_batch_size": 1,
+        "max_batch_timeout": 1,
+        "max_retries": 3,
+        // 250 jobs × 400 VUs = 100k concurrent (VUs mostly sleep on think-time).
+        // Keep max_concurrency at Cloudflare's practical ceiling; raise vusPerJob to 400 for 100k.
+        "max_concurrency": 250,
+        "retry_delay": 10,
+        "dead_letter_queue": "himmih-soak-jobs-dlq"
+      }
+    ]
+  },
+
+  "analytics_engine_datasets": [
+    { "binding": "SOAK_METRICS", "dataset": "himmih_soak" }
+  ]
+}

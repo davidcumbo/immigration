@@ -1,3 +1,20 @@
+# Version sync — GitHub · local · production
+
+Owner's rule (2026-11-10): platform versions are controlled on **GitHub**. Local working
+tree and production (Cloudflare Workers/Pages) must stay aligned with that tip.
+
+- **1.0.0 is the first version of the entire platform** (declared 2026-11-10). Canonical
+  record: `PLATFORM_VERSION.md`; keep `package.json` `"version"` identical.
+- **Order for every shippable change:** (1) change locally → (2) commit, push, PR/merge on
+  GitHub (bump/document version when it is a release) → (3) **always** deploy production from
+  that GitHub commit in the same session → (4) confirm the live Worker/Pages version matches
+  the git SHA. Never deploy uncommitted or unpushed code; never stop at “pushed” without deploy.
+- Do not leave shippable Worker/soak/capacity code only on disk or only on Cloudflare.
+- Do not force-push `main` to overwrite remote history. If the three sites diverge, put the
+  missing code on GitHub first, then redeploy from that tip.
+- Secrets never go into Git; behaviour-defining code and config always do.
+- Detail for agents: `.cursor/rules/version-sync-three-sites.mdc` (alwaysApply).
+
 # Styling and Branding Guidelines
 
 Always respect the following design instructions to maintain a cohesive, professional visual identity:
