@@ -1,7 +1,7 @@
 /**
- * Platform release identity shown in Settings (Instagram-style footer) and kept
- * in step with package.json / PLATFORM_VERSION.md. Injected at build time via
- * Vite `define` (__APP_VERSION__, __BUILD_ID__).
+ * Platform release identity shown in Settings (muted footer) and kept in step
+ * with package.json / PLATFORM_VERSION.md. Injected at build time via Vite
+ * `define` (__APP_VERSION__, __BUILD_ID__).
  */
 
 export const PLATFORM_NAME = 'HIMMIH';
