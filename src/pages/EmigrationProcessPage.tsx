@@ -44,6 +44,11 @@ const TAB_LABEL_KEYS: Partial<Record<JourneyTabId, string>> = {
   logistics: "logistics",
 };
 
+/**
+ * Emigration process roadmap.
+ * Layout/density improved (grouped stages, dark footer) without removing existing
+ * per-stage actions: checklist, specialists, and mark-as-current.
+ */
 export function EmigrationProcessPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -101,15 +106,6 @@ export function EmigrationProcessPage() {
           backTo="/"
           title={t("emigrationProcess")}
           subtitle={t("roadmapRelocation")}
-          right={
-            <button
-              type="button"
-              onClick={() => navigate("/specialists")}
-              className="hidden rounded-sm border border-border bg-surface-2 px-3 py-1.5 text-xs font-bold sm:inline-flex"
-            >
-              {t("findSpecialists")}
-            </button>
-          }
         />
       </div>
 
@@ -145,12 +141,13 @@ export function EmigrationProcessPage() {
                           stepLabel={t("step")}
                           markLabel={t("markAsCurrentStage")}
                           checklistLabel={t("viewChecklist")}
-                          showChecklist={status === "current"}
-                          showMark={Boolean(userId) && status === "upcoming"}
+                          specialistsLabel={t("findSpecialists")}
+                          showMark={status !== "current"}
                           saving={savingStage === stage.id}
                           motionIndex={stage.absoluteIndex}
                           compact={compact}
                           onChecklist={() => navigate(`/my-journey?tab=${stage.journeyTab}`)}
+                          onSpecialists={() => navigate("/specialists")}
                           onMark={() => void handleMarkCurrent(stage.id)}
                         />
                       );
@@ -170,13 +167,12 @@ export function EmigrationProcessPage() {
               <Link to="/panfilo/case" className="font-bold text-accent hover:underline">
                 Panfilo case
               </Link>
-              <button
-                type="button"
-                onClick={() => navigate("/specialists")}
-                className="font-bold text-muted-foreground hover:text-foreground sm:hidden"
-              >
+              <Link to="/my-journey" className="font-bold text-accent hover:underline">
+                {t("myJourney")}
+              </Link>
+              <Link to="/specialists" className="font-bold text-accent hover:underline">
                 {t("findSpecialists")}
-              </button>
+              </Link>
             </div>
           </div>
           <button
