@@ -17,8 +17,8 @@
   },
 
   "vars": {
-    // Set to the public/internal URL of apps/ai (Fly/Railway/Cloud Run). Empty → consumer nacks as config error.
-    "AI_RUNTIME_URL": ""
+    // Public workers.dev URL of immigration-ai (Cloudflare Container hosting apps/ai).
+    "AI_RUNTIME_URL": "https://immigration-ai.edximmigration7.workers.dev"
   },
 
   "durable_objects": {
