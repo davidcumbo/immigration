@@ -51,6 +51,17 @@ describe('judgePagesDeploy', () => {
     expect(result).toEqual({ ok: true, effectiveBranch: 'main' });
   });
 
+  it('honours --branch=main even when the local branch name is not main', () => {
+    // npm used to append flags only to wrangler; the gate must see them itself.
+    const result = judgePagesDeploy({
+      argv: ['--project-name=immi7', '--branch=main'],
+      git: { head: OTHER, branch: 'deploy/pages-gate', dirty: false },
+      originMain: TIP,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/not origin\/main/);
+  });
+
   it('treats current branch main with no --branch as production', () => {
     const result = judgePagesDeploy({
       argv: ['--project-name=immi7'],
