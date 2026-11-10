@@ -159,6 +159,14 @@ export function isViewportPinned(el: HTMLElement): boolean {
 
 /** Ignore tiny deltas so the 250 ms look does not fight itself into a tremor. */
 const SCROLL_DEADZONE = 24;
+/** After a programmatic scroll, ignore scroll events briefly — they used to re-enter look() and shake. */
+const SCROLL_EVENT_QUIET_MS = 280;
+let scrollEventQuietUntil = 0;
+
+/** True while the guide's own scroll is still settling (scroll listener must not call look). */
+export function guideScrollEventQuiet(now = performance.now()): boolean {
+  return now < scrollEventQuietUntil;
+}
 
 /**
  * Scroll every scrollable ancestor so `el` lands near the centre of what is on show. Nested
@@ -190,41 +198,55 @@ export function bringGuideTargetIntoView(el: HTMLElement, frame: { top: number; 
     window.scrollTo({ top: before + delta, left: window.scrollX, behavior: 'auto' });
     delta -= window.scrollY - before;
   }
-  return wanted - delta;
+  const moved = wanted - delta;
+  if (Math.abs(moved) >= SCROLL_DEADZONE) scrollEventQuietUntil = performance.now() + SCROLL_EVENT_QUIET_MS;
+  return moved;
+}
+
+function hitVisible(el: HTMLElement, rect: DOMRect): boolean {
+  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  return !!(hit && el.contains(hit));
 }
 
 /**
  * How a step's target is found on the page: the first of its targets that is drawn, and whether
- * the member can tap it now. Scroll at most twice, never for fixed chrome, and stop as soon as
- * most of the control is on show — so no page (Feed "+", journey lists, Business forms) loops.
+ * the member can tap it now. Scroll at most twice, never for fixed chrome, and once settled do
+ * NOT clear the try count — clearing it let Settings/accessibility re-center forever and tremble.
  */
 export function makeFinder(scrollTries: WeakMap<Element, number> = new WeakMap()): Finder<HTMLElement> {
   return (step: GuideStep) => {
     for (let which = 0; which < step.targets.length; which++) {
       const drawn = firstDrawn(step.targets[which].selector);
       if (!drawn) continue;
-      const { el, rect } = drawn;
+      let { el, rect } = drawn;
       if (el.closest('[inert], [aria-hidden="true"]')) return { el, which, state: 'covered' };
       const frame = visibleFrame();
       const pinned = isViewportPinned(el);
+      const tries = scrollTries.get(el) ?? 0;
+      const settled = tries >= SCROLL_TRIES;
 
       if (pinned) {
         // Top chrome (Feed/menu "+"): no scroll — only show when already on screen.
         if (!overlapsFrame(rect, frame)) return { el, which, state: 'covered' };
-      } else if (!comfortablyVisible(rect, frame) && !mostlyInFrame(rect, frame)) {
-        const tries = scrollTries.get(el) ?? 0;
-        if (tries < SCROLL_TRIES) {
-          const moved = bringGuideTargetIntoView(el, frame);
-          // No movement (already at the end) → stop retrying. Else allow one more look to settle.
-          scrollTries.set(el, moved < SCROLL_DEADZONE ? SCROLL_TRIES : tries + 1);
+      } else if (!settled && !comfortablyVisible(rect, frame) && !mostlyInFrame(rect, frame)) {
+        const moved = bringGuideTargetIntoView(el, frame);
+        // No movement (already at the end) → stop. Else count this try; after max, never again.
+        scrollTries.set(el, moved < SCROLL_DEADZONE ? SCROLL_TRIES : tries + 1);
+        rect = el.getBoundingClientRect();
+        // Show as soon as any useful part is on screen — returning "covered" hid the ring and
+        // the scroll listener re-entered look(), which shook Settings › Acessibilidade.
+        if (!overlapsFrame(rect, frame) && !mostlyInFrame(rect, frame)) {
           return { el, which, state: 'covered' };
         }
-        // Scrolled as far as we can: show if any part is on screen, else keep waiting.
-        if (!overlapsFrame(rect, frame)) return { el, which, state: 'covered' };
+        scrollTries.set(el, SCROLL_TRIES);
+        return { el, which, state: hitVisible(el, rect) ? 'visible' : 'covered' };
+      } else if (!pinned && settled && !overlapsFrame(rect, frame)) {
+        return { el, which, state: 'covered' };
+      } else if (!pinned && (mostlyInFrame(rect, frame) || comfortablyVisible(rect, frame))) {
+        // Lock: a later scroll event must not wipe tries and start centering again.
+        scrollTries.set(el, SCROLL_TRIES);
       }
-      scrollTries.delete(el);
-      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      return { el, which, state: hit && el.contains(hit) ? 'visible' : 'covered' };
+      return { el, which, state: hitVisible(el, rect) ? 'visible' : 'covered' };
     }
     return null;
   };
@@ -454,11 +476,13 @@ export function GuideHost({
     look();
     const timer = window.setInterval(look, LOOK_EVERY_MS);
     window.addEventListener('resize', look);
-    window.addEventListener('scroll', look, { passive: true, capture: true });
+    // Ignore scroll events the guide itself just caused — otherwise Settings rows tremble forever.
+    const onScroll = () => { if (!guideScrollEventQuiet()) look(); };
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('resize', look);
-      window.removeEventListener('scroll', look, { capture: true });
+      window.removeEventListener('scroll', onScroll, { capture: true });
     };
   }, [look, state]);
 
