@@ -1,0 +1,42 @@
+/* Shorts idle chrome — same softness / timing as the Feed stories strip
+   (coverflowGallery.css `.home-stories-frame`: 0.72s move, 0.55s fade, ease-out).
+   Top leaves upward, bottom downward, right rail outward. Avatar, repost and share
+   stay put (the owner, 2026-11-10). */
+
+:is(#root, body) .short-chrome {
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+:is(#root, body) .short-chrome--idle.short-chrome--top {
+  opacity: 0;
+  transform: translateY(-140%);
+  pointer-events: none;
+}
+
+:is(#root, body) .short-chrome--idle.short-chrome--bottom {
+  opacity: 0;
+  transform: translateY(140%);
+  pointer-events: none;
+}
+
+:is(#root, body) .short-chrome--right {
+  max-height: 28rem;
+  overflow: hidden;
+}
+:is(#root, body) .short-chrome--idle.short-chrome--right {
+  opacity: 0;
+  transform: translateX(140%);
+  pointer-events: none;
+  max-height: 0;
+  margin: 0;
+  gap: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#root, body) .short-chrome {
+    transition: none;
+  }
+}

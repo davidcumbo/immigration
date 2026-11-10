@@ -106,9 +106,20 @@ async function render(props: HarnessProps = {}) {
 const button = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 /** A rail item: the button and its count, in the wrapper production has always had. */
 const slot = (label: string) => button(label)!.parentElement!;
-const rail = () => slot('Gostar').parentElement!;
-const slotLabels = () => [...rail().children]
-  .map((node) => node.querySelector(':scope > button')?.getAttribute('aria-label') ?? node.tagName);
+const rail = () => host.querySelector<HTMLElement>('[data-short-rail]')!;
+const slotLabels = () => {
+  const labels: string[] = [];
+  for (const node of rail().children) {
+    const directButton = [...node.children].find((child) => child.tagName === 'BUTTON') as HTMLButtonElement | undefined;
+    if (directButton) { labels.push(directButton.getAttribute('aria-label') ?? 'BUTTON'); continue; }
+    if ([...node.children].some((child) => child.tagName === 'A')) { labels.push('DIV'); continue; }
+    for (const child of node.children) {
+      const nested = [...child.children].find((el) => el.tagName === 'BUTTON') as HTMLButtonElement | undefined;
+      labels.push(nested?.getAttribute('aria-label') ?? child.tagName);
+    }
+  }
+  return labels;
+};
 // Microtasks only (some tests run on fake timers): enough turns for a write, its deadline race
 // and the queue's bookkeeping to settle.
 const flush = () => act(async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); });

@@ -37,6 +37,8 @@ import { cn } from '../../lib/utils';
 import { useDoubleTap } from '../../lib/doubleTap';
 import { siteUrl } from '../../lib/platform';
 import { shareSheet } from '../../lib/shareSheet';
+import { useShortsChromeIdle } from './ShortsChromeIdle';
+import './shortChrome.css';
 
 interface ShortCardProps {
   short: ShortFeedItem;
@@ -89,7 +91,11 @@ interface ShortCardProps {
  * late pushed every button above it 52 px up, under a thumb already on its way to one of them
  * (measured on a fresh load: the tap meant for "Gostar" landed on the sound toggle).
  */
-/** How long the name and caption stay over a Short before they clear (2026-10-24: 1 s → 4 s). */
+/**
+ * How long the name and caption stay over a Short before they clear when the shared idle
+ * chrome is not in play (tests / no provider). Live /shorts uses ShortsChromeIdle instead
+ * (same 3.2 s as the Feed stories strip).
+ */
 export const CAPTION_VISIBLE_MS = 4000;
 
 function RailButton({
@@ -182,17 +188,14 @@ export function ShortCard({
     { includeCounts: false, seed: { following: short.viewer_following } },
   );
 
-  // --- Name + caption auto-hide -----------------------------------------------------
+  // --- Idle chrome (Feed stories softness) + caption fallback -----------------------
   /**
-   * The name and caption clear themselves CAPTION_VISIBLE_MS after this card becomes the one
-   * being watched — a few seconds, enough to read who it is and what it says (the owner,
-   * 2026-10-24: "deve demorar um pouco") — so nothing sits over the video while it plays, and
-   * any touch brings them back for as long again. Only this block fades; the rail, the comment bar and the
-   * video's own tap-to-pause are untouched.
-   *
-   * An expanded caption stays put: someone who tapped "mais" is reading it, and pulling
-   * it out from under them mid-sentence would be the opposite of helpful.
+   * With ShortsChromeIdleProvider: after ~3.2 s quiet, hideable controls leave the canvas
+   * (top↑ / bottom↓ / right→); avatar, repost and share stay. Overlays that need the chrome
+   * (comments, menu, Paths) force it back. Without a provider (unit tests), the caption still
+   * clears alone after CAPTION_VISIBLE_MS as before.
    */
+  const idleChrome = useShortsChromeIdle();
   const [captionVisible, setCaptionVisible] = useState(true);
   const captionTimerRef = useRef<number | null>(null);
   const expandedRef = useRef(expanded);
@@ -201,15 +204,12 @@ export function ShortCard({
   const revealCaption = useCallback(() => {
     setCaptionVisible(true);
     if (captionTimerRef.current) window.clearTimeout(captionTimerRef.current);
-    // An expanded caption is being read: a tap elsewhere on the card must not start its hide.
     if (expandedRef.current) return;
     captionTimerRef.current = window.setTimeout(() => setCaptionVisible(false), CAPTION_VISIBLE_MS);
   }, []);
 
   useEffect(() => {
     if (captionTimerRef.current) window.clearTimeout(captionTimerRef.current);
-    // An inactive card is not being read; it simply keeps its overlay for when it becomes
-    // active, at which point the timer below starts the hide.
     if (!isActive || expanded) {
       setCaptionVisible(true);
       return;
@@ -229,6 +229,10 @@ export function ShortCard({
   // for this card, and useShortHub answers repeats from memory (30 min) and the browser's
   // HTTP cache before the Worker's shared cache is even consulted.
   const [pathDrawer, setPathDrawer] = useState(false);
+  /** Idle hide — except while a sheet/drawer needs the controls on screen. */
+  const chromeHidden = idleChrome && !comments && !menu && !reporting && !pathDrawer && !expanded;
+  const chromeRight = cn('short-chrome', 'short-chrome--right', chromeHidden && 'short-chrome--idle');
+  const chromeBottom = cn('short-chrome', 'short-chrome--bottom', chromeHidden && 'short-chrome--idle');
   const [hubRequested, setHubRequested] = useState(false);
   const { config: pathsConfig, known: pathsConfigKnown } = usePathsConfigState();
   const hasPathToShow = Boolean(user) && pathsConfig.paths_enabled && pathsConfig.contextual_paths_enabled;
@@ -713,12 +717,15 @@ export function ShortCard({
       {/* Right-hand action rail. Bottom offset clears the floating BottomNav pill
           (mobile only — it's `md:hidden`) plus the safe-area inset on top of that;
           desktop has no BottomNav so it only needs the inset (normally 0). */}
-      <div className={cn(
-        'absolute right-2 z-20 flex flex-col items-center gap-3 md:bottom-[calc(4rem+env(safe-area-inset-bottom))]',
-        immersive
-          ? 'bottom-[calc(4rem+env(safe-area-inset-bottom))]'
-          : 'bottom-[calc(9.125rem+env(safe-area-inset-bottom))]',
-      )}>
+      <div
+        data-short-rail=""
+        className={cn(
+          'absolute right-2 z-20 flex flex-col items-center gap-3 md:bottom-[calc(4rem+env(safe-area-inset-bottom))]',
+          immersive
+            ? 'bottom-[calc(4rem+env(safe-area-inset-bottom))]'
+            : 'bottom-[calc(9.125rem+env(safe-area-inset-bottom))]',
+        )}
+      >
         {/* The creator, at the head of the rail, with the follow control tucked into the
             lower edge of their avatar — the arrangement the reference screenshot uses.
             The badge disappears once you follow, so the rail never offers an action that
@@ -755,46 +762,48 @@ export function ShortCard({
         {/* Sound toggle, right above "Gostar". On every card, not only the active one: the
             sound setting is the feed's, so it means the same on any card, and drawing it only
             once the card became active pushed the whole rail up under a moving thumb. */}
-        <RailButton
-          label={muted ? 'Ativar som' : 'Desativar som'}
-          active={!muted}
-          // Turning sound ON has to unlock the video elements inside this very tap: the
-          // browser grants audible playback per element and only during a user gesture,
-          // so doing it here is what lets the NEXT Shorts start with sound on their own.
-          onClick={() => {
-            if (muted) unlockShortVideoSound();
-            onToggleMuted();
-          }}
-        >
-          {muted ? <VolumeX size={26} strokeWidth={2.2} /> : <Volume2 size={26} strokeWidth={2.2} />}
-        </RailButton>
+        {/* Idle: sound/like/save leave to the right as one block so avatar→repost stays tight. */}
+        <div className={cn('flex flex-col items-center gap-3', chromeRight)}>
+          <RailButton
+            label={muted ? 'Ativar som' : 'Desativar som'}
+            active={!muted}
+            // Turning sound ON has to unlock the video elements inside this very tap: the
+            // browser grants audible playback per element and only during a user gesture,
+            // so doing it here is what lets the NEXT Shorts start with sound on their own.
+            onClick={() => {
+              if (muted) unlockShortVideoSound();
+              onToggleMuted();
+            }}
+          >
+            {muted ? <VolumeX size={26} strokeWidth={2.2} /> : <Volume2 size={26} strokeWidth={2.2} />}
+          </RailButton>
 
-        <RailButton
-          label={short.viewer_liked ? 'Remover gosto' : 'Gostar'}
-          active={short.viewer_liked}
-          onClick={onLike}
-          count={short.likes_count}
-        >
-          {/* Filled, not outlined — the reference's glyphs are solid white shapes, and the
-              liked state turns that same solid shape to the accent colour. */}
-          <ReactionIcon kind="like" active={short.viewer_liked}><Heart size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_liked && 'text-accent')} /></ReactionIcon>
-        </RailButton>
+          <RailButton
+            label={short.viewer_liked ? 'Remover gosto' : 'Gostar'}
+            active={short.viewer_liked}
+            onClick={onLike}
+            count={short.likes_count}
+          >
+            {/* Filled, not outlined — the reference's glyphs are solid white shapes, and the
+                liked state turns that same solid shape to the accent colour. */}
+            <ReactionIcon kind="like" active={short.viewer_liked}><Heart size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_liked && 'text-accent')} /></ReactionIcon>
+          </RailButton>
 
-        {/* Comments are NOT here any more — they moved under the caption, where the count
-            reads beside the icon. Leaving a second entry point in the rail would be two
-            controls for one action sitting a thumb's width apart. */}
+          {/* Comments are NOT here any more — they moved under the caption, where the count
+              reads beside the icon. Leaving a second entry point in the rail would be two
+              controls for one action sitting a thumb's width apart. */}
 
-        <RailButton
-          label={short.viewer_saved ? 'Remover dos guardados' : 'Guardar'}
-          active={short.viewer_saved}
-          onClick={onSave}
-          count={short.saves_count}
-        >
-          <ReactionIcon kind="save" active={short.viewer_saved}><Bookmark size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_saved && 'text-accent')} /></ReactionIcon>
-        </RailButton>
+          <RailButton
+            label={short.viewer_saved ? 'Remover dos guardados' : 'Guardar'}
+            active={short.viewer_saved}
+            onClick={onSave}
+            count={short.saves_count}
+          >
+            <ReactionIcon kind="save" active={short.viewer_saved}><Bookmark size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_saved && 'text-accent')} /></ReactionIcon>
+          </RailButton>
+        </div>
 
-        {/* Repost (the owner, 2026-10-24: "sistema de repostar no shorts também"): the same toggle
-            as a post's, with its fast turn. */}
+        {/* Repost + share stay on idle (the owner, 2026-11-10) — no short-chrome class. */}
         <RailButton
           label={short.viewer_reposted ? 'Remover repost' : t('repost') || 'Repostar'}
           active={!!short.viewer_reposted}
@@ -808,26 +817,29 @@ export function ShortCard({
           <Send size={30} strokeWidth={1.5} className="fill-current" />
         </RailButton>
 
-        {/* Path button — the button-based entry point for people who don't swipe
-            (desktop mouse users, screen-reader users, keyboard nav). Visible and live only
-            when there is something to show, so it never becomes a dead affordance; until the
-            Paths settings have answered, its place is held by an invisible, inert slot so
-            nothing above it moves when it arrives (see RailButton). The swipe-left gesture
-            on the section itself is the primary way in on touch. */}
-        {holdsPathSlot && (
-          <RailButton
-            label={t('pathsOpenPanel') || 'Ver Path'}
-            active={pathDrawer}
-            onClick={openPath}
-            placeholder={!hasPathToShow}
-          >
-            <Compass size={26} strokeWidth={2.2} />
-          </RailButton>
-        )}
+        {/* Path + more leave to the right together under share. */}
+        <div className={cn('flex flex-col items-center gap-3', chromeRight)}>
+          {/* Path button — the button-based entry point for people who don't swipe
+              (desktop mouse users, screen-reader users, keyboard nav). Visible and live only
+              when there is something to show, so it never becomes a dead affordance; until the
+              Paths settings have answered, its place is held by an invisible, inert slot so
+              nothing above it moves when it arrives (see RailButton). The swipe-left gesture
+              on the section itself is the primary way in on touch. */}
+          {holdsPathSlot && (
+            <RailButton
+              label={t('pathsOpenPanel') || 'Ver Path'}
+              active={pathDrawer}
+              onClick={openPath}
+              placeholder={!hasPathToShow}
+            >
+              <Compass size={26} strokeWidth={2.2} />
+            </RailButton>
+          )}
 
-        <RailButton label="Mais opções" onClick={() => setMenu(true)}>
-          <MoreVertical size={26} strokeWidth={2.2} />
-        </RailButton>
+          <RailButton label="Mais opções" onClick={() => setMenu(true)}>
+            <MoreVertical size={26} strokeWidth={2.2} />
+          </RailButton>
+        </div>
       </div>
 
       {/* Author name + caption. Sits above the comment bar below, which is what the
@@ -835,10 +847,11 @@ export function ShortCard({
           viewer modal opened over a normal page rather than the /shorts surface. */}
       <div className={cn(
         'absolute inset-x-0 z-10 p-3 pb-3 pr-14 md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
-        // Fades out rather than cutting, and stops taking taps once gone so it never swallows
-        // a touch meant for the video underneath it. Coming back is instant, and happens on
-        // a click (see the section's onClick), so it never changes during a touch.
-        captionVisible ? 'opacity-100' : 'pointer-events-none opacity-0 transition-opacity duration-500',
+        // Idle chrome slides it down; without a provider, the older caption-only fade still applies.
+        chromeBottom,
+        !idleChrome && (captionVisible
+          ? 'opacity-100'
+          : 'pointer-events-none opacity-0 transition-opacity duration-500'),
         immersive
           ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'
           : 'bottom-[calc(6.625rem+env(safe-area-inset-bottom))]',
@@ -904,6 +917,7 @@ export function ShortCard({
         aria-label={`Comentários (${short.comments_count})`}
         className={cn(
           'absolute inset-x-0 z-20 mx-3 flex items-center gap-2 rounded-full px-4 py-2.5',
+          chromeBottom,
           // The transparent 1px border keeps the 34px the bar (and the tab bar copying it)
           // has always measured; `--lg-bw` lets the glass reach over it to the true edge.
           'ui-liquid ui-liquid--dark border border-transparent [--lg-bw:1px]',
