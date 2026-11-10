@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+/**
+ * Panfilo cases — authorization smoke (live DB, writes nothing permanently).
+ *
+ *   node supabase/tests/panfilo_cases_authorization.mjs
+ *
+ * Seeds inside a DO block that raises at the end so everything rolls back.
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || 'aqntoiismiwfjnknjhyk';
+const token = process.env.SUPABASE_ACCESS_TOKEN
+  || JSON.parse(readFileSync(`${REPO}/.mcp.json`, 'utf8')).mcpServers.supabase.env.SUPABASE_ACCESS_TOKEN;
+
+async function query(sql) {
+  const res = await fetch(`https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: sql }),
+  });
+  return { ok: res.ok, text: await res.text() };
+}
+
+const actors = await query(`
+  select (select p.id from public.profiles p where not exists (select 1 from public.user_roles r where r.user_id = p.id and r.role = 'admin') order by p.id limit 1) as a,
+         (select p.id from public.profiles p where not exists (select 1 from public.user_roles r where r.user_id = p.id and r.role = 'admin') order by p.id offset 1 limit 1) as b;`);
+if (!actors.ok) { console.error(actors.text); process.exit(2); }
+const { a, b } = JSON.parse(actors.text)[0];
+
+const sql = `
+do $$
+declare
+  a uuid := '${a}'; b uuid := '${b}';
+  t uuid; c uuid; appr uuid;
+  msg text := ''; pass int := 0; fail int := 0;
+  saw boolean;
+begin
+  insert into public.panfilo_tenants (slug, name, kind)
+  values ('test-panfilo-' || substr(replace(a::text,'-',''),1,12), 'Test', 'personal')
+  returning id into t;
+  insert into public.panfilo_tenant_members (tenant_id, user_id, role) values (t, a, 'client');
+  insert into public.panfilo_cases (tenant_id, client_user_id, case_type, status, title)
+  values (t, a, 'residence', 'intake', 'Auth test') returning id into c;
+  insert into public.panfilo_approvals (tenant_id, case_id, tool_name, summary, status, requested_by)
+  values (t, c, 'request_document', 'test', 'pending', a) returning id into appr;
+
+  -- RLS: B cannot see A's tenant
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+  select exists(select 1 from panfilo_cases where id = c) into saw;
+  if not saw then pass := pass + 1; else msg := msg || E'\\nFAIL b_sees_a_case'; fail := fail + 1; end if;
+
+  -- Client cannot decide approval
+  begin
+    perform public.panfilo_decide_approval(appr, 'approved');
+    msg := msg || E'\\nFAIL client_decided'; fail := fail + 1;
+  exception when others then
+    if SQLERRM like '%forbidden%' or SQLERRM like '%not_authenticated%' then
+      pass := pass + 1;
+    else
+      msg := msg || E'\\nFAIL unexpected=' || SQLERRM; fail := fail + 1;
+    end if;
+  end;
+
+  -- A as consultant can decide
+  perform set_config('role', 'postgres', true);
+  update panfilo_tenant_members set role = 'consultant' where tenant_id = t and user_id = a;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+  begin
+    perform public.panfilo_decide_approval(appr, 'rejected');
+    pass := pass + 1;
+  exception when others then
+    msg := msg || E'\\nFAIL consultant_decide=' || SQLERRM; fail := fail + 1;
+  end;
+
+  raise exception 'PANFILO_AUTH_REPORT pass=% fail=% %', pass, fail, msg;
+end $$;
+`;
+
+const res = await query(sql);
+const text = res.text;
+// The DO block always RAISE EXCEPTION with the report — Supabase returns that as an error body.
+if (!text.includes('PANFILO_AUTH_REPORT')) {
+  console.error(text);
+  process.exit(2);
+}
+const m = text.match(/pass=(\d+) fail=(\d+)/);
+if (!m) { console.error(text); process.exit(2); }
+const pass = Number(m[1]); const fail = Number(m[2]);
+console.log(`panfilo_cases_authorization: pass=${pass} fail=${fail}`);
+if (fail > 0 || pass < 3) process.exit(1);

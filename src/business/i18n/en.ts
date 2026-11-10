@@ -343,6 +343,7 @@ const en: Record<string, string> = {
   'meta.description': 'HIMMIH Business — one place for your organization\'s team, hiring and partnerships on HIMMIH TRIP.',
   'nav.activity': 'Activity',
   'nav.admin': 'Administration',
+  'nav.panfilo': 'Panfilo cases',
   'nav.ads': 'Ads',
   'nav.jobs': 'Jobs',
   'nav.label': 'Main',

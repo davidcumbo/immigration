@@ -346,6 +346,7 @@ const sw: Record<string, string> = {
   'meta.description': 'HIMMIH Business — mahali pamoja kwa timu ya shirika lako, uajiri na ushirikiano kwenye HIMMIH TRIP.',
   'nav.activity': 'Shughuli',
   'nav.admin': 'Usimamizi',
+  'nav.panfilo': 'Kesi za Panfilo',
   'nav.ads': 'Ads',
   'nav.jobs': 'Nafasi za kazi',
   'nav.label': 'Kuu',

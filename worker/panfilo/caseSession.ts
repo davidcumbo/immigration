@@ -1,0 +1,196 @@
+/**
+ * CaseSessionDO — ephemeral per-case session coordination.
+ *
+ * Holds last inbound message, a short event ring for SSE clients, and a simple
+ * operation lock. Does NOT run LangGraph, OCR, or LLM work. Durable truth lives
+ * in Supabase; AI work is enqueued to Cloudflare Queues for the AI Runtime.
+ */
+
+import type { PanfiloChatEventV1 } from "./types";
+
+export const CASE_SESSION_USER_HEADER = "x-panfilo-user";
+export const CASE_SESSION_TENANT_HEADER = "x-panfilo-tenant";
+
+interface StreamClient {
+  id: string;
+  controller: ReadableStreamDefaultController<Uint8Array>;
+}
+
+interface SessionMeta {
+  caseId: string;
+  tenantId: string | null;
+  ownerUserId: string | null;
+  lastEventId: string | null;
+  lockUntil: number;
+}
+
+const MAX_RING = 32;
+const LOCK_MS = 30_000;
+
+export class CaseSessionDO {
+  private readonly encoder = new TextEncoder();
+  private clients = new Map<string, StreamClient>();
+  private ring: Array<{ id: string; at: number; type: string; payload: unknown }> = [];
+
+  constructor(private readonly state: DurableObjectState) {}
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const userId = request.headers.get(CASE_SESSION_USER_HEADER);
+    const tenantId = request.headers.get(CASE_SESSION_TENANT_HEADER);
+
+    try {
+      if (url.pathname === "/message" && request.method === "POST") {
+        return await this.handleMessage(request, userId, tenantId);
+      }
+      if (url.pathname === "/stream" && request.method === "GET") {
+        return this.handleStream(userId);
+      }
+      if (url.pathname === "/event" && request.method === "POST") {
+        return await this.handleInboundEvent(request, userId);
+      }
+      if (url.pathname === "/health" && request.method === "GET") {
+        const meta = await this.readMeta();
+        return Response.json({
+          ok: true,
+          caseId: meta.caseId,
+          clients: this.clients.size,
+          ring: this.ring.length,
+          locked: meta.lockUntil > Date.now(),
+        });
+      }
+      return new Response("Not found", { status: 404 });
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          msg: "panfilo_case_session_error",
+          path: url.pathname,
+          error: error instanceof Error ? error.message : "unknown",
+        }),
+      );
+      return Response.json({ error: "SESSION_ERROR" }, { status: 500 });
+    }
+  }
+
+  private async readMeta(): Promise<SessionMeta> {
+    const stored = (await this.state.storage.get<SessionMeta>("meta")) || {
+      caseId: this.state.id.toString(),
+      tenantId: null,
+      ownerUserId: null,
+      lastEventId: null,
+      lockUntil: 0,
+    };
+    return stored;
+  }
+
+  private async writeMeta(meta: SessionMeta): Promise<void> {
+    await this.state.storage.put("meta", meta);
+  }
+
+  private async handleMessage(
+    request: Request,
+    userId: string | null,
+    tenantId: string | null,
+  ): Promise<Response> {
+    if (!userId) return Response.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+    const body = (await request.json()) as PanfiloChatEventV1;
+    const meta = await this.readMeta();
+    if (meta.ownerUserId && meta.ownerUserId !== userId) {
+      return Response.json({ error: "FORBIDDEN" }, { status: 403 });
+    }
+    if (meta.tenantId && tenantId && meta.tenantId !== tenantId) {
+      return Response.json({ error: "TENANT_MISMATCH" }, { status: 403 });
+    }
+
+    const now = Date.now();
+    if (meta.lockUntil > now) {
+      return Response.json({ error: "CASE_LOCKED", retryAfterMs: meta.lockUntil - now }, { status: 409 });
+    }
+
+    meta.ownerUserId = meta.ownerUserId || userId;
+    meta.tenantId = meta.tenantId || tenantId;
+    meta.caseId = body.case_id || meta.caseId;
+    meta.lastEventId = body.event_id;
+    meta.lockUntil = now + LOCK_MS;
+    await this.writeMeta(meta);
+    await this.state.storage.put("lastMessage", {
+      event_id: body.event_id,
+      at: now,
+      agent: body.agent,
+      // Store length only — never persist full message text in DO long-term beyond last turn.
+      message_chars: body.payload?.message?.length ?? 0,
+      conversation_id: body.payload?.conversation_id,
+    });
+
+    this.pushEvent({
+      id: body.event_id,
+      at: now,
+      type: "message_queued",
+      payload: {
+        case_id: body.case_id,
+        agent: body.agent,
+        conversation_id: body.payload?.conversation_id,
+      },
+    });
+
+    return Response.json({ status: "accepted", event_id: body.event_id }, { status: 202 });
+  }
+
+  private async handleInboundEvent(request: Request, userId: string | null): Promise<Response> {
+    // AI Runtime / queue consumer pushes redacted status events for SSE fan-out.
+    if (!userId) return Response.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    const body = (await request.json()) as { type?: string; payload?: unknown; event_id?: string };
+    const type = typeof body.type === "string" ? body.type : "agent_update";
+    const id = typeof body.event_id === "string" ? body.event_id : crypto.randomUUID();
+    this.pushEvent({ id, at: Date.now(), type, payload: body.payload ?? {} });
+
+    const meta = await this.readMeta();
+    if (type === "agent_response" || type === "agent_error" || type === "approval_required") {
+      meta.lockUntil = 0;
+      await this.writeMeta(meta);
+    }
+    return Response.json({ status: "ok" });
+  }
+
+  private handleStream(userId: string | null): Response {
+    if (!userId) return Response.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+    const clientId = crypto.randomUUID();
+    const stream = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        this.clients.set(clientId, { id: clientId, controller });
+        controller.enqueue(this.encoder.encode(`event: ready\ndata: ${JSON.stringify({ clientId })}\n\n`));
+        for (const item of this.ring.slice(-8)) {
+          controller.enqueue(
+            this.encoder.encode(`event: ${item.type}\ndata: ${JSON.stringify(item.payload)}\n\n`),
+          );
+        }
+      },
+      cancel: () => {
+        this.clients.delete(clientId);
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-store",
+        connection: "keep-alive",
+      },
+    });
+  }
+
+  private pushEvent(item: { id: string; at: number; type: string; payload: unknown }): void {
+    this.ring.push(item);
+    if (this.ring.length > MAX_RING) this.ring.splice(0, this.ring.length - MAX_RING);
+    const chunk = this.encoder.encode(`event: ${item.type}\ndata: ${JSON.stringify(item.payload)}\n\n`);
+    for (const [id, client] of this.clients) {
+      try {
+        client.controller.enqueue(chunk);
+      } catch {
+        this.clients.delete(id);
+      }
+    }
+  }
+}
