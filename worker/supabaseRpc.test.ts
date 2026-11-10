@@ -1,0 +1,60 @@
+import { describe, expect, it, vi, afterEach } from 'vitest';
+import { callUserRpc, rpcArgsAsSearchParams } from './supabaseRpc';
+
+describe('rpcArgsAsSearchParams', () => {
+  it('encodes scalars, Postgres array literals, and omits nulls', () => {
+    const params = rpcArgsAsSearchParams({
+      p_limit: 12,
+      p_flag: true,
+      p_ids: ['a', 'b'],
+      p_uuids: ['11111111-1111-4111-8111-111111111111'],
+      p_skip: undefined,
+      p_turismo_cursor: null,
+    });
+    expect(params.get('p_limit')).toBe('12');
+    expect(params.get('p_flag')).toBe('true');
+    // PostgREST GET casts to SQL arrays; JSON ["a","b"] 400s as a malformed array literal.
+    expect(params.get('p_ids')).toBe('{a,b}');
+    expect(params.get('p_uuids')).toBe('{11111111-1111-4111-8111-111111111111}');
+    // Omitting null is required: "null" as a query string is an invalid timestamptz.
+    expect(params.has('p_turismo_cursor')).toBe(false);
+    expect(params.has('p_skip')).toBe(false);
+  });
+});
+
+describe('callUserRpc get:true', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('issues GET with query args so the API load balancer can hit a Read Replica', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      expect(url).toContain('/rest/v1/rpc/feed_page_overlay?');
+      expect(url).toContain('p_post_ids=');
+      return Response.json({ stamped: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await callUserRpc(
+      'feed_page_overlay',
+      { p_post_ids: ['11111111-1111-4111-8111-111111111111'], p_author_ids: [] },
+      'jwt',
+      { SUPABASE_URL: 'https://aqntoiismiwfjnknjhyk-all.supabase.co', SUPABASE_ANON_KEY: 'anon' },
+      { get: true },
+    );
+    expect(result.ok).toBe(true);
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('GET');
+  });
+
+  it('keeps POST by default for writes', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.method).toBe('POST');
+      return Response.json({ ok: true });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await callUserRpc(
+      'shorts_delete',
+      { p_short_id: '11111111-1111-4111-8111-111111111111' },
+      'jwt',
+      { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_ANON_KEY: 'anon' },
+    );
+  });
+});

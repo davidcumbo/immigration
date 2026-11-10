@@ -24,12 +24,24 @@ export type SharedServiceRpcFunction = 'booking_slots_shared';
 const SHARED_READ_TIMEOUT_MS = 30_000;
 
 /**
- * Production funnels every cache-miss RPC through ONE Durable Object instance: a global, bounded
- * semaphore (3 in flight, 24 queued, 503 when full). KV has no stampede lock, so this is what
- * bounds concurrent misses across every colo.
+ * Shard the shared-read coordinator so page 0 / page 7 / story X do not share one
+ * global semaphore. Same function+key still stampede-protects identical misses.
+ */
+export function sharedReadShardName(functionName: string, body: Record<string, unknown>): string {
+  const parts = [functionName];
+  for (const key of ['p_page', 'p_turismo_cursor', 'p_story_id', 'p_user_id', 'p_profile_id', 'p_short_id', 'p_path_id'] as const) {
+    const value = body[key];
+    if (value !== undefined && value !== null && value !== '') parts.push(String(value));
+  }
+  return `shared-read-rpc:v1:${parts.join(':')}`;
+}
+
+/**
+ * Production funnels cache-miss RPCs through Durable Object shards (concurrency 24 per shard).
+ * KV has no stampede lock, so this bounds concurrent identical misses across every colo.
  */
 function viaSemaphore(namespace: DurableObjectNamespace, functionName: string, body: Record<string, unknown>, token: string | null): Promise<Response> {
-  return namespace.get(namespace.idFromName('shared-read-rpc:v1')).fetch('https://rpc-coordinator/shared-read-rpc', {
+  return namespace.get(namespace.idFromName(sharedReadShardName(functionName, body))).fetch('https://rpc-coordinator/shared-read-rpc', {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

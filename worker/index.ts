@@ -133,6 +133,7 @@ import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
 import { callUserRpc, callUserSelect } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
+import { isAuthorizedSoakRequest, isSoakUserAgent } from './soakGate';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
 import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushRegister } from './push/routes';
@@ -274,6 +275,8 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   SUPABASE_ANON_KEY: string;
   GEMINI_API_KEY?: string;
   SIGNING_SECRET: string;
+  /** When "on", himmih-soak User-Agent skips HOME_RATE_LIMIT (capacity windows). */
+  SOAK_HOME_BYPASS?: string;
   CLOUDFLARE_ACCOUNT_ID: string;
   CLOUDFLARE_API_TOKEN: string;
   AI_GATEWAY_ID?: string;
@@ -1131,6 +1134,14 @@ async function confirmUserId(
   if (local.state === "valid" && remote.definitive) {
     rememberAuthVerdict(token, remote.userId);
     if (mode === "shared" && remote.userId === local.sub) await shareAuthVerdict(digest, remote.userId, env);
+    return remote.userId;
+  }
+  // Auth brownout (429 / 5xx / timeout): a signature-valid access token is still this account.
+  // Returning null here turned GoTrue rate limits into a platform-wide 401 storm under multi-colo
+  // soak. Never share a non-definitive miss to KV as "confirmed".
+  if (local.state === "valid" && !remote.definitive) {
+    rememberAuthVerdict(token, local.sub);
+    return local.sub;
   }
   return remote.userId;
 }
@@ -1215,8 +1226,8 @@ async function getUserIdFresh(token: string | null, env: Env): Promise<string | 
   return remote.userId;
 }
 
-const SHARED_READ_RPC_MAX_CONCURRENCY = 3;
-const SHARED_READ_RPC_MAX_QUEUE = 24;
+const SHARED_READ_RPC_MAX_CONCURRENCY = 24;
+const SHARED_READ_RPC_MAX_QUEUE = 64;
 const SHARED_READ_RPC_FUNCTIONS = new Set([
   "get_cached_feed_page",
   "get_cached_profile_view",
@@ -7301,7 +7312,8 @@ const handlers = {
       // First thing in the request lifecycle: self-declared scrapers, AI harvesters and
       // vulnerability scanners are turned away before any parsing, auth or database work.
       // Search engines and the payment webhook are exempt by construction — see botDefense.ts.
-      const botBlock = botDefenseResponse(request, pathname);
+      const soakOk = await isAuthorizedSoakRequest(request, env.SIGNING_SECRET);
+      const botBlock = soakOk ? null : botDefenseResponse(request, pathname);
       if (botBlock) return botBlock;
 
       // --- HIMMIH Ads (ads.immitrip.com) ----------------------------------------
@@ -7632,11 +7644,14 @@ const handlers = {
       // The Home aggregator (worker/feed/): one request for the whole Home page, ranked at the
       // edge. 404 AGGREGATOR_OFF while the HOME_AGGREGATOR switch excludes the caller.
       if (pathname === HOME_PAGE_ROUTE && request.method === "GET") {
+        const soakHomeBypass = env.SOAK_HOME_BYPASS?.trim().toLowerCase() === "on"
+          && isSoakUserAgent(request);
         return await handleHomePage(request, env, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           json,
           waitUntil: (promise) => ctx.waitUntil(promise),
+          skipHomeRateLimit: soakOk || soakHomeBypass,
         });
       }
       // The chat hub (worker/realtime/): who may listen is decided here and signed into a ticket;

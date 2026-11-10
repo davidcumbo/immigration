@@ -19,7 +19,9 @@ import { inRollout, parseRolloutPercent } from '../platform/rollout';
 
 export const HOME_PAGE_ROUTE = '/api/home/page';
 const ROLLOUT_FEATURE = 'home-aggregator';
-const RESPONSE_CACHE_SECONDS = 10;
+// 30s: under multi-colo soak / refresh storms the same viewer+cursor hits colo cache
+// instead of rebuilding page-0 (rank+overlay) every time.
+const RESPONSE_CACHE_SECONDS = 30;
 const CURSOR_MAX = 512;
 const EXCLUDE_MAX = 60;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,6 +40,8 @@ export interface HomeApiDeps {
   waitUntil?: (promise: Promise<unknown>) => void;
   assemble?: typeof assembleHomePage;
   now?: () => number;
+  /** When true (authorized himmih-soak), skip the human flood cap so capacity soaks are not 429-masked. */
+  skipHomeRateLimit?: boolean;
 }
 
 export function homeAggregatorServes(env: HomeApiEnv, userId: string): boolean {
@@ -67,7 +71,7 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
   if (cursorRaw.length > CURSOR_MAX) return deps.json({ error: 'Invalid cursor.', code: 'INVALID_INPUT' }, 400);
   const excludeShorts = (url.searchParams.get('exclude') ?? '').split(',').filter((id) => UUID_RE.test(id)).slice(0, EXCLUDE_MAX);
 
-  if (env.HOME_RATE_LIMIT) {
+  if (env.HOME_RATE_LIMIT && !deps.skipHomeRateLimit) {
     try {
       const { success } = await env.HOME_RATE_LIMIT.limit({ key: `home:${userId}` });
       if (!success) return deps.json({ error: 'Too many requests.', code: 'RATE_LIMITED', retryAfterSeconds: 60 }, 429, { 'Retry-After': '60' });
@@ -91,7 +95,12 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
     if (error instanceof LeafUnavailable && error.reason === 'missing') {
       return deps.json({ error: 'Home aggregator is not enabled.', code: 'AGGREGATOR_OFF' }, 404);
     }
-    console.error(JSON.stringify({ msg: 'home_aggregator_failed', leaf: error instanceof LeafUnavailable ? error.leaf : 'unknown' }));
+    console.error(JSON.stringify({
+      msg: 'home_aggregator_failed',
+      leaf: error instanceof LeafUnavailable ? error.leaf : 'unknown',
+      reason: error instanceof LeafUnavailable ? error.reason : undefined,
+      err: String((error as Error)?.message || error).slice(0, 200),
+    }));
     return deps.json({ error: 'Home is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
   }
 

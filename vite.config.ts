@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
+import path from 'path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 import {visualizer} from 'rollup-plugin-visualizer';
 import { surfacePreload } from './vite/surfacePreload';
 import { missingFileNotFound } from './vite/missingFileNotFound';
+
+const packageVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version as string;
 
 /**
  * Folds a fixed salt into every chunk's content hash, so bumping it renames every chunk.
@@ -34,6 +37,8 @@ export default defineConfig(({mode}) => {
     // rather than hitting a ReferenceError.
     define: {
       __BUILD_ID__: JSON.stringify(String(Date.now())),
+      // Tracks package.json / PLATFORM_VERSION.md (platform 1.0.0+).
+      __APP_VERSION__: JSON.stringify(packageVersion),
       // The web build: never the native app (src/lib/platform.ts). A constant, so every native
       // branch — and the src/native modules behind them — folds away from these bundles.
       __NATIVE_APP__: 'false',

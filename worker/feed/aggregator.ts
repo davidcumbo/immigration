@@ -336,6 +336,14 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   const sharedPage = decoded?.p ?? 0;
   const turismoCursor = decoded?.t ?? null;
   const withRedis = followingListEnabled(env);
+  // Upstash REST can cost 400–700 ms; under soak that sits on page-0 critical path.
+  // Fail open on latency the same way we fail open when Redis is down.
+  const REDIS_BUDGET_MS = 80;
+  const withRedisBudget = <T,>(promise: Promise<T>, fallback: T): Promise<T> =>
+    Promise.race([
+      promise,
+      new Promise<T>((resolve) => setTimeout(() => resolve(fallback), REDIS_BUDGET_MS)),
+    ]);
 
   const [settings, vector, postPool, storyPool, shortPool, shared, following] = await Promise.all([
     loadRankerSettings(env, token),
@@ -345,7 +353,9 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
     loadShortPool(env, token),
     loadFeedPage(env, token, sharedPage, turismoCursor).catch(() => EMPTY_PAGE),
     // Only a new session ranks, so only page 0 reads the viewer's following list.
-    withRedis && !decoded ? followingList(env, userId, FOLLOWING_MERGE_MAX) : Promise.resolve<string[]>([]),
+    withRedis && !decoded
+      ? withRedisBudget(followingList(env, userId, FOLLOWING_MERGE_MAX), [])
+      : Promise.resolve<string[]>([]),
   ]);
 
   // The session: page 0 (or an unknown/expired cursor) ranks and freezes; later pages read.

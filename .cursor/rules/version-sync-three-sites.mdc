@@ -1,0 +1,48 @@
+---
+description: Keep GitHub, local, and production versions aligned — always deploy after shippable lands on GitHub
+alwaysApply: true
+---
+
+# Version sync — GitHub · local · production
+
+Owner rule (2026-11-10): platform versions are controlled on **GitHub**. Local and production must match that tip. Never leave capacity/hot-path (or any shippable) code only on disk or only on Cloudflare.
+
+## ALWAYS deploy
+
+After any shippable change is on GitHub (merged to `main`, or the shared tip the deploy gate accepts), **deploy production in the same session** — Workers (`cf:deploy` / soak as needed) and Pages (`pages:deploy`). Do not stop at “pushed” or “PR open”. “SEMPRE” means: GitHub tip → production, every time.
+
+## Platform version baseline
+
+- **1.0.0** (2026-11-10) is the **first version of the entire platform**.
+- Canonical record: `PLATFORM_VERSION.md` (keep in step with `package.json` `"version"`).
+- After 1.0.0, every shippable release updates those two together on GitHub before deploy.
+- Settings UI must show the same version via `PlatformVersionFooter` (HIMMIH, Business, Ads).
+
+## Order (every shippable change)
+
+1. **Local** — implement and verify.
+2. **GitHub** — commit on a branch, push, PR into `main` (or the shared tip). No deploy of uncommitted / unpushed code.
+3. **Production — always** — deploy from that GitHub commit (prefer merged `main` when the Pages/Worker gate requires a clean shared tip).
+4. **Close the loop** — confirm live Worker/Pages version matches the git SHA. If prod ≠ git tip, fix immediately.
+
+## Hard stops
+
+- Do **not** leave a merged/pushed shippable change without a production deploy.
+- Do **not** `wrangler deploy` / `pages:deploy` from a dirty tree that has shippable diffs not on GitHub.
+- Do **not** force-push `main`/`master` to “sync” local over remote.
+- Do **not** leave soak/capacity/Worker harness untracked after it has run against production.
+- Do **not** redeploy Workers from a git tip that lacks capacity hot-path if production already runs it — port the hot-path onto that tip first.
+- Secrets stay out of Git; behaviour-defining code and config always do.
+
+## When the three sites diverge
+
+| Symptom | Action |
+|---|---|
+| Local has code prod already runs, GitHub lacks it | Commit + push/PR first; then deploy from that tip |
+| Prod ahead of GitHub | Capture running behaviour into git before the next change |
+| Local behind `origin/main` | Pull/rebase onto the shared tip before new work or deploy |
+| PR conflicts with `main` | Port shippable files onto a clean branch from `origin/main`; do not force-merge divergent history |
+
+## Capacity / Workers note
+
+Hot-path + platform 1.0.0 must live on `main` and in production together. Future soaks and Worker edits follow the same three-site order, then **always** deploy.

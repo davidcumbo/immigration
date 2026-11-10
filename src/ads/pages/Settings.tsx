@@ -8,6 +8,8 @@ import { useAdsTheme } from '../theme';
 import { ThemeIcon } from '../ThemeIcon';
 import { Card, EmptyState, ErrorNote, Field, Notice, PageHeader, Segmented, Spinner } from '../ui';
 import { ADS_LANGUAGES, ADS_LANGUAGE_NAMES, useAdsT, type AdsLanguage } from '../i18n';
+import { PlatformVersionFooter } from '../../components/settings/PlatformVersionFooter';
+import type { PlatformLocale } from '../../lib/platformVersion';
 
 function ActivityLog({ accountId }: { accountId: string }) {
   const { t } = useAdsT();
@@ -104,6 +106,7 @@ export function SettingsPage() {
         </div>
       </div>
       {can('audit.read') && <ActivityLog accountId={account.id} />}
+      <PlatformVersionFooter language={language as PlatformLocale} productLine="Ads" />
     </>
   );
 }
