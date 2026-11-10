@@ -34,10 +34,15 @@ function flushFrame() {
   });
 }
 
+function setScrollY(y: number) {
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   frames.length = 0;
   seen = [];
+  setScrollY(0);
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     frames.push(callback);
     return frames.length;
@@ -57,7 +62,7 @@ afterEach(() => {
 });
 
 describe('useStoriesIdleCollapse', () => {
-  it('stays open until the quiet window, then collapses', () => {
+  it('stays open until the quiet window at the top, then collapses', () => {
     render(true);
     expect(now()).toBe(false);
     advance(STORIES_IDLE_MS - 1);
@@ -66,7 +71,7 @@ describe('useStoriesIdleCollapse', () => {
     expect(now()).toBe(true);
   });
 
-  it('opens again on pointer move and restarts the quiet window', () => {
+  it('opens again on pointer move at the top and restarts the quiet window', () => {
     render(true);
     advance(STORIES_IDLE_MS);
     expect(now()).toBe(true);
@@ -79,6 +84,30 @@ describe('useStoriesIdleCollapse', () => {
 
     advance(STORIES_IDLE_MS);
     expect(now()).toBe(true);
+  });
+
+  it('never collapses while the feed is scrolled away from the top', () => {
+    render(true);
+    setScrollY(240);
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    flushFrame();
+    advance(STORIES_IDLE_MS * 2);
+    expect(now()).toBe(false);
+  });
+
+  it('opens immediately when scroll leaves the top while collapsed', () => {
+    render(true);
+    advance(STORIES_IDLE_MS);
+    expect(now()).toBe(true);
+
+    setScrollY(120);
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    flushFrame();
+    expect(now()).toBe(false);
   });
 
   it('never collapses while disabled (lightbox / empty / loading)', () => {
