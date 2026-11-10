@@ -20,7 +20,7 @@ INSERT INTO public.panfilo_regulatory_versions (
   'a1000000-0000-4000-8000-000000000001',
   'portal-nav-2026-11',
   current_date,
-  'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+  'seed-empty-content-fingerprint',
   'active'
 )
 ON CONFLICT (id) DO NOTHING;
