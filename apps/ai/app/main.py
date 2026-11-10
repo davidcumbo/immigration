@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import re
+import time
 from contextlib import asynccontextmanager
+from typing import Any, Literal
+from uuid import UUID
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -10,17 +14,35 @@ from pydantic import BaseModel, Field
 from app import __version__
 from app.adapters.pgvector_regulations import EmptyRegulationSearch, PgvectorRegulationSearch
 from app.adapters.supabase_approvals import InMemoryApprovalAdapter, SupabaseApprovalAdapter
+from app.adapters.supabase_audit import InMemoryAuditAdapter, SupabaseAuditAdapter
 from app.core.config import get_settings
 from app.core.logging import configure_logging, redact_payload
+from app.core.otel import configure_otel, start_span
 from app.graphs.case_intake import CaseIntakeState, run_intake_turn, thread_id_for
 from app.schemas.agent import AgentName, QueueEventEnvelope
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool, StubOcrAdapter
 from app.tools.regulations import SearchRegulationsTool
 
 configure_logging()
+configure_otel()
+
+_REQUEST_DOC_RE = re.compile(
+    r"(?:"
+    r"\b(?:request|ask|need|upload|send|preciso|enviar|pedir|solicitar)\b.{0,40}"
+    r"\b(?:document|passport|doc|documento|passaporte)\b|"
+    r"\b(?:document|passport|documento|passaporte)\b.{0,40}"
+    r"\b(?:request|ask|need|upload|send|preciso|enviar|pedir|solicitar)\b"
+    r")",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
-def _build_tools() -> tuple[SearchRegulationsTool, ExtractDocumentTool, RequestDocumentTool]:
+def _build_tools() -> tuple[
+    SearchRegulationsTool,
+    ExtractDocumentTool,
+    RequestDocumentTool,
+    SupabaseAuditAdapter | InMemoryAuditAdapter,
+]:
     settings = get_settings()
     if settings.supabase_url and settings.supabase_service_role_key:
         search_port = PgvectorRegulationSearch(
@@ -31,17 +53,32 @@ def _build_tools() -> tuple[SearchRegulationsTool, ExtractDocumentTool, RequestD
             base_url=settings.supabase_url,
             service_role_key=settings.supabase_service_role_key,
         )
+        audit = SupabaseAuditAdapter(
+            base_url=settings.supabase_url,
+            service_role_key=settings.supabase_service_role_key,
+        )
     else:
         search_port = EmptyRegulationSearch()
         approvals = InMemoryApprovalAdapter()
+        audit = InMemoryAuditAdapter()
     return (
         SearchRegulationsTool(search_port),
         ExtractDocumentTool(StubOcrAdapter()),
         RequestDocumentTool(approvals),
+        audit,
     )
 
 
-_search, _extract, _request_doc = _build_tools()
+_search, _extract, _request_doc, _audit = _build_tools()
+
+
+def _resolve_intent(raw: str, message: str) -> Literal["answer", "extract", "request_doc"]:
+    if raw in {"answer", "extract", "request_doc"}:
+        if raw != "answer":
+            return raw  # type: ignore[return-value]
+    if _REQUEST_DOC_RE.search(message or ""):
+        return "request_doc"
+    return "answer"
 
 
 @asynccontextmanager
@@ -106,13 +143,13 @@ async def intake(
     authorization: str | None = Header(default=None),
 ) -> dict:
     _require_internal_auth(authorization)
-    from uuid import UUID
 
     tid = thread_id_for(
         tenant_id=UUID(body.tenant_id),
         case_id=UUID(body.case_id),
         conversation_id=body.conversation_id,
     )
+    intent = _resolve_intent(body.intent, body.user_message)
     state: CaseIntakeState = {
         "tenant_id": body.tenant_id,
         "case_id": body.case_id,
@@ -123,14 +160,79 @@ async def intake(
         "jurisdiction": body.jurisdiction,
         "visa_category": body.visa_category,
     }
-    intent = body.intent if body.intent in {"answer", "extract", "request_doc"} else "answer"
-    result = await run_intake_turn(
-        state=state,
-        search_regulations=_search,
-        extract_document=_extract,
-        request_document=_request_doc,
-        intent=intent,  # type: ignore[arg-type]
-    )
+    if intent == "request_doc":
+        # Seed tool args from the member message without storing the raw text in audit.
+        state["answer"] = {
+            "document_type": "supporting_document",
+            "reason": "member_requested_document",
+            "channel": "in_app",
+        }
+
+    started = time.perf_counter()
+    with start_span(
+        "panfilo.intake",
+        {
+            "tenant_id": body.tenant_id,
+            "case_id": body.case_id,
+            "agent": body.agent.value,
+            "intent": intent,
+            "thread_id": tid,
+        },
+    ):
+        result = await run_intake_turn(
+            state=state,
+            search_regulations=_search,
+            extract_document=_extract,
+            request_document=_request_doc,
+            intent=intent,
+        )
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    answer: dict[str, Any] = result.get("answer") or {}
+    requires_review = bool(answer.get("requires_human_review") or result.get("pending_approval_id"))
+    schema_ok = "refusal_reason" not in answer or answer.get("refusal_reason") is None
+    try:
+        await _audit.record_run(
+            tenant_id=UUID(body.tenant_id),
+            case_id=UUID(body.case_id),
+            user_id=UUID(body.user_id),
+            thread_id=tid,
+            agent_name=body.agent.value,
+            status="ok" if not result.get("errors") else "error",
+            latency_ms=latency_ms,
+            schema_validation_ok=schema_ok,
+            requires_human_review=requires_review,
+        )
+        await _audit.record_audit(
+            tenant_id=UUID(body.tenant_id),
+            case_id=UUID(body.case_id),
+            actor_user_id=UUID(body.user_id),
+            agent_name=body.agent.value,
+            tool_name=intent,
+            input_summary={
+                "intent": intent,
+                "message_chars": len(body.user_message or ""),
+                "jurisdiction": body.jurisdiction,
+                "visa_category": body.visa_category,
+            },
+            output_summary={
+                "pending_approval_id": result.get("pending_approval_id"),
+                "requires_human_review": requires_review,
+                "confidence": answer.get("confidence"),
+                "citation_count": len(answer.get("citations") or []),
+                "errors": result.get("errors") or [],
+            },
+            approval_id=(
+                UUID(str(result["pending_approval_id"]))
+                if result.get("pending_approval_id")
+                else None
+            ),
+            result="completed",
+            trace_id=tid,
+        )
+    except Exception:
+        # Audit failure must not drop a successful intake response.
+        pass
+
     settings = get_settings()
     return redact_payload(result, capture_content=settings.pii_capture_enabled)
 

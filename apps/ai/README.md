@@ -25,6 +25,20 @@ uvicorn app.main:app --reload --port 8081
 
 Health: `GET /healthz` (reports whether approvals/regulations adapters are Supabase-backed).
 
+## Docker (production-shaped local / Fly / Cloud Run)
+
+```bash
+cd apps/ai
+docker build -t immitrip-ai .
+docker run --rm -p 8081:8081 \
+  -e AI_RUNTIME_SHARED_SECRET=dev-secret \
+  -e SUPABASE_URL=https://YOUR.supabase.co \
+  -e SUPABASE_SERVICE_ROLE_KEY=... \
+  immitrip-ai
+```
+
+Health: `GET /healthz`. Internal routes expect `Authorization: Bearer $AI_RUNTIME_SHARED_SECRET` when that secret is set.
+
 ## Cloudflare queue wiring
 
 1. Queues (already creatable via wrangler):
@@ -32,8 +46,11 @@ Health: `GET /healthz` (reports whether approvals/regulations adapters are Supab
    - `panfilo-ai-chat-realtime-dlq`
 2. Main Worker producer binding: `PANFILO_AI_CHAT_QUEUE` in `wrangler.worker.jsonc`.
 3. Consumer Worker: `npx wrangler deploy --config wrangler.panfilo.jsonc`
-4. Set consumer secrets/vars: `AI_RUNTIME_URL`, `AI_RUNTIME_SHARED_SECRET`.
-5. Edge flag: `PANFILO_CASE_AGENT=on`.
+4. Set consumer secrets/vars after the runtime URL is live:
+   - `npx wrangler secret put AI_RUNTIME_SHARED_SECRET --config wrangler.panfilo.jsonc`
+   - set `AI_RUNTIME_URL` in `wrangler.panfilo.jsonc` `vars` (or `wrangler versions secret` / dashboard) to the public HTTPS base of this service
+5. Edge flag: `PANFILO_CASE_AGENT=on` (already on in `wrangler.worker.jsonc` for MVP).
+6. Trip portal chat posts to `/api/panfilo/case/message` and listens on `/api/panfilo/case/stream`.
 
 ## Non-negotiables
 

@@ -44,8 +44,13 @@ begin
   insert into public.panfilo_tenant_members (tenant_id, user_id, role) values (t, a, 'client');
   insert into public.panfilo_cases (tenant_id, client_user_id, case_type, status, title)
   values (t, a, 'residence', 'intake', 'Auth test') returning id into c;
-  insert into public.panfilo_approvals (tenant_id, case_id, tool_name, summary, status, requested_by)
-  values (t, c, 'request_document', 'test', 'pending', a) returning id into appr;
+  insert into public.panfilo_approvals (
+    tenant_id, case_id, tool_name, summary, payload_redacted, status, requested_by
+  ) values (
+    t, c, 'request_document', 'test',
+    jsonb_build_object('document_type', 'passport', 'channel', 'in_app'),
+    'pending', a
+  ) returning id into appr;
 
   -- RLS: B cannot see A's tenant
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
@@ -65,16 +70,35 @@ begin
     end if;
   end;
 
-  -- A as consultant can decide
+  -- A as consultant can decide + execute in-app request_document
   perform set_config('role', 'postgres', true);
   update panfilo_tenant_members set role = 'consultant' where tenant_id = t and user_id = a;
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   perform set_config('role', 'authenticated', true);
   begin
-    perform public.panfilo_decide_approval(appr, 'rejected');
+    perform public.panfilo_decide_approval(appr, 'approved');
+    perform public.panfilo_execute_approved_tool(appr);
     pass := pass + 1;
   exception when others then
-    msg := msg || E'\\nFAIL consultant_decide=' || SQLERRM; fail := fail + 1;
+    msg := msg || E'\\nFAIL consultant_decide_execute=' || SQLERRM; fail := fail + 1;
+  end;
+
+  -- Document bytes immutable after insert
+  perform set_config('role', 'postgres', true);
+  begin
+    insert into public.panfilo_documents (
+      tenant_id, case_id, uploaded_by, document_type, r2_bucket, r2_key, sha256, status
+    ) values (
+      t, c, a, 'passport', 'immigration-media', 'panfilo/test/key', repeat('a', 64), 'needs_review'
+    );
+    update public.panfilo_documents set r2_key = 'tampered' where case_id = c;
+    msg := msg || E'\\nFAIL immutable_allowed'; fail := fail + 1;
+  exception when others then
+    if SQLERRM like '%panfilo_documents_immutable%' then
+      pass := pass + 1;
+    else
+      msg := msg || E'\\nFAIL immutable=' || SQLERRM; fail := fail + 1;
+    end if;
   end;
 
   raise exception 'PANFILO_AUTH_REPORT pass=% fail=% %', pass, fail, msg;
@@ -92,4 +116,4 @@ const m = text.match(/pass=(\d+) fail=(\d+)/);
 if (!m) { console.error(text); process.exit(2); }
 const pass = Number(m[1]); const fail = Number(m[2]);
 console.log(`panfilo_cases_authorization: pass=${pass} fail=${fail}`);
-if (fail > 0 || pass < 3) process.exit(1);
+if (fail > 0 || pass < 4) process.exit(1);

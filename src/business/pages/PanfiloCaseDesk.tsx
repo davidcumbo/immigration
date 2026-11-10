@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   decideApproval,
+  executeApprovedTool,
   listMyCases,
   listPendingApprovals,
   listPendingDocuments,
@@ -11,7 +12,7 @@ import {
 
 /**
  * Business Agent consultant desk — cases, pending docs, HITL approval queue.
- * Approving does not auto-send; send adapters still require a separate execute step.
+ * Approve then execute: in-app request_document seeds a checklist item; external channels stay blocked.
  */
 export function PanfiloCaseDesk() {
   const [cases, setCases] = useState<PanfiloCase[]>([]);
@@ -41,6 +42,12 @@ export function PanfiloCaseDesk() {
     setError(null);
     try {
       await decideApproval(id, decision);
+      if (decision === "approved") {
+        const executed = await executeApprovedTool(id);
+        if (!executed.executed && executed.reason === "external_channel_blocked") {
+          setError("Approved, but external send is blocked until a messaging adapter ships.");
+        }
+      }
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Decision failed");

@@ -1,16 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ensurePersonalCase,
   listCaseDocuments,
   listChecklist,
   listMyCases,
+  openPanfiloCaseStream,
+  sendPanfiloCaseMessage,
   uploadCaseDocument,
   type PanfiloCase,
   type PanfiloChecklistItem,
   type PanfiloDocument,
 } from "../lib/panfiloCases";
 import type { PanfiloCaseType } from "../lib/panfiloChecklistTemplates";
+
+type ChatLine = { id: string; role: "you" | "panfilo" | "system"; text: string };
 
 const CASE_TYPES: PanfiloCaseType[] = [
   "residence",
@@ -34,6 +38,11 @@ export function PanfiloCasePortalPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatLines, setChatLines] = useState<ChatLine[]>([]);
+  const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
+  const streamAbort = useRef<AbortController | null>(null);
 
   const [caseType, setCaseType] = useState<PanfiloCaseType>("residence");
   const [destination, setDestination] = useState("");
@@ -63,6 +72,115 @@ export function PanfiloCasePortalPage() {
   useEffect(() => {
     void refresh().catch((err: Error) => setError(err.message || "Failed to load cases"));
   }, []);
+
+  useEffect(() => {
+    streamAbort.current?.abort();
+    streamAbort.current = null;
+    if (!active?.id) return;
+
+    const controller = new AbortController();
+    streamAbort.current = controller;
+    void openPanfiloCaseStream(
+      active.id,
+      (type, data) => {
+        const payload = (data && typeof data === "object" ? data : {}) as {
+          text?: string;
+          hint?: string;
+          pending_approval_id?: string | null;
+          requires_human_review?: boolean;
+        };
+        if (type === "agent_response") {
+          setChatLines((prev) => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              role: "panfilo",
+              text:
+                payload.text ||
+                (payload.requires_human_review
+                  ? "Answer ready for human review. Checklist and documents stay available."
+                  : "Update received."),
+            },
+          ]);
+          return;
+        }
+        if (type === "approval_required") {
+          setChatLines((prev) => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              role: "system",
+              text:
+                "A consultant must approve before any external message. Your case checklist is unchanged until then.",
+            },
+          ]);
+          return;
+        }
+        if (type === "message_queued") {
+          setChatLines((prev) => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              role: "system",
+              text: "Message queued for Panfilo.",
+            },
+          ]);
+        }
+      },
+      controller.signal,
+    ).catch((err: Error) => {
+      if (controller.signal.aborted) return;
+      setChatLines((prev) => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          role: "system",
+          text:
+            err.message?.includes("404") || err.message?.includes("PANFILO")
+              ? "Live assistant stream unavailable — checklist and documents still work."
+              : `Stream unavailable: ${err.message}`,
+        },
+      ]);
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [active?.id]);
+
+  async function sendChat() {
+    if (!active || !chatInput.trim()) return;
+    const text = chatInput.trim();
+    setChatInput("");
+    setChatBusy(true);
+    setError(null);
+    setChatLines((prev) => [...prev, { id: crypto.randomUUID(), role: "you", text }]);
+    try {
+      const result = await sendPanfiloCaseMessage({
+        caseId: active.id,
+        tenantId: active.tenant_id,
+        message: text,
+        conversationId,
+        jurisdiction: active.destination_country,
+        visaCategory: active.visa_category,
+      });
+      if (result.conversationId) setConversationId(result.conversationId);
+      if (result.degraded) {
+        setChatLines((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            role: "system",
+            text: result.hint || "Assistant path is degraded; case data remains available.",
+          },
+        ]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send message");
+    } finally {
+      setChatBusy(false);
+    }
+  }
 
   async function startCase() {
     setBusy(true);
@@ -236,6 +354,59 @@ export function PanfiloCasePortalPage() {
                 <li className="text-sm text-[#818384]">No documents uploaded yet.</li>
               ) : null}
             </ul>
+          </section>
+
+          <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
+            <h2 className="font-bold">Ask Panfilo</h2>
+            <p className="mt-1 text-xs text-[#818384]">
+              Edge-queued assistant. It never predicts visa approval; outbound asks need human approval.
+            </p>
+            <ul className="mt-3 max-h-56 space-y-2 overflow-y-auto text-sm">
+              {chatLines.map((line) => (
+                <li
+                  key={line.id}
+                  className={
+                    line.role === "you"
+                      ? "text-white"
+                      : line.role === "system"
+                        ? "text-[#818384]"
+                        : "text-[#d7dadc]"
+                  }
+                >
+                  <span className="font-bold text-[#818384]">
+                    {line.role === "you" ? "You" : line.role === "system" ? "System" : "Panfilo"}
+                    :{" "}
+                  </span>
+                  {line.text}
+                </li>
+              ))}
+              {chatLines.length === 0 ? (
+                <li className="text-[#818384]">Ask about checklist items or missing documents.</li>
+              ) : null}
+            </ul>
+            <div className="mt-3 flex gap-2">
+              <input
+                className="min-w-0 flex-1 rounded-lg border border-[#34353A] bg-[#0A0A0B] px-3 py-2 text-sm"
+                value={chatInput}
+                disabled={chatBusy}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void sendChat();
+                  }
+                }}
+                placeholder="e.g. I need to upload my passport"
+              />
+              <button
+                type="button"
+                disabled={chatBusy || !chatInput.trim()}
+                onClick={() => void sendChat()}
+                className="rounded-lg bg-[#1d9bf0] px-3 py-2 text-sm font-bold text-black hover:bg-[#1a8cd8] disabled:opacity-60"
+              >
+                {chatBusy ? "…" : "Send"}
+              </button>
+            </div>
           </section>
 
           <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
