@@ -8,6 +8,9 @@ import { fetchShortById } from '../../lib/shortsClient';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import { ShortsFeed } from './ShortsFeed';
+import { ShortsChromeIdleProvider, useShortsChromeIdle } from './ShortsChromeIdle';
+import './shortChrome.css';
+import { cn } from '../../lib/utils';
 
 interface Props {
   shortId: string;
@@ -58,6 +61,41 @@ export function ShortViewerModal({
 
   if (typeof document === 'undefined') return null;
   return createPortal(
+    <ShortsChromeIdleProvider>
+      <ShortViewerChrome
+        onClose={onClose}
+        isLoading={isLoading}
+        short={short}
+        shortId={shortId}
+        surface={surface}
+        loadPage={loadPage}
+        initialToken={initialToken}
+        resetKey={resetKey}
+        emptyMessage={emptyMessage}
+        isError={isError}
+      />
+    </ShortsChromeIdleProvider>,
+    document.body,
+  );
+}
+
+function ShortViewerChrome({
+  onClose, isLoading, short, shortId, surface, loadPage, initialToken, resetKey, emptyMessage, isError,
+}: {
+  onClose: () => void;
+  isLoading: boolean;
+  short: ShortFeedItem | null;
+  shortId: string;
+  surface: ShortsSurface;
+  loadPage: Props['loadPage'];
+  initialToken?: ShortPlaybackToken;
+  resetKey: string;
+  emptyMessage: string;
+  isError: boolean;
+}) {
+  const chromeIdle = useShortsChromeIdle();
+  const chromeTop = cn('short-chrome', 'short-chrome--top', chromeIdle && 'short-chrome--idle');
+  return (
     <div
       className="fixed inset-0 z-[120] flex items-center justify-center bg-[#1a1a1b] md:bg-black/85 md:p-4"
       role="dialog"
@@ -68,7 +106,10 @@ export function ShortViewerModal({
       <button
         type="button"
         onClick={onClose}
-        className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-[130] flex h-9 w-9 items-center justify-center rounded-full bg-transparent text-white hover:bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 md:right-5 md:top-5"
+        className={cn(
+          'absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-[130] flex h-9 w-9 items-center justify-center rounded-full bg-transparent text-white hover:bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 md:right-5 md:top-5',
+          chromeTop,
+        )}
         aria-label="Fechar Short"
       >
         <X size={20} strokeWidth={2.8} />
@@ -100,8 +141,7 @@ export function ShortViewerModal({
           </div>
         )}
       </div>
-    </div>,
-    document.body
+    </div>
   );
 }
 

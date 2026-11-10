@@ -11,6 +11,8 @@ import {
   fetchFollowingFeed, fetchForYouFeed, fetchShortById, fetchShortsConfig,
 } from '../lib/shortsClient';
 import { ShortsFeed } from '../components/shorts/ShortsFeed';
+import { ShortsChromeIdleProvider, useShortsChromeIdle } from '../components/shorts/ShortsChromeIdle';
+import '../components/shorts/shortChrome.css';
 import { cn } from '../lib/utils';
 
 // The composer (and the camera inside it) is fetched only when someone taps to publish.
@@ -108,13 +110,61 @@ export function ShortsPage() {
   }
 
   return (
+    <ShortsChromeIdleProvider enabled={!composing}>
+      <ShortsPageChrome
+        tab={tab}
+        setTab={setTab}
+        feedNonce={feedNonce}
+        setFeedNonce={setFeedNonce}
+        deepLinkId={deepLinkId}
+        navigate={navigate}
+        user={user}
+        canPublish={canPublish}
+        setComposing={setComposing}
+        composing={composing}
+        loadForYou={loadForYou}
+        loadFollowing={loadFollowing}
+        initialShort={initialShort}
+        config={config}
+      />
+    </ShortsChromeIdleProvider>
+  );
+}
+
+/** Top chrome reads the shared idle flag so tabs/back/publish leave upward with the card chrome. */
+function ShortsPageChrome({
+  tab, setTab, feedNonce, setFeedNonce, deepLinkId, navigate, user, canPublish, setComposing,
+  composing, loadForYou, loadFollowing, initialShort, config,
+}: {
+  tab: Tab;
+  setTab: (tab: Tab) => void;
+  feedNonce: number;
+  setFeedNonce: React.Dispatch<React.SetStateAction<number>>;
+  deepLinkId: string | undefined;
+  navigate: ReturnType<typeof useNavigate>;
+  user: ReturnType<typeof useAuth>['user'];
+  canPublish: boolean;
+  setComposing: (open: boolean) => void;
+  composing: boolean;
+  loadForYou: (cursor: { excludeIds: string[]; before: string | null }) => Promise<ShortFeedItem[]>;
+  loadFollowing: (cursor: { excludeIds: string[]; before: string | null }) => Promise<ShortFeedItem[]>;
+  initialShort: ShortFeedItem | null;
+  config: typeof DEFAULT_SHORTS_CONFIG;
+}) {
+  const chromeIdle = useShortsChromeIdle();
+  const chromeTop = cn('short-chrome', 'short-chrome--top', chromeIdle && 'short-chrome--idle');
+
+  return (
     <div data-motion="off" className="flex h-[100dvh] w-full justify-center overflow-hidden bg-[#1a1a1b]">
       <div className="relative h-full w-full overflow-hidden bg-black md:w-auto md:aspect-[9/16] md:border-x md:border-white/10">
       {/* Tabs float over the canvas rather than pushing it down, so the video keeps the
           whole canvas to be fitted into. They used to clear the fixed Navbar's 2rem; the
           Navbar no longer draws on this route, so they sit directly under the safe-area
           inset, level with the back and publish controls beside them. */}
-      <div className="pointer-events-none absolute inset-x-0 top-[env(safe-area-inset-top)] z-30 flex items-center justify-center gap-1 p-3">
+      <div className={cn(
+        'pointer-events-none absolute inset-x-0 top-[env(safe-area-inset-top)] z-30 flex items-center justify-center gap-1 p-3',
+        chromeTop,
+      )}>
         <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-black/40 p-1 backdrop-blur-sm">
           {(user ? (['for_you', 'following'] as Tab[]) : (['for_you'] as Tab[])).map((value) => (
             <button
@@ -153,7 +203,10 @@ export function ShortsPage() {
         type="button"
         onClick={() => navigate(-1)}
         aria-label="Voltar"
-        className="ui-liquid ui-liquid--dark absolute left-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full text-white"
+        className={cn(
+          'ui-liquid ui-liquid--dark absolute left-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full text-white',
+          chromeTop,
+        )}
       >
         <ArrowLeft size={18} strokeWidth={2.6} />
       </button>
@@ -164,7 +217,10 @@ export function ShortsPage() {
           onClick={() => setComposing(true)}
           data-guide="shorts-create"
           aria-label="Publicar um Short"
-          className="ui-liquid ui-liquid--dark absolute right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full text-white"
+          className={cn(
+            'ui-liquid ui-liquid--dark absolute right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full text-white',
+            chromeTop,
+          )}
         >
           <Plus size={17} strokeWidth={2.8} />
         </button>
