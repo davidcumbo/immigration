@@ -26,6 +26,7 @@
     "cf:deploy": "npm run security:check && node scripts/web-build-smoke.mjs --pre && vite build && node scripts/web-build-smoke.mjs dist && npm run build:seo && npm run build:sw && npm run mobile:well-known && node scripts/third-party-notices.mjs dist && wrangler deploy --config wrangler.worker.jsonc",
     "cf:deploy:realtime": "npm run security:check && wrangler deploy --config wrangler.realtime.jsonc",
     "cf:deploy:chatbot": "wrangler deploy --config wrangler.chatbot.jsonc",
+    "cf:deploy:panfilo": "wrangler deploy --config wrangler.panfilo.jsonc",
     "cf:deploy:social": "wrangler deploy --config wrangler.social.jsonc",
     "pages:deploy": "node scripts/pages-deploy.mjs",
     "pages:dev": "wrangler pages dev",

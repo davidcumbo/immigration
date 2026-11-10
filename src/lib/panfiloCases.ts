@@ -1,0 +1,210 @@
+import { supabase } from "./supabase";
+import { uploadToR2 } from "./storage";
+import { checklistTemplateFor } from "./panfiloChecklistTemplates";
+
+export type PanfiloCase = {
+  id: string;
+  tenant_id: string;
+  case_type: string;
+  status: string;
+  destination_country: string | null;
+  nationality: string | null;
+  visa_category: string | null;
+  title: string | null;
+  updated_at: string;
+};
+
+export type PanfiloChecklistItem = {
+  id: string;
+  code: string;
+  label: string;
+  status: string;
+  due_at: string | null;
+  sort_order: number;
+};
+
+export type PanfiloApproval = {
+  id: string;
+  case_id: string;
+  tool_name: string;
+  summary: string;
+  status: string;
+  created_at: string;
+};
+
+export type PanfiloDocument = {
+  id: string;
+  case_id: string;
+  document_type: string | null;
+  r2_key: string;
+  sha256: string;
+  status: string;
+  confidence: string | null;
+  created_at: string;
+};
+
+async function sha256Hex(file: Blob): Promise<string> {
+  const buf = await file.arrayBuffer();
+  const hash = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function ensurePersonalCase(input?: {
+  caseType?: string;
+  destinationCountry?: string;
+  nationality?: string;
+  visaCategory?: string;
+  title?: string;
+}): Promise<{ tenant_id: string; case_id: string; case_type: string }> {
+  const { data, error } = await supabase.rpc("panfilo_ensure_personal_case", {
+    p_case_type: input?.caseType ?? "residence",
+    p_destination_country: input?.destinationCountry ?? null,
+    p_nationality: input?.nationality ?? null,
+    p_visa_category: input?.visaCategory ?? null,
+    p_title: input?.title ?? null,
+  });
+  if (error) throw error;
+  const result = data as { tenant_id: string; case_id: string; case_type: string };
+  await seedChecklistFromTemplate(
+    result.tenant_id,
+    result.case_id,
+    result.case_type,
+    input?.destinationCountry ?? null,
+  );
+  return result;
+}
+
+export async function seedChecklistFromTemplate(
+  tenantId: string,
+  caseId: string,
+  caseType: string,
+  destinationCountry?: string | null,
+): Promise<void> {
+  const { count, error: countError } = await supabase
+    .from("panfilo_case_checklist_items")
+    .select("id", { count: "exact", head: true })
+    .eq("case_id", caseId);
+  if (countError) throw countError;
+  if ((count ?? 0) > 0) return;
+
+  const rows = checklistTemplateFor(caseType, destinationCountry).map((item) => ({
+    tenant_id: tenantId,
+    case_id: caseId,
+    code: item.code,
+    label: item.label,
+    sort_order: item.sort_order,
+    status: "pending",
+  }));
+  const { error } = await supabase.from("panfilo_case_checklist_items").upsert(rows, {
+    onConflict: "case_id,code",
+    ignoreDuplicates: true,
+  });
+  if (error) throw error;
+}
+
+export async function listMyCases(): Promise<PanfiloCase[]> {
+  const { data, error } = await supabase
+    .from("panfilo_cases")
+    .select(
+      "id, tenant_id, case_type, status, destination_country, nationality, visa_category, title, updated_at",
+    )
+    .order("updated_at", { ascending: false });
+  if (error) throw error;
+  return (data || []) as PanfiloCase[];
+}
+
+export async function listChecklist(caseId: string): Promise<PanfiloChecklistItem[]> {
+  const { data, error } = await supabase
+    .from("panfilo_case_checklist_items")
+    .select("id, code, label, status, due_at, sort_order")
+    .eq("case_id", caseId)
+    .order("sort_order", { ascending: true });
+  if (error) throw error;
+  return (data || []) as PanfiloChecklistItem[];
+}
+
+export async function listCaseDocuments(caseId: string): Promise<PanfiloDocument[]> {
+  const { data, error } = await supabase
+    .from("panfilo_documents")
+    .select("id, case_id, document_type, r2_key, sha256, status, confidence, created_at")
+    .eq("case_id", caseId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data || []) as PanfiloDocument[];
+}
+
+export async function listPendingDocuments(tenantId?: string): Promise<PanfiloDocument[]> {
+  let q = supabase
+    .from("panfilo_documents")
+    .select("id, case_id, document_type, r2_key, sha256, status, confidence, created_at")
+    .in("status", ["uploaded", "processing", "needs_review"])
+    .order("created_at", { ascending: true });
+  if (tenantId) q = q.eq("tenant_id", tenantId);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data || []) as PanfiloDocument[];
+}
+
+export async function uploadCaseDocument(input: {
+  tenantId: string;
+  caseId: string;
+  file: File;
+  documentType?: string;
+}): Promise<PanfiloDocument> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("You must be signed in to upload.");
+
+  const sha256 = await sha256Hex(input.file);
+  const { key } = await uploadToR2("journey", input.file, {
+    private: true,
+    filename: input.file.name,
+  });
+
+  const { data, error } = await supabase
+    .from("panfilo_documents")
+    .insert({
+      tenant_id: input.tenantId,
+      case_id: input.caseId,
+      uploaded_by: user.id,
+      document_type: input.documentType || null,
+      r2_bucket: "immigration-media",
+      r2_key: key,
+      sha256,
+      mime_measured: input.file.type || null,
+      status: "needs_review",
+      confidence: null,
+      extraction: {},
+    })
+    .select("id, case_id, document_type, r2_key, sha256, status, confidence, created_at")
+    .single();
+  if (error) throw error;
+  return data as PanfiloDocument;
+}
+
+export async function listPendingApprovals(tenantId?: string): Promise<PanfiloApproval[]> {
+  let q = supabase
+    .from("panfilo_approvals")
+    .select("id, case_id, tool_name, summary, status, created_at")
+    .eq("status", "pending")
+    .order("created_at", { ascending: true });
+  if (tenantId) q = q.eq("tenant_id", tenantId);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data || []) as PanfiloApproval[];
+}
+
+export async function decideApproval(
+  approvalId: string,
+  decision: "approved" | "rejected",
+): Promise<{ approval_id: string; status: string }> {
+  const { data, error } = await supabase.rpc("panfilo_decide_approval", {
+    p_approval_id: approvalId,
+    p_decision: decision,
+  });
+  if (error) throw error;
+  return data as { approval_id: string; status: string };
+}

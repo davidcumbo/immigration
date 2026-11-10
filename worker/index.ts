@@ -111,6 +111,8 @@ import {
   logBrainUsage,
 } from './ai/journeyContext';
 import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/documentReview';
+import { handlePanfiloCaseMessage, handlePanfiloCaseStream } from './panfilo/message';
+import type { PanfiloChatEventV1 } from './panfilo/types';
 import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './ai/platformContext';
 import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn';
 import { panelPlan } from './ai/panelTurn';
@@ -334,6 +336,12 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   AI_ASSISTANT?: DurableObjectNamespace;
   /** "off" (default) | "staff" (AI staff only) | "on". The /api/ai/* routes 404 while off. */
   AI_ASSISTANT_V2?: string;
+  /** One Durable Object per active Panfilo case session (worker/panfilo/caseSession.ts). */
+  CASE_SESSION?: DurableObjectNamespace;
+  /** Producer for panfilo-ai-chat-realtime (optional until consumer + AI runtime are live). */
+  PANFILO_AI_CHAT_QUEUE?: Queue<PanfiloChatEventV1>;
+  /** "off" | "on". Panfilo case agent edge routes 404 while off. */
+  PANFILO_CASE_AGENT?: string;
   /** HMAC key for document verdicts; the same value lives in Vault as journey_ai_review_signing_key. */
   AI_REVIEW_SIGNING_KEY?: string;
   // --- Password sign-in, registration and recovery (worker/auth/gateway.ts) -----------
@@ -1252,6 +1260,8 @@ export { AiAssistant } from './ai/assistant';
 // The feed pool refresher: folds database change events into one pool rebuild per five
 // seconds (worker/feed/refresher.ts). One global instance.
 export { FeedPoolRefresher } from './feed/refresher';
+// Panfilo case session DO — ephemeral lock/stream only; LangGraph stays in apps/ai.
+export { CaseSessionDO } from './panfilo/caseSession';
 
 export class RateLimiter implements DurableObject {
   private sharedRpcActive = 0;
@@ -7538,6 +7548,18 @@ const handlers = {
       }
       if (pathname === "/api/ai/document-review" && request.method === "POST") {
         return await handleAiDocumentReview(request, env);
+      }
+      if (pathname === "/api/panfilo/case/message" && request.method === "POST") {
+        return await handlePanfiloCaseMessage(request, env, {
+          getUserId: (token) => getUserId(token, env),
+          getBearerToken,
+        });
+      }
+      if (pathname === "/api/panfilo/case/stream" && request.method === "GET") {
+        return await handlePanfiloCaseStream(request, env, {
+          getUserId: (token) => getUserId(token, env),
+          getBearerToken,
+        });
       }
       if (pathname === "/api/ai/tools" && request.method === "GET") {
         return await handleAiToolsList(request, env);

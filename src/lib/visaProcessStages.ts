@@ -12,9 +12,15 @@
  * always the overview.
  */
 
-import type { JourneyTab } from './journeyTabs';
-
-export type JourneyTabId = JourneyTab;
+export type JourneyTabId =
+  | 'overview'
+  | 'planning'
+  | 'documents'
+  | 'financial'
+  | 'logistics'
+  | 'prep'
+  | 'programs'
+  | 'extra';
 
 export interface VisaProcessStage {
   id: string;
@@ -39,3 +45,28 @@ export const VISA_PROCESS_STAGES: VisaProcessStage[] = [
 
 export const visaProcessStageIndex = (stageId: string | null | undefined): number =>
   stageId ? VISA_PROCESS_STAGES.findIndex((s) => s.id === stageId) : -1;
+
+/** Consecutive stages that share the same My Journey tab (for denser /process UI). */
+export type VisaProcessStageGroup = {
+  journeyTab: JourneyTabId;
+  stages: Array<VisaProcessStage & { absoluteIndex: number }>;
+};
+
+export function groupVisaProcessStagesByTab(
+  stages: readonly VisaProcessStage[] = VISA_PROCESS_STAGES,
+): VisaProcessStageGroup[] {
+  const groups: VisaProcessStageGroup[] = [];
+  for (let i = 0; i < stages.length; i++) {
+    const stage = stages[i];
+    const last = groups[groups.length - 1];
+    if (last && last.journeyTab === stage.journeyTab) {
+      last.stages.push({ ...stage, absoluteIndex: i });
+    } else {
+      groups.push({
+        journeyTab: stage.journeyTab,
+        stages: [{ ...stage, absoluteIndex: i }],
+      });
+    }
+  }
+  return groups;
+}

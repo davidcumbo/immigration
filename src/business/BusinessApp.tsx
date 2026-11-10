@@ -37,6 +37,7 @@ const ListingEditor = lazy(() => import('./market/ListingEditor').then((m) => ({
 const ListingView = lazy(() => import('./market/ListingView').then((m) => ({ default: m.ListingView })));
 const Orders = lazy(() => import('./market/Orders').then((m) => ({ default: m.Orders })));
 const OrderView = lazy(() => import('./market/OrderView').then((m) => ({ default: m.OrderView })));
+const PanfiloCaseDesk = lazy(() => import('./pages/PanfiloCaseDesk').then((m) => ({ default: m.PanfiloCaseDesk })));
 const RelocationHome = lazy(() => import('./relocation/RelocationHome').then((m) => ({ default: m.RelocationHome })));
 const RelocationCase = lazy(() => import('./relocation/RelocationCase').then((m) => ({ default: m.RelocationCase })));
 const PlanPage = lazy(() => import('./plans/PlanPage').then((m) => ({ default: m.PlanPage })));
@@ -136,6 +137,7 @@ function BusinessRoutes() {
         <Route path="/partners" element={partners(<PartnersHome />)} />
         <Route path="/partners/offers/new" element={partners(<OfferEditor />, 'partners.manage')} />
         <Route path="/partners/offers/:id" element={partners(<OfferEditor />, 'partners.manage')} />
+        <Route path="/panfilo/cases" element={withOrg(<Page><PanfiloCaseDesk /></Page>)} />
         <Route path="/ads" element={withOrg(allowed(can('ads.link'), <Page>{adsOpen ? <AdsHome /> : <ComingSoon product="ads" />}</Page>))} />
         <Route path="/admin" element={isStaff ? <Page><Admin /></Page> : <Navigate to="/" replace />} />
         <Route path="/admin/verifications/:id" element={isStaff ? <Page><AdminVerification /></Page> : <Navigate to="/" replace />} />

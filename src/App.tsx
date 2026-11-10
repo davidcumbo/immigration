@@ -63,6 +63,7 @@ const EventManagePage = lazy(() => import('./pages/EventManagePage').then(m => (
 const CommunityHelpDetailPage = lazy(() => import('./pages/CommunityHelpDetailPage').then(m => ({ default: m.CommunityHelpDetailPage })));
 const EmigrationProcessPage = lazy(() => import('./pages/EmigrationProcessPage').then(m => ({ default: m.EmigrationProcessPage })));
 const MyJourneyPage = lazy(importMyJourneyPage);
+const PanfiloCasePortalPage = lazy(() => import('./pages/PanfiloCasePortalPage').then(m => ({ default: m.PanfiloCasePortalPage })));
 const AssessmentPage = lazy(() => import('./pages/AssessmentPage').then(m => ({ default: m.AssessmentPage })));
 const ChatGroupPage = lazy(() => import('./pages/ChatGroupPage').then(m => ({ default: m.ChatGroupPage })));
 const MessagesPage = lazy(() => import('./pages/MessagesPage').then(m => ({ default: m.MessagesPage })));
@@ -543,6 +544,7 @@ function AppContent() {
               <Route path="/services" element={<ServicesPage />} />
               <Route path="/process" element={<EmigrationProcessPage />} />
               <Route path="/my-journey" element={session ? <MyJourneyPage /> : <Navigate to="/auth" replace />} />
+              <Route path="/panfilo/case" element={session ? <PanfiloCasePortalPage /> : <Navigate to="/auth" replace />} />
               <Route path="/relocation" element={session ? <Navigate to="/my-journey?tab=relocation" replace /> : <Navigate to="/auth" replace />} />
               <Route path="/assessment" element={session ? <AssessmentPage /> : <Navigate to="/auth" replace />} />
               <Route path="/reservations" element={session ? <MyReservationsPage /> : <Navigate to="/auth" replace />} />

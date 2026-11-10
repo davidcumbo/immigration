@@ -104,6 +104,8 @@ export const PLATFORM_SECTIONS: readonly PlatformSection[] = Object.freeze([
   { path: '/blog', name: 'Centro de Notícias', what: 'artigos e notícias sobre imigração e viagens' },
   { path: '/countries', name: 'Destinos', what: 'guias por país: custo de vida, clima, vistos' },
   { path: '/process', name: 'Processo de Emigração', what: 'o plano do processo do utilizador, passo a passo' },
+  { path: '/panfilo/case', name: 'Caso Panfilo', what: 'o caso de emigração do utilizador: checklist, documentos e estado' },
+  { path: '/my-journey', name: 'A Minha Jornada', what: 'o espaço de trabalho da viagem: documentos, finanças, logística e Panfilo' },
   { path: '/my-journey?tab=relocation', name: 'Relocação', what: 'o separador Relocação do Painel de Viagem, o painel inteligente do utilizador: plano de ação com tarefas, documentos, orçamento, marcos, notificações e a avaliação de imigração' },
   { path: '/assessment', name: 'Avaliação de Imigração', what: 'a avaliação das vias legais para o destino do utilizador, com fontes oficiais' },
   { path: '/market', name: 'HIMMIH BUY', what: 'comprar produtos das organizações do HIMMIH Business (quem vende gere a loja em business.immitrip.com)' },

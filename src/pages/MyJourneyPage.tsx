@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
 import { safeExternalHref } from '../lib/safeUrl';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { readPanfiloOpen, readPanfiloStart } from '../lib/panfiloLaunch';
@@ -2825,6 +2825,12 @@ export function MyJourneyPage() {
           }
         />
         )}
+
+        <div className="mb-3 px-1">
+          <Link to="/panfilo/case" className="text-xs font-bold text-accent hover:underline">
+            Open Panfilo case
+          </Link>
+        </div>
 
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (

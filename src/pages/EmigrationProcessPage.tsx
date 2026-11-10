@@ -1,19 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from "react";
 import {
-  Check, ChevronRight, FileText, UserCheck, Plane, ShieldCheck,
-  MapPin, Fingerprint, Search, BadgeCheck, Luggage, DoorOpen, Compass, ListChecks, Sparkles, Users,
-} from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { useLanguage } from '../lib/LanguageContext';
-import { supabase } from '../lib/supabase';
-import { VISA_PROCESS_STAGES, visaProcessStageIndex } from '../lib/visaProcessStages';
-import { useSectionScreen } from '../hooks/useSectionScreen';
-import { PageHeader } from '../components/ui/PageHeader';
-import { useScreenBack } from '../hooks/useGoBack';
-import '../components/ui/listRows.css';
-import './contentPages.css';
+  ArrowRight,
+  BadgeCheck,
+  DoorOpen,
+  FileText,
+  Fingerprint,
+  Luggage,
+  MapPin,
+  Plane,
+  Search,
+  ShieldCheck,
+  UserCheck,
+} from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useLanguage } from "../lib/LanguageContext";
+import { supabase } from "../lib/supabase";
+import {
+  groupVisaProcessStagesByTab,
+  visaProcessStageIndex,
+  type JourneyTabId,
+} from "../lib/visaProcessStages";
+import { PageHeader } from "../components/ui/PageHeader";
+import { ProcessStageRow, type StageStatus } from "../components/process/ProcessStageRow";
 
-const STAGE_ICONS: Record<string, React.ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>> = {
+const STAGE_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
   planning: MapPin,
   passport: FileText,
   gather_documents: FileText,
@@ -27,25 +37,16 @@ const STAGE_ICONS: Record<string, React.ComponentType<{ size?: number; className
   country_entry: DoorOpen,
 };
 
-const STAGE_IDS = VISA_PROCESS_STAGES.map((stage) => stage.id);
-type StageStatus = 'completed' | 'current' | 'upcoming';
+const TAB_LABEL_KEYS: Partial<Record<JourneyTabId, string>> = {
+  planning: "planning",
+  documents: "documents",
+  prep: "prep",
+  logistics: "logistics",
+};
 
-/** A step's mark: a check once it is behind, its own symbol otherwise (blue from the step the member is at). */
-function StepIcon({ stageId, status }: { stageId: string; status: StageStatus }) {
-  const Icon = status === 'completed' ? Check : STAGE_ICONS[stageId];
-  return <Icon className={status === 'upcoming' ? 'ui-list-icon' : 'ui-list-icon ui-list-icon--accent'} aria-hidden />;
-}
-
-/**
- * The roadmap as a list (the owner, 2026-11-01: "exactamente como está organizado as definições"): the steps
- * in groups — what is behind, where the member is, what comes next — each a row that opens the step's own
- * screen (?section=<step>), where its actions are rows of their own.
- */
 export function EmigrationProcessPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const [view, openView] = useSectionScreen(STAGE_IDS);
-  const screenBack = useScreenBack();
   const [userId, setUserId] = useState<string | null>(null);
   const [currentStage, setCurrentStage] = useState<string | null>(null);
   const [savingStage, setSavingStage] = useState<string | null>(null);
@@ -53,141 +54,141 @@ export function EmigrationProcessPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       const uid = session?.user?.id ?? null;
       if (cancelled) return;
       setUserId(uid);
       if (!uid) return;
       const { data } = await supabase
-        .from('journey_profiles')
-        .select('current_stage')
-        .eq('id', uid)
+        .from("journey_profiles")
+        .select("current_stage")
+        .eq("id", uid)
         .maybeSingle();
       if (!cancelled) setCurrentStage(data?.current_stage ?? null);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Unset / not-yet-started defaults to the first stage so the page never shows
-  // an entirely neutral roadmap.
   const currentIndex = Math.max(0, visaProcessStageIndex(currentStage));
+  const groups = useMemo(() => groupVisaProcessStagesByTab(), []);
 
   const handleMarkCurrent = async (stageId: string) => {
     if (!userId) {
-      navigate('/auth');
+      navigate("/auth");
       return;
     }
     setSavingStage(stageId);
     const previous = currentStage;
     setCurrentStage(stageId);
     const { error } = await supabase
-      .from('journey_profiles')
+      .from("journey_profiles")
       .upsert({ id: userId, current_stage: stageId });
     if (error) setCurrentStage(previous);
     setSavingStage(null);
   };
 
-  const steps = VISA_PROCESS_STAGES.map((stage, index) => ({
-    stage,
-    number: index + 1,
-    status: (index < currentIndex ? 'completed' : index === currentIndex ? 'current' : 'upcoming') as StageStatus,
-  }));
-  const groups = [
-    { id: 'completed', label: t('processStagesDone'), items: steps.filter((step) => step.status === 'completed') },
-    { id: 'current', label: t('youAreHere'), items: steps.filter((step) => step.status === 'current') },
-    { id: 'upcoming', label: t('processStagesNext'), items: steps.filter((step) => step.status === 'upcoming') },
-  ].filter((group) => group.items.length > 0);
-  const open = view ? steps.find((step) => step.stage.id === view) : undefined;
+  const statusFor = (absoluteIndex: number): StageStatus =>
+    absoluteIndex < currentIndex ? "completed" : absoluteIndex === currentIndex ? "current" : "upcoming";
 
   return (
-    <div className="ui-shell settings-shell pb-16">
-      {open ? (
-        <PageHeader showOnMobile onBack={() => screenBack(() => openView(null))} title={`${t('step')} ${open.number}`} />
-      ) : (
+    <div className="ui-page min-h-screen bg-background px-4 pb-20 text-foreground sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-7xl">
         <PageHeader
-          showOnMobile
           backTo="/"
-          title={t('emigrationProcess')}
-          right={(
-            <button type="button" onClick={() => navigate('/my-journey?tab=relocation')} className="ui-control" aria-label={t('relocTab')}>
-              <Compass size={18} aria-hidden="true" />
+          title={t("emigrationProcess")}
+          subtitle={t("roadmapRelocation")}
+          right={
+            <button
+              type="button"
+              onClick={() => navigate("/specialists")}
+              className="hidden rounded-sm border border-border bg-surface-2 px-3 py-1.5 text-xs font-bold sm:inline-flex"
+            >
+              {t("findSpecialists")}
             </button>
-          )}
+          }
         />
-      )}
+      </div>
 
-      {open ? (
-        <div className="ui-list-page content-page">
-          <section className="ui-card">
-            <div className="ui-list-row">
-              <StepIcon stageId={open.stage.id} status={open.status} />
-              <span className="ui-list-main">
-                <span className="ui-list-title">{t(open.stage.titleKey)}</span>
-                <span className="ui-list-desc">{t(open.stage.descKey)}</span>
-              </span>
-            </div>
-          </section>
-          <section>
-            <nav className="ui-card" aria-label={t('step')}>
-              <StepLink icon={ListChecks} label={t('viewChecklist')} onClick={() => navigate(`/my-journey?tab=${open.stage.journeyTab}`)} />
-              <StepLink icon={Users} label={t('findSpecialists')} onClick={() => navigate('/specialists')} />
-              {open.status !== 'current' && (
-                <StepLink icon={Check} label={t('markAsCurrentStage')} disabled={savingStage === open.stage.id} onClick={() => void handleMarkCurrent(open.stage.id)} />
-              )}
-            </nav>
-          </section>
+      <div className="mx-auto max-w-4xl">
+        <div className="relative">
+          <div className="absolute bottom-0 left-8 top-0 w-0.5 bg-border" />
+
+          <div className="space-y-10">
+            {groups.map((group) => {
+              const tabLabelKey = TAB_LABEL_KEYS[group.journeyTab];
+              return (
+                <section key={`${group.journeyTab}-${group.stages[0].id}`} className="relative">
+                  {group.stages.length > 1 && tabLabelKey ? (
+                    <p className="mb-3 ml-20 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                      {t(tabLabelKey)}
+                    </p>
+                  ) : null}
+                  <div className="space-y-0">
+                    {group.stages.map((stage, localIdx) => {
+                      const status = statusFor(stage.absoluteIndex);
+                      const Icon = STAGE_ICONS[stage.id] || FileText;
+                      const compact = group.stages.length > 1 && localIdx > 0;
+                      return (
+                        <ProcessStageRow
+                          key={stage.id}
+                          stage={stage}
+                          stepNumber={stage.absoluteIndex + 1}
+                          status={status}
+                          icon={Icon}
+                          title={t(stage.titleKey)}
+                          description={t(stage.descKey)}
+                          youAreHereLabel={t("youAreHere")}
+                          stepLabel={t("step")}
+                          markLabel={t("markAsCurrentStage")}
+                          checklistLabel={t("viewChecklist")}
+                          showChecklist={status === "current"}
+                          showMark={Boolean(userId) && status === "upcoming"}
+                          saving={savingStage === stage.id}
+                          motionIndex={stage.absoluteIndex}
+                          compact={compact}
+                          onChecklist={() => navigate(`/my-journey?tab=${stage.journeyTab}`)}
+                          onMark={() => void handleMarkCurrent(stage.id)}
+                        />
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
         </div>
-      ) : (
-        <div className="ui-list-page content-page">
-          <p className="content-intro">{t('roadmapRelocation')}</p>
-          {groups.map((group) => (
-            <section key={group.id}>
-              <h2 className="ui-list-heading">{group.label}</h2>
-              <nav className="ui-card" aria-label={group.label}>
-                {group.items.map(({ stage, number, status }) => (
-                  <button key={stage.id} type="button" className="ui-list-row" onClick={() => openView(stage.id)} aria-current={status === 'current' ? 'step' : undefined}>
-                    <StepIcon stageId={stage.id} status={status} />
-                    <span className="ui-list-main">
-                      <span className="ui-list-title content-clamp-2">{t(stage.titleKey)}</span>
-                      <span className="ui-list-desc">{t('step')} {number}</span>
-                    </span>
-                    <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-                  </button>
-                ))}
-              </nav>
-            </section>
-          ))}
 
-          <section>
-            <h2 className="ui-list-heading">{t('needPersonalizedRoadmap')}</h2>
-            <nav className="ui-card" aria-label={t('needPersonalizedRoadmap')}>
-              <button type="button" className="ui-list-row" onClick={() => navigate('/my-journey')}>
-                <Sparkles className="ui-list-icon" aria-hidden />
-                <span className="ui-list-main">
-                  <span className="ui-list-title">{t('generateMyPlan')}</span>
-                  <span className="ui-list-desc">{t('aiRoadmapDesc')}</span>
-                </span>
-                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+        <div className="mt-16 flex flex-col items-stretch justify-between gap-6 rounded-sm border border-border bg-surface-2 p-8 md:flex-row md:items-center">
+          <div>
+            <h2 className="mb-2 text-2xl font-bold sm:text-3xl">{t("needPersonalizedRoadmap")}</h2>
+            <p className="text-sm font-medium text-muted-foreground">{t("aiRoadmapDesc")}</p>
+            <div className="mt-4 flex flex-wrap gap-3 text-sm">
+              <Link to="/panfilo/case" className="font-bold text-accent hover:underline">
+                Panfilo case
+              </Link>
+              <button
+                type="button"
+                onClick={() => navigate("/specialists")}
+                className="font-bold text-muted-foreground hover:text-foreground sm:hidden"
+              >
+                {t("findSpecialists")}
               </button>
-            </nav>
-          </section>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/my-journey")}
+            className="inline-flex items-center justify-center gap-3 rounded-sm bg-cta px-8 py-4 font-bold text-cta-foreground transition-all hover:opacity-90 group"
+          >
+            {t("generateMyPlan")}{" "}
+            <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+          </button>
         </div>
-      )}
+      </div>
     </div>
-  );
-}
-
-function StepLink({ icon: Icon, label, onClick, disabled }: {
-  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button type="button" className="ui-list-row" onClick={onClick} disabled={disabled}>
-      <Icon className="ui-list-icon" aria-hidden />
-      <span className="ui-list-main ui-list-title">{label}</span>
-      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-    </button>
   );
 }

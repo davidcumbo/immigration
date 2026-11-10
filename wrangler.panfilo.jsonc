@@ -1,0 +1,44 @@
+{
+  // immigration-panfilo: Queue consumer that forwards Panfilo chat events to the
+  // dedicated FastAPI AI Runtime. Deploy after creating the queues:
+  //   npx wrangler queues create panfilo-ai-chat-realtime     --message-retention-period-secs 604800
+  //   npx wrangler queues create panfilo-ai-chat-realtime-dlq --message-retention-period-secs 604800
+  // Deploy: npx wrangler deploy --config wrangler.panfilo.jsonc
+  "name": "immigration-panfilo",
+  "main": "worker-panfilo/index.ts",
+  "compatibility_date": "2026-08-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  "workers_dev": false,
+  "keep_vars": true,
+
+  "secrets": {
+    "required": ["AI_RUNTIME_SHARED_SECRET"]
+  },
+
+  "vars": {
+    // Set to the public/internal URL of apps/ai (Fly/Railway/Cloud Run). Empty → consumer nacks as config error.
+    "AI_RUNTIME_URL": ""
+  },
+
+  "durable_objects": {
+    "bindings": [
+      // Same class as the main Worker so SSE updates land on the same objects.
+      { "name": "CASE_SESSION", "class_name": "CaseSessionDO", "script_name": "immigration" }
+    ]
+  },
+
+  "queues": {
+    "consumers": [
+      {
+        "queue": "panfilo-ai-chat-realtime",
+        "max_batch_size": 5,
+        "max_batch_timeout": 5,
+        "max_retries": 10,
+        "max_concurrency": 8,
+        "retry_delay": 30,
+        "dead_letter_queue": "panfilo-ai-chat-realtime-dlq"
+      }
+    ]
+  }
+}
