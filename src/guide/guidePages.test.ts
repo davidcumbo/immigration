@@ -206,21 +206,23 @@ describe('every guide page', () => {
     it('finder scrolls at most twice, then shows once the row is mostly on screen — no loop', () => {
       const tries = new WeakMap<Element, number>();
       const find = makeFinder(tries);
-      // Off-screen → one scroll attempt, then covered until the next look.
+      // Off-screen → one scroll attempt (rect is mocked so it stays off → covered).
       const first = find(chapter.steps[0]);
       expect(first?.state).toBe('covered');
       expect(tries.get(target)).toBeGreaterThanOrEqual(1);
 
-      // Mostly on a short phone — must show without further scrolling (stops the tremor loop).
+      // Mostly on a short phone — must show and LOCK tries (a scroll event must not restart).
       setRect(target, 180, 48);
       const second = find(chapter.steps[0]);
       expect(second?.state).toBe('visible');
       expect(second?.which).toBe(0);
+      expect(tries.get(target)).toBe(2);
 
-      // A third look must not keep bumping tries forever.
-      const before = tries.get(target);
+      const callsBefore = scrollToSpy.mock.calls.length;
       find(chapter.steps[0]);
-      expect(tries.get(target) === undefined || tries.get(target) === before).toBe(true);
+      find(chapter.steps[0]);
+      expect(tries.get(target)).toBe(2);
+      expect(scrollToSpy.mock.calls.length).toBe(callsBefore);
     });
 
     it('still shows the ring on a keyboard-height screen after scroll retries', () => {

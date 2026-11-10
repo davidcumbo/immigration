@@ -245,6 +245,38 @@ describe('bringing the focus into view', () => {
     expect(mostlyInFrame(barely, frame)).toBe(false);
   });
 
+  it('after a settings row is mostly on screen, looking again never re-centers (no tremor)', () => {
+    // The owner, 2026-11-10: Definições › Acessibilidade shook because scroll → look wiped tries.
+    document.body.innerHTML = '';
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 480 });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
+    const row = document.createElement('button');
+    row.setAttribute('data-guide', 'settings-accessibility');
+    let top = 900;
+    row.getBoundingClientRect = () => ({
+      x: 16, y: top, top, left: 16, width: 288, height: 48,
+      right: 304, bottom: top + 48, toJSON() { return this; },
+    }) as DOMRect;
+    document.body.appendChild(row);
+    document.elementFromPoint = () => row;
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {
+      top = 180; // land mid-frame after the first scroll
+    });
+    const tries = new WeakMap<Element, number>();
+    const find = makeFinder(tries);
+    const chapter = GUIDE_CHAPTERS.find((c) => c.name === 'accessibility')!;
+    const first = find(chapter.steps[0]);
+    expect(first?.state).toBe('visible');
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    // Later looks (and scroll events) must not scroll again — tries stay locked.
+    find(chapter.steps[0]);
+    find(chapter.steps[0]);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(tries.get(row)).toBe(2);
+    scrollTo.mockRestore();
+    document.body.innerHTML = '';
+  });
+
   it('finder never scrolls a fixed Feed "+" even when the pad says it is uncomfortable', () => {
     document.body.innerHTML = '';
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 480 });
