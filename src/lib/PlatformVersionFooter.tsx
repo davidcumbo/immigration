@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import {
   platformVersionCopy,
   type PlatformLocale,
-} from '../../lib/platformVersion';
+} from './platformVersion';
 
 type Props = {
   language?: PlatformLocale;

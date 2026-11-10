@@ -849,7 +849,9 @@ requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event")
   if (/SUPABASE_SERVICE_ROLE_KEY|rest\/v1|fetch\(/.test(fs.readFileSync(path.join(ROOT, 'worker/bookings/api.ts'), 'utf8'))) {
     fail('worker/bookings/api.ts: the route makes no request of its own — booking_slots_shared goes through callSharedServiceRpc (worker/cache/rpc.ts)');
   }
-  requireText('worker/cache/rpc.ts', ['export async function callSharedServiceRpc', "namespace.idFromName('shared-read-rpc:v1')"]);
+  // Shared-read may be one global DO or sharded by function+key (sharedReadShardName); both
+  // still use the shared-read-rpc:v1 family and callSharedServiceRpc.
+  requireText('worker/cache/rpc.ts', ['export async function callSharedServiceRpc', 'shared-read-rpc:v1', 'namespace.idFromName']);
   requireText('worker/index.ts', [
     'const SHARED_READ_SERVICE_RPC_FUNCTIONS = new Set(["booking_slots_shared"]);',
     'handleBookingSlots(request, bookingSlotsDeps(env))',

@@ -14,7 +14,7 @@ This is the **first version of the entire platform** (HIMMIH social + Business +
 - Capacity hot-path branch/PR: `capacity/hot-path-100k` / [#16](https://github.com/davidcumbo/immigration/pull/16)
 - Production Workers at declaration (must be redeployed from git tip after merge if they drift): `immigration`, `himmih-soak`
 - `package.json` `"version"` must equal the table above
-- In-app: Settings footer (`PlatformVersionFooter`) on HIMMIH, Business and Ads — Instagram-style brand, version, release note, build date, copyright
+- In-app: Settings footer (`src/lib/PlatformVersionFooter.tsx`) on HIMMIH, Business and Ads — Instagram-style brand, version, release note, build date, copyright
 
 ## Next versions
 

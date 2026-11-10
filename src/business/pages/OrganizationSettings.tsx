@@ -7,7 +7,7 @@ import { Card, Dialog, ErrorNote, Field, Notice, PageHeader, Spinner } from '../
 import { countryName, countryOptions } from '../format';
 import type { OrganizationDetail } from '../types';
 import { useBusinessT } from '../i18n';
-import { PlatformVersionFooter } from '../../components/settings/PlatformVersionFooter';
+import { PlatformVersionFooter } from '../../lib/PlatformVersionFooter';
 import type { PlatformLocale } from '../../lib/platformVersion';
 
 function toForm(org: OrganizationDetail): OrganizationFormValue {

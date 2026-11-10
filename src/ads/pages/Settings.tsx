@@ -8,7 +8,7 @@ import { useAdsTheme } from '../theme';
 import { ThemeIcon } from '../ThemeIcon';
 import { Card, EmptyState, ErrorNote, Field, Notice, PageHeader, Segmented, Spinner } from '../ui';
 import { ADS_LANGUAGES, ADS_LANGUAGE_NAMES, useAdsT, type AdsLanguage } from '../i18n';
-import { PlatformVersionFooter } from '../../components/settings/PlatformVersionFooter';
+import { PlatformVersionFooter } from '../../lib/PlatformVersionFooter';
 import type { PlatformLocale } from '../../lib/platformVersion';
 
 function ActivityLog({ accountId }: { accountId: string }) {
