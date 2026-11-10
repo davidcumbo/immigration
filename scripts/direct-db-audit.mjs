@@ -124,7 +124,10 @@ import path from 'node:path';
 // (business_admin_review_verification / _partner / _offer, ads_admin_review_campaign / _review_verification /
 // _resolve_report / _confirm_manual_deposit). Staff-only SECURITY DEFINER functions, each one call per action;
 // the transfer queue beside them stays behind the Worker (/api/transfer-evidence/product-*).
-const BASELINE = 653;
+// 2026-11-10: 663 — Panfilo case client (src/lib/panfiloCases.ts, +10): personal-case RPC, checklist
+// seed/list, case/document/approval reads and document insert under RLS. Additive to existing
+// journey/AI tools; not a replacement for Worker-backed paths.
+const BASELINE = 663;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
