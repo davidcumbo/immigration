@@ -130,7 +130,7 @@ Evidence required before marking complete:
 - [x] Documents upload to R2 with SHA-256; extract returns structured non-conformities via adapter (OCR stub until provider keys). Immutable `r2_key`/`sha256` guarded by DB trigger.
 - [x] Checklist updates from profile/destination/visa type config.
 - [x] Regulation answers include structured citations or escalate/refuse (`unknown_source`).
-- [x] HITL interrupt blocks outbound `request_document` (approval row); approve + `panfilo_execute_approved_tool` seeds in-app checklist (external channels still blocked). LangGraph checkpointer optional via `langgraph` extra.
+- [x] HITL interrupt blocks outbound `request_document` (approval row); approve + `panfilo_execute_approved_tool` seeds in-app checklist (external channels still blocked). LangGraph intake graph always on (MemorySaver; AsyncPostgresSaver when `DATABASE_URL` is set).
 - [x] Consultant panel lists cases, pending docs, approval queue (`/panfilo/cases`).
 - [x] Client portal shows status/docs/deadlines and edge chat (`/panfilo/case` → `/api/panfilo/case/*`).
 - [x] Automated tests cover HITL gate and tenant isolation smoke.
