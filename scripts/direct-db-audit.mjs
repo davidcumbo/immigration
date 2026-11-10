@@ -128,7 +128,8 @@ import path from 'node:path';
 // seed/list, case/document/approval reads and document insert under RLS. Additive to existing
 // journey/AI tools; not a replacement for Worker-backed paths.
 // 2026-11-10: 664 — panfilo_execute_approved_tool RPC after HITL approve (+1).
-const BASELINE = 664;
+// 2026-11-10: 665 — panfilo_ensure_business_tenant for Business case desk/org link (+1).
+const BASELINE = 665;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
