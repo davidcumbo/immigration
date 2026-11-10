@@ -24,6 +24,7 @@ import { useBefore } from '../hooks/useBefore';
 import { useHomeStripsGate } from '../hooks/useHomeStripsGate';
 import { useSessionBlocks } from '../hooks/useSessionBlocks';
 import { pickHomeStory, seenStoryIds } from '../lib/storySeen';
+import { useStoriesIdleCollapse } from '../hooks/useStoriesIdleCollapse';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
 type TurismoStoryRow = LightboxStory;
@@ -57,7 +58,8 @@ const NO_ACCOUNTS: ReadonlySet<string> = new Set();
  *
  * The strip keeps its height while loading and while empty on purpose: the band's height is
  * part of the Home layout (HomeFeedShell), so a strip that collapsed to nothing would drag
- * the whole feed up under the header.
+ * the whole feed up under the header. Once stories are on screen, a few quiet seconds shrink
+ * it to that same empty height (soft CSS only); any pointer, finger, key or scroll opens it.
  */
 export function StoriesCoverflow() {
   const { t } = useLanguage();
@@ -412,13 +414,22 @@ export function StoriesCoverflow() {
     setOpenId(slide.id);
   }, []);
 
+  // Owner, 2026-11-10: after a few quiet seconds the strip shrinks like the empty band; any
+  // cursor, finger, key or scroll opens it again. Off while a story or the composer is open.
+  const idleCollapsed = useStoriesIdleCollapse(
+    ready && slides.length > 0 && openId === null && !composing,
+  );
+
   return (
     <>
       {/* The frame — the full-width band and the column the cards sit in — is shared with
           HomeFeedShell, which draws this same gallery before Home has any data. Posting a story
           is normally the `+` in the feed's mode bar; the band's own composer button only
           appears inline in its empty state. */}
-      <StoriesStripFrame empty={ready && slides.length === 0 && blockAnswer !== undefined}>
+      <StoriesStripFrame
+        empty={ready && slides.length === 0 && blockAnswer !== undefined}
+        collapsed={idleCollapsed}
+      >
         {!ready || (blockChecking && slides.length === 0 && !drawnOnce) ? (
           // Still on the way — including the block check for the stories held, when nothing
           // among them can be shown before it answers.
@@ -445,15 +456,17 @@ export function StoriesCoverflow() {
             </button>
           </div>
         ) : (
-          <CoverflowGallery
-            ariaLabel={t('storiesTab')}
-            slides={slides}
-            labels={labels}
-            activeIndex={activeIndex ?? homeIndex}
-            onIndexChange={setActiveIndex}
-            onSelect={openSlide}
-            onSwipeUp={nextUnseen}
-          />
+          <div inert={idleCollapsed || undefined} aria-hidden={idleCollapsed || undefined}>
+            <CoverflowGallery
+              ariaLabel={t('storiesTab')}
+              slides={slides}
+              labels={labels}
+              activeIndex={activeIndex ?? homeIndex}
+              onIndexChange={setActiveIndex}
+              onSelect={openSlide}
+              onSwipeUp={nextUnseen}
+            />
+          </div>
         )}
       </StoriesStripFrame>
 
