@@ -79,6 +79,11 @@ export interface NativeBridge {
   readonly signInProviders: readonly NativeSignInProvider[];
   /** The first screen has painted: the launch screen may go. */
   firstPaint(): void;
+  /**
+   * Hides or restores the system status bar (battery, network, clock). Used by Shorts so the
+   * video can fill the phone edge-to-edge without OS chrome over the canvas.
+   */
+  setStatusBarHidden(hidden: boolean): void;
   /** Opens a web address in the phone's in-app browser sheet. */
   openUrl(href: string): Promise<void>;
   /** The phone's share sheet; false when the person dismissed it or the phone has none. */

@@ -5,7 +5,8 @@
  * has painted — src/socialMain.tsx calls firstPaint() from the same double-rAF that removes the
  * web's boot splash — so a cold start never shows a blank page. The status bar follows the
  * theme the member chose (index.css's data-theme): light text on the dark theme, dark on the
- * light one. On Android the bar itself is painted the page's own ground.
+ * light one. On Android the bar itself is painted the page's own ground. Shorts hide the bar
+ * entirely (setStatusBarHidden) so battery/network/clock never sit over the video.
  */
 import { Keyboard } from '@capacitor/keyboard';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -14,6 +15,9 @@ import type { NativePlatform } from '../lib/nativeBridge';
 
 /** The page's ground behind the Android status bar, per look (src/lib/themeModes.ts THEME_CHROME). */
 const THEME_GROUND = { dark: '#000000', light: '#F5F5F2', pink: '#FDE7F0', mono: '#000000' } as const;
+
+let statusBarHidden = false;
+let themePlatform: NativePlatform | null = null;
 
 export async function hideLaunchScreen(): Promise<void> {
   try {
@@ -33,14 +37,34 @@ function currentLook(): keyof typeof THEME_GROUND {
   return mode === 'pink' || mode === 'mono' ? mode : currentTheme();
 }
 
+function applyStatusBarTheme(platform: NativePlatform): void {
+  if (statusBarHidden) return;
+  const theme = currentTheme();
+  void StatusBar.setStyle({ style: theme === 'light' ? Style.Light : Style.Dark }).catch(() => undefined);
+  if (platform === 'android') void StatusBar.setBackgroundColor({ color: THEME_GROUND[currentLook()] }).catch(() => undefined);
+}
+
 export function syncStatusBarWithTheme(platform: NativePlatform): void {
-  const apply = () => {
-    const theme = currentTheme();
-    void StatusBar.setStyle({ style: theme === 'light' ? Style.Light : Style.Dark }).catch(() => undefined);
-    if (platform === 'android') void StatusBar.setBackgroundColor({ color: THEME_GROUND[currentLook()] }).catch(() => undefined);
-  };
-  apply();
-  new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] });
+  themePlatform = platform;
+  applyStatusBarTheme(platform);
+  new MutationObserver(() => applyStatusBarTheme(platform)).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'data-mode'],
+  });
+}
+
+/** Immersive Shorts: hide battery/network/clock; restore theme paint when shown again. */
+export function setStatusBarHidden(hidden: boolean): void {
+  statusBarHidden = hidden;
+  if (hidden) {
+    void StatusBar.hide().catch(() => undefined);
+    return;
+  }
+  void StatusBar.show()
+    .catch(() => undefined)
+    .then(() => {
+      if (themePlatform) applyStatusBarTheme(themePlatform);
+    });
 }
 
 /** iOS shows a "Done" bar over the keyboard by default; the composer has its own controls. */

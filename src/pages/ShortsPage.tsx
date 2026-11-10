@@ -12,6 +12,7 @@ import {
 } from '../lib/shortsClient';
 import { ShortsFeed } from '../components/shorts/ShortsFeed';
 import { ShortsChromeIdleProvider, useShortsChromeIdle } from '../components/shorts/ShortsChromeIdle';
+import { useShortsImmersive } from '../hooks/useShortsImmersive';
 import '../components/shorts/shortChrome.css';
 import { cn } from '../lib/utils';
 
@@ -23,18 +24,13 @@ type Tab = 'for_you' | 'following';
 /**
  * The Shorts surface.
  *
- * Edge-to-edge: the video canvas is the full `100dvh` viewport, drawn BEHIND the
- * floating Navbar/BottomNav (both `position: fixed`, so they overlay rather than
- * reserve layout space) instead of a box shrunk by their height — that shrinking is
- * what previously made an installed standalone PWA (no browser address bar eating
- * into `100dvh`, so a taller box) upscale the same fixed-resolution video more than
- * a browser tab did, which is the most likely cause of the "Shorts look worse
- * installed" reports investigated in the 2026-09-12 PWA audit. `dvh` rather than
- * `vh` so an iOS address bar collapsing does not leave a card cropped or a gap
- * under it. The canvas stays full-bleed; the video in it is shown whole (shortFitMode
+ * Edge-to-edge: the video canvas is the full `100dvh` viewport, drawn to the physical
+ * top of the phone. On the native app the system status bar (battery, network, clock)
+ * is hidden for the whole visit (`useShortsImmersive`); controls still clear the notch
+ * via `env(safe-area-inset-*)`. Navbar/BottomNav are `position: fixed` overlays elsewhere
+ * and do not render on this route. `dvh` rather than `vh` so an iOS address bar collapsing
+ * does not leave a card cropped or a gap under it. The video is shown whole (shortFitMode
  * = contain): full width on a phone taller than 9:16, black above and below.
- * ShortsFeed/ShortCard's own controls are what carry the safe-area + chrome-clearance
- * padding so they don't sit under the Navbar/BottomNav or an iOS notch/home-indicator.
  *
  * `data-motion="off"`: the platform's route spring and scroll reveals never touch this
  * surface (lib/viewportMotion.ts). They slid the page and faded each Short in for most of
@@ -45,6 +41,7 @@ export function ShortsPage() {
   const { id: deepLinkId } = useParams<{ id?: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  useShortsImmersive();
 
   const [tab, setTab] = useState<Tab>('for_you');
   const [composing, setComposing] = useState(false);

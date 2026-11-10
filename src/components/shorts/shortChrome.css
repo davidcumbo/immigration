@@ -1,24 +1,38 @@
-/* Shorts idle chrome — same softness / timing as the Feed stories strip
-   (coverflowGallery.css `.home-stories-frame`: 0.72s move, 0.55s fade, ease-out).
-   Top leaves upward, bottom downward, right rail outward. Avatar, repost and share
-   stay put (the owner, 2026-11-10). */
+/* Shorts idle chrome — same family as the Feed stories strip, but leave and return
+   are both unhurried. Expanding uses a soft ease-out; collapsing uses a longer
+   ease-in-out so it does not snap away (the owner, 2026-11-10: "encolher … suave
+   da forma que desencolhe"). Top↑ bottom↓ right→; avatar / repost / share stay. */
 
 :is(#root, body) .short-chrome {
+  /* Return (idle class removed): soft settle into place. */
   transition:
-    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+    max-height 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+    margin 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+    gap 0.95s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
+}
+
+/* Leave (idle class added): longer, even pace — no front-loaded snap. */
+:is(#root, body) .short-chrome.short-chrome--idle {
+  transition:
+    opacity 0.9s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 1.05s cubic-bezier(0.4, 0, 0.2, 1),
+    max-height 1.05s cubic-bezier(0.4, 0, 0.2, 1),
+    margin 1.05s cubic-bezier(0.4, 0, 0.2, 1),
+    gap 1.05s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 :is(#root, body) .short-chrome--idle.short-chrome--top {
   opacity: 0;
-  transform: translateY(-140%);
+  transform: translateY(-100%);
   pointer-events: none;
 }
 
 :is(#root, body) .short-chrome--idle.short-chrome--bottom {
   opacity: 0;
-  transform: translateY(140%);
+  transform: translateY(100%);
   pointer-events: none;
 }
 
@@ -28,7 +42,7 @@
 }
 :is(#root, body) .short-chrome--idle.short-chrome--right {
   opacity: 0;
-  transform: translateX(140%);
+  transform: translateX(100%);
   pointer-events: none;
   max-height: 0;
   margin: 0;
@@ -36,7 +50,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(#root, body) .short-chrome {
+  :is(#root, body) .short-chrome,
+  :is(#root, body) .short-chrome.short-chrome--idle {
     transition: none;
   }
 }
