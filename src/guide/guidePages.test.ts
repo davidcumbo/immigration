@@ -203,7 +203,7 @@ describe('every guide page', () => {
       expect(scroller.scrollTop !== before || scrollToSpy.mock.calls.length > 0).toBe(true);
     });
 
-    it('finder scrolls at most twice, then shows once the row is mostly on screen — no loop', () => {
+    it('finder scrolls toward the centre, then locks — no loop', () => {
       const tries = new WeakMap<Element, number>();
       const find = makeFinder(tries);
       // Off-screen → one scroll attempt (rect is mocked so it stays off → covered).
@@ -211,28 +211,28 @@ describe('every guide page', () => {
       expect(first?.state).toBe('covered');
       expect(tries.get(target)).toBeGreaterThanOrEqual(1);
 
-      // Mostly on a short phone — must show and LOCK tries (a scroll event must not restart).
-      setRect(target, 180, 48);
+      // Dead-centre on a short phone — must show and LOCK tries (a scroll event must not restart).
+      setRect(target, 216, 48);
       const second = find(chapter.steps[0]);
       expect(second?.state).toBe('visible');
       expect(second?.which).toBe(0);
-      expect(tries.get(target)).toBe(2);
+      expect(tries.get(target)).toBe(3);
 
       const callsBefore = scrollToSpy.mock.calls.length;
       find(chapter.steps[0]);
       find(chapter.steps[0]);
-      expect(tries.get(target)).toBe(2);
+      expect(tries.get(target)).toBe(3);
       expect(scrollToSpy.mock.calls.length).toBe(callsBefore);
     });
 
     it('still shows the ring on a keyboard-height screen after scroll retries', () => {
       const tries = new WeakMap<Element, number>();
       const find = makeFinder(tries);
-      tries.set(target, 2);
+      tries.set(target, 3);
       Object.defineProperty(window, 'innerHeight', { configurable: true, value: KEYBOARD.bottom });
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: KEYBOARD.right });
       // Partly on show under a 280 px keyboard frame — past retries, the ring must still appear.
-      setRect(target, 240, 48);
+      setRect(target, 116, 48);
       expect(find(chapter.steps[0])?.state).toBe('visible');
     });
   });

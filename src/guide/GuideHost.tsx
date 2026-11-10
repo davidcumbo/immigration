@@ -42,11 +42,11 @@ const HOLE_PAD = 4;
  */
 const VIEW_PAD = 48;
 /**
- * At most two scrolls per control. More than that, with the guide looking every 250 ms, turns into a
- * loop that shakes the page (seen on the Feed "+", and on journey/list rows that nearly fit).
+ * At most three scrolls per control toward the centre. More than that, with the guide looking every
+ * 250 ms, turns into a loop that shakes the page (seen on the Feed "+", and on settings rows).
  */
-const SCROLL_TRIES = 2;
-/** Fraction of the target that must sit in the frame before we stop scrolling and show the ring. */
+const SCROLL_TRIES = 3;
+/** Fraction of the target that must sit in the frame after scroll retries when centre is unreachable. */
 const MOSTLY_VISIBLE = 0.7;
 
 export interface View {
@@ -129,9 +129,12 @@ export function overlapsFrame(
   return rect.bottom > frame.top && rect.top < frame.bottom && rect.right > frame.left && rect.left < frame.right;
 }
 
+/** Ignore tiny deltas so the 250 ms look does not fight itself into a tremor. */
+const SCROLL_DEADZONE = 24;
+
 /**
- * Enough of the target is on show that another scroll would only jitter. Used on journey rows and
- * list items that nearly fit after one move — without this the 250 ms look kept re-centering them.
+ * Enough of the target is on show that the ring can still appear after scroll retries when the
+ * control cannot reach the exact centre (tall row, end of a list).
  */
 export function mostlyInFrame(
   rect: { top: number; left: number; right: number; bottom: number },
@@ -141,6 +144,20 @@ export function mostlyInFrame(
   if (rect.right <= frame.left || rect.left >= frame.right) return false;
   const visible = Math.max(0, Math.min(rect.bottom, frame.bottom) - Math.max(rect.top, frame.top));
   return visible / Math.max(1, rect.bottom - rect.top) >= minRatio;
+}
+
+/**
+ * The target's vertical middle sits near the middle of what is on show. On a small phone the owner
+ * wants the focus dead-centre — "mostly visible" at the top still looked wrong and kept re-scrolling.
+ */
+export function nearFrameCenter(
+  rect: { top: number; bottom: number },
+  frame: { top: number; bottom: number },
+  deadzone = SCROLL_DEADZONE,
+): boolean {
+  const targetMid = (rect.top + rect.bottom) / 2;
+  const frameMid = (frame.top + frame.bottom) / 2;
+  return Math.abs(targetMid - frameMid) < deadzone;
 }
 
 /**
@@ -156,11 +173,8 @@ export function isViewportPinned(el: HTMLElement): boolean {
   }
   return false;
 }
-
-/** Ignore tiny deltas so the 250 ms look does not fight itself into a tremor. */
-const SCROLL_DEADZONE = 24;
 /** After a programmatic scroll, ignore scroll events briefly — they used to re-enter look() and shake. */
-const SCROLL_EVENT_QUIET_MS = 280;
+const SCROLL_EVENT_QUIET_MS = 400;
 let scrollEventQuietUntil = 0;
 
 /** True while the guide's own scroll is still settling (scroll listener must not call look). */
@@ -210,8 +224,9 @@ function hitVisible(el: HTMLElement, rect: DOMRect): boolean {
 
 /**
  * How a step's target is found on the page: the first of its targets that is drawn, and whether
- * the member can tap it now. Scroll at most twice, never for fixed chrome, and once settled do
- * NOT clear the try count — clearing it let Settings/accessibility re-center forever and tremble.
+ * the member can tap it now. Scroll toward the centre of the phone (not just "mostly on screen"),
+ * never for fixed chrome, and once settled do NOT clear the try count or re-measure the ring —
+ * clearing / re-centering let Settings › Acessibilidade tremble forever.
  */
 export function makeFinder(scrollTries: WeakMap<Element, number> = new WeakMap()): Finder<HTMLElement> {
   return (step: GuideStep) => {
@@ -224,25 +239,28 @@ export function makeFinder(scrollTries: WeakMap<Element, number> = new WeakMap()
       const pinned = isViewportPinned(el);
       const tries = scrollTries.get(el) ?? 0;
       const settled = tries >= SCROLL_TRIES;
+      const centred = nearFrameCenter(rect, frame);
 
       if (pinned) {
         // Top chrome (Feed/menu "+"): no scroll — only show when already on screen.
         if (!overlapsFrame(rect, frame)) return { el, which, state: 'covered' };
-      } else if (!settled && !comfortablyVisible(rect, frame) && !mostlyInFrame(rect, frame)) {
+      } else if (!settled && !centred) {
         const moved = bringGuideTargetIntoView(el, frame);
-        // No movement (already at the end) → stop. Else count this try; after max, never again.
-        scrollTries.set(el, moved < SCROLL_DEADZONE ? SCROLL_TRIES : tries + 1);
+        // No movement (already at the end of the scroller) → stop. Else count this try.
+        scrollTries.set(el, Math.abs(moved) < SCROLL_DEADZONE ? SCROLL_TRIES : tries + 1);
         rect = el.getBoundingClientRect();
-        // Show as soon as any useful part is on screen — returning "covered" hid the ring and
-        // the scroll listener re-entered look(), which shook Settings › Acessibilidade.
-        if (!overlapsFrame(rect, frame) && !mostlyInFrame(rect, frame)) {
-          return { el, which, state: 'covered' };
+        const nowSettled = (scrollTries.get(el) ?? 0) >= SCROLL_TRIES;
+        const nowCentred = nearFrameCenter(rect, frame);
+        // Only show once centred. After max tries, fall back to "mostly on screen" so a tall row
+        // at the end of a list still gets a ring instead of looping forever.
+        if (nowCentred || (nowSettled && (mostlyInFrame(rect, frame) || overlapsFrame(rect, frame)))) {
+          scrollTries.set(el, SCROLL_TRIES);
+          return { el, which, state: hitVisible(el, rect) ? 'visible' : 'covered' };
         }
-        scrollTries.set(el, SCROLL_TRIES);
-        return { el, which, state: hitVisible(el, rect) ? 'visible' : 'covered' };
+        return { el, which, state: 'covered' };
       } else if (!pinned && settled && !overlapsFrame(rect, frame)) {
         return { el, which, state: 'covered' };
-      } else if (!pinned && (mostlyInFrame(rect, frame) || comfortablyVisible(rect, frame))) {
+      } else if (!pinned && (centred || mostlyInFrame(rect, frame) || comfortablyVisible(rect, frame))) {
         // Lock: a later scroll event must not wipe tries and start centering again.
         scrollTries.set(el, SCROLL_TRIES);
       }
@@ -453,6 +471,18 @@ export function GuideHost({
         goneSince.current.delete(chapter.name);
       }
       const el = decision.found.el;
+      // Keep the ring frozen once this step is on — the scroll lock's body pin and visualViewport
+      // jitter used to rewrite the box every 250 ms and the focus trembled on small phones.
+      const frozen = viewRef.current;
+      if (
+        frozen
+        && frozen.chapter === chapter
+        && frozen.index === decision.index
+        && frozen.which === decision.found.which
+      ) {
+        targetRef.current = el;
+        return;
+      }
       const next: View = {
         chapter,
         index: decision.index,
@@ -462,10 +492,8 @@ export function GuideHost({
         screen: { width: window.innerWidth, height: window.innerHeight },
       };
       targetRef.current = el;
-      if (!sameView(viewRef.current, next)) {
-        viewRef.current = next;
-        setView(next);
-      }
+      viewRef.current = next;
+      setView(next);
       return;
     }
     hide();
@@ -476,8 +504,12 @@ export function GuideHost({
     look();
     const timer = window.setInterval(look, LOOK_EVERY_MS);
     window.addEventListener('resize', look);
-    // Ignore scroll events the guide itself just caused — otherwise Settings rows tremble forever.
-    const onScroll = () => { if (!guideScrollEventQuiet()) look(); };
+    // While a bubble is up the page is scroll-locked — ignore scroll noise (and our own scrolls)
+    // so Settings › Acessibilidade cannot re-enter look() and shake the focus.
+    const onScroll = () => {
+      if (viewRef.current || guideScrollEventQuiet()) return;
+      look();
+    };
     window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     return () => {
       window.clearInterval(timer);
