@@ -49,10 +49,15 @@ async function notifySession(event: PanfiloChatEventV1, payload: Record<string, 
   if (!env.CASE_SESSION) return;
   const id = env.CASE_SESSION.idFromName(`case:${event.case_id}`);
   const stub = env.CASE_SESSION.get(id);
+  const answer = payload.answer as
+    | { text?: string; requires_human_review?: boolean; confidence?: string }
+    | undefined;
   const type =
-    payload.pending_approval_id || (payload.answer as { requires_human_review?: boolean } | undefined)?.requires_human_review
+    payload.pending_approval_id || answer?.requires_human_review
       ? "approval_required"
       : "agent_response";
+  const text =
+    typeof answer?.text === "string" ? answer.text.slice(0, 2000) : undefined;
   await stub.fetch("https://panfilo.internal/event", {
     method: "POST",
     headers: {
@@ -67,9 +72,9 @@ async function notifySession(event: PanfiloChatEventV1, payload: Record<string, 
         case_id: event.case_id,
         agent: event.agent,
         pending_approval_id: payload.pending_approval_id ?? null,
-        requires_human_review: Boolean(
-          (payload.answer as { requires_human_review?: boolean } | undefined)?.requires_human_review,
-        ),
+        requires_human_review: Boolean(answer?.requires_human_review),
+        confidence: answer?.confidence ?? null,
+        text: text ?? null,
       },
     }),
   });

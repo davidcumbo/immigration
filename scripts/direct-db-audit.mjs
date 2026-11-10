@@ -127,7 +127,8 @@ import path from 'node:path';
 // 2026-11-10: 663 — Panfilo case client (src/lib/panfiloCases.ts, +10): personal-case RPC, checklist
 // seed/list, case/document/approval reads and document insert under RLS. Additive to existing
 // journey/AI tools; not a replacement for Worker-backed paths.
-const BASELINE = 663;
+// 2026-11-10: 664 — panfilo_execute_approved_tool RPC after HITL approve (+1).
+const BASELINE = 664;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

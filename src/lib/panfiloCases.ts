@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { uploadToR2 } from "./storage";
+import { platformUrl } from "./platform";
 import { checklistTemplateFor } from "./panfiloChecklistTemplates";
 
 export type PanfiloCase = {
@@ -207,4 +208,119 @@ export async function decideApproval(
   });
   if (error) throw error;
   return data as { approval_id: string; status: string };
+}
+
+export async function executeApprovedTool(
+  approvalId: string,
+): Promise<{ approval_id: string; executed: boolean; reason?: string; checklist_code?: string }> {
+  const { data, error } = await supabase.rpc("panfilo_execute_approved_tool", {
+    p_approval_id: approvalId,
+  });
+  if (error) throw error;
+  return data as {
+    approval_id: string;
+    executed: boolean;
+    reason?: string;
+    checklist_code?: string;
+  };
+}
+
+async function bearerHeaders(json = false): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("You must be signed in.");
+  return {
+    Authorization: `Bearer ${token}`,
+    ...(json ? { "Content-Type": "application/json" } : {}),
+  };
+}
+
+export type PanfiloCaseMessageResult = {
+  status: string;
+  eventId?: string;
+  conversationId?: string;
+  degraded?: boolean;
+  hint?: string;
+  error?: string;
+};
+
+export async function sendPanfiloCaseMessage(input: {
+  caseId: string;
+  tenantId: string;
+  message: string;
+  conversationId?: string;
+  jurisdiction?: string | null;
+  visaCategory?: string | null;
+  intent?: "answer" | "extract" | "request_doc";
+}): Promise<PanfiloCaseMessageResult> {
+  const headers = await bearerHeaders(true);
+  const res = await fetch(platformUrl("/api/panfilo/case/message"), {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      caseId: input.caseId,
+      tenantId: input.tenantId,
+      message: input.message,
+      conversationId: input.conversationId,
+      jurisdiction: input.jurisdiction || undefined,
+      visaCategory: input.visaCategory || undefined,
+      intent: input.intent || "answer",
+      agent: "trip_agent",
+    }),
+  });
+  const body = (await res.json().catch(() => ({}))) as PanfiloCaseMessageResult;
+  if (!res.ok) {
+    throw new Error(body.error || `Message failed (${res.status})`);
+  }
+  return body;
+}
+
+/** Parse Worker SSE with Authorization (EventSource cannot set Bearer headers). */
+export async function openPanfiloCaseStream(
+  caseId: string,
+  onEvent: (type: string, data: unknown) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const headers = await bearerHeaders();
+  const res = await fetch(
+    platformUrl(`/api/panfilo/case/stream?caseId=${encodeURIComponent(caseId)}`),
+    {
+      method: "GET",
+      headers: { ...headers, Accept: "text/event-stream" },
+      signal,
+    },
+  );
+  if (!res.ok || !res.body) {
+    throw new Error(`Stream failed (${res.status})`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let eventType = "message";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const chunks = buffer.split("\n");
+    buffer = chunks.pop() || "";
+    for (const line of chunks) {
+      if (line.startsWith("event:")) {
+        eventType = line.slice(6).trim() || "message";
+        continue;
+      }
+      if (line.startsWith("data:")) {
+        const raw = line.slice(5).trim();
+        let data: unknown = raw;
+        try {
+          data = JSON.parse(raw);
+        } catch {
+          /* keep string */
+        }
+        onEvent(eventType, data);
+        eventType = "message";
+      }
+    }
+  }
 }

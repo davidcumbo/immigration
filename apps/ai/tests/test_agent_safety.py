@@ -104,3 +104,42 @@ async def test_intake_answer_unknown_source() -> None:
     )
     assert out["answer"]["requires_human_review"] is True
     assert out["answer"]["visa_approval_claimed"] is False
+
+
+def test_resolve_intent_detects_document_request() -> None:
+    from app.main import _resolve_intent
+
+    assert _resolve_intent("answer", "I need to upload my passport") == "request_doc"
+    assert _resolve_intent("answer", "What is the D7 checklist?") == "answer"
+    assert _resolve_intent("extract", "anything") == "extract"
+
+
+@pytest.mark.asyncio
+async def test_audit_adapter_records_in_memory() -> None:
+    from app.adapters.supabase_audit import InMemoryAuditAdapter
+
+    audit = InMemoryAuditAdapter()
+    tenant = uuid4()
+    await audit.record_run(
+        tenant_id=tenant,
+        case_id=uuid4(),
+        user_id=uuid4(),
+        thread_id="t",
+        agent_name="trip_agent",
+        status="ok",
+        latency_ms=12,
+        schema_validation_ok=True,
+        requires_human_review=False,
+    )
+    await audit.record_audit(
+        tenant_id=tenant,
+        case_id=uuid4(),
+        actor_user_id=uuid4(),
+        agent_name="trip_agent",
+        tool_name="answer",
+        input_summary={"message_chars": 10},
+        output_summary={"citation_count": 0},
+        result="completed",
+    )
+    assert len(audit.runs) == 1
+    assert len(audit.audits) == 1
