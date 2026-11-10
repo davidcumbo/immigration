@@ -12,7 +12,7 @@ describe('platformVersion', () => {
     expect(PLATFORM_VERSION).toBe('1.0.0');
   });
 
-  it('builds an Instagram-style copy block', () => {
+  it('builds a Settings version copy block', () => {
     const copy = platformVersionCopy('en');
     expect(copy.brand).toBe('HIMMIH');
     expect(copy.version).toBe('Version 1.0.0');

@@ -15,8 +15,8 @@ type Props = {
 };
 
 /**
- * Instagram-style version block for Settings: brand, version, release note,
- * build date, copyright. Muted, centered, no card — information only.
+ * Settings version block: brand, version, release note, build date, copyright.
+ * Muted, centered, no card — information only.
  */
 export function PlatformVersionFooter({
   language = 'en',
