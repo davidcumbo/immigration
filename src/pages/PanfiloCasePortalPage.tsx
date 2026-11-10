@@ -108,7 +108,7 @@ export function PanfiloCasePortalPage() {
     <div className="mx-auto max-w-3xl px-4 py-8 text-white">
       <h1 className="text-2xl font-black tracking-tight">Panfilo · My case</h1>
       <p className="mt-2 text-sm text-[#818384]">
-        Status, documents checklist and deadlines. Panfilo is a copilot — it never predicts visa
+        Status, documents checklist and deadlines. Panfilo assists you — it never predicts visa
         approval. External messages require human approval.
       </p>
       <div className="mt-3 flex flex-wrap gap-4 text-sm font-bold">
