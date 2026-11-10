@@ -135,9 +135,9 @@ Evidence required before marking complete:
 - [x] Client portal shows status/docs/deadlines and edge chat (`/panfilo/case` → `/api/panfilo/case/*`).
 - [x] Automated tests cover HITL gate and tenant isolation smoke.
 - [x] Install docs + Dockerfile for `apps/ai` + queue wiring.
-- [ ] Production AI Runtime URL set + `immigration-panfilo` consumer deployed (`cf:deploy:ai` / Fly; Docker or `flyctl auth login` required on the build machine).
+- [x] Production AI Runtime URL set + `immigration-panfilo` consumer deployed (`https://immigration-ai.edximmigration7.workers.dev`; Workers Builds + R2 document-bytes proxy).
 - [x] Regulatory seed with official AIMA citation path (navigational; no invented rules); lexical RAG over active sections.
-- [x] Upload enqueues assisted extract intent (OCR stub fails closed → human review).
+- [x] Upload enqueues assisted extract intent (metadata + PDF text-layer assist; image OCR provider still escalates → human review).
 
 ## 10. Conflict resolution (brief vs rules)
 

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
 
     supabase_url: str = Field(default="", alias="SUPABASE_URL")
     supabase_service_role_key: str = Field(default="", alias="SUPABASE_SERVICE_ROLE_KEY")
+    document_bytes_base_url: str = Field(default="", alias="DOCUMENT_BYTES_BASE_URL")
 
 
 @lru_cache
