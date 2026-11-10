@@ -23,7 +23,7 @@ import { UiPage, UiShell, UiCard, UiRow, UiChips, UiSectionLabel } from '../comp
 import { PageHeader } from '../components/ui/PageHeader';
 import { Switch } from '../components/ui/Switch';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
-import { PlatformVersionFooter } from '../components/settings/PlatformVersionFooter';
+import { PlatformVersionFooter } from '../lib/PlatformVersionFooter';
 import type { PlatformLocale } from '../lib/platformVersion';
 import { PasswordSettings } from '../components/settings/PasswordSettings';
 import { DeleteAccountRow, DeleteAccountSheet } from '../components/settings/DeleteAccount';
