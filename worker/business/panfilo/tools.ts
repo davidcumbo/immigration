@@ -6,9 +6,9 @@ import { toJsonSchema, validateInput, type ObjectSchema } from "../../ai/tools/s
 import type { BusinessRpc } from "./usage";
 
 /**
- * Panfilo.ai for business's typed tools — what the assistant may read about ONE organization, and
- * the one change it may propose. They are HIMMIH Business's own: never the member's journey tools
- * (worker/ai/tools/registry.ts), which act on a member's personal plan.
+ * Panfilo.ai for business's typed tools — the Business Agent for ONE organization: emigration cases
+ * (checklist, regs, HITL queue) plus commercial reads, and the one change it may propose (job draft).
+ * Never the member's journey tools (worker/ai/tools/registry.ts), which act on a personal plan.
  *
  * EVERY TOOL RUNS AS THE MEMBER, with their own Business token, through the same database functions
  * the Business pages call: the role, the product switches and the plan are checked there exactly as
@@ -374,6 +374,144 @@ const DEFINITIONS: BusinessToolDefinition[] = [
         talents_targeting: value.destination ? num(value.talents_targeting) : undefined,
         talent_skills: groups(value.talent_skills, "skill", "profiles"),
         talent_languages: value.talent_languages ? groups(value.talent_languages, "language", "profiles") : undefined,
+      };
+    },
+  },
+  {
+    name: "list_emigration_cases",
+    description: "The organization's emigration / visa cases on the Panfilo Business Agent desk (newest first, at most 25): type, status, destination, nationality, visa category, title, document count, pending checklist items and pending human approvals. Use before advising on a client case. Never invent a case.",
+    input: { type: "object", properties: {} },
+    kind: "read",
+    consequential: false,
+    product: "core",
+    run: (_args, deps) => call(deps, "business_panfilo_list_cases", {}),
+    forModel: (result) => {
+      const all = rows(result);
+      return {
+        total: all.length,
+        desk_link: "/panfilo/cases",
+        cases: all.slice(0, MAX_ROWS).map((row) => ({
+          id: isUuid(row.id) ? row.id : null,
+          case_type: str(row.case_type, 20),
+          status: str(row.status, 30),
+          destination_country: str(row.destination_country, 2),
+          nationality: str(row.nationality, 2),
+          visa_category: str(row.visa_category, 60),
+          title: str(row.title, 120),
+          updated: day(row.updated_at),
+          documents: num(row.documents),
+          checklist_pending: num(row.checklist_pending),
+          approvals_pending: num(row.approvals_pending),
+        })),
+      };
+    },
+  },
+  {
+    name: "get_emigration_case",
+    description: "One emigration case for this organization: checklist, document statuses (no file bytes), and human-approval queue. Use after list_emigration_cases when the member names a case. Point them to /panfilo/cases to approve or reject outbound actions.",
+    input: {
+      type: "object",
+      properties: { case_id: { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", description: "Case UUID from list_emigration_cases." } },
+      required: ["case_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "core",
+    run: (args, deps) => call(deps, "business_panfilo_get_case", { p_case_id: args.case_id }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      return {
+        id: isUuid(value.id) ? value.id : null,
+        case_type: str(value.case_type, 20),
+        status: str(value.status, 30),
+        destination_country: str(value.destination_country, 2),
+        nationality: str(value.nationality, 2),
+        visa_category: str(value.visa_category, 60),
+        title: str(value.title, 120),
+        updated: day(value.updated_at),
+        desk_link: "/panfilo/cases",
+        checklist: rows(value.checklist).slice(0, 40).map((row) => ({
+          code: str(row.code, 60),
+          label: str(row.label, 160),
+          status: str(row.status, 20),
+          sort_order: num(row.sort_order),
+        })),
+        documents: rows(value.documents).slice(0, 25).map((row) => ({
+          document_type: str(row.document_type, 60),
+          status: str(row.status, 20),
+          confidence: str(row.confidence, 20),
+          created: day(row.created_at),
+        })),
+        approvals: rows(value.approvals).slice(0, 25).map((row) => ({
+          id: isUuid(row.id) ? row.id : null,
+          tool_name: str(row.tool_name, 60),
+          summary: str(row.summary, 240),
+          status: str(row.status, 20),
+          created: day(row.created_at),
+        })),
+      };
+    },
+  },
+  {
+    name: "list_pending_case_approvals",
+    description: "Pending human-in-the-loop approvals for this organization's Panfilo cases (document requests, outbound drafts). Decisions happen on the case desk at /panfilo/cases — never claim an approval was decided in chat.",
+    input: { type: "object", properties: {} },
+    kind: "read",
+    consequential: false,
+    product: "core",
+    run: (_args, deps) => call(deps, "business_panfilo_list_approvals", {}),
+    forModel: (result) => ({
+      desk_link: "/panfilo/cases",
+      pending: rows(result).slice(0, MAX_ROWS).map((row) => ({
+        id: isUuid(row.id) ? row.id : null,
+        case_id: isUuid(row.case_id) ? row.case_id : null,
+        tool_name: str(row.tool_name, 60),
+        summary: str(row.summary, 240),
+        status: str(row.status, 20),
+        created: day(row.created_at),
+      })),
+    }),
+  },
+  {
+    name: "search_emigration_regulations",
+    description: "Search active official immigration sources indexed for a jurisdiction (ISO-2 country) and query. Returns citations or unknown_source. Never invent law; if unknown_source, refuse a definitive answer and send the member to /panfilo/cases for human review. Not a visa decision.",
+    input: {
+      type: "object",
+      properties: {
+        jurisdiction: { type: "string", pattern: ISO2, description: "Destination / authority country, ISO 3166-1 alpha-2 (e.g. PT)." },
+        query: { type: "string", maxLength: 200, description: "What to look up (e.g. student residence documents)." },
+        visa_category: { type: "string", maxLength: 60, description: "Optional visa category hint (study, work, family…)." },
+      },
+      required: ["jurisdiction", "query"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "core",
+    run: (args, deps) => call(deps, "business_panfilo_search_regulations", {
+      p_jurisdiction: args.jurisdiction,
+      p_query: args.query,
+      p_visa_category: args.visa_category ?? null,
+    }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      return {
+        status: str(value.status, 40),
+        message: str(value.message, 400),
+        confidence: str(value.confidence, 20),
+        requires_human_review: value.requires_human_review === true,
+        desk_link: "/panfilo/cases",
+        disclaimer: str(value.disclaimer, 240),
+        citations: rows(value.citations).slice(0, 8).map((row) => ({
+          jurisdiction: str(row.jurisdiction, 2),
+          authority: str(row.authority, 80),
+          heading: str(row.heading, 160),
+          excerpt: str(row.excerpt, 400),
+          official_url: str(row.official_url, 240),
+          version_label: str(row.version_label, 80),
+          effective_from: day(row.effective_from),
+          source_id: isUuid(row.source_id) ? row.source_id : null,
+          section_id: isUuid(row.section_id) ? row.section_id : null,
+        })),
       };
     },
   },

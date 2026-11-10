@@ -2,19 +2,26 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.0** |
-| **Name** | First full platform release |
+| **Version** | **1.0.1** |
+| **Name** | Business Panfilo = Business Agent |
 | **Declared** | 2026-11-10 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-This is the **first version of the entire platform** (HIMMIH social + Business + Ads + Workers + soak/capacity hot-path). From here on, every shippable change bumps or documents the version on GitHub first; local and production must track that tip (see `AGENTS.md` and `.cursor/rules/version-sync-three-sites.mdc`).
+Shippable patch on top of **1.0.0**: HIMMIH Business `/panfilo` is the Business Agent (emigration cases, regulations, HITL desk) as well as the commercial org assistant. Local and production must track the GitHub tip (see `AGENTS.md` and `.cursor/rules/version-sync-three-sites.mdc`).
 
-## Baseline when 1.0.0 was declared
+## 1.0.1 contents
 
-- Capacity hot-path branch/PR: `capacity/hot-path-100k` / [#16](https://github.com/davidcumbo/immigration/pull/16)
-- Production Workers at declaration (must be redeployed from git tip after merge if they drift): `immigration`, `himmih-soak`
+- Org ↔ Panfilo business tenant (`panfilo_ensure_business_tenant` + RPCs)
+- Case tools on Business Panfilo chat (`list_emigration_cases`, `get_emigration_case`, `list_pending_case_approvals`, `search_emigration_regulations`)
+- Nav chat `/panfilo` + case desk `/panfilo/cases` with cross-links
+- Prompt/openings identify the Business Agent; never claim visa approval
+
+## Baseline 1.0.0 (2026-11-10)
+
+- First full platform release (HIMMIH social + Business + Ads + Workers + soak/capacity hot-path)
+- Capacity hot-path: `capacity/hot-path-100k` / [#16](https://github.com/davidcumbo/immigration/pull/16)
 - `package.json` `"version"` must equal the table above
-- In-app: Settings footer (`src/lib/PlatformVersionFooter.tsx`) on HIMMIH, Business and Ads — muted brand, version, release note, build date, copyright
+- In-app: Settings footer (`src/lib/PlatformVersionFooter.tsx`) on HIMMIH, Business and Ads
 
 ## Next versions
 
