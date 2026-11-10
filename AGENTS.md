@@ -8,7 +8,11 @@ tree and production (Cloudflare Workers/Pages) must stay aligned with that tip.
 - **Order for every shippable change:** (1) change locally → (2) commit, push, PR/merge on
   GitHub (bump/document version when it is a release) → (3) **always** deploy production from
   that GitHub commit in the same session → (4) confirm the live Worker/Pages version matches
-  the git SHA. Never deploy uncommitted or unpushed code; never stop at “pushed” without deploy.
+  the git SHA and the site mounts (not a black empty `#root`). Never deploy uncommitted or
+  unpushed code; never stop at “pushed” without deploy.
+- **Web deploy smoke is mandatory:** `scripts/web-build-smoke.mjs` (wired into `pages:deploy`,
+  `cf:deploy`, `build:web`) refuses a build without `VITE_SUPABASE_URL` / anon key in `.env`
+  and refuses a `dist/` that does not embed them. A worktree without `.env` must not publish.
 - Do not leave shippable Worker/soak/capacity code only on disk or only on Cloudflare.
 - Do not force-push `main` to overwrite remote history. If the three sites diverge, put the
   missing code on GitHub first, then redeploy from that tip.
