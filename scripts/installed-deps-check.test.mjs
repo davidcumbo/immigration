@@ -50,7 +50,8 @@ describe('installed-deps-check', () => {
   it('runs before every build and deploy, inside security:check', () => {
     const scripts = JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts;
     expect(scripts['security:check']).toContain('node scripts/installed-deps-check.mjs');
-    expect(scripts['pages:deploy']).toMatch(/^npm run security:check && /);
+    expect(scripts['pages:deploy']).toContain('node scripts/pages-deploy-gate.mjs');
+    expect(scripts['pages:deploy']).toMatch(/pages-deploy-gate\.mjs && npm run security:check && /);
     expect(scripts['cf:deploy']).toMatch(/^npm run security:check && /);
     expect(scripts.prebuild).toBe('npm run security:check');
   });

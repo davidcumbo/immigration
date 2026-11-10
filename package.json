@@ -27,7 +27,7 @@
     "cf:deploy:realtime": "npm run security:check && wrangler deploy --config wrangler.realtime.jsonc",
     "cf:deploy:chatbot": "wrangler deploy --config wrangler.chatbot.jsonc",
     "cf:deploy:social": "wrangler deploy --config wrangler.social.jsonc",
-    "pages:deploy": "npm run security:check && vite build && npm run build:seo && npm run build:sw && npm run mobile:well-known && node scripts/third-party-notices.mjs dist && node scripts/console-isolation.mjs dist && wrangler pages deploy",
+    "pages:deploy": "node scripts/pages-deploy-gate.mjs && npm run security:check && vite build && npm run build:seo && npm run build:sw && npm run mobile:well-known && node scripts/third-party-notices.mjs dist && node scripts/console-isolation.mjs dist && wrangler pages deploy",
     "pages:dev": "wrangler pages dev",
     "console:build": "vite build --config vite.console.config.ts --mode console",
     "console:setup": "node scripts/console-setup.mjs",
