@@ -1712,6 +1712,21 @@ export function cardPaymentsFailures(root, files) {
 
 for (const failure of cardPaymentsFailures(ROOT, sourceFiles)) fail(failure);
 
+// Web deploy smoke (2026-11-10): a vite build without VITE_SUPABASE_* shipped a black empty
+// #root. pages:deploy / cf:deploy / build:web must run scripts/web-build-smoke.mjs before and
+// after the build — do not remove these wires to make a worktree without .env "pass".
+requireText('scripts/web-build-smoke.mjs', ['REQUIRED_VITE_KEYS', 'VITE_SUPABASE_URL', 'judgeBuiltBundle', 'black screen']);
+requireText('scripts/pages-deploy.mjs', ["scripts/web-build-smoke.mjs', '--pre'", "scripts/web-build-smoke.mjs', 'dist'"]);
+{
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  for (const script of ['cf:deploy', 'build:web']) {
+    const body = pkg.scripts?.[script] ?? '';
+    if (!body.includes('web-build-smoke.mjs --pre') || !body.includes('web-build-smoke.mjs dist')) {
+      fail(`package.json scripts.${script} must run web-build-smoke.mjs before and after vite build`);
+    }
+  }
+}
+
 // --- The staff console (src/console, worker/console): no admin or employee code in a public
 // bundle, Cloudflare Access verified before any byte, and the console's hostname in no file.
 // The rules live in scripts/console-isolation.mjs, which the deploy scripts also run on the

@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 /**
  * Production Pages deploy entry: gate first (same tip of origin/main), then the usual
- * security → build → wrangler chain. npm forwards `--branch=main` here; putting the gate
- * as a separate `&&` step left those flags only on wrangler, so a dirty non-main worktree
- * could still publish as main (owner, 2026-11-10).
+ * security → env smoke → build → dist smoke → wrangler chain. npm forwards `--branch=main`
+ * here; putting the gate as a separate `&&` step left those flags only on wrangler, so a
+ * dirty non-main worktree could still publish as main (owner, 2026-11-10).
+ *
+ * web-build-smoke (owner, 2026-11-10): refuses a missing VITE_SUPABASE_* .env and a dist
+ * that does not embed them — that bug shipped a black empty #root once.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -30,7 +33,9 @@ function run(cmd, cmdArgs) {
 }
 
 run(npm, ['run', 'security:check']);
+run('node', ['scripts/web-build-smoke.mjs', '--pre']);
 run(npx, ['vite', 'build']);
+run('node', ['scripts/web-build-smoke.mjs', 'dist']);
 run(npm, ['run', 'build:seo']);
 run(npm, ['run', 'build:sw']);
 run(npm, ['run', 'mobile:well-known']);

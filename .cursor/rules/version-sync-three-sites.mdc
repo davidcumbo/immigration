@@ -7,9 +7,11 @@ alwaysApply: true
 
 Owner rule (2026-11-10): platform versions are controlled on **GitHub**. Local and production must match that tip. Never leave capacity/hot-path (or any shippable) code only on disk or only on Cloudflare.
 
-## ALWAYS deploy
+## ALWAYS deploy — and ALWAYS smoke-test first
 
 After any shippable change is on GitHub (merged to `main`, or the shared tip the deploy gate accepts), **deploy production in the same session** — Workers (`cf:deploy` / soak as needed) and Pages (`pages:deploy`). Do not stop at “pushed” or “PR open”. “SEMPRE” means: GitHub tip → production, every time.
+
+**Never publish a web build that was not smoke-tested.** `scripts/web-build-smoke.mjs` runs before and after `vite build` inside `pages:deploy` / `cf:deploy` / `build:web`: it refuses a missing `.env` (`VITE_SUPABASE_URL` / anon key) and refuses a `dist/` that does not contain those values (that bug shipped a black screen on 2026-11-10). Do not bypass with env hacks. After Pages is live, open the site once and confirm `#root` mounts (not an empty black canvas).
 
 ## Platform version baseline
 
