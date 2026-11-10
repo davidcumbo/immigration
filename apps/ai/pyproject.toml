@@ -18,6 +18,9 @@ dependencies = [
   "httpx>=0.27.0",
   "opentelemetry-api>=1.28.0",
   "opentelemetry-sdk>=1.28.0",
+  "pypdf>=5.0.0",
+  "langgraph>=0.2.0",
+  "langgraph-checkpoint-postgres>=2.0.0",
 ]
 
 [project.optional-dependencies]
@@ -26,7 +29,7 @@ dev = [
   "pytest-asyncio>=0.24.0",
   "ruff>=0.8.0",
 ]
-# LangGraph / checkpointer / OCR providers are optional until adapters are wired.
+# Kept for older install docs; packages are now core dependencies.
 langgraph = [
   "langgraph>=0.2.0",
   "langgraph-checkpoint-postgres>=2.0.0",

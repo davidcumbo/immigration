@@ -11,6 +11,10 @@
   "workers_dev": true,
   "keep_vars": true,
 
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "immigration-media" }
+  ],
+
   "containers": [
     {
       "class_name": "PanfiloAiRuntime",
@@ -44,6 +48,7 @@
     "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co",
     "OTEL_SERVICE_NAME": "immitrip-ai",
     "PII_CAPTURE_ENABLED": "false",
-    "GOVERNMENT_SEARCH_ADAPTER": "disabled"
+    "GOVERNMENT_SEARCH_ADAPTER": "disabled",
+    "DOCUMENT_BYTES_BASE_URL": "https://immigration-ai.edximmigration7.workers.dev"
   }
 }

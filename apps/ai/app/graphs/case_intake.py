@@ -22,6 +22,7 @@ class CaseIntakeState(TypedDict, total=False):
     user_message: str
     jurisdiction: str | None
     visa_category: str | None
+    intent: Literal["answer", "extract", "request_doc"]
     pending_approval_id: str | None
     answer: dict[str, Any]
     errors: list[str]

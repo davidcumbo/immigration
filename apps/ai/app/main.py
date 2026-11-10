@@ -12,6 +12,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from app import __version__
+from app.adapters.document_extract import AssistedDocumentExtractAdapter
 from app.adapters.pgvector_regulations import EmptyRegulationSearch, PgvectorRegulationSearch
 from app.adapters.supabase_approvals import InMemoryApprovalAdapter, SupabaseApprovalAdapter
 from app.adapters.supabase_audit import InMemoryAuditAdapter, SupabaseAuditAdapter
@@ -19,6 +20,7 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging, redact_payload
 from app.core.otel import configure_otel, start_span
 from app.graphs.case_intake import CaseIntakeState, run_intake_turn, thread_id_for
+from app.graphs.runtime import try_compile_case_intake_graph
 from app.schemas.agent import AgentName, QueueEventEnvelope
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool, StubOcrAdapter
 from app.tools.regulations import SearchRegulationsTool
@@ -57,19 +59,57 @@ def _build_tools() -> tuple[
             base_url=settings.supabase_url,
             service_role_key=settings.supabase_service_role_key,
         )
+        ocr = AssistedDocumentExtractAdapter(
+            supabase_url=settings.supabase_url,
+            service_role_key=settings.supabase_service_role_key,
+            document_bytes_base_url=settings.document_bytes_base_url,
+            shared_secret=settings.ai_runtime_shared_secret,
+        )
     else:
         search_port = EmptyRegulationSearch()
         approvals = InMemoryApprovalAdapter()
         audit = InMemoryAuditAdapter()
+        ocr = StubOcrAdapter()
     return (
         SearchRegulationsTool(search_port),
-        ExtractDocumentTool(StubOcrAdapter()),
+        ExtractDocumentTool(ocr),
         RequestDocumentTool(approvals),
         audit,
     )
 
 
 _search, _extract, _request_doc, _audit = _build_tools()
+_compiled_graph = None
+_graph_ready = False
+
+
+async def _intake_via_graph_or_direct(
+    *,
+    state: CaseIntakeState,
+    intent: Literal["answer", "extract", "request_doc"],
+) -> CaseIntakeState:
+    global _compiled_graph, _graph_ready
+    if not _graph_ready:
+        _compiled_graph = await try_compile_case_intake_graph(
+            search_regulations=_search,
+            extract_document=_extract,
+            request_document=_request_doc,
+        )
+        _graph_ready = True
+    if _compiled_graph is not None:
+        # LangGraph path — same tool nodes; checkpointer keyed by thread_id.
+        out = await _compiled_graph.ainvoke(
+            {**state, "intent": intent},
+            config={"configurable": {"thread_id": state["thread_id"]}},
+        )
+        return out  # type: ignore[return-value]
+    return await run_intake_turn(
+        state=state,
+        search_regulations=_search,
+        extract_document=_extract,
+        request_document=_request_doc,
+        intent=intent,
+    )
 
 
 def _resolve_intent(raw: str, message: str) -> Literal["answer", "extract", "request_doc"]:
@@ -161,6 +201,7 @@ async def intake(
         "user_message": body.user_message,
         "jurisdiction": body.jurisdiction,
         "visa_category": body.visa_category,
+        "intent": intent,
     }
     if intent == "request_doc":
         # Seed tool args from the member message without storing the raw text in audit.
@@ -189,13 +230,7 @@ async def intake(
             "thread_id": tid,
         },
     ):
-        result = await run_intake_turn(
-            state=state,
-            search_regulations=_search,
-            extract_document=_extract,
-            request_document=_request_doc,
-            intent=intent,
-        )
+        result = await _intake_via_graph_or_direct(state=state, intent=intent)
     latency_ms = int((time.perf_counter() - started) * 1000)
     answer: dict[str, Any] = result.get("answer") or {}
     requires_review = bool(answer.get("requires_human_review") or result.get("pending_approval_id"))
