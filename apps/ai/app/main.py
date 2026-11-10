@@ -20,7 +20,7 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging, redact_payload
 from app.core.otel import configure_otel, start_span
 from app.graphs.case_intake import CaseIntakeState, run_intake_turn, thread_id_for
-from app.graphs.runtime import try_compile_case_intake_graph
+from app.graphs.runtime import graph_backend_label, try_compile_case_intake_graph
 from app.schemas.agent import AgentName, QueueEventEnvelope
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool, StubOcrAdapter
 from app.tools.regulations import SearchRegulationsTool
@@ -139,6 +139,7 @@ class HealthResponse(BaseModel):
     service: str
     approvals: str
     regulations: str
+    graph: str
 
 
 class IntakeRequest(BaseModel):
@@ -176,6 +177,7 @@ async def healthz() -> HealthResponse:
         service="immitrip-ai",
         approvals="supabase" if configured else "memory",
         regulations="pgvector_rest" if configured else "empty",
+        graph=graph_backend_label(),
     )
 
 

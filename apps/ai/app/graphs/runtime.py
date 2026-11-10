@@ -1,7 +1,7 @@
-"""Optional LangGraph compile with AsyncPostgresSaver.
+"""LangGraph compile for case intake.
 
-Falls back to None when the langgraph extra is not installed or DATABASE_URL is
-unset — callers use run_intake_turn directly.
+Uses AsyncPostgresSaver when DATABASE_URL is set; otherwise MemorySaver so the
+graph path stays active without opening a Postgres connection per request.
 """
 
 from __future__ import annotations
@@ -20,19 +20,31 @@ async def try_compile_case_intake_graph(
     request_document: RequestDocumentTool,
 ) -> Any | None:
     try:
-        from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver  # type: ignore
         from langgraph.graph import END, StateGraph  # type: ignore
     except ImportError:
         return None
 
-    from app.core.config import get_settings
+    checkpointer: Any
+    try:
+        from app.core.config import get_settings
 
-    settings = get_settings()
-    if not settings.database_url:
-        return None
+        settings = get_settings()
+        if settings.database_url:
+            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver  # type: ignore
 
-    checkpointer = AsyncPostgresSaver.from_conn_string(settings.database_url)
-    await checkpointer.setup()
+            checkpointer = AsyncPostgresSaver.from_conn_string(settings.database_url)
+            await checkpointer.setup()
+        else:
+            from langgraph.checkpoint.memory import MemorySaver  # type: ignore
+
+            checkpointer = MemorySaver()
+    except Exception:
+        try:
+            from langgraph.checkpoint.memory import MemorySaver  # type: ignore
+
+            checkpointer = MemorySaver()
+        except ImportError:
+            return None
 
     graph: Any = StateGraph(CaseIntakeState)
 
@@ -53,3 +65,12 @@ async def try_compile_case_intake_graph(
     graph.set_entry_point("intake")
     graph.add_edge("intake", END)
     return graph.compile(checkpointer=checkpointer)
+
+
+def graph_backend_label() -> str:
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    if settings.database_url:
+        return "langgraph_postgres"
+    return "langgraph_memory"
