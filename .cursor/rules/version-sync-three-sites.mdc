@@ -1,0 +1,41 @@
+---
+description: Keep GitHub, local, and production versions aligned on every commit and deploy
+alwaysApply: true
+---
+
+# Version sync — GitHub · local · production
+
+Owner rule (2026-11-10): platform versions are controlled on **GitHub**. Local and production must match that tip. Never leave capacity/hot-path (or any shippable) code only on disk or only on Cloudflare.
+
+## Platform version baseline
+
+- **1.0.0** (2026-11-10) is the **first version of the entire platform**.
+- Canonical record: `PLATFORM_VERSION.md` (keep in step with `package.json` `"version"`).
+- After 1.0.0, every shippable release updates those two together on GitHub before deploy.
+- Settings UI must show the same version via `PlatformVersionFooter` (HIMMIH, Business, Ads).
+
+## Order (every shippable change)
+
+1. **Local** — implement and verify.
+2. **GitHub** — commit on a branch, push, PR into `main` (or the shared tip). No deploy of uncommitted / unpushed code.
+3. **Production** — deploy **only** from the commit that is on GitHub (`git push` done; prefer merged/`main` when the Pages/Worker gate requires a clean shared tip).
+4. **Close the loop** — after deploy, record/check that the live Worker/Pages version matches that git SHA (wrangler version metadata or deploy notes). If prod ≠ git tip, fix immediately (commit missing bits or redeploy the tip).
+
+## Hard stops
+
+- Do **not** `wrangler deploy` / `pages:deploy` from a dirty tree that has shippable diffs not on GitHub.
+- Do **not** force-push `main`/`master` to “sync” local over remote.
+- Do **not** leave soak/capacity/Worker harness untracked after it has run against production.
+- Secrets stay out of Git (`.mcp.json`, tokens, `scripts/load/out/`); code and config that define behaviour go in.
+
+## When the three sites diverge
+
+| Symptom | Action |
+|---|---|
+| Local has code prod already runs, GitHub lacks it | Commit + push/PR first; then treat GitHub as source of truth |
+| Prod ahead of GitHub | Capture running behaviour into git before the next change |
+| Local behind `origin/main` | Pull/rebase onto the shared tip before new work or deploy |
+
+## Capacity / Workers note
+
+Live stack reference when this rule landed: hot-path on branch/PR `capacity/hot-path-100k` (PR #16); prod Workers must track that git once merged. Future soaks and Worker edits follow the same three-site order.

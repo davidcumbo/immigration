@@ -24,6 +24,23 @@ Always respect the following design instructions to maintain a cohesive, profess
   - Always ensure a professional, highly readable contrast between black text and blue backgrounds (`#1d9bf0`). All lettering/icons on blue backgrounds must be black (`text-black`).
   - Use thick, bold weights (`font-bold`, `font-black`) for letters above the blue accent color to guarantee readability.
 
+# Version sync — GitHub · local · production
+
+Owner's rule (2026-11-10): platform versions are controlled on **GitHub**. Local working
+tree and production (Cloudflare Workers/Pages) must stay aligned with that tip.
+
+- **1.0.0 is the first version of the entire platform** (declared 2026-11-10). Canonical
+  record: `PLATFORM_VERSION.md`; keep `package.json` `"version"` identical.
+- **Order for every shippable change:** (1) change locally → (2) commit, push, PR/merge on
+  GitHub (bump/document version when it is a release) → (3) deploy production **only** from
+  that GitHub commit → (4) confirm the live Worker/Pages version matches the git SHA. Never
+  deploy uncommitted or unpushed code.
+- Do not leave shippable Worker/soak/capacity code only on disk or only on Cloudflare.
+- Do not force-push `main` to overwrite remote history. If the three sites diverge, put the
+  missing code on GitHub first, then redeploy from that tip.
+- Secrets never go into Git; behaviour-defining code and config always do.
+- Detail for agents: `.cursor/rules/version-sync-three-sites.mdc` (alwaysApply).
+
 # Security Inheritance
 
 - Treat every text field, chat, comment, review, rich-text block, link, AI prompt,

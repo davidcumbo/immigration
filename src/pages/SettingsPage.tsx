@@ -17,6 +17,8 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
 import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
+import { PlatformVersionFooter } from '../components/settings/PlatformVersionFooter';
+import type { PlatformLocale } from '../lib/platformVersion';
 
 export function SettingsPage() {
   const { t, setLanguage, language: currentLanguage } = useLanguage();
@@ -314,6 +316,12 @@ export function SettingsPage() {
                 </UiCard>
               </>
             )}
+
+            <PlatformVersionFooter
+              language={(currentLanguage as PlatformLocale) || 'en'}
+              aboutTo="/about"
+              aboutLabel={t('about') || 'About'}
+            />
           </main>
         </div>
       </UiShell>

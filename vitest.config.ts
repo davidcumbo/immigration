@@ -9,6 +9,7 @@ export default defineConfig({
   // value doesn't matter for tests, only that it's a stable string.
   define: {
     __BUILD_ID__: JSON.stringify('test'),
+    __APP_VERSION__: JSON.stringify('1.0.0'),
   },
   test: {
     // Node stays the default: almost every test here is pure logic, and node

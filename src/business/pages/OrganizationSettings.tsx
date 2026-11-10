@@ -7,6 +7,8 @@ import { Card, Dialog, ErrorNote, Field, Notice, PageHeader, Spinner } from '../
 import { countryName, countryOptions } from '../format';
 import type { OrganizationDetail } from '../types';
 import { useBusinessT } from '../i18n';
+import { PlatformVersionFooter } from '../../components/settings/PlatformVersionFooter';
+import type { PlatformLocale } from '../../lib/platformVersion';
 
 function toForm(org: OrganizationDetail): OrganizationFormValue {
   return {
@@ -238,7 +240,7 @@ function CloseCard({ org }: { org: OrganizationDetail }) {
 
 export function OrganizationSettings() {
   const { organization, can } = useBusiness();
-  const { t } = useBusinessT();
+  const { t, language } = useBusinessT();
   const detail = useRpc<OrganizationDetail>('business_get_organization', organization ? { p_org_id: organization.id } : null);
   const org = detail.data;
   if (detail.error) return <ErrorNote message={detail.error} onRetry={detail.reload} />;
@@ -262,6 +264,7 @@ export function OrganizationSettings() {
       <TaxIdCard org={org} onChanged={detail.reload} />
       {manage && <PageLinkCard org={org} onChanged={detail.reload} />}
       {can('org.close') && <CloseCard org={org} />}
+      <PlatformVersionFooter language={(language as PlatformLocale) || 'en'} productLine="Business" />
     </div>
   );
 }
