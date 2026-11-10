@@ -105,6 +105,17 @@ export async function seedChecklistFromTemplate(
   if (error) throw error;
 }
 
+/** Ensures this Business org has a Panfilo business tenant and the member is on it. */
+export async function ensureBusinessTenant(
+  orgId: string,
+): Promise<{ tenant_id: string; organization_id: string; role: string }> {
+  const { data, error } = await supabase.rpc("panfilo_ensure_business_tenant", {
+    p_org_id: orgId,
+  });
+  if (error) throw error;
+  return data as { tenant_id: string; organization_id: string; role: string };
+}
+
 export async function listMyCases(): Promise<PanfiloCase[]> {
   const { data, error } = await supabase
     .from("panfilo_cases")

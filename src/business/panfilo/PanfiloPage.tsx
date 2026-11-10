@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Coins, Printer, RotateCcw, SquarePen } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ClipboardList, Coins, Printer, RotateCcw, SquarePen } from 'lucide-react';
 import {
   PanfiloAnswerHeader,
   PanfiloChatHeader,
@@ -34,7 +34,7 @@ import './panfilo.css';
 type Line = ChatMessage & { pending?: boolean; failed?: boolean; clientId?: string };
 
 const STAR_KEY = 'himmih-business-panfilo-stars';
-const SUGGESTIONS = ['panfilo.suggest.sales', 'panfilo.suggest.audience', 'panfilo.suggest.marketing', 'panfilo.suggest.job', 'panfilo.suggest.offer', 'panfilo.suggest.report'] as const;
+const SUGGESTIONS = ['panfilo.suggest.cases', 'panfilo.suggest.sales', 'panfilo.suggest.audience', 'panfilo.suggest.marketing', 'panfilo.suggest.job', 'panfilo.suggest.report'] as const;
 
 function readStars(): Set<string> {
   try {
@@ -89,6 +89,7 @@ function limitText(t: ReturnType<typeof useBusinessT>['t'], limit: PanfiloLimit 
 function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
   const { organization } = useBusiness();
   const { t, language } = useBusinessT();
+  const navigate = useNavigate();
   const chatText = useBusinessChatText();
   const orgId = organization!.id;
   const [lines, setLines] = useState<Line[]>(() => data.conversation?.messages.map(({ id, role, content }) => ({ id, role, content })) ?? []);
@@ -193,6 +194,7 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
 
   const menuItems: PanfiloMenuItem[] = [
     { key: 'new', label: t('panfilo.menu.new'), icon: <SquarePen size={18} />, onSelect: () => void startOver(), disabled: !conversationId || sending || resetting },
+    { key: 'cases', label: t('panfilo.menu.cases'), icon: <ClipboardList size={18} />, onSelect: () => navigate('/panfilo/cases') },
     { key: 'credits', label: t('panfilo.menu.credits'), icon: <Coins size={18} />, onSelect: () => setCreditsOpen(true) },
   ];
   const visible = lines.length > 0 ? lines : [{ id: 'opening', role: 'assistant' as const, content: t('panfilo.opening') }];

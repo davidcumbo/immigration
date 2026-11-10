@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   decideApproval,
+  ensureBusinessTenant,
   executeApprovedTool,
   listMyCases,
   listPendingApprovals,
@@ -9,12 +11,15 @@ import {
   type PanfiloCase,
   type PanfiloDocument,
 } from "../../lib/panfiloCases";
+import { useBusiness } from "../BusinessContext";
 
 /**
  * Business Agent consultant desk — cases, pending docs, HITL approval queue.
+ * Same agent as business.immitrip.com/panfilo chat; this page is the human gate for outbound actions.
  * Approve then execute: in-app request_document seeds a checklist item; external channels stay blocked.
  */
 export function PanfiloCaseDesk() {
+  const { organization } = useBusiness();
   const [cases, setCases] = useState<PanfiloCase[]>([]);
   const [approvals, setApprovals] = useState<PanfiloApproval[]>([]);
   const [pendingDocs, setPendingDocs] = useState<PanfiloDocument[]>([]);
@@ -23,6 +28,9 @@ export function PanfiloCaseDesk() {
 
   async function refresh() {
     setError(null);
+    if (organization?.id) {
+      await ensureBusinessTenant(organization.id);
+    }
     const [c, a, d] = await Promise.all([
       listMyCases(),
       listPendingApprovals(),
@@ -35,7 +43,7 @@ export function PanfiloCaseDesk() {
 
   useEffect(() => {
     void refresh().catch((err: Error) => setError(err.message || "Failed to load desk"));
-  }, []);
+  }, [organization?.id]);
 
   async function onDecide(id: string, decision: "approved" | "rejected") {
     setBusyId(id);
@@ -62,6 +70,11 @@ export function PanfiloCaseDesk() {
         <h1 className="text-2xl font-black">Panfilo · Case desk</h1>
         <p className="mt-2 text-sm text-[#818384]">
           Review cases, pending documents and human approvals before any external communication.
+          Chat with the same Business Agent at{" "}
+          <Link to="/panfilo" className="font-semibold text-biz-accent-text no-underline hover:opacity-80">
+            /panfilo
+          </Link>
+          .
         </p>
       </header>
 

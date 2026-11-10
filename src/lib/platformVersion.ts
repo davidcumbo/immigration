@@ -6,7 +6,7 @@
 
 export const PLATFORM_NAME = 'HIMMIH';
 export const PLATFORM_VERSION =
-  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.0';
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.1';
 
 /** YYYY-MM-DD from the build stamp, or the raw stamp if it is not a number. */
 export function platformBuildDate(): string {
@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Primeira versão da plataforma'
-      : lang === 'fr' ? 'Première version de la plateforme'
-        : lang === 'es' ? 'Primera versión de la plataforma'
-          : 'First platform release';
+    lang === 'pt' ? 'Panfilo Business = Business Agent'
+      : lang === 'fr' ? 'Panfilo Business = Business Agent'
+        : lang === 'es' ? 'Panfilo Business = Business Agent'
+          : 'Business Panfilo = Business Agent';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

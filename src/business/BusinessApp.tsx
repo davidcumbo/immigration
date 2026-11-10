@@ -137,7 +137,7 @@ function BusinessRoutes() {
         <Route path="/partners" element={partners(<PartnersHome />)} />
         <Route path="/partners/offers/new" element={partners(<OfferEditor />, 'partners.manage')} />
         <Route path="/partners/offers/:id" element={partners(<OfferEditor />, 'partners.manage')} />
-        <Route path="/panfilo/cases" element={withOrg(<Page><PanfiloCaseDesk /></Page>)} />
+        <Route path="/panfilo/cases" element={withOrg(allowed(can('panfilo.use') && panfiloOpen, <Page><PanfiloCaseDesk /></Page>))} />
         <Route path="/ads" element={withOrg(allowed(can('ads.link'), <Page>{adsOpen ? <AdsHome /> : <ComingSoon product="ads" />}</Page>))} />
         <Route path="/admin" element={isStaff ? <Page><Admin /></Page> : <Navigate to="/" replace />} />
         <Route path="/admin/verifications/:id" element={isStaff ? <Page><AdminVerification /></Page> : <Navigate to="/" replace />} />
