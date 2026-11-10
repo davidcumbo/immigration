@@ -414,8 +414,9 @@ export function StoriesCoverflow() {
     setOpenId(slide.id);
   }, []);
 
-  // Owner, 2026-11-10: after a few quiet seconds the strip shrinks like the empty band; any
-  // cursor, finger, key or scroll opens it again. Off while a story or the composer is open.
+  // Owner, 2026-11-10: only at the top of the feed, after a few quiet seconds, the strip
+  // shrinks like the empty band; cursor/finger/key wakes it. Scrolling the feed never collapses
+  // it. Off while a story or the composer is open.
   const idleCollapsed = useStoriesIdleCollapse(
     ready && slides.length > 0 && openId === null && !composing,
   );

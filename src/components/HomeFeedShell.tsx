@@ -78,9 +78,10 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
  * mode bar sits on the band's lower edge): 140 / 172. Keep HOME_FEED_LAYOUT.rail's -mt
  * in step with the `sm` height.
  *
- * Idle collapse (StoriesCoverflow): after a few quiet seconds the populated strip takes the same
- * heights as `empty` and fades the cards (coverflowGallery.css `.home-stories-frame`); any pointer,
- * touch, key or scroll opens it again. From `sm` the height stays 172 px so the side rail does not jump.
+ * Idle collapse (StoriesCoverflow): only while the feed is at the top, after a few quiet seconds
+ * the populated strip takes the same heights as `empty` and fades the cards (`.home-stories-frame`);
+ * pointer/touch/key opens it again. Scrolling the feed never collapses it. From `sm` the height
+ * stays 172 px so the side rail does not jump.
  */
 export function StoriesStripFrame({ children, empty = false, collapsed = false }: {
   children: React.ReactNode;
