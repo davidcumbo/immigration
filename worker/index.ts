@@ -93,8 +93,9 @@ import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as s
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
-import { callUserRpc, callUserSelect } from './supabaseRpc';
+import { callUserRpc, callUserSelect, rpcArgsAsSearchParams } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
+import { isAuthorizedSoakRequest, isSoakUserAgent } from './soakGate';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
@@ -107,7 +108,11 @@ import { loadBusinessSuggestions } from './cache/businessSuggestions';
 import { loadShortHub, shortHubForViewer, shortHubOwnerIds } from './cache/shortHub';
 import { loadStoryComments, invalidateStoryComments } from './cache/storyComments';
 import { loadPlaybackFacts, type PlaybackFact } from './cache/playback';
+import { blockedAmongCached } from './cache/blockedAmong';
+import { cacheGetOrSet } from './cache/cache';
 import { cacheKeys } from './cache/keys';
+import { TTL } from './cache/ttl';
+import { loadInboxSummary } from './cache/inboxSummary';
 import {
   isAdInventory,
   isSeoEntity,
@@ -171,6 +176,8 @@ import { runDatabaseJobs } from './jobs/dbJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
+import { buildSocialToggleMessage, type SocialToggleKindMsg } from './events/socialToggle';
+import { consumeSocialToggleBatch, SOCIAL_QUEUE_NAME } from './events/socialConsumer';
 import {
   CHAT_HISTORY_ROUTE, CHAT_REVOKE_ROUTE, CHAT_TICKET_ROUTE, handleChatHistory, handleChatRevoke, handleChatTicket,
   type ChatHubDeps, type ChatHubEnv,
@@ -225,9 +232,15 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
    * worker/cache/redisStructures.ts). Off until the new database's latency is measured.
    */
   FEED_FOLLOWING_LIST?: string;
+  /** When "on", himmih-soak User-Agent skips HOME_RATE_LIMIT (capacity windows). */
+  SOAK_HOME_BYPASS?: string;
   // Producer binding only — this Worker never consumes it. The immigration-chatbot Worker
   // (deployed separately, source under worker-chatbot/) is the sole consumer and persists
   // the job to Supabase. Optional: local `wrangler dev` has no queue backend by default.
+  /** Desired-state social toggles (worker/events/socialConsumer.ts). */
+  SOCIAL_TOGGLE_QUEUE?: Queue;
+  /** "off" (default legacy sync) | "on" — enqueue social toggles instead of writing inline. */
+  SOCIAL_TOGGLE_PIPELINE?: string;
   CHATBOT_HISTORICO?: Queue<ChatHistoryJobV1>;
   // Producer binding only — this Worker never consumes it. The immigration-social Worker
   // (deployed separately, source under worker-social/) is the sole consumer.
@@ -412,6 +425,7 @@ const GET_API_PATHS = new Set([
   CHAT_HISTORY_ROUTE,
   "/api/feed/page",
   "/api/profile/view",
+  "/api/inbox/summary",
   "/api/social/story-comments",
   "/api/business/suggestions",
   "/api/paths/short-hub",
@@ -705,11 +719,12 @@ function getBearerToken(request: Request): string | null {
 //             lifetime), which is already the platform's exposure for the browser's own direct
 //             PostgREST reads, where no such check exists. Routes that spend money or storage
 //             keep the remote check in every mode (getUserIdFresh).
-// A verdict is only ever cached when it is DEFINITIVE — Auth answered. A timeout or a 5xx is
-// not remembered, so a struggling Auth service cannot lock a valid account out for a minute.
+// A DEFINITIVE Auth answer (including a ban/revoke 401) is cached. A timeout / 5xx / 429 on a
+// signature-valid token fails OPEN to `sub` and is remembered only in the isolate — otherwise
+// GoTrue rate limits become a multi-colo 401 storm. Non-definitive misses are never shared to KV.
 const JWKS_MIN_REFETCH_MS = 60_000;      // floor between JWKS fetches, so an unknown kid cannot be used to hammer the JWKS endpoint
 const JWKS_MAX_AGE_MS = 10 * 60_000;
-const AUTH_CACHE_TTL_MS = 60_000;        // revocation/ban is detected within this window
+const AUTH_CACHE_TTL_MS = 180_000;       // revocation/ban within 3 min; cuts Auth RPS under multi-colo read load
 const AUTH_CACHE_MAX_ENTRIES = 5_000;    // bounded: a flood of distinct valid tokens must not grow memory without limit
 const AUTH_KV_PREFIX = "auth:v1:";
 
@@ -878,7 +893,7 @@ async function sha256Hex(value: string): Promise<string> {
 async function sharedAuthVerdict(token: string, env: Env): Promise<string | null | undefined> {
   if (!env.CACHE_KV) return undefined;
   try {
-    const value = await env.CACHE_KV.get<{ u?: unknown }>(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, { type: "json", cacheTtl: 60 });
+    const value = await env.CACHE_KV.get<{ u?: unknown }>(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, { type: "json", cacheTtl: 180 });
     return value && typeof value.u === "string" ? value.u : undefined;
   } catch {
     return undefined;
@@ -888,7 +903,7 @@ async function sharedAuthVerdict(token: string, env: Env): Promise<string | null
 async function shareAuthVerdict(token: string, userId: string, env: Env): Promise<void> {
   if (!env.CACHE_KV) return;
   try {
-    await env.CACHE_KV.put(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, JSON.stringify({ u: userId }), { expirationTtl: 60 });
+    await env.CACHE_KV.put(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, JSON.stringify({ u: userId }), { expirationTtl: 180 });
   } catch {
     // A verdict that fails to share is confirmed again by the next isolate. Never an error.
   }
@@ -922,10 +937,19 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
 
   // Only a locally-verified token is worth remembering, and only a verdict Auth actually gave.
   // Caching an "unknown" token's answer would let a caller pin a result for a token we could not
-  // authenticate ourselves; caching a timeout would lock a valid account out for a minute.
+  // authenticate ourselves.
   if (local.state === "valid" && remote.definitive) {
     rememberAuthVerdict(token, remote.userId);
     if (mode === "shared" && remote.userId === local.sub) await shareAuthVerdict(token, remote.userId, env);
+    return remote.userId;
+  }
+  // Auth brownout (429 / 5xx / timeout): a signature-valid access token is still this account.
+  // Returning null here turned GoTrue rate limits into a platform-wide 401 storm under multi-colo
+  // soak (fast 4xx at 10k). Same exposure window as AUTH_REMOTE_CHECK=local — bans apply when
+  // Auth answers again. Never share a non-definitive miss to KV as "confirmed".
+  if (local.state === "valid" && !remote.definitive) {
+    rememberAuthVerdict(token, local.sub);
+    return local.sub;
   }
   return remote.userId;
 }
@@ -946,8 +970,10 @@ async function getUserIdFresh(token: string | null, env: Env): Promise<string | 
   return remote.userId;
 }
 
-const SHARED_READ_RPC_MAX_CONCURRENCY = 3;
-const SHARED_READ_RPC_MAX_QUEUE = 24;
+// Per-shard (function+key) semaphore. Was a single global DO at concurrency 3 — multi-colo
+ // KV misses stampeded into one queue and produced p50~6–10s / 503 "RPC queue full".
+const SHARED_READ_RPC_MAX_CONCURRENCY = 24;
+const SHARED_READ_RPC_MAX_QUEUE = 64;
 const SHARED_READ_RPC_FUNCTIONS = new Set([
   "get_cached_feed_page",
   "get_cached_profile_view",
@@ -1010,19 +1036,38 @@ export class RateLimiter implements DurableObject {
     }
     const startedAt = Date.now();
     try {
-      const response = await fetch(`${this.env.SUPABASE_URL}/rest/v1/rpc/${functionName}`, {
-        method: "POST",
+      // Prefer GET so `-all` can geo-route to a Read Replica; fall back to POST if GET is
+      // refused (some PostgREST/RPC shapes reject GET). These functions are read-only.
+      const body = input.body as Record<string, unknown>;
+      const query = rpcArgsAsSearchParams(body).toString();
+      const getUrl = `${this.env.SUPABASE_URL}/rest/v1/rpc/${functionName}${query ? `?${query}` : ""}`;
+      let method = "GET";
+      let response = await fetch(getUrl, {
+        method: "GET",
         headers: {
           apikey: this.env.SUPABASE_ANON_KEY,
           Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+          Accept: "application/json",
         },
-        body: JSON.stringify(input.body),
         signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
       });
+      if (!response.ok && response.status !== 401 && response.status !== 403) {
+        method = "POST";
+        response = await fetch(`${this.env.SUPABASE_URL}/rest/v1/rpc/${functionName}`, {
+          method: "POST",
+          headers: {
+            apikey: this.env.SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+        });
+      }
       console.log(JSON.stringify({
         msg: "shared_read_rpc",
         function: functionName,
+        method,
         status: response.status,
         queued_ms: startedAt - queuedAt,
         upstream_ms: Date.now() - startedAt,
@@ -1275,6 +1320,34 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
 
   if (desiredState && cfg.gateCompliance && (await hasPendingCompliance(token, env))) {
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
+  }
+
+  const queueOn = (env.SOCIAL_TOGGLE_PIPELINE ?? "").trim().toLowerCase() === "on"
+    && !!env.SOCIAL_TOGGLE_QUEUE
+    && !!env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (queueOn) {
+    const message = buildSocialToggleMessage({
+      userId,
+      toggle: kind as SocialToggleKindMsg,
+      entityId,
+      desired: desiredState,
+    });
+    let enqueued = false;
+    try {
+      await env.SOCIAL_TOGGLE_QUEUE!.send(message, { contentType: "json" });
+      enqueued = true;
+    } catch (error) {
+      console.error(JSON.stringify({ msg: "social_toggle_enqueue_failed", kind, reason: (error as Error)?.name ?? "unknown" }));
+      // Fall through to the sync path — never lose a tap because the queue hiccuped.
+    }
+    if (enqueued) {
+      if (kind === "shortLike" || kind === "shortSave" || kind === "follow") {
+        await invalidateViewerVector(env, userId).catch(() => undefined);
+      }
+      // Optimistic contract: the UI already shows the desired state; the consumer converges.
+      return json({ success: true, state: desiredState, queued: true });
+    }
   }
 
   if (desiredState) {
@@ -3804,7 +3877,7 @@ async function handleFeedPage(request: Request, url: URL, env: Env): Promise<Res
   const turismoCursor = url.searchParams.get("turismoCursor") || null;
 
   const payload = await loadFeedPage(env, token, page, turismoCursor);
-  const filtered = await stripBlockedFromFeedPage(payload, token, env);
+  const filtered = await stripBlockedFromFeedPage(payload, userId, token, env);
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
   return json(filtered, 200, { "Cache-Control": "private, max-age=30", "Vary": "Authorization" });
@@ -3824,6 +3897,7 @@ async function handleFeedPage(request: Request, url: URL, env: Env): Promise<Res
  */
 async function stripBlockedFromFeedPage(
   payload: FeedPagePayload,
+  userId: string,
   token: string,
   env: Env,
 ): Promise<FeedPagePayload> {
@@ -3838,18 +3912,22 @@ async function stripBlockedFromFeedPage(
   }
   if (candidateIds.size === 0) return payload;
 
-  // Best-effort: a transient failure here must not take the whole feed page down.
-  const blockCheck = await callUserRpc(
-    "rec_blocked_among",
-    { p_ids: Array.from(candidateIds) },
+  // Fail-closed: if we cannot learn who is blocked, hide the candidate authors rather than
+  // showing a blocked author's posts/stories. An empty list is a real answer ("nobody").
+  const blockedIds = await blockedAmongCached(env, {
+    userId,
     token,
-    env,
-  ).catch(() => ({ ok: false, status: 0, data: null }));
-  if (!blockCheck.ok || !Array.isArray(blockCheck.data) || blockCheck.data.length === 0) {
+    ids: Array.from(candidateIds),
+    call: callUserRpc,
+  });
+  if (blockedIds === null) {
+    return { ...payload, posts: [], turismo: [] };
+  }
+  if (blockedIds.length === 0) {
     return payload;
   }
 
-  const blocked = new Set(blockCheck.data as string[]);
+  const blocked = new Set(blockedIds);
   return {
     ...payload,
     posts: payload.posts.filter((post) => {
@@ -3880,7 +3958,7 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
   if (!storyId || !UUID_RE.test(storyId)) return json({ error: "Missing or invalid storyId." }, 400);
 
   const comments = await loadStoryComments(env, token, storyId);
-  const filtered = await stripBlockedFromComments(comments, token, env);
+  const filtered = await stripBlockedFromComments(comments, userId, token, env);
   // Private, not public: gated behind a verified session on every request, same reasoning
   // as handleFeedPage — the payload itself carries no per-caller data, but a shared proxy
   // must still never hold a copy of a response that required a session to obtain.
@@ -3894,6 +3972,7 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
  */
 async function stripBlockedFromComments<T extends { author_id: string }>(
   comments: T[],
+  userId: string,
   token: string,
   env: Env,
 ): Promise<T[]> {
@@ -3901,12 +3980,14 @@ async function stripBlockedFromComments<T extends { author_id: string }>(
   if (authorIds.length === 0) return comments;
 
   // Best-effort: a transient failure here must not take the whole thread down.
-  const blockCheck = await callUserRpc("rec_blocked_among", { p_ids: authorIds }, token, env)
-    .catch(() => ({ ok: false, status: 0, data: null }));
-  if (!blockCheck.ok || !Array.isArray(blockCheck.data) || blockCheck.data.length === 0) {
-    return comments;
-  }
-  const blocked = new Set(blockCheck.data as string[]);
+  const blockedIds = await blockedAmongCached(env, {
+    userId,
+    token,
+    ids: authorIds,
+    call: callUserRpc,
+  });
+  if (!blockedIds || blockedIds.length === 0) return comments;
+  const blocked = new Set(blockedIds);
   return comments.filter((c) => !blocked.has(c.author_id));
 }
 
@@ -3915,6 +3996,14 @@ async function stripBlockedFromComments<T extends { author_id: string }>(
  * OWNER's own view of their own profile never goes through this route; ProfilePage.tsx keeps
  * that on the existing direct Supabase path (private tabs have no public-safe projection).
  */
+async function handleInboxSummary(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const rows = await loadInboxSummary(env, token, userId);
+  return json({ rows }, 200, { "Cache-Control": "private, max-age=30", "Vary": "Authorization" });
+}
+
 async function handleProfileView(request: Request, url: URL, env: Env): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
@@ -3931,15 +4020,30 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
   // or a viewer with no block would warm the cache and a blocked viewer would then read it
   // straight through.
   if (userId !== profileId) {
-    // Best-effort: a transient failure here must not 500 the whole profile view, so it
-    // fails open into the normal (unblocked) path rather than taking the page down.
-    const blockCheck = await callUserRpc(
-      "users_are_blocked",
-      { p_a: userId, p_b: profileId },
-      token,
-      env,
-    ).catch(() => ({ ok: false, status: 0, data: null }));
-    if (blockCheck.ok && blockCheck.data === true) {
+    // Best-effort + short KV cache: a transient failure must not 500 the page (fail-open),
+    // and reminting the same profile within a minute must not re-hit PostgREST.
+    let blocked = false;
+    try {
+      blocked = await cacheGetOrSet(env, {
+        key: cacheKeys.usersBlocked(userId, profileId),
+        ttlSeconds: TTL.BLOCKED_AMONG,
+        resource: 'users_blocked',
+        validate: (value): value is boolean => typeof value === 'boolean',
+        load: async () => {
+          const blockCheck = await callUserRpc(
+            'users_are_blocked',
+            { p_a: userId, p_b: profileId },
+            token,
+            env,
+            { get: true },
+          );
+          return blockCheck.ok && blockCheck.data === true;
+        },
+      });
+    } catch {
+      blocked = false;
+    }
+    if (blocked) {
       return json(
         { profile: null, posts: [], reposts: [], journeys: [], businessProfile: null },
         200,
@@ -4006,9 +4110,13 @@ async function handlePathsShortHub(request: Request, url: URL, env: Env): Promis
   const ownerIds = shortHubOwnerIds(payload);
   if (ownerIds.length > 0) {
     // Best-effort, like the feed: a transient failure must not take the panel down.
-    const blockCheck = await callUserRpc("rec_blocked_among", { p_ids: ownerIds }, token, env)
-      .catch(() => ({ ok: false, status: 0, data: null }));
-    if (blockCheck.ok && Array.isArray(blockCheck.data)) blocked = new Set(blockCheck.data as string[]);
+    const blockedIds = await blockedAmongCached(env, {
+      userId,
+      token,
+      ids: ownerIds,
+      call: callUserRpc,
+    });
+    if (blockedIds) blocked = new Set(blockedIds);
   }
 
   // Private, not public: gated behind a verified session on every request. The browser keeps
@@ -5211,7 +5319,7 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
       resource: 'short_playback',
       keyFor: cacheKeys.shortPlayback,
       loadMissing: async (missing) => {
-        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env);
+        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env, { get: true });
         if (!result.ok || !Array.isArray(result.data)) throw new Error('shorts_playback_facts');
         const loaded = new Map<string, PlaybackFact>();
         for (const row of result.data as Array<{ id?: unknown; author_user_id?: unknown }>) {
@@ -5228,9 +5336,15 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
     // No authors means nothing is playable on the fast path, and nothing to block-check.
     let blocked: Set<string> | null = new Set();
     if (authors.length > 0) {
-      const check = await callUserRpc('rec_blocked_among', { p_ids: authors }, token, env);
-      // A block check that did not answer decides nothing: every id goes to the slow path.
-      blocked = check.ok && Array.isArray(check.data) ? new Set(check.data as string[]) : null;
+      // Cached ~60s per viewer + author set — reminting the same Shorts window must not
+      // re-hit PostgREST. A null answer decides nothing: every id goes to the slow path.
+      const blockedIds = await blockedAmongCached(env, {
+        userId,
+        token,
+        ids: authors,
+        call: callUserRpc,
+      });
+      blocked = blockedIds === null ? null : new Set(blockedIds);
     }
     if (blocked) {
       undecided = [];
@@ -5251,7 +5365,7 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
   // `business_followers` table and is rejected by Postgres.
   const checks = await Promise.all(undecided.map(async (id) => {
     try {
-      const result = await callUserRpc('shorts_get_one', { p_short_id: id }, token, env);
+      const result = await callUserRpc('shorts_get_one', { p_short_id: id }, token, env, { get: true });
       return result.ok
         && Array.isArray(result.data)
         && result.data.some((row: { id?: unknown }) => row.id === id)
@@ -5894,14 +6008,19 @@ async function handleStoryPlaybackToken(request: Request, env: Env): Promise<Res
   // A blocked author's video story must not be mintable either — turismo_posts' own RLS
   // has no block awareness (see 20260911090000_block_hides_content.sql), so this is
   // checked here, the same way handleShortsPlaybackToken leans on shorts_get_one.
-  // Best-effort: a transient failure here must not take down every OTHER story's token.
+  // Fail-closed: if the block check cannot answer, mint nothing for this batch.
   if (Array.isArray(rows) && rows.length > 0) {
     const authorIds = Array.from(new Set(rows.map((r) => r.user_id).filter(Boolean)));
-    const blockCheck = await callUserRpc(
-      "rec_blocked_among", { p_ids: authorIds }, token, env,
-    ).catch(() => ({ ok: false, status: 0, data: null }));
-    if (blockCheck.ok && Array.isArray(blockCheck.data) && blockCheck.data.length > 0) {
-      const blockedAuthors = new Set(blockCheck.data as string[]);
+    const blockedIds = await blockedAmongCached(env, {
+      userId,
+      token,
+      ids: authorIds,
+      call: callUserRpc,
+    });
+    if (blockedIds === null) {
+      allowed.clear();
+    } else if (blockedIds.length > 0) {
+      const blockedAuthors = new Set(blockedIds);
       for (const row of rows) {
         if (blockedAuthors.has(row.user_id)) allowed.delete(row.id);
       }
@@ -6029,8 +6148,10 @@ async function purgeMediaFromCdn(key: string, env: Env): Promise<void> {
 const MEDIA_EDGE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
 
 async function serveMedia(key: string, env: Env, request?: Request, ctx?: ExecutionContext): Promise<Response> {
-  // Public route must never serve private objects.
-  if (!key || key.startsWith(PRIVATE_PREFIX)) return new Response("Not found", { status: 404 });
+  // Public route must never serve private objects. Reject traversal and odd encodings before R2.
+  if (!key || key.startsWith(PRIVATE_PREFIX) || key.includes("..") || key.includes("\\") || key.includes("\0") || !/^[a-zA-Z0-9._/-]+$/.test(key)) {
+    return new Response("Not found", { status: 404 });
+  }
 
   // EDGE CACHE. Every avatar, post image, story photo and poster used to be read out of R2
   // on every request — the response said "immutable for a year", but that only helps the
@@ -6158,7 +6279,9 @@ const handlers = {
       // First thing in the request lifecycle: self-declared scrapers, AI harvesters and
       // vulnerability scanners are turned away before any parsing, auth or database work.
       // Search engines and the Stripe webhook are exempt by construction — see botDefense.ts.
-      const botBlock = botDefenseResponse(request, pathname);
+      // himmih-soak presents X-Himmih-Soak HMAC (SIGNING_SECRET) and skips this layer.
+      const soakOk = await isAuthorizedSoakRequest(request, env.SIGNING_SECRET);
+      const botBlock = soakOk ? null : botDefenseResponse(request, pathname);
       if (botBlock) return botBlock;
 
       // --- HIMMIH Ads (ads.immitrip.com) ----------------------------------------
@@ -6369,11 +6492,18 @@ const handlers = {
       // The Home aggregator (worker/feed/): one request for the whole Home page, ranked at the
       // edge. 404 AGGREGATOR_OFF while the HOME_AGGREGATOR switch excludes the caller.
       if (pathname === HOME_PAGE_ROUTE && request.method === "GET") {
+        // Soak HMAC should set soakOk. If SIGNING_SECRET drifts between himmih-soak and
+        // immigration, HMAC fails silently and 10k+ soaks die on HOME_RATE_LIMIT 60/min —
+        // while 1k still "passes" because it stays under 60 req/min/identity. SOAK_HOME_BYPASS
+        // lets the UA-marked generator through during capacity windows; requires a real JWT still.
+        const soakHomeBypass = env.SOAK_HOME_BYPASS?.trim().toLowerCase() === "on"
+          && isSoakUserAgent(request);
         return await handleHomePage(request, env, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           json,
           waitUntil: (promise) => ctx.waitUntil(promise),
+          skipHomeRateLimit: soakOk || soakHomeBypass,
         });
       }
       // The chat hub (worker/realtime/): who may listen is decided here and signed into a ticket;
@@ -6392,6 +6522,9 @@ const handlers = {
       }
       if (pathname === "/api/profile/view" && request.method === "GET") {
         return await handleProfileView(request, url, env);
+      }
+      if (pathname === "/api/inbox/summary" && request.method === "GET") {
+        return await handleInboxSummary(request, env);
       }
       if (pathname === "/api/social/story-comments" && request.method === "GET") {
         return await handleStoryComments(request, url, env);
@@ -6534,11 +6667,9 @@ const handlers = {
   },
 
   /**
-   * Queue consumer. Two queues: `himmih-engagement` (worker/events/consumer.ts) applies Shorts
-   * engagement batches; `himmih-feed-events` (worker/events/feedConsumer.ts) fans a newly
-   * published post out to its followers' lists. A delivery from any other queue means a
-   * configuration mistake; it is retried with a delay rather than acknowledged, so after
-   * max_retries it lands in that queue's dead letter queue instead of vanishing.
+   * Queue consumer. `himmih-engagement` applies Shorts engagement batches;
+   * `himmih-feed-events` fans a newly published post; `himmih-social-toggles` applies
+   * desired-state likes/stamps/follows. Unknown queues are retried into their DLQ.
    */
   async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
     if (batch.queue === ENGAGEMENT_QUEUE_NAME) {
@@ -6547,6 +6678,10 @@ const handlers = {
     }
     if (batch.queue === FEED_QUEUE_NAME) {
       await consumeFeedEventBatch(batch, env);
+      return;
+    }
+    if (batch.queue === SOCIAL_QUEUE_NAME) {
+      await consumeSocialToggleBatch(batch, env);
       return;
     }
     console.error(JSON.stringify({ msg: "queue_unknown", queue: batch.queue, size: batch.messages.length }));

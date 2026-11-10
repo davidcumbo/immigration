@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * side: how often a GENUINE token does — per isolate ("always"), once per minute platform-wide
  * through a shared KV verdict ("shared"), or never for ordinary routes ("local") while the
  * routes that spend money keep confirming — and that a verdict Auth did not actually give (a
- * timeout, a 5xx) is never remembered.
+ * timeout / 5xx / 429) fails open for signature-valid tokens on read routes (Auth brownout
+ * must not become a 401 storm) and is remembered only in the isolate — never as a shared "yes".
  */
 
 vi.mock('@upstash/redis/cloudflare', () => ({
@@ -31,7 +32,7 @@ async function makeToken(overrides: Record<string, unknown> = {}) {
 }
 
 /** Auth answers as told; everything else answers an empty 200 so routes stop early. */
-function stubFetch(auth: 'ok' | 'revoked' | 'timeout' | 'down' = 'ok') {
+function stubFetch(auth: 'ok' | 'revoked' | 'timeout' | 'down' | 'rate_limited' = 'ok') {
   const calls = { user: 0 };
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -43,6 +44,7 @@ function stubFetch(auth: 'ok' | 'revoked' | 'timeout' | 'down' = 'ok') {
       if (auth === 'ok') return new Response(JSON.stringify({ id: SUB }), { status: 200 });
       if (auth === 'revoked') return new Response('{}', { status: 401 });
       if (auth === 'down') return new Response('bad gateway', { status: 502 });
+      if (auth === 'rate_limited') return new Response('too many', { status: 429 });
       throw new DOMException('timeout', 'TimeoutError');
     }
     return new Response('null', { status: 200 });
@@ -155,16 +157,18 @@ describe('AUTH_REMOTE_CHECK', () => {
     expect((e.CACHE_KV as ReturnType<typeof fakeKv>).store.size).toBe(0); // a refusal is never shared as a yes
   });
 
-  it('an Auth timeout or 5xx refuses the request but is NOT remembered: the next request asks again', async () => {
-    for (const failure of ['timeout', 'down'] as const) {
+  it('an Auth timeout / 5xx / 429 on a signature-valid token fails OPEN (not 401) and is remembered locally so Auth is not stampeded', async () => {
+    for (const failure of ['timeout', 'down', 'rate_limited'] as const) {
       vi.resetModules();
       worker = (await import('./index')).default as any;
       const calls = stubFetch(failure);
       const token = await makeToken();
-      const e = env('always');
-      expect((await readRoute(token, e)).status).toBe(401);
-      expect((await readRoute(token, e)).status).toBe(401);
-      expect(calls.user, `${failure}: both requests must have asked Auth`).toBe(2);
+      const e = env('shared');
+      expect((await readRoute(token, e)).status, failure).not.toBe(401);
+      expect((await readRoute(token, e)).status, failure).not.toBe(401);
+      // First request saw the brownout; the isolate cache must stop the second Auth hit.
+      expect(calls.user, `${failure}: second request must use the local fail-open cache`).toBe(1);
+      expect((e.CACHE_KV as ReturnType<typeof fakeKv>).store.size, `${failure}: never share a non-definitive miss`).toBe(0);
     }
   });
 });

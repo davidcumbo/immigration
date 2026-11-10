@@ -6,6 +6,19 @@ export interface RpcEnv extends RedisEnv {
   RATE_LIMITER?: DurableObjectNamespace;
 }
 
+/**
+ * Shard the shared-read coordinator so page 0 / page 7 / story X do not share one
+ * global semaphore of 3. Same function+key still stampede-protects identical misses.
+ */
+export function sharedReadShardName(functionName: string, body: Record<string, unknown>): string {
+  const parts = [functionName];
+  for (const key of ['p_page', 'p_turismo_cursor', 'p_story_id', 'p_user_id', 'p_profile_id', 'p_short_id', 'p_path_id'] as const) {
+    const value = body[key];
+    if (value !== undefined && value !== null && value !== '') parts.push(String(value));
+  }
+  return `shared-read-rpc:v1:${parts.join(':')}`;
+}
+
 /** One authenticated PostgREST round-trip. The caller JWT preserves SECURITY INVOKER RLS. */
 export async function callJsonRpc(
   env: RpcEnv,
@@ -25,11 +38,10 @@ export async function callJsonRpc(
     signal: AbortSignal.timeout(30_000),
   };
 
-  // Production funnels all cache-miss RPCs through one Durable Object instance. It is a
-  // global, bounded semaphore for these three shared reads. The JWT remains request-scoped
-  // and is only forwarded in memory; it is never persisted by the object.
+  // Production funnels cache-miss RPCs through Durable Object shards (one semaphore
+  // per function+key). The JWT stays request-scoped and is never persisted.
   const response = env.RATE_LIMITER
-    ? await env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName('shared-read-rpc:v1')).fetch(
+    ? await env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(sharedReadShardName(functionName, body))).fetch(
         'https://rpc-coordinator/shared-read-rpc',
         {
           ...requestInit,

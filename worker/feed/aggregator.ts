@@ -10,9 +10,10 @@
  *                                              │  (page 0 freezes the order into a session the
  *                                              │  reader then pages through)
  *                                              ├─ hydrate the page's cards by id (colo → KV → one RPC)
- *                                              ├─ the viewer's likes/saves/blocks for those cards
- *                                              │  AND the cards' live counters
- *                                              │  (ONE database call — the only one on a warm open)
+ *                                              ├─ the viewer's likes/saves/blocks for the WHOLE
+ *                                              │  session's ids AND live counters (ONE database
+ *                                              │  call on page 0 — frozen onto the session so
+ *                                              │  scroll pages reuse it and pay zero PostgREST)
  *                                              ├─ order the stories and pick the viral Shorts for
  *                                              │  this viewer, mint their playback tokens
  *                                              └─ blend → one JSON payload the Feed draws from
@@ -21,8 +22,8 @@
  * the overlay WITH a database ranking (rec_recommend, 74 ms), the stories strip, the stories
  * ranking (rec_surface_stories, 400 candidates × 3 counts), the stories block check, the viral
  * Shorts (shorts_viral_feed) and a token mint. With warm caches this is ONE database call per
- * page (the overlay), and every scroll page is one more. Nothing here is work proportional to
- * the number of viewers except that one bounded call.
+ * Home session (the overlay on page 0); every scroll page is zero. Nothing here is work
+ * proportional to the number of viewers except that one bounded call.
  *
  * COUNTERS TRAVEL SEPARATELY. A hydrated card is cached for hours; its like/comment/repost
  * counters are not — they come back with the overlay call (feed_page_overlay) and are laid over
@@ -47,7 +48,7 @@ import { callUserRpc } from '../supabaseRpc';
 import { mintPlaybackToken, SHORTS_HARD_LIMITS } from '../shorts';
 import {
   hydratePosts, loadPostPool, loadRankerSettings, loadSession, loadShortPool, loadStoryPool, loadViewerVector,
-  storeSession, type FeedCard, type FeedSession, type LeavesEnv,
+  saveSession, storeSession, type FeedCard, type FeedSession, type FeedSessionOverlay, type LeavesEnv,
 } from './leaves';
 import {
   decodeCursor, encodeCursor, rankPosts, rankStories, rankViralShorts,
@@ -127,11 +128,11 @@ async function viewerOverlay(env: AggregatorEnv, token: string, postIds: string[
   // feed_page_overlay (20261007120000) answers the lists AND the posts' live counters. While it
   // is absent (404) the function the Feed already calls per page answers the lists alone — rank
   // limits 0, because the ranking is the Worker's now.
-  let result = await callUserRpc('feed_page_overlay', { p_post_ids: postIds, p_author_ids: authorIds }, token, env).catch(() => failed);
+  let result = await callUserRpc('feed_page_overlay', { p_post_ids: postIds, p_author_ids: authorIds }, token, env, { get: true }).catch(() => failed);
   if (result.status === 404) {
     result = await callUserRpc('feed_viewer_overlay', {
       p_post_ids: postIds, p_author_ids: authorIds, p_rank_limit: 0, p_story_rank_limit: 0,
-    }, token, env).catch(() => failed);
+    }, token, env, { get: true }).catch(() => failed);
   }
   if (!result.ok || !result.data || typeof result.data !== 'object') return empty;
   const row = result.data as Record<string, unknown>;
@@ -155,7 +156,12 @@ async function viewerOverlay(env: AggregatorEnv, token: string, postIds: string[
 }
 
 /** Playback tokens for the row, from the shared playback facts; a Short the facts refuse gets none. */
-async function shortTokens(env: AggregatorEnv, token: string, shorts: readonly RankedShort[]): Promise<Record<string, { exp: number; sig: string }>> {
+async function shortTokens(
+  env: AggregatorEnv,
+  token: string,
+  shorts: readonly RankedShort[],
+  knownBlocked?: ReadonlySet<string>,
+): Promise<Record<string, { exp: number; sig: string }>> {
   const tokens: Record<string, { exp: number; sig: string }> = {};
   if (shorts.length === 0) return tokens;
   let facts: Map<string, PlaybackFact>;
@@ -164,7 +170,7 @@ async function shortTokens(env: AggregatorEnv, token: string, shorts: readonly R
       resource: 'short_playback',
       keyFor: cacheKeys.shortPlayback,
       loadMissing: async (missing) => {
-        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env);
+        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env, { get: true });
         if (!result.ok || !Array.isArray(result.data)) throw new Error('shorts_playback_facts');
         const loaded = new Map<string, PlaybackFact>();
         for (const row of result.data as Array<{ id?: unknown; author_user_id?: unknown }>) {
@@ -176,11 +182,26 @@ async function shortTokens(env: AggregatorEnv, token: string, shorts: readonly R
   } catch {
     return tokens; // the row renders its placeholder tiles; the Shorts page mints on its own
   }
+  // Prefer the page overlay's blocked set (one PostgREST call for posts+stories+shorts).
+  // Fail-closed RPC only when the caller did not already resolve blocks for these authors.
+  let blocked = knownBlocked ?? null;
+  if (!blocked) {
+    const authorIds = Array.from(new Set(
+      shorts.map((short) => short.author_user_id).filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ));
+    blocked = new Set<string>();
+    if (authorIds.length > 0) {
+      const blockCheck = await callUserRpc('rec_blocked_among', { p_ids: authorIds }, token, env, { get: true })
+        .catch(() => ({ ok: false, status: 0, data: null as unknown }));
+      if (!blockCheck.ok || !Array.isArray(blockCheck.data)) return tokens;
+      blocked = new Set(blockCheck.data as string[]);
+    }
+  }
   await Promise.all(shorts.map(async (short) => {
     const fact = facts.get(short.id);
-    // The pool holds only public Shorts and the ranker already removed blocked authors, so a
-    // playable fact is the whole authorization here — the same decision the token route makes.
-    if (fact?.playable) tokens[short.id] = await mintPlaybackToken(short.id, env as unknown as Parameters<typeof mintPlaybackToken>[1]);
+    if (!fact?.playable) return;
+    if (short.author_user_id && blocked.has(short.author_user_id)) return;
+    tokens[short.id] = await mintPlaybackToken(short.id, env as unknown as Parameters<typeof mintPlaybackToken>[1]);
   }));
   return tokens;
 }
@@ -230,6 +251,14 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   const sharedPage = decoded?.p ?? 0;
   const turismoCursor = decoded?.t ?? null;
   const withRedis = followingListEnabled(env);
+  // Upstash REST can cost 400–700 ms; under soak that sits on page-0 critical path.
+  // Fail open on latency the same way we fail open when Redis is down.
+  const REDIS_BUDGET_MS = 80;
+  const withRedisBudget = <T,>(promise: Promise<T>, fallback: T): Promise<T> =>
+    Promise.race([
+      promise,
+      new Promise<T>((resolve) => setTimeout(() => resolve(fallback), REDIS_BUDGET_MS)),
+    ]);
 
   const [settings, vector, postPool, storyPool, shortPool, shared, following] = await Promise.all([
     loadRankerSettings(env, token),
@@ -239,7 +268,9 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
     loadShortPool(env, token),
     loadFeedPage(env, token, sharedPage, turismoCursor).catch(() => EMPTY_PAGE),
     // Only a new session ranks, so only page 0 reads the viewer's following list.
-    withRedis && !decoded ? followingList(env, userId, FOLLOWING_MERGE_MAX) : Promise.resolve<string[]>([]),
+    withRedis && !decoded
+      ? withRedisBudget(followingList(env, userId, FOLLOWING_MERGE_MAX), [])
+      : Promise.resolve<string[]>([]),
   ]);
 
   // The session: page 0 (or an unknown/expired cursor) ranks and freezes; later pages read.
@@ -251,7 +282,10 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
     // What this viewer was already shown (Redis, when on) demotes a candidate exactly like a
     // database exposure does — the same penalty_seen, applied sooner.
     const shown = withRedis
-      ? await seenAmong(env, userId, [...postPool.map((post) => post.id), ...extra.map((post) => post.id)])
+      ? await withRedisBudget(
+          seenAmong(env, userId, [...postPool.map((post) => post.id), ...extra.map((post) => post.id)]),
+          new Set<string>(),
+        )
       : new Set<string>();
     const rankingVector = shown.size > 0 ? { ...vector, seenPosts: Array.from(new Set([...vector.seenPosts, ...shown])) } : vector;
     const ranked = rankPosts(postPool, rankingVector, settings, { nowMs }, extra).slice(0, HOME_SESSION_MAX_IDS);
@@ -261,18 +295,57 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   }
 
   const pageIds = session.ids.slice(offset, offset + HOME_PAGE_SIZE);
-  const cards = await hydratePosts(env, token, pageIds);
+
+  // Rank shorts before the overlay so Short authors join the ONE block check
+  // (feed_page_overlay already runs rec_blocked_among) — avoids a second PostgREST hop.
+  const rankedShorts = rankViralShorts(shortPool, vector, settings, { nowMs, exclude: input.excludeShorts, limit: HOME_SHORTS_LIMIT });
+  const storyOrder = rankStories(storyPool, vector, settings, { nowMs });
+
+  // Hydrate the page cards in parallel with the overlay when page 0 still needs one.
+  let overlay: OverlayLists & { counts: Map<string, PostCounts> };
+  let cards: Map<string, FeedCard>;
+  if (session.overlay) {
+    const counts = new Map<string, PostCounts>();
+    if (session.overlay.counts) {
+      for (const [id, entry] of Object.entries(session.overlay.counts)) counts.set(id, entry);
+    }
+    overlay = {
+      stamped: session.overlay.stamped,
+      reposted: session.overlay.reposted,
+      saved: session.overlay.saved,
+      blocked: session.overlay.blocked,
+      counts,
+    };
+    cards = await hydratePosts(env, token, pageIds);
+  } else {
+    const sessionIdSet = new Set(session.ids);
+    const authorIds = Array.from(new Set([
+      ...postPool
+        .filter((post) => sessionIdSet.has(post.id) && typeof post.author_id === 'string')
+        .map((post) => post.author_id as string),
+      ...storyPool.map((story) => story.user_id),
+      ...shortPool
+        .map((short) => short.author_user_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ]));
+    const [hydrated, freshOverlay] = await Promise.all([
+      hydratePosts(env, token, pageIds),
+      viewerOverlay(env, token, session.ids.slice(0, HOME_SESSION_MAX_IDS), authorIds),
+    ]);
+    cards = hydrated;
+    overlay = freshOverlay;
+    const frozen: FeedSessionOverlay = {
+      stamped: overlay.stamped,
+      reposted: overlay.reposted,
+      saved: overlay.saved,
+      blocked: overlay.blocked,
+      counts: Object.fromEntries(overlay.counts),
+    };
+    session = await saveSession(env, userId, sessionId!, { ...session, overlay: frozen });
+  }
   let posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
 
-  const authorIds = Array.from(new Set([
-    ...posts.map((card) => card.author_id).filter((id): id is string => typeof id === 'string'),
-    ...storyPool.map((story) => story.user_id),
-  ]));
-  const [overlay, storyOrder] = await Promise.all([
-    viewerOverlay(env, token, posts.map((card) => card.id), authorIds),
-    Promise.resolve(rankStories(storyPool, vector, settings, { nowMs })),
-  ]);
-  // Live counters over the cached card: the card may be hours old, its numbers are from now.
+  // Live counters over the cached card: session-frozen numbers from the one overlay call.
   if (overlay.counts.size > 0) {
     posts = posts.map((card) => { const fresh = overlay.counts.get(card.id); return fresh ? { ...card, ...fresh } : card; });
   }
@@ -284,9 +357,8 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
     .filter((story): story is PoolStory => Boolean(story) && !blocked.has(story!.user_id))
     .slice(0, HOME_STORIES_LIMIT);
 
-  const shorts = rankViralShorts(shortPool, vector, settings, { nowMs, exclude: input.excludeShorts, limit: HOME_SHORTS_LIMIT })
-    .filter((short) => !short.author_user_id || !blocked.has(short.author_user_id));
-  const tokens = await shortTokens(env, token, shorts);
+  const shorts = rankedShorts.filter((short) => !short.author_user_id || !blocked.has(short.author_user_id));
+  const tokens = await shortTokens(env, token, shorts, blocked);
 
   // Remember what was shown — after the response, fail-open, Redis only.
   if (withRedis && pageIds.length > 0) {

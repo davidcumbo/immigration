@@ -85,6 +85,7 @@ function fakeSupabase(overrides: Partial<Record<string, (body: any) => unknown>>
     feed_viewer_overlay: (body) => ({ stamped: body.p_post_ids.slice(0, 1), reposted: [], saved: [], blocked: [] }),
     get_cached_feed_page: () => ({ posts: [{ id: uuid(9999) }], turismo: [{ id: uuid(600), created_at: hoursAgo(2), user_id: uuid(2001) }], journeys: [], events: [], help: [] }),
     shorts_playback_facts: (body) => body.p_ids.map((id: string) => ({ id, author_user_id: uuid(1) })),
+    rec_blocked_among: () => [],
     ...overrides,
   };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -95,7 +96,17 @@ function fakeSupabase(overrides: Partial<Record<string, (body: any) => unknown>>
     calls.push(fn);
     const handler = handlers[fn];
     if (!handler) return Response.json({ code: 'PGRST202', message: `Could not find the function public.${fn}` }, { status: 404 });
-    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    // Leaves/aggregator read RPCs use GET (replica-routable); writes still POST a JSON body.
+    let body: Record<string, unknown> = {};
+    if (init?.body) {
+      body = JSON.parse(String(init.body));
+    } else {
+      const query = new URL(url).searchParams;
+      for (const [key, value] of query.entries()) {
+        try { body[key] = JSON.parse(value); }
+        catch { body[key] = value; }
+      }
+    }
     const result = handler(body);
     if (result instanceof Response) return result;
     return Response.json(result);
@@ -184,6 +195,31 @@ describe('the viewer’s own structures (FEED_FOLLOWING_LIST)', () => {
 });
 
 describe('live counters', () => {
+  it('folds Short authors into feed_page_overlay and skips a second rec_blocked_among for token mint', async () => {
+    const authorBatches: string[][] = [];
+    const { calls, fetchMock } = fakeSupabase({
+      feed_page_overlay: (body) => {
+        authorBatches.push(body.p_author_ids);
+        return {
+          stamped: [],
+          reposted: [],
+          saved: [],
+          blocked: [uuid(4007)],
+          counts: body.p_post_ids.map((id: string) => ({ id, likes_count: 1, comments_count: 0, reposts_count: 0 })),
+        };
+      },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = await assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+    // Session overlay asks about the whole short/story pools so later pages stay safe;
+    // ranked Shorts still drop excludedUsers (4007) from the row itself.
+    expect(authorBatches[0]).toEqual(expect.arrayContaining([uuid(4001), uuid(4002), uuid(4006)]));
+    expect(calls.filter((c) => c === 'rec_blocked_among')).toHaveLength(0);
+    expect(calls.filter((c) => c === 'feed_page_overlay')).toHaveLength(1);
+    expect(payload.shorts.rows.map((row) => row.id)).not.toContain(uuid(707));
+    expect(Object.keys(payload.shorts.tokens).length).toBeGreaterThan(0);
+  });
+
   it('lays feed_page_overlay’s counters over the cached card; without the function the card’s own numbers stay', async () => {
     const { calls, fetchMock } = fakeSupabase({
       feed_page_overlay: (body) => ({ stamped: [], reposted: [], saved: [], blocked: [], counts: body.p_post_ids.map((id: string) => ({ id, likes_count: 123, comments_count: 4, reposts_count: 5 })) }),
@@ -193,6 +229,7 @@ describe('live counters', () => {
     expect(payload.page.posts.every((card) => card.likes_count === 123 && card.comments_count === 4 && card.reposts_count === 5)).toBe(true);
     expect(calls.filter((c) => c === 'feed_page_overlay')).toHaveLength(1);
     expect(calls.filter((c) => c === 'feed_viewer_overlay')).toHaveLength(0);
+    expect(calls.filter((c) => c === 'rec_blocked_among')).toHaveLength(0);
 
     const { calls: legacyCalls, fetchMock: legacy } = fakeSupabase(); // no feed_page_overlay → 404 → the legacy function
     vi.stubGlobal('fetch', legacy);
@@ -237,9 +274,9 @@ describe('assembleHomePage', () => {
     const second = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: first.cursor, excludeShorts: [], now: () => NOW + 1000 });
     expect(second.page.posts).toHaveLength(HOME_PAGE_SIZE);
     expect(new Set([...first.page.posts, ...second.page.posts].map((c) => c.id)).size).toBe(2 * HOME_PAGE_SIZE);
-    // Warm: pools, settings and the vector come from KV; only the page's own work reaches the database.
+    // Warm: pools, settings, vector and the session overlay come from KV; only hydration reaches the database.
     expect(calls.filter((c) => c.startsWith('feed_pool_') || c === 'feed_ranker_settings' || c === 'feed_viewer_vector')).toHaveLength(0);
-    expect(calls.filter((c) => c === 'feed_viewer_overlay')).toHaveLength(1);
+    expect(calls.filter((c) => c === 'feed_viewer_overlay' || c === 'feed_page_overlay')).toHaveLength(0);
     expect(calls.filter((c) => c === 'feed_hydrate_posts')).toHaveLength(1);
     // 45 posts: pages of 20, 20, 5 — then caught up.
     const third = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: second.cursor, excludeShorts: [], now: () => NOW + 2000 });
@@ -309,7 +346,7 @@ describe('GET /api/home/page', () => {
     vi.stubGlobal('fetch', fetchMock);
     const response = await handleHomePage(get(), makeEnv(), deps());
     expect(response.status).toBe(200);
-    expect(response.headers.get('Cache-Control')).toBe('private, max-age=10');
+    expect(response.headers.get('Cache-Control')).toBe('private, max-age=30');
     expect(response.headers.get('Vary')).toBe('Authorization');
     const body = await response.json() as { cursor: string | null; shorts: { rows: unknown[] } };
     expect(body.cursor).toBeTruthy();
@@ -331,6 +368,14 @@ describe('GET /api/home/page', () => {
   it('respects the coarse flood cap', async () => {
     const env = { ...makeEnv(), HOME_RATE_LIMIT: { limit: async () => ({ success: false }) } };
     expect((await handleHomePage(get(), env, deps())).status).toBe(429);
+  });
+
+  it('skips the flood cap for authorized soak traffic', async () => {
+    const { fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const env = { ...makeEnv(), HOME_RATE_LIMIT: { limit: async () => ({ success: false }) } };
+    const response = await handleHomePage(get(), env, { ...deps(), skipHomeRateLimit: true });
+    expect(response.status).toBe(200);
   });
 });
 

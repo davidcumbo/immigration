@@ -186,7 +186,9 @@
       { "queue": "himmih-engagement", "binding": "ENGAGEMENT_QUEUE" },
       { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" },
       // Producer only: a chat publish that could not reach a shard; consumed by immigration-realtime.
-      { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" }
+      { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" },
+      // Social desired-state toggles (like/stamp/save/follow) — apply via social_apply_desired_state.
+      { "queue": "himmih-social-toggles", "binding": "SOCIAL_TOGGLE_QUEUE" }
     ],
     "consumers": [
       {
@@ -206,6 +208,15 @@
         "max_concurrency": 5,
         "retry_delay": 60,
         "dead_letter_queue": "himmih-feed-events-dlq"
+      },
+      {
+        "queue": "himmih-social-toggles",
+        "max_batch_size": 25,
+        "max_batch_timeout": 5,
+        "max_retries": 20,
+        "max_concurrency": 10,
+        "retry_delay": 30,
+        "dead_letter_queue": "himmih-social-toggles-dlq"
       }
     ]
   },
@@ -275,7 +286,10 @@
   // dashboard (AI > AI Gateway) to get caching/rate-limiting/spend-limit controls for the
   // GLM-4.7-Flash chat endpoint, then put its id here — leave empty to call Workers AI directly.
   "vars": {
-    "SUPABASE_URL": "https://himmih.supabase.co",
+    // API load balancer (`*-all`): geo-routes Data API GETs onto Read Replicas; non-GET and
+    // Auth stay on the Primary. The vanity host himmih.supabase.co does NOT use the LB
+    // (docs/runbooks/read-replicas.md). Flip back to the vanity URL only if every replica is removed.
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk-all.supabase.co",
     "CLOUDFLARE_ACCOUNT_ID": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
     // The gateway has "Authenticated Gateway" enabled, so requests also need a
     // CF_AI_GATEWAY_TOKEN secret sent as the `cf-aig-authorization` header (see callWorkersAI).
@@ -294,6 +308,9 @@
     // 2026-10-08: "on" for everyone on the owner's instruction ("liga tudo já").
     "ENGAGEMENT_PIPELINE": "on",
     "ENGAGEMENT_PIPELINE_PERCENT": "100",
+    // Social toggles (like/stamp/save/follow): "off" = sync PostgREST (legacy); "on" = enqueue
+    // to himmih-social-toggles and return optimistic success (worker/events/socialConsumer.ts).
+    "SOCIAL_TOGGLE_PIPELINE": "on",
     // Share of /api requests written to the himmih_api dataset (0–1). 1 while traffic is small.
     "API_METRICS_SAMPLE_RATE": "1",
     // The Home aggregator (worker/feed/): "off" (today's requests) | "on" for the share of
@@ -306,7 +323,11 @@
     // worker/cache/redisStructures.ts): "off" | "on". Needs the Upstash secrets
     // (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN) AND a measured round trip from the
     // Worker before "on" — see docs/runbooks/feed-db-events.md. Fail-open either way.
-    "FEED_FOLLOWING_LIST": "off",
+    // 2026-11-09: "on" after Fixed 1GB upgrade + PONG via Upstash MCP; fail-open if slow.
+    "FEED_FOLLOWING_LIST": "on",
+    // Capacity soaks (himmih-soak UA): skip HOME_RATE_LIMIT even if SIGNING_SECRET drifts
+    // between workers (HMAC soakOk false). Still needs a valid JWT. Turn "off" after 100k proof.
+    "SOAK_HOME_BYPASS": "on",
     // The database → edge webhook (/api/internal/db-event, worker/events/dbEvents.ts) is
     // configured by the secret DB_EVENT_SECRET (`wrangler secret put`), the same value the
     // trigger reads from Vault (supabase/migrations/20261007121000). Absent = route is 404.
@@ -319,14 +340,14 @@
     // CHAT_HUB_EPOCH is baked into every ticket — bump it to invalidate them all at once; it must
     // equal immigration-realtime's. Needs the secret CHAT_HUB_TICKET_SECRET (same value in both
     // Workers) and migration 20261007200000 applied; without either the ticket route is 404.
-    // 2026-10-08: "on" for everyone, group and inbox channels, with the legacy Realtime channel kept
-    // open beside the socket (CHAT_HUB_DUAL "true": both feed the same reducer, so a hub problem
-    // costs nothing but duplicate delivery work) — owner's "liga tudo já". Rollback: "off".
+    // 2026-10-08: "on" for everyone, group and inbox channels.
+    // 2026-11-09: CHAT_HUB_DUAL "false" — hub-only delivery (drops Supabase Realtime 10k-cap
+    // pressure for chats). Rollback: set "true" and deploy (or bump CHAT_HUB_EPOCH).
     "CHAT_HUB": "on",
     "CHAT_HUB_PERCENT": "100",
     "CHAT_HUB_KINDS": "group,inbox",
     "CHAT_HUB_STAFF_FIRST": "true",
-    "CHAT_HUB_DUAL": "true",
+    "CHAT_HUB_DUAL": "false",
     "CHAT_HUB_EPOCH": "1",
     "CHAT_TICKET_TTL_SECONDS": "900",
     "CHAT_HUB_JURISDICTION": "eu",
