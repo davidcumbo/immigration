@@ -55,7 +55,7 @@ Both share: Case model, Document immutability, RegulatorySource versioning, atom
 
 ### 5. Safety and compliance defaults
 
-- AI is a **copilot**, never a licensed substitute; never claims a visa will be approved.
+- AI is an **assistant**, never a licensed substitute; never claims a visa will be approved.
 - Sensitive tools (message send, payment, booking, submission) require **explicit human approval**.
 - Regulatory answers require official source, version, effective date, jurisdiction, confidence; else escalate / refuse definitive answer (“fonte desconhecida”).
 - Original documents: immutable R2 object + SHA-256; OCR/extraction as derived artifacts.

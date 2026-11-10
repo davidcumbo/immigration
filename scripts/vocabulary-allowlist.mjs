@@ -144,8 +144,9 @@ export const ALLOWLIST = [
   { file: ['worker/ai/premiumChat.ts', 'worker/index.test.ts'], tokens: ['claude-haiku-5-5'], why: 'vendor: premium chat model id and its price row' },
   { file: ['worker/ai/premiumChat.ts', 'package.json'], tokens: ['@anthropic-ai/sdk'], why: 'vendor: the provider SDK package name' },
   { file: ['worker/index.ts', 'server.ts', 'README.md', '.env.example', '.dev.vars.example', 'wrangler.worker.jsonc', 'docs/load-testing.md', 'docs/immitrip-platform/00-discovery.md'], tokens: ['GEMINI_API_KEY'], why: 'vendor: deployed secret name of the generation provider key' },
-  { file: ['worker/index.ts', 'worker/index.test.ts', 'docs/immitrip-platform/00-discovery.md'], tokens: ['OPENAI_API_KEY'], why: 'vendor: deployed secret name of the third-tier provider key' },
+  { file: ['worker/index.ts', 'worker/index.test.ts', 'docs/immitrip-platform/00-discovery.md', 'apps/ai/.env.example'], tokens: ['OPENAI_API_KEY'], why: 'vendor: deployed secret name of the third-tier provider key' },
   { file: ['worker/index.ts', 'worker/index.test.ts'], tokens: ['ANTHROPIC_API_KEY'], why: 'vendor: deployed secret name of the premium chat provider key' },
+  { file: 'docs/adr/001-panfilo-agent-architecture.md', tokens: ['OpenAI', 'WhatsApp'], why: 'vendor: adapter names the Panfilo architecture ADR must list as integration points' },
 
   // ── label ───────────────────────────────────────────────────────────────────────────────────
   { file: MEMBER_LOCALES, tokens: ['YouTube', 'youtube.com', 'WhatsApp', 'Instagram', 'LinkedIn', 'https://linkedin.com'], why: 'label: fields and buttons that link to those services' },
