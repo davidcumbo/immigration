@@ -1,0 +1,76 @@
+# Deploy the Panfilo AI Runtime (FastAPI) as a Cloudflare Container Worker.
+# Runs on ubuntu (has Docker) so local Windows/WSL is not required.
+#
+# Required GitHub Actions secrets:
+#   CLOUDFLARE_API_TOKEN
+#   CLOUDFLARE_ACCOUNT_ID
+#   AI_RUNTIME_SHARED_SECRET
+#   SUPABASE_SERVICE_ROLE_KEY
+#
+# After a successful deploy, set wrangler.panfilo.jsonc vars.AI_RUNTIME_URL to the
+# workers.dev URL printed by this job, then run npm run cf:deploy:panfilo (or extend
+# this workflow).
+
+name: Deploy Panfilo AI Runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/ai/**"
+      - "worker-ai/**"
+      - "wrangler.ai.jsonc"
+      - ".github/workflows/deploy-panfilo-ai.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-ai:
+    name: Deploy immigration-ai
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Deploy Container Worker (creates Worker + image)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "Missing CLOUDFLARE_API_TOKEN"
+            exit 1
+          fi
+          npx wrangler deploy --config wrangler.ai.jsonc
+
+      - name: Set Worker secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          AI_RUNTIME_SHARED_SECRET: ${{ secrets.AI_RUNTIME_SHARED_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${AI_RUNTIME_SHARED_SECRET:-}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "Missing AI_RUNTIME_SHARED_SECRET / SUPABASE_SERVICE_ROLE_KEY"
+            exit 1
+          fi
+          printf '%s' "$AI_RUNTIME_SHARED_SECRET" | npx wrangler secret put AI_RUNTIME_SHARED_SECRET --config wrangler.ai.jsonc
+          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config wrangler.ai.jsonc
+
+      - name: Print next wiring step
+        run: |
+          echo "Set AI_RUNTIME_URL on immigration-panfilo to https://immigration-ai.<your-subdomain>.workers.dev"
+          echo "Then: npm run cf:deploy:panfilo"
