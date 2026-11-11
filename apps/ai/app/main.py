@@ -16,14 +16,27 @@ from app.adapters.document_extract import AssistedDocumentExtractAdapter
 from app.adapters.pgvector_regulations import EmptyRegulationSearch, PgvectorRegulationSearch
 from app.adapters.supabase_approvals import InMemoryApprovalAdapter, SupabaseApprovalAdapter
 from app.adapters.supabase_audit import InMemoryAuditAdapter, SupabaseAuditAdapter
+from app.adapters.supabase_cases import InMemoryCaseAdapter, SupabaseCaseAdapter
 from app.core.config import get_settings
 from app.core.logging import configure_logging, redact_payload
-from app.core.otel import configure_otel, start_span
+from app.core.otel import configure_otel, gen_ai_attrs, start_span
 from app.graphs.case_intake import CaseIntakeState, run_intake_turn, thread_id_for
 from app.graphs.runtime import graph_backend_label, try_compile_case_intake_graph
 from app.schemas.agent import AgentName, QueueEventEnvelope
+from app.tools.cases import CheckDeadlinesTool, CreateCaseTool, GetCaseTool
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool, StubOcrAdapter
+from app.tools.escalate import EscalateToHumanTool
+from app.tools.hitl_drafts import (
+    CreateBookingDraftTool,
+    CreateCalendarEventTool,
+    CreateInvoiceTool,
+    GenerateFormDraftTool,
+    RequestPaymentTool,
+    SendClientMessageTool,
+)
+from app.tools.registry import MANDATORY_TOOLS, stub_tools_for_pending
 from app.tools.regulations import SearchRegulationsTool
+from app.tools.validate_document import ValidateDocumentTool
 
 configure_logging()
 configure_otel()
@@ -43,6 +56,11 @@ def _build_tools() -> tuple[
     SearchRegulationsTool,
     ExtractDocumentTool,
     RequestDocumentTool,
+    EscalateToHumanTool,
+    GetCaseTool,
+    CheckDeadlinesTool,
+    CreateCaseTool,
+    ValidateDocumentTool,
     SupabaseAuditAdapter | InMemoryAuditAdapter,
 ]:
     settings = get_settings()
@@ -65,20 +83,53 @@ def _build_tools() -> tuple[
             document_bytes_base_url=settings.document_bytes_base_url,
             shared_secret=settings.ai_runtime_shared_secret,
         )
+        cases = SupabaseCaseAdapter(
+            base_url=settings.supabase_url,
+            service_role_key=settings.supabase_service_role_key,
+        )
     else:
         search_port = EmptyRegulationSearch()
         approvals = InMemoryApprovalAdapter()
         audit = InMemoryAuditAdapter()
         ocr = StubOcrAdapter()
+        cases = InMemoryCaseAdapter()
     return (
         SearchRegulationsTool(search_port),
         ExtractDocumentTool(ocr),
         RequestDocumentTool(approvals),
+        EscalateToHumanTool(approvals),
+        GetCaseTool(cases),
+        CheckDeadlinesTool(cases),
+        CreateCaseTool(approvals),
+        ValidateDocumentTool(cases),
+        GenerateFormDraftTool(approvals),
+        SendClientMessageTool(approvals),
+        CreateBookingDraftTool(approvals),
+        CreateInvoiceTool(approvals),
+        RequestPaymentTool(approvals),
+        CreateCalendarEventTool(approvals),
         audit,
     )
 
 
-_search, _extract, _request_doc, _audit = _build_tools()
+(
+    _search,
+    _extract,
+    _request_doc,
+    _escalate,
+    _get_case,
+    _check_deadlines,
+    _create_case,
+    _validate_document,
+    _generate_form_draft,
+    _send_client_message,
+    _create_booking_draft,
+    _create_invoice,
+    _request_payment,
+    _create_calendar_event,
+    _audit,
+) = _build_tools()
+_pending_stubs = stub_tools_for_pending()
 _compiled_graph = None
 _graph_ready = False
 
@@ -94,6 +145,7 @@ async def _intake_via_graph_or_direct(
             search_regulations=_search,
             extract_document=_extract,
             request_document=_request_doc,
+            escalate_to_human=_escalate,
         )
         _graph_ready = True
     if _compiled_graph is not None:
@@ -108,6 +160,7 @@ async def _intake_via_graph_or_direct(
         search_regulations=_search,
         extract_document=_extract,
         request_document=_request_doc,
+        escalate_to_human=_escalate,
         intent=intent,
     )
 
@@ -181,6 +234,23 @@ async def healthz() -> HealthResponse:
     )
 
 
+@app.get("/v1/tools")
+async def list_tools(authorization: str | None = Header(default=None)) -> dict:
+    """Catalogue of mandatory tools — implemented vs fail-closed stubs."""
+    _require_internal_auth(authorization)
+    return {
+        "tools": [
+            {
+                "name": t.name,
+                "risk": t.risk.value,
+                "status": t.status,
+                "description": t.description,
+            }
+            for t in MANDATORY_TOOLS
+        ]
+    }
+
+
 @app.post("/v1/agents/intake")
 async def intake(
     body: IntakeRequest,
@@ -224,13 +294,14 @@ async def intake(
     started = time.perf_counter()
     with start_span(
         "panfilo.intake",
-        {
-            "tenant_id": body.tenant_id,
-            "case_id": body.case_id,
-            "agent": body.agent.value,
-            "intent": intent,
-            "thread_id": tid,
-        },
+        gen_ai_attrs(
+            tenant_id=body.tenant_id,
+            case_id=body.case_id,
+            user_id=body.user_id,
+            thread_id=tid,
+            agent_name=body.agent.value,
+            operation=intent,
+        ),
     ):
         result = await _intake_via_graph_or_direct(state=state, intent=intent)
     latency_ms = int((time.perf_counter() - started) * 1000)

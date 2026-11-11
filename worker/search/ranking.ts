@@ -88,20 +88,39 @@ export interface PersonalizationContext {
 }
 
 /**
- * Personalization, deliberately tiny and deliberately last.
+ * Personalization + query proximity, deliberately tiny and deliberately last.
  *
- * Search answers the user's question; it is not a recommendation feed. The only signal
- * applied is location affinity, it is capped at 6%, and it costs ZERO extra database work
- * — it reads the viewer fields the caller already had. The platform's real recommendation
- * engine is not consulted here, because doing so would add a per-search round trip to
- * re-rank results the user explicitly asked for.
+ * Search answers the user's question; it is not a recommendation feed. Signals applied:
+ *   - viewer edge country/city (Cloudflare `request.cf`, zero DB cost)
+ *   - place named in the query itself ("em Lisboa", "in Porto") via plan.locationHint
+ * Both are capped so relevance stays dominant. The platform recommendation engine is not
+ * consulted here — that would add a per-search round trip to re-rank an explicit ask.
  */
-function personalizationBoost(result: HydratedResult, context: PersonalizationContext | null): number {
-  if (!context || !result.location) return 1;
-  const location = result.location.toLowerCase();
+function personalizationBoost(
+  result: HydratedResult,
+  context: PersonalizationContext | null,
+  locationHint: string | null = null,
+): number {
+  const haystack = [
+    result.location,
+    result.title,
+    result.description,
+    result.category,
+  ].filter(Boolean).join(' ').toLowerCase();
+  if (!haystack) return 1;
+
   let boost = 1;
-  if (context.city && location.includes(context.city.toLowerCase())) boost += 0.04;
-  if (context.country && location.includes(context.country.toLowerCase())) boost += 0.02;
+  if (context?.city && haystack.includes(context.city.toLowerCase())) boost += 0.04;
+  if (context?.country && haystack.includes(context.country.toLowerCase())) boost += 0.02;
+  if (locationHint) {
+    const hint = locationHint.toLowerCase();
+    if (haystack.includes(hint)) {
+      // Query-named place is a stronger proximity signal than ambient edge location.
+      boost += result.type === 'country' || result.type === 'accommodation' || result.type === 'event'
+        ? 0.05
+        : 0.03;
+    }
+  }
   return Math.min(MAX_PERSONALIZATION_BOOST, boost);
 }
 
@@ -129,7 +148,9 @@ export function rankResults(
     const relevance = Number.isFinite(result.relevance) ? Math.max(0, result.relevance) : 0;
     const boost = Math.min(
       MAX_TOTAL_BOOST,
-      engagementBoost(result) * freshnessBoost(result) * personalizationBoost(result, context),
+      engagementBoost(result)
+        * freshnessBoost(result)
+        * personalizationBoost(result, context, plan.locationHint),
     );
     return {
       ...result,

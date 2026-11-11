@@ -177,8 +177,13 @@ describe('nextCardPreload', () => {
     expect(nextCardPreload({ effectiveType: '4g', downlink: 12 })).toBe('auto');
   });
 
-  it('stops at the index and first frame on a slow or unknown connection', () => {
-    expect(nextCardPreload({ effectiveType: '3g', downlink: 1.2 })).toBe('metadata');
+  it('fetches nothing ahead on 2G/3G (metered African mobile)', () => {
+    expect(nextCardPreload({ effectiveType: '3g', downlink: 1.2 })).toBe('none');
+    expect(nextCardPreload({ effectiveType: '2g', downlink: 0.4 })).toBe('none');
+    expect(nextCardPreload({ effectiveType: 'slow-2g' })).toBe('none');
+  });
+
+  it('stops at the index and first frame on a weak 4G or unknown connection', () => {
     expect(nextCardPreload({ effectiveType: '4g', downlink: 1.5 })).toBe('metadata');
     // Safari exposes no connection information at all.
     expect(nextCardPreload(undefined)).toBe('metadata');

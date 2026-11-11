@@ -87,6 +87,8 @@ export async function authedWorkerGet<T>(path: string, headers: Record<string, s
 export interface ToggleResult {
   success: true;
   state: boolean;
+  /** Present when the Worker enqueued the durable write (202 + SOCIAL_INTERACTION_QUEUE). */
+  queued?: boolean;
 }
 
 /** What POST /api/realtime/ticket answers (worker/realtime/api.ts). */

@@ -202,20 +202,27 @@ import {
 } from './storyVideo';
 import {
   SEARCH_MAX_LIMIT,
-  executeSearch,
   isValidationError,
   parseSearchParams,
   parseSuggestParams,
   toPayload,
+  type SearchDeps,
 } from './search/api';
 import { aiSearchAvailable, type AiSearchInstance } from './search/retrieval';
 import { drainSearchIndex, type SearchIndexerEnv } from './search/indexer';
+import { createAlgoliaSearchProvider } from './search/providers/algolia';
+import { createPostgresSearchProvider } from './search/providers/postgres';
+import { searchWithFallback } from './search/providers/orchestrator';
+import { bumpAlgoliaSearchCount, readAlgoliaQuota } from './search/providers/quota';
+import { planQuery } from './search/planner';
+import { groupResults } from './search/ranking';
 import { observeRequest } from './requestLog';
 import { ENGAGEMENT_ROUTE, handleShortsEngagementIngest, type EngagementEnv } from './events/api';
 import { consumeEngagementBatch } from './events/consumer';
 import { FOLD_CRON, foldEngagementCounters } from './events/fold';
 import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
 import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
+import { bumpCounter } from './cache/redisStructures';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { runDatabaseJobs } from './jobs/dbJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
@@ -225,6 +232,8 @@ import { SESSION_PULSE_ROUTE, handleSessionPulse, sessionPulseEdgeOn, type Sessi
 import { invalidatePulseAfterSend } from './events/pulseEvents';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
+import { buildSocialToggleMessage, isSocialToggleKind } from './events/socialToggle';
+import { consumeSocialToggleBatch, SOCIAL_QUEUE_NAME } from './events/socialConsumer';
 import {
   CHAT_HISTORY_ROUTE, CHAT_REVOKE_ROUTE, CHAT_TICKET_ROUTE, handleChatHistory, handleChatRevoke, handleChatTicket,
   type ChatHubDeps, type ChatHubEnv,
@@ -301,9 +310,13 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   REDIS_CACHE_ENABLED?: string;
   /**
    * "on": the Home aggregator reads the viewer's Redis structures (following list, seen set —
-   * worker/cache/redisStructures.ts). Off until the new database's latency is measured.
+   * worker/cache/redisStructures.ts) for FEED_FOLLOWING_LIST_PERCENT of accounts.
    */
   FEED_FOLLOWING_LIST?: string;
+  FEED_FOLLOWING_LIST_PERCENT?: string;
+  /** "off" | "on" — async social toggles via himmih-social-toggles (capacity-100k). */
+  SOCIAL_TOGGLE_PIPELINE?: string;
+  SOCIAL_TOGGLE_QUEUE?: Queue;
   // Producer binding only — this Worker never consumes it. The immigration-chatbot Worker
   // (deployed separately, source under worker-chatbot/) is the sole consumer and persists
   // the job to Supabase. Optional: local `wrangler dev` has no queue backend by default.
@@ -320,6 +333,12 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   AI_SEARCH?: AiSearchInstance;
   /** Kill switch: the string "false" disables semantic retrieval without a code deploy. */
   SEARCH_AI_ENABLED?: string;
+  /** Algolia Free accelerator: "on" + app id + search/admin key. Off by default. */
+  ALGOLIA_ENABLED?: string;
+  ALGOLIA_APP_ID?: string;
+  /** Server-only. Never expose to Pages or the browser. */
+  ALGOLIA_ADMIN_KEY?: string;
+  ALGOLIA_SEARCH_KEY?: string;
   /**
    * R2 bucket the AI Search instance indexes from. Separate from MEDIA on purpose: that
    * bucket carries user uploads and a lifecycle rule that expires the `stories/` prefix,
@@ -1588,6 +1607,51 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
 
   if (desiredState && cfg.gateCompliance && (await hasPendingCompliance(token, env))) {
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
+  }
+
+  // Display counters first (fail-open) so the optimistic UI stays ahead of Postgres.
+  const counterKind =
+    kind === "stamp" ? "post_likes"
+    : kind === "repost" ? "post_reposts"
+    : kind === "shortLike" ? "short_likes"
+    : kind === "shortRepost" ? "short_reposts"
+    : kind === "commentLike" || kind === "journeyCommentLike" ? "comment_likes"
+    : null;
+  if (counterKind) {
+    await bumpCounter(env, counterKind, entityId, desiredState ? 1 : -1).catch(() => null);
+  }
+
+  // Capacity-100k: enqueue via himmih-social-toggles (same pipeline as production).
+  // Queue send failure falls back to the synchronous PostgREST path below.
+  const queueOn = (env.SOCIAL_TOGGLE_PIPELINE ?? "").trim().toLowerCase() === "on"
+    && !!env.SOCIAL_TOGGLE_QUEUE
+    && !!env.SUPABASE_SERVICE_ROLE_KEY
+    && isSocialToggleKind(kind);
+
+  if (queueOn) {
+    const message = buildSocialToggleMessage({
+      userId,
+      toggle: kind,
+      entityId,
+      desired: desiredState,
+    });
+    let enqueued = false;
+    try {
+      await env.SOCIAL_TOGGLE_QUEUE!.send(message, { contentType: "json" });
+      enqueued = true;
+    } catch (error) {
+      console.error(JSON.stringify({
+        msg: "social_toggle_enqueue_failed",
+        kind,
+        err: String((error as Error)?.message || error).slice(0, 200),
+      }));
+    }
+    if (enqueued) {
+      if (kind === "shortLike" || kind === "shortSave" || kind === "shortRepost") {
+        await invalidateViewerVector(env, userId).catch(() => undefined);
+      }
+      return json({ success: true, state: desiredState, queued: true });
+    }
   }
 
   if (desiredState) {
@@ -5317,39 +5381,61 @@ async function handleSearch(request: Request, url: URL, env: Env): Promise<Respo
 
   const startedAt = Date.now();
   try {
-    const outcome = await executeSearch(params, env, {
+    const deps: SearchDeps = {
       // The ONE database entry point for a search request. Everything else in this
-      // feature is pure computation.
+      // feature is pure computation. Algolia never replaces this for private types.
       callRpc: (fn, args) => callUserRpc(fn, args, token, env),
-    }, personalization);
+    };
+    const plan = planQuery(params.q, {
+      aiSearchAvailable: aiSearchAvailable(env),
+      requestedTypes: params.types,
+    });
+    const page = await searchWithFallback(
+      { params, plan },
+      {
+        algolia: createAlgoliaSearchProvider(env, {
+          readQuota: () => readAlgoliaQuota(env.CACHE_KV),
+          onSearchCounted: (by) => bumpAlgoliaSearchCount(env.CACHE_KV, by).then(() => undefined),
+          resultCacheKv: env.CACHE_KV,
+        }),
+        postgres: createPostgresSearchProvider(env, deps, personalization),
+      },
+    );
+
+    // Re-group from the page the orchestrator returned (Algolia or Postgres).
+    const groups = groupResults(page.results, plan);
 
     // Server-side observability. The raw query string is NEVER logged — a search term can
     // contain a name, an address or a health condition, and this platform's logging policy
     // keeps them out of the pipeline. Only its LENGTH and the derived intent are recorded.
     console.log(JSON.stringify({
       msg: "search",
-      intent: outcome.plan.intent,
-      strategy: outcome.strategy,
-      degraded: outcome.degraded,
+      intent: plan.intent,
+      source: page.source,
+      fallback_reason: page.fallbackReason,
+      tried_algolia: page.triedAlgolia,
+      degraded: page.source !== 'algolia' && page.source !== 'cache' && page.fallbackReason !== null,
       query_length: params.q.length,
-      retrieval_calls: outcome.retrievalCalls,
-      db_round_trips: outcome.roundTrips,
-      results: outcome.results.length,
+      results: page.results.length,
       latency_ms: Date.now() - startedAt,
+      provider_took_ms: page.tookMs,
+      // Free-plan cost unit: 1 only when an Algolia HTTP search completed (not edge-cache hits).
+      cost_units: page.source === 'algolia' ? 1 : 0,
     }));
 
     return json({
-      results: outcome.results.map(toPayload),
-      groups: outcome.groups.map((section) => ({
+      results: page.results.map(toPayload),
+      groups: groups.map((section) => ({
         group: section.group,
         ids: section.results.map((result) => `${result.type}:${result.id}`),
       })),
-      intent: outcome.plan.intent,
-      primaryTypes: outcome.plan.primaryTypes,
-      nextCursor: outcome.nextCursor,
+      intent: plan.intent,
+      primaryTypes: plan.primaryTypes,
+      nextCursor: page.nextCursor,
+      source: page.source,
       // Surfaced so the UI can say "showing keyword results" during a semantic outage
       // rather than silently returning different-looking results.
-      degraded: outcome.degraded,
+      degraded: page.fallbackReason !== null && page.source !== 'algolia' && page.source !== 'cache',
     }, 200, {
       // private, never public: the result set has this caller's blocks and mutes applied,
       // so a shared proxy must never keep a copy of it.
@@ -7862,11 +7948,10 @@ const handlers = {
   },
 
   /**
-   * Queue consumer. Two queues: `himmih-engagement` (worker/events/consumer.ts) applies Shorts
-   * engagement batches; `himmih-feed-events` (worker/events/feedConsumer.ts) fans a newly
-   * published post out to its followers' lists. A delivery from any other queue means a
-   * configuration mistake; it is retried with a delay rather than acknowledged, so after
-   * max_retries it lands in that queue's dead letter queue instead of vanishing.
+   * Queue consumer. Three queues: `himmih-engagement` (Shorts engagement),
+   * `himmih-feed-events` (fan-out on write), `himmih-social-toggles` (async likes/saves).
+   * A delivery from any other queue means a configuration mistake; it is retried with a delay
+   * rather than acknowledged, so after max_retries it lands in that queue's DLQ.
    */
   async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
     if (batch.queue === ENGAGEMENT_QUEUE_NAME) {
@@ -7875,6 +7960,10 @@ const handlers = {
     }
     if (batch.queue === FEED_QUEUE_NAME) {
       await consumeFeedEventBatch(batch, env);
+      return;
+    }
+    if (batch.queue === SOCIAL_QUEUE_NAME) {
+      await consumeSocialToggleBatch(batch, env);
       return;
     }
     console.error(JSON.stringify({ msg: "queue_unknown", queue: batch.queue, size: batch.messages.length }));

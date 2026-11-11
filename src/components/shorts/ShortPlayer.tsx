@@ -9,11 +9,13 @@ import {
   SHORT_PLAYBACK_STALL_MS,
   acquireShortVideo,
   nextCardPreload,
+  rateShortTtff,
   releaseShortVideo,
   setActiveShortVideo,
   startShortPlayback,
   unlockShortVideoSound,
 } from '../../lib/shortsVideoPool';
+import { currentRoute, reportPerformanceMetric } from '../../lib/performance/reportMetric';
 import { cn } from '../../lib/utils';
 import { mediaSrc } from '../../lib/platform';
 
@@ -181,6 +183,9 @@ export function ShortPlayer({
   const countedViewRef = useRef(false);
   const impressionRef = useRef(false);
   const maxWatchMsRef = useRef(0);
+  /** Wall clock when this card became the active player — for TTFF (no short id in the metric). */
+  const activeStartedAtRef = useRef<number | null>(null);
+  const ttffReportedRef = useRef(false);
 
   // The Short this player reports for — none for a sponsored clip, which reports nothing here.
   const shortId = short?.id ?? null;
@@ -504,6 +509,16 @@ export function ShortPlayer({
       setBuffering(false);
       attemptsRef.current = 0;
       lastProgressRef.current = Date.now();
+      if (!ttffReportedRef.current && activeStartedAtRef.current !== null) {
+        const ms = Date.now() - activeStartedAtRef.current;
+        ttffReportedRef.current = true;
+        reportPerformanceMetric({
+          name: 'shorts-ttff',
+          value: ms,
+          rating: rateShortTtff(ms),
+          route: currentRoute(),
+        });
+      }
       handlers.current.onPlayingChange?.(true);
     };
     const onWaiting = () => {
@@ -591,11 +606,15 @@ export function ShortPlayer({
       userPausedRef.current = false;
       setPaused(false);
       setSoundBlocked(false);
+      activeStartedAtRef.current = null;
+      ttffReportedRef.current = false;
       return;
     }
 
     setActiveShortVideo(video);
     video.preload = 'auto';
+    activeStartedAtRef.current = Date.now();
+    ttffReportedRef.current = false;
 
     if (pauseOverride) {
       // TEMPORARY (an overlay is open over this exact short): pause in place, keep the

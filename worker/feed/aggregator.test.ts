@@ -488,10 +488,14 @@ describe('assembleHomePage', () => {
     expect(calls.filter((c) => c.startsWith('feed_pool_') || c === 'feed_ranker_settings' || c === 'feed_viewer_vector')).toHaveLength(0);
     expect(calls.filter((c) => c === 'feed_viewer_overlay')).toHaveLength(1);
     expect(calls.filter((c) => c === 'feed_hydrate_posts')).toHaveLength(1);
-    // 45 posts: pages of 20, 20, 5 — then caught up.
+    // 45 posts @ HOME_PAGE_SIZE 10 → 10,10,10,10,5 then caught up.
     const third = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: second.cursor, excludeShorts: [], now: () => NOW + 2000 });
-    expect(third.page.posts).toHaveLength(5);
-    expect(third.cursor).toBeNull();
+    expect(third.page.posts).toHaveLength(HOME_PAGE_SIZE);
+    const fourth = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: third.cursor, excludeShorts: [], now: () => NOW + 3000 });
+    expect(fourth.page.posts).toHaveLength(HOME_PAGE_SIZE);
+    const fifth = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: fourth.cursor, excludeShorts: [], now: () => NOW + 4000 });
+    expect(fifth.page.posts).toHaveLength(5);
+    expect(fifth.cursor).toBeNull();
   });
 
   it('starts a fresh session for a cursor it does not know (expired, forged, another account)', async () => {
@@ -610,14 +614,28 @@ describe('GET /api/home/page', () => {
   it('serves a page as private, with the viewer-scoped cursor, and refuses an absurd cursor or exclude list', async () => {
     const { fetchMock } = fakeSupabase();
     vi.stubGlobal('fetch', fetchMock);
-    const response = await handleHomePage(get(), makeEnv(), deps());
+    const env = makeEnv();
+    const api = deps();
+    const response = await handleHomePage(get(), env, api);
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('private, max-age=30');
     expect(response.headers.get('Vary')).toBe('Authorization');
+    const etag = response.headers.get('ETag');
+    expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
+    // Same env/session so reminted playback tokens do not change the stable ETag.
+    const notModified = await handleHomePage(
+      new Request('https://immitrip.com/api/home/page', {
+        headers: { Authorization: 'Bearer jwt', 'If-None-Match': etag! },
+      }),
+      env,
+      api,
+    );
+    expect(notModified.status).toBe(304);
+    expect(notModified.headers.get('ETag')).toBe(etag);
     const body = await response.json() as { cursor: string | null; shorts: { rows: unknown[] } };
     expect(body.cursor).toBeTruthy();
-    expect((await handleHomePage(get(`?cursor=${'x'.repeat(600)}`), makeEnv(), deps())).status).toBe(400);
-    const excluded = await handleHomePage(get(`?exclude=${uuid(701)},garbage`), makeEnv(), deps());
+    expect((await handleHomePage(get(`?cursor=${'x'.repeat(600)}`), env, api)).status).toBe(400);
+    const excluded = await handleHomePage(get(`?exclude=${uuid(701)},garbage`), env, api);
     const rows = (await excluded.json() as { shorts: { rows: Array<{ id: string }> } }).shorts.rows;
     expect(rows.map((r) => r.id)).not.toContain(uuid(701));
   });

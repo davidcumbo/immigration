@@ -49,6 +49,16 @@ describe('final ranking', () => {
     expect(near[0].id).toBe('lisboa');
   });
 
+  it('boosts the place named in the query ("em Lisboa") over an equal match elsewhere', () => {
+    const withHint = planQuery('alojamento em Lisboa', { aiSearchAvailable: false });
+    expect(withHint.locationHint?.toLowerCase()).toContain('lisboa');
+    const ranked = rankResults([
+      result({ id: 'porto', type: 'accommodation', relevance: 5, location: 'Porto, Portugal', title: 'Quarto' }),
+      result({ id: 'lisboa', type: 'accommodation', relevance: 5, location: 'Lisboa, Portugal', title: 'Quarto' }),
+    ], withHint, null);
+    expect(ranked[0].id).toBe('lisboa');
+  });
+
   it('bounds the personalization boost so it can only ever be a tie-breaker', () => {
     const [withCity, withoutCity] = [
       rankResults([result({ id: 'a', relevance: 5, location: 'Lisboa, Portugal' })], plan, { country: 'Portugal', city: 'Lisboa' })[0],

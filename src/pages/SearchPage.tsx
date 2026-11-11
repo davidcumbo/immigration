@@ -27,6 +27,7 @@ import {
 import {
   SEARCH_MIN_QUERY_LENGTH,
   runSearch,
+  useSearchSuggestions,
   type SearchEntityType,
   type SearchGroup,
   type SearchResult,
@@ -80,36 +81,44 @@ const CATEGORY_TABS: readonly CategoryTab[] = [
   { id: 'all', labelKey: 'all' },
   { id: 'people', labelKey: 'people', types: ['profile', 'business'] },
   { id: 'communities', labelKey: 'communities', types: ['community_group'] },
-  { id: 'jobs', labelKey: 'jobs', types: ['job'] },
+  { id: 'jobs', labelKey: 'jobs', types: ['job', 'organization'] },
   { id: 'housing', labelKey: 'accommodations', types: ['accommodation'] },
-  { id: 'market', labelKey: 'market', types: ['market_item', 'service'] },
+  { id: 'destinations', labelKey: 'destinations', types: ['country'] },
+  { id: 'market', labelKey: 'market', types: ['market_item', 'organization', 'service'] },
   { id: 'events', labelKey: 'events', types: ['event'] },
-  { id: 'education', labelKey: 'education', types: ['scholarship'] },
+  // Scholarships + institutions (business pages) + practical guides.
+  { id: 'education', labelKey: 'education', types: ['scholarship', 'business', 'organization', 'blog_post'] },
   { id: 'content', labelKey: 'contentLabel', types: ['post', 'short', 'blog_post', 'turismo_journey'] },
   { id: 'help', labelKey: 'help', types: ['help_request'] },
 ];
 
-const GROUP_LABEL_KEYS: Record<SearchGroup, string> = {
-  people: 'people',
-  communities: 'communities',
-  opportunities: 'jobs',
-  commerce: 'market',
-  places: 'destination',
-  events: 'events',
-  content: 'contentLabel',
-  help: 'help',
-};
+/** Preview rows per type section before "Ver mais" expands that genre. */
+const SECTION_PREVIEW = 6;
+/** How many genre sections mount on the first paint — the rest arrive on scroll. */
+const INITIAL_REVEALED_GENRES = 1;
+
+/**
+ * Fallback order when the planner has not yet ranked a type. Primary types from the
+ * server always win; this list only fills the queue so scroll can discover the rest
+ * without one giant first response.
+ */
+const GENRE_FALLBACK_ORDER: readonly SearchEntityType[] = [
+  'profile', 'post', 'business', 'blog_post', 'accommodation', 'job',
+  'organization', 'service', 'market_item', 'community_group', 'event',
+  'scholarship', 'country', 'help_request', 'turismo_journey', 'short',
+];
 
 const TYPE_LABEL_KEYS: Record<SearchEntityType, string> = {
-  profile: 'person',
-  business: 'business',
-  community_group: 'community',
+  profile: 'people',
+  business: 'specialist',
+  organization: 'tpCompany',
+  community_group: 'communities',
   job: 'job',
   service: 'service',
   accommodation: 'accommodation',
   scholarship: 'scholarshipLabel',
   event: 'events',
-  market_item: 'market',
+  market_item: 'marketCentral',
   short: 'shorts',
   post: 'postLabel',
   blog_post: 'articleLabel',
@@ -125,6 +134,7 @@ function ResultIcon({ type }: { type: SearchEntityType }) {
     case 'community_group': return <Users size={18} className={className} />;
     case 'profile': return <User size={18} className={className} />;
     case 'business': return <Briefcase size={18} className={className} />;
+    case 'organization': return <Briefcase size={18} className={className} />;
     case 'service': return <Briefcase size={18} className={className} />;
     case 'accommodation': return <Home size={18} className={className} />;
     case 'scholarship': return <GraduationCap size={18} className={className} />;
@@ -185,16 +195,32 @@ export function SearchPage() {
   const { session } = useAuth();
 
   const [inputValue, setInputValue] = useState(urlQuery);
+  useEffect(() => { setInputValue(urlQuery); }, [urlQuery]);
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState('all');
   const [sortBy, setSortBy] = useState<'relevance' | 'new'>('relevance');
+  // Debounced 300ms autocomplete — typing must not fire one Worker request per keystroke.
+  const { suggestions } = useSearchSuggestions(inputValue, suggestOpen);
 
   const [results, setResults] = useState<SearchResult[]>([]);
   const [groups, setGroups] = useState<Array<{ group: SearchGroup; ids: string[] }>>([]);
+  const [primaryTypes, setPrimaryTypes] = useState<SearchEntityType[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [degraded, setDegraded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Types whose section is expanded past the 6-row preview. */
+  const [expandedTypes, setExpandedTypes] = useState<Set<SearchEntityType>>(() => new Set());
+  /** Extra rows loaded via type-scoped fetch (scroll reveal or "Ver mais"). */
+  const [typeExtras, setTypeExtras] = useState<Partial<Record<SearchEntityType, SearchResult[]>>>({});
+  const [typeCursors, setTypeCursors] = useState<Partial<Record<SearchEntityType, string | null>>>({});
+  const [typeExhausted, setTypeExhausted] = useState<Partial<Record<SearchEntityType, boolean>>>({});
+  const [loadingType, setLoadingType] = useState<SearchEntityType | null>(null);
+  /** How many genres from the algorithm queue are mounted — grows on scroll, never all at once. */
+  const [revealedGenreCount, setRevealedGenreCount] = useState(INITIAL_REVEALED_GENRES);
+  const genreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const genreLoadLock = useRef(false);
 
   /**
    * One controller for the in-flight search. A superseded request is aborted rather than
@@ -243,6 +269,15 @@ export function SearchPage() {
       setGroups(response.groups);
       setNextCursor(response.nextCursor);
       setDegraded(response.degraded);
+      if (!cursor) {
+        setPrimaryTypes(response.primaryTypes ?? []);
+        setExpandedTypes(new Set());
+        setTypeExtras({});
+        setTypeCursors({});
+        setTypeExhausted({});
+        setRevealedGenreCount(INITIAL_REVEALED_GENRES);
+        genreLoadLock.current = false;
+      }
       if (!types && !cursor) {
         setAvailableTypes(new Set(response.results.map((result) => result.type)));
       }
@@ -272,7 +307,11 @@ export function SearchPage() {
     if (query.length < SEARCH_MIN_QUERY_LENGTH) {
       setResults([]);
       setGroups([]);
+      setPrimaryTypes([]);
       setNextCursor(null);
+      setRevealedGenreCount(INITIAL_REVEALED_GENRES);
+      setTypeExtras({});
+      setTypeExhausted({});
       return;
     }
     // The strongest short-term intent signal the platform has. Only the topics and country
@@ -316,29 +355,27 @@ export function SearchPage() {
   const isDefaultView = sortBy === 'relevance' && activeCategory === 'all';
 
   /**
-   * The top grid — the mixed "Top" results block: one relevance-ordered grid of whatever
-   * has a thumbnail, Shorts included, rather than segregating video into a section of its
-   * own below. Shorts get no separate heading inside search either — a Short's tile sits
-   * wherever it ranks, carrying only a small play badge (added on MediaTile below) to still
-   * read as video at a glance.
-   *
-   * Pulled from the WHOLE ranked result list (not per group), because relevance ordering,
-   * not content type, decides what leads a broad query. Capped at 9 (a clean 3x3 block) so
-   * it reads as a highlight strip, not a second results page before the real one.
+   * Media strip above the typed lists: Shorts and image-bearing hits, still in the server's
+   * relevance order (recommendation / viral), capped so it stays a highlight not a second page.
    */
   const topGridResults = useMemo(() => {
     if (!isDefaultView) return [];
-    return results
-      .filter((result) => {
-        if (result.type === 'short') {
-          // A Short's `thumbnail` is always null from the server by design (see
-          // search_hydrate_v1's short branch / the 2026-09-12 poster-path migration) — only
-          // the opaque posterPath/videoPath key comes back, and MediaTile mints its own
-          // token for it below.
-          const meta = result.meta as { posterPath?: unknown; videoPath?: unknown } | undefined;
-          return Boolean(meta?.posterPath || meta?.videoPath);
-        }
-        return Boolean(result.thumbnail);
+    const media = results.filter((result) => {
+      if (result.type === 'short') {
+        const meta = result.meta as { posterPath?: unknown; videoPath?: unknown } | undefined;
+        return Boolean(meta?.posterPath || meta?.videoPath);
+      }
+      return Boolean(result.thumbnail)
+        && (result.type === 'post' || result.type === 'blog_post' || result.type === 'turismo_journey'
+          || result.type === 'market_item' || result.type === 'accommodation' || result.type === 'event');
+    });
+    // Shorts lead the strip when the algorithm ranked them; otherwise keep score order.
+    return [...media]
+      .sort((a, b) => {
+        const aShort = a.type === 'short' ? 1 : 0;
+        const bShort = b.type === 'short' ? 1 : 0;
+        if (aShort !== bShort) return bShort - aShort;
+        return (b.relevanceScore ?? 0) - (a.relevanceScore ?? 0);
       })
       .slice(0, 9);
   }, [results, isDefaultView]);
@@ -366,34 +403,190 @@ export function SearchPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topGridResults]);
 
-  /** Only groups with results are rendered — an empty heading is noise, not structure. */
-  const sections = useMemo(() => {
-    if (!isDefaultView) {
-      return [{ group: null as SearchGroup | null, results: visibleResults }];
+  /**
+   * Algorithm queue of genres to reveal on scroll. Primary types from the planner lead;
+   * types already present in the first page follow; the fallback list fills the rest so
+   * scroll can discover alojamentos / artigos / … without one mega response.
+   */
+  const genreQueue = useMemo(() => {
+    if (activeTypes?.length) return [...activeTypes];
+    const seen = new Set<SearchEntityType>();
+    const order: SearchEntityType[] = [];
+    const pushType = (type: SearchEntityType) => {
+      if (seen.has(type)) return;
+      seen.add(type);
+      order.push(type);
+    };
+    for (const type of primaryTypes) pushType(type);
+    for (const section of groups) {
+      for (const id of section.ids) {
+        const [type] = id.split(':') as [SearchEntityType, string];
+        if (type) pushType(type);
+      }
     }
+    for (const row of results) pushType(row.type);
+    for (const type of GENRE_FALLBACK_ORDER) pushType(type);
+    return order;
+  }, [activeTypes, primaryTypes, groups, results]);
+
+  const resultsForType = useCallback((type: SearchEntityType): SearchResult[] => {
     const pulledOutKeys = new Set(topGridResults.map((result) => `${result.type}:${result.id}`));
-    const byKey = new Map(results.map((result) => [`${result.type}:${result.id}`, result]));
-    return groups
-      .map((section) => ({
-        group: section.group,
-        results: section.ids
-          .map((key) => byKey.get(key))
-          .filter((value): value is SearchResult => Boolean(value) && !pulledOutKeys.has(`${value.type}:${value.id}`)),
-      }))
-      .filter((section) => section.results.length > 0);
-  }, [groups, results, visibleResults, isDefaultView, topGridResults]);
+    const list: SearchResult[] = [];
+    const seen = new Set<string>();
+    const push = (row: SearchResult) => {
+      if (row.type !== type) return;
+      const key = `${row.type}:${row.id}`;
+      if (pulledOutKeys.has(key) || seen.has(row.id)) return;
+      seen.add(row.id);
+      list.push(row);
+    };
+    const source = isDefaultView ? results : visibleResults;
+    for (const row of source) push(row);
+    for (const row of typeExtras[type] ?? []) push(row);
+    return list;
+  }, [topGridResults, results, visibleResults, isDefaultView, typeExtras]);
+
+  /** Only the genres already revealed by scroll — never the whole queue. */
+  const revealedSections = useMemo(() => {
+    const slice = genreQueue.slice(0, revealedGenreCount);
+    return slice
+      .map((type) => ({ type, results: resultsForType(type) }))
+      .filter((section) => section.results.length > 0 || loadingType === section.type);
+  }, [genreQueue, revealedGenreCount, resultsForType, loadingType]);
+
+  const mergeTypeResults = useCallback((type: SearchEntityType, incoming: SearchResult[]) => {
+    const existingIds = new Set<string>();
+    for (const row of results) {
+      if (row.type === type) existingIds.add(row.id);
+    }
+    for (const row of typeExtras[type] ?? []) existingIds.add(row.id);
+    const fresh = incoming.filter((row) => !existingIds.has(row.id));
+    if (fresh.length > 0) {
+      setTypeExtras((prev) => ({ ...prev, [type]: [...(prev[type] ?? []), ...fresh] }));
+    }
+    return fresh.length;
+  }, [results, typeExtras]);
+
+  const fetchGenrePage = useCallback(async (
+    type: SearchEntityType,
+    cursor: string | null,
+  ): Promise<{ fresh: number; nextCursor: string | null }> => {
+    const query = urlQuery.trim();
+    if (query.length < SEARCH_MIN_QUERY_LENGTH) return { fresh: 0, nextCursor: null };
+    const response = await runSearch({
+      q: query,
+      types: [type],
+      cursor,
+      limit: SECTION_PREVIEW,
+    });
+    const fresh = mergeTypeResults(type, response.results);
+    setTypeCursors((prev) => ({ ...prev, [type]: response.nextCursor }));
+    if (!response.nextCursor && fresh === 0) {
+      setTypeExhausted((prev) => ({ ...prev, [type]: true }));
+    }
+    return { fresh, nextCursor: response.nextCursor };
+  }, [urlQuery, mergeTypeResults]);
+
+  /** Scroll hit: open the next genre slot and fetch it if the seed page had none. */
+  const revealNextGenre = useCallback(async () => {
+    if (genreLoadLock.current) return;
+    if (revealedGenreCount >= genreQueue.length) return;
+
+    const nextType = genreQueue[revealedGenreCount];
+    if (!nextType) return;
+
+    genreLoadLock.current = true;
+    setRevealedGenreCount((count) => count + 1);
+
+    const alreadyHas = resultsForType(nextType).length > 0 || typeExhausted[nextType];
+    if (alreadyHas) {
+      genreLoadLock.current = false;
+      return;
+    }
+
+    setLoadingType(nextType);
+    try {
+      await fetchGenrePage(nextType, null);
+    } catch {
+      setTypeExhausted((prev) => ({ ...prev, [nextType]: true }));
+    } finally {
+      setLoadingType(null);
+      genreLoadLock.current = false;
+    }
+  }, [revealedGenreCount, genreQueue, resultsForType, typeExhausted, fetchGenrePage]);
+
+  // First genre after a fresh search: if the seed page had no rows for it, fetch that genre alone.
+  useEffect(() => {
+    if (loading || urlQuery.trim().length < SEARCH_MIN_QUERY_LENGTH) return;
+    const first = genreQueue[0];
+    if (!first || revealedGenreCount < 1) return;
+    if (resultsForType(first).length > 0 || typeExhausted[first] || loadingType === first) return;
+    if (genreLoadLock.current) return;
+    genreLoadLock.current = true;
+    setLoadingType(first);
+    void fetchGenrePage(first, null)
+      .catch(() => setTypeExhausted((prev) => ({ ...prev, [first]: true })))
+      .finally(() => {
+        setLoadingType(null);
+        genreLoadLock.current = false;
+      });
+    // Only when the seed page / queue settles for a new query.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlQuery, primaryTypes, loading]);
+
+  useEffect(() => {
+    const node = genreSentinelRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    if (revealedGenreCount >= genreQueue.length) return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) void revealNextGenre();
+      },
+      { root: null, rootMargin: '240px 0px', threshold: 0 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [revealNextGenre, revealedGenreCount, genreQueue.length]);
+
+  // Empty genre (fetched, nothing found): keep walking so scroll isn't stuck on a blank slot.
+  useEffect(() => {
+    if (genreLoadLock.current || loadingType) return;
+    if (revealedGenreCount >= genreQueue.length) return;
+    const latest = genreQueue[revealedGenreCount - 1];
+    if (!latest || !typeExhausted[latest]) return;
+    if (resultsForType(latest).length > 0) return;
+    void revealNextGenre();
+  }, [revealedGenreCount, typeExhausted, loadingType, genreQueue, resultsForType, revealNextGenre]);
+
+  const expandTypeSection = useCallback(async (type: SearchEntityType) => {
+    const alreadyExpanded = expandedTypes.has(type);
+    if (!alreadyExpanded) {
+      setExpandedTypes((prev) => new Set(prev).add(type));
+    }
+
+    const cursor = alreadyExpanded ? (typeCursors[type] ?? null) : null;
+    if (alreadyExpanded && !cursor) return;
+
+    setLoadingType(type);
+    try {
+      await fetchGenrePage(type, cursor);
+    } catch {
+      // Section keeps what it already shows; a failed expand is not a page-level error.
+    } finally {
+      setLoadingType(null);
+    }
+  }, [expandedTypes, typeCursors, fetchGenrePage]);
 
   const hasQuery = urlQuery.trim().length >= SEARCH_MIN_QUERY_LENGTH;
 
-  // Every person row's accompany state in one request per result list, not one per row. A
-  // specialist row accompanies the person behind the page (`author`), so theirs is in it too.
+  // Accompany batch only for genres already on screen — not the whole unrevealed queue.
   const personIds = useMemo(
-    () => results.flatMap((result) => {
+    () => revealedSections.flatMap((section) => section.results.flatMap((result) => {
       if (result.type === 'profile') return [result.id];
       if (result.type === 'business' && result.author) return [result.author.id];
       return [];
-    }),
-    [results],
+    })),
+    [revealedSections],
   );
   const awaitingAccompany = useAccompanyStatusBatch(personIds);
 
@@ -438,17 +631,58 @@ export function SearchPage() {
             <ArrowLeft size={20} />
           </button>
           <h1 className="sr-only">{t('search')}</h1>
-          <SearchField
-            variant="filled"
-            value={inputValue}
-            onValueChange={setInputValue}
-            placeholder={t('searchPlaceholder')}
-            onKeyDown={(event) => { if (event.key === 'Enter') submit(inputValue); }}
-            enterKeyHint="search"
-            aria-label={t('search')}
-            autoFocus
-            wrapperClassName="min-w-0 flex-1 md:w-auto"
-          />
+          <div className="relative min-w-0 flex-1 md:w-auto">
+            <SearchField
+              variant="filled"
+              value={inputValue}
+              onValueChange={(value) => {
+                setInputValue(value);
+                setSuggestOpen(true);
+              }}
+              placeholder={t('searchPlaceholder')}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  setSuggestOpen(false);
+                  submit(inputValue);
+                }
+                if (event.key === 'Escape') setSuggestOpen(false);
+              }}
+              onFocus={() => setSuggestOpen(true)}
+              onBlur={() => { window.setTimeout(() => setSuggestOpen(false), 120); }}
+              enterKeyHint="search"
+              aria-label={t('search')}
+              autoFocus
+              wrapperClassName="w-full"
+            />
+            {suggestOpen && suggestions.length > 0 && (
+              <ul
+                role="listbox"
+                aria-label={t('search')}
+                className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-72 overflow-auto rounded-xl border border-[#34353A] bg-[#131315] py-1 shadow-lg"
+              >
+                {suggestions.slice(0, 8).map((item) => (
+                  <li key={`${item.type}:${item.id}`}>
+                    <Link
+                      to={item.link}
+                      role="option"
+                      className="flex items-center gap-3 px-3 py-2 text-sm text-white hover:bg-[#1a1a1c]"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => setSuggestOpen(false)}
+                    >
+                      {item.thumbnail ? (
+                        <img src={mediaSrc(item.thumbnail)} alt="" className="h-8 w-8 rounded-full object-cover" />
+                      ) : (
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0A0A0B] text-[#818384]">
+                          <SearchIcon size={14} />
+                        </span>
+                      )}
+                      <span className="min-w-0 truncate font-semibold">{item.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           {/* Only once there is something to narrow: before a query the funnel would open onto a lone
               "Todos". The slot is PageHeader's own, where FilterDialog seats its trigger. */}
           {hasQuery && (
@@ -561,20 +795,70 @@ export function SearchPage() {
                 </section>
               )}
 
-              {sections.map((section, sectionIndex) => (
-                <section key={section.group ?? `section-${sectionIndex}`}>
-                  {section.group && (
-                    <h2 className="ui-list-heading">{t(GROUP_LABEL_KEYS[section.group]) || section.group}</h2>
-                  )}
-                  <div className="ui-card">
-                    {section.results.map((result) => (
-                      <ResultRow key={`${result.type}-${result.id}`} result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} />
-                    ))}
-                  </div>
-                </section>
-              ))}
+              {revealedSections.map((section) => {
+                const expanded = expandedTypes.has(section.type);
+                const visible = expanded
+                  ? section.results
+                  : section.results.slice(0, SECTION_PREVIEW);
+                const hasLocalMore = !expanded && section.results.length > SECTION_PREVIEW;
+                const hasRemoteMore = Boolean(typeCursors[section.type]);
+                const exhausted = Boolean(typeExhausted[section.type]);
+                const showSeeMore = section.results.length > 0
+                  && !exhausted
+                  && (hasLocalMore || hasRemoteMore || !expanded);
+                const label = t(TYPE_LABEL_KEYS[section.type]) || TYPE_LABEL_KEYS[section.type];
 
-              {nextCursor && (
+                return (
+                  <section key={section.type}>
+                    <h2 className="ui-list-heading">{label}</h2>
+                    <div className="ui-card">
+                      {section.results.length === 0 && loadingType === section.type ? (
+                        <div className="ui-list-row" aria-busy="true">
+                          <Loader2 size={18} className="ui-list-icon animate-spin" aria-hidden="true" />
+                          <p className="ui-list-desc">{t('loading') || 'A carregar…'}</p>
+                        </div>
+                      ) : (
+                        visible.map((result) => (
+                          <ResultRow
+                            key={`${result.type}-${result.id}`}
+                            result={result}
+                            onOpen={trackOpen}
+                            t={t}
+                            awaitingAccompany={awaitingAccompany}
+                          />
+                        ))
+                      )}
+                    </div>
+                    {showSeeMore && (
+                      <button
+                        type="button"
+                        disabled={loadingType === section.type}
+                        onClick={() => void expandTypeSection(section.type)}
+                        className="ui-pill ui-pill--keep-label mt-2 w-full"
+                      >
+                        {loadingType === section.type && <Loader2 size={14} className="animate-spin" />}
+                        {t('seeMore') || 'Ver mais'}
+                      </button>
+                    )}
+                  </section>
+                );
+              })}
+
+              {/* Sentinel: next genres mount only when the reader scrolls here. */}
+              {revealedGenreCount < genreQueue.length && (
+                <div
+                  ref={genreSentinelRef}
+                  className="flex h-10 items-center justify-center"
+                  aria-hidden="true"
+                >
+                  {loadingType && (
+                    <Loader2 size={16} className="animate-spin text-muted-foreground" />
+                  )}
+                </div>
+              )}
+
+              {/* Narrowed category tabs can still page a mixed list. */}
+              {!isDefaultView && nextCursor && (
                 <button
                   type="button"
                   disabled={loadingMore}

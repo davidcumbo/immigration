@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from app.schemas.agent import AgentAnswer, AgentName, ConfidenceLevel
 from app.tools.base import ToolContext
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool
+from app.tools.escalate import EscalateToHumanTool
 from app.tools.regulations import SearchRegulationsTool
 
 
@@ -68,6 +69,7 @@ async def run_intake_turn(
     search_regulations: SearchRegulationsTool,
     extract_document: ExtractDocumentTool | None = None,
     request_document: RequestDocumentTool | None = None,
+    escalate_to_human: EscalateToHumanTool | None = None,
     intent: Literal["answer", "extract", "request_doc"] = "answer",
 ) -> CaseIntakeState:
     """Deterministic intake step used until LangGraph compile is wired.
@@ -130,6 +132,17 @@ async def run_intake_turn(
     )
     citations = search.data.get("citations") or []
     unknown = search.data.get("status") == "unknown_source"
+    if unknown and escalate_to_human is not None:
+        esc = await escalate_to_human.run(
+            ctx,
+            {
+                "category": "regulatory_unknown_source",
+                "reason": "unknown_source",
+                "jurisdiction": jurisdiction,
+            },
+        )
+        if esc.requires_approval and esc.approval_id:
+            state["pending_approval_id"] = str(esc.approval_id)
     raw_answer = {
         "text": (
             "I do not have an active official source for this question. "
@@ -141,7 +154,7 @@ async def run_intake_turn(
         "citations": citations,
         "confidence": search.data.get("confidence", ConfidenceLevel.UNKNOWN.value),
         "jurisdiction": jurisdiction or None,
-        "requires_human_review": bool(search.data.get("requires_human_review")),
+        "requires_human_review": bool(search.data.get("requires_human_review") or unknown),
         "visa_approval_claimed": False,
     }
     answer = validate_answer_envelope(raw_answer, agent)

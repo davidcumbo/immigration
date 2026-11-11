@@ -60,6 +60,23 @@ async function cacheKeyFor(userId: string, cursor: string, exclude: string): Pro
   return new Request(`https://feed.himmih.internal/home/${userId}/${hex}`);
 }
 
+/**
+ * Stable across reminted playback tokens, generatedAt, and a fresh session UUID on page 0.
+ * Fingerprint is the visible card ids + viewer overlay flags for this page.
+ */
+async function homePageEtag(payload: HomePagePayload): Promise<string> {
+  const fingerprint = [
+    payload.page.posts.map((p) => p.id).join(','),
+    payload.stories.map((s) => s.id).join(','),
+    payload.shorts.rows.map((r) => r.id).join(','),
+    (payload.overlay.stamped ?? []).join(','),
+    (payload.overlay.saved ?? []).join(','),
+    (payload.overlay.reposted ?? []).join(','),
+  ].join('|');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(fingerprint));
+  return `"${Array.from(new Uint8Array(digest).slice(0, 16)).map((b) => b.toString(16).padStart(2, '0')).join('')}"`;
+}
+
 export async function handleHomePage(request: Request, env: HomeApiEnv & AggregatorEnv, deps: HomeApiDeps): Promise<Response> {
   const token = deps.getBearerToken(request);
   const userId = await deps.getUserId(token);
@@ -83,8 +100,30 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
   if (cache && key) {
     const hit = await cache.match(key).catch(() => undefined);
     if (hit) {
+      const cachedEtag = hit.headers.get('ETag');
+      const ifNoneMatch = request.headers.get('If-None-Match');
+      if (cachedEtag && ifNoneMatch === cachedEtag) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ETag: cachedEtag,
+            'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
+            Vary: 'Authorization',
+            'X-Home-Cache': 'colo',
+          },
+        });
+      }
       // Re-marked private for the browser; the colo copy under the uid-scoped key is ours.
-      return new Response(hit.body, { status: 200, headers: { ...Object.fromEntries(hit.headers), 'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`, Vary: 'Authorization', 'X-Home-Cache': 'colo' } });
+      return new Response(hit.body, {
+        status: 200,
+        headers: {
+          ...Object.fromEntries(hit.headers),
+          'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
+          Vary: 'Authorization',
+          'X-Home-Cache': 'colo',
+          ...(cachedEtag ? { ETag: cachedEtag } : {}),
+        },
+      });
     }
   }
 
@@ -104,10 +143,31 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
     return deps.json({ error: 'Home is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
   }
 
-  const response = deps.json(payload, 200, { 'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`, Vary: 'Authorization' });
+  const etag = await homePageEtag(payload);
+  const ifNoneMatch = request.headers.get('If-None-Match');
+  if (ifNoneMatch && ifNoneMatch === etag) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
+        Vary: 'Authorization',
+      },
+    });
+  }
+
+  const response = deps.json(payload, 200, {
+    'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
+    Vary: 'Authorization',
+    ETag: etag,
+  });
   if (cache && key) {
     const copy = new Response(JSON.stringify(payload), {
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${RESPONSE_CACHE_SECONDS}` },
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': `public, max-age=${RESPONSE_CACHE_SECONDS}`,
+        ETag: etag,
+      },
     });
     await cache.put(key, copy).catch(() => undefined);
   }

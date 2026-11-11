@@ -27,6 +27,10 @@ npx wrangler dev --config wrangler.worker.jsonc --port 8787 \
 node scripts/load/gen.mjs --scenario feed-browse --base http://127.0.0.1:8787 --fake http://127.0.0.1:54321 \
   --users 5000000 --concurrency 1,2,4,8,16,32,64 --step-seconds 15
 
+# 3b. same scenario under a 3G-like fake-DB latency profile (capacity-100k slow path)
+node scripts/load/gen.mjs --scenario home-page --base http://127.0.0.1:8787 --fake http://127.0.0.1:54321 \
+  --users 100000 --concurrency 1,2,4,8,16 --step-seconds 10 --network 3g
+
 # 4. the model, from one report per action you measured
 node scripts/load/model.mjs --results scripts/load/out/feed-browse-<ts>.json --results scripts/load/out/shorts-token-<ts>.json
 

@@ -13,7 +13,11 @@ const words = vi.hoisted(() => ({
 
 vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'u1' } } }) }));
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => words[key] ?? key, language: 'pt' }) }));
-vi.mock('../lib/searchClient', () => ({ SEARCH_MIN_QUERY_LENGTH: 2, runSearch: search.runSearch }));
+vi.mock('../lib/searchClient', () => ({
+  SEARCH_MIN_QUERY_LENGTH: 2,
+  runSearch: search.runSearch,
+  useSearchSuggestions: () => ({ suggestions: [], loading: false }),
+}));
 vi.mock('../lib/searchAds', () => ({ useSearchAd: () => null }));
 vi.mock('../lib/recommendations/signals', () => ({ recordRecEvent: vi.fn(), recordSearch: vi.fn() }));
 vi.mock('../lib/shortsClient', () => ({ fetchPlaybackTokens: vi.fn(async () => ({})), isPlaybackTokenUsable: () => false, shortMediaUrl: () => null }));
@@ -95,7 +99,9 @@ describe('the search page filters', () => {
     act(() => funnel()!.click());
     act(() => chip('Vagas').click());
     await flush();
-    expect(search.runSearch).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'porto', types: ['job'] }));
+    expect(search.runSearch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'porto', types: ['job', 'organization'] }),
+    );
     expect(chip('Vagas').getAttribute('aria-pressed')).toBe('true');
     expect(chip('Todos').getAttribute('aria-pressed')).toBe('false');
   });

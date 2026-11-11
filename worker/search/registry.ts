@@ -23,6 +23,7 @@ export const SEARCH_ENTITY_TYPES = [
   'post',
   'community_group',
   'business',
+  'organization',
   'service',
   'job',
   'accommodation',
@@ -77,6 +78,8 @@ export interface SearchTypeDefinition {
 export const SEARCH_REGISTRY: Readonly<Record<SearchEntityType, SearchTypeDefinition>> = {
   profile:         { type: 'profile',         group: 'people',        filters: ['country', 'city', 'category'], baseWeight: 0.30 },
   business:        { type: 'business',        group: 'people',        filters: ['city', 'category'],            baseWeight: 0.30 },
+  // HIMMIH Business company pages (/organization/:id) — jobs, market, Talent.
+  organization:    { type: 'organization',    group: 'commerce',      filters: ['country', 'city', 'category'], baseWeight: 0.28 },
   community_group: { type: 'community_group', group: 'communities',   filters: ['country', 'category'],         baseWeight: 0.20 },
   job:             { type: 'job',             group: 'opportunities', filters: ['country', 'city'],             baseWeight: 0.20 },
   scholarship:     { type: 'scholarship',     group: 'opportunities', filters: ['country', 'category'],         baseWeight: 0.20 },

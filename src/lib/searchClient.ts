@@ -24,9 +24,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { freshAccessToken } from './freshAccessToken';
 import { platformUrl } from './platform';
+import { readSearchCache, searchCacheKey, writeSearchCache } from './searchResultCache';
 
 export type SearchEntityType =
-  | 'profile' | 'post' | 'community_group' | 'business' | 'service' | 'job'
+  | 'profile' | 'post' | 'community_group' | 'business' | 'organization' | 'service' | 'job'
   | 'accommodation' | 'scholarship' | 'event' | 'market_item' | 'short'
   | 'blog_post' | 'help_request' | 'turismo_journey' | 'country';
 
@@ -49,12 +50,16 @@ export interface SearchResult {
   createdAt?: string;
 }
 
+export type SearchSource = 'algolia' | 'supabase_fts' | 'hybrid' | 'cache';
+
 export interface SearchResponse {
   results: SearchResult[];
   groups: Array<{ group: SearchGroup; ids: string[] }>;
   intent: string;
   primaryTypes: SearchEntityType[];
   nextCursor: string | null;
+  /** Which store answered (telemetry / soft UX). */
+  source?: SearchSource;
   /** True when semantic retrieval was unavailable and keyword search answered instead. */
   degraded: boolean;
 }
@@ -80,9 +85,15 @@ export interface SearchQueryOptions {
 }
 
 export const SEARCH_MIN_QUERY_LENGTH = 2;
-export const SEARCH_MAX_QUERY_LENGTH = 200;
-/** Long enough that a normal typist produces one request per word, not one per letter. */
-export const SUGGEST_DEBOUNCE_MS = 250;
+export const SEARCH_MAX_QUERY_LENGTH = 280;
+/** First / every page — matches Worker SEARCH_DEFAULT_LIMIT. */
+export const SEARCH_PAGE_SIZE = 10;
+/**
+ * 300 ms: Algolia Free counts every request; typing must not fire per keystroke.
+ * Same window for suggestions and for live query URL updates.
+ */
+export const SUGGEST_DEBOUNCE_MS = 300;
+export const SEARCH_DEBOUNCE_MS = 300;
 
 function buildSearchUrl(path: string, options: SearchQueryOptions): string {
   const params = new URLSearchParams({ q: options.q });
@@ -124,9 +135,30 @@ export class SearchRequestError extends Error {
 }
 
 export async function runSearch(options: SearchQueryOptions): Promise<SearchResponse> {
+  const keyed = { ...options, limit: options.limit ?? SEARCH_PAGE_SIZE };
+  const key = searchCacheKey(keyed);
+  const cached = readSearchCache(key);
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (offline && cached) return { ...cached, source: 'cache', degraded: true };
+
   const token = await freshAccessToken();
-  if (!token) throw new SearchRequestError('Sign in to search.', 401);
-  return dedupedFetch<SearchResponse>(buildSearchUrl('/api/search', options), token, options.signal);
+  if (!token) {
+    if (cached) return { ...cached, source: 'cache', degraded: true };
+    throw new SearchRequestError('Sign in to search.', 401);
+  }
+  try {
+    const response = await dedupedFetch<SearchResponse>(
+      buildSearchUrl('/api/search', keyed),
+      token,
+      options.signal,
+    );
+    writeSearchCache(key, response);
+    return response;
+  } catch (error) {
+    // Network / 503: last good page beats a hard error on slow African links.
+    if (cached) return { ...cached, source: 'cache', degraded: true };
+    throw error;
+  }
 }
 
 export async function fetchSuggestions(

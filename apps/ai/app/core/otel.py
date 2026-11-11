@@ -8,6 +8,76 @@ from app.core.config import get_settings
 
 _configured = False
 
+# Keys that must never leave the process as span attributes (PII / content).
+_BLOCKED_ATTR_KEYS = frozenset(
+    {
+        "user_message",
+        "prompt",
+        "completion",
+        "ocr_text",
+        "document_bytes",
+        "document_text",
+        "password",
+        "token",
+        "authorization",
+        "api_key",
+    }
+)
+
+
+def gen_ai_attrs(
+    *,
+    tenant_id: str | None = None,
+    case_id: str | None = None,
+    user_id: str | None = None,
+    thread_id: str | None = None,
+    agent_name: str | None = None,
+    model_name: str | None = None,
+    model_version: str | None = None,
+    provider: str | None = None,
+    prompt_version: str | None = None,
+    operation: str | None = None,
+    tool_name: str | None = None,
+    status: str | None = None,
+    schema_validation_result: str | None = None,
+    regulatory_version: str | None = None,
+    citation_source_id: str | None = None,
+    latency_ms: int | None = None,
+    retry_count: int | None = None,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    estimated_cost_usd: float | None = None,
+) -> dict[str, Any]:
+    """Safe GenAI / product attributes for spans — no prompt or document bodies."""
+    attrs: dict[str, Any] = {}
+    mapping = {
+        "tenant_id": tenant_id,
+        "case_id": case_id,
+        "user_id": user_id,
+        "thread_id": thread_id,
+        "agent_name": agent_name,
+        "gen_ai.request.model": model_name,
+        "gen_ai.response.model": model_version or model_name,
+        "gen_ai.system": provider,
+        "prompt_version": prompt_version,
+        "gen_ai.operation.name": operation,
+        "tool_name": tool_name,
+        "status": status,
+        "schema_validation_result": schema_validation_result,
+        "regulatory_version": regulatory_version,
+        "citation_source_id": citation_source_id,
+        "latency_ms": latency_ms,
+        "retry_count": retry_count,
+        "gen_ai.usage.input_tokens": input_tokens,
+        "gen_ai.usage.output_tokens": output_tokens,
+        "estimated_cost_usd": estimated_cost_usd,
+    }
+    for key, value in mapping.items():
+        if value is None or value == "":
+            continue
+        attrs[key] = value
+    return attrs
+
 
 def configure_otel() -> None:
     """Install a TracerProvider when an OTLP endpoint is set; otherwise no-op."""
@@ -62,8 +132,7 @@ def start_span(name: str, attributes: dict[str, Any] | None = None) -> Any:
                 for key, value in attributes.items():
                     if value is None:
                         continue
-                    # Never put raw message / document text into attributes.
-                    if key in {"user_message", "prompt", "ocr_text", "document_bytes"}:
+                    if key in _BLOCKED_ATTR_KEYS or key.lower() in _BLOCKED_ATTR_KEYS:
                         continue
                     self._s.set_attribute(key, value)
             return self._s

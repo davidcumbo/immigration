@@ -178,6 +178,16 @@ interface ConnectionHints {
  */
 export function nextCardPreload(connection: ConnectionHints | undefined): 'auto' | 'metadata' | 'none' {
   if (connection?.saveData) return 'none';
-  if (connection?.effectiveType === '4g' && (connection.downlink ?? 0) >= 5) return 'auto';
+  // Capacity-100k / African mobile: 2G/3G must not spend data on the next clip.
+  const type = connection?.effectiveType;
+  if (type === 'slow-2g' || type === '2g' || type === '3g') return 'none';
+  if (type === '4g' && (connection.downlink ?? 0) >= 5) return 'auto';
   return 'metadata';
+}
+
+/** TTFF rating for dashboards (privacy-safe ms only — no short id). */
+export function rateShortTtff(ms: number): 'good' | 'needs-improvement' | 'poor' {
+  if (ms <= 800) return 'good';
+  if (ms <= 2000) return 'needs-improvement';
+  return 'poor';
 }

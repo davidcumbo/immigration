@@ -10,6 +10,7 @@ from typing import Any, Literal
 
 from app.graphs.case_intake import CaseIntakeState, run_intake_turn
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool
+from app.tools.escalate import EscalateToHumanTool
 from app.tools.regulations import SearchRegulationsTool
 
 
@@ -18,6 +19,7 @@ async def try_compile_case_intake_graph(
     search_regulations: SearchRegulationsTool,
     extract_document: ExtractDocumentTool,
     request_document: RequestDocumentTool,
+    escalate_to_human: EscalateToHumanTool | None = None,
 ) -> Any | None:
     try:
         from langgraph.graph import END, StateGraph  # type: ignore
@@ -58,6 +60,7 @@ async def try_compile_case_intake_graph(
             search_regulations=search_regulations,
             extract_document=extract_document,
             request_document=request_document,
+            escalate_to_human=escalate_to_human,
             intent=intent,
         )
 

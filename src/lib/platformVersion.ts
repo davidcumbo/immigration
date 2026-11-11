@@ -6,7 +6,7 @@
 
 export const PLATFORM_NAME = 'HIMMIH';
 export const PLATFORM_VERSION =
-  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.3';
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.5';
 
 /** YYYY-MM-DD from the build stamp, or the raw stamp if it is not a number. */
 export function platformBuildDate(): string {
@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Admin Utilizadores à escala + Panfilo 1.0.2'
-      : lang === 'fr' ? 'Admin Utilisateurs à l’échelle + Panfilo 1.0.2'
-        : lang === 'es' ? 'Admin Utilizadores a escala + Panfilo 1.0.2'
-          : 'Admin people list at scale + Panfilo 1.0.2';
+    lang === 'pt' ? 'Capacidade ~100k + busca híbrida'
+      : lang === 'fr' ? 'Capacité ~100k + recherche hybride'
+        : lang === 'es' ? 'Capacidad ~100k + búsqueda híbrida'
+          : 'Capacity ~100k + hybrid search';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

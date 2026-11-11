@@ -48,6 +48,7 @@ import { loadFeedPage, type FeedPagePayload } from '../cache/feed';
 import { loadPlaybackFacts, type PlaybackFact } from '../cache/playback';
 import { cacheKeys } from '../cache/keys';
 import { followingList, markSeen, seenAmong } from '../cache/redisStructures';
+import { inRollout, parseRolloutPercent } from '../platform/rollout';
 import { callUserRpc } from '../supabaseRpc';
 import { mintPlaybackToken, SHORTS_HARD_LIMITS } from '../shorts';
 import {
@@ -59,25 +60,37 @@ import {
   type HomeCursor, type PoolPost, type PoolStory, type RankedShort,
 } from './ranker';
 
-export const HOME_PAGE_SIZE = 20;
+/** Capacity-100k: first page and infinite scroll use 10 posts (never OFFSET). */
+export const HOME_PAGE_SIZE = 10;
 export const HOME_STORIES_LIMIT = 12;
 export const HOME_SHORTS_LIMIT = 6;
-/** How many ranked ids one session holds: five pages of twenty is where the Feed says "caught up". */
 /** Full shared pool (matches feed_pool_posts / POOL_SIZES.posts) so capacity weight is scrollable. */
 export const HOME_SESSION_MAX_IDS = 20_000;
 /** How many posts from the viewer's own following list may join the candidates on a new session. */
 export const FOLLOWING_MERGE_MAX = 50;
 
-export type AggregatorEnv = LeavesEnv & { SIGNING_SECRET: string; FEED_FOLLOWING_LIST?: string };
+export type AggregatorEnv = LeavesEnv & {
+  SIGNING_SECRET: string;
+  FEED_FOLLOWING_LIST?: string;
+  /** 0–100 share while FEED_FOLLOWING_LIST is "on" (default 100). Typo → 0. */
+  FEED_FOLLOWING_LIST_PERCENT?: string;
+};
 
 /**
- * FEED_FOLLOWING_LIST "on": the viewer's Redis structures (following list, seen set) take part.
- * Off by default — Upstash over REST measured 400–700 ms from a Worker against the previous
- * database (worker/cache/cache.ts); the eu-west-1 Global database has to be measured before this
- * is switched on. Every call behind it is fail-open: the page is never worse than without it.
+ * FEED_FOLLOWING_LIST "on": the viewer's Redis structures (following list, seen set) take part
+ * for the rollout share. Fail-open: Redis down → empty list / assume unseen; page never worse
+ * than shared pools alone. Percent rollout so capacity-100k can soak without flipping everyone.
  */
-export function followingListEnabled(env: Pick<AggregatorEnv, 'FEED_FOLLOWING_LIST'>): boolean {
-  return (env.FEED_FOLLOWING_LIST ?? 'off').trim().toLowerCase() === 'on';
+export function followingListEnabled(
+  env: Pick<AggregatorEnv, 'FEED_FOLLOWING_LIST' | 'FEED_FOLLOWING_LIST_PERCENT'>,
+  userId: string,
+): boolean {
+  if ((env.FEED_FOLLOWING_LIST ?? 'off').trim().toLowerCase() !== 'on') return false;
+  return inRollout(
+    'feed-following-list',
+    userId,
+    parseRolloutPercent(env.FEED_FOLLOWING_LIST_PERCENT, 100),
+  );
 }
 
 /** The viewer's own state on the page's journey cards. */
@@ -348,7 +361,7 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   const decoded = decodeCursor(input.cursor);
   const sharedPage = decoded?.p ?? 0;
   const turismoCursor = decoded?.t ?? null;
-  const withRedis = followingListEnabled(env);
+  const withRedis = followingListEnabled(env, userId);
   // Upstash REST can cost 400–700 ms; under soak that sits on page-0 critical path.
   // Fail open on latency the same way we fail open when Redis is down.
   const REDIS_BUDGET_MS = 80;

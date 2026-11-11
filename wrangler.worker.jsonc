@@ -190,12 +190,16 @@
   //   npx wrangler queues create himmih-feed-events     --message-retention-period-secs 604800
   //   npx wrangler queues create himmih-feed-events-dlq --message-retention-period-secs 604800
   // See docs/runbooks/feed-db-events.md.
+  //
+  // himmih-social-toggles (capacity-100k async likes/saves) — already live in Cloudflare;
+  // producer+consumer in this Worker (worker/events/socialToggle.ts + socialConsumer.ts).
   "queues": {
     "producers": [
       { "queue": "chatbot-historico", "binding": "CHATBOT_HISTORICO" },
       { "queue": "moderacao", "binding": "MODERACAO" },
       { "queue": "himmih-engagement", "binding": "ENGAGEMENT_QUEUE" },
       { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" },
+      { "queue": "himmih-social-toggles", "binding": "SOCIAL_TOGGLE_QUEUE" },
       // Producer only: a chat publish that could not reach a shard; consumed by immigration-realtime.
       { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" }
     ],
@@ -217,6 +221,15 @@
         "max_concurrency": 5,
         "retry_delay": 60,
         "dead_letter_queue": "himmih-feed-events-dlq"
+      },
+      {
+        "queue": "himmih-social-toggles",
+        "max_batch_size": 25,
+        "max_batch_timeout": 5,
+        "max_retries": 20,
+        "max_concurrency": 10,
+        "retry_delay": 30,
+        "dead_letter_queue": "himmih-social-toggles-dlq"
       }
     ]
   },
@@ -326,17 +339,26 @@
     // hybrid /api/search, so it only added 2.5 s to each. Back to "true" once the instance answers
     // again (check it in the dashboard, then measure /api/search before switching).
     "SEARCH_AI_ENABLED": "false",
+    // Algolia Free accelerator (MCP app 6MTV61XIPZ, region de). Public indexes only:
+    // posts_public, users_public, events_public, destinations_public. Secrets:
+    // `wrangler secret put ALGOLIA_SEARCH_KEY` / `ALGOLIA_ADMIN_KEY`. Rollback: "off".
+    "ALGOLIA_ENABLED": "on",
+    "ALGOLIA_APP_ID": "6MTV61XIPZ",
     // The Home aggregator (worker/feed/): "off" (today's requests) | "on" for the share of
     // accounts in HOME_AGGREGATOR_PERCENT. Needs migration 20261007110000 applied first; while
     // its functions are absent the route answers 404 and the Feed keeps today's path anyway.
     // 2026-10-08: "on" for everyone on the owner's instruction ("liga tudo já").
     "HOME_AGGREGATOR": "on",
     "HOME_AGGREGATOR_PERCENT": "100",
-    // The aggregator's Redis structures (the viewer's following list and seen set,
-    // worker/cache/redisStructures.ts): "off" | "on". Needs the Upstash secrets
-    // (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN) AND a measured round trip from the
-    // Worker before "on" — see docs/runbooks/feed-db-events.md. Fail-open either way.
-    "FEED_FOLLOWING_LIST": "off",
+    // The aggregator's Redis timeline (following ZSET + seen set, redisStructures.ts):
+    // "off" | "on" for FEED_FOLLOWING_LIST_PERCENT of accounts. Fail-open if Redis is slow/down.
+    // Capacity-100k phase 2: 10% soak — raise toward 100 after p95 Redis stays healthy.
+    // Rollback: "off" or PERCENT "0". See docs/runbooks/feed-db-events.md.
+    "FEED_FOLLOWING_LIST": "on",
+    "FEED_FOLLOWING_LIST_PERCENT": "10",
+    // Async social toggles via himmih-social-toggles (matches production). Needs
+    // migration 20261110050000_social_toggle_pipeline + SUPABASE_SERVICE_ROLE_KEY.
+    "SOCIAL_TOGGLE_PIPELINE": "on",
     // The database → edge webhook (/api/internal/db-event, worker/events/dbEvents.ts) is
     // configured by the secret DB_EVENT_SECRET (`wrangler secret put`), the same value the
     // trigger reads from Vault (supabase/migrations/20261007121000). Absent = route is 404.
@@ -542,6 +564,12 @@
       "invocation_logs": false,
       "persist": true
     },
-    "traces": { "enabled": false }
+    // Capacity-100k phase 1: enable Workers traces at low sample — never default-capture
+    // bodies/PII; structured Worker logs stay the payload-free source of truth.
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05,
+      "persist": true
+    }
   }
 }
