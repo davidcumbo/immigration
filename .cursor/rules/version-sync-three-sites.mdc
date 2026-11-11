@@ -32,6 +32,7 @@ After any shippable change is on GitHub (merged to `main`, or the shared tip the
 - Do **not** leave a merged/pushed shippable change without a production deploy.
 - Do **not** `wrangler deploy` / `pages:deploy` from a dirty tree that has shippable diffs not on GitHub.
 - Do **not** force-push `main`/`master` to “sync” local over remote.
+- Do **not** erase another session’s commits or production (see `no-erase-other-sessions.mdc`): port onto `origin/main` so **both** stay on GitHub and in production.
 - Do **not** leave soak/capacity/Worker harness untracked after it has run against production.
 - Do **not** redeploy Workers from a git tip that lacks capacity hot-path if production already runs it — port the hot-path onto that tip first.
 - Secrets stay out of Git; behaviour-defining code and config always do.

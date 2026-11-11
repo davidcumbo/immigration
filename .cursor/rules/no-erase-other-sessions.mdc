@@ -1,0 +1,26 @@
+---
+description: Never erase another session's commits or production; merge so both remain live
+alwaysApply: true
+---
+
+# No erase — other sessions' commits & production
+
+Owner rule (2026-11-11): one agent session must **not** delete, overwrite, or force-replace another session's Git commits or production deploy, unless the change is an **update that keeps both** (this work + theirs) on GitHub and in production.
+
+## Hard stops
+
+- Do **not** `git push --force` to `main`/`master` (or any shared tip) to make "our" branch win.
+- Do **not** reset/rebase shared history in a way that drops commits another session already merged or deployed.
+- Do **not** redeploy production from a tip that **lacks** shippable code already running in prod (or already on `origin/main`) — port/merge first so production keeps both.
+- Do **not** treat "our dirty branch is newer locally" as license to replace remote `main` or live Workers/Pages.
+
+## When histories diverge
+
+1. Take **`origin/main`** (or the shared tip that production tracks) as the base.
+2. **Port** this session's shippable files onto a clean branch from that tip.
+3. PR/merge so GitHub holds **both** lineages; then deploy from that merged tip.
+4. If production is ahead of GitHub in behaviour, capture that into git **before** the next deploy from a different session's tip.
+
+## Memory for every session
+
+Updating is allowed. Erasing the other session's commit or production footprint is not. The goal is always: **both remain in production**.
