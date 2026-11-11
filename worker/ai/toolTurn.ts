@@ -13,6 +13,7 @@ import type { DiscoveryDocument } from "../../src/lib/panfiloDiscovery";
 import { proposalRelation } from "../../src/lib/panfiloProposals";
 import { stripInternalContext } from "../../src/lib/panfiloText";
 import { TOOL_NOTES_MAX_CHARS, type TurnHistoryMessage } from "./assistant";
+import { inventedClaimToolNote, latestFakeToolClaimFromText } from "./remintProposal";
 import type { ContinueAfter } from "./toolStream";
 import { withServerSafetyRules } from "./safety";
 import { TOOL_DEFINITIONS, findTool, type ToolDefinition, type ToolPreview } from "./tools/registry";
@@ -273,6 +274,19 @@ function previewFacts(preview: ToolPreview): Record<string, unknown> {
 }
 
 /** What a proposed change acts on — the tool's own target, else its exact arguments: one card each in a turn. */
+/** Cards as the browser and the Durable Object keep them (SSE `proposals` / proposals_json). */
+export function proposalItemsOf(proposals: ReadonlyArray<ToolProposal>, catalog: ToolCatalog = MEMBER_TOOL_CATALOG) {
+  return proposals.map(({ tool, summary, args, token, expiresAt, preview }) => ({
+    tool,
+    summary,
+    args,
+    token,
+    expiresAt,
+    target: proposalTarget(tool, args, catalog),
+    ...(preview ? { preview } : {}),
+  }));
+}
+
 function proposalTarget(tool: string, args: Record<string, unknown>, catalog: ToolCatalog = MEMBER_TOOL_CATALOG): string {
   return catalog.find(tool)?.target?.(args) ?? JSON.stringify(args);
 }
@@ -284,6 +298,11 @@ export interface ToolLoopState {
   items: PlatformItem[];
   /** The reads that answered this turn, by tool and arguments (readKey): asked again, they are not run again. */
   reads: Set<string>;
+  /**
+   * Prose from a tool round with zero function calls (allowDirect false). Remint / forced rounds
+   * recover invented `[tool → …]` claims from it before finalize scrubs them from the answer.
+   */
+  toollessProse?: string;
 }
 
 export function newToolLoopState(): ToolLoopState {
@@ -378,6 +397,13 @@ export function toolNotesOf(state: ToolLoopState, documents: ReadonlyArray<Disco
     // Even short, the changes stay under the Durable Object's own bound, which would cut a line.
     if (notes.length + full.length + 1 + reserved <= TOOL_NOTES_TOTAL_MAX_CHARS) add(full);
     else if (notes.length + short.length + 1 <= TOOL_NOTES_MAX_CHARS) add(short);
+  }
+  if (state.proposals.length === 0) {
+    const invented = latestFakeToolClaimFromText(state.toollessProse);
+    if (invented) {
+      const line = inventedClaimToolNote(invented);
+      if (notes.length + line.length + 1 <= TOOL_NOTES_TOTAL_MAX_CHARS) add(line);
+    }
   }
   for (const line of [...state.toolResults].reverse().map(({ tool, result }) => `- ${name(tool)}: ${noteFor(tool, result)}`)) {
     if (notes.length + line.length + 1 <= TOOL_NOTES_TOTAL_MAX_CHARS) add(line);
@@ -654,8 +680,20 @@ export async function runToolRounds(input: {
       } catch {
         streamed = { kind: "unavailable", reason: "outage" };
       }
-      if (streamed.kind === "answer") return { direct: null, streamed: streamed.upstream, ...(streamed.model ? { streamedModel: streamed.model } : {}), extra, toolsUnavailable: false };
-      if (streamed.kind === "round") {
+      if (streamed.kind === "answer") {
+        // allowDirect false (Business / panel writes): a streamed reply with no tool call yet is not
+        // the turn — the model was writing "[save_campaign_draft → …]" and "card sent" as prose, so no
+        // confirmation card was minted (2026-11-10). Drop that stream and run a plain tool round.
+        if (allowDirect || state.toolResults.length > 0 || state.proposals.length > 0) {
+          return { direct: null, streamed: streamed.upstream, ...(streamed.model ? { streamedModel: streamed.model } : {}), extra, toolsUnavailable: false };
+        }
+        console.warn(JSON.stringify({ event: "ai_tool_stream_answer_ignored", round, reason: "allow_direct_false_no_tools" }));
+        try {
+          await streamed.upstream.body?.cancel();
+        } catch {
+          /* already closed */
+        }
+      } else if (streamed.kind === "round") {
         answer = streamed.round;
         allowed = room;
       } else if (streamed.reason === "outage") {
@@ -682,6 +720,8 @@ export async function runToolRounds(input: {
       break;
     }
     if (answer.calls.length === 0) {
+      // Keep invented "[tool → …] card sent" prose for remint/forced recovery (scrubbed before display).
+      if (answer.text && answer.text.trim() && !state.toollessProse) state.toollessProse = answer.text;
       // Answered without tools: with no tool result to fold in, stream exactly that text.
       if (allowDirect && round === 0 && state.toolResults.length === 0 && state.proposals.length === 0 && answer.text && answer.text.trim()) {
         direct = { text: answer.text, usage: answer.usage };
@@ -713,10 +753,7 @@ export async function completeToolTurn(input: {
   const catalog = input.catalog ?? MEMBER_TOOL_CATALOG;
   console.log(JSON.stringify({ event: "ai_tool_turn", tools: state.toolResults.length, proposals: state.proposals.length, direct: loop.direct !== null, streamed: loop.streamed !== null }));
   // `target`: the browser keeps one card per change across answers too (the newest replaces the older).
-  const proposalsEvent = (proposals: ToolProposal[]) => ({
-    type: "proposals",
-    items: proposals.map(({ tool, summary, args, token, expiresAt, preview }) => ({ tool, summary, args, token, expiresAt, target: proposalTarget(tool, args, catalog), ...(preview ? { preview } : {}) })),
-  });
+  const proposalsEvent = (proposals: ToolProposal[]) => ({ type: "proposals", items: proposalItemsOf(proposals, catalog) });
   const events = state.proposals.length > 0 ? [proposalsEvent(state.proposals)] : [];
   // A streamed round ended in the model's answer: its own tokens (read from the stream) are settled
   // with those of the rounds before it, and any change it proposed along the way reaches the
@@ -778,6 +815,10 @@ export function dashboardPlan(input: { language: string; now: string }, d: Dashb
           const allowed = allowedPlatformLinks(state.items, earlier);
           const titles = knownItemTitles(state.items, earlier);
           return linkNamedItems(keepKnownPlatformLinks(text, allowed, titles), state.items, earlier);
+        },
+        proposals: () => {
+          const items = proposalItemsOf(state.proposals);
+          return items.length > 0 ? items : null;
         },
         call: async (signal): Promise<TurnModelCall> => {
           const loop = await runToolRounds({ conversation, tools, maxRounds, deps: d, state, signal });

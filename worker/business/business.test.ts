@@ -913,7 +913,8 @@ describe('Panfilo.ai for business: the routes', () => {
     for (const name of ['business_panfilo_context', 'business_ai_begin_turn', 'business_ai_settle_turn', 'business_ai_release_turn', 'business_ai_move_credits',
       'business_credit_begin_checkout', 'business_credit_attach_checkout', 'business_credit_complete_checkout', 'business_credit_record_reversal',
       'business_credit_record_purchase', 'business_panfilo_require', 'business_ai_usage_state',
-      'business_audience_insights', 'business_audience_refresh', 'business_audience_daily', 'business_audience_state']) {
+      'business_audience_insights', 'business_audience_refresh', 'business_audience_daily', 'business_audience_state',
+      'business_panfilo_community_pulse']) {
       expect((await call(rpcRequest(name, {}, { Cookie: cookie, 'X-CSRF-Token': csrf })))?.status, name).toBe(404);
     }
     expect(BUSINESS_RPC_ALLOWLIST.business_panfilo_status).toBe('read');

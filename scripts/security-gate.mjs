@@ -294,6 +294,9 @@ requireText('worker/business/api.ts', [
   'permission: "business_market_can_upload", prefix: "market-listings"',
   'permission: "business_org_can_brand", prefix: "org-branding"',
   'permission: "business_partner_can_upload", prefix: "partner-offers"',
+  'permission: "business_ads_can_upload_creative"',
+  'inspectAdImage(bytes)',
+  'ads_register_media_asset',
 ]);
 // That store is the only place the Business gateway writes to the bucket: a second `MEDIA.put` is a
 // route that skipped the measurement (the partner offer image route once stored the raw upload).
@@ -309,8 +312,8 @@ requireText('worker/business/api.ts', [
   }
   requireText('worker/business/api.ts', ['await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: stored.contentType } });']);
 }
-requireCount('src/business/api.ts', "prepareImageForUpload(file, file.name || '", 3,
-  'Business product photos, partner offer images and organization pictures must be compressed before they are sent');
+requireCount('src/business/api.ts', "prepareImageForUpload(file, file.name || '", 4,
+  'Business product photos, partner offer images, organization pictures and Panfilo Ads creatives must be compressed before they are sent');
 
 // Bank-transfer selfies (worker/transferEvidence.ts, shared by the three gateways): the same profile judged on the
 // bytes, re-encoded or refused, stored privately; recorded by the Worker alone; compressed on the device first.

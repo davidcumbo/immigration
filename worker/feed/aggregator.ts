@@ -282,11 +282,23 @@ async function shortTokens(env: AggregatorEnv, token: string, shorts: readonly R
   } catch {
     return tokens; // the row renders its placeholder tiles; the Shorts page mints on its own
   }
+  // Fresh per-viewer block check — never mint a transferable HMAC from shared facts alone.
+  // Fail-closed: if the check cannot answer, mint nothing for this Home Shorts row.
+  const authorIds = Array.from(new Set(
+    shorts.map((short) => short.author_user_id).filter((id): id is string => typeof id === 'string' && id.length > 0),
+  ));
+  let blocked = new Set<string>();
+  if (authorIds.length > 0) {
+    const blockCheck = await callUserRpc('rec_blocked_among', { p_ids: authorIds }, token, env)
+      .catch(() => ({ ok: false, status: 0, data: null as unknown }));
+    if (!blockCheck.ok || !Array.isArray(blockCheck.data)) return tokens;
+    blocked = new Set(blockCheck.data as string[]);
+  }
   await Promise.all(shorts.map(async (short) => {
     const fact = facts.get(short.id);
-    // The pool holds only public Shorts and the ranker already removed blocked authors, so a
-    // playable fact is the whole authorization here — the same decision the token route makes.
-    if (fact?.playable) tokens[short.id] = await mintPlaybackToken(short.id, env as unknown as Parameters<typeof mintPlaybackToken>[1]);
+    if (!fact?.playable) return;
+    if (short.author_user_id && blocked.has(short.author_user_id)) return;
+    tokens[short.id] = await mintPlaybackToken(short.id, env as unknown as Parameters<typeof mintPlaybackToken>[1]);
   }));
   return tokens;
 }

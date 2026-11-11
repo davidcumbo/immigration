@@ -98,7 +98,17 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
   const [sending, setSending] = useState(false);
   const [working, setWorking] = useState(false);
   const [usage, setUsage] = useState<PanfiloUsage | null>(data.status.usage);
-  const [proposals, setProposals] = useState<Record<string, PanfiloProposal[]>>({});
+  // Cards keyed by the answer they sit under. Seeded from the conversation so a reload still shows
+  // every open form (the model keeps mentioning them from tool notes either way).
+  const [proposals, setProposals] = useState<Record<string, PanfiloProposal[]>>(() => {
+    const seeded: Record<string, PanfiloProposal[]> = {};
+    for (const message of data.conversation?.messages ?? []) {
+      if (message.role === 'assistant' && message.proposals && message.proposals.length > 0) {
+        seeded[message.id] = message.proposals;
+      }
+    }
+    return seeded;
+  });
   const [outcomes, setOutcomes] = useState<Record<string, ProposalOutcome>>({});
   const [failure, setFailure] = useState<{ text: string; limit: boolean; retry: Line | null } | null>(null);
   const [stars, setStars] = useState<Set<string>>(readStars);
@@ -106,6 +116,8 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
   const [resetting, setResetting] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
+  const sendRef = useRef<(text: string, retryOf?: Line | null) => Promise<void>>(async () => {});
+  const pendingContinue = useRef<string | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
   // A reload (credits bought, a transfer asked for) brings the organization's allowance as it is now.
@@ -114,7 +126,10 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
 
   const send = useCallback(async (text: string, retryOf: Line | null = null) => {
     const message = text.trim();
-    if (!message || sending) return;
+    if (!message || sending) {
+      if (message && sending && !retryOf) pendingContinue.current = message;
+      return;
+    }
     const clientId = retryOf?.clientId ?? newId();
     const question: Line = retryOf ? { ...retryOf, failed: false } : { id: `local-${clientId}`, role: 'user', content: message, clientId };
     const answerId = `pending-${clientId}`;
@@ -127,6 +142,16 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
     const controller = new AbortController();
     abort.current = controller;
     let assistantId = answerId;
+    // Same pattern as Social (useAssistantTurn): collect under the answer id as it becomes known,
+    // then attach once — never lose cards if start remaps the bubble after a late proposals event.
+    const cardsByAnswer = new Map<string, PanfiloProposal[]>();
+    const mergeCards = (forId: string, items: PanfiloProposal[]) => {
+      const previous = cardsByAnswer.get(forId) ?? [];
+      cardsByAnswer.set(forId, [
+        ...previous.filter((old) => !items.some((item) => (item.target && item.target === old.target) || item.token === old.token)),
+        ...items,
+      ]);
+    };
     try {
       const result = await streamPanfiloTurn({
         orgId,
@@ -135,17 +160,37 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
         language,
         signal: controller.signal,
         onStart: (ids) => {
+          const previousId = assistantId;
           assistantId = ids.assistantMessageId;
+          if (previousId !== assistantId && cardsByAnswer.has(previousId)) {
+            mergeCards(assistantId, cardsByAnswer.get(previousId) ?? []);
+            cardsByAnswer.delete(previousId);
+          }
           setConversationId(ids.conversationId);
-          setLines((current) => current.map((line) => (line.id === question.id ? { ...line, id: ids.userMessageId } : line.id === answerId ? { ...line, id: ids.assistantMessageId } : line)));
+          setLines((current) => current.map((line) => (line.id === question.id ? { ...line, id: ids.userMessageId } : line.id === answerId || line.id === previousId ? { ...line, id: ids.assistantMessageId } : line)));
+          setProposals((current) => {
+            if (previousId === assistantId || !current[previousId]) return current;
+            const { [previousId]: moved, ...rest } = current;
+            return { ...rest, [assistantId]: [...(rest[assistantId] ?? []).filter((old) => !moved.some((item) => item.token === old.token)), ...moved] };
+          });
         },
         onToken: (token) => {
           setWorking(false);
           setLines((current) => current.map((line) => (line.id === assistantId ? { ...line, content: line.content + token } : line)));
         },
         onWorking: setWorking,
-        onProposals: (items) => setProposals((current) => ({ ...current, [assistantId]: [...(current[assistantId] ?? []).filter((old) => !items.some((item) => item.target && item.target === old.target)), ...items] })),
+        onProposals: (items) => {
+          mergeCards(assistantId, items);
+          setProposals((current) => ({
+            ...current,
+            [assistantId]: [...(current[assistantId] ?? []).filter((old) => !items.some((item) => (item.target && item.target === old.target) || item.token === old.token)), ...items],
+          }));
+        },
       });
+      const cards = cardsByAnswer.get(assistantId) ?? cardsByAnswer.get(answerId) ?? [];
+      if (cards.length > 0) {
+        setProposals((current) => ({ ...current, [assistantId]: cards }));
+      }
       setLines((current) => current.map((line) => (line.id === assistantId ? { ...line, content: result.text, pending: false } : line)));
       if (result.usage) setUsage(result.usage);
     } catch (error) {
@@ -165,8 +210,19 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
       setSending(false);
       setWorking(false);
       abort.current = null;
+      const queued = pendingContinue.current;
+      pendingContinue.current = null;
+      if (queued) queueMicrotask(() => { void sendRef.current(queued); });
     }
   }, [orgId, language, sending, t]);
+  sendRef.current = send;
+
+  /** After confirm/dismiss, ask Panfilo to continue the workflow (next card) or acknowledge a dismiss. */
+  const continueAfterCard = useCallback((proposal: PanfiloProposal, outcome: 'saved' | 'dismissed') => {
+    const key = outcome === 'saved' ? 'panfilo.card.continueConfirmed' : 'panfilo.card.continueDismissed';
+    const message = t(key, { summary: proposal.summary });
+    queueMicrotask(() => { void sendRef.current(message); });
+  }, [t]);
 
   async function startOver() {
     if (!conversationId || sending) return;
@@ -232,7 +288,13 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
                 )}
                 {(proposals[line.id] ?? []).map((proposal) => (
                   <ProposalCard key={proposal.token} proposal={proposal} orgId={orgId} language={language}
-                    outcome={outcomes[proposal.token]} onOutcome={(outcome) => setOutcomes((current) => ({ ...current, [proposal.token]: outcome }))} />
+                    outcome={outcomes[proposal.token]}
+                    onOutcome={(outcome) => {
+                      setOutcomes((current) => ({ ...current, [proposal.token]: outcome }));
+                      if (outcome.state === 'saved' || outcome.state === 'dismissed') {
+                        continueAfterCard(proposal, outcome.state);
+                      }
+                    }} />
                 ))}
                 <div className="biz-print-only biz-print-foot">{t('panfilo.print.footer')}</div>
                 {!line.pending && line.id !== 'opening' && (

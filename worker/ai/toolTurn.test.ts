@@ -775,13 +775,13 @@ describe('no call of a tool turn writes past what the turn reserved', () => {
       runTool: reads(),
       streamRound: vi.fn(async ({ maxTokens, continueAfter }: { maxTokens: number; continueAfter?: ContinueAfter }) => {
         rooms.push(maxTokens);
-        // The first call writes a text and then asks for a tool; every later one is a round that writes all it may.
+        // Default allowDirect (true): a tool-less streamed answer is kept; continueAfter is exercised after.
         if (rooms.length === 1) { continuations.push(continueAfter!); return { kind: 'answer', upstream: answer('Vou ver.') }; }
         return toolRound(maxTokens, `get_dashboard_${rooms.length}`);
       }),
     } as unknown as ToolRoundsDeps;
     const finalAnswer = vi.fn(async () => ({ upstream: answer('Feito.'), stage: 'primary:journey', modelId: GLM }));
-    const loop = await runToolRounds({ conversation: () => [], tools: [], maxRounds: MAX_TOOL_ROUNDS, deps, state: newToolLoopState(), allowDirect: false, finalAnswer });
+    const loop = await runToolRounds({ conversation: () => [], tools: [], maxRounds: MAX_TOOL_ROUNDS, deps, state: newToolLoopState(), finalAnswer });
     await continuations[0]({ calls: [{ id: 'a', name: 'get_pending_tasks', arguments: '{}' }], text: 'Vou ver.' });
     expect(rooms).toEqual([TURN_MAX_OUTPUT_TOKENS, TURN_MAX_OUTPUT_TOKENS, TOOL_ROUND_MAX_TOKENS, TOOL_ROUND_MAX_TOKENS]);
     expect(finalAnswer).toHaveBeenCalledTimes(1);
@@ -802,11 +802,58 @@ describe('no call of a tool turn writes past what the turn reserved', () => {
       }),
     } as unknown as ToolRoundsDeps;
     const finalAnswer = vi.fn();
-    await runToolRounds({ conversation: () => [], tools: [], maxRounds: MAX_TOOL_ROUNDS, deps, state: newToolLoopState(), allowDirect: false, finalAnswer });
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: MAX_TOOL_ROUNDS, deps, state: newToolLoopState(), finalAnswer });
     const rest = await continuations[0]({ calls: [{ id: 'a', name: 'get_pending_tasks', arguments: '{}' }], text: 'Vou ver os teus horários.' });
     expect(await rest!.text()).toContain('Tens duas horas livres');
     expect(rooms).toEqual([TURN_MAX_OUTPUT_TOKENS, TURN_MAX_OUTPUT_TOKENS]);
     expect(finalAnswer).not.toHaveBeenCalled();
+  });
+
+  it('ignores a tool-less streamed answer when allowDirect is false and runs a plain tool round so a confirmation card can be minted', async () => {
+    const state = newToolLoopState();
+    const cancel = vi.fn(async () => {});
+    const upstream = answer('[save_campaign_draft → nome: Viva] Cartão enviado.');
+    Object.defineProperty(upstream, 'body', {
+      configurable: true,
+      get: () => ({ cancel, getReader: () => { throw new Error('must not read ignored stream'); } }),
+    });
+    const deps = {
+      callModelWithTools: vi.fn(async () => ({
+        ok: true,
+        calls: [{ id: '1', name: 'create_or_update_task', arguments: '{"title":"Viva"}' }],
+        text: null,
+        usage: usage(12, 8),
+      })),
+      runTool: vi.fn(async (name: string, args: Record<string, unknown>) => ({
+        status: 'confirmation_required',
+        name,
+        summary: 'Criar a tarefa',
+        args,
+        token: 'tok-card',
+        expiresAt: 1,
+      })),
+      streamRound: vi.fn(async () => ({ kind: 'answer' as const, upstream })),
+    } as unknown as ToolRoundsDeps;
+    const loop = await runToolRounds({ conversation: () => [], tools: [], maxRounds: 1, deps, state, allowDirect: false });
+    expect(deps.callModelWithTools).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalled();
+    expect(state.proposals).toHaveLength(1);
+    expect(state.proposals[0]).toMatchObject({ tool: 'create_or_update_task', token: 'tok-card' });
+    expect(loop.streamed).toBeNull();
+  });
+
+  it('still streams the answer under allowDirect false once a write tool already minted a card in this turn', async () => {
+    const state = newToolLoopState();
+    state.proposals.push({ tool: 'save_campaign_draft', summary: 'Guardar', args: { name: 'Viva' }, token: 'tok', expiresAt: 1 });
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(),
+      streamRound: vi.fn(async () => ({ kind: 'answer' as const, upstream: answer('Confirma no cartão.') })),
+    } as unknown as ToolRoundsDeps;
+    const loop = await runToolRounds({ conversation: () => [], tools: [], maxRounds: 1, deps, state, allowDirect: false });
+    expect(deps.callModelWithTools).not.toHaveBeenCalled();
+    expect(loop.streamed).not.toBeNull();
+    expect(await loop.streamed!.text()).toContain('Confirma no cartão');
   });
 
   it('runs no further round once a provider wrote past its room: what the hold has left is the answer\'s', async () => {

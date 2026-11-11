@@ -84,6 +84,64 @@ const FIELDS: Readonly<Record<string, ReadonlyArray<readonly [key: string, label
     ['initial_budget', 'relocInitialBudget', money('budget_currency')],
     ['budget_currency', 'relocCurrency', currencyAlone('initial_budget')],
   ],
+  // Member writes the Painel chat proposes (confirm on a card — same form language as the tools above).
+  apply_to_job: [
+    ['job_id', 'id', words],
+    ['cover_note', 'notes', prose],
+  ],
+  save_listing: [
+    ['listing_id', 'id', words],
+  ],
+  cancel_booking: [
+    ['booking_id', 'id', words],
+    ['reason', 'notes', prose],
+  ],
+  reschedule_booking: [
+    ['booking_id', 'id', words],
+    ['starts_at', 'relocTravelDate', day],
+  ],
+  attach_documents_to_quote_request: [
+    ['request_id', 'id', words],
+  ],
+  register_for_event: [
+    ['event_id', 'id', words],
+  ],
+  cancel_event_registration: [
+    ['event_id', 'id', words],
+  ],
+  save_market_product: [
+    ['product_id', 'id', words],
+    ['cart_name', 'title', words],
+  ],
+  buy_market_product: [
+    ['product_id', 'id', words],
+  ],
+  join_community_group: [
+    ['group_id', 'id', words],
+    ['name', 'title', words],
+  ],
+  leave_community_group: [
+    ['group_id', 'id', words],
+    ['name', 'title', words],
+  ],
+  save_dependent: [
+    ['full_name', 'title', words],
+    ['relationship', 'relocGoal', words],
+    ['nationality', 'relocOrigin', words],
+  ],
+  remove_dependent: [
+    ['dependent_id', 'id', words],
+  ],
+  seed_post_arrival_plan: [
+    ['arrival_date', 'relocTravelDate', day],
+  ],
+  set_arrival_checklist_step: [
+    ['step_id', 'id', words],
+    ['done', 'relocMilestoneReached', yesNo],
+  ],
+  book_travel_option: [
+    ['option_id', 'id', words],
+  ],
 };
 
 /** The lines of a card: [label, value], each a field its change writes. */

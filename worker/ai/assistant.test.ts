@@ -124,7 +124,7 @@ describe('AiAssistant — deletion and export (the user\'s data rights)', () => 
     assistant.appendMessage(convo.id, { role: 'assistant', content: 'resposta' });
 
     const exported = await (await call('/export')).json() as any;
-    expect(exported.schemaVersion).toBe(1);
+    expect(exported.schemaVersion).toBe(2);
     expect(exported.conversations).toHaveLength(1);
     expect(exported.conversations[0].messages.map((m: any) => m.content)).toEqual(['pergunta', 'resposta']);
   });
@@ -295,6 +295,30 @@ describe('AiAssistant — turns (begin → finish | abort)', () => {
     const next = await (await begin(post, TURN_B)).json() as any;
     expect(next.created).toBe(false);
     expect(next.history.map((m: any) => m.content)).toEqual(['Olá! Conta-me tudo.', 'Quero estudar em Portugal', 'Ótimo! Que curso?']);
+  });
+
+  it('stores confirmation cards with the answer so the browser can redraw them after a reload', async () => {
+    const { post, call } = setupWithPost();
+    const started = await (await begin(post)).json() as any;
+    const proposals = [{
+      tool: 'save_campaign_draft',
+      summary: 'Save the campaign as a draft',
+      args: { name: 'Viva' },
+      token: '1800000000000.camp',
+      expiresAt: 1_800_000_000_000,
+      target: 'campaign:new',
+    }];
+    await post('/turn/finish', {
+      turnId: TURN_A,
+      conversationId: started.conversationId,
+      user: { id: MSG_USER, content: 'Guarda a campanha' },
+      assistant: { id: MSG_ASSISTANT, content: 'Há um cartão à espera.', proposals },
+    });
+    const shown = await (await call('/conversation/by-kind?kind=discovery')).json() as any;
+    expect(shown.conversation.messages.find((m: any) => m.id === MSG_ASSISTANT).proposals).toEqual(proposals);
+    // A retry of the same question gets the cards again with the stored answer.
+    const answered = await (await begin(post, TURN_A, { userMessageId: MSG_USER })).json() as any;
+    expect(answered).toMatchObject({ status: 'answered', assistantMessageId: MSG_ASSISTANT, proposals });
   });
 
   it('keeps an answer\'s tool notes for the turns that follow — never in what the browser reads — and erases them with it', async () => {

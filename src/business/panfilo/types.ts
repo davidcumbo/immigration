@@ -59,6 +59,8 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  /** Open confirmation cards stored with this answer (reload / retry). */
+  proposals?: PanfiloProposal[];
 }
 
 export interface PanfiloConversation {
