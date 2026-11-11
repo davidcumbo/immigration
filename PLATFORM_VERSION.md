@@ -2,12 +2,22 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.4** |
-| **Name** | Full feed capacity weight (~14k posts) + load-ramp as real |
-| **Declared** | 2026-11-11 |
+| **Version** | **1.0.5** |
+| **Name** | Capacity ~100k harden + hybrid public search |
+| **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.3**: Home feed carries every approved post (cap 20_000) so viral/load-ramp weight is real for capacity soak; load-ramp accounts are indexed/listed as real members again. Keeps Panfilo 1.0.2 and admin Utilizadores 1.0.3 (see `.cursor/rules/no-erase-other-sessions.mdc`).
+Shippable patch on top of **1.0.4**: Home page size 10, ETag/304, Redis display counters, social toggle queue aligned to production `himmih-social-toggles`, Shorts slow-network preload/TTFF, load `--network 3g|4g`, hybrid Algolia+FTS public search, AI runtime HITL/tool registry. Keeps full feed weight 1.0.4 and prior releases (see `.cursor/rules/no-erase-other-sessions.mdc`).
+
+## 1.0.5 contents
+
+- Feed: `HOME_PAGE_SIZE=10`, cursor pagination, stable ETag/304, Redis counter bumps on toggles
+- Social writes: `SOCIAL_TOGGLE_PIPELINE=on` → `himmih-social-toggles` + `social_apply_desired_state` (sync fallback)
+- Shorts: 2G/3G `preload=none`, TTFF metric; no player/upload rewrite
+- Load: `gen.mjs --network 3g|4g` + alert/dashboard runbook
+- Search: Postgres FTS primary + Algolia Free public indexes with quota/timeout fallback
+- AI runtime: escalate/get_case/deadlines/HITL drafts + GenAI-safe span attrs
+- Workers traces `head_sampling_rate` 5%; `FEED_FOLLOWING_LIST` soak @ 10%
 
 ## 1.0.4 contents
 
@@ -25,7 +35,7 @@ Shippable patch on top of **1.0.3**: Home feed carries every approved post (cap 
 
 ## 1.0.2 contents
 
-- Merge `release/security-audit-2026-11-09` Ads/community tools into Business Panfilo without dropping case tools
+- Merge `release/combine-panfilo-1.0.2` Ads/community tools into Business Panfilo without dropping case tools
 - Remint/continue confirmation cards (Social + Business) when the model describes a write without calling the tool
 - `assertAdsAccountAccess` on Ads write prepares that take an account id
 - Case desk menu + suggestion chip restored on `/panfilo`
@@ -39,11 +49,4 @@ Shippable patch on top of **1.0.3**: Home feed carries every approved post (cap 
 
 ## Baseline 1.0.0 (2026-11-10)
 
-- First full platform release (HIMMIH social + Business + Ads + Workers + soak/capacity hot-path)
-- Capacity hot-path: `capacity/hot-path-100k` / [#16](https://github.com/davidcumbo/immigration/pull/16)
-- `package.json` `"version"` must equal the table above
-- In-app: Settings footer (`src/lib/PlatformVersionFooter.tsx`) on HIMMIH, Business and Ads
-
-## Next versions
-
-Bump `package.json` `"version"` and this file together on every shippable release, then deploy Workers + Pages from that GitHub tip.
+First version of the entire platform. See git tag / release notes on GitHub.

@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from app.graphs.case_intake import run_intake_turn, thread_id_for, validate_answer_envelope
 from app.schemas.agent import AgentAnswer, AgentName, ConfidenceLevel
 from app.tools.documents import RequestDocumentTool
+from app.tools.escalate import EscalateToHumanTool
 from app.tools.regulations import SearchRegulationsTool
 
 
@@ -101,9 +102,31 @@ async def test_intake_answer_unknown_source() -> None:
     out = await run_intake_turn(
         state=state,
         search_regulations=SearchRegulationsTool(_EmptySearch()),
+        escalate_to_human=EscalateToHumanTool(_Approvals()),
     )
     assert out["answer"]["requires_human_review"] is True
     assert out["answer"]["visa_approval_claimed"] is False
+    assert out.get("pending_approval_id")
+
+
+@pytest.mark.asyncio
+async def test_escalate_to_human_requires_approval() -> None:
+    tool = EscalateToHumanTool(_Approvals())
+    from app.tools.base import ToolContext
+
+    result = await tool.run(
+        ToolContext(
+            tenant_id=uuid4(),
+            case_id=uuid4(),
+            user_id=uuid4(),
+            thread_id="t",
+            agent_name="trip_agent",
+        ),
+        {"category": "regulatory_unknown_source", "reason": "unknown_source", "jurisdiction": "PT"},
+    )
+    assert result.requires_approval is True
+    assert result.approval_id is not None
+    assert result.data["status"] == "awaiting_human_approval"
 
 
 def test_resolve_intent_detects_document_request() -> None:

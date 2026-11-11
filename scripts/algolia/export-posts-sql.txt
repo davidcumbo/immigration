@@ -1,0 +1,21 @@
+-- Template: set :off and :lim then run via MCP execute_sql
+select jsonb_agg(row_to_json(t)) from (
+  select entity_id::text as "objectID",
+         'post'::text as type,
+         left(coalesce(title, summary, 'Post'), 80) as title,
+         left(coalesce(summary,''), 200) as summary,
+         '[]'::jsonb as tags,
+         null::text as author_name,
+         country,
+         language,
+         thumbnail,
+         coalesce(link_path, '/post/' || entity_id::text) as link,
+         0::int as likes_count,
+         extract(epoch from source_created_at)::bigint * 1000 as created_at_ts
+    from public.search_documents
+   where entity_type = 'post'
+     and deleted_at is null
+     and visibility = 'public'
+   order by source_created_at desc nulls last, entity_id asc
+   offset 0 limit 500
+) t;

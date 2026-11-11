@@ -43,3 +43,6 @@ android/keystore.properties
 **/__pycache__/
 *.pyc
 
+
+scripts/algolia/data/
+

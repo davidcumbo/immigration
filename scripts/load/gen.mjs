@@ -32,6 +32,7 @@ import { LruCache } from './lru.mjs';
 import { hash32 } from './ids.mjs';
 import { LOAD_KID, mintToken, privateKeyFromJwk, userSub } from './jwt.mjs';
 import { listScenarios, loadScenario } from './scenarios/index.mjs';
+import { mergeInjection, resolveNetworkProfile } from './networkProfiles.mjs';
 import { ERROR_OUTCOMES, buildStep, buildSummary, defaultOutcome, diffCounters, formatMs, formatNumber, formatPercent, formatRatio, parseConcurrency, renderReport, splitEvenly } from './stats.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -91,6 +92,7 @@ const SPEC = {
   'max-p95-ms': { type: 'number', default: 3000, description: 'SLO: abort when a step\'s p95 latency exceeds this' },
   'request-timeout-ms': { type: 'number', default: 30_000, description: 'per-request timeout (counts as an error)' },
   inject: { type: 'string', default: null, description: 'JSON for POST /__inject applied for the whole run, e.g. {"latencyMs":200,"errorRate":0.05}' },
+  network: { type: 'string', default: null, description: 'slow-path profile: 3g | 4g | unmetered (merges into /__inject; explicit --inject keys win)' },
   key: { type: 'string', default: DEFAULT_KEY_FILE, description: 'private JWK written by fake-supabase.mjs' },
   out: { type: 'string', default: null, description: 'report path (default scripts/load/out/<scenario>-<timestamp>.json)' },
   quiet: { type: 'boolean', default: false, description: 'no per-step progress lines' },
@@ -510,14 +512,16 @@ async function main() {
   const slo = { maxErrorRate: values.maxErrorRate, maxP95Ms: values.maxP95Ms };
   const settleMs = values.settleSeconds !== null ? values.settleSeconds * 1000 : (scenario.settleMs ?? 0);
   const threadCount = values.threads ?? Math.max(1, (os.availableParallelism?.() ?? os.cpus().length) - 1);
-  const injection = values.inject ? JSON.parse(values.inject) : null;
+  const explicitInject = values.inject ? JSON.parse(values.inject) : null;
+  const networkProfile = resolveNetworkProfile(values.network);
+  const injection = mergeInjection(explicitInject, networkProfile);
   const startedAt = new Date();
   const outFile = values.out ?? path.join(HERE, 'out', `${scenario.name}-${startedAt.toISOString().replace(/[:.]/g, '-')}.json`);
 
   const preflightResult = await preflight(values, privateJwk);
   if (!values.quiet) {
     console.log(`[gen] ${scenario.name}: ${scenario.description}`);
-    console.log(`[gen] base=${values.base} fake=${values.fake} users=${formatNumber(values.users)} threads=${threadCount} steps=${concurrency.join(',')} × ${scenario.burst ? 'burst' : `${values.stepSeconds} s`}${settleMs ? ` (+${settleMs / 1000} s settle)` : ''}`);
+    console.log(`[gen] base=${values.base} fake=${values.fake} users=${formatNumber(values.users)} threads=${threadCount} steps=${concurrency.join(',')} × ${scenario.burst ? 'burst' : `${values.stepSeconds} s`}${settleMs ? ` (+${settleMs / 1000} s settle)` : ''}${values.network ? ` network=${values.network}` : ''}`);
   }
 
   if (injection) {

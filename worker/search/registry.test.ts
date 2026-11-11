@@ -22,7 +22,10 @@ function readMigration(name: string): string {
 
 describe('searchable content registry', () => {
   it('covers exactly the entity types the database projects', () => {
-    const sql = readMigration('20260912120000_search_projection.sql');
+    const sql = [
+      readMigration('20260912120000_search_projection.sql'),
+      readMigration('20261111223000_search_organizations.sql'),
+    ].join('\n');
     // The trigger adapter's table -> type mapping is the authoritative list.
     const mapped = Array.from(
       sql.matchAll(/WHEN '[a-z_]+' THEN '([a-z_]+)'/g),
@@ -35,15 +38,25 @@ describe('searchable content registry', () => {
   });
 
   it('gives every type a hydration branch in the RPC', () => {
-    const sql = readMigration('20260912121000_search_retrieval_and_hydration.sql');
+    const sql = [
+      readMigration('20260912121000_search_retrieval_and_hydration.sql'),
+      readMigration('20261111223000_search_organizations.sql'),
+    ].join('\n');
     for (const type of SEARCH_ENTITY_TYPES) {
       expect(sql, `hydration branch for ${type}`).toContain(`'${type}'`);
     }
   });
 
   it('gives every type a bucket in the hydration RPC', () => {
-    const sql = readMigration('20260912121000_search_retrieval_and_hydration.sql');
+    const sql = [
+      readMigration('20260912121000_search_retrieval_and_hydration.sql'),
+      readMigration('20261111223000_search_organizations.sql'),
+    ].join('\n');
     for (const type of SEARCH_ENTITY_TYPES) {
+      if (type === 'organization') {
+        expect(sql, `bucket for ${type}`).toContain('organization_ids');
+        continue;
+      }
       expect(sql, `bucket for ${type}`).toMatch(new RegExp(`WHERE t = '${type}'`));
     }
   });

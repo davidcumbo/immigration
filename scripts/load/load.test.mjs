@@ -668,3 +668,17 @@ describe('cli.mjs and lru.mjs', () => {
     expect(() => new LruCache(0)).toThrow(RangeError);
   });
 });
+
+describe('networkProfiles.mjs — 3G/4G injection for capacity-100k', () => {
+  it('resolves 3g/4g/unmetered and merges with explicit inject', async () => {
+    const { resolveNetworkProfile, mergeInjection } = await import('./networkProfiles.mjs');
+    expect(resolveNetworkProfile('3g')).toMatchObject({ latencyMs: 300, errorRate: 0.02 });
+    expect(resolveNetworkProfile('4g')).toMatchObject({ latencyMs: 120 });
+    expect(resolveNetworkProfile('unmetered')).toBeNull();
+    expect(() => resolveNetworkProfile('5g')).toThrow(/Unknown --network/);
+    expect(mergeInjection({ errorRate: 0.1 }, resolveNetworkProfile('3g'))).toMatchObject({
+      latencyMs: 300,
+      errorRate: 0.1,
+    });
+  });
+});

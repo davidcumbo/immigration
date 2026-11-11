@@ -59,8 +59,9 @@ import {
   type RankedResult,
 } from './ranking';
 
-export const SEARCH_DEFAULT_LIMIT = 20;
-export const SEARCH_MAX_LIMIT = 50;
+/** First page and every page: at most 10 light rows (owner hybrid-search MVP). */
+export const SEARCH_DEFAULT_LIMIT = 10;
+export const SEARCH_MAX_LIMIT = 10;
 export const SEARCH_MIN_QUERY_LENGTH = 2;
 export const SUGGEST_DEFAULT_LIMIT = 8;
 export const SUGGEST_MAX_LIMIT = 10;

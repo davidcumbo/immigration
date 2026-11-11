@@ -91,10 +91,14 @@ const INTENT_LEXICON: Readonly<Record<Exclude<SearchIntent, 'entity_lookup' | 'g
   commerce: [
     'comprar', 'compra', 'vender', 'venda', 'barato', 'barata', 'preco', 'usado', 'novo',
     'mercado', 'produto', 'loja',
+    'empresa', 'empresas', 'organizacao', 'organizacoes', 'companhia',
     'buy', 'sell', 'selling', 'cheap', 'price', 'used', 'secondhand', 'marketplace',
     'product', 'shop', 'deal', 'bargain',
+    'company', 'companies', 'organization', 'organisation',
     'acheter', 'vendre', 'vente', 'pas cher', 'prix', 'occasion', 'marche', 'produit',
+    'entreprise', 'entreprises',
     'comprar', 'vender', 'barato', 'precio', 'usado', 'mercado', 'tienda',
+    'empresa', 'empresas', 'organizacion',
     'iphone', 'telemovel', 'telefone', 'phone', 'portatil', 'laptop', 'carro', 'car',
   ],
   education: [
@@ -158,35 +162,38 @@ const INTENT_LEXICON: Readonly<Record<Exclude<SearchIntent, 'entity_lookup' | 'g
     'video', 'youtube', 'short', 'reels', 'curto', 'imag', 'foto', 'photo',
     'conteudo', 'content', 'contenu', 'contenido', 'publicac', 'post',
     'artigo', 'article', 'articulo', 'noticia', 'news', 'actualite', 'picture',
+    // Polls ride on posts (question text is projected into the parent post).
+    'sondag', 'enquete', 'poll', 'votacao', 'voto', 'opcoes',
   ],
 };
 
 /** Which types an intent promotes, and by how much. Bounded so relevance stays dominant. */
 const INTENT_BOOSTS: Readonly<Record<SearchIntent, Readonly<Partial<Record<SearchEntityType, number>>>>> = {
-  employment:    { job: 2.2, service: 0.6, community_group: 0.4, post: 0.2 },
+  employment:    { job: 2.2, organization: 1.2, service: 0.6, community_group: 0.4, post: 0.2 },
   housing:       { accommodation: 2.2, post: 0.3, community_group: 0.3, service: 0.2 },
-  commerce:      { market_item: 2.2, service: 0.6, post: 0.2 },
-  education:     { scholarship: 2.2, blog_post: 0.5, service: 0.3, community_group: 0.2 },
+  commerce:      { market_item: 2.2, organization: 1.8, service: 0.6, post: 0.2 },
+  education:     { scholarship: 2.2, business: 1.4, organization: 1.0, blog_post: 0.5, service: 0.3, community_group: 0.2 },
   service:       { service: 2.0, business: 1.6, blog_post: 0.3 },
   support:       { help_request: 2.2, community_group: 0.5, post: 0.3 },
   event:         { event: 2.2, community_group: 0.4 },
   community:     { community_group: 2.0, profile: 0.4 },
-  media:         { short: 2.2, post: 1.6, blog_post: 1.0 },
-  entity_lookup: { profile: 2.2, business: 1.8, community_group: 0.3 },
+  media:         { short: 2.2, post: 1.8, blog_post: 1.0 },
+  entity_lookup: { profile: 2.2, business: 1.8, organization: 1.6, community_group: 0.3 },
   general:       {},
 };
 
 const PRIMARY_TYPES: Readonly<Record<SearchIntent, readonly SearchEntityType[]>> = {
-  employment:    ['job', 'service'],
+  employment:    ['job', 'organization', 'service'],
   housing:       ['accommodation'],
-  commerce:      ['market_item', 'service'],
-  education:     ['scholarship', 'blog_post'],
+  commerce:      ['market_item', 'organization', 'service'],
+  // Institutions (business) + scholarships + guides — "universidade em Lisboa" must surface schools.
+  education:     ['scholarship', 'business', 'organization', 'blog_post'],
   service:       ['service', 'business'],
   support:       ['help_request'],
   event:         ['event'],
   community:     ['community_group'],
-  media:         ['short', 'post'],
-  entity_lookup: ['profile', 'business'],
+  media:         ['short', 'post', 'blog_post'],
+  entity_lookup: ['profile', 'business', 'organization'],
   general:       [],
 };
 
@@ -194,7 +201,8 @@ const PRIMARY_TYPES: Readonly<Record<SearchIntent, readonly SearchEntityType[]>>
 const LOCATION_PATTERN =
   /(?:^|\s)(?:em|no|na|in|at|à|a|en|dans)\s+([\p{L}][\p{L}\-']{1,28}(?:\s+[\p{L}][\p{L}\-']{1,28})?)\s*$/iu;
 
-export const SEARCH_MAX_QUERY_LENGTH = 200;
+/** Long natural-language phrases (PT/FR/ES/EN) stay under one typed sentence. */
+export const SEARCH_MAX_QUERY_LENGTH = 280;
 
 /** Accent-folded, lowercased. Mirrors the database's paths_normalize_text(). */
 export function foldText(value: string): string {
