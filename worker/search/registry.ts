@@ -55,6 +55,7 @@ export type SearchGroup =
   | 'opportunities'
   | 'commerce'
   | 'places'
+  | 'events'
   | 'content'
   | 'help';
 
@@ -82,7 +83,8 @@ export const SEARCH_REGISTRY: Readonly<Record<SearchEntityType, SearchTypeDefini
   service:         { type: 'service',         group: 'commerce',      filters: [],                              baseWeight: 0.15 },
   market_item:     { type: 'market_item',     group: 'commerce',      filters: ['category'],                    baseWeight: 0.15 },
   accommodation:   { type: 'accommodation',   group: 'places',        filters: ['country', 'city', 'category'], baseWeight: 0.20 },
-  event:           { type: 'event',           group: 'places',        filters: ['country', 'city', 'category'], baseWeight: 0.20 },
+  // Own heading ("Eventos") — must not share "Destino" with country rows.
+  event:           { type: 'event',           group: 'events',        filters: ['country', 'city', 'category'], baseWeight: 0.20 },
   post:            { type: 'post',            group: 'content',       filters: [],                              baseWeight: 0.10 },
   short:           { type: 'short',           group: 'content',       filters: ['country', 'category'],         baseWeight: 0.10 },
   blog_post:       { type: 'blog_post',       group: 'content',       filters: ['category'],                    baseWeight: 0.10 },

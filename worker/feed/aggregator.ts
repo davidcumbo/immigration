@@ -63,7 +63,8 @@ export const HOME_PAGE_SIZE = 20;
 export const HOME_STORIES_LIMIT = 12;
 export const HOME_SHORTS_LIMIT = 6;
 /** How many ranked ids one session holds: five pages of twenty is where the Feed says "caught up". */
-export const HOME_SESSION_MAX_IDS = 200;
+/** Full shared pool (matches feed_pool_posts / POOL_SIZES.posts) so capacity weight is scrollable. */
+export const HOME_SESSION_MAX_IDS = 20_000;
 /** How many posts from the viewer's own following list may join the candidates on a new session. */
 export const FOLLOWING_MERGE_MAX = 50;
 

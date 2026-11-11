@@ -676,7 +676,7 @@ export const FEED_RANKER_SETTINGS = Object.freeze({
 Object.assign(rpc, {
   // worker/feed/leaves.ts — viewer-independent leaves, cached by the Worker and refreshed by its cron.
   feed_ranker_settings: () => FEED_RANKER_SETTINGS,
-  feed_pool_posts: (body) => feedPoolPosts(boundedInt(body.p_limit, 400, 50, 1000)),
+  feed_pool_posts: (body) => feedPoolPosts(boundedInt(body.p_limit, 20000, 50, 20000)),
   feed_pool_stories: (body) => feedPoolStories(boundedInt(body.p_limit, 100, 12, 400)),
   feed_pool_shorts_viral: (body) => feedPoolShortsViral(boundedInt(body.p_limit, 60, 1, 60)),
   // Per viewer: the vector names the caller (the Worker refuses one that does not).

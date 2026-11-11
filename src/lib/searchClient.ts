@@ -31,7 +31,7 @@ export type SearchEntityType =
   | 'blog_post' | 'help_request' | 'turismo_journey' | 'country';
 
 export type SearchGroup =
-  | 'people' | 'communities' | 'opportunities' | 'commerce' | 'places' | 'content' | 'help';
+  | 'people' | 'communities' | 'opportunities' | 'commerce' | 'places' | 'events' | 'content' | 'help';
 
 export interface SearchResult {
   id: string;

@@ -41,7 +41,8 @@ export class LeafUnavailable extends Error {
 
 /** Colo entries live a minute: the Cache API cannot be purged per key, so this bounds staleness. */
 const COLO_TTL_SECONDS = 60;
-export const POOL_SIZES = Object.freeze({ posts: 400, stories: 100, shorts_viral: 60 });
+/** Full approved-post capacity (~14k today). Cap matches feed_pool_posts SQL. */
+export const POOL_SIZES = Object.freeze({ posts: 20_000, stories: 100, shorts_viral: 60 });
 export const HYDRATE_BATCH_MAX = 50;
 
 export type FeedPool = 'posts' | 'stories' | 'shorts_viral';

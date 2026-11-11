@@ -87,6 +87,8 @@ function fakeSupabase(overrides: Partial<Record<string, (body: any) => unknown>>
     feed_viewer_overlay: (body) => ({ stamped: body.p_post_ids.slice(0, 1), reposted: [], saved: [], blocked: [] }),
     get_cached_feed_page: () => ({ posts: [{ id: uuid(9999) }], turismo: [{ id: uuid(600), created_at: hoursAgo(2), user_id: uuid(2001) }], journeys: [], events: [], help: [] }),
     shorts_playback_facts: (body) => body.p_ids.map((id: string) => ({ id, author_user_id: uuid(1) })),
+    // Home Shorts mint fails closed without this; empty = nobody blocked.
+    rec_blocked_among: () => [],
     ...overrides,
   };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -509,7 +511,12 @@ describe('assembleHomePage', () => {
   });
 
   it('caps a session at HOME_SESSION_MAX_IDS', async () => {
-    const big = Array.from({ length: 300 }, (_, i) => ({ ...POOL_POSTS[0], id: uuid(10_000 + i), created_at: hoursAgo(i / 10) }));
+    const big = Array.from({ length: HOME_SESSION_MAX_IDS + 50 }, (_, i) => ({
+      ...POOL_POSTS[0],
+      id: uuid(10_000 + i),
+      created_at: hoursAgo(i / 10),
+      likes_count: i % 7,
+    }));
     const { fetchMock } = fakeSupabase({ feed_pool_posts: () => big });
     vi.stubGlobal('fetch', fetchMock);
     const kv = fakeKv();
@@ -605,7 +612,7 @@ describe('GET /api/home/page', () => {
     vi.stubGlobal('fetch', fetchMock);
     const response = await handleHomePage(get(), makeEnv(), deps());
     expect(response.status).toBe(200);
-    expect(response.headers.get('Cache-Control')).toBe('private, max-age=10');
+    expect(response.headers.get('Cache-Control')).toBe('private, max-age=30');
     expect(response.headers.get('Vary')).toBe('Authorization');
     const body = await response.json() as { cursor: string | null; shorts: { rows: unknown[] } };
     expect(body.cursor).toBeTruthy();
