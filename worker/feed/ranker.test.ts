@@ -61,10 +61,30 @@ describe('shared pieces', () => {
 });
 
 describe('rankPosts (rec_feed_posts)', () => {
-  it('without personalization returns the pool newest first with reason "recent"', () => {
-    const ranked = rankPosts([post(3), post(1), post(2)], vector({ personalized: false }), SETTINGS, { nowMs: NOW });
-    expect(ranked.map((r) => r.id)).toEqual([uuid(1), uuid(2), uuid(3)]);
-    expect(ranked.every((r) => r.reason === 'recent' && r.score === 0)).toBe(true);
+  it('without personalization ranks high-engagement (viral) posts ahead of fresher quiet ones', () => {
+    const ranked = rankPosts([
+      post(1, { likes_count: 0 }),
+      post(2, { likes_count: 2000, comments_count: 100 }),
+      post(3, { likes_count: 5 }),
+    ], vector({ personalized: false }), SETTINGS, { nowMs: NOW });
+    expect(ranked.map((r) => r.id)).toEqual([uuid(2), uuid(3), uuid(1)]);
+    expect(ranked[0]?.reason).toBe('popular');
+    expect(ranked.every((r) => r.score === 0)).toBe(true);
+  });
+
+  it('keeps older viral posts inside the candidate cut when the pool is larger than candidate_pool', () => {
+    const lim = { ...(SETTINGS.limits ?? {}), candidate_pool: 4 };
+    const settings = { ...SETTINGS, limits: lim };
+    const pool = [
+      post(1, { likes_count: 0 }),
+      post(2, { likes_count: 0 }),
+      post(3, { likes_count: 0 }),
+      post(4, { likes_count: 0 }),
+      post(50, { likes_count: 5000, comments_count: 800, reposts_count: 100 }),
+    ];
+    const ranked = rankPosts(pool, vector({ personalized: false }), settings, { nowMs: NOW });
+    expect(ranked.map((r) => r.id)).toContain(uuid(50));
+    expect(ranked[0]?.id).toBe(uuid(50));
   });
 
   it('a matching topic and country, or a followed author, lifts a post above a fresher stranger', () => {

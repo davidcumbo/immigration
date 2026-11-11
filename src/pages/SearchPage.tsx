@@ -36,6 +36,19 @@ import '../components/ui/listRows.css';
 import './contentPages.css';
 import { mediaSrc } from '../lib/platform';
 import { useGoBack } from '../hooks/useGoBack';
+import { countryCodeByName } from '../lib/geo/countries';
+
+/**
+ * Country pages live at `/countries/<iso2>` (ISO list). Search used to emit the
+ * database UUID (`/countries/<uuid>`), which CountryDetailPage correctly rejects.
+ */
+function searchResultHref(result: SearchResult): string {
+  if (result.type === 'country') {
+    const code = countryCodeByName(result.title);
+    if (code) return `/countries/${code.toLowerCase()}`;
+  }
+  return result.link;
+}
 
 /**
  * Unified search.
@@ -82,6 +95,7 @@ const GROUP_LABEL_KEYS: Record<SearchGroup, string> = {
   opportunities: 'jobs',
   commerce: 'market',
   places: 'destination',
+  events: 'events',
   content: 'contentLabel',
   help: 'help',
 };
@@ -724,7 +738,7 @@ function MediaTile({
 
   return (
     <Link
-      to={result.link}
+      to={searchResultHref(result)}
       onClick={() => onOpen(result)}
       aria-label={result.title}
       className="group relative block aspect-[4/3] overflow-hidden bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
@@ -783,8 +797,9 @@ function TypedRow({ result, onOpen, t }: { result: SearchResult; onOpen: (result
   const about = [t(TYPE_LABEL_KEYS[result.type]) || result.type, result.category, result.location].filter(Boolean).join(' · ');
   const people = [result.author?.name, ...metricEntries.map(([key, value]) => `${value} ${t(key) || key}`)].filter(Boolean).join(' · ');
 
+  const href = searchResultHref(result);
   return (
-    <Link to={result.link} onClick={() => onOpen(result)} className="ui-list-row">
+    <Link to={href} onClick={() => onOpen(result)} className="ui-list-row">
       <span className="ui-row-thumb" aria-hidden="true">
         {result.thumbnail
           ? <img src={mediaSrc(result.thumbnail)} alt="" referrerPolicy="no-referrer" />

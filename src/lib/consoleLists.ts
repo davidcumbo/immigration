@@ -169,8 +169,8 @@ export async function fetchConsoleReports({ page, status }: { page: number; stat
 }
 
 export async function fetchConsolePeople({ page, status, search }: ConsoleListQuery<PersonStatusFilter>): Promise<ConsolePage<ConsolePerson>> {
-  // Prefer the staff RPC: excludes load-ramp test accounts and avoids exact COUNT over
-  // profiles_private (that path timed out at ~780k rows and broke Utilizadores).
+  // Prefer the staff RPC: paginated list of all profiles (including capacity load-ramp).
+  // Unfiltered total is estimated so Utilizadores stays fast at ~780k rows.
   const term = postgrestSearchTerm(search) ?? '';
   const { data: rpcData, error: rpcError } = await supabase.rpc('console_list_people', {
     p_page: Math.max(0, Math.floor(page)),
@@ -191,12 +191,11 @@ export async function fetchConsolePeople({ page, status, search }: ConsoleListQu
     };
   }
 
-  // Fallback if the migration is not on this environment yet: estimated count + hide load-ramp.
+  // Fallback if the migration is not on this environment yet: estimated count.
   const [from, to] = range(page);
   let query = supabase
     .from('profiles_private')
     .select('id, full_name, email, avatar_url, status, is_banned, created_at, deactivated_until', { count: 'estimated' })
-    .or('email.is.null,email.not.ilike.load-ramp-%@himmih.internal')
     .order('created_at', { ascending: false })
     .range(from, to);
   if (status === 'banned') query = query.or('is_banned.eq.true,status.eq.banned');

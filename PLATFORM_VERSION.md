@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.3** |
-| **Name** | Admin Utilizadores at scale + browse TTL (keeps 1.0.2 Panfilo) |
+| **Version** | **1.0.4** |
+| **Name** | Full feed capacity weight (~14k posts) + load-ramp as real |
 | **Declared** | 2026-11-11 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.2**: staff people list no longer exact-counts ~780k load-ramp rows; feed/sidebar TTLs share hot-path reads longer. **Does not replace** the Business Panfilo / Ads combine from 1.0.2 — both stay on this tip (see `.cursor/rules/no-erase-other-sessions.mdc`).
+Shippable patch on top of **1.0.3**: Home feed carries every approved post (cap 20_000) so viral/load-ramp weight is real for capacity soak; load-ramp accounts are indexed/listed as real members again. Keeps Panfilo 1.0.2 and admin Utilizadores 1.0.3 (see `.cursor/rules/no-erase-other-sessions.mdc`).
+
+## 1.0.4 contents
+
+- `feed_pool_posts` returns up to 20_000 approved posts (engagement-ordered); Worker `POOL_SIZES.posts` + `HOME_SESSION_MAX_IDS` + ranker `candidate_pool` match
+- Ranker keeps recent+viral mix when a cut is needed; non-personalized ranks by engagement
+- Load-ramp profiles re-included in Search projection + staff people list; short Search queries use title-only path
+- Search country Destino links use ISO2 (DB + FE); events stay in the events group
 
 ## 1.0.3 contents
 
@@ -39,5 +46,4 @@ Shippable patch on top of **1.0.2**: staff people list no longer exact-counts ~7
 
 ## Next versions
 
-- Patch/minor/major only after the change is on GitHub.
-- Deploy production only from the git commit that carries the new version.
+Bump `package.json` `"version"` and this file together on every shippable release, then deploy Workers + Pages from that GitHub tip.

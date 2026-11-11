@@ -18,9 +18,9 @@
  *
  * KNOWN DIFFERENCES FROM THE SQL (documented, not hidden):
  *   - rec_feed_posts also unions the followed businesses' and followed users' posts from the
- *     WHOLE table (100 each). The pool is the newest N approved posts; a followed author whose
- *     latest post is older than the pool is not a candidate here unless it arrives through the
- *     `extra` candidates — the viewer's own "following" list, filled on write
+ *     WHOLE table (100 each). The shared pool mixes newest + highest-engagement posts; a
+ *     followed author whose latest post is outside that mix is not a candidate here unless it
+ *     arrives through the `extra` candidates — the viewer's own "following" list, filled on write
  *     (worker/events/fanout.ts) and read by the aggregator when FEED_FOLLOWING_LIST is on.
  *   - Exploration jitter uses a different hash (it is randomness either way).
  *   - already_seen reads the viewer's recent exposures (bounded) rather than every exposure.
@@ -245,10 +245,33 @@ export interface RankContext {
   nowMs: number;
 }
 
+function postEngagement(post: PoolPost): number {
+  return Math.max(0, (post.likes_count || 0) + 2 * (post.comments_count || 0) + 3 * (post.reposts_count || 0));
+}
+
+/** Keep newest half and highest-engagement half so viral capacity posts stay candidates. */
+export function selectPostCandidates(pool: readonly PoolPost[], poolSize: number): PoolPost[] {
+  if (pool.length <= poolSize) return [...pool];
+  const recentN = Math.ceil(poolSize / 2);
+  const byFresh = [...pool].sort((a, b) => byDate(a.created_at, b.created_at));
+  const selected = new Map<string, PoolPost>();
+  for (const post of byFresh.slice(0, recentN)) selected.set(post.id, post);
+  const byViral = [...pool].sort((a, b) => postEngagement(b) - postEngagement(a) || byDate(a.created_at, b.created_at));
+  for (const post of byViral) {
+    if (selected.size >= poolSize) break;
+    if (!selected.has(post.id)) selected.set(post.id, post);
+  }
+  for (const post of byFresh) {
+    if (selected.size >= poolSize) break;
+    if (!selected.has(post.id)) selected.set(post.id, post);
+  }
+  return [...selected.values()];
+}
+
 /**
  * Every pool post the viewer may see, best first. The caller pages the result; nothing here
  * depends on the page. `extra` are the viewer's own candidates (the following list): they join
- * after the pool's newest-N cut, as the SQL's two follow-based UNION branches do.
+ * after the pool's recent+viral cut, as the SQL's two follow-based UNION branches do.
  */
 export function rankPosts(pool: readonly PoolPost[], vector: ViewerVector, settings: RankerSettings, ctx: RankContext, extra: readonly PoolPost[] = []): RankedItem[] {
   const w = settings.weights?.home_feed ?? {};
@@ -256,17 +279,23 @@ export function rankPosts(pool: readonly PoolPost[], vector: ViewerVector, setti
   const halfLife = knob(w, 'freshness_half_life_hours', 30, 1, 100_000);
   const perAuthor = Math.max(1, Math.trunc(knob(lim, 'max_per_author', 2, 1, 1_000)));
   const perTopic = Math.max(1, Math.trunc(knob(lim, 'max_per_topic', 3, 1, 1_000)));
-  const poolSize = Math.max(50, Math.min(1_000, Math.trunc(knob(lim, 'candidate_pool', 300, 50, 1_000))));
+  // Default/max 20_000: rank the full shared pool so capacity weight (incl. viral) is real.
+  const poolSize = Math.max(50, Math.min(20_000, Math.trunc(knob(lim, 'candidate_pool', 20_000, 50, 20_000))));
   const personalized = vector.personalized === true && surfaceOn(settings, 'home_feed');
   const sets = viewerSets(vector);
 
-  // The SQL takes the newest `candidate_pool` posts; the pool may hold more.
-  const newest = [...pool].sort((a, b) => byDate(a.created_at, b.created_at)).slice(0, poolSize);
-  const known = new Set(newest.map((post) => post.id));
-  const candidates = extra.length === 0 ? newest : [...newest, ...extra.filter((post) => !known.has(post.id))];
+  const mixed = selectPostCandidates(pool, poolSize);
+  const known = new Set(mixed.map((post) => post.id));
+  const candidates = extra.length === 0 ? mixed : [...mixed, ...extra.filter((post) => !known.has(post.id))];
 
   if (!personalized) {
-    return [...candidates].sort((a, b) => byDate(a.created_at, b.created_at)).map((post) => ({ id: post.id, score: 0, reason: 'recent' }));
+    return [...candidates]
+      .sort((a, b) => postEngagement(b) - postEngagement(a) || byDate(a.created_at, b.created_at))
+      .map((post) => ({
+        id: post.id,
+        score: 0,
+        reason: postEngagement(post) >= 100 ? 'popular' : 'recent',
+      }));
   }
 
   const wInterest = knob(w, 'w_interest', 3.0, 0, 20);
@@ -284,7 +313,7 @@ export function rankPosts(pool: readonly PoolPost[], vector: ViewerVector, setti
     if (isBlocked(vector, post.id, post.author_id, post.country_id, topics, sets)) continue;
     const isFollowed = (!!post.business_id && sets.followedBusinesses.has(post.business_id))
       || (!!post.author_id && sets.followedUsers.has(post.author_id));
-    const engagement = Math.max(0, (post.likes_count || 0) + 2 * (post.comments_count || 0) + 3 * (post.reposts_count || 0));
+    const engagement = postEngagement(post);
     const quality = Math.min(1, Math.log(1 + engagement) / Math.log(100));
     const score = wInterest * topicMatch(vector, topics)
       + wCountry * weight(vector.country, post.country_id)
