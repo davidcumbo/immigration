@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
 import { safeExternalHref } from '../lib/safeUrl';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { readPanfiloOpen, readPanfiloStart } from '../lib/panfiloLaunch';
@@ -51,6 +51,7 @@ import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
 import { RelocationDashboardSkeleton } from '../components/relocation/RelocationDashboardSkeleton';
 import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals, type ProposalCard } from '../components/ai/AssistantProposals';
+import { fillCopy } from '../lib/bookingTime';
 import { ChatMarkdown } from '../components/journey/ChatMarkdown';
 import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions } from '../components/ai/PanfiloChat';
 import { PanfiloOpeningShell } from '../components/ai/PanfiloOpeningShell';
@@ -450,15 +451,19 @@ export function MyJourneyPage() {
   // shared with the interview-prep chat's own starring), not local-only state.
   const [discoveryStarredIds, setDiscoveryStarredIds] = useState<Set<string>>(new Set());
   const [showDiscoveryStarredOnly, setShowDiscoveryStarredOnly] = useState(false);
+  // After confirm/dismiss, ask Panfilo to continue (wired once handleSendDiscoveryMessage exists).
+  const continueAfterSocialCardRef = useRef<(proposal: ProposalCard, kind: 'confirmed' | 'dismissed') => void>(() => {});
   // The changes Panfilo.ai proposes in this chat (a task, a milestone, a budget item, the relocation
   // plan): cards the member confirms — nothing is written on the model's say-so. The tools write
   // the same tables the tabs read, so an applied change refreshes the page's data in place.
   const assistantProposals = useAssistantProposals({
     userId: user?.id,
-    onApplied: () => {
-      if (!user?.id) return;
-      invalidateJourneyCache(user.id);
-      void fetchData(user.id, { silent: true });
+    onApplied: (proposal) => {
+      if (user?.id) {
+        invalidateJourneyCache(user.id);
+        void fetchData(user.id, { silent: true });
+      }
+      continueAfterSocialCardRef.current(proposal, 'confirmed');
     },
   });
   const proposalCards = (cards: ProposalCard[]) => (
@@ -466,7 +471,11 @@ export function MyJourneyPage() {
       proposals={cards}
       applying={assistantProposals.applying}
       onApply={(proposal) => void assistantProposals.apply(proposal)}
-      onDismiss={assistantProposals.dismiss}
+      onDismiss={(token) => {
+        const card = assistantProposals.proposals.find((item) => item.token === token);
+        assistantProposals.dismiss(token);
+        if (card) continueAfterSocialCardRef.current(card, 'dismissed');
+      }}
       onReprepare={(proposal, args) => void assistantProposals.reprepare(proposal, args)}
     />
   );
@@ -1065,6 +1074,12 @@ export function MyJourneyPage() {
     assistantProposals.clearNotice();
     if (overrideText === undefined) setDiscoveryInput('');
     void persistDiscoveryMessage('user', text);
+  };
+  continueAfterSocialCardRef.current = (proposal, kind) => {
+    const summary = proposal.summary || proposal.tool;
+    const template = t(kind === 'confirmed' ? 'panfiloCardContinueConfirmed' : 'panfiloCardContinueDismissed');
+    const text = fillCopy(template, { summary });
+    queueMicrotask(() => handleSendDiscoveryMessage(text));
   };
   const handleResetDiscoveryChat = async () => {
     // Under v2 the next turn starts a new conversation (with this same opening) on the server,
@@ -2825,12 +2840,6 @@ export function MyJourneyPage() {
           }
         />
         )}
-
-        <div className="mb-3 px-1">
-          <Link to="/panfilo/case" className="text-xs font-bold text-accent hover:underline">
-            Open Panfilo case
-          </Link>
-        </div>
 
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (

@@ -1,8 +1,18 @@
 import { TURN_TOOL_NOTES, type TurnHistoryMessage } from "../../ai/assistant";
 import { withServerSafetyRules } from "../../ai/safety";
+import { PROPOSAL_NOTE_MARK } from "../../../src/lib/panfiloDashboard";
+import { scrubFakeToolProse, scrubUnmintedCardClaims } from "../../../src/lib/panfiloProposals";
+import {
+  asksForConfirmationCard,
+  inventedClaimToolNote,
+  latestFakeToolClaimFromHistory,
+  latestFakeToolClaimFromText,
+  remintProposalIfNeeded,
+} from "../../ai/remintProposal";
 import {
   completeToolTurn,
   newToolLoopState,
+  proposalItemsOf,
   runToolRounds,
   toolRoundLimit,
   toolTurnReservation,
@@ -13,6 +23,7 @@ import {
   MESSAGES,
   TURN_MAX_OUTPUT_TOKENS,
   cleanHistory,
+  syntheticUpstream,
   type ModelMessage,
   type PreparedTurn,
   type TextModelDeps,
@@ -84,13 +95,25 @@ export function keepBusinessLinks(text: string, known: ReadonlySet<string>): str
   return text.replace(MARKDOWN_LINK, (whole, label: string, href: string) => (SECTION_PATHS.has(href) || known.has(href.toLowerCase()) ? whole : label));
 }
 
+/** Business answers: drop invented "[tool → …]" prose the model writes instead of minting a card. */
+export function scrubBusinessAnswer(text: string, minted = true): string {
+  return scrubUnmintedCardClaims(scrubFakeToolProse(text), minted);
+}
+
 /**
  * What this answer's tools did, in short, stored with it for the next turns: the cards proposed
  * first (so the model never proposes the same draft again as new), then the newest reads.
  */
 export function businessToolNotes(state: ToolLoopState): string | null {
   const name = (tool: string) => (findBusinessTool(tool) ? tool : "unknown");
-  const lines: string[] = state.proposals.map(({ tool, summary }) => `- ${name(tool)} (a card was shown; it may since have been confirmed, dismissed or have expired): ${JSON.stringify(summary)}`);
+  // Same mark as the journey chat: older answers keep only the proposal lines (assistant.ts proposalLines).
+  const lines: string[] = state.proposals.map(({ tool, summary, args }) =>
+    `- ${name(tool)}${PROPOSAL_NOTE_MARK}; pode já ter sido confirmada, recusada ou ter expirado): ${JSON.stringify(summary)}; argumentos ${JSON.stringify(args)}`);
+  // When the model invented a card in prose and finalize will scrub it, keep the claim for the next ask.
+  if (state.proposals.length === 0) {
+    const invented = latestFakeToolClaimFromText(state.toollessProse);
+    if (invented) lines.push(inventedClaimToolNote(invented));
+  }
   for (const { tool, result } of [...state.toolResults].reverse()) {
     lines.push(`- ${name(tool)}: ${result.length <= TOOL_NOTE_ENTRY_MAX_CHARS ? result : `${result.slice(0, TOOL_NOTE_ENTRY_MAX_CHARS - 1)}…`}`);
   }
@@ -143,15 +166,23 @@ export function businessPanfiloPlan(input: { language: string; now: string; orgI
           : { feature: "glm_chat", modelId: d.modelId, estimatedInputTokens: Math.ceil(basePromptChars / RESERVE_CHARS_PER_TOKEN), maxOutputTokens: TURN_MAX_OUTPUT_TOKENS },
         promptChars: basePromptChars,
         toolNotes: () => businessToolNotes(loop),
+        proposals: () => {
+          const items = proposalItemsOf(loop.proposals, BUSINESS_TOOL_CATALOG);
+          return items.length > 0 ? items : null;
+        },
         // Only links to the organization's own pages that the data, the tools or an earlier answer named.
         finalize: (text) => {
-          const kept = keepBusinessLinks(text, knownBusinessPaths([system(false), ...earlierAnswers]));
-          if (kept !== text) console.warn(JSON.stringify({ event: "business_panfilo_link_removed" }));
+          const scrubbed = scrubBusinessAnswer(text, loop.proposals.length > 0);
+          const kept = keepBusinessLinks(scrubbed, knownBusinessPaths([system(false), ...earlierAnswers]));
+          if (kept !== scrubbed) console.warn(JSON.stringify({ event: "business_panfilo_link_removed" }));
+          if (scrubbed !== text.trim()) console.warn(JSON.stringify({ event: "business_panfilo_fake_tool_scrubbed" }));
           return kept;
         },
         call: async (signal): Promise<TurnModelCall> => {
           const answerCall = (after: ModelMessage[]) => d.callModel({ conversation: [...conversation(false), ...after], maxTokens: TURN_MAX_OUTPUT_TOKENS, temperature: 0.4, signal });
           if (offered.length === 0 || maxRounds === 0) return answerCall([]);
+          // No streamRound on Business (worker/index.ts businessDeps): the model was streaming
+          // "[save_campaign_draft → …] Cartão enviado" with zero tool calls, so no card reached the page.
           const rounds = await runToolRounds({
             conversation: () => conversation(true),
             tools: modelTools,
@@ -164,6 +195,59 @@ export function businessPanfiloPlan(input: { language: string; now: string; orgI
             catalog: BUSINESS_TOOL_CATALOG,
           });
           toolsUnavailable = rounds.toolsUnavailable;
+          // Model still described a card without calling the write: remint from stored cards / notes.
+          if (!signal?.aborted) {
+            await remintProposalIfNeeded({
+              message,
+              history,
+              earlierToolNotes,
+              state: loop,
+              runTool: d.runTool,
+              offered: new Set(toolNames),
+            });
+          }
+          // Still nothing: one plain forced tool round — the model must call the write, not narrate it.
+          if (!signal?.aborted && loop.proposals.length === 0 && asksForConfirmationCard(message)) {
+            const fake = latestFakeToolClaimFromText(loop.toollessProse) ?? latestFakeToolClaimFromHistory(history);
+            const hint = fake
+              ? ` The model invented this without minting a card: ${fake.claim}. Call tool "${fake.tool}" now with full schema arguments derived from that claim and the conversation.`
+              : " Call the matching write tool now with the full arguments already agreed in this conversation (for Ads: save_campaign_draft).";
+            const forced = await runToolRounds({
+              conversation: () => [
+                ...conversation(true),
+                {
+                  role: "user",
+                  content: `SYSTEM: No confirmation card was minted.${hint} Do not answer in prose; use the function-calling API only.`,
+                },
+              ],
+              tools: modelTools,
+              maxRounds: 1,
+              deps: d,
+              state: loop,
+              allowDirect: false,
+              signal,
+              catalog: BUSINESS_TOOL_CATALOG,
+            });
+            toolsUnavailable = toolsUnavailable || forced.toolsUnavailable;
+          }
+          // Never let the model claim a card that was not minted — the page would show buttons that do not exist.
+          if (loop.proposals.length === 0 && asksForConfirmationCard(message)) {
+            console.warn(JSON.stringify({ event: "business_panfilo_card_missing", org: input.orgId }));
+            const sorry = input.language === "pt"
+              ? "Não consegui gerar o cartão de confirmação nesta resposta. Diz outra vez o que queres guardar (nome da campanha, orçamento, países) e eu volto a tentar — o cartão tem de aparecer aqui no chat antes de qualquer gravação."
+              : input.language === "es"
+                ? "No pude generar la tarjeta de confirmación en esta respuesta. Dime otra vez qué quieres guardar y lo intentaré de nuevo: la tarjeta debe aparecer en este chat antes de guardar nada."
+                : input.language === "fr"
+                  ? "Je n’ai pas pu générer la carte de confirmation. Redites ce qu’il faut enregistrer et je réessaie — la carte doit apparaître dans ce chat avant toute sauvegarde."
+                  : "I could not mint the confirmation card in this answer. Say again what to save (campaign name, budget, countries) and I will retry — the card must appear in this chat before anything is stored.";
+            return {
+              upstream: syntheticUpstream(sorry),
+              stage: "tools:card_missing",
+              modelId: d.modelId,
+              events: [],
+              extraUsage: rounds.extra,
+            };
+          }
           return completeToolTurn({ loop: rounds, state: loop, modelId: d.modelId, finalCall: () => answerCall([]), catalog: BUSINESS_TOOL_CATALOG });
         },
       } satisfies PreparedTurn;

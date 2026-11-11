@@ -1,3 +1,4 @@
+import { parseStoredProposals } from '../../lib/panfiloProposals';
 import { postPanfiloTurn } from '../api';
 import type { PanfiloLimit, PanfiloProposal, PanfiloUsage } from './types';
 
@@ -69,20 +70,9 @@ async function refusal(response: Response): Promise<PanfiloTurnError> {
 }
 
 function readProposals(items: unknown): PanfiloProposal[] {
-  if (!Array.isArray(items)) return [];
-  return items.flatMap((item) => {
-    if (!item || typeof item !== 'object') return [];
-    const value = item as Record<string, unknown>;
-    if (typeof value.tool !== 'string' || typeof value.token !== 'string' || typeof value.summary !== 'string') return [];
-    return [{
-      tool: value.tool,
-      summary: value.summary,
-      args: value.args && typeof value.args === 'object' && !Array.isArray(value.args) ? value.args as Record<string, unknown> : {},
-      token: value.token,
-      expiresAt: Number(value.expiresAt) || 0,
-      ...(typeof value.target === 'string' ? { target: value.target } : {}),
-    }];
-  });
+  return parseStoredProposals(items).map(({ tool, summary, args, token, expiresAt, target }) => ({
+    tool, summary, args, token, expiresAt, ...(target ? { target } : {}),
+  }));
 }
 
 const pageHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';

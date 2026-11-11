@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makesNew, proposalRelation, sameProposal } from './panfiloProposals';
+import { makesNew, parseStoredProposals, proposalRelation, sameProposal, scrubFakeToolProse, scrubUnmintedCardClaims, serializeStoredProposals } from './panfiloProposals';
 
 const TASK = '00000000-0000-4000-8000-0000000000aa';
 const QUOTE = '00000000-0000-4000-8000-0000000000bb';
@@ -81,5 +81,36 @@ describe('Modo PANFILO.ai: one request card per chat, one acceptance per quote a
     expect(makesNew('withdraw_quote_request', { request_id: 'r-1' })).toBe(false);
     expect(makesNew('create_or_update_task', { id: TASK, status: 'done' })).toBe(false);
     expect(makesNew('create_or_update_task', { title: 'Nova' })).toBe(true);
+  });
+});
+
+describe('parseStoredProposals / serializeStoredProposals', () => {
+  it('round-trips the cards the Durable Object stores with an answer', () => {
+    const cards = [{
+      tool: 'save_campaign_draft',
+      summary: 'Save the campaign «Viva» as a draft',
+      args: { name: 'Viva', budget_cents: 200 },
+      token: '1800000000000.abc',
+      expiresAt: 1_800_000_000_000,
+      target: 'campaign:new:viva',
+    }];
+    const json = serializeStoredProposals(cards);
+    expect(json).toContain('save_campaign_draft');
+    expect(parseStoredProposals(json)).toEqual(cards);
+    expect(parseStoredProposals(cards)).toEqual(cards);
+    expect(parseStoredProposals('not-json')).toEqual([]);
+    expect(serializeStoredProposals([])).toBeNull();
+  });
+});
+
+describe('scrubFakeToolProse', () => {
+  it('removes invented tool lines and thinking tags from Business and Social answers', () => {
+    expect(scrubFakeToolProse('Claro.</think>[save_campaign_draft → nome: Viva]\nConfirma.')).toBe('Claro.\nConfirma.');
+    expect(scrubFakeToolProse('[book_service -> starts_at: x] ok')).toBe('ok');
+  });
+
+  it('drops «Cartão enviado» only when no card was minted', () => {
+    expect(scrubUnmintedCardClaims('Cartão reenviado: «Guardar». Confirma no chat.', false)).toBe('Confirma no chat.');
+    expect(scrubUnmintedCardClaims('Cartão enviado: «Guardar». Confirma no chat.', true)).toBe('Cartão enviado: «Guardar». Confirma no chat.');
   });
 });

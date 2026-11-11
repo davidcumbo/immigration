@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.1** |
-| **Name** | Business Panfilo = Business Agent |
-| **Declared** | 2026-11-10 |
+| **Version** | **1.0.2** |
+| **Name** | Business Panfilo = cases + Ads/community (combined tip) |
+| **Declared** | 2026-11-11 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.0**: HIMMIH Business `/panfilo` is the Business Agent (emigration cases, regulations, HITL desk) as well as the commercial org assistant. Local and production must track the GitHub tip (see `AGENTS.md` and `.cursor/rules/version-sync-three-sites.mdc`).
+Shippable patch on top of **1.0.1**: one GitHub tip that keeps the Business Agent case desk **and** the Ads/community Panfilo release (campaign drafts, creatives, remint/continue cards, Ads account access). Local and production must track that tip (see `AGENTS.md` and `.cursor/rules/version-sync-three-sites.mdc`).
+
+## 1.0.2 contents
+
+- Merge `release/security-audit-2026-11-09` Ads/community tools into Business Panfilo without dropping case tools
+- Remint/continue confirmation cards (Social + Business) when the model describes a write without calling the tool
+- `assertAdsAccountAccess` on Ads write prepares that take an account id
+- Case desk menu + suggestion chip restored on `/panfilo`
 
 ## 1.0.1 contents
 

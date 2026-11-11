@@ -157,6 +157,43 @@ select pg_temp.act('R'); set local role authenticated;
 select pg_temp.expect_error(format($q$select public.ads_talent_job_reference(%L, %L)$q$, pg_temp.id('AD1'), pg_temp.id('JOB')), 'not found');
 reset role;
 
+-- ── 2b. Panfilo.ai: draft an Ads campaign on a linked account ──────────────────────────
+update public.business_settings set value = 'true' where key = 'business.panfilo.enabled';
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.CAMP', (public.business_ads_save_campaign_draft(
+  pg_temp.id('OA'), pg_temp.id('AD1'),
+  '{"name":"Students PT","objective":"TRAFFIC","budget_type":"DAILY","budget_cents":2500,"ad_set":{"placement_mode":"AUTO","placements":[],"billing_event":"CPM","frequency_cap_per_day":3,"targeting":{"destination_countries":["PT"]}},"creative_ids":[]}'::jsonb
+) ->> 'id'), false);
+reset role;
+select pg_temp.check((select status from public.ad_campaigns where id = pg_temp.id('CAMP')) = 'DRAFT', 'campaign stays DRAFT');
+select pg_temp.check((select ad_account_id from public.ad_campaigns where id = pg_temp.id('CAMP')) = pg_temp.id('AD1'), 'on the linked account');
+select pg_temp.check((select count(*) from public.organization_audit_logs where organization_id = pg_temp.id('OA') and action = 'ads.campaign_draft_from_panfilo') = 1, 'panfilo draft audited');
+-- Another org's account: looks like not found.
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.business_ads_save_campaign_draft(%L, %L, '{"name":"X"}'::jsonb)$q$, pg_temp.id('OA'), pg_temp.id('AD2')), 'not found');
+reset role;
+-- Analyst has panfilo.use but no Ads campaigns.write on AD1.
+select pg_temp.act('N'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.business_ads_save_campaign_draft(%L, %L, '{"name":"X"}'::jsonb)$q$, pg_temp.id('OA'), pg_temp.id('AD1')), 'not found');
+reset role;
+-- Recruiter with CAMPAIGN_MANAGER may draft.
+select pg_temp.act('R'); set local role authenticated;
+select pg_temp.check((public.business_ads_save_campaign_draft(
+  pg_temp.id('OA'), pg_temp.id('AD1'),
+  '{"name":"Recruiters PT","objective":"TRAFFIC","budget_type":"DAILY","budget_cents":1000,"ad_set":{"placement_mode":"AUTO","placements":[],"billing_event":"CPM","frequency_cap_per_day":3,"targeting":{}},"creative_ids":[]}'::jsonb
+) ->> 'status') = 'DRAFT', 'recruiter campaign manager drafts');
+reset role;
+
+-- Panfilo creative upload gate + list/get on the linked account.
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.check(public.business_ads_can_upload_creative(pg_temp.id('OA'), pg_temp.id('AD1')) is true, 'owner may upload creative media');
+select pg_temp.check(jsonb_typeof(public.business_ads_list_creatives(pg_temp.id('OA'), pg_temp.id('AD1'))) = 'array', 'list creatives');
+select pg_temp.check((public.business_ads_get_campaign(pg_temp.id('OA'), pg_temp.id('AD1'), pg_temp.id('CAMP')) -> 'campaign' ->> 'status') = 'DRAFT', 'get draft campaign');
+reset role;
+select pg_temp.act('N'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.business_ads_can_upload_creative(%L, %L)$q$, pg_temp.id('OA'), pg_temp.id('AD1')), 'not found');
+reset role;
+
 -- Unlink by the organization owner; Ads access stays as it was.
 select pg_temp.act('A'); set local role authenticated;
 select public.business_ads_unlink_account(pg_temp.id('OA'), pg_temp.id('AD3'));

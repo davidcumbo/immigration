@@ -428,7 +428,14 @@ export function useAssistantTurn(config: AssistantTurnConfig) {
       }
       session.engine.current = 'v2';
       session.conversationId.current = result.conversation?.id ?? null;
-      const messages = (result.conversation?.messages ?? []).map(({ id, role, content }) => ({ id, role, content }));
+      const stored = result.conversation?.messages ?? [];
+      const messages = stored.map(({ id, role, content }) => ({ id, role, content }));
+      // Open cards travel with the answers: redraw every form the member had not confirmed yet.
+      for (const message of stored) {
+        if (message.role === 'assistant' && message.proposals && message.proposals.length > 0) {
+          chat.current.proposals?.add(message.proposals, message.id);
+        }
+      }
       return { engine: 'v2', messages: keepPending(messages) };
     } catch (error) {
       console.warn('Panfilo.ai: the conversation could not be read:', error);

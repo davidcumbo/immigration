@@ -21,6 +21,17 @@ export function adsAccountUrl(accountId: string | null, jobId?: string): string 
   return accountId ? `${base}/?account=${encodeURIComponent(accountId)}` : `${base}/`;
 }
 
+/** Opens a draft campaign on Ads so the team can add creatives and submit. */
+export function adsCampaignEditUrl(accountId: string, campaignId: string): string {
+  const base = adsOrigin();
+  return `${base}/campaigns/${encodeURIComponent(campaignId)}/edit?account=${encodeURIComponent(accountId)}`;
+}
+
+/** Opens the creatives library for one advertiser account. */
+export function adsCreativesUrl(accountId: string): string {
+  return `${adsOrigin()}/creatives?account=${encodeURIComponent(accountId)}`;
+}
+
 export function formatMoney(cents: number, currency: string): string {
   try {
     return new Intl.NumberFormat(activeBusinessLocale(), { style: 'currency', currency }).format(Number(cents || 0) / 100);

@@ -60,12 +60,25 @@ async function send<T>(path: string, body: string, timeoutMs = 20000): Promise<T
 
 /** One answer of /api/biz: `{ data }` on success, `{ error, code? }` otherwise; a 401 signs the page out. */
 async function readAnswer<T>(response: Response): Promise<T> {
-  const payload = await response.json().catch(() => ({})) as { data?: T; error?: string; code?: unknown };
+  const payload = await response.json().catch(() => ({})) as {
+    data?: T & { status?: string; message?: string };
+    error?: string;
+    code?: unknown;
+  };
   if (response.status === 401) {
     csrfToken = null;
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   }
-  if (!response.ok) throw new BusinessApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.generic'), paymentCodeOf(payload.code));
+  if (!response.ok) {
+    const nested = typeof payload.data?.message === 'string' && payload.data.message.trim()
+      ? payload.data.message.trim()
+      : null;
+    throw new BusinessApiError(
+      response.status,
+      payload.error ? translateServerError(payload.error) : nested ? translateServerError(nested) : t('error.generic'),
+      paymentCodeOf(payload.code),
+    );
+  }
   return payload.data as T;
 }
 
@@ -206,6 +219,36 @@ export async function uploadMarketImage(orgId: string, file: File): Promise<stri
 export async function uploadOrganizationImage(orgId: string, file: File): Promise<string> {
   const prepared = await prepareImageForUpload(file, file.name || 'picture', 'standard');
   return postImage(`/api/biz/org/image?org=${encodeURIComponent(orgId)}`, prepared.file, prepared.name);
+}
+
+/**
+ * Uploads a creative image for Panfilo.ai (linked Ads account). Compressed here first; the Worker
+ * runs imageProfile + Ads inspectAdImage and registers the asset for this member.
+ */
+export async function uploadPanfiloCreativeImage(orgId: string, accountId: string, file: File): Promise<string> {
+  const prepared = await prepareImageForUpload(file, file.name || 'creative', 'standard');
+  const form = new FormData();
+  form.append('file', prepared.file, prepared.name);
+  const headers: Record<string, string> = {};
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+  let response: Response;
+  try {
+    response = await fetch(
+      `/api/biz/panfilo/media?org=${encodeURIComponent(orgId)}&account=${encodeURIComponent(accountId)}`,
+      { method: 'POST', credentials: 'same-origin', headers, body: form, signal: AbortSignal.timeout(60000) },
+    );
+  } catch {
+    throw new BusinessApiError(0, t('error.network'));
+  }
+  const payload = await response.json().catch(() => ({})) as { data?: { id?: string }; error?: string };
+  if (response.status === 401) {
+    csrfToken = null;
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+  }
+  if (!response.ok || typeof payload.data?.id !== 'string') {
+    throw new BusinessApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.generic'));
+  }
+  return payload.data.id;
 }
 
 export async function exchangeHandoff(code: string, verifier: string): Promise<void> {

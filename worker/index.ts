@@ -111,8 +111,6 @@ import {
   logBrainUsage,
 } from './ai/journeyContext';
 import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/documentReview';
-import { handlePanfiloCaseMessage, handlePanfiloCaseStream } from './panfilo/message';
-import type { PanfiloChatEventV1 } from './panfilo/types';
 import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './ai/platformContext';
 import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn';
 import { panelPlan } from './ai/panelTurn';
@@ -135,7 +133,6 @@ import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
 import { callUserRpc, callUserSelect } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
-import { isAuthorizedSoakRequest, isSoakUserAgent } from './soakGate';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
 import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushRegister } from './push/routes';
@@ -277,8 +274,6 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   SUPABASE_ANON_KEY: string;
   GEMINI_API_KEY?: string;
   SIGNING_SECRET: string;
-  /** When "on", himmih-soak User-Agent skips HOME_RATE_LIMIT (capacity windows). */
-  SOAK_HOME_BYPASS?: string;
   CLOUDFLARE_ACCOUNT_ID: string;
   CLOUDFLARE_API_TOKEN: string;
   AI_GATEWAY_ID?: string;
@@ -338,10 +333,6 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   AI_ASSISTANT_V2?: string;
   /** One Durable Object per active Panfilo case session (worker/panfilo/caseSession.ts). */
   CASE_SESSION?: DurableObjectNamespace;
-  /** Producer for panfilo-ai-chat-realtime (optional until consumer + AI runtime are live). */
-  PANFILO_AI_CHAT_QUEUE?: Queue<PanfiloChatEventV1>;
-  /** "off" | "on". Panfilo case agent edge routes 404 while off. */
-  PANFILO_CASE_AGENT?: string;
   /** HMAC key for document verdicts; the same value lives in Vault as journey_ai_review_signing_key. */
   AI_REVIEW_SIGNING_KEY?: string;
   // --- Password sign-in, registration and recovery (worker/auth/gateway.ts) -----------
@@ -1142,14 +1133,6 @@ async function confirmUserId(
   if (local.state === "valid" && remote.definitive) {
     rememberAuthVerdict(token, remote.userId);
     if (mode === "shared" && remote.userId === local.sub) await shareAuthVerdict(digest, remote.userId, env);
-    return remote.userId;
-  }
-  // Auth brownout (429 / 5xx / timeout): a signature-valid access token is still this account.
-  // Returning null here turned GoTrue rate limits into a platform-wide 401 storm under multi-colo
-  // soak. Never share a non-definitive miss to KV as "confirmed".
-  if (local.state === "valid" && !remote.definitive) {
-    rememberAuthVerdict(token, local.sub);
-    return local.sub;
   }
   return remote.userId;
 }
@@ -1234,8 +1217,8 @@ async function getUserIdFresh(token: string | null, env: Env): Promise<string | 
   return remote.userId;
 }
 
-const SHARED_READ_RPC_MAX_CONCURRENCY = 24;
-const SHARED_READ_RPC_MAX_QUEUE = 64;
+const SHARED_READ_RPC_MAX_CONCURRENCY = 3;
+const SHARED_READ_RPC_MAX_QUEUE = 24;
 const SHARED_READ_RPC_FUNCTIONS = new Set([
   "get_cached_feed_page",
   "get_cached_profile_view",
@@ -7279,8 +7262,9 @@ function businessDeps(env: Env, ctx: ExecutionContext): BusinessDeps {
             includeUsage: true,
             signal,
           }),
+          // Plain tool rounds only: a streamed "answer" without tool_calls was claiming cards in prose
+          // (Business Panfilo, 2026-11-10) and never minted a ProposalCard. Social panel keeps streamRound.
           callModelWithTools: (input) => callJourneyModelWithTools(input, env, sessionAffinity),
-          streamRound: (input) => streamJourneyModelWithTools(input, env, sessionAffinity),
         };
       },
       boundHistory: (messages) => sanitizeChatMessages(messages),
@@ -7322,8 +7306,7 @@ const handlers = {
       // First thing in the request lifecycle: self-declared scrapers, AI harvesters and
       // vulnerability scanners are turned away before any parsing, auth or database work.
       // Search engines and the payment webhook are exempt by construction — see botDefense.ts.
-      const soakOk = await isAuthorizedSoakRequest(request, env.SIGNING_SECRET);
-      const botBlock = soakOk ? null : botDefenseResponse(request, pathname);
+      const botBlock = botDefenseResponse(request, pathname);
       if (botBlock) return botBlock;
 
       // --- HIMMIH Ads (ads.immitrip.com) ----------------------------------------
@@ -7549,18 +7532,6 @@ const handlers = {
       if (pathname === "/api/ai/document-review" && request.method === "POST") {
         return await handleAiDocumentReview(request, env);
       }
-      if (pathname === "/api/panfilo/case/message" && request.method === "POST") {
-        return await handlePanfiloCaseMessage(request, env, {
-          getUserId: (token) => getUserId(token, env),
-          getBearerToken,
-        });
-      }
-      if (pathname === "/api/panfilo/case/stream" && request.method === "GET") {
-        return await handlePanfiloCaseStream(request, env, {
-          getUserId: (token) => getUserId(token, env),
-          getBearerToken,
-        });
-      }
       if (pathname === "/api/ai/tools" && request.method === "GET") {
         return await handleAiToolsList(request, env);
       }
@@ -7666,14 +7637,11 @@ const handlers = {
       // The Home aggregator (worker/feed/): one request for the whole Home page, ranked at the
       // edge. 404 AGGREGATOR_OFF while the HOME_AGGREGATOR switch excludes the caller.
       if (pathname === HOME_PAGE_ROUTE && request.method === "GET") {
-        const soakHomeBypass = env.SOAK_HOME_BYPASS?.trim().toLowerCase() === "on"
-          && isSoakUserAgent(request);
         return await handleHomePage(request, env, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           json,
           waitUntil: (promise) => ctx.waitUntil(promise),
-          skipHomeRateLimit: soakOk || soakHomeBypass,
         });
       }
       // The chat hub (worker/realtime/): who may listen is decided here and signed into a ticket;

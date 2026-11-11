@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { AiLimitError, INSUFFICIENT_CREDITS_MESSAGE, decodeUsageHeader, parseLimitFromBody } from './aiClient';
 import type { AiUsageStatus } from './aiUsageClient';
+import { parseStoredProposals } from './panfiloProposals';
 import { parseProposalPreview, type ProposalPreview } from './relocationClient';
 import { isWireRecord, wireOneOf, type WireRecord } from './schedulingWire';
 import { timeoutSignal } from './timeoutSignal';
@@ -44,6 +45,8 @@ export interface AssistantMessage {
   role: 'user' | 'assistant';
   content: string;
   createdAt: number;
+  /** Open confirmation cards stored with this answer (reload redraws the forms). */
+  proposals?: AssistantProposal[];
 }
 
 export interface AssistantConversation {
@@ -238,7 +241,27 @@ function toConversation(raw: any): AssistantConversation {
     truncated: raw.truncated === true,
     messages: messages
       .filter((m: any) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string')
-      .map((m: any) => ({ id: String(m.id), role: m.role, content: m.content, createdAt: Number(m.createdAt) || 0 })),
+      .map((m: any) => {
+        const proposals = m.role === 'assistant' ? parseStoredProposals(m.proposals).map((item) => {
+          const preview = parseProposalPreview(item.preview);
+          return {
+            tool: item.tool,
+            summary: item.summary,
+            args: item.args,
+            token: item.token,
+            expiresAt: item.expiresAt,
+            ...(item.target ? { target: item.target } : {}),
+            ...(preview ? { preview } : {}),
+          } satisfies AssistantProposal;
+        }) : [];
+        return {
+          id: String(m.id),
+          role: m.role,
+          content: m.content,
+          createdAt: Number(m.createdAt) || 0,
+          ...(proposals.length > 0 ? { proposals } : {}),
+        };
+      }),
   };
 }
 

@@ -197,11 +197,7 @@
       { "queue": "himmih-engagement", "binding": "ENGAGEMENT_QUEUE" },
       { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" },
       // Producer only: a chat publish that could not reach a shard; consumed by immigration-realtime.
-      { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" },
-      // Panfilo AI chat (consumer: immigration-panfilo / wrangler.panfilo.jsonc). Queues created 2026-11-10:
-      //   npx wrangler queues create panfilo-ai-chat-realtime     --message-retention-period-secs 604800
-      //   npx wrangler queues create panfilo-ai-chat-realtime-dlq --message-retention-period-secs 604800
-      { "queue": "panfilo-ai-chat-realtime", "binding": "PANFILO_AI_CHAT_QUEUE" }
+      { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" }
     ],
     "consumers": [
       {
@@ -313,8 +309,6 @@
     // 2026-10-04: "on" on the owner's instruction — every signed-in account uses v2.
     // Rollback: set "off" and deploy; the journey chat falls back to /api/chat on the 404.
     "AI_ASSISTANT_V2": "on",
-    // Panfilo case agent edge routes (/api/panfilo/case/*). Degraded if AI runtime URL is unset.
-    "PANFILO_CASE_AGENT": "on",
     // Shorts engagement through the queue: "off" (today's direct RPC for everyone) | "on" |
     // "drain" (route off, consumer + maintenance keep running until the backlog is empty — the
     // rollback step). ENGAGEMENT_PIPELINE_PERCENT is the share of accounts routed while "on";
@@ -338,9 +332,6 @@
     // 2026-10-08: "on" for everyone on the owner's instruction ("liga tudo já").
     "HOME_AGGREGATOR": "on",
     "HOME_AGGREGATOR_PERCENT": "100",
-    // Capacity soaks (himmih-soak UA): skip HOME_RATE_LIMIT even if SIGNING_SECRET drifts
-    // between workers (HMAC soakOk false). Still needs a valid JWT.
-    "SOAK_HOME_BYPASS": "on",
     // The aggregator's Redis structures (the viewer's following list and seen set,
     // worker/cache/redisStructures.ts): "off" | "on". Needs the Upstash secrets
     // (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN) AND a measured round trip from the

@@ -70,8 +70,10 @@ import { isUuid } from "./validation";
  * a turn whose Worker died loses it within TURN_LOCK_TTL_MS. The credit hold is recorded with
  * the lock, so the member's next turn gives back a hold a dead turn never settled.
  *
- * If the browser goes away, the model call is cancelled (nothing more is generated or billed),
- * what was produced is settled, and nothing is stored.
+ * If the browser goes away (tab closed, app backgrounded, connection stall), the model call is
+ * NOT cancelled: the turn finishes in the background under waitUntil, settles what it spent, and
+ * stores the answer. A retry of the same question id gets that stored answer back. Only a lost
+ * lock (another turn took over) or a provider timeout cancels the call.
  *
  * The plans: discoveryPlan() (the journey's "organise my idea" chat) and interviewPlan() (the
  * interview simulation, including the turn where the candidate hands the officer a document,
@@ -184,7 +186,7 @@ export interface PreparedTurn {
   reservation: BeginTurnInput;
   /** Characters the model reads — the settlement estimate when the provider reports no usage. */
   promptChars: number;
-  /** `signal`: the turn's own cancellation (the member left, or the answer never started in time). */
+  /** `signal`: cancels only on a lost lock or answer-start timeout — not when the member leaves. */
   call: (signal?: AbortSignal) => Promise<TurnModelCall>;
   /** Stored with the user's message (e.g. the document a candidate handed over). */
   attachments?: unknown[];
@@ -200,6 +202,16 @@ export interface PreparedTurn {
   finalize?: (text: string) => string;
   /** What the tools answered in this turn, in short, stored with the answer for the turns that follow (null: nothing). */
   toolNotes?: () => string | null;
+  /** Confirmation cards minted in this turn — stored with the answer so a reload or a retry can redraw them. */
+  proposals?: () => ReadonlyArray<{
+    tool: string;
+    summary: string;
+    args: Record<string, unknown>;
+    token: string;
+    expiresAt: number;
+    target?: string;
+    preview?: unknown;
+  }> | null;
 }
 
 export interface TurnPlan {
@@ -479,7 +491,11 @@ function heldLock(deps: TurnDeps, turnId: string, onLost: () => void): { stop: (
  */
 function replayAnswer(stored: Extract<TurnStartResult, { status: "answered" }>, deps: TurnDeps): Response {
   const ids = { conversationId: stored.conversationId, userMessageId: stored.userMessageId, assistantMessageId: stored.assistantMessageId };
-  const events = [{ type: "start", ...ids }, { type: "delta", text: stored.content }, { type: "done", ...ids, replayed: true }];
+  const events: Record<string, unknown>[] = [{ type: "start", ...ids }];
+  // Cards minted with the original answer travel with the replay — a phone that gave up mid-stream
+  // must still see the form to confirm, not only the words that mentioned it.
+  if (stored.proposals && stored.proposals.length > 0) events.push({ type: "proposals", items: stored.proposals });
+  events.push({ type: "delta", text: stored.content }, { type: "done", ...ids, replayed: true });
   return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""), { headers: deps.sseHeaders });
 }
 
@@ -530,8 +546,9 @@ async function abandonedCall(call: Promise<TurnModelCall>): Promise<TurnModelCal
 
 /**
  * Waits for the model call until the answer can start. Stops waiting — and cancels the call — when
- * the member leaves ("gone") or nothing came by ANSWER_START_DEADLINE_MS ("timeout"); a call that
- * still answers after that is never read (only what its tool rounds spent, abandonedCall).
+ * the lock is lost ("gone") or nothing came by ANSWER_START_DEADLINE_MS ("timeout"); a call that
+ * still answers after that is never read (only what its tool rounds spent, abandonedCall). The
+ * member closing the tab does not abort `cancel` — the turn finishes in the background.
  */
 async function untilAnswerStarts(call: Promise<TurnModelCall>, cancel: AbortController, modelId: string): Promise<TurnModelCall | "gone" | "timeout"> {
   const deadline = wait(ANSWER_START_DEADLINE_MS);
@@ -666,24 +683,24 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
   //      fallback outlasted the browser's 20 s stall timer, and the turn died holding lock and money.)
   const ids = { conversationId, userMessageId, assistantMessageId: crypto.randomUUID() };
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-  const { promptChars, promptVersion, attachments, finalize, toolNotes } = prepared;
+  const { promptChars, promptVersion, attachments, finalize, toolNotes, proposals } = prepared;
   const callModel = prepared.call;
   const reservedModel = prepared.reservation.modelId;
 
   const pipeline = (async () => {
     const writer = writable.getWriter();
     const encoder = new TextEncoder();
-    // Cancels the model call and the chain behind it: the member left, or the answer never started.
+    // Cancels the model only when the lock is lost or the answer never starts (timeout) — not when
+    // the member leaves: closing the tab must not stop the work; the turn finishes and stores.
     const cancel = new AbortController();
     let clientGone = false;
     let upstreamReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-    const stopUpstream = () => {
+    const markClientGone = () => {
       if (clientGone) return;
       clientGone = true;
-      cancel.abort();
-      upstreamReader?.cancel().catch(() => {});
+      console.log(JSON.stringify({ event: "ai_turn_client_gone", assistant: plan.assistant, finishing: true }));
     };
-    writer.closed.catch(stopUpstream);
+    writer.closed.catch(markClientGone);
     // The lock went to another turn (heldLock): this answer stops where it is.
     const stopForLostLock = () => {
       console.warn(JSON.stringify({ event: "ai_turn_lock_lost", assistant: plan.assistant }));
@@ -701,7 +718,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
       const taken = writer.write(encoder.encode(chunk)).then(() => true, () => false);
       const delivered = await Promise.race([taken, stall.done.then(() => false)]);
       stall.clear();
-      if (!delivered) stopUpstream();
+      if (!delivered) markClientGone();
     };
     const send = (event: Record<string, unknown>) => write(`data: ${JSON.stringify(event)}\n\n`);
     const keepAlive = async () => {
@@ -746,12 +763,11 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
       const calling = callModel(cancel.signal);
       const call = await untilAnswerStarts(calling, cancel, reservedModel);
       if (call === "gone") {
-        // The member left (or the lock went to another turn) before the answer began: nothing was
-        // produced for them but the tool rounds that ran meanwhile. A member still reading is told,
-        // so the page can ask again.
-        await closeUnanswered(await abandonedCall(calling), lockLost.signal.aborted ? "O turno perdeu o bloqueio" : "A página fechou antes da resposta");
+        // Only a lost lock aborts before the answer starts (closing the tab does not). Tool rounds
+        // that ran meanwhile are settled; a member still reading is told so the page can ask again.
+        await closeUnanswered(await abandonedCall(calling), "O turno perdeu o bloqueio");
         await lock.release();
-        if (lockLost.signal.aborted) await send({ type: "error", code: "interrupted", message: MESSAGES.interrupted });
+        await send({ type: "error", code: "interrupted", message: MESSAGES.interrupted });
         return;
       }
       if (call === "timeout" || !call.upstream || !call.upstream.ok || !call.upstream.body) {
@@ -771,13 +787,14 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
         return;
       }
       started = call;
-      console.log(JSON.stringify({ event: "ai_turn_served", assistant: plan.assistant, stage: call.stage }));
+      console.log(JSON.stringify({ event: "ai_turn_served", assistant: plan.assistant, stage: call.stage, clientGone }));
 
       for (const event of call.events ?? []) await send(event);
       upstreamReader = call.upstream.body.getReader();
-      if (clientGone || lockLost.signal.aborted) upstreamReader.cancel().catch(() => {});
+      // A lost lock stops the read; a gone client does not — the answer finishes and is stored.
+      if (lockLost.signal.aborted) upstreamReader.cancel().catch(() => {});
       // A read cut by a lost lock is NOT a complete answer: it must never be stored as one.
-      const result = await readUpstream(upstreamReader, (text) => send({ type: "delta", text }), () => clientGone || lockLost.signal.aborted, {
+      const result = await readUpstream(upstreamReader, (text) => send({ type: "delta", text }), () => lockLost.signal.aborted, {
         onActivity: keepAlive,
         onWorking: (active) => send({ type: "working", active }),
       });
@@ -821,6 +838,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
             reservationId,
             // Read now, once the answer has streamed: tools asked for after its text ran meanwhile.
             ...(toolNotes ? { toolNotes: toolNotes() } : {}),
+            ...(proposals ? { proposals: proposals() ?? undefined } : {}),
           },
         });
         // An exchange that could not be stored still frees the member for their next message.

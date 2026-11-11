@@ -110,12 +110,56 @@ describe('Panfilo.ai for business, the page', () => {
 
     // Nothing is saved until the member confirms the card.
     expect(requests.some((request) => request.url === '/api/biz/panfilo/tool')).toBe(false);
+    expect(container!.querySelector('[data-testid="panfilo-proposal"]')).not.toBeNull();
+    // After confirm, Panfilo continues with a follow-up turn (next step / next card).
+    let turnCalls = 0;
+    routes['/api/biz/panfilo/turn'] = () => {
+      turnCalls += 1;
+      return sse([
+        { type: 'start', conversationId: 'c1', userMessageId: `u-cont-${turnCalls}`, assistantMessageId: `a-cont-${turnCalls}` },
+        { type: 'delta', text: 'Next we prepare the creative — confirm the card when it appears.' },
+        { type: 'done', conversationId: 'c1', userMessageId: `u-cont-${turnCalls}`, assistantMessageId: `a-cont-${turnCalls}`, usage: STATUS_OPEN.usage },
+      ]);
+    };
     const save = [...container!.querySelectorAll('button')].find((button) => button.textContent?.includes('Save draft'))!;
     await act(async () => { save.click(); });
     await vi.waitFor(() => expect(text()).toContain('Saved as a draft.'));
     const tool = requests.find((request) => request.url === '/api/biz/panfilo/tool')!;
     expect(tool.body).toMatchObject({ org_id: ORG, tool: 'save_job_draft', confirmToken: '1800000000000.abc' });
     expect(container!.querySelector(`a[href="/jobs/${JOB}/edit"]`)).not.toBeNull();
+    await vi.waitFor(() => expect(text()).toContain('Next we prepare the creative'));
+    const continueTurn = [...requests].reverse().find((request) => request.url === '/api/biz/panfilo/turn' && typeof request.body?.message === 'string' && /confirmed|Confirm/i.test(request.body.message));
+    expect(continueTurn?.body?.message).toMatch(/I confirmed:.*Tour guide|Save the job/i);
+  });
+
+  it('redraws a stored campaign draft card from the conversation (reload)', async () => {
+    routes['/api/biz/panfilo/conversation'] = () => Response.json({
+      data: {
+        status: STATUS_OPEN,
+        conversation: {
+          id: 'c1',
+          kind: 'biz_x',
+          messages: [{
+            id: 'a-campaign',
+            role: 'assistant',
+            content: 'Há um cartão à espera da sua confirmação.',
+            proposals: [{
+              tool: 'save_campaign_draft',
+              summary: 'Save the campaign «Viva a VIDA NO EXTERIOR!» as a draft',
+              token: '1800000000000.camp',
+              expiresAt: Date.now() + 600_000,
+              args: { name: 'Viva a VIDA NO EXTERIOR!', objective: 'traffic', budget_cents: 200, account_id: '00000000-0000-4000-8000-0000000000aa' },
+            }],
+          }],
+        },
+        available: true,
+      },
+    });
+    await render();
+    await vi.waitFor(() => expect(text()).toContain('Há um cartão à espera'));
+    expect(container!.querySelector('[data-testid="panfilo-proposal"]')).not.toBeNull();
+    expect(text()).toContain('Viva a VIDA NO EXTERIOR!');
+    expect([...container!.querySelectorAll('button')].some((button) => button.textContent?.includes('Save draft'))).toBe(true);
   });
 
   it('shows the organization’s limit with the way to credits, and keeps the question to send again', async () => {

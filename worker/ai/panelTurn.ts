@@ -7,6 +7,13 @@ import {
   knownItemTitles,
   linkNamedItems,
 } from "../../src/lib/panfiloPlatform";
+import { scrubFakeToolProse, scrubUnmintedCardClaims } from "../../src/lib/panfiloProposals";
+import {
+  asksForConfirmationCard,
+  latestFakeToolClaimFromHistory,
+  latestFakeToolClaimFromText,
+  remintProposalIfNeeded,
+} from "./remintProposal";
 import { TURN_TOOL_NOTES, type TurnHistoryMessage } from "./assistant";
 import { withServerSafetyRules } from "./safety";
 import { PANFILO_TOOL_NAMES, TOOL_DEFINITIONS } from "./tools/registry";
@@ -15,6 +22,7 @@ import {
   completeToolTurn,
   newToolLoopState,
   runToolRounds,
+  proposalItemsOf,
   toolNotesOf,
   toolRoundLimit,
   toolTurnReservation,
@@ -27,6 +35,7 @@ import {
   TURN_MAX_OUTPUT_TOKENS,
   brainForPrompt,
   cleanHistory,
+  syntheticUpstream,
   userMessagesOf,
   type DiscoveryPlanDeps,
   type ModelMessage,
@@ -149,13 +158,18 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
         promptChars: basePromptChars,
         onReserved: () => d.waitUntil(d.logBrainUsage(brain)),
         toolNotes: () => toolNotesOf(loop, state.documents),
+        proposals: () => {
+          const items = proposalItemsOf(loop.proposals);
+          return items.length > 0 ? items : null;
+        },
         // Only links that exist: the platform's sections, what was found for this message, what the
         // tools returned, and what was already linked earlier — as in the discovery chat.
         finalize: (text) => {
+          const scrubbed = scrubUnmintedCardClaims(scrubFakeToolProse(text), loop.proposals.length > 0);
           const items = [...platform.items, ...loop.items];
-          const kept = keepKnownPlatformLinks(text, allowedPlatformLinks(items, earlier), knownItemTitles(items, earlier));
-          if (kept !== text) {
-            console.warn(JSON.stringify({ event: "ai_turn_unknown_link_removed", linesDropped: text.split("\n").length - kept.split("\n").length }));
+          const kept = keepKnownPlatformLinks(scrubbed, allowedPlatformLinks(items, earlier), knownItemTitles(items, earlier));
+          if (kept !== scrubbed) {
+            console.warn(JSON.stringify({ event: "ai_turn_unknown_link_removed", linesDropped: scrubbed.split("\n").length - kept.split("\n").length }));
           }
           // A group, specialist or job that exists and that the model only wrote as words is clickable too.
           const linked = linkNamedItems(kept, items, earlier);
@@ -173,6 +187,50 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
           const answerCall = (after: ModelMessage[]) => d.callModel({ conversation: [...turnConversation(false), ...after], maxTokens: TURN_MAX_OUTPUT_TOKENS, signal });
           const rounds = await runToolRounds({ conversation: () => turnConversation(), tools, maxRounds, deps: d, state: loop, allowDirect: false, signal, finalAnswer: answerCall });
           toolsUnavailable = rounds.toolsUnavailable;
+          if (!signal?.aborted) {
+            await remintProposalIfNeeded({
+              message,
+              history,
+              earlierToolNotes: proposalNotes,
+              state: loop,
+              runTool: d.runTool,
+            });
+          }
+          if (!signal?.aborted && loop.proposals.length === 0 && asksForConfirmationCard(message)) {
+            const fake = latestFakeToolClaimFromText(loop.toollessProse) ?? latestFakeToolClaimFromHistory(history);
+            const hint = fake
+              ? ` The model invented this without minting a card: ${fake.claim}. Call tool "${fake.tool}" now with full schema arguments derived from that claim and the conversation.`
+              : " Call the matching write tool now with the full arguments already agreed.";
+            const forced = await runToolRounds({
+              conversation: () => [
+                ...turnConversation(),
+                {
+                  role: "user",
+                  content: `SYSTEM: No confirmation card was minted.${hint} Do not answer in prose; use the function-calling API only.`,
+                },
+              ],
+              tools,
+              maxRounds: 1,
+              deps: { ...d, streamRound: undefined },
+              state: loop,
+              allowDirect: false,
+              signal,
+            });
+            toolsUnavailable = toolsUnavailable || forced.toolsUnavailable;
+          }
+          if (loop.proposals.length === 0 && asksForConfirmationCard(message)) {
+            console.warn(JSON.stringify({ event: "panel_panfilo_card_missing" }));
+            const sorry = input.language === "en"
+              ? "I could not mint the confirmation card in this answer. Ask again with the details to save — the card must appear here before anything changes."
+              : "Não consegui gerar o cartão de confirmação nesta resposta. Pede outra vez com os dados a guardar — o cartão tem de aparecer aqui antes de qualquer alteração.";
+            return {
+              upstream: syntheticUpstream(sorry),
+              stage: "tools:card_missing",
+              modelId: d.modelId,
+              events: [],
+              extraUsage: rounds.extra,
+            };
+          }
           return completeToolTurn({ loop: rounds, state: loop, modelId: d.modelId, finalCall: () => answerCall([]) });
         },
       } satisfies PreparedTurn;

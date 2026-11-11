@@ -1,5 +1,6 @@
 import { PROPOSAL_NOTE_MARK } from "../../src/lib/panfiloDashboard";
 import { isPanfiloUpdateMessage } from "../../src/lib/panfiloUpdates";
+import { parseStoredProposals, serializeStoredProposals, type StoredProposalCard } from "../../src/lib/panfiloProposals";
 import { normalizeUserText } from "../../src/lib/textSecurity";
 import { AI_LIMITS, clampPageSize, isConversationKind, isUuid, normalizeTitle, parseCursor } from "./validation";
 
@@ -31,7 +32,7 @@ import { AI_LIMITS, clampPageSize, isConversationKind, isUuid, normalizeTitle, p
  */
 
 export const AI_USER_HEADER = "x-ai-user";
-export const ASSISTANT_SCHEMA_VERSION = 1;
+export const ASSISTANT_SCHEMA_VERSION = 2;
 
 /** meta key marking that a kind's pre-v2 history (Postgres) was already copied in. */
 const LEGACY_IMPORT_PREFIX = "legacy_import:";
@@ -65,7 +66,8 @@ const SCHEMA: readonly string[] = [
      credits INTEGER,
      reservation_id TEXT,
      created_at INTEGER NOT NULL,
-     tool_notes TEXT
+     tool_notes TEXT,
+     proposals_json TEXT
    )`,
   `CREATE INDEX IF NOT EXISTS messages_conversation_idx ON messages (conversation_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS active_turn (
@@ -105,6 +107,8 @@ export interface StoredMessage {
   promptVersion: string | null;
   credits: number | null;
   createdAt: number;
+  /** Open confirmation cards for this answer (assistant only); the page redraws them after a reload. */
+  proposals?: StoredProposalCard[];
 }
 
 export interface NewMessage {
@@ -121,6 +125,8 @@ export interface NewMessage {
   reservationId?: string | null;
   /** An assistant answer's tool results, in short: what it was based on (see TOOL_NOTES_MAX_CHARS). */
   toolNotes?: string | null;
+  /** Confirmation cards minted in this answer — stored so the page can redraw them after a reload or a retry. */
+  proposals?: ReadonlyArray<StoredProposalCard> | null;
 }
 
 export interface TurnHistoryMessage {
@@ -132,6 +138,11 @@ export interface TurnHistoryMessage {
    * (2026-10-25). Server-side only: never sent to the browser.
    */
   toolNotes?: string;
+  /**
+   * Open confirmation cards stored with this answer (proposals_json). Server-side only: used to remint
+   * a fresh card when the model describes one in prose instead of calling the write tool again.
+   */
+  openProposals?: StoredProposalCard[];
 }
 
 /** The most an answer's tool notes may hold: enough for a few services, ids and free times. */
@@ -154,7 +165,7 @@ export type TurnStartResult =
   | { status: "needs_import" }
   | { status: "busy"; retryAfterMs: number }
   /** The question was already answered and stored (the browser gave up before the answer reached it). */
-  | { status: "answered"; conversationId: string; userMessageId: string; assistantMessageId: string; content: string }
+  | { status: "answered"; conversationId: string; userMessageId: string; assistantMessageId: string; content: string; proposals?: StoredProposalCard[] }
   | {
       status: "ok";
       conversationId: string;
@@ -208,6 +219,7 @@ interface PreparedMessage {
   credits: number | null;
   reservationId: string | null;
   toolNotes: string | null;
+  proposalsJson: string | null;
 }
 
 function reply(data: unknown, status = 200): Response {
@@ -427,7 +439,7 @@ export class AiAssistant implements DurableObject {
     const limit = clampPageSize(limitRaw, AI_LIMITS.messagePageMax, AI_LIMITS.messagePageMax);
     // Newest first for the LIMIT, then reversed so the client reads them in order.
     const messages = this.sql(
-      `SELECT id, role, content, attachments_json, model, prompt_version, credits, created_at
+      `SELECT id, role, content, attachments_json, model, prompt_version, credits, created_at, proposals_json
          FROM messages WHERE conversation_id = ?
         ORDER BY created_at DESC, rowid DESC
         LIMIT ?`,
@@ -520,7 +532,7 @@ export class AiAssistant implements DurableObject {
     ).map((row) => {
       // The member's copy of everything kept: an answer's tool notes are in it too (never in what the page reads).
       const messages = this.sql(
-        `SELECT id, role, content, attachments_json, model, prompt_version, credits, tool_notes, created_at
+        `SELECT id, role, content, attachments_json, model, prompt_version, credits, tool_notes, proposals_json, created_at
            FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, rowid ASC`,
         String(row.id),
       ).map((m) => ({ ...this.toMessage(m), ...(typeof m.tool_notes === "string" && m.tool_notes ? { toolNotes: m.tool_notes } : {}) }));
@@ -648,14 +660,18 @@ export class AiAssistant implements DurableObject {
       if (input.opening) this.appendMessage(conversationId, { role: "assistant", content: input.opening });
     }
 
-    const toTurnMessage = (row: Row): TurnHistoryMessage => ({
-      role: row.role === "assistant" ? "assistant" : "user",
-      content: String(row.content ?? ""),
-      ...(row.role === "assistant" && typeof row.tool_notes === "string" && row.tool_notes ? { toolNotes: row.tool_notes } : {}),
-    });
+    const toTurnMessage = (row: Row): TurnHistoryMessage => {
+      const openProposals = row.role === "assistant" ? parseStoredProposals(row.proposals_json) : [];
+      return {
+        role: row.role === "assistant" ? "assistant" : "user",
+        content: String(row.content ?? ""),
+        ...(row.role === "assistant" && typeof row.tool_notes === "string" && row.tool_notes ? { toolNotes: row.tool_notes } : {}),
+        ...(openProposals.length > 0 ? { openProposals } : {}),
+      };
+    };
     const limit = clampPageSize(input.historyLimit, AI_LIMITS.turnHistoryMax, 20);
     const rows = this.sql(
-      `SELECT role, content, tool_notes FROM messages WHERE conversation_id = ?
+      `SELECT role, content, tool_notes, proposals_json FROM messages WHERE conversation_id = ?
         ORDER BY created_at DESC, rowid DESC
         LIMIT ?`,
       conversationId, limit,
@@ -689,15 +705,22 @@ export class AiAssistant implements DurableObject {
   }
 
   /** The answer stored with this question (finishTurn writes both in one transaction), or null. */
-  private storedAnswer(userMessageId: string): { conversationId: string; userMessageId: string; assistantMessageId: string; content: string } | null {
+  private storedAnswer(userMessageId: string): { conversationId: string; userMessageId: string; assistantMessageId: string; content: string; proposals?: StoredProposalCard[] } | null {
     const question = this.sql(`SELECT conversation_id, rowid AS position FROM messages WHERE id = ? AND role = 'user'`, userMessageId)[0];
     if (!question) return null;
     const answer = this.sql(
-      `SELECT id, role, content FROM messages WHERE conversation_id = ? AND rowid > ? ORDER BY rowid ASC LIMIT 1`,
+      `SELECT id, role, content, proposals_json FROM messages WHERE conversation_id = ? AND rowid > ? ORDER BY rowid ASC LIMIT 1`,
       question.conversation_id, question.position,
     )[0];
     if (!answer || answer.role !== "assistant") return null;
-    return { conversationId: String(question.conversation_id), userMessageId, assistantMessageId: String(answer.id), content: String(answer.content ?? "") };
+    const proposals = parseStoredProposals(answer.proposals_json);
+    return {
+      conversationId: String(question.conversation_id),
+      userMessageId,
+      assistantMessageId: String(answer.id),
+      content: String(answer.content ?? ""),
+      ...(proposals.length > 0 ? { proposals } : {}),
+    };
   }
 
   /** The open credit hold recorded by /turn/reserved, if any, and the turn it was handed to as an orphan. */
@@ -765,6 +788,13 @@ export class AiAssistant implements DurableObject {
       if (!String(error).includes("no such column")) throw error;
       this.sql(`ALTER TABLE messages ADD COLUMN tool_notes TEXT`);
     }
+    // Objects created before confirmation cards were persisted gain the column once.
+    try {
+      this.sql(`SELECT proposals_json FROM messages LIMIT 0`);
+    } catch (error) {
+      if (!String(error).includes("no such column")) throw error;
+      this.sql(`ALTER TABLE messages ADD COLUMN proposals_json TEXT`);
+    }
     this.sql(
       `INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO NOTHING`,
       String(ASSISTANT_SCHEMA_VERSION),
@@ -822,6 +852,9 @@ export class AiAssistant implements DurableObject {
       credits: optionalCount(message.credits),
       reservationId: isUuid(message.reservationId) ? message.reservationId : null,
       toolNotes: message.role === "assistant" ? optionalText(message.toolNotes, TOOL_NOTES_MAX_CHARS) : null,
+      proposalsJson: message.role === "assistant" && Array.isArray(message.proposals)
+        ? serializeStoredProposals(parseStoredProposals(message.proposals))
+        : null,
     };
   }
 
@@ -831,11 +864,11 @@ export class AiAssistant implements DurableObject {
     if (!exists) return false;
     this.sql(
       `INSERT INTO messages (id, conversation_id, role, content, attachments_json, model, prompt_version,
-                             input_tokens, output_tokens, credits, reservation_id, tool_notes, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             input_tokens, output_tokens, credits, reservation_id, tool_notes, proposals_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       message.id, conversationId, message.role, message.content, message.attachments,
       message.model, message.promptVersion, message.inputTokens, message.outputTokens, message.credits,
-      message.reservationId, message.toolNotes, ts,
+      message.reservationId, message.toolNotes, message.proposalsJson, ts,
     );
     // A specialist's answer the platform put in the chat is not the member's words: never the title.
     const needsTitle = message.role === "user" && !isPanfiloUpdateMessage(message.content) && String(exists.title ?? "") === "";
@@ -848,6 +881,7 @@ export class AiAssistant implements DurableObject {
   }
 
   private toMessage(row: Row): StoredMessage {
+    const proposals = row.role === "assistant" ? parseStoredProposals(row.proposals_json) : [];
     return {
       id: String(row.id),
       role: row.role === "assistant" ? "assistant" : "user",
@@ -857,6 +891,7 @@ export class AiAssistant implements DurableObject {
       promptVersion: row.prompt_version === null || row.prompt_version === undefined ? null : String(row.prompt_version),
       credits: toNumberOrNull(row.credits),
       createdAt: Number(row.created_at),
+      ...(proposals.length > 0 ? { proposals } : {}),
     };
   }
 }
