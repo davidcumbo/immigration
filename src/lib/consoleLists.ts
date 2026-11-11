@@ -169,18 +169,41 @@ export async function fetchConsoleReports({ page, status }: { page: number; stat
 }
 
 export async function fetchConsolePeople({ page, status, search }: ConsoleListQuery<PersonStatusFilter>): Promise<ConsolePage<ConsolePerson>> {
+  // Prefer the staff RPC: excludes load-ramp test accounts and avoids exact COUNT over
+  // profiles_private (that path timed out at ~780k rows and broke Utilizadores).
+  const term = postgrestSearchTerm(search) ?? '';
+  const { data: rpcData, error: rpcError } = await supabase.rpc('console_list_people', {
+    p_page: Math.max(0, Math.floor(page)),
+    p_page_size: CONSOLE_PAGE_SIZE,
+    p_status: status,
+    p_search: term || null,
+  });
+  if (!rpcError && rpcData && typeof rpcData === 'object') {
+    const payload = rpcData as { total?: unknown; rows?: unknown };
+    const total = typeof payload.total === 'number' ? payload.total : Number(payload.total) || 0;
+    const rowsRaw = Array.isArray(payload.rows) ? payload.rows : [];
+    return {
+      total,
+      rows: rowsRaw.map((row) => parseConsolePerson({
+        ...(isWireRecord(row) ? row : {}),
+        is_banned: isWireRecord(row) && row.status === 'banned',
+      })),
+    };
+  }
+
+  // Fallback if the migration is not on this environment yet: estimated count + hide load-ramp.
   const [from, to] = range(page);
   let query = supabase
     .from('profiles_private')
-    .select('id, full_name, email, avatar_url, status, is_banned, created_at, deactivated_until', { count: 'exact' })
+    .select('id, full_name, email, avatar_url, status, is_banned, created_at, deactivated_until', { count: 'estimated' })
+    .or('email.is.null,email.not.ilike.load-ramp-%@himmih.internal')
     .order('created_at', { ascending: false })
     .range(from, to);
   if (status === 'banned') query = query.or('is_banned.eq.true,status.eq.banned');
   else if (status !== 'all') query = query.eq('status', status).not('is_banned', 'is', true);
-  const term = postgrestSearchTerm(search);
   if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,username.ilike.%${term}%`);
   const { data, count, error } = await query;
-  if (error) throw error;
+  if (error) throw (rpcError || error);
   return { rows: (data ?? []).map(parseConsolePerson), total: count ?? 0 };
 }
 

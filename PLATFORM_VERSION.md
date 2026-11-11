@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.2** |
-| **Name** | Business Panfilo = cases + Ads/community (combined tip) |
+| **Version** | **1.0.3** |
+| **Name** | Admin Utilizadores at scale + browse TTL (keeps 1.0.2 Panfilo) |
 | **Declared** | 2026-11-11 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.1**: one GitHub tip that keeps the Business Agent case desk **and** the Ads/community Panfilo release (campaign drafts, creatives, remint/continue cards, Ads account access). Local and production must track that tip (see `AGENTS.md` and `.cursor/rules/version-sync-three-sites.mdc`).
+Shippable patch on top of **1.0.2**: staff people list no longer exact-counts ~780k load-ramp rows; feed/sidebar TTLs share hot-path reads longer. **Does not replace** the Business Panfilo / Ads combine from 1.0.2 — both stay on this tip (see `.cursor/rules/no-erase-other-sessions.mdc`).
+
+## 1.0.3 contents
+
+- Migration `console_list_people` + partial index (excludes `load-ramp-%@himmih.internal`)
+- `fetchConsolePeople` prefers the RPC (fallback: estimated count + hide load-ramp)
+- Worker TTL: `FEED_PAGE` 180s, `HOME_SIDEBAR` 3 min
+- Capacity phases runbook + no-erase-other-sessions agent rule
 
 ## 1.0.2 contents
 

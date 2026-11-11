@@ -16,6 +16,8 @@ tree and production (Cloudflare Workers/Pages) must stay aligned with that tip.
 - Do not leave shippable Worker/soak/capacity code only on disk or only on Cloudflare.
 - Do not force-push `main` to overwrite remote history. If the three sites diverge, put the
   missing code on GitHub first, then redeploy from that tip.
+- Do not erase another session’s commits or production: port onto `origin/main` so **both**
+  stay on GitHub and live (`.cursor/rules/no-erase-other-sessions.mdc`).
 - Secrets never go into Git; behaviour-defining code and config always do.
 - Detail for agents: `.cursor/rules/version-sync-three-sites.mdc` (alwaysApply).
 

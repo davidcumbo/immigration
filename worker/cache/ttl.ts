@@ -46,7 +46,8 @@ export const TTL = {
    * freshly published listing shows up on Home within a couple of minutes, long enough that
    * this is the one query per page load instead of one per Home visit across every user.
    */
-  HOME_SIDEBAR: 2 * 60,
+  /** Phase-1 capacity: slightly longer shared sidebar window under concurrent Home opens. */
+  HOME_SIDEBAR: 3 * 60,
 
   /**
    * The ad inventory. Short: a paused, exhausted or removed ad should leave every screen within
@@ -63,7 +64,8 @@ export const TTL = {
    * enough that the same page, scrolled past by many different visitors within that window, is
    * one Postgres read instead of one per visitor.
    */
-  FEED_PAGE: 90,
+  /** Phase-1 capacity: 90→180s so concurrent Home scrolls share one Postgres page longer. */
+  FEED_PAGE: 180,
 
   /**
    * An other-viewer's profile payload (profile row, approved posts, reposts, published
