@@ -129,7 +129,8 @@ import path from 'node:path';
 // journey/AI tools; not a replacement for Worker-backed paths.
 // 2026-11-10: 664 — panfilo_execute_approved_tool RPC after HITL approve (+1).
 // 2026-11-10: 665 — panfilo_ensure_business_tenant for Business case desk/org link (+1).
-const BASELINE = 665;
+// 2026-11-11: 666 — console_list_people staff RPC (admin Utilizadores; replaces full-table exact count).
+const BASELINE = 666;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
