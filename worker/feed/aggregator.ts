@@ -52,12 +52,12 @@ import { inRollout, parseRolloutPercent } from '../platform/rollout';
 import { callUserRpc } from '../supabaseRpc';
 import { mintPlaybackToken, SHORTS_HARD_LIMITS } from '../shorts';
 import {
-  hydratePosts, LeafUnavailable, loadPostPool, loadRankerSettings, loadSession, loadShortPool, loadStoryPool, loadViewerVector,
+  coldViewerVector, hydratePosts, LeafUnavailable, loadPostPool, loadRankerSettings, loadSession, loadShortPool, loadStoryPool, loadViewerVector,
   storeSession, type FeedCard, type FeedSession, type LeavesEnv,
 } from './leaves';
 import {
   decodeCursor, encodeCursor, rankPosts, rankStories, rankViralShorts, selectPostCandidates,
-  type HomeCursor, type PoolPost, type PoolStory, type RankedShort,
+  type HomeCursor, type PoolPost, type PoolStory, type RankedItem, type RankedShort,
 } from './ranker';
 
 /** Capacity-100k: first page and infinite scroll use 10 posts (never OFFSET). */
@@ -70,6 +70,13 @@ export const HOME_SHORTS_LIMIT = 6;
  * ~200 pages of HOME_PAGE_SIZE=10 — enough for real browsing; re-rank on a new session.
  */
 export const HOME_SESSION_MAX_IDS = 2_000;
+/**
+ * Busy-path (lite) session: smaller ranked list so saturated isolates can serve 2xx without
+ * re-running per-viewer overlay/vector RPCs. Scroll still works for ~20 pages.
+ */
+export const HOME_LITE_SESSION_MAX_IDS = 200;
+/** Isolate-memo TTL for the shared lite shell (cold rank + page-0 cards). */
+const HOME_LITE_SHELL_TTL_MS = 10_000;
 /** How many posts from the viewer's own following list may join the candidates on a new session. */
 export const FOLLOWING_MERGE_MAX = 50;
 
@@ -178,6 +185,134 @@ let journeyOverloadMissingUntil = 0;
 /** Test-only: forget a remembered 404 of the three-argument overload. */
 export function resetJourneyOverloadForTests(): void {
   journeyOverloadMissingUntil = 0;
+}
+
+/**
+ * Shared cold-ranked Home shell for the busy path. Built once per isolate TTL so dozens of
+ * concurrent HOME_BUSY fallbacks do not each re-rank the pool or re-hydrate page 0.
+ */
+interface HomeLiteShell {
+  at: number;
+  ranked: RankedItem[];
+  page0Posts: FeedCard[];
+  stories: PoolStory[];
+  shorts: RankedShort[];
+  shared: FeedPagePayload;
+}
+let homeLiteShell: HomeLiteShell | null = null;
+let homeLiteShellBuild: Promise<HomeLiteShell> | null = null;
+
+/** Test-only: drop the shared lite shell so the next call rebuilds. */
+export function clearHomeLiteShellForTests(): void {
+  homeLiteShell = null;
+  homeLiteShellBuild = null;
+}
+
+async function buildHomeLiteShell(env: AggregatorEnv, token: string, nowMs: number): Promise<HomeLiteShell> {
+  const [settings, postPool, storyPool, shortPool, shared] = await Promise.all([
+    loadRankerSettings(env, token),
+    loadPostPool(env, token),
+    loadStoryPool(env, token),
+    loadShortPool(env, token),
+    loadFeedPage(env, token, 0, null).catch(() => EMPTY_PAGE),
+  ]);
+  const vector = coldViewerVector('lite-shell');
+  const cut = selectPostCandidates(postPool, HOME_LITE_SESSION_MAX_IDS);
+  const ranked = rankPosts(cut, vector, settings, { nowMs }, []).slice(0, HOME_LITE_SESSION_MAX_IDS);
+  const pageIds = ranked.slice(0, HOME_PAGE_SIZE).map((item) => item.id);
+  const cards = await hydratePosts(env, token, pageIds);
+  const page0Posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
+  const shorts = rankViralShorts(shortPool, vector, settings, { nowMs, exclude: [], limit: HOME_SHORTS_LIMIT });
+  const storyById = new Map(storyPool.map((story) => [story.id, story]));
+  const stories = rankStories(storyPool, vector, settings, { nowMs })
+    .map((item) => storyById.get(item.id))
+    .filter((story): story is PoolStory => Boolean(story))
+    .slice(0, HOME_STORIES_LIMIT);
+  return { at: nowMs, ranked, page0Posts, stories, shorts, shared };
+}
+
+async function loadHomeLiteShell(env: AggregatorEnv, token: string, nowMs: number): Promise<HomeLiteShell> {
+  if (homeLiteShell && nowMs - homeLiteShell.at < HOME_LITE_SHELL_TTL_MS) return homeLiteShell;
+  if (!homeLiteShellBuild) {
+    homeLiteShellBuild = buildHomeLiteShell(env, token, nowMs)
+      .then((shell) => {
+        homeLiteShell = shell;
+        return shell;
+      })
+      .finally(() => { homeLiteShellBuild = null; });
+  }
+  return homeLiteShellBuild;
+}
+
+/**
+ * Capacity fallback when the full assemble slot is saturated: cold shared ranking, no overlay
+ * RPC, no Shorts playback mint, no Redis following/seen. Still authenticated; blocks are not
+ * applied beyond an empty list (client may refresh for a personalized page).
+ */
+export async function assembleHomePageLite(input: AssembleInput): Promise<HomePagePayload> {
+  const { env, token, userId } = input;
+  const now = input.now ?? Date.now;
+  const newId = input.newId ?? (() => crypto.randomUUID());
+  const nowMs = now();
+
+  const decoded = decodeCursor(input.cursor);
+  if (decoded) {
+    const session = await loadSession(env, userId, decoded.s);
+    if (session) {
+      const offset = decoded.o;
+      const pageIds = session.ids.slice(offset, offset + HOME_PAGE_SIZE);
+      const cards = await hydratePosts(env, token, pageIds);
+      const posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
+      const shared = await loadFeedPage(env, token, decoded.p, decoded.t).catch(() => EMPTY_PAGE);
+      const nextOffset = offset + HOME_PAGE_SIZE;
+      const nextTurismoCursor = shared.turismo.length > 0
+        ? String((shared.turismo[shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? decoded.t ?? '') || null
+        : decoded.t;
+      const cursor: HomeCursor | null = nextOffset < session.ids.length
+        ? { v: 1, s: decoded.s, o: nextOffset, p: decoded.p + 1, t: nextTurismoCursor }
+        : null;
+      return {
+        cursor: cursor ? encodeCursor(cursor) : null,
+        page: { ...shared, posts, journeys: shared.journeys },
+        overlay: {
+          stamped: [], reposted: [], saved: [], blocked: [],
+          order: posts.map((card) => card.id), story_order: [],
+        },
+        stories: [],
+        shorts: { rows: [], tokens: {}, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
+        reasons: Object.fromEntries(posts.map((card) => [card.id, session.reasons[card.id] ?? 'recent'])),
+        personalized: false,
+        generatedAt: new Date(nowMs).toISOString(),
+      };
+    }
+  }
+
+  const shell = await loadHomeLiteShell(env, token, nowMs);
+  const sessionId = newId();
+  const session = await storeSession(env, userId, sessionId, shell.ranked, false, nowMs);
+  const posts = shell.page0Posts;
+  const nextOffset = HOME_PAGE_SIZE;
+  const nextTurismoCursor = shell.shared.turismo.length > 0
+    ? String((shell.shared.turismo[shell.shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? '') || null
+    : null;
+  const cursor: HomeCursor | null = nextOffset < session.ids.length
+    ? { v: 1, s: sessionId, o: nextOffset, p: 1, t: nextTurismoCursor }
+    : null;
+
+  return {
+    cursor: cursor ? encodeCursor(cursor) : null,
+    page: { ...shell.shared, posts, journeys: shell.shared.journeys },
+    overlay: {
+      stamped: [], reposted: [], saved: [], blocked: [],
+      order: posts.map((card) => card.id),
+      story_order: shell.stories.map((story) => story.id),
+    },
+    stories: shell.stories,
+    shorts: { rows: shell.shorts, tokens: {}, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
+    reasons: Object.fromEntries(posts.map((card) => [card.id, session.reasons[card.id] ?? 'recent'])),
+    personalized: false,
+    generatedAt: new Date(nowMs).toISOString(),
+  };
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

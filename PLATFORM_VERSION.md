@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.14** |
-| **Name** | Home assemble parallelism 8 (OOM-free headroom) |
+| **Version** | **1.0.15** |
+| **Name** | Home lite shell under saturation (2xx not HOME_BUSY) |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.13**: unique-token soaks still ~50% HOME_BUSY at 1k VUs with max=3. Raise to 8 in-flight + 600ms wait while keeping the OOM-free 800 pool.
+Shippable patch on top of **1.0.14**: home-only unique-token soak showed ~5.6% 2xx at 1k VUs — almost all HOME_BUSY. When full assemble slots are saturated, serve a cold shared-shell page (2xx, `X-Home-Degraded: lite`) instead of 503.
+
+## 1.0.15 contents
+
+- `assembleHomePageLite`: isolate-memoized cold rank + page-0 hydrate; no overlay/vector/Shorts-mint RPCs
+- Full slot miss → lite slot (64 / 200ms) → 200; only dual saturation returns HOME_BUSY
+- Keeps 1.0.14 full assemble cap (8 / 600ms) + 800 pool OOM ceiling
 
 ## 1.0.14 contents
 

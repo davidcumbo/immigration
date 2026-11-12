@@ -13,7 +13,7 @@
  * tabs or a refresh within ten seconds cost nothing and no viewer can ever read another's page.
  */
 
-import { assembleHomePage, type AggregatorEnv, type HomePagePayload } from './aggregator';
+import { assembleHomePage, assembleHomePageLite, type AggregatorEnv, type HomePagePayload } from './aggregator';
 import { LeafUnavailable } from './leaves';
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
 
@@ -33,9 +33,17 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Raised after 1.0.12/13 soaks stayed OOM-free; unique-token soaks need more parallel assembles per isolate. */
 export const HOME_ASSEMBLE_MAX_IN_FLIGHT = 8;
 export const HOME_ASSEMBLE_WAIT_MS = 600;
+/**
+ * When full slots are saturated, serve a cold shared-shell page (2xx) instead of HOME_BUSY.
+ * Lite path is memory-cheap (isolate-memoized rank + no overlay RPC); high parallelism is OK.
+ */
+export const HOME_ASSEMBLE_LITE_MAX_IN_FLIGHT = 64;
+export const HOME_ASSEMBLE_LITE_WAIT_MS = 200;
 let homeAssembleInFlight = 0;
+let homeAssembleLiteInFlight = 0;
 export function resetHomeAssembleInFlightForTests(): void {
   homeAssembleInFlight = 0;
+  homeAssembleLiteInFlight = 0;
 }
 
 async function acquireHomeAssembleSlot(): Promise<boolean> {
@@ -45,6 +53,16 @@ async function acquireHomeAssembleSlot(): Promise<boolean> {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   homeAssembleInFlight += 1;
+  return true;
+}
+
+async function acquireHomeAssembleLiteSlot(): Promise<boolean> {
+  const deadline = Date.now() + HOME_ASSEMBLE_LITE_WAIT_MS;
+  while (homeAssembleLiteInFlight >= HOME_ASSEMBLE_LITE_MAX_IN_FLIGHT) {
+    if (Date.now() >= deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  homeAssembleLiteInFlight += 1;
   return true;
 }
 
@@ -61,6 +79,7 @@ export interface HomeApiDeps {
   /** ctx.waitUntil — work that may finish after the response (remembering what was shown). */
   waitUntil?: (promise: Promise<unknown>) => void;
   assemble?: typeof assembleHomePage;
+  assembleLite?: typeof assembleHomePageLite;
   now?: () => number;
   /** When true (authorized himmih-soak), skip the human flood cap so capacity soaks are not 429-masked. */
   skipHomeRateLimit?: boolean;
@@ -149,29 +168,53 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
     }
   }
 
-  if (!(await acquireHomeAssembleSlot())) {
+  let payload: HomePagePayload;
+  let degraded: 'lite' | null = null;
+  const assembleArgs = {
+    env, token, userId, cursor: cursorRaw || null, excludeShorts, waitUntil: deps.waitUntil, now: deps.now,
+  };
+
+  if (await acquireHomeAssembleSlot()) {
+    try {
+      payload = await (deps.assemble ?? assembleHomePage)(assembleArgs);
+    } catch (error) {
+      if (error instanceof LeafUnavailable && error.reason === 'missing') {
+        return deps.json({ error: 'Home aggregator is not enabled.', code: 'AGGREGATOR_OFF' }, 404);
+      }
+      console.error(JSON.stringify({
+        msg: 'home_aggregator_failed',
+        leaf: error instanceof LeafUnavailable ? error.leaf : 'unknown',
+        reason: error instanceof LeafUnavailable ? error.reason : undefined,
+        err: String((error as Error)?.message || error).slice(0, 200),
+      }));
+      return deps.json({ error: 'Home is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
+    } finally {
+      homeAssembleInFlight = Math.max(0, homeAssembleInFlight - 1);
+    }
+  } else if (await acquireHomeAssembleLiteSlot()) {
+    try {
+      payload = await (deps.assembleLite ?? assembleHomePageLite)(assembleArgs);
+      degraded = 'lite';
+    } catch (error) {
+      if (error instanceof LeafUnavailable && error.reason === 'missing') {
+        return deps.json({ error: 'Home aggregator is not enabled.', code: 'AGGREGATOR_OFF' }, 404);
+      }
+      console.error(JSON.stringify({
+        msg: 'home_aggregator_lite_failed',
+        leaf: error instanceof LeafUnavailable ? error.leaf : 'unknown',
+        reason: error instanceof LeafUnavailable ? error.reason : undefined,
+        err: String((error as Error)?.message || error).slice(0, 200),
+      }));
+      return deps.json({ error: 'Home is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
+    } finally {
+      homeAssembleLiteInFlight = Math.max(0, homeAssembleLiteInFlight - 1);
+    }
+  } else {
     return deps.json(
       { error: 'Home is busy.', code: 'HOME_BUSY', retryAfterSeconds: 2 },
       503,
       { 'Retry-After': '2' },
     );
-  }
-  let payload: HomePagePayload;
-  try {
-    payload = await (deps.assemble ?? assembleHomePage)({ env, token, userId, cursor: cursorRaw || null, excludeShorts, waitUntil: deps.waitUntil, now: deps.now });
-  } catch (error) {
-    if (error instanceof LeafUnavailable && error.reason === 'missing') {
-      return deps.json({ error: 'Home aggregator is not enabled.', code: 'AGGREGATOR_OFF' }, 404);
-    }
-    console.error(JSON.stringify({
-      msg: 'home_aggregator_failed',
-      leaf: error instanceof LeafUnavailable ? error.leaf : 'unknown',
-      reason: error instanceof LeafUnavailable ? error.reason : undefined,
-      err: String((error as Error)?.message || error).slice(0, 200),
-    }));
-    return deps.json({ error: 'Home is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
-  } finally {
-    homeAssembleInFlight = Math.max(0, homeAssembleInFlight - 1);
   }
 
   const etag = await homePageEtag(payload);
@@ -183,6 +226,7 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
         ETag: etag,
         'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
         Vary: 'Authorization',
+        ...(degraded ? { 'X-Home-Degraded': degraded } : {}),
       },
     });
   }
@@ -191,8 +235,10 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
     'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
     Vary: 'Authorization',
     ETag: etag,
+    ...(degraded ? { 'X-Home-Degraded': degraded } : {}),
   });
-  if (cache && key) {
+  // Personalized full pages only — lite shells are shared cold rank; do not pin them per viewer.
+  if (cache && key && !degraded) {
     const copy = new Response(JSON.stringify(payload), {
       headers: {
         'Content-Type': 'application/json',
