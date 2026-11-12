@@ -149,6 +149,7 @@ interface ResolvedCheckout {
   readonly status: CheckoutStatus;
   readonly providerSessionId: string | null;
   readonly providerSubscriptionId: string | null;
+  readonly providerPaymentIntent: string | null;
 }
 
 type SubjectKey =
@@ -177,6 +178,7 @@ async function resolveSubject(env: PaymentsEnv, key: SubjectKey): Promise<Resolv
   const status = statusOf(answer.status);
   const sessionId = answer.provider_session_id;
   const subscriptionId = answer.provider_subscription_id;
+  const paymentIntentId = answer.provider_payment_intent;
   if (answer.found !== true || !isUuid(answer.checkout_id) || !isPaymentPurpose(purpose) || status === null) {
     throw new PaymentRpcError('payment_resolve_subject', 'unavailable');
   }
@@ -186,6 +188,7 @@ async function resolveSubject(env: PaymentsEnv, key: SubjectKey): Promise<Resolv
     status,
     providerSessionId: isCheckoutSessionId(sessionId) ? sessionId : null,
     providerSubscriptionId: isSubscriptionId(subscriptionId) ? subscriptionId : null,
+    providerPaymentIntent: isPaymentIntentId(paymentIntentId) ? paymentIntentId : null,
   };
 }
 
@@ -239,7 +242,7 @@ function settlementOfApply(answer: unknown): Settlement {
   }
   if (answer.reason === 'mismatch') return { kind: 'review', reason: reviewTokenOf(answer.review_reason) };
   if (answer.reason === 'not_ready') return { kind: 'not_ready' };
-  if (answer.reason === 'unknown_session') return { kind: 'unknown' };
+  if (answer.reason === 'unknown_session' || answer.reason === 'unknown_intent') return { kind: 'unknown' };
   return { kind: 'apply_failed' };
 }
 
@@ -354,6 +357,99 @@ export async function applySessionFromProvider(
   lane: BudgetLane,
 ): Promise<'completed' | 'expired' | 'not_paid' | 'review' | 'deferred'> {
   const settlement = await settleSession(env, deps, checkoutId, sessionId, lane);
+  switch (settlement.kind) {
+    case 'applied':
+      if (settlement.result === 'expired') return 'expired';
+      return settlement.result === 'not_paid' ? 'not_paid' : 'completed';
+    case 'review':
+      return 'review';
+    default:
+      return 'deferred';
+  }
+}
+
+/** Maps Stripe PaymentIntent.status onto the payment_status / intent_status words payment_apply_payment_intent expects. */
+function intentPaymentWords(status: string): { paymentStatus: string; intentStatus: string } {
+  if (status === 'succeeded') return { paymentStatus: 'paid', intentStatus: 'succeeded' };
+  if (status === 'canceled' || status === 'cancelled') return { paymentStatus: 'unpaid', intentStatus: 'canceled' };
+  return { paymentStatus: 'unpaid', intentStatus: status.length <= 40 ? status : 'unknown' };
+}
+
+function isOurIntent(metadata: Readonly<Record<string, string>>, checkout: ResolvedCheckout): boolean {
+  return metadata.order_id === checkout.checkoutId && metadata.purpose === checkout.purpose;
+}
+
+async function settlePaymentIntent(
+  env: PaymentsEnv,
+  deps: ProviderDeps,
+  checkout: ResolvedCheckout,
+  paymentIntentId: string,
+  lane: BudgetLane,
+): Promise<Settlement> {
+  if (checkout.status === 'completed') return { kind: 'applied', result: 'already_completed' };
+  if (checkout.status === 'refunded' || checkout.status === 'closed') return { kind: 'applied', result: 'already_handled' };
+  if (checkout.status === 'review') return { kind: 'review', reason: null };
+
+  const config = resolveHandyPayConfig(env);
+  if (config === null) return { kind: 'unconfigured' };
+  const client = handyPayClientFor(config, deps, lane, PROVIDER_READ_TIMEOUT_MS);
+
+  let intent;
+  try {
+    intent = await client.getPaymentIntent(paymentIntentId);
+  } catch (error) {
+    return providerFailed(env, deps, error);
+  }
+
+  const ours = isOurIntent(intent.metadata, checkout);
+  if (!ours) {
+    console.error(JSON.stringify({ msg: 'payment_alert', code: 'payment_mismatch', reason: 'foreign_intent', checkout_id: checkout.checkoutId }));
+  }
+  const words = intentPaymentWords(intent.status);
+
+  let answer: unknown;
+  try {
+    answer = await paymentsServiceRpc(env, 'payment_apply_payment_intent', {
+      p_provider_payment_intent: paymentIntentId,
+      p_payment_status: words.paymentStatus,
+      p_intent_status: words.intentStatus,
+      p_amount_total: intent.amount,
+      p_currency: intent.currency,
+      p_livemode: config.mode === 'live',
+      p_metadata_ok: ours,
+    });
+  } catch (error) {
+    if (!(error instanceof PaymentRpcError)) throw error;
+    return failedApply(error);
+  }
+  const settlement = settlementOfApply(answer);
+  if (settlement.kind === 'review') {
+    console.error(JSON.stringify({ msg: 'payment_review_opened', purpose: checkout.purpose, reason: settlement.reason }));
+  }
+  return settlement;
+}
+
+/**
+ * Reads one PaymentIntent of OURS from HandyPay and applies it: confirm, stale-verify, webhook and sweeper.
+ */
+export async function applyPaymentIntentFromProvider(
+  env: PaymentsEnv,
+  deps: ProviderDeps,
+  checkoutId: string,
+  paymentIntentId: string,
+  lane: BudgetLane,
+): Promise<'completed' | 'expired' | 'not_paid' | 'review' | 'deferred'> {
+  if (!isUuid(checkoutId) || !isPaymentIntentId(paymentIntentId)) return 'deferred';
+  let checkout: ResolvedCheckout | null;
+  try {
+    checkout = await resolveSubject(env, { paymentIntent: paymentIntentId });
+  } catch (error) {
+    if (!(error instanceof PaymentRpcError)) throw error;
+    return 'deferred';
+  }
+  if (checkout === null || checkout.checkoutId !== checkoutId) return 'deferred';
+  if (checkout.providerPaymentIntent !== paymentIntentId) return 'deferred';
+  const settlement = await settlePaymentIntent(env, deps, checkout, paymentIntentId, lane);
   switch (settlement.kind) {
     case 'applied':
       if (settlement.result === 'expired') return 'expired';
@@ -626,10 +722,27 @@ async function decide(env: PaymentsEnv, deps: ProviderDeps, event: ClaimedEvent,
     case 'charge.dispute.created':
     case 'charge.dispute.closed':
       return disputeEvent(env, deps, event, lane);
+    case 'payment_intent.succeeded':
+    case 'payment_intent.payment_failed':
+      return paymentIntentEvent(env, deps, event, lane);
     default:
-      // customer.subscription.trial_will_end and payment_intent.*: no flow needs them.
+      // customer.subscription.trial_will_end: no flow needs it.
       return ignored('not_used');
   }
+}
+
+async function paymentIntentEvent(env: PaymentsEnv, deps: ProviderDeps, event: ClaimedEvent, lane: BudgetLane): Promise<Verdict> {
+  const paymentIntentId = idOf(event.subject, 'payment_intent_id', isPaymentIntentId);
+  const orderId = idOf(event.subject, 'order_id', isUuid);
+  const key: SubjectKey | null =
+    paymentIntentId !== null ? { paymentIntent: paymentIntentId } : orderId !== null ? { order: orderId } : null;
+  if (key === null) return unmatched('no_subject');
+  const checkout = await resolveSubject(env, key);
+  if (checkout === null) return unmatched('unknown_subject');
+  if (checkout.providerPaymentIntent === null) return deferred('not_ready', RETRY_SECONDS.notReady);
+  const settlement = await settlePaymentIntent(env, deps, checkout, checkout.providerPaymentIntent, lane);
+  if (settlement.kind !== 'applied') return verdictOfUndecided(event, checkout.checkoutId, settlement);
+  return settlement.result === 'not_paid' ? deferred('not_paid', RETRY_SECONDS.notPaid) : settled({ result: settlement.result });
 }
 
 /** Records the verdict on the event row. False when the database would not take it: the lease then runs out and the event is due again. */

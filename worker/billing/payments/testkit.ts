@@ -59,9 +59,14 @@ export const PAYMENT_RPC_SIGNATURES: Readonly<Record<string, RpcSignature>> = Ob
   payment_begin_business_checkout: rpc('member', 3, 'p_purpose', 'p_org_id', 'p_code', 'p_livemode'),
   // S: the service-role key
   payment_attach_session: rpc('service', 3, 'p_checkout_id', 'p_session_id', 'p_checkout_url'),
+  payment_attach_payment_intent: rpc('service', 2, 'p_checkout_id', 'p_payment_intent'),
   payment_fail_checkout: rpc('service', 2, 'p_checkout_id', 'p_code'),
   payment_resolve_subject: rpc('service', 0, 'p_session_id', 'p_subscription_id', 'p_order_id', 'p_payment_intent'),
   payment_touch_check: rpc('service', 2, 'p_checkout_id', 'p_min_interval_seconds', 'p_evidence'),
+  payment_apply_payment_intent: rpc(
+    'service', 6,
+    'p_provider_payment_intent', 'p_payment_status', 'p_intent_status', 'p_amount_total', 'p_currency', 'p_livemode', 'p_metadata_ok',
+  ),
   payment_apply_session: rpc(
     'service', 6,
     'p_provider_session_id', 'p_payment_status', 'p_session_status', 'p_amount_total', 'p_currency', 'p_livemode',

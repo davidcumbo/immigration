@@ -81,6 +81,16 @@ export interface CreatePaymentSessionInput {
   customerEmail?: string;
 }
 
+/** POST /v1/payment-intents — embedded Payment Element (no hosted page). */
+export interface CreatePaymentIntentInput {
+  amount: number;
+  currency: string;
+  /** Fixed catalogue line name, same rules as a session line item. */
+  description?: string;
+  metadata: Readonly<Record<string, string>>;
+  customerEmail?: string;
+}
+
 export type SubscriptionInterval = 'day' | 'week' | 'month' | 'year';
 
 export interface CreateSubscriptionSessionInput {
@@ -203,6 +213,20 @@ function lineItemOf(endpoint: string, item: unknown): Record<string, unknown> {
 
 const INTERVALS: ReadonlySet<string> = new Set<string>(['day', 'week', 'month', 'year']);
 const REFUND_REASONS: ReadonlySet<string> = new Set<string>(['duplicate', 'fraudulent', 'requested_by_customer']);
+
+/** POST /v1/payment-intents. Fees stay on the merchant (`pass_fees_to_customer: false`), same as sessions. */
+export function paymentIntentBody(input: CreatePaymentIntentInput): Record<string, unknown> {
+  const endpoint = 'createPaymentIntent';
+  requireObject(endpoint, input);
+  return {
+    amount: amountOf(endpoint, input.amount),
+    currency: currencyOf(endpoint, input.currency),
+    pass_fees_to_customer: false,
+    metadata: metadataOf(endpoint, input.metadata),
+    ...(input.description === undefined ? {} : { description: nameOf(endpoint, input.description) }),
+    ...(input.customerEmail === undefined ? {} : { customer_email: emailOf(endpoint, input.customerEmail) }),
+  };
+}
 
 /** POST /v1/payment-sessions. */
 export function paymentSessionBody(input: CreatePaymentSessionInput): Record<string, unknown> {
@@ -331,6 +355,11 @@ export function listSubscriptionsQuery(input: ListSubscriptionsInput): string {
 /** An id that is about to become a path segment: it must be the right kind, which also makes it URL-safe. */
 export function requireSessionId(endpoint: string, id: unknown): string {
   if (!isCheckoutSessionId(id)) refuse(endpoint, 'invalid_id');
+  return id;
+}
+
+export function requirePaymentIntentId(endpoint: string, id: unknown): string {
+  if (!isPaymentIntentId(id)) refuse(endpoint, 'invalid_id');
   return id;
 }
 

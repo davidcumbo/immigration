@@ -468,9 +468,12 @@ export interface FakeHandyPay {
   readonly fetch: HandyPayFetch;
   readonly requests: readonly RecordedRequest[];
   session(id: string): WireCheckoutSession | undefined;
+  intent(id: string): { id: string; status: string; amount: number; currency: string; metadata: Record<string, string> } | undefined;
   subscription(id: string): WireSubscription | undefined;
   /** The customer pays: unpaid becomes paid, the session completes, and a subscription session mints its customer and subscription. */
   pay(sessionId: string): void;
+  /** Marks an embedded PaymentIntent succeeded (GET will no longer return secrets). */
+  payIntent(paymentIntentId: string): void;
   expire(sessionId: string): void;
   updateSubscription(id: string, changes: Partial<WireSubscription>): void;
   /** Adds a subscription that no checkout made, after the ones already there (the list is in insertion order). */
@@ -522,6 +525,8 @@ const CHUNK_BYTES = 64 * 1024;
 const ROUTES: readonly { method: 'GET' | 'POST'; pattern: RegExp; operation: string }[] = [
   { method: 'POST', pattern: /\/payment-sessions$/, operation: 'createPaymentSession' },
   { method: 'GET', pattern: /\/payment-sessions\/([^/]+)$/, operation: 'getPaymentSession' },
+  { method: 'POST', pattern: /\/payment-intents$/, operation: 'createPaymentIntent' },
+  { method: 'GET', pattern: /\/payment-intents\/([^/]+)$/, operation: 'getPaymentIntent' },
   { method: 'POST', pattern: /\/subscription-sessions$/, operation: 'createSubscriptionSession' },
   { method: 'GET', pattern: /\/subscriptions$/, operation: 'listSubscriptions' },
   { method: 'GET', pattern: /\/subscriptions\/([^/]+)$/, operation: 'getSubscription' },
@@ -537,7 +542,19 @@ const LIST_STATUSES = ['active', 'trialing', 'past_due', 'unpaid', 'canceled', '
 export function createFakeHandyPay(options: { apiKey?: string; listPaging?: ListPaging } = {}): FakeHandyPay {
   const apiKey = options.apiKey ?? TEST_API_KEY;
   const listPaging = options.listPaging ?? 'cursor';
+  type WirePaymentIntent = {
+    id: string;
+    status: string;
+    amount: number;
+    currency: string;
+    metadata: Record<string, string>;
+    client_secret: string | null;
+    publishable_key: string | null;
+    stripe_account: string | null;
+  };
+
   const sessions = new Map<string, SessionRecord>();
+  const intents = new Map<string, WirePaymentIntent>();
   const subscriptions = new Map<string, WireSubscription>();
   const disputes = new Map<string, WireDispute>();
   const requests: RecordedRequest[] = [];
@@ -546,7 +563,7 @@ export function createFakeHandyPay(options: { apiKey?: string; listPaging?: List
     {
       id: 'we_FAKE00000001', // ASSUMED id
       url: 'https://app.example.com/api/webhooks/handypay',
-      events: ['checkout.session.completed', 'customer.subscription.updated'],
+      events: ['checkout.session.completed', 'customer.subscription.updated', 'payment_intent.succeeded'],
       isActive: true,
       consecutiveFailures: 0,
     },
@@ -594,6 +611,25 @@ export function createFakeHandyPay(options: { apiKey?: string; listPaging?: List
     const id = nextId('cs_test');
     const created: WireCheckoutSession = { id, url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/${id}`, created: FAKE_NOW, ...wire };
     sessions.set(id, { wire: created, terms, paymentIntent: null, refunded: 0 });
+    return created;
+  }
+
+  function createPaymentIntent(body: Record<string, unknown>): WirePaymentIntent {
+    if (!isAmount(body.amount) || !isCurrency(body.currency)) throw invalid('Provide amount and currency'); // SPEC
+    if (body.pass_fees_to_customer !== undefined && typeof body.pass_fees_to_customer !== 'boolean') throw invalid('pass_fees_to_customer must be a boolean');
+    const metadata = checkMetadata(body.metadata);
+    const id = nextId('pi');
+    const created: WirePaymentIntent = {
+      id,
+      status: 'requires_payment_method',
+      amount: body.amount,
+      currency: body.currency.toLowerCase(),
+      metadata,
+      client_secret: `${id}_secret_FAKEclientsecret0001`,
+      publishable_key: 'pk_test_FAKEPUBLISHABLEKEY0001',
+      stripe_account: 'acct_FAKECONNECT0001',
+    };
+    intents.set(id, created);
     return created;
   }
 
@@ -685,15 +721,24 @@ export function createFakeHandyPay(options: { apiKey?: string; listPaging?: List
     const hasSession = body.session_id !== undefined;
     const hasIntent = body.payment_intent !== undefined;
     if (hasSession === hasIntent) throw invalid('Provide exactly one of session_id and payment_intent'); // SPEC: oneOf
-    const found = [...sessions.values()].find((record) => (hasSession ? record.wire.id === body.session_id : record.paymentIntent === body.payment_intent));
-    if (!found || found.wire.payment_status !== 'paid') throw new Rejection(404, 'payment_not_found', 'Payment is missing or is not owned by this merchant'); // DOC
-    const total = found.wire.amount_total ?? 0;
-    if (found.refunded >= total) throw new Rejection(400, 'already_refunded', 'The payment is already fully refunded'); // DOC
-    const amount = body.amount === undefined ? total - found.refunded : body.amount;
-    if (!isAmount(amount)) throw invalid('Invalid amount'); // SPEC: minimum 1
-    if (amount > total - found.refunded) throw new Rejection(400, 'refund_amount_too_large', 'Amount exceeds the remaining refundable balance'); // DOC
-    found.refunded += amount;
-    return { id: nextId('re'), status: 'succeeded', amount_cents: amount, currency: found.wire.currency ?? 'usd' }; // SPEC fields; ASSUMED id and status value
+    const foundSession = [...sessions.values()].find((record) => (hasSession ? record.wire.id === body.session_id : record.paymentIntent === body.payment_intent));
+    const foundIntent = hasIntent ? intents.get(String(body.payment_intent)) : undefined;
+    if (foundSession) {
+      if (foundSession.wire.payment_status !== 'paid') throw new Rejection(404, 'payment_not_found', 'Payment is missing or is not owned by this merchant'); // DOC
+      const total = foundSession.wire.amount_total ?? 0;
+      if (foundSession.refunded >= total) throw new Rejection(400, 'already_refunded', 'The payment is already fully refunded'); // DOC
+      const amount = body.amount === undefined ? total - foundSession.refunded : body.amount;
+      if (!isAmount(amount)) throw invalid('Invalid amount'); // SPEC: minimum 1
+      if (amount > total - foundSession.refunded) throw new Rejection(400, 'refund_amount_too_large', 'Amount exceeds the remaining refundable balance'); // DOC
+      foundSession.refunded += amount;
+      return { id: nextId('re'), status: 'succeeded', amount_cents: amount, currency: foundSession.wire.currency ?? 'usd' };
+    }
+    if (foundIntent && foundIntent.status === 'succeeded') {
+      const amount = body.amount === undefined ? foundIntent.amount : body.amount;
+      if (!isAmount(amount)) throw invalid('Invalid amount');
+      return { id: nextId('re'), status: 'succeeded', amount_cents: amount, currency: foundIntent.currency };
+    }
+    throw new Rejection(404, 'payment_not_found', 'Payment is missing or is not owned by this merchant'); // DOC
   }
 
   // --- routing ------------------------------------------------------------------------------
@@ -710,6 +755,14 @@ export function createFakeHandyPay(options: { apiKey?: string; listPaging?: List
         const found = sessions.get(id ?? '');
         if (!found) throw new Rejection(404, 'session_not_found', 'Checkout session does not exist'); // DOC
         return found.wire;
+      }
+      case 'createPaymentIntent':
+        return createPaymentIntent(body);
+      case 'getPaymentIntent': {
+        const found = intents.get(id ?? '');
+        if (!found) throw new Rejection(404, 'payment_intent_not_found', 'PaymentIntent does not exist'); // ASSUMED
+        // GET never returns the client secret (HandyPay Embedded Payments docs).
+        return { ...found, client_secret: null, publishable_key: null, stripe_account: null };
       }
       case 'createSubscriptionSession':
         return createSubscriptionSession(body);
@@ -818,7 +871,13 @@ export function createFakeHandyPay(options: { apiKey?: string; listPaging?: List
     fetch: fetchImpl,
     requests,
     session: (id) => sessions.get(id)?.wire,
+    intent: (id) => intents.get(id),
     subscription: (id) => subscriptions.get(id),
+    payIntent(paymentIntentId: string) {
+      const found = intents.get(paymentIntentId);
+      if (!found) throw new Error(`The fake knows no payment intent ${paymentIntentId}`);
+      intents.set(paymentIntentId, { ...found, status: 'succeeded', client_secret: null, publishable_key: null, stripe_account: null });
+    },
     pay(sessionId) {
       const record = requireSession(sessionId);
       record.paymentIntent = nextId('pi');

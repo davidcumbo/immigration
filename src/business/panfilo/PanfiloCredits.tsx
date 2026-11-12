@@ -6,8 +6,10 @@ import { formatCount, formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import { himmihSupportHref } from '../himmih';
 import { safeExternalHref } from '../../lib/safeUrl';
+import type { StartEmbeddedCheckoutResponse } from '../../lib/paymentContract';
 import { formatUsd } from '../plans/money';
 import { payByCard, useBackForwardReset, useCardMethods } from '../payments/card';
+import { BusinessPaymentElementModal } from '../payments/PaymentElementModal';
 import type { CreditPack, CreditRequest, PanfiloStatus, PanfiloUsageWindow } from './types';
 
 function Meter({ label, window }: { label: string; window: PanfiloUsageWindow }) {
@@ -86,6 +88,7 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreditRequest | null>(null);
+  const [embedded, setEmbedded] = useState<{ session: StartEmbeddedCheckoutResponse; pack: CreditPack } | null>(null);
   const usage = status.usage;
   const pending = created ?? status.pending_request;
   const cardItems = useCardMethods(orgId, 'business_credits', open && status.can_buy && verified && !pending);
@@ -95,12 +98,17 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
     setBusy(`card:${pack.code}`);
     setError(null);
     try {
-      const refused = await payByCard(orgId, 'business_credits', pack.code, t('card.blocked'));
-      // On success the page is leaving, so the button stays busy.
-      if (refused !== null) {
-        setError(refused);
+      const result = await payByCard(orgId, 'business_credits', pack.code, t('card.blocked'));
+      if (result.status === 'embedded') {
+        setEmbedded({ session: result.session, pack });
+        setBusy(null);
+        return;
+      }
+      if (result.status === 'refused') {
+        setError(result.message);
         setBusy(null);
       }
+      // status === 'leaving': keep busy until navigation completes.
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.generic'));
       setBusy(null);
@@ -209,6 +217,15 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
         )}
         <ErrorNote message={error} />
       </div>
+      {embedded !== null && (
+        <BusinessPaymentElementModal
+          session={embedded.session}
+          itemLabel={embedded.pack.name}
+          priceLabel={formatUsd(embedded.pack.price_cents)}
+          onPaid={onChanged}
+          onClose={() => setEmbedded(null)}
+        />
+      )}
     </Dialog>
   );
 }

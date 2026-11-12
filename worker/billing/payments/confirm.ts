@@ -31,12 +31,12 @@ import {
   type ConfirmResponse,
   type PaymentErrorCode,
 } from '../../../src/lib/paymentContract';
-import { isCheckoutSessionId } from '../handypay/ids';
+import { isCheckoutSessionId, isPaymentIntentId } from '../handypay/ids';
 import { isCurrencyCode, isMachineToken, isRecord } from '../handypay/untrusted';
 import { takeMemberShare } from './budget';
 import type { PaymentsDeps, PaymentsEnv } from './env';
 import type { CheckoutPrincipal } from './checkout';
-import { applySessionFromProvider, isUuid, memberReadRefusal } from './process';
+import { applyPaymentIntentFromProvider, applySessionFromProvider, isUuid, memberReadRefusal } from './process';
 import { memberRpc, PaymentRpcError, paymentsServiceRpc } from './service';
 
 export type ConfirmOutcome =
@@ -117,8 +117,14 @@ async function refresh(env: PaymentsEnv, deps: PaymentsDeps, principal: Checkout
     if (!(error instanceof PaymentRpcError)) throw error;
     return null;
   }
-  if (!isRecord(touch) || touch.allowed !== true || !isCheckoutSessionId(touch.provider_session_id)) return null;
-  await applySessionFromProvider(env, deps, checkoutId, touch.provider_session_id, 'confirm');
+  if (!isRecord(touch) || touch.allowed !== true) return null;
+  if (isCheckoutSessionId(touch.provider_session_id)) {
+    await applySessionFromProvider(env, deps, checkoutId, touch.provider_session_id, 'confirm');
+  } else if (isPaymentIntentId(touch.provider_payment_intent)) {
+    await applyPaymentIntentFromProvider(env, deps, checkoutId, touch.provider_payment_intent, 'confirm');
+  } else {
+    return null;
+  }
   const fresh = await readMine(env, principal, checkoutId);
   return 'view' in fresh ? fresh : null;
 }

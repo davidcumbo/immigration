@@ -7,28 +7,42 @@ import type { MethodsResponse, StartCheckoutResponse } from '../../lib/paymentCo
 
 const CHECKOUT_ID = '3f2b8c1e-9d4a-4b6e-8f10-2a5c7d9e1b34';
 
-const mocks = vi.hoisted(() => ({
-  // The translation function returns the KEY: these tests do not depend on the dictionaries.
-  t: (key: string) => key,
-  startCardCheckout: vi.fn(),
-  getCardMethods: vi.fn(),
-  navigateToCheckout: vi.fn(),
-  rememberPendingCheckout: vi.fn(),
-  forgetPendingCheckout: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  class PaymentRequestError extends Error {
+    readonly code: string;
+    readonly retryAfter: number | null;
+    constructor(code: string, retryAfter: number | null = null) {
+      super(code);
+      this.name = 'PaymentRequestError';
+      this.code = code;
+      this.retryAfter = retryAfter;
+    }
+  }
+  return {
+    // The translation function returns the KEY: these tests do not depend on the dictionaries.
+    t: (key: string) => key,
+    startCardCheckout: vi.fn(),
+    getCardMethods: vi.fn(),
+    navigateToCheckout: vi.fn(),
+    rememberPendingCheckout: vi.fn(),
+    forgetPendingCheckout: vi.fn(),
+    PaymentRequestError,
+  };
+});
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: mocks.t, language: 'en' }) }));
 vi.mock('../../lib/navigateToCheckout', () => ({ navigateToCheckout: mocks.navigateToCheckout }));
 vi.mock('../../lib/paymentReturn', () => ({
   rememberPendingCheckout: mocks.rememberPendingCheckout,
   forgetPendingCheckout: mocks.forgetPendingCheckout,
 }));
-vi.mock('../../lib/paymentsClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../lib/paymentsClient')>()),
+vi.mock('../../lib/paymentsClient', () => ({
   startCardCheckout: mocks.startCardCheckout,
   getCardMethods: mocks.getCardMethods,
+  PaymentRequestError: mocks.PaymentRequestError,
 }));
+vi.mock('./PaymentElementModal', () => ({ PaymentElementModal: () => null }));
 
-import { PaymentRequestError } from '../../lib/paymentsClient';
+const PaymentRequestError = mocks.PaymentRequestError;
 import { PaymentMethodSheet, type PaymentMethodSheetProps } from './PaymentMethodSheet';
 import { CARD_ANSWER_PATIENCE_MS, cardQuoteFor, useCardMethods } from './useCardMethods';
 
@@ -39,7 +53,7 @@ let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.startCardCheckout.mockResolvedValue({ url: 'https://pay.example/session', checkout_id: CHECKOUT_ID, reused: false } satisfies StartCheckoutResponse);
+  mocks.startCardCheckout.mockResolvedValue({ mode: 'hosted', url: 'https://pay.example/session', checkout_id: CHECKOUT_ID, reused: false } satisfies StartCheckoutResponse);
   mocks.navigateToCheckout.mockReturnValue(true);
   host = document.createElement('div');
   document.body.append(host);

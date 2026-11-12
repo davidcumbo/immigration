@@ -30,13 +30,16 @@ import { HandyPayError, kindForStatus, parseRetryAfter, UNTRUSTED_CHECKOUT_HOST_
 import {
   cancelBody,
   listSubscriptionsQuery,
+  paymentIntentBody,
   paymentSessionBody,
   refundBody,
   requireDisputeId,
+  requirePaymentIntentId,
   requireSessionId,
   requireSubscriptionId,
   subscriptionSessionBody,
   type CancelSubscriptionOptions,
+  type CreatePaymentIntentInput,
   type CreatePaymentSessionInput,
   type CreateRefundInput,
   type CreateSubscriptionSessionInput,
@@ -45,16 +48,20 @@ import {
 import {
   parseCheckoutSession,
   parseCreatedCheckoutSession,
+  parseCreatedPaymentIntent,
   parseDispute,
   parseEnvelope,
+  parsePaymentIntent,
   parseRefund,
   parseSubscription,
   parseSubscriptionPage,
   parseWebhookEndpoints,
   UntrustedCheckoutHost,
   type CreatedCheckoutSession,
+  type CreatedPaymentIntent,
   type HandyPayCheckoutSession,
   type HandyPayDispute,
+  type HandyPayPaymentIntent,
   type HandyPayRefund,
   type HandyPaySubscription,
   type HandyPaySubscriptionPage,
@@ -118,6 +125,10 @@ export interface HandyPayClient {
   createPaymentSession(input: CreatePaymentSessionInput): Promise<CreatedCheckoutSession>;
   /** GET /payment-sessions/{id} — the authoritative state of a session; a completed one stays readable. */
   getPaymentSession(id: string): Promise<HandyPayCheckoutSession>;
+  /** POST /payment-intents — embedded Payment Element credentials (client secret stays short-lived). */
+  createPaymentIntent(input: CreatePaymentIntentInput): Promise<CreatedPaymentIntent>;
+  /** GET /payment-intents/{id} — status without the client secret. */
+  getPaymentIntent(id: string): Promise<HandyPayPaymentIntent>;
   /** POST /subscription-sessions — a subscription checkout from an inline price (no catalogue entry). */
   createSubscriptionSession(input: CreateSubscriptionSessionInput): Promise<CreatedCheckoutSession>;
   /** GET /subscriptions/{id}. */
@@ -315,6 +326,14 @@ export function createHandyPayClient(options: HandyPayClientOptions): HandyPayCl
     getPaymentSession: async (id) => {
       const sessionId = requireSessionId('getPaymentSession', id);
       return execute({ endpoint: 'getPaymentSession', kind: 'read', method: 'GET', path: `/payment-sessions/${sessionId}`, parse: about(sessionId, parseCheckoutSession) });
+    },
+
+    createPaymentIntent: async (input) =>
+      execute({ endpoint: 'createPaymentIntent', kind: 'create', method: 'POST', path: '/payment-intents', body: paymentIntentBody(input), parse: parseCreatedPaymentIntent }),
+
+    getPaymentIntent: async (id) => {
+      const paymentIntentId = requirePaymentIntentId('getPaymentIntent', id);
+      return execute({ endpoint: 'getPaymentIntent', kind: 'read', method: 'GET', path: `/payment-intents/${paymentIntentId}`, parse: about(paymentIntentId, parsePaymentIntent) });
     },
 
     createSubscriptionSession: async (input) =>

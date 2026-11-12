@@ -106,7 +106,7 @@ export async function getCardMethods(orgId: string, purpose: BusinessPaymentPurp
   }
 }
 
-/** Starts a card payment: the server fixes the price and answers the hosted page's address (lib/navigateToCheckout.ts goes there). */
+/** Starts a card payment: embedded Payment Element credentials for credit packs, or a hosted page URL for plans. */
 export function startCardCheckout(orgId: string, purpose: BusinessPaymentPurpose, code: string): Promise<StartCheckoutResponse> {
   const body: StartBusinessCheckoutRequest = { org_id: orgId, purpose, code };
   return send<StartCheckoutResponse>('/api/biz/billing/card', JSON.stringify(body), 30000);

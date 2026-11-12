@@ -623,13 +623,24 @@ describe('processClaimedEvent: a signed event is only a trigger', () => {
     expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }), 'hook')).toBe('deferred');
   });
 
-  it.each(['payment_intent.succeeded', 'payment_intent.payment_failed', 'customer.subscription.trial_will_end', 'something.we.never.heard.of'])(
+  it.each(['customer.subscription.trial_will_end', 'something.we.never.heard.of'])(
     'ignores %s without a lookup or a request',
     async (type) => {
       start();
       database(null);
       expect(await processClaimedEvent(h.env, h.deps, event(type, { session_id: FOREIGN_SESSION }), 'hook')).toBe('ignored');
       expect(h.rpc.names()).toEqual(['payment_event_take', 'payment_event_finish']);
+      expect(providerReads()).toHaveLength(0);
+    },
+  );
+
+  it.each(['payment_intent.succeeded', 'payment_intent.payment_failed'])(
+    'marks %s unmatched when no checkout owns the intent (no provider read)',
+    async (type) => {
+      start();
+      database(null);
+      expect(await processClaimedEvent(h.env, h.deps, event(type, { payment_intent_id: PAYMENT_INTENT }), 'hook')).toBe('unmatched');
+      expect(h.rpc.names()).toEqual(['payment_event_take', 'payment_resolve_subject', 'payment_event_finish']);
       expect(providerReads()).toHaveLength(0);
     },
   );

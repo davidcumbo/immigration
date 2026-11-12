@@ -92,7 +92,12 @@ describe('every call', () => {
 describe('what each call sends', () => {
   it('names a pack by its id to the credits route', async () => {
     fetchMock.mockResolvedValue(Response.json({ url: 'https://checkout.handypay.me/c/1', checkout_id: CHECKOUT, reused: false }));
-    expect(await startCardCheckout('credit_pack', PACK, USER)).toEqual({ url: 'https://checkout.handypay.me/c/1', checkout_id: CHECKOUT, reused: false });
+    expect(await startCardCheckout('credit_pack', PACK, USER)).toEqual({
+      mode: 'hosted',
+      url: 'https://checkout.handypay.me/c/1',
+      checkout_id: CHECKOUT,
+      reused: false,
+    });
     const { url, init } = lastCall();
     expect(url).toBe('/api/credits/checkout');
     expect(init.method).toBe('POST');

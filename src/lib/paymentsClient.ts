@@ -145,9 +145,41 @@ export function parseCheckoutView(value: unknown): CheckoutView | null {
 
 function parseStart(body: unknown): StartCheckoutResponse | null {
   if (!isRecord(body)) return null;
-  const { url, checkout_id: checkoutId, reused } = body;
-  if (typeof url !== 'string' || url === '' || typeof checkoutId !== 'string' || checkoutId === '' || typeof reused !== 'boolean') return null;
-  return { url, checkout_id: checkoutId, reused };
+  const { checkout_id: checkoutId, reused } = body;
+  if (typeof checkoutId !== 'string' || checkoutId === '' || typeof reused !== 'boolean') return null;
+  if (body.mode === 'embedded') {
+    const {
+      client_secret: clientSecret,
+      publishable_key: publishableKey,
+      stripe_account: stripeAccount,
+      amount_minor: amountMinor,
+      currency,
+    } = body;
+    if (
+      typeof clientSecret !== 'string' || clientSecret === ''
+      || typeof publishableKey !== 'string' || publishableKey === ''
+      || typeof stripeAccount !== 'string' || stripeAccount === ''
+      || typeof amountMinor !== 'number' || !Number.isSafeInteger(amountMinor) || amountMinor < 1
+      || typeof currency !== 'string' || currency === ''
+    ) {
+      return null;
+    }
+    return {
+      mode: 'embedded',
+      checkout_id: checkoutId,
+      reused,
+      client_secret: clientSecret,
+      publishable_key: publishableKey,
+      stripe_account: stripeAccount,
+      amount_minor: amountMinor,
+      currency,
+    };
+  }
+  const { url } = body;
+  if (typeof url !== 'string' || url === '') return null;
+  // Hosted is the default when `mode` is omitted (older Workers) or explicitly `hosted`.
+  if (body.mode !== undefined && body.mode !== 'hosted') return null;
+  return { mode: 'hosted', url, checkout_id: checkoutId, reused };
 }
 
 function parseConfirm(body: unknown): ConfirmResponse | null {
@@ -227,7 +259,7 @@ export async function getCardMethods(purpose: 'credit_pack' | 'ai_plan', userId:
   }
 }
 
-/** Opens a hosted checkout for one pack or plan. The caller leaves through `navigateToCheckout(url)`. */
+/** Starts card checkout: embedded Payment Element for packs, hosted page for plans. */
 export function startCardCheckout(purpose: 'credit_pack' | 'ai_plan', itemId: string, userId: string | undefined): Promise<StartCheckoutResponse> {
   return callPayments({
     method: 'POST',

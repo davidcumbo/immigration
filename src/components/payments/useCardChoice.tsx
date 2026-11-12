@@ -62,7 +62,18 @@ export function useCardChoice(purpose: SheetTarget['purpose'], userId: string | 
 
   const sheet: React.ReactNode = target === null
     ? null
-    : <PaymentMethodSheet {...target} userId={userId} layer={layer} onClose={() => setTarget(null)} />;
+    : (
+      <PaymentMethodSheet
+        {...target}
+        userId={userId}
+        layer={layer}
+        onClose={() => setTarget(null)}
+        onCardPaid={() => {
+          void reload();
+          setTarget(null);
+        }}
+      />
+    );
 
   return { methods, reload, choose, choosing, sheet };
 }

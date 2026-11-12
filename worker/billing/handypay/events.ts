@@ -53,11 +53,13 @@ export function isHandyPayEventType(value: unknown): value is HandyPayEventType 
 }
 
 /**
- * The twelve types the webhook endpoint is registered for: the registration scripts, the runbook and
- * the health check all read THIS list. The registration leaves out `payment_intent.*` and
+ * Event types the webhook endpoint must be registered for. Includes `payment_intent.*` so embedded
+ * Payment Element checkouts settle without a Checkout Session. Leaves out
  * `customer.subscription.trial_will_end`, which no flow needs.
  */
 export const REQUIRED_WEBHOOK_EVENTS: readonly HandyPayEventType[] = [
+  'payment_intent.succeeded',
+  'payment_intent.payment_failed',
   'checkout.session.completed',
   'checkout.session.expired',
   'checkout.session.async_payment_succeeded',
@@ -72,7 +74,11 @@ export const REQUIRED_WEBHOOK_EVENTS: readonly HandyPayEventType[] = [
   'charge.dispute.closed',
 ];
 
-/** The two without which no payment and no renewal ever reaches us: the health poll insists on them. */
+/**
+ * Events without which hosted checkout / renewals never settle. Embedded PaymentIntent events are
+ * in REQUIRED_WEBHOOK_EVENTS (health reports them missing until the endpoint is re-registered) but
+ * are not core, so a not-yet-updated endpoint does not take card offline.
+ */
 export const CORE_WEBHOOK_EVENTS: readonly HandyPayEventType[] = ['checkout.session.completed', 'customer.subscription.updated'];
 
 export interface HandyPayEvent {

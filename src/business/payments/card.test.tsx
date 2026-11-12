@@ -108,7 +108,7 @@ describe('the Plan page: card beside the bank transfer', () => {
     expect(container!.querySelector('[data-testid="business-plan-passaport"]')!.textContent).not.toContain('Pay by card');
     // The transfer stays everywhere, and is the main button where the card is not offered.
     expect(buttons('Pay by bank transfer')).toHaveLength(2);
-    expect(text()).toContain('the card details never reach HIMMIH TRIP');
+    expect(text()).toContain('card details never reach HIMMIH TRIP');
   });
 
   it('a closed card (or a failed answer) leaves today\'s page: the transfer only', async () => {
@@ -128,7 +128,7 @@ describe('the Plan page: card beside the bank transfer', () => {
 
   it('pays by card: the organization and the code only, remembered before leaving, then the hosted page', async () => {
     routes['/api/biz/billing/methods'] = methods('business_plan', { trip: { amount_minor: 14900, currency: 'usd' } });
-    routes['/api/biz/billing/card'] = () => Response.json({ data: { url: HOSTED, checkout_id: CHECKOUT, reused: false } });
+    routes['/api/biz/billing/card'] = () => Response.json({ data: { mode: 'hosted', url: HOSTED, checkout_id: CHECKOUT, reused: false } });
     await render('plan', '/plan');
     await vi.waitFor(() => expect(buttons('Pay by card')).toHaveLength(1));
     await act(async () => { buttons('Pay by card')[0].click(); });
@@ -212,7 +212,7 @@ describe('the Panfilo.ai page: credits by card', () => {
 
   it('PanfiloCredits: the card button for an open pack, then the hosted page with the credits purpose', async () => {
     routes['/api/biz/billing/methods'] = methods('business_credits', { growth: { amount_minor: 1800, currency: 'usd' } });
-    routes['/api/biz/billing/card'] = () => Response.json({ data: { url: HOSTED, checkout_id: CHECKOUT, reused: false } });
+    routes['/api/biz/billing/card'] = () => Response.json({ data: { mode: 'hosted', url: HOSTED, checkout_id: CHECKOUT, reused: false } });
     const { PanfiloCredits } = await import('../panfilo/PanfiloCredits');
     container = document.createElement('div');
     document.body.appendChild(container);

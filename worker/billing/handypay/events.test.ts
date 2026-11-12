@@ -19,7 +19,7 @@ function parsedEvent(body: string): HandyPayEvent {
 
 // Amendment A3: one list for the registration scripts, the runbook and the health poll.
 describe('the webhook registration lists', () => {
-  it('REQUIRED_WEBHOOK_EVENTS is exactly the twelve registered at go-live', () => {
+  it('REQUIRED_WEBHOOK_EVENTS covers hosted checkout plus embedded PaymentIntent settlement', () => {
     expect([...REQUIRED_WEBHOOK_EVENTS].sort()).toEqual(
       [
         'charge.dispute.closed',
@@ -34,9 +34,11 @@ describe('the webhook registration lists', () => {
         'customer.subscription.updated',
         'invoice.paid',
         'invoice.payment_failed',
+        'payment_intent.payment_failed',
+        'payment_intent.succeeded',
       ].sort(),
     );
-    expect(new Set(REQUIRED_WEBHOOK_EVENTS).size).toBe(12);
+    expect(new Set(REQUIRED_WEBHOOK_EVENTS).size).toBe(14);
   });
 
   it('CORE_WEBHOOK_EVENTS is exactly the two the health poll insists on', () => {
