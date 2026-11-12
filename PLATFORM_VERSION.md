@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.23** |
-| **Name** | Home lite shell stays warm past 30s |
+| **Version** | **1.0.24** |
+| **Name** | Card checkout is the external payment page again |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.22**: the 50k home step was **100% 2xx** but p50 **1099ms**. A fresh lite shell still lasts 30s; for the next five minutes the last page-0 is served while one rebuild runs, and that rebuild does not wait on cache writes.
+Shippable patch on top of **1.0.23**: every card purpose (credit packs, Panfilo credits, plans, Ads deposits) opens the hosted Checkout page again. Payment Element stays in the tree and is not opened. The 1.0.23 home lite shell is unchanged.
+
+## 1.0.24 contents
+
+- `usesEmbeddedElement` is off: HandyPay Checkout Sessions, not PaymentIntents
+- Open hosted sessions are reused again
+- Keeps 1.0.23 home lite stale-while-revalidate
 
 ## 1.0.23 contents
 

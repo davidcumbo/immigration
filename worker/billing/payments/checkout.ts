@@ -57,9 +57,12 @@ import {
 } from './process';
 import { memberRpc, PaymentRpcError, paymentsServiceRpc } from './service';
 
-/** One-shot credit packs render Payment Element in-app. Subscriptions and Ads deposits stay on hosted Checkout. */
-function usesEmbeddedElement(purpose: PaymentPurpose): boolean {
-  return purpose === 'credit_pack' || purpose === 'business_credits';
+/**
+ * Hosted Checkout for every purpose (owner, 2026-11-12): the member leaves for the payment page.
+ * Payment Element code stays in the tree, but nothing opens it until this returns true again.
+ */
+function usesEmbeddedElement(_purpose: PaymentPurpose): boolean {
+  return false;
 }
 
 export interface CheckoutPrincipal {

@@ -6,7 +6,7 @@
 
 export const PLATFORM_NAME = 'HIMMIH';
 export const PLATFORM_VERSION =
-  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.23';
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.24';
 
 /** YYYY-MM-DD from the build stamp, or the raw stamp if it is not a number. */
 export function platformBuildDate(): string {
@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Pagamento com cartão dentro da app'
-      : lang === 'fr' ? 'Paiement carte dans l’app'
-        : lang === 'es' ? 'Pago con tarjeta dentro de la app'
-          : 'In-app card checkout';
+    lang === 'pt' ? 'Pagamento com cartão na página externa'
+      : lang === 'fr' ? 'Paiement carte sur la page externe'
+        : lang === 'es' ? 'Pago con tarjeta en la página externa'
+          : 'External card checkout';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`
