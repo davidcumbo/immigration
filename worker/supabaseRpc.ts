@@ -7,8 +7,9 @@
  * with one timeout. Never used with a service-role key — this Worker holds none.
  *
  * READ vs WRITE. Default is POST (always hits the Primary, even through the `-all` load
- * balancer). Pass `{ get: true }` for read-only RPCs so Supabase's API load balancer can
- * geo-route them onto a Read Replica (docs/runbooks/read-replicas.md). Writes must stay POST.
+ * balancer). Read-only RPCs listed in `REPLICA_SAFE_READ_RPCS` (or `{ get: true }`) use GET so
+ * Supabase's API load balancer can geo-route them onto a Read Replica
+ * (docs/runbooks/read-replicas.md). Writes and read-your-writes paths must stay POST.
  */
 
 export interface SupabaseRpcEnv {
@@ -29,8 +30,71 @@ export interface CallUserRpcOptions {
   /**
    * Use GET so the Supabase API load balancer (`*-all.supabase.co`) may route the call to a
    * Read Replica. Only for functions that neither write nor must see the Primary's freshest row.
+   * Omit to follow `REPLICA_SAFE_READ_RPCS`; pass `false` to force Primary POST.
    */
   get?: boolean;
+}
+
+/**
+ * Read-only RPCs that tolerate replica lag. Auto-GET unless `{ get: false }`.
+ * Do NOT add money paths, upload completion, entitlement consume, or anything that must
+ * see a row just written on Primary.
+ */
+export const REPLICA_SAFE_READ_RPCS: ReadonlySet<string> = new Set([
+  // Shared cache leaves / feed
+  'get_cached_feed_page',
+  'get_cached_profile_view',
+  'get_cached_business_suggestions',
+  'get_story_comments',
+  'get_cached_short_context',
+  'get_cached_short_hub',
+  'booking_slots_shared',
+  'feed_ranker_settings',
+  'feed_pool_posts',
+  'feed_pool_stories',
+  'feed_pool_shorts_viral',
+  'feed_viewer_vector',
+  'feed_hydrate_posts',
+  'feed_page_overlay',
+  'feed_viewer_overlay',
+  'feed_follower_page',
+  'feed_follower_count',
+  // Blocks / playback / search
+  'rec_blocked_among',
+  'users_are_blocked',
+  'shorts_playback_facts',
+  'shorts_get_one',
+  'search_query_v1',
+  'search_hydrate_v1',
+  'search_suggest_v1',
+  'search_candidates_v1',
+  // Session / authz reads
+  'session_pulse',
+  'session_bootstrap',
+  'has_pending_compliance',
+  'is_admin',
+  'worker_has_permission',
+  'ai_can_manage',
+  'shorts_can_manage_page',
+  'shorts_can_moderate',
+  'rec_get_config',
+  // Product reads
+  'mentoring_upcoming',
+  'immitrip_entitlements',
+  'immigration_assessment_get',
+  'relocation_dashboard_v1',
+  'relocation_case_invitations',
+  'panfilo_requests_mine',
+  'panfilo_requests_export_mine',
+  'talent_list_open_jobs',
+  'messages_inbox',
+]);
+
+/** Whether this RPC should use GET against the `-all` load balancer. */
+export function shouldUseReplicaGet(fn: string, options: CallUserRpcOptions = {}): boolean {
+  if (options.get === false) return false;
+  if (options.get === true) return true;
+  return REPLICA_SAFE_READ_RPCS.has(fn);
 }
 
 /**
@@ -79,6 +143,37 @@ export function rpcArgsAsSearchParams(args: Record<string, unknown>): URLSearchP
   return params;
 }
 
+/** Build a PostgREST RPC request (GET → replica-eligible; POST → Primary). */
+export function buildRpcRequest(
+  baseUrl: string,
+  fn: string,
+  args: Record<string, unknown>,
+  headers: Record<string, string>,
+  useGet: boolean,
+  timeoutMs: number = RPC_TIMEOUT_MS,
+): { url: string; init: RequestInit } {
+  if (useGet) {
+    const query = rpcArgsAsSearchParams(args).toString();
+    return {
+      url: `${baseUrl}/rest/v1/rpc/${fn}${query ? `?${query}` : ''}`,
+      init: {
+        method: 'GET',
+        headers: { ...headers, Accept: 'application/json' },
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    };
+  }
+  return {
+    url: `${baseUrl}/rest/v1/rpc/${fn}`,
+    init: {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+      signal: AbortSignal.timeout(timeoutMs),
+    },
+  };
+}
+
 export async function callUserRpc(
   fn: string,
   args: Record<string, unknown>,
@@ -86,26 +181,16 @@ export async function callUserRpc(
   env: SupabaseRpcEnv,
   options: CallUserRpcOptions = {},
 ): Promise<RpcResult> {
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${token}`,
-    apikey: env.SUPABASE_ANON_KEY,
-  };
-  let url = `${env.SUPABASE_URL}/rest/v1/rpc/${fn}`;
-  let init: RequestInit;
-  if (options.get) {
-    const query = rpcArgsAsSearchParams(args).toString();
-    if (query) url += `?${query}`;
-    headers.Accept = "application/json";
-    init = { method: "GET", headers, signal: AbortSignal.timeout(RPC_TIMEOUT_MS) };
-  } else {
-    headers["Content-Type"] = "application/json";
-    init = {
-      method: "POST",
-      headers,
-      body: JSON.stringify(args),
-      signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
-    };
-  }
+  const { url, init } = buildRpcRequest(
+    env.SUPABASE_URL,
+    fn,
+    args,
+    {
+      Authorization: `Bearer ${token}`,
+      apikey: env.SUPABASE_ANON_KEY,
+    },
+    shouldUseReplicaGet(fn, options),
+  );
   const r = await fetch(url, init);
   const data = await r.json().catch(() => ({}));
   return { ok: r.ok, status: r.status, data };

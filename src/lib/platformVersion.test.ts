@@ -7,24 +7,24 @@ import {
 } from './platformVersion';
 
 describe('platformVersion', () => {
-  it('exposes the platform release as 1.0.5', () => {
+  it('exposes the platform release as 1.0.6', () => {
     expect(PLATFORM_NAME).toBe('HIMMIH');
-    expect(PLATFORM_VERSION).toBe('1.0.5');
+    expect(PLATFORM_VERSION).toBe('1.0.6');
   });
 
   it('builds a Settings version copy block', () => {
     const copy = platformVersionCopy('en');
     expect(copy.brand).toBe('HIMMIH');
-    expect(copy.version).toBe('Version 1.0.5');
-    expect(copy.release).toBe('Capacity ~100k + hybrid search');
+    expect(copy.version).toBe('Version 1.0.6');
+    expect(copy.release).toBe('Read replicas + capacity ~100k');
     expect(copy.build).toMatch(/^Build /);
     expect(copy.copyright).toMatch(/^© \d{4} HIMMIH$/);
   });
 
   it('labels product lines on Business and Ads', () => {
     expect(platformVersionCopy('pt', 'Business').brand).toBe('HIMMIH · Business');
-    expect(platformVersionCopy('pt', 'Ads').version).toBe('Versão 1.0.5');
-    expect(platformVersionCopy('pt').release).toBe('Capacidade ~100k + busca híbrida');
+    expect(platformVersionCopy('pt', 'Ads').version).toBe('Versão 1.0.6');
+    expect(platformVersionCopy('pt').release).toBe('Réplicas de leitura + capacidade ~100k');
   });
 
   it('formats the build stamp as a date when numeric', () => {

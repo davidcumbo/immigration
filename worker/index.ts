@@ -131,7 +131,7 @@ import { AI_FEATURE, beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, set
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
-import { callUserRpc, callUserSelect } from './supabaseRpc';
+import { buildRpcRequest, callUserRpc, callUserSelect, shouldUseReplicaGet } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
@@ -1322,19 +1322,24 @@ export class RateLimiter implements DurableObject {
     }
     const startedAt = Date.now();
     try {
-      const response = await fetch(`${this.env.SUPABASE_URL}/rest/v1/rpc/${functionName}`, {
-        method: "POST",
-        headers: {
-          apikey,
-          Authorization: `Bearer ${bearer}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(input.body),
-        signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
-      });
+      // Prefer GET so `-all` can geo-route to a Read Replica; fall back to POST if GET is
+      // refused (some PostgREST/RPC shapes reject GET). These functions are read-only.
+      const body = input.body as Record<string, unknown>;
+      const headers = { apikey, Authorization: `Bearer ${bearer}` };
+      const useGet = shouldUseReplicaGet(functionName);
+      const first = buildRpcRequest(this.env.SUPABASE_URL, functionName, body, headers, useGet, FETCH_TIMEOUT.RPC_MS);
+      let method = first.init.method ?? (useGet ? 'GET' : 'POST');
+      let response = await fetch(first.url, first.init);
+      if (useGet && !response.ok && response.status !== 401 && response.status !== 403) {
+        await response.body?.cancel().catch(() => {});
+        const fallback = buildRpcRequest(this.env.SUPABASE_URL, functionName, body, headers, false, FETCH_TIMEOUT.RPC_MS);
+        method = 'POST';
+        response = await fetch(fallback.url, fallback.init);
+      }
       console.log(JSON.stringify({
         msg: "shared_read_rpc",
         function: functionName,
+        method,
         status: response.status,
         queued_ms: startedAt - queuedAt,
         upstream_ms: Date.now() - startedAt,
@@ -5217,6 +5222,7 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
       { p_a: userId, p_b: profileId },
       token,
       env,
+      { get: true },
     ).catch(() => ({ ok: false, status: 0, data: null }));
     if (!blockCheck.ok || typeof blockCheck.data !== "boolean") return blockCheckUnavailable();
     if (blockCheck.data) {
@@ -6359,7 +6365,7 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
       resource: 'short_playback',
       keyFor: cacheKeys.shortPlayback,
       loadMissing: async (missing) => {
-        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env);
+        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env, { get: true });
         if (!result.ok || !Array.isArray(result.data)) throw new Error('shorts_playback_facts');
         const loaded = new Map<string, PlaybackFact>();
         for (const row of result.data as Array<{ id?: unknown; author_user_id?: unknown }>) {
@@ -6407,7 +6413,7 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
     : [];
   const checks = await Promise.all(lookups.map(async (id) => {
     try {
-      const result = await callUserRpc('shorts_get_one', { p_short_id: id }, token, env);
+      const result = await callUserRpc('shorts_get_one', { p_short_id: id }, token, env, { get: true });
       return result.ok
         && Array.isArray(result.data)
         && result.data.some((row: { id?: unknown }) => row.id === id)

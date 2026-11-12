@@ -1,5 +1,5 @@
 import type { RedisEnv } from './redis';
-import { RPC_TIMEOUT_MS, type RpcResult } from '../supabaseRpc';
+import { RPC_TIMEOUT_MS, buildRpcRequest, shouldUseReplicaGet, type RpcResult } from '../supabaseRpc';
 
 export interface RpcEnv extends RedisEnv {
   SUPABASE_URL: string;
@@ -54,7 +54,8 @@ function viaSemaphore(namespace: DurableObjectNamespace, functionName: string, b
 
 /**
  * One PostgREST RPC call with the headers its caller chose: the only direct request this file
- * makes, used where no semaphore object is bound (tests, local dev).
+ * makes, used where no semaphore object is bound (tests, local dev). Shared reads prefer GET
+ * so the `-all` load balancer can route them to a Read Replica.
  */
 function directRpc(
   env: { SUPABASE_URL: string },
@@ -63,12 +64,15 @@ function directRpc(
   body: Record<string, unknown>,
   timeoutMs: number,
 ): Promise<Response> {
-  return fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${functionName}`, {
-    method: 'POST',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const { url, init } = buildRpcRequest(
+    env.SUPABASE_URL,
+    functionName,
+    body,
+    headers,
+    shouldUseReplicaGet(functionName),
+    timeoutMs,
+  );
+  return fetch(url, init);
 }
 
 /** One authenticated PostgREST round-trip. The caller JWT preserves SECURITY INVOKER RLS. */

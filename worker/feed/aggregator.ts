@@ -248,19 +248,19 @@ async function viewerOverlay(
   const askJourneys = journeyIds.length > 0 && journeyIds.length <= OVERLAY_JOURNEYS_MAX
     && Date.now() >= journeyOverloadMissingUntil;
   let result = askJourneys
-    ? await callUserRpc('feed_page_overlay', { ...pageArgs, p_journey_ids: journeyIds }, token, env).catch(() => failed)
+    ? await callUserRpc('feed_page_overlay', { ...pageArgs, p_journey_ids: journeyIds }, token, env, { get: true }).catch(() => failed)
     : null;
   if (result?.status === 404) journeyOverloadMissingUntil = Date.now() + JOURNEY_OVERLOAD_RECHECK_MS;
   // feed_page_overlay (20261007120000) answers the lists AND the posts' live counters. While it
   // is absent (404) the function the Feed already calls per page answers the lists alone — rank
   // limits 0, because the ranking is the Worker's now. Neither there: nothing can be served.
   if (result === null || result.status === 404) {
-    result = await callUserRpc('feed_page_overlay', pageArgs, token, env).catch(() => failed);
+    result = await callUserRpc('feed_page_overlay', pageArgs, token, env, { get: true }).catch(() => failed);
   }
   if (result.status === 404) {
     result = await callUserRpc('feed_viewer_overlay', {
       p_post_ids: postIds, p_author_ids: authorIds, p_rank_limit: 0, p_story_rank_limit: 0,
-    }, token, env).catch(() => failed);
+    }, token, env, { get: true }).catch(() => failed);
     if (result.status === 404) throw new LeafUnavailable('missing', 'overlay');
   }
   const row = result.ok && result.data && typeof result.data === 'object' && !Array.isArray(result.data)
@@ -284,7 +284,7 @@ async function shortTokens(env: AggregatorEnv, token: string, shorts: readonly R
       resource: 'short_playback',
       keyFor: cacheKeys.shortPlayback,
       loadMissing: async (missing) => {
-        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env);
+        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env, { get: true });
         if (!result.ok || !Array.isArray(result.data)) throw new Error('shorts_playback_facts');
         const loaded = new Map<string, PlaybackFact>();
         for (const row of result.data as Array<{ id?: unknown; author_user_id?: unknown }>) {
@@ -303,7 +303,7 @@ async function shortTokens(env: AggregatorEnv, token: string, shorts: readonly R
   ));
   let blocked = new Set<string>();
   if (authorIds.length > 0) {
-    const blockCheck = await callUserRpc('rec_blocked_among', { p_ids: authorIds }, token, env)
+    const blockCheck = await callUserRpc('rec_blocked_among', { p_ids: authorIds }, token, env, { get: true })
       .catch(() => ({ ok: false, status: 0, data: null as unknown }));
     if (!blockCheck.ok || !Array.isArray(blockCheck.data)) return tokens;
     blocked = new Set(blockCheck.data as string[]);

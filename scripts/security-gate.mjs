@@ -274,6 +274,33 @@ requireText('worker/index.ts', [
 // should be a decision, not an accident.
 requireText('wrangler.worker.jsonc', ['"images": { "binding": "IMAGES" }']);
 
+// Read Replicas (docs/runbooks/read-replicas.md): vanity himmih.supabase.co skips the API
+// load balancer. Production Workers must point SUPABASE_URL at the *-all host so Data API
+// GETs can leave the Primary. Hyperdrive / Auth writes still hit Primary via the LB.
+{
+  const LB = 'https://aqntoiismiwfjnknjhyk-all.supabase.co';
+  for (const relative of [
+    'wrangler.worker.jsonc',
+    'wrangler.social.jsonc',
+    'wrangler.chatbot.jsonc',
+    'wrangler.console.jsonc',
+    'wrangler.jsonc',
+    'wrangler.ai.jsonc',
+  ]) {
+    const text = readIfExists(ROOT, relative);
+    if (text === null) continue;
+    let parsed;
+    try { parsed = parseJsonc(text); } catch { fail(`${relative}: not parseable as JSONC`); continue; }
+    const url = parsed?.vars?.SUPABASE_URL;
+    if (url !== LB) {
+      fail(`${relative}: vars.SUPABASE_URL must be ${LB} (vanity/custom domain skips the Read Replica load balancer)`);
+    }
+  }
+  requireText('worker/supabaseRpc.ts', ['REPLICA_SAFE_READ_RPCS', 'shouldUseReplicaGet', 'buildRpcRequest']);
+  requireText('docs/runbooks/read-replicas.md', ['aqntoiismiwfjnknjhyk-all.supabase.co', 'himmih.supabase.co']);
+  requireText('scripts/supabase-read-replicas.mjs', ['LOAD_BALANCER_URL', 'read-replicas']);
+}
+
 // HIMMIH Ads creatives (ads.immitrip.com): the image route applies the same image profile, and
 // the video route the same delivery profile, to the bytes that arrived — with the uploader's MP4
 // metadata taken out — and the Manager compresses both before it sends them.
