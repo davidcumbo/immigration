@@ -6,7 +6,7 @@
 
 export const PLATFORM_NAME = 'HIMMIH';
 export const PLATFORM_VERSION =
-  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.6';
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.7';
 
 /** YYYY-MM-DD from the build stamp, or the raw stamp if it is not a number. */
 export function platformBuildDate(): string {
@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Réplicas de leitura + capacidade ~100k'
-      : lang === 'fr' ? 'Réplicas de lecture + capacité ~100k'
-        : lang === 'es' ? 'Réplicas de lectura + capacidad ~100k'
-          : 'Read replicas + capacity ~100k';
+    lang === 'pt' ? 'Auth na edge + capacidade ~100k'
+      : lang === 'fr' ? 'Auth en edge + capacité ~100k'
+        : lang === 'es' ? 'Auth en edge + capacidad ~100k'
+          : 'Edge auth + capacity ~100k';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

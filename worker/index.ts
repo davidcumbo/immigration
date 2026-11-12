@@ -142,6 +142,7 @@ import { NOTIFICATION_PREFERENCES_ROUTE, handleNotificationPreferences } from '.
 import { GUIDE_ROUTE, handleGuide } from './account/guide';
 import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standing';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
+import { denyAuthUser, isAuthDenied } from './auth/denylist';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
 import { adsServiceRpc, handleAdsRequest, type AdsDeps } from './ads/api';
 import type { HandyPayEnv } from './billing/handypay/config';
@@ -880,16 +881,14 @@ function getBearerToken(request: Request): string | null {
 // people over hundreds of isolates that is one Auth request per API request in the worst case
 // — Supabase Auth is one service in front of one database, and it is the hard ceiling long
 // before anything else. AUTH_REMOTE_CHECK chooses how the confirmation is made:
-//   "always"  today's behaviour: every isolate confirms every token every minute (default).
+//   "always"  every isolate confirms every token every minute.
 //   "shared"  the verdict for a token is shared across isolates in KV for the same minute
 //             (keyed by the token's SHA-256, never the token): one Auth call per active token
-//             per minute platform-wide. Same security semantics as "always" — a revoked or
-//             banned account is still refused within a minute.
-//   "local"   a token whose ES256 signature and expiry verify is trusted without a remote call;
-//             bans take effect at the next token refresh (≤ 1 h, Supabase's access-token
-//             lifetime), which is already the platform's exposure for the browser's own direct
-//             PostgREST reads, where no such check exists. Routes that spend money or storage
-//             keep the remote check in every mode (getUserIdFresh).
+//             per minute platform-wide.
+//   "local"   (production default from 1.0.7) ES256 signature + expiry, then auth denylist KV
+//             (ban / account-delete). Instagram-style: no GoTrue on the hot path. Bans land via
+//             db-event → CACHE_KV within seconds. Routes that spend money or storage keep the
+//             remote check in every mode (getUserIdFresh).
 // A verdict is only ever cached when it is DEFINITIVE — Auth answered. A timeout or a 5xx is
 // not remembered, so a struggling Auth service cannot lock a valid account out for a minute.
 const JWKS_MIN_REFETCH_MS = 60_000;      // floor between JWKS fetches, so an unknown kid cannot be used to hammer the JWKS endpoint
@@ -973,7 +972,7 @@ async function fetchJwks(env: Env): Promise<Map<string, CryptoKey> | null> {
 async function verifyAccessTokenLocally(
   token: string,
   env: Env,
-): Promise<{ state: "valid"; sub: string } | { state: "invalid" | "unknown" }> {
+): Promise<{ state: "valid"; sub: string; sessionId: string | null } | { state: "invalid" | "unknown" }> {
   const parts = token.split(".");
   if (parts.length !== 3) return { state: "invalid" };
 
@@ -1020,8 +1019,12 @@ async function verifyAccessTokenLocally(
   if (!signatureOk) return { state: "invalid" };
 
   if (typeof payload.sub !== "string" || payload.sub.length === 0) return { state: "invalid" };
+  const sessionId = typeof payload.session_id === "string"
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.session_id)
+    ? payload.session_id
+    : null;
 
-  return { state: "valid", sub: payload.sub };
+  return { state: "valid", sub: payload.sub, sessionId };
 }
 
 /**
@@ -1166,8 +1169,14 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   const cached = authCache.get(token);
   if (cached && cached.expiresAt > Date.now()) return cached.userId;
 
+  // Ban / account-delete denylist (KV) — applies in every mode before Auth or local accept.
+  if (local.state === "valid" && await isAuthDenied(env, local.sub, local.sessionId)) {
+    rememberAuthVerdict(token, null);
+    return null;
+  }
+
   // The signature and expiry verified here; `sub` is the account. In "local" mode that is the
-  // whole decision.
+  // whole decision (Instagram-style hot path — no GoTrue).
   const mode = authRemoteCheckMode(env);
   if (local.state === "valid" && mode === "local") return local.sub;
 
@@ -1229,6 +1238,10 @@ async function getUserIdFresh(token: string | null, env: Env): Promise<string | 
   if (!token) return null;
   const local = await verifyAccessTokenLocally(token, env);
   if (local.state === "invalid") return null;
+  if (local.state === "valid" && await isAuthDenied(env, local.sub, local.sessionId)) {
+    rememberAuthVerdict(token, null);
+    return null;
+  }
   const cached = authCache.get(token);
   if (cached && cached.expiresAt > Date.now()) return cached.userId;
   const remote = await fetchUserIdRemotely(token, env);
@@ -7478,6 +7491,7 @@ const handlers = {
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           // The member's bank-transfer selfies go with the rest (private/transfer-evidence/<member>/).
           purgeObjects: (userId: string) => purgePrefixes(env.MEDIA, userObjectPrefixes(userId, [...ALLOWED_UPLOAD_BUCKETS, TRANSFER_EVIDENCE_FOLDER])),
+          denyAuthUser: async (userId: string) => { await denyAuthUser(env, userId, 'delete'); },
           json,
         });
       }

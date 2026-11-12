@@ -392,7 +392,8 @@
     // 2026-10-10: in "always" and "shared", requests that arrive TOGETHER with the same token in one
     // isolate share one confirmation (worker/index.ts, authInFlight). On 2026-10-09, 90 of the
     // Worker's 230 Auth calls came < 100 ms after another for the same member, all in one colo.
-    "AUTH_REMOTE_CHECK": "shared",
+    // local = ES256 + denylist KV (ban/delete via db-event). Money/upload/AI still use Auth.
+    "AUTH_REMOTE_CHECK": "local",
     // The edge database transport (worker/db/transport.ts, docs/runbooks/edge-db.md):
     // "off" (default: every service-role call goes to PostgREST as today) | "shadow" (the
     // 'pools' refresh runs both transports and compares; writes are never shadowed) | "on"

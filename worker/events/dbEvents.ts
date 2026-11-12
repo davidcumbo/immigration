@@ -35,8 +35,10 @@
 
 import { invalidatePost, type FeedPool, type LeavesEnv } from '../feed/leaves';
 import { cacheKeys } from '../cache/keys';
+import { applyAuthDenyEvent, isAuthDenyEventBody, parseAuthDenyEvent } from './authDenyEvents';
 import { applyPulseEvent, isPulseEventBody, parsePulseEvent } from './pulseEvents';
 import { applyPushEvent, isPushEventBody, parsePushEvent, type PushEventsDeps, type PushEventsEnv } from './pushEvents';
+import type { AuthDenyKv } from '../auth/denylist';
 
 export const DB_EVENT_ROUTE = '/api/internal/db-event';
 export const DB_EVENT_MAX_BODY_BYTES = 16 * 1024;
@@ -84,6 +86,8 @@ export interface DbEventsEnv extends LeavesEnv, PushEventsEnv {
   FEED_QUEUE?: Queue<FeedEventV1>;
   /** The pool refresher Durable Object. Optional: without it pools refresh on the cron. */
   FEED_REFRESHER?: DurableObjectNamespace;
+  /** Auth denylist (ban / unban) — same CACHE_KV as shared auth verdicts. */
+  CACHE_KV?: AuthDenyKv;
 }
 
 export interface DbEventsDeps {
@@ -295,6 +299,25 @@ export async function handleDbEvent(request: Request, env: DbEventsEnv, deps: Db
     if (deps.waitUntil) deps.waitUntil(work);
     else await work;
     return deps.json({ ok: true, kind: 'push', devices: pushEvent.devices.length }, 200);
+  }
+
+  // Ban / unban on profiles → edge denylist (worker/events/authDenyEvents.ts).
+  if (isAuthDenyEventBody(parsed)) {
+    const denyEvent = parseAuthDenyEvent(parsed);
+    if (!denyEvent) return deps.json({ error: 'Unknown event.' }, 400);
+    const work = applyAuthDenyEvent(env, denyEvent).then(
+      (outcome) => console.log(JSON.stringify({
+        msg: 'db_event',
+        kind: 'auth_deny',
+        deny: denyEvent.deny.length,
+        clear: denyEvent.clear.length,
+        ...outcome,
+      })),
+      (error) => console.error(JSON.stringify({ msg: 'auth_deny_event_failed', reason: (error as Error)?.name ?? 'unknown' })),
+    );
+    if (deps.waitUntil) deps.waitUntil(work);
+    else await work;
+    return deps.json({ ok: true, kind: 'auth_deny', deny: denyEvent.deny.length, clear: denyEvent.clear.length }, 200);
   }
 
   // Whose session pulse may have changed (worker/events/pulseEvents.ts, migration 20261015141000).

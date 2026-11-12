@@ -41,6 +41,8 @@ export interface AccountDeleteDeps {
   callUserRpc(fn: string, args: Record<string, unknown>, token: string): Promise<{ ok: boolean; status: number; data: unknown }>;
   /** Removes the member's objects from R2; resolves to how many. Errors are the caller's to log. */
   purgeObjects(userId: string): Promise<number>;
+  /** Edge denylist so remaining JWTs are refused under AUTH_REMOTE_CHECK=local. */
+  denyAuthUser?(userId: string): Promise<void>;
   json(data: unknown, status?: number, extra?: Record<string, string>): Response;
 }
 
@@ -86,6 +88,14 @@ export async function handleAccountDelete(request: Request, deps: AccountDeleteD
   const refused = holdOfRefusal(result);
   if (refused !== null) return confirmedServices(deps, refused.hold);
   if (!result.ok) return deps.json({ error: 'The account could not be deleted.', code: 'ACCOUNT_DELETE_FAILED' }, 503, { 'Retry-After': '60' });
+
+  if (deps.denyAuthUser) {
+    try {
+      await deps.denyAuthUser(userId);
+    } catch (error) {
+      console.error(JSON.stringify({ msg: 'account_delete_deny_failed', reason: (error as Error)?.name ?? 'unknown' }));
+    }
+  }
 
   let objects = -1;
   try {
