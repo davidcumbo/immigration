@@ -152,21 +152,24 @@ Client compresses → Worker measures bytes (image/video profile) → R2 put →
 
 ---
 
-## Gap snapshot (repo evidence, 2026-11-11)
+## Gap snapshot (repo + production evidence, 2026-11-12)
+
+Platform **1.0.5** on GitHub/`main` tip `e009b89b`; Worker version `7e67ed79…` @ 100%; Pages Production `main` source `e009b89`. Live Observability (~2h window): `edgeMs` avg ≈ 354 ms, p95 ≈ 395 ms, `edgeFallbacks` sum = 0, error events = 0.
 
 | Requirement | State |
 |---|---|
-| Hyperdrive + Postgres.js + edge role | **Present** (`worker/db/hyperdrive.ts`, binding id set, EDGE_DB on) |
-| Feed aggregator + cursor page 10 | **Present** (`HOME_AGGREGATOR` on, `HOME_PAGE_SIZE=10`, ETag/304 + Cache-Control) |
+| Hyperdrive + Postgres.js + edge role | **Present + live** (`worker/db/hyperdrive.ts`, binding id, `EDGE_DB=on`, AE `himmih_db`, live `edgeMs`) |
+| Feed aggregator + cursor page 10 | **Present** (`HOME_AGGREGATOR` on @ 100%, `HOME_PAGE_SIZE=10`, ETag/304 + Cache-Control) |
 | Redis circuit breaker | **Present** |
-| Fan-out on write path | **Present** (events/fanout); following list **on @ 10%** soak; Redis display counters bump on social toggles (fail-open) |
-| Async social interaction queue | **Present** (`himmih-social-toggles` live in CF; `SOCIAL_TOGGLE_PIPELINE=on`; RPC `social_apply_desired_state`) |
-| Algolia public + FTS fallback | **Present** (hybrid MVP branch) |
-| Workers Logs | **On**; traces **5%** (`head_sampling_rate`) |
-| OTel → Grafana/Axiom dashboards & alerts | Runbook queries + panel checklist (`capacity-100k-alerts.md`); GenAI spans → phase 5 |
-| Shorts 2G/3G preload=none + TTFF metric | **Present** (`nextCardPreload`, `shorts-ttff` via reportPerformanceMetric) |
-| k6 / 3G scenarios | **Present** (`gen.mjs --network 3g\|4g`, `networkProfiles.mjs`, load tests) |
-| LangGraph FastAPI outside Worker | **Present** (`apps/ai`); mandatory tools HITL/read implemented except `search_flights`/`search_hotels` (fail-closed stubs); GenAI-safe spans; `/v1/tools` |
+| Fan-out on write path | **Present** (events/fanout); following list **on @ 10%** soak (raise only after runbook window); Redis display counters bump on social toggles (fail-open) |
+| Async social interaction queue | **Present** (`himmih-social-toggles` live; `SOCIAL_TOGGLE_PIPELINE=on`; RPC `social_apply_desired_state`) |
+| Media R2 + edge/CDN cache | **Present** (`MEDIA` binding, `serveMedia` + `caches.default` + `Cloudflare-CDN-Cache-Control`) |
+| Algolia public + FTS fallback | **Present** (hybrid public search) |
+| Workers Logs / traces | **On**; traces **5%** (`head_sampling_rate`); invocation_logs off |
+| Dashboards & alerts | **Present** — Workers Observability + AE + runbook thresholds (`capacity-100k-alerts.md`) |
+| Shorts 2G/3G preload=none + TTFF | **Present** (`nextCardPreload`, `shorts-ttff`; no player/upload rewrite) |
+| Load / 3G scenarios | **Present** (`gen.mjs --network 3g\|4g`, `networkProfiles.mjs`, load tests) |
+| LangGraph FastAPI outside Worker | **Present** (`apps/ai`); HITL/read tools; `search_flights`/`search_hotels` remain fail-closed stubs |
 
 ---
 

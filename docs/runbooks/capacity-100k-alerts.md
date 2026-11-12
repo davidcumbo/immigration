@@ -1,6 +1,6 @@
 # Capacity ~100k — alert queries & soak (phases 1–4)
 
-Use Cloudflare Analytics Engine dataset `himmih_db` and Workers observability. Never alert on log lines that could contain PII. Wire these as Cloudflare/Grafana alerts when the destination is connected; until then treat them as the runbook checklist.
+**Active destination:** Cloudflare Workers Observability for Worker `immigration` (live fields include `edgeMs`, `edgeFallbacks`) plus Analytics Engine datasets `himmih_db` / `himmih_api` / `himmih_engagement`. Never alert on log lines that could contain PII. Thresholds below are the on-call checklist; export the same SQL into Grafana/Axiom only if that sink is also connected.
 
 ## Platform health (dashboards)
 
