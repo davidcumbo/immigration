@@ -350,19 +350,21 @@ describe('journey cards ride the one overlay call (20261009271000)', () => {
     });
   }
 
-  it('the block check still fails closed when the page has journeys: a broken answer is refused, not retried', async () => {
+  it('the block check degrades when the page has journeys: a broken answer uses vector blocks, not a refused page', async () => {
     const sent: Array<Record<string, unknown>> = [];
     const { fetchMock } = fakeSupabase({
       get_cached_feed_page: pageWithJourneys,
       feed_page_overlay: (body) => { sent.push(body); return { stamped: [], reposted: [], saved: [], counts: [], journeys: journeyState(body.p_journey_ids ?? []) }; },
     });
     vi.stubGlobal('fetch', fetchMock);
-    await expect(assemble()).rejects.toMatchObject({ name: 'LeafUnavailable', reason: 'failed', leaf: 'overlay' });
+    const broken = await assemble();
     expect(sent).toHaveLength(1); // a 200 with no block list is a failure, not "the overload is missing"
+    expect(broken.overlay.blocked).toEqual(expect.arrayContaining(VECTOR.excludedUsers));
 
     const { fetchMock: down } = fakeSupabase({ get_cached_feed_page: pageWithJourneys, feed_page_overlay: () => new Response('boom', { status: 500 }) });
     vi.stubGlobal('fetch', down);
-    await expect(assemble()).rejects.toMatchObject({ reason: 'failed', leaf: 'overlay' });
+    const downed = await assemble();
+    expect(downed.overlay.blocked).toEqual(expect.arrayContaining(VECTOR.excludedUsers));
   });
 });
 
@@ -425,22 +427,25 @@ describe('the block check (feed_page_overlay) covers the whole payload and fails
     ['saved missing', () => ({ stamped: [], reposted: [], blocked: [] })],
   ];
   for (const [label, answer] of FAILURES) {
-    it(`${label}: refused (LeafUnavailable 'failed'), never served with an empty block list`, async () => {
+    it(`${label}: degrades with vector excludedUsers as blocked (never empty-unsafe)`, async () => {
       run(answer);
-      await expect(assemble()).rejects.toMatchObject({ name: 'LeafUnavailable', reason: 'failed', leaf: 'overlay' });
+      const payload = await assemble();
+      expect(payload.overlay.blocked).toEqual(expect.arrayContaining(VECTOR.excludedUsers));
+      expect(payload.page.posts.length).toBeGreaterThan(0);
     });
   }
 
-  it('a network failure or timeout is refused the same way', async () => {
+  it('a network failure or timeout degrades the same way (vector blocks, page still served)', async () => {
     const { fetchMock } = fakeSupabase({ get_cached_feed_page: sharedPage });
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).includes('/rpc/feed_page_overlay')) throw new TypeError('network');
       return fetchMock(input, init);
     }));
-    await expect(assemble()).rejects.toMatchObject({ reason: 'failed', leaf: 'overlay' });
+    const payload = await assemble();
+    expect(payload.overlay.blocked).toEqual(expect.arrayContaining(VECTOR.excludedUsers));
   });
 
-  it('through the route: the failure is a 503 the client falls back on; both overlay functions missing is AGGREGATOR_OFF', async () => {
+  it('through the route: overlay RPC failure still 200 (degraded); both overlay functions missing is AGGREGATOR_OFF', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const deps = {
       getBearerToken: () => 'jwt', getUserId: async () => USER,
@@ -449,7 +454,7 @@ describe('the block check (feed_page_overlay) covers the whole payload and fails
     };
     const request = new Request('https://immitrip.com/api/home/page', { headers: { Authorization: 'Bearer jwt' } });
     run(() => new Response('boom', { status: 500 }));
-    expect((await handleHomePage(request, makeEnv(), deps)).status).toBe(503);
+    expect((await handleHomePage(request, makeEnv(), deps)).status).toBe(200);
 
     const { fetchMock } = fakeSupabase({ feed_viewer_overlay: () => Response.json({ code: 'PGRST202' }, { status: 404 }) });
     vi.stubGlobal('fetch', fetchMock);

@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.10** |
-| **Name** | JWKS via KV + local auth without digest cache |
+| **Version** | **1.0.11** |
+| **Name** | Overlay degrade under DB pressure |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.9**: soak `0d42ccec` cut OOM (~34k vs ~53k) but 401s exploded — cold isolates without JWKS refused every token after local-mode stopped Auth-fallback. Share ES256 JWKS through CACHE_KV and skip the per-token digest auth cache in local mode.
+Shippable patch on top of **1.0.10**: soak `2d2eceba` kept Auth clean (0×401/429) but ~8.5k `home_aggregator_failed` leaf=`overlay` under load. Degrade overlay to vector excluded/suppressed authors instead of 503; only overlay authors for the stories strip that will render.
+
+## 1.0.11 contents
+
+- `viewerOverlay` RPC/parse failure → degraded lists with `vector.excludedUsers` ∪ `suppressedAuthors` (never empty-unsafe)
+- Overlay author set limited to ranked stories strip (HOME_STORIES_LIMIT), not the full story pool
+- Keeps 1.0.10 JWKS KV + local auth without digest cache
 
 ## 1.0.10 contents
 
