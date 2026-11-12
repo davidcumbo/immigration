@@ -472,16 +472,26 @@ export async function createCardCheckout(
   if (answer.kind === 'needs_verify') {
     const verdict = await resolveStale(env, deps, principal, answer);
     if (typeof verdict !== 'string') return verdict;
-    if (verdict === 'reuse') return reusedOutcome(answer.checkoutId, answer.checkoutUrl);
+    if (verdict === 'reuse' && !usesEmbeddedElement(request.purpose)) return reusedOutcome(answer.checkoutId, answer.checkoutUrl);
+    if (verdict === 'reuse') {
+      // An unpaid hosted session must not send a pack off-site now that packs use Payment Element.
+      await failCheckout(env, answer.checkoutId, 'hosted_superseded');
+    }
     answer = await begin(env, principal, request, livemode);
     if ('ok' in answer) return answer;
     // A second stale attempt right after an expired one cannot be: whatever it is, it is not ours to guess at.
     if (answer.kind === 'needs_verify') return refusal('checkout_in_progress', 409);
   }
 
-  if (answer.reused) {
+  if (answer.reused && !usesEmbeddedElement(answer.purpose)) {
     console.log(JSON.stringify({ msg: 'payment_checkout_created', purpose: answer.purpose, mode: 'hosted', reused: true }));
     return reusedOutcome(answer.checkoutId, answer.checkoutUrl);
+  }
+  if (answer.reused) {
+    await failCheckout(env, answer.checkoutId, 'hosted_superseded');
+    answer = await begin(env, principal, request, livemode);
+    if ('ok' in answer) return answer;
+    if (answer.kind === 'needs_verify' || answer.reused) return refusal('checkout_in_progress', 409);
   }
   if (usesEmbeddedElement(answer.purpose)) {
     return openNewIntent(env, deps, config, answer);
