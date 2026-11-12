@@ -166,45 +166,36 @@ describe('POST /api/credits/checkout and /api/billing/subscribe', () => {
     h.rpc.script('payment_record_provider_failure', rpcOk({ ok: true, status: 'ok', degraded_until: null }));
   }
 
-  it('creates a pack checkout: begin as the member, then PaymentIntent, then attach, and answers Elements credentials', async () => {
-    // The HandyPay client uses the global fetch here, so every outbound call lands in one ordered list.
+  it('creates a pack checkout: begin as the member, then HandyPay, then attach, and answers the hosted url', async () => {
     start({ injectHandyPayFetch: false });
     database();
     const result = await answered('/api/credits/checkout', { body: { package_id: PACK } });
     expect(result.status).toBe(200);
-    expect(result.body).toMatchObject({
-      mode: 'embedded',
-      checkout_id: CHECKOUT,
-      reused: false,
-      amount_minor: 1499,
-      currency: 'usd',
-    });
-    expect(String(result.body.client_secret)).toMatch(/^pi_.*_secret_/);
-    expect(String(result.body.publishable_key)).toMatch(/^pk_test_/);
-    expect(String(result.body.stripe_account)).toMatch(/^acct_/);
+    expect(result.body).toMatchObject({ mode: 'hosted', checkout_id: CHECKOUT, reused: false });
+    expect(String(result.body.url)).toMatch(/^https:\/\/checkout\.handypay\.me\//);
 
     expect(h.outbound.map((entry) => entry.url.replace('https://db.test/rest/v1/rpc/', 'rpc:').replace('https://api.handypay.me/api/v1/', 'handypay:'))).toEqual([
       'rpc:payment_begin_checkout',
-      'handypay:payment-intents',
-      'rpc:payment_attach_payment_intent',
+      'handypay:payment-sessions',
+      'rpc:payment_attach_session',
     ]);
     expect(h.rpc.calls[0]).toMatchObject({ fn: 'payment_begin_checkout', credential: 'member', userId: MEMBER_ID });
     expect(h.rpc.calls[0].args).toEqual({ p_purpose: 'credit_pack', p_item_id: PACK, p_livemode: false });
-    expect(h.rpc.calls[1]).toMatchObject({ fn: 'payment_attach_payment_intent', credential: 'service' });
+    expect(h.rpc.calls[1]).toMatchObject({ fn: 'payment_attach_session', credential: 'service' });
   });
 
-  it('sends HandyPay exactly the quote of the database: the key, the fixed name, pass_fees_to_customer false, order_id and purpose only', async () => {
+  it('sends HandyPay exactly the quote of the database: the key, the fixed name, pass_fees_to_customer false, order_id and purpose only, our return URLs', async () => {
     start();
     database();
     await answered('/api/credits/checkout', { body: { package_id: PACK } });
     const [request] = h.handypay.requests;
-    expect(request.operation).toBe('createPaymentIntent');
-    expect(request.url).toBe('https://api.handypay.me/api/v1/payment-intents');
+    expect(request.operation).toBe('createPaymentSession');
+    expect(request.url).toBe('https://api.handypay.me/api/v1/payment-sessions');
     expect(request.headers.authorization).toBe(`Bearer ${TEST_API_KEY}`);
     expect(request.body).toEqual({
-      amount: 1499,
-      currency: 'usd',
-      description: 'HIMMIH AI credits - 75',
+      line_items: [{ name: 'HIMMIH AI credits - 75', amount: 1499, currency: 'usd', quantity: 1 }],
+      success_url: `https://immitrip.com/credits?payment=return&checkout=${CHECKOUT}`,
+      cancel_url: `https://immitrip.com/credits?payment=cancelled&checkout=${CHECKOUT}`,
       pass_fees_to_customer: false,
       metadata: { order_id: CHECKOUT, purpose: 'credit_pack' },
     });
@@ -216,7 +207,7 @@ describe('POST /api/credits/checkout and /api/billing/subscribe', () => {
     await answered('/api/credits/checkout', { body: { package_id: PACK, amount: 1, amount_minor: 1, price: 1, currency: 'eur', amount_cents: 1 } });
     expect(h.rpc.calls[0].args).toEqual({ p_purpose: 'credit_pack', p_item_id: PACK, p_livemode: false });
     expect(JSON.stringify(h.handypay.requests[0].body)).not.toContain('"amount":1,');
-    expect((h.handypay.requests[0].body as { amount: number }).amount).toBe(1499);
+    expect((h.handypay.requests[0].body as { line_items: { amount: number }[] }).line_items[0].amount).toBe(1499);
   });
 
   it('creates a plan checkout as a subscription session with the plan\'s own terms', async () => {
@@ -326,9 +317,9 @@ describe('POST /api/credits/checkout and /api/billing/subscribe', () => {
   it('maps a HandyPay failure to 503 or 502 provider_unavailable and marks the row failed', async () => {
     start();
     database();
-    h.handypay.failNext({ type: 'http', status: 500 }, { endpoint: 'createPaymentIntent' });
+    h.handypay.failNext({ type: 'http', status: 500 }, { endpoint: 'createPaymentSession' });
     expect((await answered('/api/credits/checkout', { body: { package_id: PACK } })).status).toBe(503);
-    h.handypay.failNext({ type: 'http', status: 400, code: 'invalid_request' }, { endpoint: 'createPaymentIntent' });
+    h.handypay.failNext({ type: 'http', status: 400, code: 'invalid_request' }, { endpoint: 'createPaymentSession' });
     expect((await answered('/api/credits/checkout', { body: { package_id: PACK } })).status).toBe(502);
     expect(h.rpc.callsOf('payment_fail_checkout')).toHaveLength(2);
   });
