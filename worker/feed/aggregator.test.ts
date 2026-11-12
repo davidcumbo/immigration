@@ -671,13 +671,13 @@ describe('GET /api/home/page', () => {
     expect(rows.map((r) => r.id)).not.toContain(uuid(701));
   });
 
-  it('turns any other leaf failure into a 503 the client falls back on, never a 500', async () => {
+  it('turns transient leaf failure on page-0 into empty 200 (not 500/HOME_BUSY)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { fetchMock } = fakeSupabase({ feed_pool_posts: () => new Response('boom', { status: 500 }) });
     vi.stubGlobal('fetch', fetchMock);
     const response = await handleHomePage(get(), makeEnv(), deps());
-    expect(response.status).toBe(503);
-    expect(response.headers.get('Retry-After')).toBe('15');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-Home-Degraded')).toBe('empty');
   });
 
   it('respects the coarse flood cap', async () => {
