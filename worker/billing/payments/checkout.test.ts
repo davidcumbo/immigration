@@ -296,10 +296,27 @@ describe('what the database can say at the gate', () => {
 });
 
 describe('an attempt that is already open', () => {
-  it('returns it again without a HandyPay call or a second attach', async () => {
+  it('a hosted pack session is dropped and an in-app PaymentIntent is opened instead', async () => {
     start();
-    database(rpcOk({ ...BEGIN.credit_pack, reused: true, checkout_url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/cs_test_FAKE00000001` }));
-    expect(created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN))).toEqual({
+    database();
+    let begins = 0;
+    h.rpc.script('payment_begin_checkout', () => {
+      begins += 1;
+      return begins === 1
+        ? rpcOk({ ...BEGIN.credit_pack, reused: true, checkout_url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/cs_test_FAKE00000001` })
+        : rpcOk(BEGIN.credit_pack);
+    });
+    const value = embedded(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN));
+    expect(value.checkout_id).toBe(CHECKOUT);
+    expect(value.reused).toBe(false);
+    expect(h.rpc.callsOf('payment_fail_checkout').map((call) => call.args.p_code)).toEqual(['hosted_superseded']);
+    expect(posts().map((request) => request.operation)).toEqual(['createPaymentIntent']);
+  });
+
+  it('a plan still returns the open hosted page without a second HandyPay call', async () => {
+    start();
+    database(rpcOk({ ...BEGIN.ai_plan, reused: true, checkout_url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/cs_test_FAKE00000001` }));
+    expect(hosted(await createCardCheckout(h.env, h.deps, principal(), PLAN_REQUEST, MAIN))).toEqual({
       mode: 'hosted',
       url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/cs_test_FAKE00000001`,
       checkout_id: CHECKOUT,
@@ -313,10 +330,10 @@ describe('an attempt that is already open', () => {
     ['a host the allowlist does not trust', 'https://checkout.evil.example/c/pay/cs_test_X'],
     ['a look-alike host', 'https://checkout.handypay.me.evil.example/c/pay/x'],
     ['no URL at all', null],
-  ])('does not follow %s', async (_name, url) => {
+  ])('does not follow %s for a plan', async (_name, url) => {
     start();
-    database(rpcOk({ ...BEGIN.credit_pack, reused: true, checkout_url: url }));
-    expect(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN)).toEqual({ ok: false, code: 'provider_unavailable', status: 502 });
+    database(rpcOk({ ...BEGIN.ai_plan, reused: true, checkout_url: url }));
+    expect(await createCardCheckout(h.env, h.deps, principal(), PLAN_REQUEST, MAIN)).toEqual({ ok: false, code: 'provider_unavailable', status: 502 });
     expect(h.handypay.requests).toHaveLength(0);
   });
 });
@@ -337,20 +354,21 @@ describe('an attempt older than the reuse window is read at HandyPay before anyt
   const resolved = (session: string) =>
     rpcOk({ found: true, checkout_id: CHECKOUT, purpose: 'credit_pack', status: 'open', livemode: false, provider_session_id: session, provider_subscription_id: null, created_at: '2026-11-01T11:00:00Z' });
 
-  it('still open at HandyPay: the same URL again, and no second session', async () => {
+  it('still open at HandyPay: a pack does not return that hosted URL; a new PaymentIntent is opened', async () => {
     start();
     const session = await staleSession();
-    database(rpcOk(stale(session)));
-    h.rpc.script('payment_resolve_subject', resolved(session));
-    expect(created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN))).toEqual({
-      mode: 'hosted',
-      url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/${session}`,
-      checkout_id: CHECKOUT,
-      reused: true,
+    database();
+    let begins = 0;
+    h.rpc.script('payment_begin_checkout', () => {
+      begins += 1;
+      return begins === 1 ? rpcOk(stale(session)) : rpcOk(BEGIN.credit_pack);
     });
-    expect(h.handypay.requests.map((request) => request.operation)).toEqual(['getPaymentSession']);
-    expect(h.rpc.callsOf('payment_begin_checkout')).toHaveLength(1);
-    expect(h.rateLimitAsks.map((ask) => ask.kind)).toEqual(['hp-create-member', 'hp-confirm-member', 'hp-confirm']);
+    h.rpc.script('payment_resolve_subject', resolved(session));
+    const value = embedded(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN));
+    expect(value.reused).toBe(false);
+    expect(h.handypay.requests.map((request) => request.operation)).toEqual(['getPaymentSession', 'createPaymentIntent']);
+    expect(h.rpc.callsOf('payment_fail_checkout').map((call) => call.args.p_code)).toEqual(['hosted_superseded']);
+    expect(h.rateLimitAsks.map((ask) => ask.kind)).toEqual(['hp-create-member', 'hp-confirm-member', 'hp-confirm', 'hp-create']);
   });
 
   it('paid after all: "in progress", the normal completion owns the row, and nothing new is created', async () => {

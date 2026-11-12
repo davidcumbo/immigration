@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.21** |
-| **Name** | Home lite page-0 pre-serialized (100k p50) |
+| **Version** | **1.0.22** |
+| **Name** | In-app card checkout replaces leftover hosted sessions |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.20**: home-only soak hit **100% 2xx at 100k** but p50 **1126ms**. Warm isolates now serve a pre-serialized page-0 JSON body (no per-request assemble/stringify); shell TTL 30s.
+Shippable patch on top of **1.0.21**: credit packs (HIMMIH and Business) no longer reuse an open hosted Checkout URL. That leftover session is closed and a PaymentIntent is opened inside the app. Plans and Ads deposits still reuse the hosted page.
+
+## 1.0.22 contents
+
+- Embedded purposes drop a reused hosted session (`hosted_superseded`) and open Payment Element
+- Keeps 1.0.21 home lite page-0 cache
 
 ## 1.0.21 contents
 
