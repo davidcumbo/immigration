@@ -14,7 +14,7 @@
  */
 
 import {
-  assembleHomePage, assembleHomePageLite, hasWarmHomeLiteShell, HOME_LITE_SESSION_ID, peekLitePage0Response,
+  assembleHomePage, assembleHomePageLite, hasWarmHomeLiteShell, HOME_LITE_SESSION_ID, peekLitePage0Response, revalidateHomeLiteShell,
   type AggregatorEnv, type HomePagePayload,
 } from './aggregator';
 import { LeafUnavailable } from './leaves';
@@ -225,6 +225,10 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
     if (!cursorRaw && excludeShorts.length === 0) {
       const ready = peekLitePage0Response(nowMs);
       if (ready) {
+        if (ready.stale) {
+          const refresh = revalidateHomeLiteShell(env, token, nowMs);
+          deps.waitUntil?.(refresh);
+        }
         if (request.headers.get('If-None-Match') === ready.etag) {
           return new Response(null, {
             status: 304,

@@ -29,7 +29,7 @@ vi.mock('../db/hyperdrive', () => ({
 }));
 
 import {
-  assembleHomePage, assembleHomePageLite, clearHomeLiteShellForTests, FOLLOWING_MERGE_MAX, HOME_LITE_SESSION_ID, HOME_LITE_SESSION_MAX_IDS, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, JOURNEY_OVERLOAD_RECHECK_MS, resetJourneyOverloadForTests,
+  assembleHomePage, assembleHomePageLite, clearHomeLiteShellForTests, FOLLOWING_MERGE_MAX, HOME_LITE_SESSION_ID, HOME_LITE_SESSION_MAX_IDS, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, JOURNEY_OVERLOAD_RECHECK_MS, peekLitePage0Response, resetJourneyOverloadForTests,
 } from './aggregator';
 import { handleHomePage, homeAggregatorServes, HOME_ASSEMBLE_MAX_IN_FLIGHT, resetHomeAssembleInFlightForTests } from './api';
 import { LeafUnavailable, POOL_SIZES, clearIsolateSharedLeavesForTests, invalidateViewerVector, refreshFeedPools } from './leaves';
@@ -720,6 +720,35 @@ describe('assembleHomePageLite', () => {
     expect(calls).not.toContain('feed_viewer_overlay');
     expect(calls).not.toContain('feed_viewer_vector');
     expect(HOME_LITE_SESSION_MAX_IDS).toBeLessThan(HOME_SESSION_MAX_IDS);
+  });
+
+  it('serves a shell past the fresh TTL without waiting for the rebuild', async () => {
+    const { fetchMock } = fakeSupabase();
+    let holdHydrate = false;
+    let releaseHydrate: () => void = () => {};
+    const gated = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (holdHydrate && String(input).includes('feed_hydrate_posts')) {
+        await new Promise<void>((resolve) => { releaseHydrate = resolve; });
+      }
+      return fetchMock(input, init);
+    });
+    vi.stubGlobal('fetch', gated);
+    const first = await assembleHomePageLite({
+      env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(88),
+    });
+    expect(peekLitePage0Response(NOW + 1_000)?.stale).toBe(false);
+    holdHydrate = true;
+    const staleAt = NOW + 31_000;
+    const raced = await Promise.race([
+      assembleHomePageLite({
+        env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => staleAt, newId: () => uuid(89),
+      }).then((payload) => payload.page.posts[0]?.id ?? ''),
+      new Promise<string>((resolve) => setTimeout(() => resolve('blocked'), 80)),
+    ]);
+    expect(raced).toBe(first.page.posts[0]?.id);
+    expect(peekLitePage0Response(staleAt)?.stale).toBe(true);
+    expect(peekLitePage0Response(NOW + 5 * 60_000 + 1)).toBeNull();
+    releaseHydrate();
   });
 });
 

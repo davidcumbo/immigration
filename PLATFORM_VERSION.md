@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.22** |
-| **Name** | In-app card checkout replaces leftover hosted sessions |
+| **Version** | **1.0.23** |
+| **Name** | Home lite shell stays warm past 30s |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.21**: credit packs (HIMMIH and Business) no longer reuse an open hosted Checkout URL. That leftover session is closed and a PaymentIntent is opened inside the app. Plans and Ads deposits still reuse the hosted page.
+Shippable patch on top of **1.0.22**: the 50k home step was **100% 2xx** but p50 **1099ms**. A fresh lite shell still lasts 30s; for the next five minutes the last page-0 is served while one rebuild runs, and that rebuild does not wait on cache writes.
+
+## 1.0.23 contents
+
+- Stale-while-revalidate lite shell (fresh 30s, usable 5 min)
+- Lite shell hydrate defers colo/KV writes so the cold build returns the cards first
 
 ## 1.0.22 contents
 
