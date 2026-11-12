@@ -14,6 +14,7 @@
     "cap:sync": "npm run build:app && cap sync",
     "mobile:assets": "node scripts/mobile-assets.mjs && capacitor-assets generate --assetPath resources/mobile --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff' --splashBackgroundColor '#000000' --splashBackgroundColorDark '#000000' --ios --android",
     "mobile:well-known": "node scripts/mobile-well-known.mjs dist",
+    "mobile:readiness": "node scripts/mobile-readiness.mjs",
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist",

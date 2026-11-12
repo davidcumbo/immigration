@@ -83,6 +83,14 @@ export const PATHS = {
    */
   feedWebhook: '/api/internal/db-event',
   /**
+   * Native-app association + ACME / security.txt (docs/mobile-app.md). Apple and Google fetch
+   * apple-app-site-association and assetlinks.json with non-browser clients that cannot solve a
+   * managed challenge; without an SBFM skip, Universal Links and App Links never verify
+   * (measured 2026-11-12: `cf-mitigated: challenge` on both paths). Mirrors
+   * worker/botDefense.ts isExemptPath and scripts/cloudflare-bot-defense.mjs ALWAYS_ALLOW_PATHS.
+   */
+  wellKnownPrefix: '/.well-known/',
+  /**
    * The Ads/Business single sign-on handoff: the only credential-adjacent endpoints this zone
    * serves. Members sign in on himmih.supabase.co (Supabase's own domain, behind Turnstile and
    * Supabase's limits), so the brief's /api/auth/login does not exist on immitrip.com.

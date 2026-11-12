@@ -66,9 +66,9 @@ lojas) e o que verificar antes de publicar. Lê-se antes de tocar em `ios/`, `an
 | `worker/account/notifications.ts` | `GET`/`PUT /api/account/notifications`: as preferências de notificação (push, e-mail, categorias). |
 | `worker/account/standing.ts` | `GET /api/account/standing`: o estado da conta (publicações recusadas pela moderação), lido como o membro. |
 | `scripts/third-party-notices.mjs` | Escreve `dist/third-party.json` (as bibliotecas de código aberto e as licenças) em cada build do site; a app lê-o do site. |
-| `supabase/migrations/20261105130000_device_push_tokens.sql` | Tabela e funções do push, e o trigger que anuncia uma notificação. **Por aplicar.** |
-| `supabase/migrations/20261105140000_account_delete_self.sql` | `account_delete_self()`. **Por aplicar.** |
-| `supabase/migrations/20261106100000_notification_preferences.sql` | `notification_preferences` e as funções que o push e o e-mail consultam antes de enviar. **Por aplicar.** Suite em CI: `supabase/tests/notification_preferences.sql`. |
+| `supabase/migrations/20261105130000_device_push_tokens.sql` | Tabela e funções do push, e o trigger que anuncia uma notificação. **Aplicada em produção** (2026-11-05+; confirmação 2026-11-12). |
+| `supabase/migrations/20261105140000_account_delete_self.sql` | `account_delete_self()`. **Aplicada em produção** (com `account_exit_guard`). |
+| `supabase/migrations/20261106100000_notification_preferences.sql` | `notification_preferences` e as funções que o push e o e-mail consultam antes de enviar. **Aplicada em produção.** Suite em CI: `supabase/tests/notification_preferences.sql`. |
 | `scripts/mobile-assets.mjs` + `resources/mobile/` | Ícones e splash, gerados a partir de `public/icons/`. |
 | `scripts/mobile-well-known.mjs` | `.well-known/apple-app-site-association` e `assetlinks.json`, a partir de variáveis de ambiente. |
 | `ios/`, `android/` | Os projetos nativos (gerados pelo Capacitor, com as alterações descritas em §5). |
@@ -125,21 +125,21 @@ Contas e identificadores — tudo fora do git:
    e palavra-passe conclui o desafio dentro da app; se o Turnstile não renderizar na WebView,
    o caminho de reserva é o login Apple/Google (nativo, sem Turnstile) e, a prazo, App Attest /
    Play Integrity na gateway.
-8. **WAF (regras de `scripts/cloudflare-bot-defense.mjs`)**: a WebView envia o user agent
-   normal do Safari/Chrome móvel, por isso não cai nas regras de bloqueio. Se a regra 5/5
-   (*managed challenge* na superfície da app) vier a desafiar chamadas `/api/*` da app, isentar
-   pedidos cujo cabeçalho `Origin` seja `capacitor://app.immitrip.com` ou
-   `https://app.immitrip.com` nessa regra (um desafio nunca é passado por um `fetch`).
+8. **WAF (regras de `scripts/cloudflare-bot-defense.mjs` + `cloudflare-pro-setup/`)**: a
+   WebView envia o user agent normal do Safari/Chrome móvel, por isso não cai nas regras de
+   bloqueio. `/.well-known/` (AASA / assetlinks / ACME) tem de saltar o Super Bot Fight Mode —
+   regra `[immi-pro] 1d` — senão a Apple e a Google recebem "Just a moment..." e as ligações
+   universais nunca verificam. Se a regra 5/5 (*managed challenge* na superfície da app) vier a
+   desafiar chamadas `/api/*` da app, isentar pedidos cujo cabeçalho `Origin` seja
+   `capacitor://app.immitrip.com` ou `https://app.immitrip.com` nessa regra (um desafio nunca é
+   passado por um `fetch`).
 9. **Worker (`wrangler.worker.jsonc` › vars)**: `APP_MIN_VERSION` (a versão mais antiga
    servida; `1.0.0` até ser preciso cortar), `APP_STORE_URL_IOS` e `APP_STORE_URL_ANDROID` (as
    páginas das lojas, quando existirem).
-10. **Migrações** `20261105130000_device_push_tokens.sql`, `20261105140000_account_delete_self.sql`
-    e `20261106100000_notification_preferences.sql`, por esta ordem: ensaiar dentro de
-    `BEGIN … ROLLBACK`, correr as suites de base de dados locais, aplicar. Até lá, o Worker
-    responde `404 PUSH_OFF` / `404 ACCOUNT_DELETE_OFF` / `404 NOTIFICATION_PREFERENCES_OFF` e a
-    app diz que a função ainda não está disponível — a Apple **recusa** uma app em que apagar a
-    conta não funcione, por isso a segunda migração é condição de submissão. A terceira faz o
-    push e o e-mail respeitarem Definições › Notificações (sem ela, recebe-se tudo).
+10. **Migrações** `device_push_tokens`, `account_delete_self` (+ `account_exit_guard`) e
+    `notification_preferences`: **já aplicadas em produção** (confirmado 2026-11-12). O Worker
+    deixa de responder `404 *_OFF` nessas rotas. Manter as suites locais a verde após qualquer
+    alteração.
 11. **Sign in with Apple no iOS exige conta de teste**: a revisão da Apple entra com uma conta
     de teste; criar uma no Supabase (e-mail e palavra-passe) e indicá-la em *App Review
     Information*.
@@ -214,8 +214,10 @@ Assinatura e lojas:
 
 - Todas as portas verdes: `npm run lint`, `npm run lint:worker`, `npm run security:check`,
   `npm test`, `npm run build`, `npm run build:app`.
-- As duas migrações aplicadas; `FCM_SERVICE_ACCOUNT` e as vars do Worker definidas; o Worker
-  publicado com `worker/appCors.ts` (sem isso a app não lê a API).
+- Migrações de push / apagar conta / preferências já em produção; `FCM_SERVICE_ACCOUNT` e as
+  vars do Worker definidas; o Worker publicado com `worker/appCors.ts` (sem isso a app não lê a
+  API). `APPLE_TEAM_ID` + `ANDROID_CERT_SHA256` no ambiente de deploy para escrever
+  `dist/.well-known/…`; confirmar que AASA e assetlinks respondem **200 JSON** sem desafio WAF.
 - Num iPhone e num Android reais: entrar com Apple/Google e com e-mail; feed, stories, Shorts,
   chat (WebSocket), Panfilo.ai (streaming), upload de avatar e de uma story, uma ligação
   universal (`https://immitrip.com/post/…` abre a app), uma notificação, apagar uma conta de teste.

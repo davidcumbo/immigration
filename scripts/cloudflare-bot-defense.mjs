@@ -178,6 +178,7 @@ const RULES = [
     // sitemap stay open, so indexing is untouched even for a client we do not recognise.
     expression:
       `(not starts_with(http.request.uri.path, "/api/public/")) and ` +
+      `(not starts_with(http.request.uri.path, "/.well-known/")) and ` +
       `(http.request.uri.path ne "/sitemap.xml") and ` +
       `(http.request.uri.path ne "/robots.txt") and ` +
       `((${uaAny(SCRIPT_CLIENTS)}) or http.user_agent eq "")`,
