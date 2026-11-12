@@ -2,24 +2,24 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.20** |
-| **Name** | Home page-0 lite uncapped (100k 2xx) |
+| **Version** | **1.0.21** |
+| **Name** | Home lite page-0 pre-serialized (100k p50) |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.19**: home-only soak reached **50k saudável**; 100k dropped to 94% 2xx (HOME_BUSY on cold isolates). Page-0 / shared-lite now always uses the coalesced lite shell with no slot gate; hard failure returns empty 200 (`X-Home-Degraded: empty`) instead of 503.
+Shippable patch on top of **1.0.20**: home-only soak hit **100% 2xx at 100k** but p50 **1126ms**. Warm isolates now serve a pre-serialized page-0 JSON body (no per-request assemble/stringify); shell TTL 30s.
+
+## 1.0.21 contents
+
+- `peekLitePage0Response` — warm page-0 returns cached JSON + etag
+- Lite shell TTL 10s → 30s
+- Keeps 1.0.20 uncapped lite + empty-200 fallback
 
 ## 1.0.20 contents
 
-- preferLite path: no lite/full slot acquire; await coalesced shell
-- Leaf failure on preferLite → empty 200 (not HOME_BUSY)
-- Keeps 1.0.19 lite-first + 1.0.18 Payment Element + 800 pool
+- preferLite uncapped; empty 200 on transient failure
+- 50k saudável; 100k 2xx=1.0 / p50~1.1s
 
-## 1.0.19 contents
-
-- Cold page-0 + shared-lite cursor → lite-first
-- Cheap lite etag
-
-## 1.0.18–1.0.7
+## 1.0.19–1.0.7
 
 - See git history / prior PLATFORM_VERSION entries on main
