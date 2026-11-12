@@ -276,7 +276,12 @@ export async function storeSession(env: LeavesEnv, userId: string, sessionId: st
  * without it and stored again, in the tier it came from, without it; a card from the RPC is
  * stored only without it.
  */
-export async function hydratePosts(env: LeavesEnv, token: string, ids: readonly string[]): Promise<Map<string, FeedCard>> {
+export async function hydratePosts(
+  env: LeavesEnv,
+  token: string,
+  ids: readonly string[],
+  options?: { deferWrites?: boolean },
+): Promise<Map<string, FeedCard>> {
   const unique = Array.from(new Set(ids)).slice(0, HYDRATE_BATCH_MAX);
   const cards = new Map<string, FeedCard>();
   if (unique.length === 0) return cards;
@@ -315,7 +320,8 @@ export async function hydratePosts(env: LeavesEnv, token: string, ids: readonly 
       writes.push(cacheSet(env, cacheKeys.feedPost(card.id), card, TTL.FEED_POST, 'feed_post'), coloPut(cacheKeys.feedPost(card.id), card, COLO_TTL_SECONDS));
     }
   }
-  await Promise.all(writes);
+  if (options?.deferWrites) void Promise.all(writes).catch(() => undefined);
+  else await Promise.all(writes);
   return cards;
 }
 

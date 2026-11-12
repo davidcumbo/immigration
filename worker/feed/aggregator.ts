@@ -80,8 +80,13 @@ export const HOME_LITE_SESSION_MAX_IDS = 200;
  * isolate memo — no per-viewer KV session write under multi-k unique-token soaks.
  */
 export const HOME_LITE_SESSION_ID = '00000000-0000-4000-8000-000000000001';
-/** Isolate-memo TTL for the shared lite shell (cold rank + page-0 cards). */
+/** Isolate-memo TTL for a fresh shared lite shell (cold rank + page-0 cards). */
 const HOME_LITE_SHELL_TTL_MS = 30_000;
+/**
+ * After the fresh TTL, keep serving the last shell while one rebuild runs. A hard expiry
+ * made every isolate rebuild at once and the 50k step waited on that build (p50 > 1s).
+ */
+const HOME_LITE_SHELL_STALE_MS = 5 * 60_000;
 /** How many posts from the viewer's own following list may join the candidates on a new session. */
 export const FOLLOWING_MERGE_MAX = 50;
 
@@ -221,18 +226,53 @@ export function clearHomeLiteShellForTests(): void {
   homeLiteShellBuild = null;
 }
 
-/** True when this isolate already holds a fresh cold-ranked lite shell. */
+function shellAgeMs(nowMs: number): number | null {
+  if (!homeLiteShell) return null;
+  return nowMs - homeLiteShell.at;
+}
+
+function shellIsFresh(nowMs: number): boolean {
+  const age = shellAgeMs(nowMs);
+  return age !== null && age < HOME_LITE_SHELL_TTL_MS;
+}
+
+/** Fresh, or still inside the stale window where the last shell may be served. */
+function shellIsUsable(nowMs: number): boolean {
+  const age = shellAgeMs(nowMs);
+  return age !== null && age < HOME_LITE_SHELL_STALE_MS;
+}
+
+/** True when this isolate can serve the shared lite shell without building one. */
 export function hasWarmHomeLiteShell(nowMs: number = Date.now()): boolean {
-  return Boolean(homeLiteShell && nowMs - homeLiteShell.at < HOME_LITE_SHELL_TTL_MS);
+  return shellIsUsable(nowMs);
 }
 
 /**
- * Warm page-0 body ready to return without assemble/stringify. Null when cold or when
- * the caller passed excludeShorts (those must filter per request).
+ * Page-0 body ready to return without assemble/stringify. `stale` means the fresh TTL
+ * has passed and the caller should kick one background rebuild. Null when the shell is
+ * missing or older than the stale window.
  */
-export function peekLitePage0Response(nowMs: number = Date.now()): { json: string; etag: string } | null {
-  if (!homeLiteShell || nowMs - homeLiteShell.at >= HOME_LITE_SHELL_TTL_MS) return null;
-  return { json: homeLiteShell.page0Json, etag: homeLiteShell.page0Etag };
+export function peekLitePage0Response(nowMs: number = Date.now()): { json: string; etag: string; stale: boolean } | null {
+  if (!homeLiteShell || !shellIsUsable(nowMs)) return null;
+  return { json: homeLiteShell.page0Json, etag: homeLiteShell.page0Etag, stale: !shellIsFresh(nowMs) };
+}
+
+function startHomeLiteShellBuild(env: AggregatorEnv, token: string, nowMs: number): Promise<HomeLiteShell> {
+  if (!homeLiteShellBuild) {
+    homeLiteShellBuild = buildHomeLiteShell(env, token, nowMs)
+      .then((shell) => {
+        homeLiteShell = shell;
+        return shell;
+      })
+      .finally(() => { homeLiteShellBuild = null; });
+  }
+  return homeLiteShellBuild;
+}
+
+/** One background rebuild when the shell is past its fresh TTL but still servable. */
+export function revalidateHomeLiteShell(env: AggregatorEnv, token: string, nowMs: number = Date.now()): Promise<void> {
+  if (!shellIsUsable(nowMs) || shellIsFresh(nowMs)) return Promise.resolve();
+  return startHomeLiteShellBuild(env, token, nowMs).then(() => undefined, () => undefined);
 }
 
 function page0PayloadFromShell(shell: Omit<HomeLiteShell, 'page0Json' | 'page0Etag'>, nowMs: number): HomePagePayload {
@@ -273,7 +313,7 @@ async function buildHomeLiteShell(env: AggregatorEnv, token: string, nowMs: numb
   const cut = selectPostCandidates(postPool, HOME_LITE_SESSION_MAX_IDS);
   const ranked = rankPosts(cut, vector, settings, { nowMs }, []).slice(0, HOME_LITE_SESSION_MAX_IDS);
   const pageIds = ranked.slice(0, HOME_PAGE_SIZE).map((item) => item.id);
-  const cards = await hydratePosts(env, token, pageIds);
+  const cards = await hydratePosts(env, token, pageIds, { deferWrites: true });
   const page0Posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
   const shorts = rankViralShorts(shortPool, vector, settings, { nowMs, exclude: [], limit: HOME_SHORTS_LIMIT });
   const storyById = new Map(storyPool.map((story) => [story.id, story]));
@@ -300,17 +340,13 @@ async function loadHomeLiteShell(
   nowMs: number,
   warmOnly = false,
 ): Promise<HomeLiteShell> {
-  if (homeLiteShell && nowMs - homeLiteShell.at < HOME_LITE_SHELL_TTL_MS) return homeLiteShell;
-  if (warmOnly) throw new Error('home_lite_shell_cold');
-  if (!homeLiteShellBuild) {
-    homeLiteShellBuild = buildHomeLiteShell(env, token, nowMs)
-      .then((shell) => {
-        homeLiteShell = shell;
-        return shell;
-      })
-      .finally(() => { homeLiteShellBuild = null; });
+  if (shellIsFresh(nowMs)) return homeLiteShell!;
+  if (shellIsUsable(nowMs)) {
+    if (!warmOnly) void startHomeLiteShellBuild(env, token, nowMs).catch(() => undefined);
+    return homeLiteShell!;
   }
-  return homeLiteShellBuild;
+  if (warmOnly) throw new Error('home_lite_shell_cold');
+  return startHomeLiteShellBuild(env, token, nowMs);
 }
 
 /**
