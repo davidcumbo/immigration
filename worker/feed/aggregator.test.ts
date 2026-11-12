@@ -29,9 +29,9 @@ vi.mock('../db/hyperdrive', () => ({
 }));
 
 import {
-  assembleHomePage, FOLLOWING_MERGE_MAX, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, JOURNEY_OVERLOAD_RECHECK_MS, resetJourneyOverloadForTests,
+  assembleHomePage, assembleHomePageLite, clearHomeLiteShellForTests, FOLLOWING_MERGE_MAX, HOME_LITE_SESSION_MAX_IDS, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, JOURNEY_OVERLOAD_RECHECK_MS, resetJourneyOverloadForTests,
 } from './aggregator';
-import { handleHomePage, homeAggregatorServes, resetHomeAssembleInFlightForTests } from './api';
+import { handleHomePage, homeAggregatorServes, HOME_ASSEMBLE_MAX_IN_FLIGHT, resetHomeAssembleInFlightForTests } from './api';
 import { LeafUnavailable, POOL_SIZES, clearIsolateSharedLeavesForTests, invalidateViewerVector, refreshFeedPools } from './leaves';
 import { encodeCursor } from './ranker';
 import { isEdgeHealthFlag, noteEdgeAnswer, resetEdgeTransportForTests } from '../db/transport';
@@ -137,6 +137,7 @@ beforeEach(() => {
   redis.following = []; redis.seen = new Set();
   redis.followingList.mockClear(); redis.seenAmong.mockClear(); redis.markSeen.mockClear();
   clearIsolateSharedLeavesForTests();
+  clearHomeLiteShellForTests();
   resetHomeAssembleInFlightForTests();
   resetEdgeTransportForTests();
   resetJourneyOverloadForTests();
@@ -679,6 +680,56 @@ describe('GET /api/home/page', () => {
   it('respects the coarse flood cap', async () => {
     const env = { ...makeEnv(), HOME_RATE_LIMIT: { limit: async () => ({ success: false }) } };
     expect((await handleHomePage(get(), env, deps())).status).toBe(429);
+  });
+
+  it('falls back to the lite shared shell (2xx) when full assemble slots are saturated', async () => {
+    const { fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const env = makeEnv();
+    const releaseFull: Array<() => void> = [];
+    const held = {
+      cursor: null,
+      page: { posts: [], turismo: [], journeys: [], events: [], help: [] },
+      overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: [], story_order: [] },
+      stories: [],
+      shorts: { rows: [], tokens: {}, ttl: 60 },
+      reasons: {},
+      personalized: true,
+      generatedAt: new Date(NOW).toISOString(),
+    };
+    const api = {
+      ...deps(),
+      assemble: () => new Promise<typeof held>((resolve) => {
+        releaseFull.push(() => resolve(held));
+      }),
+    };
+    const fulls = Array.from({ length: HOME_ASSEMBLE_MAX_IN_FLIGHT }, () => handleHomePage(get(), env, api));
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(releaseFull.length).toBe(HOME_ASSEMBLE_MAX_IN_FLIGHT);
+    const lites = await Promise.all(Array.from({ length: 3 }, () => handleHomePage(get(), env, api)));
+    expect(lites.every((response) => response.status === 200)).toBe(true);
+    expect(lites.every((response) => response.headers.get('X-Home-Degraded') === 'lite')).toBe(true);
+    for (const release of releaseFull) release();
+    expect((await Promise.all(fulls)).every((response) => response.status === 200)).toBe(true);
+  });
+});
+
+describe('assembleHomePageLite', () => {
+  it('serves a cold shared page without overlay RPC or playback tokens', async () => {
+    const { fetchMock, calls } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = await assembleHomePageLite({
+      env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(88),
+    });
+    expect(payload.page.posts.length).toBeGreaterThan(0);
+    expect(payload.personalized).toBe(false);
+    expect(payload.overlay.stamped).toEqual([]);
+    expect(payload.shorts.tokens).toEqual({});
+    expect(payload.cursor).toBeTruthy();
+    expect(calls).not.toContain('feed_page_overlay');
+    expect(calls).not.toContain('feed_viewer_overlay');
+    expect(calls).not.toContain('feed_viewer_vector');
+    expect(HOME_LITE_SESSION_MAX_IDS).toBeLessThan(HOME_SESSION_MAX_IDS);
   });
 });
 
