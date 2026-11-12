@@ -1,5 +1,5 @@
 /**
- * Auth denylist — Instagram-style edge revocation without hitting GoTrue on every request.
+ * Auth denylist — edge revocation without hitting GoTrue on every request.
  *
  * Hot path (AUTH_REMOTE_CHECK=local): ES256 signature + expiry, then a KV lookup for ban /
  * account-delete / explicit revoke. Money/storage/AI still use getUserIdFresh → Auth.

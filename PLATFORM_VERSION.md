@@ -1,9 +1,9 @@
-# HIMMIH platform version
+﻿# HIMMIH platform version
 
 | Field | Value |
 |---|---|
 | **Version** | **1.0.7** |
-| **Name** | Edge auth local + denylist (Instagram-style) |
+| **Name** | Edge auth local + denylist (edge-style) |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
