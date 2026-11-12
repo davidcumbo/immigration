@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.9** |
-| **Name** | Isolate pool 2k + sticky JWKS (100k browse) |
+| **Version** | **1.0.10** |
+| **Name** | JWKS via KV + local auth without digest cache |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.8**: soak `5ec90ac9` still showed ~53k OOM and 401s from 10k VUs when JWKS went stale/null and local mode fell through to Auth. Cap the in-isolate post pool at 2k (engagement head) and never clear the last good JWKS / never Auth-fallback in local mode on "unknown".
+Shippable patch on top of **1.0.9**: soak `0d42ccec` cut OOM (~34k vs ~53k) but 401s exploded — cold isolates without JWKS refused every token after local-mode stopped Auth-fallback. Share ES256 JWKS through CACHE_KV and skip the per-token digest auth cache in local mode.
+
+## 1.0.10 contents
+
+- JWKS mirrored to `auth:jwks:es256:v1` in CACHE_KV (6h); cold isolates import from KV before HTTP
+- `AUTH_REMOTE_CHECK=local`: no SHA-256 digest authCache (denylist + signature only)
+- Keeps 1.0.9 2k pool + sticky in-isolate JWKS + no Auth on unknown
 
 ## 1.0.9 contents
 
@@ -15,6 +21,7 @@ Shippable patch on top of **1.0.8**: soak `5ec90ac9` still showed ~53k OOM and 4
 - JWKS: keep last good keys while refreshing; do not null on max-age before refetch
 - `AUTH_REMOTE_CHECK=local`: "unknown" / non-valid → refuse without GoTrue (no Auth amplifier)
 - Keeps 1.0.8 isolate memo, digest auth cache, cold viewer fail-open, session/candidate cuts
+- KV/colo pool key `n2k` busts the old 20k entry
 
 ## 1.0.8 contents
 
