@@ -75,6 +75,11 @@ export const HOME_SESSION_MAX_IDS = 2_000;
  * re-running per-viewer overlay/vector RPCs. Scroll still works for ~20 pages.
  */
 export const HOME_LITE_SESSION_MAX_IDS = 200;
+/**
+ * Fixed session id for the cold shared shell. Cursor `s` uses this so lite scroll reads the
+ * isolate memo — no per-viewer KV session write under multi-k unique-token soaks.
+ */
+export const HOME_LITE_SESSION_ID = '00000000-0000-4000-8000-000000000001';
 /** Isolate-memo TTL for the shared lite shell (cold rank + page-0 cards). */
 const HOME_LITE_SHELL_TTL_MS = 10_000;
 /** How many posts from the viewer's own following list may join the candidates on a new session. */
@@ -266,63 +271,64 @@ async function loadHomeLiteShell(
  * applied beyond an empty list (client may refresh for a personalized page).
  */
 export async function assembleHomePageLite(input: AssembleInput): Promise<HomePagePayload> {
-  const { env, token, userId } = input;
+  const { env, token } = input;
   const now = input.now ?? Date.now;
-  const newId = input.newId ?? (() => crypto.randomUUID());
   const nowMs = now();
 
   const decoded = decodeCursor(input.cursor);
-  if (decoded) {
-    const session = await loadSession(env, userId, decoded.s);
-    if (session) {
-      const offset = decoded.o;
-      const pageIds = session.ids.slice(offset, offset + HOME_PAGE_SIZE);
+  // Shared lite cursor: page from the isolate shell — never a per-viewer KV session.
+  if (decoded?.s === HOME_LITE_SESSION_ID) {
+    const shell = await loadHomeLiteShell(env, token, nowMs, input.warmOnly === true);
+    const offset = decoded.o;
+    const pageIds = shell.ranked.slice(offset, offset + HOME_PAGE_SIZE).map((item) => item.id);
+    let posts: FeedCard[];
+    if (offset === 0) {
+      posts = shell.page0Posts;
+    } else {
       const cards = await hydratePosts(env, token, pageIds);
-      const posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
-      const shared = await loadFeedPage(env, token, decoded.p, decoded.t).catch(() => EMPTY_PAGE);
-      const nextOffset = offset + HOME_PAGE_SIZE;
-      const nextTurismoCursor = shared.turismo.length > 0
-        ? String((shared.turismo[shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? decoded.t ?? '') || null
-        : decoded.t;
-      const cursor: HomeCursor | null = nextOffset < session.ids.length
-        ? { v: 1, s: decoded.s, o: nextOffset, p: decoded.p + 1, t: nextTurismoCursor }
-        : null;
-      return {
-        cursor: cursor ? encodeCursor(cursor) : null,
-        page: { ...shared, posts, journeys: shared.journeys },
-        overlay: {
-          stamped: [], reposted: [], saved: [], blocked: [],
-          order: posts.map((card) => card.id), story_order: [],
-        },
-        stories: [],
-        shorts: { rows: [], tokens: {}, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
-        reasons: Object.fromEntries(posts.map((card) => [card.id, session.reasons[card.id] ?? 'recent'])),
-        personalized: false,
-        generatedAt: new Date(nowMs).toISOString(),
-      };
+      posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
     }
+    const shared = offset === 0
+      ? shell.shared
+      : await loadFeedPage(env, token, decoded.p, decoded.t).catch(() => EMPTY_PAGE);
+    const nextOffset = offset + HOME_PAGE_SIZE;
+    const nextTurismoCursor = shared.turismo.length > 0
+      ? String((shared.turismo[shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? decoded.t ?? '') || null
+      : decoded.t;
+    const cursor: HomeCursor | null = nextOffset < shell.ranked.length
+      ? { v: 1, s: HOME_LITE_SESSION_ID, o: nextOffset, p: decoded.p + 1, t: nextTurismoCursor }
+      : null;
+    const reasonWindow = Object.fromEntries(shell.ranked.slice(0, 20).map((item) => [item.id, item.reason]));
+    return {
+      cursor: cursor ? encodeCursor(cursor) : null,
+      page: { ...shared, posts, journeys: shared.journeys },
+      overlay: {
+        stamped: [], reposted: [], saved: [], blocked: [],
+        order: posts.map((card) => card.id),
+        story_order: offset === 0 ? shell.stories.map((story) => story.id) : [],
+      },
+      stories: offset === 0 ? shell.stories : [],
+      shorts: {
+        rows: offset === 0 ? shell.shorts : [],
+        tokens: {},
+        ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL,
+      },
+      reasons: Object.fromEntries(posts.map((card) => [card.id, reasonWindow[card.id] ?? 'recent'])),
+      personalized: false,
+      generatedAt: new Date(nowMs).toISOString(),
+    };
   }
 
   const shell = await loadHomeLiteShell(env, token, nowMs, input.warmOnly === true);
-  const sessionId = newId();
-  const reasonWindow = shell.ranked.slice(0, 20);
-  const session: FeedSession = {
-    ids: shell.ranked.map((item) => item.id),
-    reasons: Object.fromEntries(reasonWindow.map((item) => [item.id, item.reason])),
-    personalized: false,
-    createdAt: nowMs,
-  };
-  // Persist off the critical path — under multi-k unique tokens, awaiting KV per VU was a 5xx/p50 tax.
-  const persist = storeSession(env, userId, sessionId, shell.ranked, false, nowMs).then(() => undefined, () => undefined);
-  if (input.waitUntil) input.waitUntil(persist); else void persist;
   const posts = shell.page0Posts;
   const nextOffset = HOME_PAGE_SIZE;
   const nextTurismoCursor = shell.shared.turismo.length > 0
     ? String((shell.shared.turismo[shell.shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? '') || null
     : null;
-  const cursor: HomeCursor | null = nextOffset < session.ids.length
-    ? { v: 1, s: sessionId, o: nextOffset, p: 1, t: nextTurismoCursor }
+  const cursor: HomeCursor | null = nextOffset < shell.ranked.length
+    ? { v: 1, s: HOME_LITE_SESSION_ID, o: nextOffset, p: 1, t: nextTurismoCursor }
     : null;
+  const reasonWindow = Object.fromEntries(shell.ranked.slice(0, 20).map((item) => [item.id, item.reason]));
 
   return {
     cursor: cursor ? encodeCursor(cursor) : null,
@@ -334,7 +340,7 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
     },
     stories: shell.stories,
     shorts: { rows: shell.shorts, tokens: {}, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
-    reasons: Object.fromEntries(posts.map((card) => [card.id, session.reasons[card.id] ?? 'recent'])),
+    reasons: Object.fromEntries(posts.map((card) => [card.id, reasonWindow[card.id] ?? 'recent'])),
     personalized: false,
     generatedAt: new Date(nowMs).toISOString(),
   };

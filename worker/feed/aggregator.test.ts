@@ -29,11 +29,11 @@ vi.mock('../db/hyperdrive', () => ({
 }));
 
 import {
-  assembleHomePage, assembleHomePageLite, clearHomeLiteShellForTests, FOLLOWING_MERGE_MAX, HOME_LITE_SESSION_MAX_IDS, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, JOURNEY_OVERLOAD_RECHECK_MS, resetJourneyOverloadForTests,
+  assembleHomePage, assembleHomePageLite, clearHomeLiteShellForTests, FOLLOWING_MERGE_MAX, HOME_LITE_SESSION_ID, HOME_LITE_SESSION_MAX_IDS, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, JOURNEY_OVERLOAD_RECHECK_MS, resetJourneyOverloadForTests,
 } from './aggregator';
 import { handleHomePage, homeAggregatorServes, HOME_ASSEMBLE_MAX_IN_FLIGHT, resetHomeAssembleInFlightForTests } from './api';
 import { LeafUnavailable, POOL_SIZES, clearIsolateSharedLeavesForTests, invalidateViewerVector, refreshFeedPools } from './leaves';
-import { encodeCursor } from './ranker';
+import { decodeCursor, encodeCursor } from './ranker';
 import { isEdgeHealthFlag, noteEdgeAnswer, resetEdgeTransportForTests } from '../db/transport';
 import { cacheKeys } from '../cache/keys';
 import { rolloutBucket } from '../platform/rollout';
@@ -726,6 +726,7 @@ describe('assembleHomePageLite', () => {
     expect(payload.overlay.stamped).toEqual([]);
     expect(payload.shorts.tokens).toEqual({});
     expect(payload.cursor).toBeTruthy();
+    expect(decodeCursor(payload.cursor)?.s).toBe(HOME_LITE_SESSION_ID);
     expect(calls).not.toContain('feed_page_overlay');
     expect(calls).not.toContain('feed_viewer_overlay');
     expect(calls).not.toContain('feed_viewer_vector');
