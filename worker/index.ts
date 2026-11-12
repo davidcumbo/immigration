@@ -886,7 +886,7 @@ function getBearerToken(request: Request): string | null {
 //             (keyed by the token's SHA-256, never the token): one Auth call per active token
 //             per minute platform-wide.
 //   "local"   (production default from 1.0.7) ES256 signature + expiry, then auth denylist KV
-//             (ban / account-delete). Instagram-style: no GoTrue on the hot path. Bans land via
+//             (ban / account-delete). No GoTrue on the hot path. Bans land via
 //             db-event → CACHE_KV within seconds. Routes that spend money or storage keep the
 //             remote check in every mode (getUserIdFresh).
 // A verdict is only ever cached when it is DEFINITIVE — Auth answered. A timeout or a 5xx is
@@ -1176,7 +1176,7 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   }
 
   // The signature and expiry verified here; `sub` is the account. In "local" mode that is the
-  // whole decision (Instagram-style hot path — no GoTrue).
+  // whole decision (edge hot path — no GoTrue).
   const mode = authRemoteCheckMode(env);
   if (local.state === "valid" && mode === "local") return local.sub;
 
