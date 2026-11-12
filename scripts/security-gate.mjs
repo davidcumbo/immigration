@@ -1426,6 +1426,7 @@ export const SERVICE_KEY_READERS = [
   'worker/sso/core.ts', 'worker/search/indexer.ts', 'worker/mentoring/api.ts', 'worker/mentoring/config.ts',
   'worker/mentoring/provision.ts', 'worker/index.ts', 'worker/jobs/dbJobs.ts', 'worker/feed/leaves.ts',
   'worker/events/fanout.ts', 'worker/events/fold.ts', 'worker/events/api.ts', 'worker/events/consumer.ts',
+  'worker/events/socialConsumer.ts',
   'worker/cache/rpc.ts', 'worker/business/api.ts', 'worker/auth/gateway.ts', 'worker/ads/api.ts',
   'worker/billing/payments/service.ts',
   // Bank-transfer evidence (20261106170400): record, purge_due and forget_keys only, through its own allowlist.
