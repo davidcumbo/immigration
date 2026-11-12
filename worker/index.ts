@@ -893,6 +893,8 @@ function getBearerToken(request: Request): string | null {
 // not remembered, so a struggling Auth service cannot lock a valid account out for a minute.
 const JWKS_MIN_REFETCH_MS = 60_000;      // floor between JWKS fetches, so an unknown kid cannot be used to hammer the JWKS endpoint
 const JWKS_MAX_AGE_MS = 10 * 60_000;
+const JWKS_KV_KEY = "auth:jwks:es256:v1";
+const JWKS_KV_TTL_SECONDS = 6 * 60 * 60; // shared across isolates — cold starts must not depend on Auth/JWKS HTTP
 const AUTH_CACHE_TTL_MS = 60_000;        // revocation/ban is detected within this window
 const AUTH_CACHE_MAX_ENTRIES = 5_000;    // bounded: a flood of distinct valid tokens must not grow memory without limit
 const AUTH_KV_PREFIX = "auth:v1:";
@@ -917,6 +919,40 @@ function base64UrlToBytes(value: string): Uint8Array {
   return bytes;
 }
 
+async function importEs256Jwks(keys: unknown): Promise<Map<string, CryptoKey>> {
+  const imported = new Map<string, CryptoKey>();
+  if (!Array.isArray(keys)) return imported;
+  for (const jwk of keys) {
+    if (!jwk || typeof jwk !== "object" || Array.isArray(jwk)) continue;
+    const row = jwk as Record<string, unknown>;
+    if (row.kty !== "EC" || row.alg !== "ES256" || typeof row.kid !== "string") continue;
+    try {
+      imported.set(
+        row.kid,
+        await crypto.subtle.importKey("jwk", row as unknown as JsonWebKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]),
+      );
+    } catch {
+      // A single unusable key must not discard the rest of the set.
+    }
+  }
+  return imported;
+}
+
+async function readJwksFromKv(env: Env): Promise<Map<string, CryptoKey> | null> {
+  if (!env.CACHE_KV) return null;
+  try {
+    const body = await env.CACHE_KV.get<{ keys?: unknown }>(JWKS_KV_KEY, { type: "json" });
+    if (!body?.keys) return null;
+    const imported = await importEs256Jwks(body.keys);
+    if (imported.size === 0) return null;
+    jwksKeys = imported;
+    jwksLoadedAt = Date.now();
+    return jwksKeys;
+  } catch {
+    return null;
+  }
+}
+
 /** Fetches and imports the project's ES256 public keys. Returns null if they cannot be loaded. */
 async function loadJwks(env: Env, force = false): Promise<Map<string, CryptoKey> | null> {
   // Concurrent requests must await the same key load instead of falling back to Auth
@@ -927,12 +963,19 @@ async function loadJwks(env: Env, force = false): Promise<Map<string, CryptoKey>
   // Keep the last good set while refreshing — never null it first. Under OOM/load a failed
   // JWKS refetch used to leave keys=null → "unknown" → Auth storm (401s) in local mode.
   if (!force && jwksKeys && !stale) return jwksKeys;
-  if (now - jwksFetchedAt < JWKS_MIN_REFETCH_MS) return jwksKeys;
+  if (jwksKeys && now - jwksFetchedAt < JWKS_MIN_REFETCH_MS) return jwksKeys;
   jwksFetchedAt = now;
-  jwksLoadInFlight = fetchJwks(env);
+  // KV read + HTTP refresh share one in-flight promise so concurrent page opens do not interleave
+  // unverified gaps (and so authInFlight joining stays aligned with a single JWKS warm).
+  jwksLoadInFlight = (async () => {
+    if (!force) {
+      const fromKv = await readJwksFromKv(env);
+      if (fromKv) return fromKv;
+    }
+    return (await fetchJwks(env)) ?? jwksKeys;
+  })();
   try {
-    const next = await jwksLoadInFlight;
-    return next ?? jwksKeys;
+    return await jwksLoadInFlight;
   } finally {
     jwksLoadInFlight = null;
   }
@@ -944,25 +987,24 @@ async function fetchJwks(env: Env): Promise<Map<string, CryptoKey> | null> {
       headers: { apikey: env.SUPABASE_ANON_KEY },
       signal: AbortSignal.timeout(FETCH_TIMEOUT.AUTH_MS),
     });
-    if (!response.ok) return jwksKeys;
+    if (!response.ok) return (await readJwksFromKv(env)) ?? jwksKeys;
     const body = (await response.json()) as { keys?: Array<Record<string, unknown>> };
-    const imported = new Map<string, CryptoKey>();
-    for (const jwk of body.keys ?? []) {
-      if (jwk.kty !== "EC" || jwk.alg !== "ES256" || typeof jwk.kid !== "string") continue;
-      try {
-        imported.set(
-          jwk.kid,
-          await crypto.subtle.importKey("jwk", jwk as unknown as JsonWebKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]),
-        );
-      } catch {
-        // A single unusable key must not discard the rest of the set.
-      }
-    }
+    const imported = await importEs256Jwks(body.keys ?? []);
+    if (imported.size === 0) return (await readJwksFromKv(env)) ?? jwksKeys;
     jwksKeys = imported;
     jwksLoadedAt = Date.now();
+    if (env.CACHE_KV) {
+      try {
+        await env.CACHE_KV.put(JWKS_KV_KEY, JSON.stringify({ keys: body.keys ?? [] }), {
+          expirationTtl: JWKS_KV_TTL_SECONDS,
+        });
+      } catch {
+        // Isolate memory still holds the keys; the next isolate will refetch or read KV later.
+      }
+    }
     return jwksKeys;
   } catch {
-    return jwksKeys;  // keep whatever we already had; the caller falls back to the remote check
+    return (await readJwksFromKv(env)) ?? jwksKeys;
   }
 }
 
@@ -1166,25 +1208,32 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   if (!token) return null;
 
   // Cheap, network-free rejection of anything not signed by this project.
-  const local = await verifyAccessTokenLocally(token, env);
+  let local = await verifyAccessTokenLocally(token, env);
   if (local.state === "invalid") return null;
+  // Cold isolate: JWKS may land a moment after the first verify. Re-check once so a genuine
+  // token is not stuck as "unknown" (which skips rememberAuthVerdict and re-hits Auth every time).
+  if (local.state === "unknown") {
+    await loadJwks(env, true);
+    local = await verifyAccessTokenLocally(token, env);
+    if (local.state === "invalid") return null;
+  }
+
+  const mode = authRemoteCheckMode(env);
+  // Local mode: signature + denylist only. No per-token digest cache (25k distinct soak JWTs
+  // were filling AUTH_CACHE and contributing to isolate OOM). Never Auth on "unknown".
+  if (mode === "local") {
+    if (local.state !== "valid") return null;
+    if (await isAuthDenied(env, local.sub, local.sessionId)) return null;
+    return local.sub;
+  }
 
   const digest = await sha256Hex(token);
   const cached = authCache.get(digest);
   if (cached && cached.expiresAt > Date.now()) return cached.userId;
 
-  // Ban / account-delete denylist (KV) — applies in every mode before Auth or local accept.
+  // Ban / account-delete denylist (KV) — applies before Auth accept in shared/always.
   if (local.state === "valid" && await isAuthDenied(env, local.sub, local.sessionId)) {
     rememberAuthVerdict(digest, null);
-    return null;
-  }
-
-  // The signature and expiry verified here; `sub` is the account. In "local" mode that is the
-  // whole decision (edge hot path — no GoTrue). Never fall through to Auth on "unknown" either:
-  // that path amplified GoTrue under JWKS blips and produced 401 storms at multi-k concurrency.
-  const mode = authRemoteCheckMode(env);
-  if (mode === "local") {
-    if (local.state === "valid") return local.sub;
     return null;
   }
 
@@ -1197,7 +1246,13 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
     const waitMs = running.startedAt + AUTH_IN_FLIGHT_WAIT_MS - Date.now();
     if (waitMs > 0) {
       const joined = await settleWithin(running.promise, waitMs);
-      if (joined.settled) return joined.value;
+      if (joined.settled) {
+        // Leader already remembered a definitive verdict; re-check cache first. If the leader
+        // timed out (non-definitive), do not invent a cache entry from the joined value alone.
+        const after = authCache.get(digest);
+        if (after && after.expiresAt > Date.now()) return after.userId;
+        return joined.value;
+      }
       // Not answered in time: that confirmation is lost or stuck. Nobody waits on it again, and
       // this request confirms on its own, as every request did before this map existed.
       if (authInFlight.get(digest) === running) authInFlight.delete(digest);

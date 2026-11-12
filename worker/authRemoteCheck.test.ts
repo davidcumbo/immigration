@@ -54,11 +54,20 @@ function fakeKv() {
   const store = new Map<string, string>();
   return {
     store,
-    get: vi.fn(async (key: string) => { const raw = store.get(key); return raw ? JSON.parse(raw) : null; }),
+    // Mirror Workers KV: default text; `{ type: 'json' }` / `'json'` returns parsed.
+    get: vi.fn(async (key: string, typeOrOpts?: string | { type?: string }) => {
+      const raw = store.get(key);
+      if (raw == null) return null;
+      const type = typeof typeOrOpts === 'string' ? typeOrOpts : typeOrOpts?.type;
+      return type === 'json' ? JSON.parse(raw) : raw;
+    }),
     put: vi.fn(async (key: string, value: string) => { store.set(key, value); }),
     delete: vi.fn(async (key: string) => { store.delete(key); }),
   };
 }
+
+const verdictStoreSize = (kv: ReturnType<typeof fakeKv>) =>
+  [...kv.store.keys()].filter((key) => key.startsWith('auth:v1:')).length;
 
 function env(mode: string | undefined, kv = fakeKv()) {
   return {
@@ -110,9 +119,8 @@ describe('AUTH_REMOTE_CHECK', () => {
     // Isolate A confirms and shares.
     await readRoute(token, env('shared', kv));
     expect(calls.user).toBe(1);
-    expect(kv.store.size).toBe(1);
-    const [key] = kv.store.keys();
-    expect(key.startsWith('auth:v1:')).toBe(true);
+    expect(verdictStoreSize(kv)).toBe(1);
+    const key = [...kv.store.keys()].find((k) => k.startsWith('auth:v1:'))!;
     expect(key).not.toContain(token.slice(0, 20)); // the digest, never the token
 
     // Isolate B (a fresh module) finds the shared verdict: zero Auth calls.
@@ -174,7 +182,7 @@ describe('AUTH_REMOTE_CHECK', () => {
     expect((await readRoute(token, e)).status).toBe(401);
     expect((await readRoute(token, e)).status).toBe(401);
     expect(calls.user).toBe(1); // the definitive 401 is cached
-    expect((e.CACHE_KV as ReturnType<typeof fakeKv>).store.size).toBe(0); // a refusal is never shared as a yes
+    expect(verdictStoreSize(e.CACHE_KV as ReturnType<typeof fakeKv>)).toBe(0); // a refusal is never shared as a yes
   });
 
   it('an Auth timeout or 5xx refuses the request but is NOT remembered: the next request asks again', async () => {
@@ -285,7 +293,7 @@ describe('concurrent confirmations of the SAME token share one Auth call', () =>
     expect(calls.user).toBe(1);
     expect(statuses(await together(3, () => readRoute(token, e)))).toEqual([401, 401, 401]);
     expect(calls.user).toBe(1);
-    expect(kv.store.size).toBe(0); // a refusal is never shared as a yes
+    expect(verdictStoreSize(kv)).toBe(0); // a refusal is never shared as a yes
   });
 
   for (const failure of ['timeout', 'down'] as const) {
