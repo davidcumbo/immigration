@@ -148,6 +148,25 @@ describe('AUTH_REMOTE_CHECK', () => {
     expect(calls.user).toBe(1);
   });
 
+  it('"local" refuses a denylisted user without calling Auth', async () => {
+    const kv = fakeKv();
+    kv.store.set(`auth:deny:u:${SUB}`, JSON.stringify({ r: 'ban' }));
+    const calls = stubFetch('ok');
+    const token = await makeToken();
+    expect((await readRoute(token, env('local', kv))).status).toBe(401);
+    expect(calls.user).toBe(0);
+  });
+
+  it('"local" refuses a denylisted session_id without calling Auth', async () => {
+    const kv = fakeKv();
+    const sessionId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    kv.store.set(`auth:deny:s:${sessionId}`, JSON.stringify({ r: 'revoke' }));
+    const calls = stubFetch('ok');
+    const token = await makeToken({ session_id: sessionId });
+    expect((await readRoute(token, env('local', kv))).status).toBe(401);
+    expect(calls.user).toBe(0);
+  });
+
   it('a revoked token is refused in every mode that asks Auth, and the refusal is remembered', async () => {
     const calls = stubFetch('revoked');
     const token = await makeToken();

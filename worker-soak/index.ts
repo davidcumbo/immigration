@@ -18,6 +18,8 @@ export interface Env {
   SOAK_METRICS?: AnalyticsEngineDataset;
   /** Direct call into the immigration Worker (avoids CF 1042 on *.workers.dev). */
   TARGET?: Fetcher;
+  /** Wide JWT pools uploaded by /start — jobs reference offset+count, not inline JWTs. */
+  SOAK_POOL?: R2Bucket;
   /** Shared with immigration Worker SIGNING_SECRET — mints X-Himmih-Soak. */
   SIGNING_SECRET: string;
   /** Bearer for POST /start. */
@@ -40,12 +42,19 @@ export interface SoakJobV1 {
   thinkMs: number;
   targetBase: string;
   /**
-   * JWTs for this batch. Cap ~20 so the queue message stays under 128 KB.
-   * VUs rotate across this slice (vus may be much larger than tokens.length).
+   * Inline JWTs (legacy / small pools). Prefer tokenPoolKey+offset for wide pools —
+   * Queue messages cap at 128 KiB (~100 JWTs).
    */
-  tokens: string[];
+  tokens?: string[];
+  /** R2 object key written by /start (JSON string[]). */
+  tokenPoolKey?: string;
+  tokenOffset?: number;
+  tokenCount?: number;
   routes?: Array<'feed' | 'home'>;
 }
+
+/** Isolate-local cache so 250 concurrent jobs on one colo do not each re-download 25–100 MB. */
+const poolCache = new Map<string, string[]>();
 
 const ROUTES = [
   { name: 'feed' as const, method: 'GET', path: (i: number) => `/api/feed/page?page=${i % 20}` },
@@ -64,8 +73,31 @@ const ROUTES = [
 function isSoakJob(value: unknown): value is SoakJobV1 {
   if (!value || typeof value !== 'object') return false;
   const j = value as SoakJobV1;
-  return j.v === 1 && j.kind === 'soak.batch' && typeof j.runId === 'string'
-    && typeof j.vus === 'number' && j.vus > 0 && Array.isArray(j.tokens) && j.tokens.length > 0;
+  if (!(j.v === 1 && j.kind === 'soak.batch' && typeof j.runId === 'string'
+    && typeof j.vus === 'number' && j.vus > 0)) return false;
+  if (Array.isArray(j.tokens) && j.tokens.length > 0) return true;
+  return typeof j.tokenPoolKey === 'string' && j.tokenPoolKey.length > 0
+    && typeof j.tokenOffset === 'number' && typeof j.tokenCount === 'number' && j.tokenCount > 0;
+}
+
+async function resolveJobTokens(env: Env, job: SoakJobV1): Promise<string[]> {
+  if (Array.isArray(job.tokens) && job.tokens.length > 0) return job.tokens;
+  const key = job.tokenPoolKey;
+  if (!key || !env.SOAK_POOL) throw new Error('token pool missing (need tokens[] or SOAK_POOL+tokenPoolKey)');
+  let all = poolCache.get(key);
+  if (!all) {
+    const obj = await env.SOAK_POOL.get(key);
+    if (!obj) throw new Error(`SOAK_POOL miss ${key}`);
+    const parsed = JSON.parse(await obj.text()) as unknown;
+    if (!Array.isArray(parsed) || parsed.length === 0) throw new Error(`SOAK_POOL empty ${key}`);
+    all = parsed.map((t) => (typeof t === 'string' ? t : String((t as { access_token?: string }).access_token || ''))).filter(Boolean);
+    poolCache.set(key, all);
+  }
+  const offset = Math.max(0, job.tokenOffset ?? 0);
+  const count = Math.max(1, job.tokenCount ?? all.length);
+  const slice: string[] = [];
+  for (let i = 0; i < count; i += 1) slice.push(all[(offset + i) % all.length]);
+  return slice;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -202,8 +234,11 @@ async function runBatch(env: Env, job: SoakJobV1): Promise<{
     }
   }
 
+  const tokens = await resolveJobTokens(env, job);
+  if (!tokens.length) throw new Error('resolveJobTokens returned empty');
+
   async function vu(index: number) {
-    const token = job.tokens[index % job.tokens.length];
+    const token = tokens[index % tokens.length];
     await sleep(Math.floor((index % 50) * (job.thinkMs / 50)));
     while (Date.now() < endAt) {
       if (fetchesLeft <= 0) break;
@@ -309,16 +344,26 @@ async function enqueueRamp(
     vusPerJob?: number;
     routes?: Array<'feed' | 'home'>;
   },
-): Promise<{ runId: string; enqueued: number }> {
+): Promise<{ runId: string; enqueued: number; tokenPoolKey: string | null; tokensUploaded: number; stepGapSec: number }> {
   const runId = body.runId || crypto.randomUUID();
   const durationSec = body.durationSec ?? 20;
   const thinkMs = body.thinkMs ?? 3000;
-  const vusPerJob = Math.max(1, Math.min(500, body.vusPerJob ?? 400));
+  // Cap 2000: with queue max_concurrency 250 → theoretical 500k concurrent VUs.
+  const vusPerJob = Math.max(1, Math.min(2000, body.vusPerJob ?? 400));
   const tokens = body.tokens;
   if (!tokens.length) throw new Error('tokens required');
   if (!body.targetBase) throw new Error('targetBase required');
-  /** Keep queue payloads small (JWT ~1 KB; sendBatch 256 KB total). Prefer wider slices when pool allows. */
-  const tokensPerJob = Math.min(Math.max(10, Math.min(25, tokens.length)), tokens.length);
+
+  // Wide pool → R2. Queue messages stay tiny (offset+count). Aim for ≈1 token per VU
+  // when the pool is large enough so HOME_RATE_LIMIT (60/min/user) is not the soak artifact.
+  const tokenPoolKey = `pools/${runId}.json`;
+  const useR2 = Boolean(env.SOAK_POOL) && tokens.length > 40;
+  if (useR2 && env.SOAK_POOL) {
+    await env.SOAK_POOL.put(tokenPoolKey, JSON.stringify(tokens), {
+      httpMetadata: { contentType: 'application/json' },
+      customMetadata: { runId, count: String(tokens.length) },
+    });
+  }
 
   let enqueued = 0;
   const pending: { body: SoakJobV1; contentType: 'json'; delaySeconds?: number }[] = [];
@@ -327,35 +372,48 @@ async function enqueueRamp(
     const targetConcurrent = body.steps[stepIdx];
     const jobsNeeded = Math.max(1, Math.ceil(targetConcurrent / vusPerJob));
     const delaySeconds = stepIdx * stepGapSec;
-    // Prefer disjoint token slices across jobs so page-0 sessions are not stamped by peers.
-    const sliceSize = Math.max(1, Math.min(tokensPerJob, Math.floor(tokens.length / jobsNeeded) || tokensPerJob));
+    // Disjoint slices across jobs in this step (no wrap overlap) so HOME_RATE_LIMIT
+    // is keyed to distinct users. When pool ≥ concurrent VUs, each VU gets its own token.
+    const vus = Math.min(vusPerJob, Math.max(1, Math.ceil(targetConcurrent / jobsNeeded)));
+    const sliceSize = Math.max(1, Math.min(vus, Math.floor(tokens.length / jobsNeeded) || 1));
     for (let j = 0; j < jobsNeeded; j += 1) {
-      const offset = (j * sliceSize) % tokens.length;
-      const slice: string[] = [];
-      for (let k = 0; k < sliceSize; k += 1) slice.push(tokens[(offset + k) % tokens.length]);
+      const offset = j * sliceSize;
       const job: SoakJobV1 = {
         v: 1,
         kind: 'soak.batch',
         runId,
         step: stepIdx,
         targetConcurrent,
-        vus: Math.min(vusPerJob, Math.max(1, Math.ceil(targetConcurrent / jobsNeeded))),
+        vus,
         durationSec,
         thinkMs,
         targetBase: body.targetBase,
-        tokens: slice,
         ...(body.routes?.length ? { routes: body.routes } : {}),
+        ...(useR2
+          ? { tokenPoolKey, tokenOffset: offset, tokenCount: sliceSize }
+          : {
+              // Legacy inline path — keep under ~100 JWTs for the 128 KiB queue cap.
+              tokens: Array.from({ length: Math.min(sliceSize, 100) }, (_, k) => (
+                tokens[(offset + k) % tokens.length]
+              )),
+            }),
       };
       pending.push({ body: job, contentType: 'json', delaySeconds });
       enqueued += 1;
     }
   }
-  // sendBatch total payload cap is 256 KB; keep chunks small for JWT-heavy bodies.
-  const chunk = 4;
+  // Index-only messages are tiny; larger batches are fine.
+  const chunk = useR2 ? 25 : 4;
   for (let i = 0; i < pending.length; i += chunk) {
     await env.SOAK_JOBS.sendBatch(pending.slice(i, i + chunk));
   }
-  return { runId, enqueued, stepGapSec };
+  return {
+    runId,
+    enqueued,
+    stepGapSec,
+    tokenPoolKey: useR2 ? tokenPoolKey : null,
+    tokensUploaded: useR2 ? tokens.length : 0,
+  };
 }
 
 const handlers = {

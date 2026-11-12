@@ -21,6 +21,12 @@
     "SOAK_TARGET_BASE": ""
   },
 
+  // Wide token pools (~10–100k JWTs) do not fit in Queue messages (128 KiB).
+  // /start uploads the pool once; jobs reference offset+count and load their slice here.
+  "r2_buckets": [
+    { "binding": "SOAK_POOL", "bucket_name": "himmih-soak-pools" }
+  ],
+
   // Worker→Worker must use a service binding (CF error 1042 blocks fetch to *.workers.dev).
   "services": [
     { "binding": "TARGET", "service": "immigration" }
@@ -37,8 +43,8 @@
         "max_batch_size": 1,
         "max_batch_timeout": 1,
         "max_retries": 3,
-        // 250 jobs × 400 VUs = 100k concurrent (VUs mostly sleep on think-time).
-        // Keep max_concurrency at Cloudflare's practical ceiling; raise vusPerJob to 400 for 100k.
+        // Account ceiling: max_concurrency ≤ 250 (CF error 100127).
+        // 250 jobs × 2000 VUs = 500k concurrent (VUs mostly sleep on think-time).
         "max_concurrency": 250,
         "retry_delay": 10,
         "dead_letter_queue": "himmih-soak-jobs-dlq"

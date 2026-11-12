@@ -71,24 +71,55 @@ function loadTokens() {
   return (raw.tokens || []).map((t) => t.access_token || t).filter(Boolean);
 }
 
-function ensureTokenPool(minCount) {
-  let tokens = loadTokens();
-  if (tokens.length >= minCount) return tokens;
-  console.error(`[orch] token pool ${tokens.length} < ${minCount}; minting…`);
+function jwtExpSeconds(token) {
+  try {
+    const payload = JSON.parse(Buffer.from(String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString());
+    return Number(payload.exp) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function restoreJwtExpIfNeeded() {
+  const restoreFile = path.join(REPO, 'scripts/load/out/jwt-exp-restore.json');
+  if (!fs.existsSync(restoreFile)) return;
   const r = spawnSync(
     process.execPath,
-    [path.join(REPO, 'scripts/load/mint-load-token-pool.mjs'), '--count', String(minCount)],
+    [path.join(REPO, 'scripts/load/restore-jwt-exp.mjs')],
+    { cwd: REPO, encoding: 'utf8', stdio: 'inherit' },
+  );
+  if (r.status !== 0) console.error(`[orch] jwt_exp restore failed status=${r.status}`);
+}
+
+function ensureTokenPool(minCount) {
+  let tokens = loadTokens();
+  // Prefer JWT exp over file mtime — wide pools are minted with raised jwt_exp (hours).
+  const nowSec = Math.floor(Date.now() / 1000);
+  const sample = tokens[0] && tokens[Math.floor(tokens.length / 2)] && tokens[tokens.length - 1]
+    ? [tokens[0], tokens[Math.floor(tokens.length / 2)], tokens[tokens.length - 1]]
+    : tokens.slice(0, 3);
+  const minExp = sample.length ? Math.min(...sample.map(jwtExpSeconds)) : 0;
+  // Need ≥90 minutes of life left to cover enqueue + multi-step soak + AE lag.
+  const fresh = minExp > nowSec + 90 * 60;
+  if (tokens.length >= minCount && fresh) {
+    console.error(`[orch] reusing ${tokens.length} tokens (jwt exp in ${Math.round((minExp - nowSec) / 60)}m)`);
+    return tokens;
+  }
+  console.error(`[orch] token pool ${tokens.length} (fresh=${fresh}) < ${minCount}; refreshing load-ramp-* …`);
+  const r = spawnSync(
+    process.execPath,
+    [
+      path.join(REPO, 'scripts/load/refresh-load-token-pool.mjs'),
+      '--count', String(minCount),
+      '--concurrency', String(process.env.SOAK_REFRESH_CONCURRENCY || 12),
+    ],
     { cwd: REPO, encoding: 'utf8', stdio: 'inherit' },
   );
   tokens = loadTokens();
-  if (tokens.length >= Math.min(30, minCount)) return tokens;
-  // GoTrue often 429s mid-pool; HOME_RATE_LIMIT is bypassed for soak HMAC, so a smaller
-  // pool still measures Worker/DB capacity. Refuse only when we have almost nothing.
-  if (tokens.length >= 15) {
-    console.error(`[orch] proceeding with ${tokens.length} tokens after mint status=${r.status}`);
-    return tokens;
-  }
-  throw new Error(`only ${tokens.length} tokens after mint (need ≥15)`);
+  // Real capacity needs a wide pool (HOME_RATE_LIMIT is per userId and is NOT soak-bypassed).
+  // Accept a partial pool only if it still clears the per-user budget at the first steps.
+  if (tokens.length >= Math.min(minCount, 5_000)) return tokens;
+  throw new Error(`only ${tokens.length} tokens after refresh status=${r.status} (need ≥5000 for real prod ramp)`);
 }
 
 async function queryAeByStep(runId) {
@@ -138,10 +169,10 @@ FORMAT JSON`;
 
 function parseArgs(argv) {
   const out = {
-    steps: [1000, 10_000, 50_000, 100_000],
+    steps: [1_000, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000],
     durationSec: 25,
     thinkMs: 3000,
-    vusPerJob: 400,
+    vusPerJob: 2000,
     routes: /** @type {Array<'feed'|'home'>|null} */ (null),
     soakBase: process.env.SOAK_WORKER_URL || '',
     orchSecret: process.env.SOAK_ORCHESTRATOR_SECRET || '',
@@ -165,9 +196,10 @@ async function main() {
   if (!flags.soakBase) throw new Error('Pass --soak-url https://himmih-soak.<sub>.workers.dev or SOAK_WORKER_URL');
   if (!flags.orchSecret) throw new Error('SOAK_ORCHESTRATOR_SECRET required');
 
-  // Soak bypasses HOME_RATE_LIMIT via HMAC. Prefer a wide pool when GoTrue allows;
-  // fall back to whatever is already minted (min ~40) rather than blocking the ramp.
-  const tokens = ensureTokenPool(Number(process.env.SOAK_MIN_TOKENS || 80));
+  // Wide pool: HOME_RATE_LIMIT is 60/min per userId and is NOT soak-bypassed.
+  // Default 25k ≈ 1 token/VU through the 25k step; higher steps share a few VUs/token.
+  const minTokens = Number(process.env.SOAK_MIN_TOKENS || 25_000);
+  const tokens = ensureTokenPool(minTokens);
   const runId = crypto.randomUUID();
   console.error(`[orch] runId=${runId} tokens=${tokens.length} steps=${flags.steps.join(',')}`);
 
@@ -215,8 +247,10 @@ async function main() {
   console.error(`[orch] waiting ${waitSec}s for delayed waves to drain (gap=${stepGapSec}s)…`);
   await new Promise((r) => setTimeout(r, waitSec * 1000));
 
+  // Must match wrangler.soak.jsonc queues.consumers[0].max_concurrency (CF cap 250).
+  const QUEUE_MAX_CONCURRENCY = 250;
   evidence.theoreticalPeakVus = Math.min(
-    250 * flags.vusPerJob,
+    QUEUE_MAX_CONCURRENCY * flags.vusPerJob,
     Math.max(...flags.steps),
   );
 
@@ -269,14 +303,16 @@ async function main() {
   const healthy = evidence.byStep.filter((s) => s.verdict === 'saudável').map((s) => s.concurrent);
   evidence.kWithoutProblems = healthy.length ? Math.max(...healthy) : null;
   evidence.status = byStep.length ? 'completed' : 'waves_dispatched_ae_empty';
-  evidence.note = 'Transport=service binding TARGET→immigration. Queue max_concurrency=250. Metrics from AE himmih_soak.';
+  evidence.note = 'Transport=service binding TARGET→immigration. Queue max_concurrency=250. Wide token pool via R2 (no HOME_RATE_LIMIT bypass). Metrics from AE himmih_soak.';
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, `${JSON.stringify(evidence, null, 2)}\n`);
+  restoreJwtExpIfNeeded();
   console.log(JSON.stringify({
     ok: true,
     out: OUT,
     runId,
+    tokenUsers: tokens.length,
     theoreticalPeakVus: evidence.theoreticalPeakVus,
     kWithoutProblems: evidence.kWithoutProblems,
     byStep: evidence.byStep,
@@ -285,5 +321,6 @@ async function main() {
 
 main().catch((error) => {
   console.error('[orch]', error.message || error);
+  restoreJwtExpIfNeeded();
   process.exit(1);
 });
