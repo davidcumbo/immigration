@@ -51,8 +51,12 @@ const isolateShared = new Map<string, { at: number; value: unknown }>();
 export function clearIsolateSharedLeavesForTests(): void {
   isolateShared.clear();
 }
-/** Full approved-post capacity (~14k today). Cap matches feed_pool_posts SQL. */
-export const POOL_SIZES = Object.freeze({ posts: 20_000, stories: 100, shorts_viral: 60 });
+/**
+ * Shared post pool size loaded into each isolate. SQL still allows up to 20k; the Worker
+ * pulls the engagement-desc head only — a 20k JSON parse per isolate was the dominant OOM
+ * under multi-k Home soaks (~50k+ "Worker exceeded memory limit" events).
+ */
+export const POOL_SIZES = Object.freeze({ posts: 2_000, stories: 100, shorts_viral: 60 });
 export const HYDRATE_BATCH_MAX = 50;
 
 export type FeedPool = 'posts' | 'stories' | 'shorts_viral';
