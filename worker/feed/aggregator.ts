@@ -153,6 +153,11 @@ export interface AssembleInput {
   waitUntil?: (promise: Promise<unknown>) => void;
   now?: () => number;
   newId?: () => string;
+  /**
+   * Lite only: refuse to build a new shell — serve from the isolate memo or throw.
+   * Used when both assemble slots are saturated but a warm shell already exists.
+   */
+  warmOnly?: boolean;
 }
 
 const EMPTY_PAGE: FeedPagePayload = { posts: [], turismo: [], journeys: [], events: [], help: [] };
@@ -208,6 +213,11 @@ export function clearHomeLiteShellForTests(): void {
   homeLiteShellBuild = null;
 }
 
+/** True when this isolate already holds a fresh cold-ranked lite shell. */
+export function hasWarmHomeLiteShell(nowMs: number = Date.now()): boolean {
+  return Boolean(homeLiteShell && nowMs - homeLiteShell.at < HOME_LITE_SHELL_TTL_MS);
+}
+
 async function buildHomeLiteShell(env: AggregatorEnv, token: string, nowMs: number): Promise<HomeLiteShell> {
   const [settings, postPool, storyPool, shortPool, shared] = await Promise.all([
     loadRankerSettings(env, token),
@@ -231,8 +241,14 @@ async function buildHomeLiteShell(env: AggregatorEnv, token: string, nowMs: numb
   return { at: nowMs, ranked, page0Posts, stories, shorts, shared };
 }
 
-async function loadHomeLiteShell(env: AggregatorEnv, token: string, nowMs: number): Promise<HomeLiteShell> {
+async function loadHomeLiteShell(
+  env: AggregatorEnv,
+  token: string,
+  nowMs: number,
+  warmOnly = false,
+): Promise<HomeLiteShell> {
   if (homeLiteShell && nowMs - homeLiteShell.at < HOME_LITE_SHELL_TTL_MS) return homeLiteShell;
+  if (warmOnly) throw new Error('home_lite_shell_cold');
   if (!homeLiteShellBuild) {
     homeLiteShellBuild = buildHomeLiteShell(env, token, nowMs)
       .then((shell) => {
@@ -287,9 +303,18 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
     }
   }
 
-  const shell = await loadHomeLiteShell(env, token, nowMs);
+  const shell = await loadHomeLiteShell(env, token, nowMs, input.warmOnly === true);
   const sessionId = newId();
-  const session = await storeSession(env, userId, sessionId, shell.ranked, false, nowMs);
+  const reasonWindow = shell.ranked.slice(0, 20);
+  const session: FeedSession = {
+    ids: shell.ranked.map((item) => item.id),
+    reasons: Object.fromEntries(reasonWindow.map((item) => [item.id, item.reason])),
+    personalized: false,
+    createdAt: nowMs,
+  };
+  // Persist off the critical path — under multi-k unique tokens, awaiting KV per VU was a 5xx/p50 tax.
+  const persist = storeSession(env, userId, sessionId, shell.ranked, false, nowMs).then(() => undefined, () => undefined);
+  if (input.waitUntil) input.waitUntil(persist); else void persist;
   const posts = shell.page0Posts;
   const nextOffset = HOME_PAGE_SIZE;
   const nextTurismoCursor = shell.shared.turismo.length > 0
