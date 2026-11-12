@@ -181,6 +181,8 @@ const RULES = [
       `(not starts_with(http.request.uri.path, "/.well-known/")) and ` +
       `(http.request.uri.path ne "/sitemap.xml") and ` +
       `(http.request.uri.path ne "/robots.txt") and ` +
+      // Capacitor WebView (docs/mobile-app.md): fetch() cannot solve a challenge.
+      `(not (http.request.headers["origin"][0] in {"capacitor://app.immitrip.com" "https://app.immitrip.com"})) and ` +
       `((${uaAny(SCRIPT_CLIENTS)}) or http.user_agent eq "")`,
   },
 ];

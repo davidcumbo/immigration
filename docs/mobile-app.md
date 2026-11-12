@@ -127,12 +127,10 @@ Contas e identificadores — tudo fora do git:
    Play Integrity na gateway.
 8. **WAF (regras de `scripts/cloudflare-bot-defense.mjs` + `cloudflare-pro-setup/`)**: a
    WebView envia o user agent normal do Safari/Chrome móvel, por isso não cai nas regras de
-   bloqueio. `/.well-known/` (AASA / assetlinks / ACME) tem de saltar o Super Bot Fight Mode —
-   regra `[immi-pro] 1d` — senão a Apple e a Google recebem "Just a moment..." e as ligações
-   universais nunca verificam. Se a regra 5/5 (*managed challenge* na superfície da app) vier a
-   desafiar chamadas `/api/*` da app, isentar pedidos cujo cabeçalho `Origin` seja
-   `capacitor://app.immitrip.com` ou `https://app.immitrip.com` nessa regra (um desafio nunca é
-   passado por um `fetch`).
+   bloqueio. `/.well-known/` (AASA / assetlinks / ACME) salta o Super Bot Fight Mode —
+   regra `[immi-pro] 1d`. Pedidos `/api/*` com `Origin` `capacitor://app.immitrip.com` ou
+   `https://app.immitrip.com` saltam o SBFM — regra `[immi-pro] 1e` — e a regra 5/5 também os
+   isenta (um desafio nunca é passado por um `fetch`).
 9. **Worker (`wrangler.worker.jsonc` › vars)**: `APP_MIN_VERSION` (a versão mais antiga
    servida; `1.0.0` até ser preciso cortar), `APP_STORE_URL_IOS` e `APP_STORE_URL_ANDROID` (as
    páginas das lojas, quando existirem).

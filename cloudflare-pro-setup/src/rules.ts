@@ -12,7 +12,7 @@
  * be safe in first position: skips, or rules that exempt verified crawlers.
  */
 import { LINK_PREVIEW } from '../../scripts/link-preview-agents.mjs';
-import { HOSTS, MARKER, PATHS, POLICY } from './config.ts';
+import { APP_ORIGINS, HOSTS, MARKER, PATHS, POLICY } from './config.ts';
 
 export interface Rule {
   id?: string;
@@ -54,6 +54,8 @@ const FEED_WEBHOOK_POST = `(http.request.uri.path eq ${quote(PATHS.feedWebhook)}
 const EDGE_DB_TUNNEL_HOST = `(http.host eq ${quote(HOSTS.edgeDbTunnel)})`;
 const WELL_KNOWN_GET =
   `(http.request.method in {"GET" "HEAD"} and starts_with(http.request.uri.path, ${quote(PATHS.wellKnownPrefix)}))`;
+const NATIVE_APP_API =
+  `(starts_with(http.request.uri.path, "/api/") and http.request.headers["origin"][0] in ${set(APP_ORIGINS)})`;
 
 // --- Custom rules (phase http_request_firewall_custom) ------------------------------------------
 
@@ -62,6 +64,7 @@ export const CUSTOM = {
   feedWebhook: `${MARKER} 1b Feed webhook (pg_net, HMAC-verified in the Worker): skip bot checks, managed rules and rate limits`,
   edgeDbTunnel: `${MARKER} 1c Edge-db tunnel hostname (Hyperdrive, Access service token in front): skip bot checks, managed rules and rate limits`,
   wellKnown: `${MARKER} 1d Native app /.well-known/ (AASA, assetlinks, ACME): skip bot checks, managed rules and rate limits`,
+  nativeAppApi: `${MARKER} 1e Native app WebView Origin: skip Super Bot Fight Mode on /api/`,
   previews: `${MARKER} 2 Link previews: skip Super Bot Fight Mode on pages and images (never /api/)`,
   countries: `${MARKER} 3 Block unwanted countries (verified crawlers exempt)`,
   admin: `${MARKER} 4 Challenge direct loads of the admin area`,
@@ -155,6 +158,23 @@ export function wellKnownAssociationRule(): Rule {
 }
 
 /**
+ * The Capacitor WebView fetches /api/* with Origin capacitor://app.immitrip.com (iOS) or
+ * https://app.immitrip.com (Android). A managed challenge is never solvable from fetch()
+ * (docs/mobile-app.md). Only SBFM is skipped — same spoofing trade as link previews; Worker
+ * auth and the [immi-bot] block rules still run. Not a `ruleset` skip.
+ */
+export function nativeAppApiRule(): Rule {
+  return {
+    description: CUSTOM.nativeAppApi,
+    action: 'skip',
+    action_parameters: { phases: ['http_request_sbfm'] },
+    expression: NATIVE_APP_API,
+    enabled: true,
+    logging: { enabled: true },
+  };
+}
+
+/**
  * Several chat apps' preview fetchers (one runs on the sender's phone) are not verified
  * bots, so SBFM would challenge them and a shared link would preview as "Just a moment...".
  * Only SBFM is skipped, only for GET/HEAD, never under /api/ — the User-Agent can be spoofed, so
@@ -232,6 +252,7 @@ export function desiredCustomRules(live: Rule[]): { rules: Rule[]; coveredBy?: R
     feedWebhookRule(),
     edgeDbTunnelRule(),
     wellKnownAssociationRule(),
+    nativeAppApiRule(),
     linkPreviewRule(),
     countryRule(),
     adminRule(),

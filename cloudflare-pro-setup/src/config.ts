@@ -98,6 +98,13 @@ export const PATHS = {
   sso: ['/api/ads/sso/start', '/api/ads/sso/exchange', '/api/biz/sso/start', '/api/biz/sso/exchange'],
 } as const;
 
+/**
+ * Native app WebView origins (worker/appCors.ts / capacitor.config.ts). A fetch from the app
+ * cannot solve a managed challenge; SBFM must skip these Origins on /api/* (docs/mobile-app.md).
+ * The Origin header can be spoofed — only SBFM is skipped; Worker auth and bot block rules stay.
+ */
+export const APP_ORIGINS = ['capacitor://app.immitrip.com', 'https://app.immitrip.com'] as const;
+
 export const HOSTS = {
   /**
    * The Cloudflare Tunnel hostname Hyperdrive dials to reach Postgres (docs/runbooks/edge-db.md).

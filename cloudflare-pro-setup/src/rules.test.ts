@@ -25,6 +25,7 @@ import {
   sameRules,
   ssoRateLimitRule,
   stripeWebhookRule,
+  nativeAppApiRule,
   wellKnownAssociationRule,
   type Rule,
 } from './rules.ts';
@@ -98,6 +99,20 @@ describe('custom rules', () => {
 
     const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
     assert.equal(merged[3]?.description, CUSTOM.wellKnown, 'before every [immi-bot] rule; Apple/Google cannot solve challenges');
+  });
+
+  test('native-app WebView Origin skips only SBFM on /api/, after the well-known rule', () => {
+    const rule = nativeAppApiRule();
+    assert.equal(rule.action, 'skip');
+    assert.deepEqual(rule.action_parameters, { phases: ['http_request_sbfm'] }, 'no ruleset skip: block rules still run');
+    assert.equal(
+      rule.expression,
+      '(starts_with(http.request.uri.path, "/api/") and http.request.headers["origin"][0] in {"capacitor://app.immitrip.com" "https://app.immitrip.com"})',
+    );
+    assert.deepEqual(rule.logging, { enabled: true });
+
+    const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
+    assert.equal(merged[4]?.description, CUSTOM.nativeAppApi, 'fetch() in the WebView cannot solve a challenge');
   });
 
   test('merge keeps every rule it does not own, in order, and drops stale rules of ours', () => {
@@ -284,8 +299,8 @@ describe('comparing with live', () => {
     const ours = desiredCustomRules(BOT_RULES).rules;
     const current = [live({ ...ours[0]!, expression: 'true' }, 1), live({ description: `${MARKER} 9 retired`, action: 'block', expression: 'true' }, 2), ...BOT_RULES];
     const marks = describeChanges(mergeOursFirst(current, ours), current).map((l) => l.mark);
-    // ours = Stripe (changed live), feed, edge-db, well-known, previews, countries, admin → 1 change + 6 adds.
-    assert.deepEqual(marks, ['change', 'add', 'add', 'add', 'add', 'add', 'add', 'keep', 'keep', 'keep', 'keep', 'keep', 'remove']);
+    // ours = Stripe (changed), feed, edge-db, well-known, native-app api, previews, countries, admin → 1 change + 7 adds.
+    assert.deepEqual(marks, ['change', 'add', 'add', 'add', 'add', 'add', 'add', 'add', 'keep', 'keep', 'keep', 'keep', 'keep', 'remove']);
   });
 });
 
