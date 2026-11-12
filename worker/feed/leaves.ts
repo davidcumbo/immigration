@@ -25,7 +25,7 @@ import { TTL } from '../cache/ttl';
 import { edgeDbCall, type EdgeAnswer } from '../db/hyperdrive';
 import { edgeShadowFor, edgeTransportFor, noteEdgeAnswer, type EdgeTransportEnv, type Transport } from '../db/transport';
 import { recordDbCall, type DbOutcome } from '../platform/dbMetrics';
-import { callUserRpc, type SupabaseRpcEnv } from '../supabaseRpc';
+import { buildRpcRequest, callUserRpc, type SupabaseRpcEnv } from '../supabaseRpc';
 import { coloGet, coloPut } from './edgeCache';
 import type { PoolPost, PoolShort, PoolStory, RankedItem, RankerSettings, ViewerVector } from './ranker';
 
@@ -121,7 +121,7 @@ export function isFeedSession(value: unknown): value is FeedSession {
 async function rpc<T>(env: LeavesEnv, token: string, fn: string, args: Record<string, unknown>, validate: (value: unknown) => value is T, leaf: string): Promise<T> {
   let result: { ok: boolean; status: number; data: unknown };
   try {
-    result = await callUserRpc(fn, args, token, env);
+    result = await callUserRpc(fn, args, token, env, { get: true });
   } catch {
     throw new LeafUnavailable('failed', leaf);
   }
@@ -325,12 +325,16 @@ async function fetchPoolViaPostgrest(env: LeavesEnv, key: string, doFetch: typeo
     recordDbCall(env, { fn: spec.fn, transport: 'postgrest', outcome, code, ms: Date.now() - startedAt, units: 1 });
   let response: Response;
   try {
-    response = await doFetch(`${env.SUPABASE_URL}/rest/v1/rpc/${spec.fn}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
-      body: JSON.stringify(spec.args),
-      signal: AbortSignal.timeout(15_000),
-    });
+    // Pool RPCs are read-only — GET so `-all` can route to a Read Replica.
+    const { url, init } = buildRpcRequest(
+      env.SUPABASE_URL,
+      spec.fn,
+      spec.args,
+      { apikey: key, Authorization: `Bearer ${key}` },
+      true,
+      15_000,
+    );
+    response = await doFetch(url, init);
   } catch (error) {
     record(isTimeout(error) ? 'timeout' : 'transient', null);
     return { ok: false };

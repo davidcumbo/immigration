@@ -1,5 +1,10 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { callUserRpc, rpcArgsAsSearchParams } from './supabaseRpc';
+import {
+  callUserRpc,
+  rpcArgsAsSearchParams,
+  shouldUseReplicaGet,
+  REPLICA_SAFE_READ_RPCS,
+} from './supabaseRpc';
 
 describe('rpcArgsAsSearchParams', () => {
   it('encodes scalars, Postgres array literals, and omits nulls', () => {
@@ -22,7 +27,21 @@ describe('rpcArgsAsSearchParams', () => {
   });
 });
 
-describe('callUserRpc get:true', () => {
+describe('shouldUseReplicaGet', () => {
+  it('auto-GETs allowlisted reads and keeps writes on POST', () => {
+    expect(shouldUseReplicaGet('feed_page_overlay')).toBe(true);
+    expect(shouldUseReplicaGet('shorts_playback_facts')).toBe(true);
+    expect(REPLICA_SAFE_READ_RPCS.has('shorts_delete')).toBe(false);
+    expect(shouldUseReplicaGet('shorts_delete')).toBe(false);
+  });
+
+  it('honours explicit get override', () => {
+    expect(shouldUseReplicaGet('shorts_delete', { get: true })).toBe(true);
+    expect(shouldUseReplicaGet('feed_page_overlay', { get: false })).toBe(false);
+  });
+});
+
+describe('callUserRpc get / allowlist', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('issues GET with query args so the API load balancer can hit a Read Replica', async () => {
@@ -42,6 +61,20 @@ describe('callUserRpc get:true', () => {
     );
     expect(result.ok).toBe(true);
     expect(fetchMock.mock.calls[0][1]?.method).toBe('GET');
+  });
+
+  it('auto-GETs allowlisted reads without an explicit get:true', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.method).toBe('GET');
+      return Response.json({ ok: true });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await callUserRpc(
+      'rec_blocked_among',
+      { p_ids: ['11111111-1111-4111-8111-111111111111'] },
+      'jwt',
+      { SUPABASE_URL: 'https://aqntoiismiwfjnknjhyk-all.supabase.co', SUPABASE_ANON_KEY: 'anon' },
+    );
   });
 
   it('keeps POST by default for writes', async () => {

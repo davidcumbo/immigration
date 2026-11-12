@@ -99,7 +99,25 @@ function fakeSupabase(overrides: Partial<Record<string, (body: any) => unknown>>
     calls.push(fn);
     const handler = handlers[fn];
     if (!handler) return Response.json({ code: 'PGRST202', message: `Could not find the function public.${fn}` }, { status: 404 });
-    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    // Leaves/aggregator read RPCs use GET (replica-routable); writes still POST a JSON body.
+    let body: Record<string, unknown> = {};
+    if (init?.body) {
+      body = JSON.parse(String(init.body));
+    } else {
+      const query = new URL(url).searchParams;
+      for (const [key, value] of query.entries()) {
+        if (value.startsWith('{') && value.endsWith('}')) {
+          const inner = value.slice(1, -1);
+          body[key] = inner === '' ? [] : inner.split(',').map((part) => part.replace(/^"|"$/g, ''));
+          continue;
+        }
+        if (value === 'true') { body[key] = true; continue; }
+        if (value === 'false') { body[key] = false; continue; }
+        if (/^-?\d+(\.\d+)?$/.test(value)) { body[key] = Number(value); continue; }
+        try { body[key] = JSON.parse(value); }
+        catch { body[key] = value; }
+      }
+    }
     const result = handler(body);
     if (result instanceof Response) return result;
     return Response.json(result);
@@ -660,9 +678,10 @@ describe('background refresh and invalidation', () => {
     const kv = fakeKv();
     const seen: string[] = [];
     const doFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const fn = String(input).split('/rpc/')[1];
+      const fn = (String(input).split('/rpc/')[1] ?? '').split('?')[0];
       seen.push(fn);
       expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer service-key');
+      expect(init?.method).toBe('GET');
       if (fn === 'feed_pool_stories') return new Response('down', { status: 503 });
       return Response.json(fn === 'feed_ranker_settings' ? SETTINGS : fn === 'feed_pool_posts' ? POOL_POSTS : POOL_SHORTS);
     });
@@ -685,7 +704,11 @@ describe('background refresh and invalidation', () => {
   function poolSources(edge: Partial<Record<string, EdgeAnswer>> = {}) {
     const truth: Record<string, unknown> = { feed_ranker_settings: SETTINGS, feed_pool_posts: POOL_POSTS, feed_pool_stories: POOL_STORIES, feed_pool_shorts_viral: POOL_SHORTS };
     const fetched: string[] = [];
-    const doFetch = vi.fn(async (input: RequestInfo | URL) => { const fn = String(input).split('/rpc/')[1]; fetched.push(fn); return Response.json(truth[fn]); });
+    const doFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const fn = (String(input).split('/rpc/')[1] ?? '').split('?')[0];
+      fetched.push(fn);
+      return Response.json(truth[fn]);
+    });
     const edged: string[] = [];
     edgeDbCall.mockImplementation(async (_env, fn, args, options) => {
       edged.push(`${fn}:${JSON.stringify(args)}:${options?.units}`);

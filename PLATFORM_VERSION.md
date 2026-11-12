@@ -2,12 +2,20 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.5** |
-| **Name** | Capacity ~100k harden + hybrid public search |
+| **Version** | **1.0.6** |
+| **Name** | Read Replicas offload (API load balancer) |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.4**: Home page size 10, ETag/304, Redis display counters, social toggle queue aligned to production `himmih-social-toggles`, Shorts slow-network preload/TTFF, load `--network 3g|4g`, hybrid Algolia+FTS public search, AI runtime HITL/tool registry. Keeps full feed weight 1.0.4 and prior releases (see `.cursor/rules/no-erase-other-sessions.mdc`).
+Shippable patch on top of **1.0.5**: Worker + related configs use the Supabase `*-all` API load balancer; read-only RPCs auto-GET onto Read Replicas; writes/Auth/Hyperdrive stay on Primary. Keeps full 1.0.5 capacity stack (see `.cursor/rules/no-erase-other-sessions.mdc`).
+
+## 1.0.6 contents
+
+- `SUPABASE_URL` → `https://aqntoiismiwfjnknjhyk-all.supabase.co` (vanity host skips the LB)
+- `REPLICA_SAFE_READ_RPCS` + `shouldUseReplicaGet` / `buildRpcRequest` in `worker/supabaseRpc.ts`
+- Shared-read DO, feed leaves/pools, overlay/playback/blocks use GET for replica routing
+- Runbook `docs/runbooks/read-replicas.md` + `scripts/supabase-read-replicas.mjs`
+- Security gate requires Worker wrangler vars on the `-all` host
 
 ## 1.0.5 contents
 

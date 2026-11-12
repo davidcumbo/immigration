@@ -95,7 +95,7 @@ const WRANGLER = `{
   //   { "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_CONFIG_ID>" }
   // ],
   "vars": {
-    "SUPABASE_URL": "https://himmih.supabase.co",
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk-all.supabase.co",
     "EDGE_DB": "off",
     "EDGE_DB_PATHS": "",
     "EDGE_DB_PERCENT": "0"
@@ -373,7 +373,7 @@ describe('edge database transport rules', () => {
 describe('the parsers behind the rules', () => {
   it('strips JSONC comments without touching the inside of strings', () => {
     const parsed = parseJsonc(WRANGLER);
-    expect(parsed.vars.SUPABASE_URL).toBe('https://himmih.supabase.co');
+    expect(parsed.vars.SUPABASE_URL).toBe('https://aqntoiismiwfjnknjhyk-all.supabase.co');
     expect(parsed.hyperdrive).toBeUndefined();
     expect(parsed.analytics_engine_datasets).toHaveLength(2);
     expect(stripJsonComments('{"a": "x // y", /* c */ "b": 1 // tail\n}')).toBe('{"a": "x // y",  "b": 1 \n}');

@@ -47,7 +47,7 @@ describe('callSharedServiceRpc', () => {
     expect(result).toEqual({ ok: true, status: 200, data: { bookable: true } });
     expect(upstream).not.toHaveBeenCalled();
     expect(seen).toHaveLength(1);
-    expect(seen[0].name).toBe('shared-read-rpc:v1');
+    expect(seen[0].name).toBe('shared-read-rpc:v1:booking_slots_shared');
     expect(seen[0].url).toBe('https://rpc-coordinator/shared-read-rpc');
     expect(JSON.parse(String(seen[0].init.body))).toEqual({ functionName: 'booking_slots_shared', body: BODY });
     const headers = new Headers(seen[0].init.headers);
@@ -73,11 +73,14 @@ describe('callSharedServiceRpc', () => {
     const result = await callSharedServiceRpc({ SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY }, 'booking_slots_shared', BODY);
     expect(result).toEqual({ ok: false, status: 422, data: { hint: 'booking_range_invalid' } });
     const [url, init] = upstream.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://db.test/rest/v1/rpc/booking_slots_shared');
+    expect(url).toContain('https://db.test/rest/v1/rpc/booking_slots_shared?');
+    expect(url).toContain('p_service_id=');
+    expect(url).toContain('p_week_start=');
     const headers = new Headers(init.headers);
     expect(headers.get('apikey')).toBe(SERVICE_KEY);
     expect(headers.get('Authorization')).toBe(`Bearer ${SERVICE_KEY}`);
-    expect(JSON.parse(String(init.body))).toEqual(BODY);
+    expect(init.method).toBe('GET');
+    expect(init.body).toBeUndefined();
 
     upstream.mockClear();
     expect(await callSharedServiceRpc({ SUPABASE_URL: 'https://db.test' }, 'booking_slots_shared', BODY)).toEqual({ ok: false, status: 503, data: null });
@@ -92,11 +95,12 @@ describe('callJsonRpc', () => {
     expect(await callJsonRpc({ SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon' }, 'caller-jwt', 'get_cached_feed_page', { p_page: 0 }, 'feed_page'))
       .toEqual({ posts: [] });
     const [url, init] = upstream.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://db.test/rest/v1/rpc/get_cached_feed_page');
+    expect(url).toBe('https://db.test/rest/v1/rpc/get_cached_feed_page?p_page=0');
     const headers = new Headers(init.headers);
     expect(headers.get('apikey')).toBe('anon');
     expect(headers.get('Authorization')).toBe('Bearer caller-jwt');
-    expect(JSON.parse(String(init.body))).toEqual({ p_page: 0 });
+    expect(init.method).toBe('GET');
+    expect(init.body).toBeUndefined();
   });
 
   it('forwards the caller’s token to the semaphore, and throws on a non-2xx', async () => {
