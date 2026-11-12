@@ -13,17 +13,33 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const drop = path.join(root, 'secrets', 'mobile');
 const ok = (msg) => console.log(`ok  ${msg}`);
 const bad = (msg) => console.log(`FAIL ${msg}`);
 
 const blockers = [];
 const notes = [];
 
+/** Load gitignored .env so readiness sees APPLE_TEAM_ID etc. without exporting them. */
+function loadEnvFile() {
+  const envPath = path.join(root, '.env');
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
+    if (!m) continue;
+    if (process.env[m[1]]) continue;
+    process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
+loadEnvFile();
+
 function needFile(rel, why) {
   const full = path.join(root, rel);
   if (fs.existsSync(full)) ok(rel);
   else {
-    bad(`${rel} — ${why}`);
+    const dropHint = path.join(drop, path.basename(rel));
+    const hint = fs.existsSync(dropHint) ? ' (in secrets/mobile — run npm run mobile:apply-secrets)' : '';
+    bad(`${rel} — ${why}${hint}`);
     blockers.push(rel);
   }
 }
@@ -37,6 +53,22 @@ function needEnv(name, why) {
   }
 }
 
+function needDropOrTarget(dropName, targetRel, why) {
+  const target = path.join(root, targetRel);
+  const inDrop = path.join(drop, dropName);
+  if (fs.existsSync(target)) {
+    ok(targetRel);
+    return;
+  }
+  if (fs.existsSync(inDrop)) {
+    bad(`${targetRel} — ${why} (found secrets/mobile/${dropName}; run npm run mobile:apply-secrets)`);
+    blockers.push(targetRel);
+    return;
+  }
+  bad(`${targetRel} — ${why} (drop as secrets/mobile/${dropName})`);
+  blockers.push(targetRel);
+}
+
 needFile('capacitor.config.ts', 'Capacitor config');
 needFile('docs/mobile-app.md', 'runbook');
 needFile('src/native/index.ts', 'native bridge boot');
@@ -45,9 +77,13 @@ needFile('ios/App/App/Info.plist', 'iOS project');
 needFile('worker/appCors.ts', 'Worker CORS for app origins');
 needFile('.github/workflows/mobile.yml', 'CI mobile builds');
 
-needFile('android/app/google-services.json', 'Firebase Android (gitignored; owner places file)');
-needFile('ios/App/App/GoogleService-Info.plist', 'Firebase iOS (gitignored; owner places file)');
-needFile('android/keystore.properties', 'Play upload keystore pointer (gitignored)');
+needDropOrTarget('google-services.json', 'android/app/google-services.json', 'Firebase Android');
+needDropOrTarget('GoogleService-Info.plist', 'ios/App/App/GoogleService-Info.plist', 'Firebase iOS');
+needDropOrTarget('keystore.properties', 'android/keystore.properties', 'Play upload keystore pointer');
+
+const fcmDrop = path.join(drop, 'fcm-service-account.json');
+if (fs.existsSync(fcmDrop)) notes.push('fcm-service-account.json in secrets/mobile — put Worker secret with wrangler');
+else notes.push('optional: secrets/mobile/fcm-service-account.json for FCM_SERVICE_ACCOUNT');
 
 needEnv('APPLE_TEAM_ID', 'writes dist/.well-known/apple-app-site-association on site deploy');
 needEnv('ANDROID_CERT_SHA256', 'writes dist/.well-known/assetlinks.json on site deploy');
