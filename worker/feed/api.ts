@@ -14,10 +14,11 @@
  */
 
 import {
-  assembleHomePage, assembleHomePageLite, hasWarmHomeLiteShell,
+  assembleHomePage, assembleHomePageLite, hasWarmHomeLiteShell, HOME_LITE_SESSION_ID,
   type AggregatorEnv, type HomePagePayload,
 } from './aggregator';
 import { LeafUnavailable } from './leaves';
+import { decodeCursor } from './ranker';
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
 
 export const HOME_PAGE_ROUTE = '/api/home/page';
@@ -181,58 +182,87 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
   const assembleArgs = {
     env, token, userId, cursor: cursorRaw || null, excludeShorts, waitUntil: deps.waitUntil, now: deps.now,
   };
+  const nowMs = deps.now?.() ?? Date.now();
+  const decodedCursor = cursorRaw ? decodeCursor(cursorRaw) : null;
+  // Cold page-0 and shared-lite scroll: lite first. Full personalized assemble only for
+  // real per-viewer session cursors — otherwise free full slots keep eating p50 under soak.
+  const preferLite = !cursorRaw || decodedCursor?.s === HOME_LITE_SESSION_ID;
 
-  if (await acquireHomeAssembleSlot()) {
+  const leafFail = (error: unknown, msg: string): Response => {
+    if (error instanceof LeafUnavailable && error.reason === 'missing') {
+      return deps.json({ error: 'Home aggregator is not enabled.', code: 'AGGREGATOR_OFF' }, 404);
+    }
+    console.error(JSON.stringify({
+      msg,
+      leaf: error instanceof LeafUnavailable ? error.leaf : 'unknown',
+      reason: error instanceof LeafUnavailable ? error.reason : undefined,
+      err: String((error as Error)?.message || error).slice(0, 200),
+    }));
+    return deps.json({ error: 'Home is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
+  };
+
+  const runLite = async (warmOnly: boolean): Promise<Response | null> => {
+    try {
+      payload = await (deps.assembleLite ?? assembleHomePageLite)({ ...assembleArgs, warmOnly });
+      degraded = 'lite';
+      return null;
+    } catch (error) {
+      return leafFail(error, warmOnly ? 'home_aggregator_warm_lite_failed' : 'home_aggregator_lite_failed');
+    }
+  };
+
+  const runFull = async (): Promise<Response | null> => {
     try {
       payload = await (deps.assemble ?? assembleHomePage)(assembleArgs);
+      return null;
     } catch (error) {
-      if (error instanceof LeafUnavailable && error.reason === 'missing') {
-        return deps.json({ error: 'Home aggregator is not enabled.', code: 'AGGREGATOR_OFF' }, 404);
-      }
-      console.error(JSON.stringify({
-        msg: 'home_aggregator_failed',
-        leaf: error instanceof LeafUnavailable ? error.leaf : 'unknown',
-        reason: error instanceof LeafUnavailable ? error.reason : undefined,
-        err: String((error as Error)?.message || error).slice(0, 200),
-      }));
-      return deps.json({ error: 'Home is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
-    } finally {
-      homeAssembleInFlight = Math.max(0, homeAssembleInFlight - 1);
+      return leafFail(error, 'home_aggregator_failed');
     }
-  } else if (await acquireHomeAssembleLiteSlot()) {
-    try {
-      payload = await (deps.assembleLite ?? assembleHomePageLite)(assembleArgs);
-      degraded = 'lite';
-    } catch (error) {
-      if (error instanceof LeafUnavailable && error.reason === 'missing') {
-        return deps.json({ error: 'Home aggregator is not enabled.', code: 'AGGREGATOR_OFF' }, 404);
+  };
+
+  if (preferLite) {
+    if (await acquireHomeAssembleLiteSlot()) {
+      try {
+        const failed = await runLite(false);
+        if (failed) return failed;
+      } finally {
+        homeAssembleLiteInFlight = Math.max(0, homeAssembleLiteInFlight - 1);
       }
-      console.error(JSON.stringify({
-        msg: 'home_aggregator_lite_failed',
-        leaf: error instanceof LeafUnavailable ? error.leaf : 'unknown',
-        reason: error instanceof LeafUnavailable ? error.reason : undefined,
-        err: String((error as Error)?.message || error).slice(0, 200),
-      }));
-      return deps.json({ error: 'Home is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
-    } finally {
-      homeAssembleLiteInFlight = Math.max(0, homeAssembleLiteInFlight - 1);
-    }
-  } else if (hasWarmHomeLiteShell(deps.now?.() ?? Date.now())) {
-    // Dual saturation but shell already memoized: clone without a slot (CPU-only).
-    try {
-      payload = await (deps.assembleLite ?? assembleHomePageLite)({ ...assembleArgs, warmOnly: true });
-      degraded = 'lite';
-    } catch (error) {
-      console.error(JSON.stringify({
-        msg: 'home_aggregator_warm_lite_failed',
-        err: String((error as Error)?.message || error).slice(0, 200),
-      }));
+    } else if (hasWarmHomeLiteShell(nowMs)) {
+      const failed = await runLite(true);
+      if (failed) return failed;
+    } else if (await acquireHomeAssembleSlot()) {
+      // Cold isolate, lite saturated: one full assemble rather than HOME_BUSY.
+      try {
+        const failed = await runFull();
+        if (failed) return failed;
+      } finally {
+        homeAssembleInFlight = Math.max(0, homeAssembleInFlight - 1);
+      }
+    } else {
       return deps.json(
         { error: 'Home is busy.', code: 'HOME_BUSY', retryAfterSeconds: 2 },
         503,
         { 'Retry-After': '2' },
       );
     }
+  } else if (await acquireHomeAssembleSlot()) {
+    try {
+      const failed = await runFull();
+      if (failed) return failed;
+    } finally {
+      homeAssembleInFlight = Math.max(0, homeAssembleInFlight - 1);
+    }
+  } else if (await acquireHomeAssembleLiteSlot()) {
+    try {
+      const failed = await runLite(false);
+      if (failed) return failed;
+    } finally {
+      homeAssembleLiteInFlight = Math.max(0, homeAssembleLiteInFlight - 1);
+    }
+  } else if (hasWarmHomeLiteShell(nowMs)) {
+    const failed = await runLite(true);
+    if (failed) return failed;
   } else {
     return deps.json(
       { error: 'Home is busy.', code: 'HOME_BUSY', retryAfterSeconds: 2 },
@@ -241,7 +271,10 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
     );
   }
 
-  const etag = await homePageEtag(payload);
+  // Lite responses share cold rank — skip SHA-256 etag work on the hot path.
+  const etag = degraded === 'lite'
+    ? `"lite-${payload.page.posts[0]?.id ?? '0'}-${payload.overlay.order.length}"`
+    : await homePageEtag(payload);
   const ifNoneMatch = request.headers.get('If-None-Match');
   if (ifNoneMatch && ifNoneMatch === etag) {
     return new Response(null, {
