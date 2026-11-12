@@ -249,15 +249,18 @@ function postEngagement(post: PoolPost): number {
   return Math.max(0, (post.likes_count || 0) + 2 * (post.comments_count || 0) + 3 * (post.reposts_count || 0));
 }
 
-/** Keep newest half and highest-engagement half so viral capacity posts stay candidates. */
+/**
+ * Keep newest half and highest-engagement half so viral capacity posts stay candidates.
+ * `feed_pool_posts` already returns engagement-desc, so the viral pass walks the pool
+ * in order — one date sort only (not two full copies) under a 20k shared pool.
+ */
 export function selectPostCandidates(pool: readonly PoolPost[], poolSize: number): PoolPost[] {
-  if (pool.length <= poolSize) return [...pool];
+  if (pool.length <= poolSize) return pool as PoolPost[];
   const recentN = Math.ceil(poolSize / 2);
   const byFresh = [...pool].sort((a, b) => byDate(a.created_at, b.created_at));
   const selected = new Map<string, PoolPost>();
   for (const post of byFresh.slice(0, recentN)) selected.set(post.id, post);
-  const byViral = [...pool].sort((a, b) => postEngagement(b) - postEngagement(a) || byDate(a.created_at, b.created_at));
-  for (const post of byViral) {
+  for (const post of pool) {
     if (selected.size >= poolSize) break;
     if (!selected.has(post.id)) selected.set(post.id, post);
   }
@@ -279,8 +282,9 @@ export function rankPosts(pool: readonly PoolPost[], vector: ViewerVector, setti
   const halfLife = knob(w, 'freshness_half_life_hours', 30, 1, 100_000);
   const perAuthor = Math.max(1, Math.trunc(knob(lim, 'max_per_author', 2, 1, 1_000)));
   const perTopic = Math.max(1, Math.trunc(knob(lim, 'max_per_topic', 3, 1, 1_000)));
-  // Default/max 20_000: rank the full shared pool so capacity weight (incl. viral) is real.
-  const poolSize = Math.max(50, Math.min(20_000, Math.trunc(knob(lim, 'candidate_pool', 20_000, 50, 20_000))));
+  // Default 2_000: recent+viral cut keeps capacity weight without ranking/sorting 20k per page-0
+  // (Worker OOM under multi-k concurrent Home). Knob still allows up to the shared pool size.
+  const poolSize = Math.max(50, Math.min(20_000, Math.trunc(knob(lim, 'candidate_pool', 2_000, 50, 20_000))));
   const personalized = vector.personalized === true && surfaceOn(settings, 'home_feed');
   const sets = viewerSets(vector);
 

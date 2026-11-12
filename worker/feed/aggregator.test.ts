@@ -32,7 +32,7 @@ import {
   assembleHomePage, FOLLOWING_MERGE_MAX, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, JOURNEY_OVERLOAD_RECHECK_MS, resetJourneyOverloadForTests,
 } from './aggregator';
 import { handleHomePage, homeAggregatorServes } from './api';
-import { LeafUnavailable, POOL_SIZES, invalidateViewerVector, refreshFeedPools } from './leaves';
+import { LeafUnavailable, POOL_SIZES, clearIsolateSharedLeavesForTests, invalidateViewerVector, refreshFeedPools } from './leaves';
 import { encodeCursor } from './ranker';
 import { isEdgeHealthFlag, noteEdgeAnswer, resetEdgeTransportForTests } from '../db/transport';
 import { cacheKeys } from '../cache/keys';
@@ -136,6 +136,7 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
   redis.following = []; redis.seen = new Set();
   redis.followingList.mockClear(); redis.seenAmong.mockClear(); redis.markSeen.mockClear();
+  clearIsolateSharedLeavesForTests();
   resetEdgeTransportForTests();
   resetJourneyOverloadForTests();
   edgeDbCall.mockReset();
@@ -526,10 +527,12 @@ describe('assembleHomePage', () => {
     expect(payload.page.posts[0].id).toBe((await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(44) })).page.posts[0].id);
   });
 
-  it('never keeps a vector that names another account', async () => {
+  it('fail-opens to a cold vector when RPC returns another account (never caches the foreign vector)', async () => {
     const { fetchMock } = fakeSupabase({ feed_viewer_vector: () => ({ ...VECTOR, userId: uuid(1) }) });
     vi.stubGlobal('fetch', fetchMock);
-    await expect(assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW })).rejects.toBeInstanceOf(LeafUnavailable);
+    const payload = await assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(99) });
+    expect(payload.personalized).toBe(false);
+    expect(payload.page.posts.length).toBeGreaterThan(0);
   });
 
   it('caps a session at HOME_SESSION_MAX_IDS', async () => {

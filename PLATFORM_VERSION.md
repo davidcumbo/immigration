@@ -2,12 +2,22 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.7** |
-| **Name** | Edge auth local + denylist (edge-style) |
+| **Version** | **1.0.8** |
+| **Name** | Home hot-path memory / latency (100k browse) |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.6**: hot-path auth verifies ES256 locally and checks a KV denylist for bans/deletes instead of confirming every cold JWT with GoTrue. Money/upload/AI keep `getUserIdFresh`. Unblocks multi-k concurrent cold sessions that previously 401'd on Auth.
+Shippable patch on top of **1.0.7**: cut Worker isolate OOM and Home page-0 latency under multi-k concurrent browsing. Auth stays local+denylist (not GoTrue). Shared post pool remains 20k in KV; ranking/session/seen work on a 2k recent+viral cut; auth verdict cache keys by JWT digest; viewer-vector leaf fail-opens cold.
+
+## 1.0.8 contents
+
+- Isolate memo (15s) for shared feed leaves — avoid re-parse of 20k post pool per concurrent request
+- `HOME_SESSION_MAX_IDS` / default `candidate_pool` → 2_000; session reasons only first page window
+- `selectPostCandidates`: one date sort (pool already engagement-desc from SQL)
+- page-0 `seenAmong` / `rankPosts` on the cut, not the full shared pool
+- Auth isolate cache keyed by SHA-256 digest (not raw JWT)
+- `loadViewerVector` fail-open to `coldViewerVector` on failed/mismatched RPC (missing still disables aggregator)
+- Keeps 1.0.7 local auth + denylist
 
 ## 1.0.7 contents
 
