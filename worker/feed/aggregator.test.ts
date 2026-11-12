@@ -691,8 +691,8 @@ describe('background refresh and invalidation', () => {
     const outcome = await refreshFeedPools({ ...makeEnv(kv), SUPABASE_SERVICE_ROLE_KEY: 'service-key' }, doFetch as any);
     expect(outcome.refreshed.sort()).toEqual(['feed_pool_posts', 'feed_pool_shorts_viral', 'feed_ranker_settings']);
     expect(outcome.failed).toEqual(['feed_pool_stories']);
-    expect(kv.store.has('himmi:v2:feed:pool:posts')).toBe(true);
-    expect(kv.store.has('himmi:v2:feed:pool:stories')).toBe(false);
+    expect(kv.store.has(cacheKeys.feedPool('posts'))).toBe(true);
+    expect(kv.store.has(cacheKeys.feedPool('stories'))).toBe(false);
   });
 
   it('does nothing without the service key', async () => {

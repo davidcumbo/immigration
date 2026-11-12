@@ -208,7 +208,8 @@ export const cacheKeys = {
    * filters, no auth.uid() — see supabase/migrations/20261007110000). `pool` is a compile-time
    * constant, never caller input.
    */
-  feedPool: (pool: 'posts' | 'stories' | 'shorts_viral'): string => key('feed', 'pool', pool),
+  // `n2k` busts the pre-1.0.9 20k post-pool KV/colo entries so isolates never re-parse them.
+  feedPool: (pool: 'posts' | 'stories' | 'shorts_viral'): string => key('feed', 'pool', 'n2k', pool),
   feedRankerSettings: (): string => key('feed', 'ranker-settings'),
   /**
    * One hydrated feed card, by post id. Safe to share: feed_hydrate_posts forces the approved

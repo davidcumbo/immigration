@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.8** |
-| **Name** | Home hot-path memory / latency (100k browse) |
+| **Version** | **1.0.9** |
+| **Name** | Isolate pool 2k + sticky JWKS (100k browse) |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.7**: cut Worker isolate OOM and Home page-0 latency under multi-k concurrent browsing. Auth stays local+denylist (not GoTrue). Shared post pool remains 20k in KV; ranking/session/seen work on a 2k recent+viral cut; auth verdict cache keys by JWT digest; viewer-vector leaf fail-opens cold.
+Shippable patch on top of **1.0.8**: soak `5ec90ac9` still showed ~53k OOM and 401s from 10k VUs when JWKS went stale/null and local mode fell through to Auth. Cap the in-isolate post pool at 2k (engagement head) and never clear the last good JWKS / never Auth-fallback in local mode on "unknown".
+
+## 1.0.9 contents
+
+- `POOL_SIZES.posts` → 2_000 (Worker + refresher); SQL ceiling stays 20k
+- JWKS: keep last good keys while refreshing; do not null on max-age before refetch
+- `AUTH_REMOTE_CHECK=local`: "unknown" / non-valid → refuse without GoTrue (no Auth amplifier)
+- Keeps 1.0.8 isolate memo, digest auth cache, cold viewer fail-open, session/candidate cuts
 
 ## 1.0.8 contents
 

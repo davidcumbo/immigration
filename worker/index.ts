@@ -923,13 +923,16 @@ async function loadJwks(env: Env, force = false): Promise<Map<string, CryptoKey>
   // while the refetch floor is active and local signature verification is unavailable.
   if (jwksLoadInFlight) return jwksLoadInFlight;
   const now = Date.now();
-  if (jwksKeys && now - jwksLoadedAt >= JWKS_MAX_AGE_MS) jwksKeys = null;
-  if (!force && jwksKeys) return jwksKeys;
+  const stale = Boolean(jwksKeys && now - jwksLoadedAt >= JWKS_MAX_AGE_MS);
+  // Keep the last good set while refreshing — never null it first. Under OOM/load a failed
+  // JWKS refetch used to leave keys=null → "unknown" → Auth storm (401s) in local mode.
+  if (!force && jwksKeys && !stale) return jwksKeys;
   if (now - jwksFetchedAt < JWKS_MIN_REFETCH_MS) return jwksKeys;
   jwksFetchedAt = now;
   jwksLoadInFlight = fetchJwks(env);
   try {
-    return await jwksLoadInFlight;
+    const next = await jwksLoadInFlight;
+    return next ?? jwksKeys;
   } finally {
     jwksLoadInFlight = null;
   }
@@ -1177,9 +1180,13 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   }
 
   // The signature and expiry verified here; `sub` is the account. In "local" mode that is the
-  // whole decision (edge hot path — no GoTrue).
+  // whole decision (edge hot path — no GoTrue). Never fall through to Auth on "unknown" either:
+  // that path amplified GoTrue under JWKS blips and produced 401 storms at multi-k concurrency.
   const mode = authRemoteCheckMode(env);
-  if (local.state === "valid" && mode === "local") return local.sub;
+  if (mode === "local") {
+    if (local.state === "valid") return local.sub;
+    return null;
+  }
 
   // A confirmation that settled while the denylist was checked has already left its verdict.
   const settled = authCache.get(digest);
