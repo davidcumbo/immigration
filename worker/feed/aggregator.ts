@@ -81,7 +81,7 @@ export const HOME_LITE_SESSION_MAX_IDS = 200;
  */
 export const HOME_LITE_SESSION_ID = '00000000-0000-4000-8000-000000000001';
 /** Isolate-memo TTL for the shared lite shell (cold rank + page-0 cards). */
-const HOME_LITE_SHELL_TTL_MS = 10_000;
+const HOME_LITE_SHELL_TTL_MS = 30_000;
 /** How many posts from the viewer's own following list may join the candidates on a new session. */
 export const FOLLOWING_MERGE_MAX = 50;
 
@@ -208,6 +208,9 @@ interface HomeLiteShell {
   stories: PoolStory[];
   shorts: RankedShort[];
   shared: FeedPagePayload;
+  /** Pre-serialized page-0 JSON + etag — soak hot path avoids per-request stringify. */
+  page0Json: string;
+  page0Etag: string;
 }
 let homeLiteShell: HomeLiteShell | null = null;
 let homeLiteShellBuild: Promise<HomeLiteShell> | null = null;
@@ -221,6 +224,41 @@ export function clearHomeLiteShellForTests(): void {
 /** True when this isolate already holds a fresh cold-ranked lite shell. */
 export function hasWarmHomeLiteShell(nowMs: number = Date.now()): boolean {
   return Boolean(homeLiteShell && nowMs - homeLiteShell.at < HOME_LITE_SHELL_TTL_MS);
+}
+
+/**
+ * Warm page-0 body ready to return without assemble/stringify. Null when cold or when
+ * the caller passed excludeShorts (those must filter per request).
+ */
+export function peekLitePage0Response(nowMs: number = Date.now()): { json: string; etag: string } | null {
+  if (!homeLiteShell || nowMs - homeLiteShell.at >= HOME_LITE_SHELL_TTL_MS) return null;
+  return { json: homeLiteShell.page0Json, etag: homeLiteShell.page0Etag };
+}
+
+function page0PayloadFromShell(shell: Omit<HomeLiteShell, 'page0Json' | 'page0Etag'>, nowMs: number): HomePagePayload {
+  const posts = shell.page0Posts;
+  const nextOffset = HOME_PAGE_SIZE;
+  const nextTurismoCursor = shell.shared.turismo.length > 0
+    ? String((shell.shared.turismo[shell.shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? '') || null
+    : null;
+  const cursor: HomeCursor | null = nextOffset < shell.ranked.length
+    ? { v: 1, s: HOME_LITE_SESSION_ID, o: nextOffset, p: 1, t: nextTurismoCursor }
+    : null;
+  const reasonWindow = Object.fromEntries(shell.ranked.slice(0, 20).map((item) => [item.id, item.reason]));
+  return {
+    cursor: cursor ? encodeCursor(cursor) : null,
+    page: { ...shell.shared, posts, journeys: shell.shared.journeys },
+    overlay: {
+      stamped: [], reposted: [], saved: [], blocked: [],
+      order: posts.map((card) => card.id),
+      story_order: shell.stories.map((story) => story.id),
+    },
+    stories: shell.stories,
+    shorts: { rows: shell.shorts, tokens: {}, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
+    reasons: Object.fromEntries(posts.map((card) => [card.id, reasonWindow[card.id] ?? 'recent'])),
+    personalized: false,
+    generatedAt: new Date(nowMs).toISOString(),
+  };
 }
 
 async function buildHomeLiteShell(env: AggregatorEnv, token: string, nowMs: number): Promise<HomeLiteShell> {
@@ -243,7 +281,17 @@ async function buildHomeLiteShell(env: AggregatorEnv, token: string, nowMs: numb
     .map((item) => storyById.get(item.id))
     .filter((story): story is PoolStory => Boolean(story))
     .slice(0, HOME_STORIES_LIMIT);
-  return { at: nowMs, ranked, page0Posts, stories, shorts, shared };
+  const base = { at: nowMs, ranked, page0Posts, stories, shorts, shared };
+  const payload = page0PayloadFromShell(base, nowMs);
+  return {
+    ...base,
+    page0Json: JSON.stringify(payload),
+    page0Etag: `"lite-${postsOrEmpty(page0Posts)}-${page0Posts.length}"`,
+  };
+}
+
+function postsOrEmpty(posts: FeedCard[]): string {
+  return posts[0]?.id ?? '0';
 }
 
 async function loadHomeLiteShell(
@@ -320,33 +368,17 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
   }
 
   const shell = await loadHomeLiteShell(env, token, nowMs, input.warmOnly === true);
-  const posts = shell.page0Posts;
+  if (input.excludeShorts.length === 0) {
+    return JSON.parse(shell.page0Json) as HomePagePayload;
+  }
+  const payload = page0PayloadFromShell(shell, nowMs);
   const exclude = new Set(input.excludeShorts);
-  const shorts = exclude.size > 0
-    ? shell.shorts.filter((short) => !exclude.has(short.id))
-    : shell.shorts;
-  const nextOffset = HOME_PAGE_SIZE;
-  const nextTurismoCursor = shell.shared.turismo.length > 0
-    ? String((shell.shared.turismo[shell.shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? '') || null
-    : null;
-  const cursor: HomeCursor | null = nextOffset < shell.ranked.length
-    ? { v: 1, s: HOME_LITE_SESSION_ID, o: nextOffset, p: 1, t: nextTurismoCursor }
-    : null;
-  const reasonWindow = Object.fromEntries(shell.ranked.slice(0, 20).map((item) => [item.id, item.reason]));
-
   return {
-    cursor: cursor ? encodeCursor(cursor) : null,
-    page: { ...shell.shared, posts, journeys: shell.shared.journeys },
-    overlay: {
-      stamped: [], reposted: [], saved: [], blocked: [],
-      order: posts.map((card) => card.id),
-      story_order: shell.stories.map((story) => story.id),
+    ...payload,
+    shorts: {
+      ...payload.shorts,
+      rows: payload.shorts.rows.filter((short) => !exclude.has(short.id)),
     },
-    stories: shell.stories,
-    shorts: { rows: shorts, tokens: {}, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
-    reasons: Object.fromEntries(posts.map((card) => [card.id, reasonWindow[card.id] ?? 'recent'])),
-    personalized: false,
-    generatedAt: new Date(nowMs).toISOString(),
   };
 }
 
