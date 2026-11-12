@@ -321,6 +321,10 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
 
   const shell = await loadHomeLiteShell(env, token, nowMs, input.warmOnly === true);
   const posts = shell.page0Posts;
+  const exclude = new Set(input.excludeShorts);
+  const shorts = exclude.size > 0
+    ? shell.shorts.filter((short) => !exclude.has(short.id))
+    : shell.shorts;
   const nextOffset = HOME_PAGE_SIZE;
   const nextTurismoCursor = shell.shared.turismo.length > 0
     ? String((shell.shared.turismo[shell.shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? '') || null
@@ -339,7 +343,7 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
       story_order: shell.stories.map((story) => story.id),
     },
     stories: shell.stories,
-    shorts: { rows: shell.shorts, tokens: {}, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
+    shorts: { rows: shorts, tokens: {}, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
     reasons: Object.fromEntries(posts.map((card) => [card.id, reasonWindow[card.id] ?? 'recent'])),
     personalized: false,
     generatedAt: new Date(nowMs).toISOString(),

@@ -447,7 +447,7 @@ describe('the block check (feed_page_overlay) covers the whole payload and fails
     expect(payload.overlay.blocked).toEqual(expect.arrayContaining(VECTOR.excludedUsers));
   });
 
-  it('through the route: overlay RPC failure still 200 (degraded); both overlay functions missing is AGGREGATOR_OFF', async () => {
+  it('through the route: overlay RPC failure still 200; page-0 lite skips overlay so missing overlay is not AGGREGATOR_OFF', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const deps = {
       getBearerToken: () => 'jwt', getUserId: async () => USER,
@@ -458,11 +458,12 @@ describe('the block check (feed_page_overlay) covers the whole payload and fails
     run(() => new Response('boom', { status: 500 }));
     expect((await handleHomePage(request, makeEnv(), deps)).status).toBe(200);
 
+    // Lite page-0 never calls overlay — a missing overlay function must not refuse Home.
     const { fetchMock } = fakeSupabase({ feed_viewer_overlay: () => Response.json({ code: 'PGRST202' }, { status: 404 }) });
     vi.stubGlobal('fetch', fetchMock);
-    const missing = await handleHomePage(request, makeEnv(), deps);
-    expect(missing.status).toBe(404);
-    expect(await missing.json()).toMatchObject({ code: 'AGGREGATOR_OFF' });
+    const lite = await handleHomePage(request, makeEnv(), deps);
+    expect(lite.status).toBe(200);
+    expect(lite.headers.get('X-Home-Degraded')).toBe('lite');
   });
 
   it('more authors than the functions read is refused, never checked in part', async () => {
@@ -632,7 +633,8 @@ describe('GET /api/home/page', () => {
     expect(homeAggregatorServes({ HOME_AGGREGATOR: 'on', HOME_AGGREGATOR_PERCENT: String(bucket) }, USER)).toBe(false);
     expect(homeAggregatorServes({ HOME_AGGREGATOR: 'on', HOME_AGGREGATOR_PERCENT: String(bucket + 1) }, USER)).toBe(true);
 
-    const { fetchMock } = fakeSupabase({ feed_viewer_vector: () => new Response(JSON.stringify({ code: 'PGRST202' }), { status: 404 }) });
+    // Lite page-0 does not need feed_viewer_vector; a missing pool leaf still disables Home.
+    const { fetchMock } = fakeSupabase({ feed_pool_posts: () => new Response(JSON.stringify({ code: 'PGRST202' }), { status: 404 }) });
     vi.stubGlobal('fetch', fetchMock);
     const response = await handleHomePage(get(), makeEnv(), deps());
     expect(response.status).toBe(404);
@@ -648,8 +650,9 @@ describe('GET /api/home/page', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('private, max-age=30');
     expect(response.headers.get('Vary')).toBe('Authorization');
+    expect(response.headers.get('X-Home-Degraded')).toBe('lite');
     const etag = response.headers.get('ETag');
-    expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
+    expect(etag).toMatch(/^"lite-/);
     // Same env/session so reminted playback tokens do not change the stable ETag.
     const notModified = await handleHomePage(
       new Request('https://immitrip.com/api/home/page', {
@@ -682,35 +685,21 @@ describe('GET /api/home/page', () => {
     expect((await handleHomePage(get(), env, deps())).status).toBe(429);
   });
 
-  it('falls back to the lite shared shell (2xx) when full assemble slots are saturated', async () => {
+  it('serves cold page-0 via lite first (does not consume full assemble slots)', async () => {
     const { fetchMock } = fakeSupabase();
     vi.stubGlobal('fetch', fetchMock);
-    const env = makeEnv();
-    const releaseFull: Array<() => void> = [];
-    const held = {
-      cursor: null,
-      page: { posts: [], turismo: [], journeys: [], events: [], help: [] },
-      overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: [], story_order: [] },
-      stories: [],
-      shorts: { rows: [], tokens: {}, ttl: 60 },
-      reasons: {},
-      personalized: true,
-      generatedAt: new Date(NOW).toISOString(),
-    };
+    let fullCalls = 0;
     const api = {
       ...deps(),
-      assemble: () => new Promise<typeof held>((resolve) => {
-        releaseFull.push(() => resolve(held));
-      }),
+      assemble: async () => {
+        fullCalls += 1;
+        return assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+      },
     };
-    const fulls = Array.from({ length: HOME_ASSEMBLE_MAX_IN_FLIGHT }, () => handleHomePage(get(), env, api));
-    await new Promise((resolve) => setTimeout(resolve, 40));
-    expect(releaseFull.length).toBe(HOME_ASSEMBLE_MAX_IN_FLIGHT);
-    const lites = await Promise.all(Array.from({ length: 3 }, () => handleHomePage(get(), env, api)));
-    expect(lites.every((response) => response.status === 200)).toBe(true);
-    expect(lites.every((response) => response.headers.get('X-Home-Degraded') === 'lite')).toBe(true);
-    for (const release of releaseFull) release();
-    expect((await Promise.all(fulls)).every((response) => response.status === 200)).toBe(true);
+    const responses = await Promise.all(Array.from({ length: HOME_ASSEMBLE_MAX_IN_FLIGHT + 3 }, () => handleHomePage(get(), makeEnv(), api)));
+    expect(responses.every((response) => response.status === 200)).toBe(true);
+    expect(responses.every((response) => response.headers.get('X-Home-Degraded') === 'lite')).toBe(true);
+    expect(fullCalls).toBe(0);
   });
 });
 
