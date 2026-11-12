@@ -25,6 +25,16 @@ const RESPONSE_CACHE_SECONDS = 30;
 const CURSOR_MAX = 512;
 const EXCLUDE_MAX = 60;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * Cap concurrent assembleHomePage calls in one isolate. Under multi-k soaks, dozens of
+ * page-0 ranks in the same isolate blew the 128 MB memory limit (~50k OOM events). A cheap
+ * 503 is better than OOM (which surfaces as failNet/timeouts for every waiter).
+ */
+export const HOME_ASSEMBLE_MAX_IN_FLIGHT = 2;
+let homeAssembleInFlight = 0;
+export function resetHomeAssembleInFlightForTests(): void {
+  homeAssembleInFlight = 0;
+}
 
 export interface HomeApiEnv {
   HOME_AGGREGATOR?: string;
@@ -127,6 +137,14 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
     }
   }
 
+  if (homeAssembleInFlight >= HOME_ASSEMBLE_MAX_IN_FLIGHT) {
+    return deps.json(
+      { error: 'Home is busy.', code: 'HOME_BUSY', retryAfterSeconds: 2 },
+      503,
+      { 'Retry-After': '2' },
+    );
+  }
+  homeAssembleInFlight += 1;
   let payload: HomePagePayload;
   try {
     payload = await (deps.assemble ?? assembleHomePage)({ env, token, userId, cursor: cursorRaw || null, excludeShorts, waitUntil: deps.waitUntil, now: deps.now });
@@ -141,6 +159,8 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
       err: String((error as Error)?.message || error).slice(0, 200),
     }));
     return deps.json({ error: 'Home is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
+  } finally {
+    homeAssembleInFlight = Math.max(0, homeAssembleInFlight - 1);
   }
 
   const etag = await homePageEtag(payload);

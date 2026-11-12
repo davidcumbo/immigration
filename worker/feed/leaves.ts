@@ -56,7 +56,7 @@ export function clearIsolateSharedLeavesForTests(): void {
  * pulls the engagement-desc head only — a 20k JSON parse per isolate was the dominant OOM
  * under multi-k Home soaks (~50k+ "Worker exceeded memory limit" events).
  */
-export const POOL_SIZES = Object.freeze({ posts: 2_000, stories: 100, shorts_viral: 60 });
+export const POOL_SIZES = Object.freeze({ posts: 800, stories: 60, shorts_viral: 40 });
 export const HYDRATE_BATCH_MAX = 50;
 
 export type FeedPool = 'posts' | 'stories' | 'shorts_viral';

@@ -31,7 +31,7 @@ vi.mock('../db/hyperdrive', () => ({
 import {
   assembleHomePage, FOLLOWING_MERGE_MAX, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, JOURNEY_OVERLOAD_RECHECK_MS, resetJourneyOverloadForTests,
 } from './aggregator';
-import { handleHomePage, homeAggregatorServes } from './api';
+import { handleHomePage, homeAggregatorServes, resetHomeAssembleInFlightForTests } from './api';
 import { LeafUnavailable, POOL_SIZES, clearIsolateSharedLeavesForTests, invalidateViewerVector, refreshFeedPools } from './leaves';
 import { encodeCursor } from './ranker';
 import { isEdgeHealthFlag, noteEdgeAnswer, resetEdgeTransportForTests } from '../db/transport';
@@ -137,6 +137,7 @@ beforeEach(() => {
   redis.following = []; redis.seen = new Set();
   redis.followingList.mockClear(); redis.seenAmong.mockClear(); redis.markSeen.mockClear();
   clearIsolateSharedLeavesForTests();
+  resetHomeAssembleInFlightForTests();
   resetEdgeTransportForTests();
   resetJourneyOverloadForTests();
   edgeDbCall.mockReset();
