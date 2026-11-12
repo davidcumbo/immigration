@@ -1048,13 +1048,13 @@ async function fetchUserIdRemotely(token: string, env: Env): Promise<{ userId: s
   }
 }
 
-function rememberAuthVerdict(token: string, userId: string | null): void {
-  // Simple bounded cache: drop the oldest entry once full (insertion-ordered Map).
+/** Isolate auth verdict cache — keyed by SHA-256 of the JWT, never the JWT (OOM under multi-k distinct tokens). */
+function rememberAuthVerdict(digest: string, userId: string | null): void {
   if (authCache.size >= AUTH_CACHE_MAX_ENTRIES) {
     const oldest = authCache.keys().next();
     if (!oldest.done) authCache.delete(oldest.value);
   }
-  authCache.set(token, { userId, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+  authCache.set(digest, { userId, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -1142,7 +1142,7 @@ async function confirmUserId(
     // Another isolate's confirmation this minute is reused.
     const shared = await sharedAuthVerdict(digest, env);
     if (shared === local.sub) {
-      rememberAuthVerdict(token, shared);
+      rememberAuthVerdict(digest, shared);
       return shared;
     }
   }
@@ -1153,7 +1153,7 @@ async function confirmUserId(
   // Caching an "unknown" token's answer would let a caller pin a result for a token we could not
   // authenticate ourselves; caching a timeout would lock a valid account out for a minute.
   if (local.state === "valid" && remote.definitive) {
-    rememberAuthVerdict(token, remote.userId);
+    rememberAuthVerdict(digest, remote.userId);
     if (mode === "shared" && remote.userId === local.sub) await shareAuthVerdict(digest, remote.userId, env);
   }
   return remote.userId;
@@ -1166,12 +1166,13 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   const local = await verifyAccessTokenLocally(token, env);
   if (local.state === "invalid") return null;
 
-  const cached = authCache.get(token);
+  const digest = await sha256Hex(token);
+  const cached = authCache.get(digest);
   if (cached && cached.expiresAt > Date.now()) return cached.userId;
 
   // Ban / account-delete denylist (KV) — applies in every mode before Auth or local accept.
   if (local.state === "valid" && await isAuthDenied(env, local.sub, local.sessionId)) {
-    rememberAuthVerdict(token, null);
+    rememberAuthVerdict(digest, null);
     return null;
   }
 
@@ -1180,9 +1181,8 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   const mode = authRemoteCheckMode(env);
   if (local.state === "valid" && mode === "local") return local.sub;
 
-  const digest = await sha256Hex(token);
-  // A confirmation that settled while the digest was computed has already left its verdict.
-  const settled = authCache.get(token);
+  // A confirmation that settled while the denylist was checked has already left its verdict.
+  const settled = authCache.get(digest);
   if (settled && settled.expiresAt > Date.now()) return settled.userId;
 
   const running = authInFlight.get(digest);
@@ -1238,14 +1238,15 @@ async function getUserIdFresh(token: string | null, env: Env): Promise<string | 
   if (!token) return null;
   const local = await verifyAccessTokenLocally(token, env);
   if (local.state === "invalid") return null;
+  const digest = await sha256Hex(token);
   if (local.state === "valid" && await isAuthDenied(env, local.sub, local.sessionId)) {
-    rememberAuthVerdict(token, null);
+    rememberAuthVerdict(digest, null);
     return null;
   }
-  const cached = authCache.get(token);
+  const cached = authCache.get(digest);
   if (cached && cached.expiresAt > Date.now()) return cached.userId;
   const remote = await fetchUserIdRemotely(token, env);
-  if (local.state === "valid" && remote.definitive) rememberAuthVerdict(token, remote.userId);
+  if (local.state === "valid" && remote.definitive) rememberAuthVerdict(digest, remote.userId);
   return remote.userId;
 }
 

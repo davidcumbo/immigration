@@ -41,6 +41,16 @@ export class LeafUnavailable extends Error {
 
 /** Colo entries live a minute: the Cache API cannot be purged per key, so this bounds staleness. */
 const COLO_TTL_SECONDS = 60;
+/**
+ * Isolate-process memo for shared leaves. Colo/KV still hold the bytes; this avoids
+ * re-JSON.parse of a 20k post pool on every concurrent Home request in the same isolate
+ * (dominant Worker OOM driver under multi-k page-0 soaks).
+ */
+const ISOLATE_SHARED_TTL_MS = 15_000;
+const isolateShared = new Map<string, { at: number; value: unknown }>();
+export function clearIsolateSharedLeavesForTests(): void {
+  isolateShared.clear();
+}
 /** Full approved-post capacity (~14k today). Cap matches feed_pool_posts SQL. */
 export const POOL_SIZES = Object.freeze({ posts: 20_000, stories: 100, shorts_viral: 60 });
 export const HYDRATE_BATCH_MAX = 50;
@@ -130,21 +140,34 @@ async function rpc<T>(env: LeavesEnv, token: string, fn: string, args: Record<st
   return result.data;
 }
 
-/** Shared leaf: colo → KV → RPC, writing back on the way up. */
+function rememberIsolateShared<T>(key: string, value: T): T {
+  if (isolateShared.size >= 16) {
+    const oldest = isolateShared.keys().next();
+    if (!oldest.done) isolateShared.delete(oldest.value);
+  }
+  isolateShared.set(key, { at: Date.now(), value });
+  return value;
+}
+
+/** Shared leaf: isolate memo → colo → KV → RPC, writing back on the way up. */
 async function sharedLeaf<T>(
   env: LeavesEnv, token: string,
   spec: { name: string; key: string; ttl: number; validate: (value: unknown) => value is T; fn: string; args: Record<string, unknown> },
 ): Promise<T> {
+  const memo = isolateShared.get(spec.key);
+  if (memo && Date.now() - memo.at < ISOLATE_SHARED_TTL_MS && spec.validate(memo.value)) {
+    return memo.value;
+  }
   const local = await coloGet(spec.key, spec.validate);
-  if (local !== null) return local;
+  if (local !== null) return rememberIsolateShared(spec.key, local);
   const warm = await cacheGet(env, spec.key, spec.validate, spec.name);
   if (warm !== null) {
     void coloPut(spec.key, warm, COLO_TTL_SECONDS);
-    return warm;
+    return rememberIsolateShared(spec.key, warm);
   }
   const fresh = await rpc(env, token, spec.fn, spec.args, spec.validate, spec.name);
   await Promise.all([cacheSet(env, spec.key, fresh, spec.ttl, spec.name), coloPut(spec.key, fresh, COLO_TTL_SECONDS)]);
-  return fresh;
+  return rememberIsolateShared(spec.key, fresh);
 }
 
 // ── The shared leaves ───────────────────────────────────────────────────────────────────────
@@ -171,15 +194,49 @@ export const loadShortPool = (env: LeavesEnv, token: string) => sharedLeaf(env, 
 
 // ── The per-viewer leaves ───────────────────────────────────────────────────────────────────
 
+/** Non-personalized empty vector — Home still serves when viewer RPC is overloaded (soak/OOM). */
+export function coldViewerVector(userId: string): ViewerVector {
+  return {
+    userId,
+    personalized: false,
+    cold: true,
+    topic: {},
+    country: {},
+    followedBusinesses: [],
+    joinedGroups: [],
+    followedUsers: [],
+    suppressedAuthors: [],
+    suppressedCountries: [],
+    suppressedTopics: [],
+    suppressedEntities: [],
+    excludedUsers: [],
+    viewerCountry: null,
+    seenPosts: [],
+    seenStories: [],
+    shortCategories: [],
+    shortsHidden: [],
+    likedShorts: [],
+    savedShorts: [],
+    repostedShorts: [],
+    storyAuthorsEngaged: {},
+  };
+}
+
 export async function loadViewerVector(env: LeavesEnv, token: string, userId: string): Promise<ViewerVector> {
   const key = cacheKeys.feedViewer(userId);
   const cached = await cacheGet(env, key, isViewerVector, 'feed_viewer_vector');
   if (cached && cached.userId === userId) return cached;
-  const fresh = await rpc(env, token, 'feed_viewer_vector', {}, isViewerVector, 'feed_viewer_vector');
-  // Defence in depth against a routing bug: a vector that names another account is never kept.
-  if (fresh.userId !== userId) throw new LeafUnavailable('failed', 'feed_viewer_vector');
-  await cacheSet(env, key, fresh, TTL.FEED_VIEWER_VECTOR, 'feed_viewer_vector');
-  return fresh;
+  try {
+    const fresh = await rpc(env, token, 'feed_viewer_vector', {}, isViewerVector, 'feed_viewer_vector');
+    // Defence in depth against a routing bug: a vector that names another account is never kept.
+    if (fresh.userId !== userId) throw new LeafUnavailable('failed', 'feed_viewer_vector');
+    await cacheSet(env, key, fresh, TTL.FEED_VIEWER_VECTOR, 'feed_viewer_vector');
+    return fresh;
+  } catch (error) {
+    // Fail open: engagement personalization waits; the shared pool still ranks by popularity.
+    if (error instanceof LeafUnavailable && error.reason === 'missing') throw error;
+    return coldViewerVector(userId);
+  }
 }
 
 /** After a toggle the Worker handled itself (Short like/save, business follow): re-read next time. */
@@ -192,9 +249,12 @@ export async function loadSession(env: LeavesEnv, userId: string, sessionId: str
 }
 
 export async function storeSession(env: LeavesEnv, userId: string, sessionId: string, ranked: readonly RankedItem[], personalized: boolean, now: number): Promise<FeedSession> {
+  // Reasons only for the first page worth — the response defaults missing keys to "recent".
+  // Storing 2k–20k reason strings per session blew isolate memory under multi-k page-0 soaks.
+  const reasonWindow = ranked.slice(0, 20);
   const session: FeedSession = {
     ids: ranked.map((item) => item.id),
-    reasons: Object.fromEntries(ranked.map((item) => [item.id, item.reason])),
+    reasons: Object.fromEntries(reasonWindow.map((item) => [item.id, item.reason])),
     personalized,
     createdAt: now,
   };
@@ -417,6 +477,7 @@ export async function refreshFeedPools(env: LeavesEnv, doFetch: typeof fetch = f
         if (!answer.ok) { logEdgeFailure(answer); failed.push(spec.name); return; }
         if (!spec.validate(answer.data)) { failed.push(spec.name); return; }
         await cacheSet(env, spec.key, answer.data, spec.ttl, spec.name);
+        rememberIsolateShared(spec.key, answer.data);
         refreshed.push(spec.name);
         return;
       }
@@ -425,6 +486,7 @@ export async function refreshFeedPools(env: LeavesEnv, doFetch: typeof fetch = f
         : [await fetchPoolViaPostgrest(env, key, doFetch, spec), null];
       if (!primary.ok || !spec.validate(primary.value)) { failed.push(spec.name); return; }
       await cacheSet(env, spec.key, primary.value, spec.ttl, spec.name);
+      rememberIsolateShared(spec.key, primary.value);
       refreshed.push(spec.name);
       if (beside === null) return;
       if (!beside.ok) { logEdgeFailure(beside); return; }

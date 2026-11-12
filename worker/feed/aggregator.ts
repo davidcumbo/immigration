@@ -56,7 +56,7 @@ import {
   storeSession, type FeedCard, type FeedSession, type LeavesEnv,
 } from './leaves';
 import {
-  decodeCursor, encodeCursor, rankPosts, rankStories, rankViralShorts,
+  decodeCursor, encodeCursor, rankPosts, rankStories, rankViralShorts, selectPostCandidates,
   type HomeCursor, type PoolPost, type PoolStory, type RankedShort,
 } from './ranker';
 
@@ -64,8 +64,12 @@ import {
 export const HOME_PAGE_SIZE = 10;
 export const HOME_STORIES_LIMIT = 12;
 export const HOME_SHORTS_LIMIT = 6;
-/** Full shared pool (matches feed_pool_posts / POOL_SIZES.posts) so capacity weight is scrollable. */
-export const HOME_SESSION_MAX_IDS = 20_000;
+/**
+ * Ranked ids kept in the Home session. Capped well below the shared pool size so page-0
+ * under multi-k concurrent isolations does not materialise 20k reason maps (Worker OOM).
+ * ~200 pages of HOME_PAGE_SIZE=10 — enough for real browsing; re-rank on a new session.
+ */
+export const HOME_SESSION_MAX_IDS = 2_000;
 /** How many posts from the viewer's own following list may join the candidates on a new session. */
 export const FOLLOWING_MERGE_MAX = 50;
 
@@ -390,13 +394,14 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   let offset = decoded?.o ?? 0;
   if (!session) {
     const extra = await followingCandidates(env, token, postPool, following);
-    // What this viewer was already shown (Redis, when on) demotes a candidate exactly like a
-    // database exposure does — the same penalty_seen, applied sooner.
+    // Rank/seen only the recent+viral cut (HOME_SESSION_MAX_IDS), not the full 20k shared pool —
+    // mapping 20k ids + Redis SISMEMBER + dual sorts was the isolate OOM path under soak.
+    const cut = selectPostCandidates(postPool, HOME_SESSION_MAX_IDS);
     const shown = withRedis
-      ? await seenAmong(env, userId, [...postPool.map((post) => post.id), ...extra.map((post) => post.id)])
+      ? await seenAmong(env, userId, [...cut.map((post) => post.id), ...extra.map((post) => post.id)])
       : new Set<string>();
     const rankingVector = shown.size > 0 ? { ...vector, seenPosts: Array.from(new Set([...vector.seenPosts, ...shown])) } : vector;
-    const ranked = rankPosts(postPool, rankingVector, settings, { nowMs }, extra).slice(0, HOME_SESSION_MAX_IDS);
+    const ranked = rankPosts(cut, rankingVector, settings, { nowMs }, extra).slice(0, HOME_SESSION_MAX_IDS);
     sessionId = newId();
     offset = 0;
     session = await storeSession(env, userId, sessionId, ranked, vector.personalized === true, nowMs);

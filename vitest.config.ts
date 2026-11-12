@@ -1,15 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
+
+const packageVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version as string;
 
 export default defineConfig({
   // Mirrors vite.config.ts's own `define`: queryClient.ts reads __BUILD_ID__
   // at module load time (it composes the persisted-cache buster from it), so
   // any test that imports that module needs the same global defined here too
   // — otherwise it's a bare, undeclared identifier and throws a
-  // ReferenceError before a single test in the file can run. The actual
-  // value doesn't matter for tests, only that it's a stable string.
+  // ReferenceError before a single test in the file can run. Version tracks
+  // package.json like the Vite production define.
   define: {
     __BUILD_ID__: JSON.stringify('test'),
-    __APP_VERSION__: JSON.stringify('1.0.6'),
+    __APP_VERSION__: JSON.stringify(packageVersion),
     // Tests run the web build's shape; the native branches are exercised through the pure
     // functions in src/lib/platform.ts, which take `native` as an argument.
     __NATIVE_APP__: 'false',
