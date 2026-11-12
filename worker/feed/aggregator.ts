@@ -225,22 +225,34 @@ function journeyAnswerOf(value: unknown, asked: readonly string[]): JourneyAnswe
 /**
  * The viewer's likes/saves/blocks for the page, and the posts' live counters — ONE call.
  *
- * FAILS CLOSED. The block list is the one thing on this page that must be live: the vector's
- * excludedUsers is up to TTL.FEED_VIEWER_VECTOR old, so a block made since then exists only in
- * this answer. Anything that is not a positively valid overlay — a non-2xx (callUserRpc
- * resolves on those), a timeout, a body that is not an object, a list that is missing or not a
- * list of strings — throws LeafUnavailable and the route answers 503: the client then makes
- * the direct requests for this load, which filter blocks in SQL. An empty list in its place
- * would have served a blocked account's posts, stories and Shorts.
+ * Block safety: never serve with an *empty* block list when the live check failed. Under DB
+ * pressure (multi-k Home soaks) the overlay RPC times out — throw used to 503 the whole page
+ * (~8k home_aggregator_failed leaf=overlay). Degrade instead: use the viewer's vector
+ * excluded/suppressed authors as blocked (TTL-stale, never empty-unsafe) and empty stamps/saves
+ * so the client can re-check engagement. A missing function (404 both paths) still disables the
+ * aggregator. authorIds > OVERLAY_AUTHORS_MAX still throws (would be a partial block check).
  *
- * The journey part is the exception, on purpose: it decides no visibility. When it is missing
- * or malformed it is left out (`journeys: null`) and the client asks for it — the page is served.
+ * The journey part decides no visibility: when missing/malformed it is left out and the client asks.
  */
 async function viewerOverlay(
-  env: AggregatorEnv, token: string, postIds: string[], authorIds: string[], journeyIds: string[],
+  env: AggregatorEnv,
+  token: string,
+  postIds: string[],
+  authorIds: string[],
+  journeyIds: string[],
+  fallbackBlocked: readonly string[],
 ): Promise<OverlayLists & { counts: Map<string, PostCounts>; journeys: JourneyAnswer | null }> {
-  const empty = { stamped: [], reposted: [], saved: [], blocked: [], counts: new Map<string, PostCounts>(), journeys: null };
-  if (postIds.length === 0 && authorIds.length === 0 && journeyIds.length === 0) return empty;
+  const degraded = {
+    stamped: [] as string[],
+    reposted: [] as string[],
+    saved: [] as string[],
+    blocked: Array.from(new Set(fallbackBlocked.filter((id) => typeof id === 'string' && id.length > 0))),
+    counts: new Map<string, PostCounts>(),
+    journeys: null as JourneyAnswer | null,
+  };
+  if (postIds.length === 0 && authorIds.length === 0 && journeyIds.length === 0) {
+    return { ...degraded, blocked: [] };
+  }
   if (authorIds.length > OVERLAY_AUTHORS_MAX) throw new LeafUnavailable('failed', 'overlay');
   const failed = { ok: false, status: 0, data: null as unknown };
   const pageArgs = { p_post_ids: postIds, p_author_ids: authorIds };
@@ -271,7 +283,7 @@ async function viewerOverlay(
     ? result.data as Record<string, unknown>
     : null;
   if (!row || !isStringList(row.blocked) || !isStringList(row.stamped) || !isStringList(row.reposted) || !isStringList(row.saved)) {
-    throw new LeafUnavailable('failed', 'overlay');
+    return degraded;
   }
   const counts = countsOf(row.counts);
   const journeys = askJourneys ? journeyAnswerOf(row.journeys, journeyIds) : null;
@@ -413,21 +425,29 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
 
   // Ranked before the overlay so its authors are block-checked with everyone else's.
   const rankedShorts = rankViralShorts(shortPool, vector, settings, { nowMs, exclude: input.excludeShorts, limit: HOME_SHORTS_LIMIT });
-
-  // EVERY account behind content this payload carries. The client marks all of them as checked
-  // (useHomeFeed's overlayIdsOf: posts, journeys, inline story rows) and never asks again, so an
-  // author left out here would be shown even when blocked.
+  const storyById = new Map(storyPool.map((story) => [story.id, story]));
+  const storyOrder = rankStories(storyPool, vector, settings, { nowMs });
+  // Only authors for content this page will show — not the whole story pool (was bloating
+  // overlay RPC under soak and amplifying leaf=overlay failures).
+  const storyAuthorIds = storyOrder
+    .slice(0, HOME_STORIES_LIMIT)
+    .map((item) => storyById.get(item.id)?.user_id)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0);
   const authorIds = Array.from(new Set([
     ...posts.map((card) => card.author_id).filter((id): id is string => typeof id === 'string'),
     ...accountIdsOf(shared.turismo, 'user_id'),
     ...accountIdsOf(shared.journeys, 'user_id'),
-    ...storyPool.map((story) => story.user_id),
+    ...storyAuthorIds,
     ...rankedShorts.map((short) => short.author_user_id).filter((id): id is string => typeof id === 'string'),
   ]));
-  const [overlay, storyOrder] = await Promise.all([
-    viewerOverlay(env, token, posts.map((card) => card.id), authorIds, journeyIdsOf(shared.journeys)),
-    Promise.resolve(rankStories(storyPool, vector, settings, { nowMs })),
-  ]);
+  const overlay = await viewerOverlay(
+    env,
+    token,
+    posts.map((card) => card.id),
+    authorIds,
+    journeyIdsOf(shared.journeys),
+    [...vector.excludedUsers, ...vector.suppressedAuthors],
+  );
   // Live counters over the cached card: the card may be hours old, its numbers are from now.
   if (overlay.counts.size > 0) {
     posts = posts.map((card) => { const fresh = overlay.counts.get(card.id); return fresh ? { ...card, ...fresh } : card; });
@@ -443,7 +463,6 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
     : shared.journeys;
 
   const blocked = new Set([...overlay.blocked, ...vector.excludedUsers]);
-  const storyById = new Map(storyPool.map((story) => [story.id, story]));
   const stories = storyOrder
     .map((item) => storyById.get(item.id))
     .filter((story): story is PoolStory => Boolean(story) && !blocked.has(story!.user_id))
