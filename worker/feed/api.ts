@@ -27,13 +27,24 @@ const EXCLUDE_MAX = 60;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * Cap concurrent assembleHomePage calls in one isolate. Under multi-k soaks, dozens of
- * page-0 ranks in the same isolate blew the 128 MB memory limit (~50k OOM events). A cheap
- * 503 is better than OOM (which surfaces as failNet/timeouts for every waiter).
+ * page-0 ranks in the same isolate blew the 128 MB memory limit (~50k OOM events). A short
+ * wait for a slot converts burst 503s into 2xx; only true saturation returns HOME_BUSY.
  */
-export const HOME_ASSEMBLE_MAX_IN_FLIGHT = 2;
+export const HOME_ASSEMBLE_MAX_IN_FLIGHT = 3;
+export const HOME_ASSEMBLE_WAIT_MS = 400;
 let homeAssembleInFlight = 0;
 export function resetHomeAssembleInFlightForTests(): void {
   homeAssembleInFlight = 0;
+}
+
+async function acquireHomeAssembleSlot(): Promise<boolean> {
+  const deadline = Date.now() + HOME_ASSEMBLE_WAIT_MS;
+  while (homeAssembleInFlight >= HOME_ASSEMBLE_MAX_IN_FLIGHT) {
+    if (Date.now() >= deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  homeAssembleInFlight += 1;
+  return true;
 }
 
 export interface HomeApiEnv {
@@ -137,14 +148,13 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
     }
   }
 
-  if (homeAssembleInFlight >= HOME_ASSEMBLE_MAX_IN_FLIGHT) {
+  if (!(await acquireHomeAssembleSlot())) {
     return deps.json(
       { error: 'Home is busy.', code: 'HOME_BUSY', retryAfterSeconds: 2 },
       503,
       { 'Retry-After': '2' },
     );
   }
-  homeAssembleInFlight += 1;
   let payload: HomePagePayload;
   try {
     payload = await (deps.assemble ?? assembleHomePage)({ env, token, userId, cursor: cursorRaw || null, excludeShorts, waitUntil: deps.waitUntil, now: deps.now });
