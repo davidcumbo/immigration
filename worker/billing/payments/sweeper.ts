@@ -31,12 +31,13 @@ import { resolveHandyPayConfig, resolveWebhookSecrets, type HandyPayConfig } fro
 import { HandyPayError } from '../handypay/errors';
 import { CORE_WEBHOOK_EVENTS, REQUIRED_WEBHOOK_EVENTS } from '../handypay/events';
 import type { HandyPayFetch } from '../handypay/client';
-import { isCheckoutSessionId, isSubscriptionId } from '../handypay/ids';
+import { isCheckoutSessionId, isPaymentIntentId, isSubscriptionId } from '../handypay/ids';
 import type { HandyPaySubscriptionPage, HandyPayWebhookEndpoint } from '../handypay/responses';
 import { isRecord } from '../handypay/untrusted';
 import { HP_BUCKETS } from './budget';
 import type { PaymentsDeps, PaymentsEnv, ProviderDeps } from './env';
 import {
+  applyPaymentIntentFromProvider,
   applySessionFromProvider,
   applySubscriptionFromProvider,
   handyPayClientFor,
@@ -201,10 +202,16 @@ async function runCheckouts(env: PaymentsEnv, deps: ProviderDeps, config: HandyP
   let checked = 0;
   for (const candidate of candidates) {
     if (budget.remaining() < 1) break;
-    const { checkout_id: checkoutId, provider_session_id: sessionId } = candidate;
+    const { checkout_id: checkoutId, provider_session_id: sessionId, provider_payment_intent: paymentIntentId } = candidate;
     // A row of the other mode cannot be read with this key (the request would be a 404): the call is not spent on it.
-    if (!isUuid(checkoutId) || !isCheckoutSessionId(sessionId) || candidate.livemode !== live) continue;
-    await applySessionFromProvider(env, deps, checkoutId, sessionId, 'background');
+    if (!isUuid(checkoutId) || candidate.livemode !== live) continue;
+    if (isCheckoutSessionId(sessionId)) {
+      await applySessionFromProvider(env, deps, checkoutId, sessionId, 'background');
+    } else if (typeof paymentIntentId === 'string' && isPaymentIntentId(paymentIntentId)) {
+      await applyPaymentIntentFromProvider(env, deps, checkoutId, paymentIntentId, 'background');
+    } else {
+      continue;
+    }
     checked += 1;
   }
   return checked;

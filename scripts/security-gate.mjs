@@ -1440,6 +1440,7 @@ export const PAYMENT_RPC_NAMES = [
   'payment_reconcile_subscriptions', 'payment_purge_events',
   'payment_card_catalog', 'payment_begin_checkout', 'payment_my_checkout', 'payment_my_card_subscription',
   'payment_card_catalog_business', 'payment_begin_business_checkout',
+  'payment_attach_payment_intent', 'payment_apply_payment_intent',
   'payment_admin_state', 'payment_admin_set_card', 'payment_admin_set_card_items', 'payment_admin_list',
   'payment_admin_list_events', 'payment_admin_begin_refund', 'payment_admin_resolve_refund', 'payment_admin_resolve',
   'payment_admin_get',
@@ -1468,7 +1469,10 @@ export const PROCESSOR_CONTRACT_MIGRATION = 'supabase/migrations/20261106120200_
  * column names and its hosts. NOT a bare case-insensitive word: `stripEach`, `stripes` and palette
  * comments contain it.
  */
-const PROCESSOR_IDENTIFIER = /\bSTRIPE_[A-Z0-9_]+|api\.stripe\.com|Stripe-Signature|\bstripe_[a-z0-9_]+|\bstripe\.com\b/i;
+// Block re-introducing Stripe as a first-party processor (UPPERCASE env keys, webhook header,
+// legacy stripe_*_id columns). Case-sensitive on purpose: HandyPay Connect uses `stripe_account`
+// and the Elements SDK lives under `@stripe/*` — those must not trip this gate.
+const PROCESSOR_IDENTIFIER = /\bSTRIPE_[A-Z0-9_]+|Stripe-Signature|\bstripe_(?:customer|subscription|invoice|price|product)_id\b/;
 /** The host list of the checkout-URL guard, and the legal text that names the payment partner. */
 const PROCESSOR_IDENTIFIER_EXEMPT = ['src/lib/trustedCheckout.ts', 'src/content/legal/'];
 /** Names that must never be an argument of a console call under worker/billing/: a credential or what authenticates a request. */

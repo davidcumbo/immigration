@@ -37,3 +37,21 @@ export const isChargeId = idPredicate('ch_');
 export const isDisputeId = idPredicate('dp_');
 export const isRefundId = idPredicate('re_');
 export const isEventId = idPredicate('evt_');
+
+/** Stripe Connect account id returned for Elements (`acct_…`). */
+export const isStripeAccountId = idPredicate('acct_');
+
+/** Stripe publishable key for Elements (`pk_test_…` / `pk_live_…`). Never a secret key. */
+const PUBLISHABLE_KEY = /^pk_(test|live)_[A-Za-z0-9]{16,200}$/;
+export function isStripePublishableKey(value: unknown): value is string {
+  return typeof value === 'string' && PUBLISHABLE_KEY.test(value);
+}
+
+/**
+ * Short-lived PaymentIntent client secret for Stripe.js (`pi_…_secret_…`).
+ * Validated before it ever reaches the browser; never logged.
+ */
+const CLIENT_SECRET = /^pi_[A-Za-z0-9_-]{6,200}_secret_[A-Za-z0-9_-]{6,200}$/;
+export function isPaymentIntentClientSecret(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 500 && CLIENT_SECRET.test(value);
+}

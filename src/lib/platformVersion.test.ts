@@ -7,24 +7,24 @@ import {
 } from './platformVersion';
 
 describe('platformVersion', () => {
-  it('exposes the platform release as 1.0.16', () => {
+  it('exposes the platform release as 1.0.17', () => {
     expect(PLATFORM_NAME).toBe('HIMMIH');
-    expect(PLATFORM_VERSION).toBe('1.0.16');
+    expect(PLATFORM_VERSION).toBe('1.0.17');
   });
 
   it('builds a Settings version copy block', () => {
     const copy = platformVersionCopy('en');
     expect(copy.brand).toBe('HIMMIH');
-    expect(copy.version).toBe('Version 1.0.16');
-    expect(copy.release).toBe('Edge auth + capacity ~100k');
+    expect(copy.version).toBe('Version 1.0.17');
+    expect(copy.release).toBe('In-app card checkout');
     expect(copy.build).toMatch(/^Build /);
     expect(copy.copyright).toMatch(/^© \d{4} HIMMIH$/);
   });
 
   it('labels product lines on Business and Ads', () => {
     expect(platformVersionCopy('pt', 'Business').brand).toBe('HIMMIH · Business');
-    expect(platformVersionCopy('pt', 'Ads').version).toBe('Versão 1.0.16');
-    expect(platformVersionCopy('pt').release).toBe('Auth na edge + capacidade ~100k');
+    expect(platformVersionCopy('pt', 'Ads').version).toBe('Versão 1.0.17');
+    expect(platformVersionCopy('pt').release).toBe('Pagamento com cartão dentro da app');
   });
 
   it('formats the build stamp as a date when numeric', () => {

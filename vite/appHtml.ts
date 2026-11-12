@@ -29,14 +29,14 @@ const SITE_SOCKETS = ['wss://immitrip.com', 'wss://www.immitrip.com'];
  */
 export const APP_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' https://challenges.cloudflare.com",
+  "script-src 'self' https://challenges.cloudflare.com https://js.stripe.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  `img-src 'self' data: blob: ${SITE_HOSTS.join(' ')} https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com https://rtk-assets.realtime.cloudflare.com`,
+  `img-src 'self' data: blob: ${SITE_HOSTS.join(' ')} https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com https://rtk-assets.realtime.cloudflare.com https://*.stripe.com`,
   "font-src 'self' data: https://fonts.gstatic.com",
   `media-src 'self' blob: ${SITE_HOSTS.join(' ')} https://*.supabase.co https://immi7.pages.dev https://rtk-assets.realtime.cloudflare.com`,
-  `connect-src 'self' ${SITE_HOSTS.join(' ')} ${SITE_SOCKETS.join(' ')} https://*.supabase.co wss://*.supabase.co wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://api.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com`,
-  `frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com ${SITE_HOSTS.join(' ')} https://*.supabase.co https://immi7.pages.dev`,
+  `connect-src 'self' ${SITE_HOSTS.join(' ')} ${SITE_SOCKETS.join(' ')} https://*.supabase.co wss://*.supabase.co wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://api.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com https://api.stripe.com https://*.stripe.com`,
+  `frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com ${SITE_HOSTS.join(' ')} https://*.supabase.co https://immi7.pages.dev https://js.stripe.com https://hooks.stripe.com https://*.stripe.com`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

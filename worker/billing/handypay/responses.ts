@@ -19,7 +19,18 @@
 import { safeHttpsHref } from '../../../src/lib/safeUrl';
 import { trustedCheckoutHref } from '../../../src/lib/trustedCheckout';
 import { sanitizeErrorCode, sanitizeRequestId } from './errors';
-import { isChargeId, isCheckoutSessionId, isCustomerId, isDisputeId, isPaymentIntentId, isRefundId, isSubscriptionId } from './ids';
+import {
+  isChargeId,
+  isCheckoutSessionId,
+  isCustomerId,
+  isDisputeId,
+  isPaymentIntentClientSecret,
+  isPaymentIntentId,
+  isRefundId,
+  isStripeAccountId,
+  isStripePublishableKey,
+  isSubscriptionId,
+} from './ids';
 import { CURSOR_AFTER_PREFIX, CURSOR_PAGE_PREFIX, PAGE_TOKEN } from './requests';
 import { isRecord, isUnixSeconds, own, readMetadata } from './untrusted';
 
@@ -82,6 +93,28 @@ export interface HandyPayCheckoutSession {
 /** A session just created: its `url` is present and is on the checkout allowlist, or it would not have been returned. */
 export interface CreatedCheckoutSession extends HandyPayCheckoutSession {
   readonly url: string;
+}
+
+/**
+ * Embedded PaymentIntent for Stripe Elements. Create answers include the client secret once;
+ * GET never returns it. Secrets are validated before leaving the Worker and must never be logged.
+ */
+export interface HandyPayPaymentIntent {
+  readonly id: string;
+  /** Stripe PaymentIntent status token (requires_payment_method, succeeded, canceled, …). */
+  readonly status: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly metadata: Readonly<Record<string, string>>;
+  readonly clientSecret: string | null;
+  readonly publishableKey: string | null;
+  readonly stripeAccount: string | null;
+}
+
+export interface CreatedPaymentIntent extends HandyPayPaymentIntent {
+  readonly clientSecret: string;
+  readonly publishableKey: string;
+  readonly stripeAccount: string;
 }
 
 export type HandyPaySubscriptionInterval = 'day' | 'week' | 'month' | 'year';
@@ -413,8 +446,46 @@ function lenient<T>(map: (data: unknown) => T): (data: unknown) => T | null {
   };
 }
 
+function paymentIntentOf(data: unknown): HandyPayPaymentIntent {
+  const fields = recordOf(data);
+  const clientSecretRaw = own(fields, 'client_secret');
+  const publishableKeyRaw = own(fields, 'publishable_key');
+  const stripeAccountRaw = own(fields, 'stripe_account');
+  const clientSecret =
+    absent(clientSecretRaw) ? null : isPaymentIntentClientSecret(clientSecretRaw) ? clientSecretRaw : malformed();
+  const publishableKey =
+    absent(publishableKeyRaw) ? null : isStripePublishableKey(publishableKeyRaw) ? publishableKeyRaw : malformed();
+  const stripeAccount =
+    absent(stripeAccountRaw) ? null : isStripeAccountId(stripeAccountRaw) ? stripeAccountRaw : malformed();
+  return {
+    id: requiredId(fields, 'id', isPaymentIntentId),
+    status: requiredLabel(fields, 'status'),
+    amount: requiredAmount(fields, 'amount'),
+    currency: requiredCurrency(fields, 'currency'),
+    metadata: readMetadata(own(fields, 'metadata')),
+    clientSecret,
+    publishableKey,
+    stripeAccount,
+  };
+}
+
+function createdPaymentIntentOf(data: unknown): CreatedPaymentIntent {
+  const intent = paymentIntentOf(data);
+  if (intent.clientSecret === null || intent.publishableKey === null || intent.stripeAccount === null) {
+    return malformed();
+  }
+  return {
+    ...intent,
+    clientSecret: intent.clientSecret,
+    publishableKey: intent.publishableKey,
+    stripeAccount: intent.stripeAccount,
+  };
+}
+
 export const parseCheckoutSession = lenient(sessionOf);
 export const parseCreatedCheckoutSession = lenient(createdSessionOf);
+export const parsePaymentIntent = lenient(paymentIntentOf);
+export const parseCreatedPaymentIntent = lenient(createdPaymentIntentOf);
 export const parseSubscription = lenient(subscriptionOf);
 export const parseSubscriptionPage = lenient(subscriptionPageOf);
 export const parseRefund = lenient(refundOf);

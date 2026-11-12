@@ -27,7 +27,8 @@ export interface RpcEnv {
 }
 
 export const PAYMENTS_SERVICE_RPCS = new Set([
-  'payment_attach_session', 'payment_fail_checkout', 'payment_resolve_subject', 'payment_touch_check',
+  'payment_attach_session', 'payment_attach_payment_intent', 'payment_fail_checkout', 'payment_resolve_subject', 'payment_touch_check',
+  'payment_apply_payment_intent',
   'payment_apply_session', 'payment_apply_subscription', 'payment_flag_reversal', 'payment_finish_refund',
   'payment_event_claim', 'payment_event_take', 'payment_event_finish', 'payment_event_due',
   'payment_sweep_candidates', 'payment_subscription_candidates', 'payment_task_due', 'payment_task_finish',

@@ -4,10 +4,11 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
 import { cn } from '../../lib/utils';
 import { navigateToCheckout } from '../../lib/navigateToCheckout';
-import type { PaymentErrorCode } from '../../lib/paymentContract';
+import type { PaymentErrorCode, StartEmbeddedCheckoutResponse } from '../../lib/paymentContract';
 import { forgetPendingCheckout, rememberPendingCheckout } from '../../lib/paymentReturn';
 import { PaymentRequestError, startCardCheckout } from '../../lib/paymentsClient';
 import { Modal } from '../ui/Modal';
+import { PaymentElementModal } from './PaymentElementModal';
 
 /** The copy of each way a card start can fail; anything else is the general sentence. */
 const START_FAILURE_KEYS: Partial<Record<PaymentErrorCode, string>> = {
@@ -59,6 +60,8 @@ export interface PaymentMethodSheetProps {
   /** Today's manual flow, unchanged: the page's own handler (it reports its own failures). */
   onChooseManual: () => Promise<void>;
   onClose: () => void;
+  /** Called after an embedded card payment settles (credits/plans refresh). */
+  onCardPaid?: () => void;
   /** Stacking layer, for a sheet opened over a surface that sits above the usual dialogs (the chat). */
   layer?: string;
 }
@@ -68,13 +71,12 @@ export interface PaymentMethodSheetProps {
  * server said card is open for the item: with card closed the page never renders it and runs its manual
  * handler directly, so the screen is exactly today's.
  *
- * Card starts a hosted checkout and leaves for it. The sheet stays busy while the browser leaves (a
- * second click would start a second checkout) and is released by a bfcache return, where the page comes
- * back as it was left. A refusal is a red sentence for its code inside the sheet; the bank transfer
- * stays available beside it.
+ * Card opens an in-app Payment Element for credit packs (PCI via Stripe iframes), or a hosted
+ * checkout for subscriptions. The sheet stays busy while work is in flight. A refusal is a red
+ * sentence for its code inside the sheet; the bank transfer stays available beside it.
  */
 export function PaymentMethodSheet({
-  purpose, itemId, itemLabel, priceLabel, currency, recurringPriceLabel, userId, pendingRequestNote, replaceNote, onChooseManual, onClose, layer,
+  purpose, itemId, itemLabel, priceLabel, currency, recurringPriceLabel, userId, pendingRequestNote, replaceNote, onChooseManual, onClose, onCardPaid, layer,
 }: PaymentMethodSheetProps) {
   const { t, language } = useLanguage();
   const ids = useId();
@@ -82,6 +84,7 @@ export function PaymentMethodSheet({
   const [failureKey, setFailureKey] = useState<string | null>(null);
   // The member pressed Close (or Escape, or the backdrop) while the card checkout was still opening: he is told why nothing happened.
   const [closeRefused, setCloseRefused] = useState(false);
+  const [embedded, setEmbedded] = useState<StartEmbeddedCheckoutResponse | null>(null);
   // State lags a click: the ref is what makes a second click in the same frame a no-op.
   const inFlight = useRef(false);
   const cardButton = useRef<HTMLButtonElement>(null);
@@ -118,7 +121,13 @@ export function PaymentMethodSheet({
     try {
       const started = await startCardCheckout(purpose, itemId, userId);
       rememberPendingCheckout({ checkoutId: started.checkout_id, purpose });
-      // Redirecting: busy stays set until the page is gone (or comes back from the cache).
+      if (started.mode === 'embedded') {
+        setEmbedded(started);
+        inFlight.current = false;
+        setBusy(null);
+        return;
+      }
+      // Hosted redirect: busy stays set until the page is gone (or comes back from the cache).
       if (navigateToCheckout(started.url)) return;
       forgetPendingCheckout();
       setFailureKey('payCardFailed');
@@ -154,6 +163,24 @@ export function PaymentMethodSheet({
   const statusKey = busy === 'card' ? (closeRefused ? 'payCardStillOpening' : 'payCardOpening') : null;
   const cardDescription = [`${ids}-card-promise`, ...(recurringPriceLabel === undefined ? [] : [`${ids}-card-terms`]), `${ids}-card-charge`].join(' ');
   const manualDescription = [`${ids}-manual-promise`, ...(recurringPriceLabel === undefined ? [] : [`${ids}-manual-terms`])].join(' ');
+
+  if (embedded !== null) {
+    return (
+      <PaymentElementModal
+        session={embedded}
+        itemLabel={itemLabel}
+        priceLabel={priceLabel}
+        userId={userId}
+        layer={layer}
+        onPaid={() => onCardPaid?.()}
+        onClose={() => {
+          setEmbedded(null);
+          forgetPendingCheckout();
+          onClose();
+        }}
+      />
+    );
+  }
 
   return (
     <Modal title={`${itemLabel} · ${priceLabel}`} onClose={requestClose} layer={layer}>

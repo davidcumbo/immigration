@@ -62,11 +62,28 @@ export interface CheckoutView {
 export interface StartPackCheckoutRequest { package_id: string }
 export interface StartPlanCheckoutRequest { plan_id: string }
 export interface StartAdsDepositRequest { account_id: string; amount_cents: number }
-export interface StartCheckoutResponse {
+/** Hosted HandyPay page (subscriptions / Ads deposits). */
+export interface StartHostedCheckoutResponse {
+  mode: 'hosted';
   url: string;                        // already passed trustedCheckoutHref in the Worker; the browser checks again
   checkout_id: string;
   reused: boolean;
 }
+/**
+ * In-app Stripe Payment Element. Secrets are short-lived, never logged, and never enough to
+ * charge alone — settlement still requires our webhook/confirm path with ownership checks.
+ */
+export interface StartEmbeddedCheckoutResponse {
+  mode: 'embedded';
+  checkout_id: string;
+  reused: boolean;
+  client_secret: string;
+  publishable_key: string;
+  stripe_account: string;
+  amount_minor: number;
+  currency: string;
+}
+export type StartCheckoutResponse = StartHostedCheckoutResponse | StartEmbeddedCheckoutResponse;
 
 // POST /api/billing/confirm, POST /api/ads/billing/confirm
 export interface ConfirmRequest { checkout_id: string }

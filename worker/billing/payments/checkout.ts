@@ -34,16 +34,33 @@ import {
 import { trustedCheckoutHref } from '../../../src/lib/trustedCheckout';
 import { resolveHandyPayConfig, type HandyPayConfig } from '../handypay/config';
 import { HandyPayError } from '../handypay/errors';
-import { isCheckoutSessionId } from '../handypay/ids';
+import {
+  isCheckoutSessionId,
+  isPaymentIntentClientSecret,
+  isPaymentIntentId,
+  isStripeAccountId,
+  isStripePublishableKey,
+} from '../handypay/ids';
 import type { SubscriptionInterval } from '../handypay/requests';
-import type { CreatedCheckoutSession } from '../handypay/responses';
+import type { CreatedCheckoutSession, CreatedPaymentIntent } from '../handypay/responses';
 import { isCurrencyCode, isRecord, own } from '../handypay/untrusted';
 import { HP_BUDGET_WINDOW_SECONDS, takeMemberShare } from './budget';
 import type { PaymentsDeps, PaymentsEnv } from './env';
 import { returnUrls, type ReturnTarget } from './gate';
 import { lineItemName, type NameKey } from './names';
-import { applySessionFromProvider, handyPayClientFor, isUuid, noteProviderFailure } from './process';
+import {
+  applyPaymentIntentFromProvider,
+  applySessionFromProvider,
+  handyPayClientFor,
+  isUuid,
+  noteProviderFailure,
+} from './process';
 import { memberRpc, PaymentRpcError, paymentsServiceRpc } from './service';
+
+/** One-shot credit packs render Payment Element in-app. Subscriptions and Ads deposits stay on hosted Checkout. */
+function usesEmbeddedElement(purpose: PaymentPurpose): boolean {
+  return purpose === 'credit_pack' || purpose === 'business_credits';
+}
 
 export interface CheckoutPrincipal {
   readonly userId: string;
@@ -114,7 +131,8 @@ interface Begun {
 interface NeedsVerify {
   readonly kind: 'needs_verify';
   readonly checkoutId: string;
-  readonly providerSessionId: string;
+  readonly providerSessionId: string | null;
+  readonly providerPaymentIntent: string | null;
   readonly checkoutUrl: string | null;
 }
 
@@ -126,7 +144,12 @@ function parseBegin(answer: unknown): Begun | NeedsVerify | null {
   const checkoutUrl = answer.checkout_url === null || answer.checkout_url === undefined ? null : answer.checkout_url;
   if (!isUuid(checkoutId) || (checkoutUrl !== null && typeof checkoutUrl !== 'string')) return null;
   if (answer.needs_verify === true) {
-    return isCheckoutSessionId(answer.provider_session_id) ? { kind: 'needs_verify', checkoutId, providerSessionId: answer.provider_session_id, checkoutUrl } : null;
+    const sessionId = answer.provider_session_id;
+    const intentId = answer.provider_payment_intent;
+    const providerSessionId = isCheckoutSessionId(sessionId) ? sessionId : null;
+    const providerPaymentIntent = isPaymentIntentId(intentId) ? intentId : null;
+    if (providerSessionId === null && providerPaymentIntent === null) return null;
+    return { kind: 'needs_verify', checkoutId, providerSessionId, providerPaymentIntent, checkoutUrl };
   }
   const nameKey = NAME_KEYS.find((key) => key === answer.name_key);
   const amount = answer.amount_minor;
@@ -259,7 +282,64 @@ async function failCheckout(env: PaymentsEnv, checkoutId: string, code: string):
 function reusedOutcome(checkoutId: string, url: string | null): CheckoutOutcome {
   const href = trustedCheckoutHref(url);
   // A stored URL the allowlist no longer accepts is not followed, and not guessed at either.
-  return href === undefined ? refusal('provider_unavailable', 502) : { ok: true, value: { url: href, checkout_id: checkoutId, reused: true } };
+  return href === undefined
+    ? refusal('provider_unavailable', 502)
+    : { ok: true, value: { mode: 'hosted', url: href, checkout_id: checkoutId, reused: true } };
+}
+
+function embeddedOutcome(begun: Begun, created: CreatedPaymentIntent, reused: boolean): CheckoutOutcome {
+  if (
+    !isPaymentIntentClientSecret(created.clientSecret)
+    || !isStripePublishableKey(created.publishableKey)
+    || !isStripeAccountId(created.stripeAccount)
+  ) {
+    return refusal('provider_unavailable', 502);
+  }
+  return {
+    ok: true,
+    value: {
+      mode: 'embedded',
+      checkout_id: begun.checkoutId,
+      reused,
+      client_secret: created.clientSecret,
+      publishable_key: created.publishableKey,
+      stripe_account: created.stripeAccount,
+      amount_minor: begun.amountMinor,
+      currency: begun.currency,
+    },
+  };
+}
+
+async function createIntent(
+  env: PaymentsEnv,
+  deps: PaymentsDeps,
+  config: HandyPayConfig,
+  begun: Begun,
+): Promise<CreatedPaymentIntent | Failed> {
+  const name = lineItemName(begun.nameKey, begun.snapshot);
+  if (name === null) return { failureCode: 'name_refused', refusal: refusal('card_unavailable', 409) };
+  const client = handyPayClientFor(config, deps, 'create', CREATE_TIMEOUT_MS);
+  try {
+    return await client.createPaymentIntent({
+      amount: begun.amountMinor,
+      currency: begun.currency,
+      description: name,
+      metadata: { order_id: begun.checkoutId, purpose: begun.purpose },
+    });
+  } catch (error) {
+    if (!(error instanceof HandyPayError)) throw error;
+    await noteProviderFailure(env, deps, error);
+    console.error(
+      JSON.stringify({
+        msg: 'payment_checkout_failed',
+        purpose: begun.purpose,
+        code: error.code ?? error.kind,
+        status: error.status,
+        request_id: error.requestId,
+      }),
+    );
+    return failedByProvider(error);
+  }
 }
 
 async function openNewSession(env: PaymentsEnv, deps: PaymentsDeps, config: HandyPayConfig, target: ReturnTarget, begun: Begun): Promise<CheckoutOutcome> {
@@ -285,25 +365,68 @@ async function openNewSession(env: PaymentsEnv, deps: PaymentsDeps, config: Hand
     await failCheckout(env, begun.checkoutId, 'attach_failed');
     return refusal('provider_unavailable', 503);
   }
-  console.log(JSON.stringify({ msg: 'payment_checkout_created', purpose: begun.purpose, reused: false }));
-  return { ok: true, value: { url: href, checkout_id: begun.checkoutId, reused: false } };
+  console.log(JSON.stringify({ msg: 'payment_checkout_created', purpose: begun.purpose, mode: 'hosted', reused: false }));
+  return { ok: true, value: { mode: 'hosted', url: href, checkout_id: begun.checkoutId, reused: false } };
+}
+
+async function openNewIntent(env: PaymentsEnv, deps: PaymentsDeps, config: HandyPayConfig, begun: Begun): Promise<CheckoutOutcome> {
+  const created = await createIntent(env, deps, config, begun);
+  if ('failureCode' in created) {
+    await failCheckout(env, begun.checkoutId, created.failureCode);
+    return created.refusal;
+  }
+  let attached: unknown;
+  try {
+    attached = await paymentsServiceRpc(env, 'payment_attach_payment_intent', {
+      p_checkout_id: begun.checkoutId,
+      p_payment_intent: created.id,
+    });
+  } catch (error) {
+    if (!(error instanceof PaymentRpcError)) throw error;
+    attached = null;
+  }
+  if (!isRecord(attached) || attached.ok !== true || attached.status !== 'open') {
+    await failCheckout(env, begun.checkoutId, 'attach_failed');
+    return refusal('provider_unavailable', 503);
+  }
+  console.log(JSON.stringify({ msg: 'payment_checkout_created', purpose: begun.purpose, mode: 'embedded', reused: false }));
+  const outcome = embeddedOutcome(begun, created, false);
+  if (!outcome.ok) {
+    await failCheckout(env, begun.checkoutId, 'untrusted_elements');
+  }
+  return outcome;
 }
 
 /**
  * The attempt the database says may be older than the reuse window: HandyPay is asked once (lane `confirm`)
- * before anything else. Only an `expired` session allows a new attempt, and only once.
+ * before anything else. Only an `expired` attempt allows a new one, and only once.
+ * Embedded intents never reuse a client secret (GET never returns it) — unpaid → again.
  */
 async function resolveStale(env: PaymentsEnv, deps: PaymentsDeps, principal: CheckoutPrincipal, stale: NeedsVerify): Promise<'reuse' | 'again' | Refusal> {
   // The same per-member share of the confirm lane as the member's return (L1-2).
   if (!(await takeMemberShare(deps.allowRateLimit, principal.userId, 'confirm'))) return refusal('provider_unavailable', 503);
-  switch (await applySessionFromProvider(env, deps, stale.checkoutId, stale.providerSessionId, 'confirm')) {
+  if (stale.providerSessionId !== null) {
+    switch (await applySessionFromProvider(env, deps, stale.checkoutId, stale.providerSessionId, 'confirm')) {
+      case 'not_paid':
+        return 'reuse';
+      case 'expired':
+        return 'again';
+      case 'completed':
+      case 'review':
+        return refusal('checkout_in_progress', 409);
+      case 'deferred':
+        return refusal('provider_unavailable', 503);
+    }
+  }
+  if (stale.providerPaymentIntent === null) return refusal('provider_unavailable', 503);
+  switch (await applyPaymentIntentFromProvider(env, deps, stale.checkoutId, stale.providerPaymentIntent, 'confirm')) {
     case 'not_paid':
-      return 'reuse';
     case 'expired':
+      // Client secrets are not re-issued by GET: expire the row's attempt path by starting fresh.
+      await failCheckout(env, stale.checkoutId, 'intent_recreate');
       return 'again';
     case 'completed':
     case 'review':
-      // Paid after all: the normal completion owns the row, the member's return screen shows it.
       return refusal('checkout_in_progress', 409);
     case 'deferred':
       return refusal('provider_unavailable', 503);
@@ -357,8 +480,11 @@ export async function createCardCheckout(
   }
 
   if (answer.reused) {
-    console.log(JSON.stringify({ msg: 'payment_checkout_created', purpose: answer.purpose, reused: true }));
+    console.log(JSON.stringify({ msg: 'payment_checkout_created', purpose: answer.purpose, mode: 'hosted', reused: true }));
     return reusedOutcome(answer.checkoutId, answer.checkoutUrl);
+  }
+  if (usesEmbeddedElement(answer.purpose)) {
+    return openNewIntent(env, deps, config, answer);
   }
   return openNewSession(env, deps, config, target, answer);
 }

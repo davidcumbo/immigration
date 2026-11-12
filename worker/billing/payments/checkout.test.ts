@@ -61,15 +61,29 @@ const BEGIN = {
 function database(begin: RpcScript = rpcOk(BEGIN.credit_pack)): void {
   h.rpc.script('payment_begin_checkout', begin);
   h.rpc.script('payment_attach_session', rpcOk({ ok: true, status: 'open' }));
+  h.rpc.script('payment_attach_payment_intent', rpcOk({ ok: true, status: 'open' }));
   h.rpc.script('payment_fail_checkout', rpcOk({ ok: true, status: 'failed' }));
   h.rpc.script('payment_record_provider_failure', rpcOk({ ok: true, status: 'ok', degraded_until: null }));
   h.rpc.script('payment_resolve_subject', rpcOk({ found: false }));
   h.rpc.script('payment_apply_session', rpcOk({ ok: true, result: 'not_paid' }));
+  h.rpc.script('payment_apply_payment_intent', rpcOk({ ok: true, result: 'not_paid' }));
 }
 
-function created(outcome: CheckoutOutcome): { url: string; checkout_id: string; reused: boolean } {
+function created(outcome: CheckoutOutcome): Extract<CheckoutOutcome, { ok: true }>['value'] {
   if (!outcome.ok) throw new Error(`expected a checkout, got ${outcome.code} ${outcome.status}`);
   return outcome.value;
+}
+
+function hosted(outcome: CheckoutOutcome): { mode: 'hosted'; url: string; checkout_id: string; reused: boolean } {
+  const value = created(outcome);
+  if (value.mode !== 'hosted') throw new Error(`expected hosted checkout, got ${value.mode}`);
+  return value;
+}
+
+function embedded(outcome: CheckoutOutcome): Extract<Extract<CheckoutOutcome, { ok: true }>['value'], { mode: 'embedded' }> {
+  const value = created(outcome);
+  if (value.mode !== 'embedded') throw new Error(`expected embedded checkout, got ${value.mode}`);
+  return value;
 }
 
 const posts = (): { operation: string; body: Record<string, unknown> }[] =>
@@ -79,50 +93,52 @@ const failedWith = (): unknown[] => h.rpc.callsOf('payment_fail_checkout').map((
 const providerFailures = (): unknown[][] => h.rpc.callsOf('payment_record_provider_failure').map((call) => [call.args.p_code, call.args.p_retry_seconds]);
 
 describe('a card checkout, end to end', () => {
-  it('begins as the member, creates the session at HandyPay, attaches it with the service key, and only then returns the URL (call order begin -> create -> attach)', async () => {
+  it('begins as the member, creates a PaymentIntent at HandyPay, attaches it with the service key, and only then returns Elements credentials', async () => {
     // The global fetch carries HandyPay too, so the harness sees the true order of every outbound call.
     start({ injectHandyPayFetch: false });
     database();
-    const value = created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN));
+    const value = embedded(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN));
 
     expect(value.reused).toBe(false);
     expect(value.checkout_id).toBe(CHECKOUT);
-    const session = h.handypay.session(value.url.split('/').at(-1) ?? '');
-    expect(value.url).toBe(`${TRUSTED_CHECKOUT_ORIGIN}/c/pay/${session?.id}`);
+    expect(value.client_secret).toMatch(/^pi_.*_secret_/);
+    expect(value.publishable_key).toMatch(/^pk_test_/);
+    expect(value.stripe_account).toMatch(/^acct_/);
+    expect(value.amount_minor).toBe(1499);
+    expect(value.currency).toBe('usd');
 
     const order = h.outbound.map((entry) => entry.url.replace('https://db.test/rest/v1/rpc/', 'rpc:').replace('https://api.handypay.me/api/v1', 'hp:'));
-    expect(order).toEqual(['rpc:payment_begin_checkout', 'hp:/payment-sessions', 'rpc:payment_attach_session']);
+    expect(order).toEqual(['rpc:payment_begin_checkout', 'hp:/payment-intents', 'rpc:payment_attach_payment_intent']);
 
     const begin = h.rpc.callsOf('payment_begin_checkout')[0];
     expect(begin.credential).toBe('member');
     expect(begin.userId).toBe(MEMBER_ID);
     expect(begin.args).toEqual({ p_purpose: 'credit_pack', p_item_id: PACK, p_livemode: false });
-    const attach = h.rpc.callsOf('payment_attach_session')[0];
+    const attach = h.rpc.callsOf('payment_attach_payment_intent')[0];
     expect(attach.credential).toBe('service');
-    expect(attach.args).toEqual({ p_checkout_id: CHECKOUT, p_session_id: session?.id, p_checkout_url: value.url });
+    expect(attach.args.p_checkout_id).toBe(CHECKOUT);
+    expect(String(attach.args.p_payment_intent)).toMatch(/^pi_/);
     expect(h.rpc.callsOf('payment_fail_checkout')).toHaveLength(0);
     expect(logged.some((line) => line.includes('payment_checkout_created'))).toBe(true);
   });
 
-  it('sends HandyPay exactly the documented request: the database\'s price and name, our return URLs, the metadata {order_id, purpose}, fees never passed on', async () => {
+  it('sends HandyPay exactly the documented PaymentIntent request: the database\'s price and name, metadata {order_id, purpose}, fees never passed on', async () => {
     start();
     database();
     // A client that tried to bring its own amount, name or e-mail: none of it exists for this function.
     const hostile = { purpose: 'credit_pack', itemId: PACK, amountMinor: 1, amount: 1, name: 'Visa', customerEmail: 'a@b.test' } as CheckoutRequest;
-    created(await createCardCheckout(h.env, h.deps, principal(), hostile, MAIN));
+    embedded(await createCardCheckout(h.env, h.deps, principal(), hostile, MAIN));
 
     const request = h.handypay.requests[0];
     expect(request.method).toBe('POST');
     expect(request.headers.authorization).toBe(`Bearer ${TEST_API_KEY}`);
     expect(request.body).toEqual({
-      line_items: [{ amount: 1499, currency: 'usd', name: 'HIMMIH AI credits - 75', quantity: 1 }],
-      success_url: `https://immitrip.com/credits?payment=return&checkout=${CHECKOUT}`,
-      cancel_url: `https://immitrip.com/credits?payment=cancelled&checkout=${CHECKOUT}`,
+      amount: 1499,
+      currency: 'usd',
+      description: 'HIMMIH AI credits - 75',
       pass_fees_to_customer: false,
       metadata: { order_id: CHECKOUT, purpose: 'credit_pack' },
     });
-    // The return URL carries OUR id; the provider's placeholder is never used, in any spelling.
-    expect(request.bodyText).not.toMatch(/CHECKOUT_SESSION_ID/i);
     expect(request.bodyText).not.toContain('customer_email');
     expect(request.signal.aborted).toBe(false);
   });
@@ -161,8 +177,8 @@ describe('a card checkout, end to end', () => {
 
   it('comes back to the origin the member started on (www included)', async () => {
     start();
-    database();
-    created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, WWW));
+    database(rpcOk(BEGIN.ai_plan));
+    created(await createCardCheckout(h.env, h.deps, principal(), PLAN_REQUEST, WWW));
     expect(posts()[0].body.success_url).toBe(`https://www.immitrip.com/credits?payment=return&checkout=${CHECKOUT}`);
   });
 
@@ -284,6 +300,7 @@ describe('an attempt that is already open', () => {
     start();
     database(rpcOk({ ...BEGIN.credit_pack, reused: true, checkout_url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/cs_test_FAKE00000001` }));
     expect(created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN))).toEqual({
+      mode: 'hosted',
       url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/cs_test_FAKE00000001`,
       checkout_id: CHECKOUT,
       reused: true,
@@ -325,7 +342,12 @@ describe('an attempt older than the reuse window is read at HandyPay before anyt
     const session = await staleSession();
     database(rpcOk(stale(session)));
     h.rpc.script('payment_resolve_subject', resolved(session));
-    expect(created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN))).toEqual({ url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/${session}`, checkout_id: CHECKOUT, reused: true });
+    expect(created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN))).toEqual({
+      mode: 'hosted',
+      url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/${session}`,
+      checkout_id: CHECKOUT,
+      reused: true,
+    });
     expect(h.handypay.requests.map((request) => request.operation)).toEqual(['getPaymentSession']);
     expect(h.rpc.callsOf('payment_begin_checkout')).toHaveLength(1);
     expect(h.rateLimitAsks.map((ask) => ask.kind)).toEqual(['hp-create-member', 'hp-confirm-member', 'hp-confirm']);
@@ -364,7 +386,7 @@ describe('an attempt older than the reuse window is read at HandyPay before anyt
     const value = created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN));
     expect(value.reused).toBe(false);
     expect(h.rpc.callsOf('payment_begin_checkout')).toHaveLength(2);
-    expect(h.handypay.requests.map((request) => request.operation)).toEqual(['getPaymentSession', 'createPaymentSession']);
+    expect(h.handypay.requests.map((request) => request.operation)).toEqual(['getPaymentSession', 'createPaymentIntent']);
     expect(h.rpc.callsOf('payment_apply_session')[0].args).toMatchObject({ p_session_status: 'expired' });
   });
 
@@ -461,7 +483,10 @@ describe('HandyPay does not cooperate: the row is failed at once, the member can
   });
 
   it('a session on a host the allowlist does not trust is never returned; the host (not the URL) is logged for the owner', async () => {
-    const outcome = await failing({ type: 'untrusted_url' });
+    start();
+    database(rpcOk(BEGIN.ad_deposit));
+    h.handypay.failNext({ type: 'untrusted_url' });
+    const outcome = await createCardCheckout(h.env, h.deps, principal(), ADS_REQUEST, ADS_RETURN_TARGET);
     expect(outcome).toEqual({ ok: false, code: 'provider_unavailable', status: 502 });
     expect(failedWith()).toEqual([[CHECKOUT, 'invalid_response']]);
     expect(h.rpc.callsOf('payment_attach_session')).toHaveLength(0);
@@ -515,7 +540,7 @@ describe('a session HandyPay made that our row cannot point at', () => {
   ])('%s: the URL is never returned, the row is failed', async (_name, reply) => {
     start();
     database();
-    h.rpc.script('payment_attach_session', reply);
+    h.rpc.script('payment_attach_payment_intent', reply);
     expect(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN)).toEqual({ ok: false, code: 'provider_unavailable', status: 503 });
     expect(failedWith()).toEqual([[CHECKOUT, 'attach_failed']]);
   });
@@ -525,16 +550,28 @@ describe('logging is payload-free', () => {
   it('writes no key, secret, token, session id or URL on the success path or on a failure path', async () => {
     start({ apiKey: TEST_LIVE_API_KEY });
     database();
-    const value = created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN));
+    const value = embedded(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN));
     h.handypay.failNext({ type: 'http', status: 429, retryAfter: '60' });
     await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN);
+    // Hosted untrusted-url fault only applies to session creates; ads deposit still uses sessions.
+    database(rpcOk(BEGIN.ad_deposit));
     h.handypay.failNext({ type: 'untrusted_url' });
-    await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN);
+    await createCardCheckout(h.env, h.deps, principal(), ADS_REQUEST, ADS_RETURN_TARGET);
 
     expect(logged.length).toBeGreaterThan(0);
     const all = logged.join('\n');
-    const sessionId = value.url.split('/').at(-1) ?? '';
-    for (const secret of [TEST_LIVE_API_KEY, TEST_WEBHOOK_SECRET, h.member.token, sessionId, TRUSTED_CHECKOUT_ORIGIN, 'Bearer', 'immitrip.com', MEMBER_ID]) {
+    for (const secret of [
+      TEST_LIVE_API_KEY,
+      TEST_WEBHOOK_SECRET,
+      h.member.token,
+      value.client_secret,
+      value.publishable_key,
+      value.stripe_account,
+      TRUSTED_CHECKOUT_ORIGIN,
+      'Bearer',
+      'immitrip.com',
+      MEMBER_ID,
+    ]) {
       expect(all).not.toContain(secret);
     }
     for (const line of logged) expect(() => JSON.parse(line)).not.toThrow();

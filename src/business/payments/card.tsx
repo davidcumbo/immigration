@@ -4,21 +4,21 @@ import { BusinessApiError, confirmCardCheckout, getCardMethods, startCardCheckou
 import { ErrorNote, Notice } from '../ui';
 import { useBusinessT } from '../i18n';
 import { navigateToCheckout } from '../../lib/navigateToCheckout';
-import type { BusinessMethodsResponse, BusinessPaymentPurpose, CheckoutState } from '../../lib/paymentContract';
+import type {
+  BusinessMethodsResponse,
+  BusinessPaymentPurpose,
+  CheckoutState,
+  StartEmbeddedCheckoutResponse,
+} from '../../lib/paymentContract';
 import { forgetPendingCheckout, readPaymentReturn, readPendingCheckout, rememberPendingCheckout } from '../../lib/paymentReturn';
 import { PAYMENT_RESUME_OFFSETS_MS, settleCheckout } from '../../lib/paymentSettle';
 
 /**
- * Card payments on the Plan and Panfilo.ai pages, the HIMMIH Ads Billing pattern (src/ads/pages/Billing.tsx) with the
- * Business client: whether the card is open for each plan or pack (the server's answer for THIS organization, the bank
- * transfer always stays), leaving for the hosted page, and the notice when the member comes back. Nothing here decides
- * a price or believes the address bar: the return link carries OUR checkout id only, and the server says what happened.
+ * Card payments on the Plan and Panfilo.ai pages. Credit packs open an in-app Payment Element;
+ * Business plans still leave for the hosted page. Nothing here decides a price or believes the
+ * address bar: settlement is always confirm/webhook with ownership checks.
  */
 
-/**
- * The plans or packs the card is open for, keyed by code, or null while asking and when it is closed (a failed
- * answer is closed too). `enabled` false (no permission, not verified) asks nothing.
- */
 export function useCardMethods(orgId: string | null, purpose: BusinessPaymentPurpose, enabled: boolean): BusinessMethodsResponse['card']['items'] | null {
   const [items, setItems] = useState<BusinessMethodsResponse['card']['items'] | null>(null);
   useEffect(() => {
@@ -33,17 +33,25 @@ export function useCardMethods(orgId: string | null, purpose: BusinessPaymentPur
   return items;
 }
 
+export type PayByCardResult =
+  | { status: 'leaving' }
+  | { status: 'embedded'; session: StartEmbeddedCheckoutResponse }
+  | { status: 'refused'; message: string };
+
 /**
- * Leaves for the hosted page. Resolves to null once the browser is leaving, or to the message to show (the start
- * failed, or the address it answered is not one the platform trusts).
+ * Starts card checkout. Embedded packs return credentials for Payment Element; hosted plans
+ * navigate away. Resolves `refused` when the start fails or the hosted URL is not trusted.
  */
-export async function payByCard(orgId: string, purpose: BusinessPaymentPurpose, code: string, blocked: string): Promise<string | null> {
+export async function payByCard(orgId: string, purpose: BusinessPaymentPurpose, code: string, blocked: string): Promise<PayByCardResult> {
   const started = await startCardCheckout(orgId, purpose, code);
-  // Remembered before leaving: a sign-in in between can drop the return link's query.
   rememberPendingCheckout({ checkoutId: started.checkout_id, purpose });
-  if (navigateToCheckout(started.url)) return null;
+  if (started.mode === 'embedded') {
+    return { status: 'embedded', session: started };
+  }
+  const url = 'url' in started && typeof started.url === 'string' ? started.url : undefined;
+  if (url && navigateToCheckout(url)) return { status: 'leaving' };
   forgetPendingCheckout();
-  return blocked;
+  return { status: 'refused', message: blocked };
 }
 
 /** Coming back to the page from the hosted page with the Back button (bfcache) must not leave a button stuck on "Opening…". */
@@ -87,8 +95,6 @@ export function useCardReturn(purpose: BusinessPaymentPurpose, onCompleted: () =
     const stored = readPendingCheckout();
     const returned = readPaymentReturn(search, stored?.purpose === purpose ? stored : null);
     if (!returned) return undefined;
-    // Only the hosted page's own return link says the member was there and may have paid. A stored entry found without
-    // it and a cancel link prove nothing: the server is asked once and, unless it already knows an outcome, nothing is promised.
     const cameFromHostedPage = returned.kind === 'return' && !returned.fromStorage;
     let cancelled = false;
     let unknown = false;
@@ -98,7 +104,6 @@ export function useCardReturn(purpose: BusinessPaymentPurpose, onCompleted: () =
         try {
           return await confirmCardCheckout(returned.checkoutId);
         } catch (err) {
-          // A checkout the server does not know (or not as a Business payment) will never become known: stop, and forget it.
           if (err instanceof BusinessApiError && err.code === 'not_found') { unknown = true; forgetPendingCheckout(); }
           throw err;
         }
@@ -116,7 +121,6 @@ export function useCardReturn(purpose: BusinessPaymentPurpose, onCompleted: () =
       }
       forgetPendingCheckout();
       if (!answer) {
-        // Out of attempts: the sweeper finishes a paid checkout unattended, and a reload must not ask again.
         setOutcome(unknown || !cameFromHostedPage ? null : { phase: 'still' });
         return;
       }
@@ -139,7 +143,6 @@ export function CardReturnNotice({ outcome, purpose }: { outcome: CardReturn; pu
     case 'failed': return <ErrorNote message={t('card.return.failed')} />;
     case 'review': return <Notice tone="info">{t('card.return.review')}</Notice>;
     case 'closed': return <Notice tone="info">{t('card.return.closed')}</Notice>;
-    // expired (and, defensively, a state that is not terminal): nothing was received.
     default: return <Notice>{t('card.return.failed')}</Notice>;
   }
 }

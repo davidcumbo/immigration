@@ -167,10 +167,13 @@ export function PlanPage() {
     setBusy(`card:${offer.code}`);
     setError(null);
     try {
-      const refused = await payByCard(organization!.id, 'business_plan', offer.code, t('card.blocked'));
-      // On success the page is leaving, so the button stays busy.
-      if (refused !== null) {
-        setError(refused);
+      const result = await payByCard(organization!.id, 'business_plan', offer.code, t('card.blocked'));
+      // Hosted plans leave the site; embedded is not used for business_plan.
+      if (result.status === 'refused') {
+        setError(result.message);
+        setBusy(null);
+      } else if (result.status === 'embedded') {
+        setError(t('card.blocked'));
         setBusy(null);
       }
     } catch (err) {

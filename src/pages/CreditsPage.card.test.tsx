@@ -132,7 +132,7 @@ beforeEach(() => {
   mocks.getCardMethods.mockResolvedValue(null);
   mocks.requestCreditPurchase.mockResolvedValue(undefined);
   mocks.requestSubscription.mockResolvedValue(undefined);
-  mocks.startCardCheckout.mockResolvedValue({ url: 'https://pay.example/session', checkout_id: CHECKOUT_ID, reused: false });
+  mocks.startCardCheckout.mockResolvedValue({ mode: 'hosted', url: 'https://pay.example/session', checkout_id: CHECKOUT_ID, reused: false });
   mocks.navigateToCheckout.mockReturnValue(true);
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement('div');
