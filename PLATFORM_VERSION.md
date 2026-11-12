@@ -2,16 +2,21 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.13** |
-| **Name** | Home assemble wait-queue (post-OOM) |
+| **Version** | **1.0.14** |
+| **Name** | Home assemble parallelism 8 (OOM-free headroom) |
 | **Declared** | 2026-11-12 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.12**: soak `90711d0c` eliminated Worker OOM and failNet, Auth stayed clean, p50 at 1k fell to ~2.4s — remaining 5xx were mostly immediate `HOME_BUSY`. Wait up to 400ms for an assemble slot (max 3) before 503.
+Shippable patch on top of **1.0.13**: unique-token soaks still ~50% HOME_BUSY at 1k VUs with max=3. Raise to 8 in-flight + 600ms wait while keeping the OOM-free 800 pool.
+
+## 1.0.14 contents
+
+- `HOME_ASSEMBLE_MAX_IN_FLIGHT=8` + `HOME_ASSEMBLE_WAIT_MS=600`
+- Keeps 1.0.12 OOM ceiling (800 pool) + wait-queue
 
 ## 1.0.13 contents
 
-- `HOME_ASSEMBLE_MAX_IN_FLIGHT=3` + `HOME_ASSEMBLE_WAIT_MS=400` slot wait
+- Slot wait before HOME_BUSY (was max 3 / 400ms)
 - Keeps 1.0.12 800 pool + concurrency ceiling (OOM-free)
 
 ## 1.0.12 contents

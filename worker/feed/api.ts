@@ -30,8 +30,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * page-0 ranks in the same isolate blew the 128 MB memory limit (~50k OOM events). A short
  * wait for a slot converts burst 503s into 2xx; only true saturation returns HOME_BUSY.
  */
-export const HOME_ASSEMBLE_MAX_IN_FLIGHT = 3;
-export const HOME_ASSEMBLE_WAIT_MS = 400;
+/** Raised after 1.0.12/13 soaks stayed OOM-free; unique-token soaks need more parallel assembles per isolate. */
+export const HOME_ASSEMBLE_MAX_IN_FLIGHT = 8;
+export const HOME_ASSEMBLE_WAIT_MS = 600;
 let homeAssembleInFlight = 0;
 export function resetHomeAssembleInFlightForTests(): void {
   homeAssembleInFlight = 0;
