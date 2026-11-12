@@ -221,30 +221,22 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
   };
 
   if (preferLite) {
-    if (await acquireHomeAssembleLiteSlot()) {
-      try {
-        const failed = await runLite(false);
-        if (failed) return failed;
-      } finally {
-        homeAssembleLiteInFlight = Math.max(0, homeAssembleLiteInFlight - 1);
-      }
-    } else if (hasWarmHomeLiteShell(nowMs)) {
-      const failed = await runLite(true);
-      if (failed) return failed;
-    } else if (await acquireHomeAssembleSlot()) {
-      // Cold isolate, lite saturated: one full assemble rather than HOME_BUSY.
-      try {
-        const failed = await runFull();
-        if (failed) return failed;
-      } finally {
-        homeAssembleInFlight = Math.max(0, homeAssembleInFlight - 1);
-      }
-    } else {
-      return deps.json(
-        { error: 'Home is busy.', code: 'HOME_BUSY', retryAfterSeconds: 2 },
-        503,
-        { 'Retry-After': '2' },
-      );
+    // Page-0 / shared-lite: never take a concurrency slot and never HOME_BUSY.
+    // Shell build is coalesced per isolate; waiters share one promise (1.0.17+).
+    const failed = await runLite(false);
+    if (failed) {
+      // Missing aggregator leaves stay 404; other failures → empty 200 (not HOME_BUSY).
+      if (failed.status === 404) return failed;
+      return deps.json({
+        cursor: null,
+        page: { posts: [], turismo: [], journeys: [], events: [], help: [] },
+        overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: [], story_order: [] },
+        stories: [],
+        shorts: { rows: [], tokens: {}, ttl: 60 },
+        reasons: {},
+        personalized: false,
+        generatedAt: new Date(nowMs).toISOString(),
+      }, 200, { 'X-Home-Degraded': 'empty', 'Cache-Control': 'private, max-age=5', Vary: 'Authorization' });
     }
   } else if (await acquireHomeAssembleSlot()) {
     try {
