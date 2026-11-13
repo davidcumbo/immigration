@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.25** |
-| **Name** | Home lite shell is shared across isolates |
+| **Version** | **1.0.26** |
+| **Name** | Opening a Short shows no processing ring |
 | **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.24**: the 100k home step was **100% 2xx** but p50 **1534ms**. A cold isolate now reads the shell another isolate already built (colo, then KV) instead of ranking and hydrating again, and the first scroll pages come from those cards.
+Shippable patch on top of **1.0.25**: opening a Short painted a spinning ring on the black frame until the first picture arrived. The still image, when there is one, stays under the video, and the ring is gone.
+
+## 1.0.26 contents
+
+- The Short player no longer covers the opening frame with a processing ring
 
 ## 1.0.25 contents
 

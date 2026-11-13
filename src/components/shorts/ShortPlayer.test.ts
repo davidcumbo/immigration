@@ -98,6 +98,14 @@ describe('ShortPlayer', () => {
       expect(video()).not.toBeNull();
     } finally { vi.unstubAllGlobals(); }
   });
+  it('does not cover the opening frame with a processing ring', async () => {
+    await render();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    expect(host.querySelector('.animate-spin')).toBeNull();
+    // The still image is what waits; the video fades in over it when a frame exists.
+    expect(host.querySelector('img')?.getAttribute('src')).toContain('poster.jpg');
+  });
+
   it('paints the poster immediately, under the video, so a swipe never lands on black', async () => {
     await render();
     const poster = host.querySelector('img');
