@@ -82,8 +82,8 @@ needDropOrTarget('GoogleService-Info.plist', 'ios/App/App/GoogleService-Info.pli
 needDropOrTarget('keystore.properties', 'android/keystore.properties', 'Play upload keystore pointer');
 
 const fcmDrop = path.join(drop, 'fcm-service-account.json');
-if (fs.existsSync(fcmDrop)) notes.push('fcm-service-account.json in secrets/mobile — put Worker secret with wrangler');
-else notes.push('optional: secrets/mobile/fcm-service-account.json for FCM_SERVICE_ACCOUNT');
+if (fs.existsSync(fcmDrop)) notes.push('fcm-service-account.json in secrets/mobile — run npm run mobile:put-fcm if the Worker secret is not set yet');
+else notes.push('optional: secrets/mobile/fcm-service-account.json then npm run mobile:put-fcm');
 
 needEnv('APPLE_TEAM_ID', 'writes dist/.well-known/apple-app-site-association on site deploy');
 needEnv('ANDROID_CERT_SHA256', 'writes dist/.well-known/assetlinks.json on site deploy');
