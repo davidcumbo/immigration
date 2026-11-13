@@ -130,7 +130,10 @@ import path from 'node:path';
 // 2026-11-10: 664 — panfilo_execute_approved_tool RPC after HITL approve (+1).
 // 2026-11-10: 665 — panfilo_ensure_business_tenant for Business case desk/org link (+1).
 // 2026-11-11: 666 — console_list_people staff RPC (admin Utilizadores; replaces full-table exact count).
-const BASELINE = 666;
+// 2026-11-13: 667 — the signed-in member saves Qualidade dos conteúdos with one own-row RPC
+// (account_set_content_quality in src/lib/accountContentQuality.ts, +1). Authenticated only;
+// the function takes no user id. Same class of write as the look and accessibility save.
+const BASELINE = 667;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
