@@ -586,11 +586,14 @@ export function ShortPlayer({
     if (!video) return;
 
     if (!isActive) {
-      // Waiting in line. It may fetch as much as the connection policy allows, and that is
-      // all: it does not play, and it makes no sound.
+      // Waiting in line. It does not play and it makes no sound. When the policy allows,
+      // it fetches the opening seconds now, so the swipe does not start that download.
       video.preload = nextPreload;
       video.pause();
       video.muted = true;
+      if (nextPreload === 'auto' && video.readyState === 0 && video.networkState === HTMLMediaElement.NETWORK_EMPTY) {
+        video.load();
+      }
       if (video.currentTime > 0) video.currentTime = 0;
       userPausedRef.current = false;
       setPaused(false);

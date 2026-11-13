@@ -170,19 +170,16 @@ interface ConnectionHints {
 /**
  * How much of the NEXT card may be fetched while the current one plays.
  *
- * Full buffering makes the swipe into it instant, but it spends the viewer's data on a clip
- * they may never reach — so it is only done on a connection that reports itself fast and
- * unmetered-ish. Everything else gets the index and first frame (`metadata`), and a viewer
- * who asked for reduced data gets nothing until they arrive. Safari exposes no connection
- * information at all and lands on `metadata`.
+ * One card ahead buffers its opening seconds (`auto`) so arriving does not start that
+ * download from nothing — the cover used to sit under a ring while the first blocks
+ * arrived. A viewer who asked for reduced data, and 2G/3G, still fetch nothing until
+ * they get there.
  */
 export function nextCardPreload(connection: ConnectionHints | undefined): 'auto' | 'metadata' | 'none' {
   if (connection?.saveData) return 'none';
-  // Capacity-100k / African mobile: 2G/3G must not spend data on the next clip.
   const type = connection?.effectiveType;
   if (type === 'slow-2g' || type === '2g' || type === '3g') return 'none';
-  if (type === '4g' && (connection.downlink ?? 0) >= 5) return 'auto';
-  return 'metadata';
+  return 'auto';
 }
 
 /** TTFF rating for dashboards (privacy-safe ms only — no short id). */
