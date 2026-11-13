@@ -64,6 +64,9 @@ describe('targets stay under the server ceilings', () => {
     expect(IMAGE_UPLOAD_TARGETS.standard.maxBytes).toBeLessThan(2 * 1024 * 1024);
     expect(IMAGE_UPLOAD_TARGETS.document.maxSide).toBeLessThanOrEqual(2560);
     expect(IMAGE_UPLOAD_TARGETS.document.maxBytes).toBeLessThan(4 * 1024 * 1024);
+    expect(IMAGE_UPLOAD_TARGETS.high.maxSide).toBeLessThanOrEqual(2048);
+    expect(IMAGE_UPLOAD_TARGETS.high.maxBytes).toBeLessThan(2 * 1024 * 1024);
+    expect(IMAGE_UPLOAD_TARGETS.metered.maxBytes).toBeLessThan(IMAGE_UPLOAD_TARGETS.standard.maxBytes);
   });
 });
 

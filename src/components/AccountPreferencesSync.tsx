@@ -5,6 +5,7 @@ import { SUPPORTED_LANGUAGES, useLanguage } from '../lib/LanguageContext';
 import { saveOwnPreferences } from '../lib/ownPreferences';
 import { resolveAccountPreferences } from '../lib/accountPreferences';
 import { adoptAccountAccessibility, onAccessibilityPicked, parseAccountAccessibility, settleAccountAccessibility } from '../lib/accountAccessibility';
+import { onContentQualityPicked, saveAccountContentQuality, settleAccountContentQuality } from '../lib/accountContentQuality';
 import { isTheme } from '../lib/themeModes';
 
 /**
@@ -50,6 +51,8 @@ export function AccountPreferencesSync() {
     // account that never saved any receives this device's, when they are not the defaults.
     const deviceChoices = settleAccountAccessibility(profile?.accessibility);
     if (deviceChoices) saveOwnPreferences({ accessibility: deviceChoices });
+    const contentQuality = settleAccountContentQuality(profile?.content_quality);
+    if (contentQuality) saveAccountContentQuality(contentQuality);
     // Keyed on the account id alone, deliberately: `profile` gets a new object whenever it is
     // reloaded and `language` changes whenever the user switches it — neither is a new session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,6 +91,11 @@ export function AccountPreferencesSync() {
   useEffect(() => {
     if (!profileId) return undefined;
     return onAccessibilityPicked((choices) => saveOwnPreferences({ accessibility: choices }));
+  }, [profileId]);
+
+  useEffect(() => {
+    if (!profileId) return undefined;
+    return onContentQualityPicked(saveAccountContentQuality);
   }, [profileId]);
 
   return null;

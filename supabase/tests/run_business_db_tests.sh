@@ -64,6 +64,8 @@ done
 # Acessibilidade on the account (20261107200000): business_bootstrap edited in place after the look, twice.
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107200000_account_accessibility.sql" >/dev/null
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107200000_account_accessibility.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261113120000_account_content_quality.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261113120000_account_content_quality.sql" >/dev/null
 
 echo "running business authorization suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_authorization.sql" 2>&1 | tee "$WORK/auth.log"
@@ -134,6 +136,10 @@ grep -q "ALL LOOKS BUSINESS ADS TESTS PASSED" "$WORK/looks.log"
 echo "running account accessibility suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/account_accessibility.sql" 2>&1 | tee "$WORK/access.log"
 grep -q "ALL ACCOUNT ACCESSIBILITY TESTS PASSED" "$WORK/access.log"
+
+echo "running account content quality suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/account_content_quality.sql" 2>&1 | tee "$WORK/quality.log"
+grep -q "ALL ACCOUNT CONTENT QUALITY TESTS PASSED" "$WORK/quality.log"
 
 # The staff console's HIMMIH Business section (20261107210000_console_business_requests.sql): the console's workers join
 # this database (console_business_local_shim.sql, then the production predicates verbatim from their migrations), the

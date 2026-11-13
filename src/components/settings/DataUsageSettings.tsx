@@ -1,31 +1,59 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { dataSaverChosen, setDataSaver, subscribeDataUsage, systemSaveData } from '../../lib/dataUsage';
+import {
+  dataSaverChosen, hdrPresentationOff, setDataSaver, setHdrPresentationOff, setUploadHighQuality,
+  subscribeDataUsage, systemSaveData, uploadHighQuality,
+} from '../../lib/dataUsage';
 import { UiCard, UiRow } from '../ui/Surface';
 import { Switch } from '../ui/Switch';
 
 /**
- * Settings › Uso de dados. One switch in the same shape as other social apps: while it is
- * on, in-feed video waits for a tap and the next Short is not downloaded ahead. The browser's
- * own Save-Data hint is shown the same way and cannot be switched off from here.
+ * Settings › Qualidade dos conteúdos. Three switches. Less mobile data makes videos wait
+ * for a tap. The browser's own Save-Data hint locks that first switch on.
  */
 export function DataUsageSettings() {
   const { t } = useLanguage();
   const bySystem = systemSaveData();
-  const [chosen, setChosen] = useState(dataSaverChosen);
+  const [lessData, setLessData] = useState(dataSaverChosen);
+  const [highUpload, setHighUpload] = useState(uploadHighQuality);
+  const [hdrOff, setHdrOff] = useState(hdrPresentationOff);
 
-  useEffect(() => subscribeDataUsage(() => setChosen(dataSaverChosen())), []);
+  useEffect(() => subscribeDataUsage(() => {
+    setLessData(dataSaverChosen());
+    setHighUpload(uploadHighQuality());
+    setHdrOff(hdrPresentationOff());
+  }), []);
 
   return (
     <UiCard>
-      <UiRow title={t('dataUsageSaver')} desc={t(bySystem ? 'dataUsageSaverSystem' : 'dataUsageSaverDesc')}>
+      <UiRow title={t('dataUsageLess')} desc={t(bySystem ? 'dataUsageLessSystem' : 'dataUsageLessDesc')}>
         <Switch
-          checked={chosen || bySystem}
+          checked={lessData || bySystem}
           disabled={bySystem}
-          label={t('dataUsageSaver')}
+          label={t('dataUsageLess')}
           onChange={(next) => {
             setDataSaver(next);
-            setChosen(next);
+            setLessData(next);
+          }}
+        />
+      </UiRow>
+      <UiRow title={t('dataUsageHigh')} desc={t('dataUsageHighDesc')}>
+        <Switch
+          checked={highUpload}
+          label={t('dataUsageHigh')}
+          onChange={(next) => {
+            setUploadHighQuality(next);
+            setHighUpload(next);
+          }}
+        />
+      </UiRow>
+      <UiRow title={t('dataUsageHdr')} desc={t('dataUsageHdrDesc')}>
+        <Switch
+          checked={hdrOff}
+          label={t('dataUsageHdr')}
+          onChange={(next) => {
+            setHdrPresentationOff(next);
+            setHdrOff(next);
           }}
         />
       </UiRow>

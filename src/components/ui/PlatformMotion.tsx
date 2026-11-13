@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type HTMLAttr
 import { MotionConfig } from 'motion/react';
 import { motionSprings } from '../../lib/motion';
 import { applyStoredReduceMotion, reduceMotionChosen, subscribeReduceMotion } from '../../lib/reduceMotion';
+import { applyStoredHdrLimit } from '../../lib/dataUsage';
 import { installPageSpring, installViewportReveals } from '../../lib/viewportMotion';
 import '../../styles/platformMotion.css';
 
@@ -30,7 +31,10 @@ export function usePlatformReducedMotion() {
 export function PlatformMotionProvider({ children }: { children: ReactNode }) {
   const reduced = usePlatformReducedMotion();
   // The remembered switch reaches <html> before the first animation would start.
-  useLayoutEffect(() => applyStoredReduceMotion(), []);
+  useLayoutEffect(() => {
+    applyStoredReduceMotion();
+    applyStoredHdrLimit();
+  }, []);
   useEffect(() => {
     if (reduced) return;
     const root = document.getElementById('root');
