@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.27** |
-| **Name** | The next Short buffers its opening seconds |
+| **Version** | **1.0.28** |
+| **Name** | Data saver, and one second ahead on 2G and 3G |
 | **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.26**: the next Short waited until the viewer arrived before fetching its first blocks, so the cover sat under a ring. That one card ahead now buffers its opening seconds while the current Short plays. 2G, 3G and reduced-data stay unloaded until arrival.
+Shippable patch on top of **1.0.27**: on 2G and 3G the next Short now buffers its first second, then stops. Settings › Data usage has a data-saver switch, kept on the device. While it is on, videos wait for a tap and the next Short is not downloaded ahead.
+
+## 1.0.28 contents
+
+- 2G and 3G buffer the first second of the next Short, then stop
+- Settings › Data usage: data saver turns autoplay off
+- Keeps 1.0.27: the next Short still buffers its opening seconds on a normal connection
 
 ## 1.0.27 contents
 

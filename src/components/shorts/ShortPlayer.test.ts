@@ -78,6 +78,7 @@ beforeEach(() => {
   };
   HTMLMediaElement.prototype.pause = vi.fn();
   HTMLMediaElement.prototype.load = vi.fn();
+  localStorage.removeItem('himmih-data-saver');
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -98,6 +99,30 @@ describe('ShortPlayer', () => {
       expect(video()).not.toBeNull();
     } finally { vi.unstubAllGlobals(); }
   });
+  it('buffers one second of the next Short on 3G, then stops fetching', async () => {
+    vi.stubGlobal('navigator', Object.create(navigator, { connection: { value: { effectiveType: '3g', downlink: 1 } } }));
+    try {
+      await render({ isActive: false, isNext: true });
+      const el = video()!;
+      expect(el.preload).toBe('auto');
+      Object.defineProperty(el, 'buffered', { configurable: true, value: { length: 1, end: () => 1 } });
+      Object.defineProperty(el, 'duration', { configurable: true, value: 12 });
+      await fire('progress');
+      expect(el.preload).toBe('none');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('does not autoplay while data saver is on, and a tap still starts it', async () => {
+    localStorage.setItem('himmih-data-saver', 'true');
+    const play = vi.fn(() => Promise.resolve());
+    HTMLMediaElement.prototype.play = play;
+    await render();
+    expect(play).not.toHaveBeenCalled();
+    expect(host.querySelector('[aria-label="Reproduzir"]')).not.toBeNull();
+    await act(async () => { host.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    expect(play).toHaveBeenCalled();
+  });
+
   it('does not cover the opening frame with a processing ring', async () => {
     await render();
     await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });

@@ -161,25 +161,45 @@ export const SHORT_PLAYBACK_RETRY_DELAYS_MS = Object.freeze([400, 1500, 4000]);
 /** No forward progress for this long on a clip that should be playing counts as a stall. */
 export const SHORT_PLAYBACK_STALL_MS = 12_000;
 
+/** On 2G/3G the next card fetches this much timeline, then stops. */
+export const NEXT_CARD_OPENING_SECONDS = 1;
+
 interface ConnectionHints {
   saveData?: boolean;
   effectiveType?: string;
   downlink?: number;
 }
 
+export type NextCardPreload = 'auto' | 'opening' | 'none';
+
 /**
  * How much of the NEXT card may be fetched while the current one plays.
  *
  * One card ahead buffers its opening seconds (`auto`) so arriving does not start that
- * download from nothing — the cover used to sit under a ring while the first blocks
- * arrived. A viewer who asked for reduced data, and 2G/3G, still fetch nothing until
- * they get there.
+ * download from nothing. On 2G/3G that buffer is the first second only (`opening`), then
+ * the download stops. A viewer who asked to save data, or whose browser sent Save-Data,
+ * fetches nothing until they open the card.
  */
-export function nextCardPreload(connection: ConnectionHints | undefined): 'auto' | 'metadata' | 'none' {
-  if (connection?.saveData) return 'none';
+export function nextCardPreload(connection: ConnectionHints | undefined, dataSaver = false): NextCardPreload {
+  if (dataSaver || connection?.saveData === true) return 'none';
   const type = connection?.effectiveType;
-  if (type === 'slow-2g' || type === '2g' || type === '3g') return 'none';
+  if (type === 'slow-2g' || type === '2g' || type === '3g') return 'opening';
   return 'auto';
+}
+
+/** True once the buffered timeline covers the first second, or the whole clip if it is shorter. */
+export function openingSecondBuffered(
+  buffered: { length: number; end(index: number): number },
+  duration: number,
+): boolean {
+  let end = 0;
+  const ranges = buffered.length;
+  for (let i = 0; i < ranges; i += 1) {
+    const at = buffered.end(i);
+    if (Number.isFinite(at) && at > end) end = at;
+  }
+  if (end >= NEXT_CARD_OPENING_SECONDS) return true;
+  return Number.isFinite(duration) && duration > 0 && duration < NEXT_CARD_OPENING_SECONDS && end + 0.05 >= duration;
 }
 
 /** TTFF rating for dashboards (privacy-safe ms only — no short id). */
