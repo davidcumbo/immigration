@@ -13,6 +13,7 @@
   "keep_vars": true,
 
   "secrets": {
+    // UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN: edge drains panfilo:tok:* lists.
     "required": ["AI_RUNTIME_SHARED_SECRET"]
   },
 

@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.32** |
-| **Name** | Weekly sources and Trip |
+| **Version** | **1.0.33** |
+| **Name** | Redis token drain |
 | **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.31**: weekly public-source base (Apify, including owner Actors), Trip case tools, Business Panfilo desk, and the edge path for Panfilo when the runtime flag is on. Chat still does not start a scrape.
+Shippable patch on top of **1.0.32**: the AI runtime dual-writes tokens to Redis; the panfilo Worker drains `panfilo:tok:*` into CaseSessionDO. `PANFILO_RUNTIME` stays off until soak.
+
+## 1.0.33 contents
+
+- Redis PUBLISH + RPUSH token channel; edge LPOP drain into the case session
+- Keeps 1.0.32: weekly sources, Trip tools, Business desk, edge path behind the flag
 
 ## 1.0.32 contents
 

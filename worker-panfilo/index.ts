@@ -13,6 +13,7 @@ import {
 import { isPanfiloChatEventV1, type PanfiloChatEventV1 } from "../worker/panfilo/types";
 import { assistantLane } from "../worker/panfilo/message";
 import { readRuntimeLine } from "../worker/panfilo/runtimeLines";
+import { drainThreadTokens, threadIdFromEvent } from "../worker/panfilo/redisTokens";
 
 export { CaseSessionDO } from "../worker/panfilo/caseSession";
 
@@ -20,6 +21,8 @@ interface Env {
   CASE_SESSION?: DurableObjectNamespace;
   AI_RUNTIME_URL?: string;
   AI_RUNTIME_SHARED_SECRET?: string;
+  UPSTASH_REDIS_REST_URL?: string;
+  UPSTASH_REDIS_REST_TOKEN?: string;
 }
 
 class RetryableError extends Error {}
@@ -123,10 +126,29 @@ async function pushSession(
   });
 }
 
+async function fanOutRedisTokens(event: PanfiloChatEventV1, env: Env): Promise<void> {
+  const threadId = threadIdFromEvent({
+    tenant_id: event.tenant_id,
+    case_id: event.case_id,
+    conversation_id: event.payload.conversation_id,
+  });
+  const pieces = await drainThreadTokens(env, threadId);
+  for (const piece of pieces) {
+    await pushSession(event, env, `${event.event_id}:redis:${piece.index}`, "token", {
+      text: piece.text,
+      index: piece.index,
+      lane: assistantLane(event.payload.intent),
+      via: "redis",
+    });
+  }
+}
+
 async function notifySession(event: PanfiloChatEventV1, payload: Record<string, unknown>, env: Env): Promise<void> {
   const answer = payload.answer as
     | { text?: string; requires_human_review?: boolean; confidence?: string }
     | undefined;
+  // Redis list is the edge-readable pub/sub channel; drain before NDJSON leftovers.
+  await fanOutRedisTokens(event, env);
   const pieces = Array.isArray(payload.stream_tokens) ? payload.stream_tokens : [];
   for (let index = 0; index < pieces.length; index += 1) {
     const piece = pieces[index];
@@ -172,9 +194,24 @@ export default {
           msg.ack();
           continue;
         }
-        const result = await forwardToAiRuntime(body, env);
-        await notifySession(body, result, env);
-        msg.ack();
+        // Drain Redis while the model runs so tokens reach the DO before the final line.
+        const redisOn = !!(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN);
+        let pump = redisOn;
+        const redisPump = (async () => {
+          while (pump) {
+            await fanOutRedisTokens(body, env);
+            await new Promise((resolve) => setTimeout(resolve, 400));
+          }
+        })();
+        try {
+          const result = await forwardToAiRuntime(body, env);
+          pump = false;
+          await notifySession(body, result, env);
+          msg.ack();
+        } finally {
+          pump = false;
+          await redisPump.catch(() => undefined);
+        }
       } catch (error) {
         const retryable = error instanceof RetryableError;
         console.error(

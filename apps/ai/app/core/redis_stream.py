@@ -1,7 +1,9 @@
 """Partial assistant events on Redis.
 
 More than 100k browsers cannot each hold a connection to the model. The runtime
-publishes short events on `panfilo:{thread_id}`. The edge session fans them out.
+publishes short events on `panfilo:{thread_id}` and appends the same payload to
+`panfilo:tok:{thread_id}` so the edge can drain over Upstash REST (Workers cannot
+SUBSCRIBE). The Durable Object / queue consumer fans those pieces to the browser.
 A missing Redis does not fail the turn: the final answer still returns to the
 queue consumer.
 """
@@ -17,6 +19,9 @@ from app.core.config import get_settings
 
 _client: httpx.AsyncClient | None = None
 
+# Edge-readable list. TTL keeps a stuck session from holding tokens forever.
+_TOKEN_LIST_TTL_SECONDS = 300
+
 
 def redis_client() -> httpx.AsyncClient:
     """One HTTP client for the process. A turn must not open a connection per token."""
@@ -26,12 +31,21 @@ def redis_client() -> httpx.AsyncClient:
     return _client
 
 
+def token_list_key(thread_id: str) -> str:
+    return f"panfilo:tok:{thread_id}"
+
+
 def publish_commands(thread_id: str, events: list[dict[str, Any]]) -> list[list[str]]:
     channel = f"panfilo:{thread_id}"
-    return [
-        ["PUBLISH", channel, json.dumps({"channel": channel, "event": event}, separators=(",", ":"))]
-        for event in events
-    ]
+    list_key = token_list_key(thread_id)
+    commands: list[list[str]] = []
+    for event in events:
+        payload = json.dumps({"channel": channel, "event": event}, separators=(",", ":"))
+        commands.append(["PUBLISH", channel, payload])
+        commands.append(["RPUSH", list_key, payload])
+    if events:
+        commands.append(["EXPIRE", list_key, str(_TOKEN_LIST_TTL_SECONDS)])
+    return commands
 
 # Connected browser sessions the edge is shaped for. In-flight model calls are
 # replicas times the queue concurrency, not this number. The queue holds the rest.
