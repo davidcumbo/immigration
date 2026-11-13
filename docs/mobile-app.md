@@ -113,8 +113,13 @@ telemóvel real, e AASA iOS após o Team ID.
    acrescentar a SHA-256 da Play (vírgula) + redeploy Pages.
 3. **Firebase** — **feito** (Android + iOS configs; Admin SDK → `FCM_SERVICE_ACCOUNT` via
    `npm run mobile:put-fcm`). Falta a chave APNs no *Cloud Messaging* quando o Team ID existir.
-4. **Google Cloud** — **feito:** OAuth *Web* (`VITE_GOOGLE_WEB_CLIENT_ID`), *iOS*
-   (`VITE_GOOGLE_IOS_CLIENT_ID`; bundle `com.immitrip.himmih`) e *Android* (package + SHA-1).
+4. **Google Cloud** — **feito** para release: OAuth *Web* (`VITE_GOOGLE_WEB_CLIENT_ID`), *iOS*
+   (`VITE_GOOGLE_IOS_CLIENT_ID`; bundle `com.immitrip.himmih`) e *Android* (package + SHA-1 do
+   keystore de upload). **Emulador / `assembleDebug`:** o APK é assinado com o debug keystore
+   (`~/.android/debug.keystore`); registar também a SHA-1
+   `EE:32:9B:F2:E1:F8:8D:37:91:9C:8F:D6:87:53:8E:94:BE:10:34:88` na app Android do Firebase
+   (`himmih-trip` › Project settings › Add fingerprint) e/ou num cliente OAuth Android com o
+   mesmo package — senão o Google Sign-In falha só no debug (medido no emulador 2026-11-13).
 5. **Supabase › Authentication › Providers** — **Google feito** (três Client IDs autorizados).
    **Apple pendente** até ao Team ID: ativar e acrescentar `com.immitrip.himmih` aos *Client IDs*.
 6. **Firebase no iOS** — **pendente (Xcode):** *File › Add Package Dependencies* →
