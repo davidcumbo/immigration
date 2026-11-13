@@ -107,7 +107,8 @@ Contas e identificadores — tudo fora do git:
    iOS (`GoogleService-Info.plist` → `ios/App/App/`; e a chave APNs carregada em *Cloud
    Messaging*). Ambos os ficheiros estão no `.gitignore`. Uma **conta de serviço** com o papel
    *Firebase Cloud Messaging API Admin*; o JSON inteiro é o segredo `FCM_SERVICE_ACCOUNT` do
-   Worker (`wrangler secret put FCM_SERVICE_ACCOUNT --config wrangler.worker.jsonc`).
+   Worker (`npm run mobile:put-fcm` after dropping the JSON in `secrets/mobile/`, or
+   `wrangler secret put FCM_SERVICE_ACCOUNT --config wrangler.worker.jsonc`).
 4. **Google Cloud** (o mesmo projeto do Firebase ou o já usado no site): credenciais OAuth do
    tipo *Web* (o id vai para `VITE_GOOGLE_WEB_CLIENT_ID`), *iOS* (`VITE_GOOGLE_IOS_CLIENT_ID`; o
    bundle id `com.immitrip.himmih`) e *Android* (package `com.immitrip.himmih` + SHA-1 do

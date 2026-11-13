@@ -49,8 +49,7 @@ for (const name of ['upload.jks', 'upload.keystore', 'himmih-upload.jks']) {
 
 const fcm = path.join(drop, 'fcm-service-account.json');
 if (fs.existsSync(fcm)) {
-  console.log('ok  fcm-service-account.json present — run:');
-  console.log('    npx wrangler secret put FCM_SERVICE_ACCOUNT --config wrangler.worker.jsonc < secrets/mobile/fcm-service-account.json');
+  console.log('ok  fcm-service-account.json present — run: npm run mobile:put-fcm');
 } else {
   console.log('skip fcm-service-account.json (not in secrets/mobile/)');
 }
