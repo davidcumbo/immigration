@@ -16,6 +16,7 @@
     "mobile:well-known": "node scripts/mobile-well-known.mjs dist",
     "mobile:readiness": "node scripts/mobile-readiness.mjs",
     "mobile:apply-secrets": "node scripts/mobile-apply-secrets.mjs",
+    "mobile:put-fcm": "node scripts/mobile-put-fcm.mjs",
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist",

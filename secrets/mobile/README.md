@@ -11,7 +11,7 @@ npm run mobile:readiness
 | --- | --- |
 | `google-services.json` | `android/app/google-services.json` |
 | `GoogleService-Info.plist` | `ios/App/App/GoogleService-Info.plist` |
-| `fcm-service-account.json` | usado por `wrangler secret put FCM_SERVICE_ACCOUNT` |
+| `fcm-service-account.json` | Firebase Admin key → `npm run mobile:put-fcm` (Worker `FCM_SERVICE_ACCOUNT`) |
 | `keystore.properties` | `android/keystore.properties` |
 | `upload.jks` (ou `.keystore`) | caminho referenciado em `keystore.properties` |
 
