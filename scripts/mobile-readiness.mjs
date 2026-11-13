@@ -82,8 +82,11 @@ needDropOrTarget('GoogleService-Info.plist', 'ios/App/App/GoogleService-Info.pli
 needDropOrTarget('keystore.properties', 'android/keystore.properties', 'Play upload keystore pointer');
 
 const fcmDrop = path.join(drop, 'fcm-service-account.json');
-if (fs.existsSync(fcmDrop)) notes.push('fcm-service-account.json in secrets/mobile — run npm run mobile:put-fcm if the Worker secret is not set yet');
+if (fs.existsSync(fcmDrop)) notes.push('fcm-service-account.json present — npm run mobile:put-fcm when the Worker secret needs refresh');
 else notes.push('optional: secrets/mobile/fcm-service-account.json then npm run mobile:put-fcm');
+
+// assembleDebug / emulator use ~/.android/debug.keystore — not the Play upload SHA.
+notes.push('emulator Google Sign-In: register debug SHA-1 EE:32:9B:F2:E1:F8:8D:37:91:9C:8F:D6:87:53:8E:94:BE:10:34:88 on Firebase Android (docs/mobile-app.md §4.4)');
 
 needEnv('APPLE_TEAM_ID', 'writes dist/.well-known/apple-app-site-association on site deploy');
 needEnv('ANDROID_CERT_SHA256', 'writes dist/.well-known/assetlinks.json on site deploy');
