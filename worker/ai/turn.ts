@@ -24,6 +24,7 @@ import {
   type InterviewRole,
 } from "../../src/lib/panfiloInterview";
 import type { TurnHistoryMessage, TurnStartResult } from "./assistant";
+import { answerWhenEmpty, repeatedSimpleAnswer } from "./repeatMemory";
 import { sniffReviewMimeType, toBase64, type ReviewDocumentRow, type VisionCall } from "./documentReview";
 import type { DiscoveryState, LegacyMessage } from "./journeyContext";
 import { AI_SERVER_SAFETY_RULES, withServerSafetyRules } from "./safety";
@@ -631,6 +632,15 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
   const lock = heldLock(deps, turnId, () => lockLost.abort());
   const releaseLock = () => deps.waitUntil(lock.release());
   const conversationId = start.conversationId;
+  const repeated = plan.kind === "discovery" || plan.kind.startsWith("biz_")
+    ? repeatedSimpleAnswer(start.history, message)
+    : null;
+  if (repeated) {
+    releaseLock();
+    const ids = { conversationId, userMessageId, assistantMessageId: crypto.randomUUID() };
+    const events = [{ type: "start", ...ids }, { type: "delta", text: repeated }, { type: "done", ...ids, replayed: true }];
+    return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""), { headers: deps.sseHeaders });
+  }
   if (start.orphanReservationId) await returnOrphan(deps, start.orphanReservationId);
 
   // 2. The assistant's own prompt, reservation and model call — refused rather than left to run
@@ -850,16 +860,35 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
         for (const event of call.lateEvents?.() ?? []) await send(event);
         // The page replaces what it painted from the deltas with this text when they differ.
         await send({ type: "done", ...ids, usage: settled && settled.ok ? settled.usage : null, ...(finalText !== result.text ? { text: finalText } : {}) });
+      } else if (result.ended) {
+        const text = answerWhenEmpty(message);
+        await closeUnanswered(call, "O modelo não deu resposta");
+        const rounds = call.extraUsage ?? { inputTokens: 0, outputTokens: 0 };
+        const stored = await storeExchange(deps, {
+          turnId,
+          conversationId,
+          user: { id: ids.userMessageId, content: message, ...(attachments?.length ? { attachments } : {}) },
+          assistant: {
+            id: ids.assistantMessageId,
+            content: text,
+            model: call.modelId,
+            promptVersion,
+            inputTokens: rounds.inputTokens,
+            outputTokens: rounds.outputTokens,
+            reservationId,
+            ...(toolNotes ? { toolNotes: toolNotes() } : {}),
+            ...(proposals ? { proposals: proposals() ?? undefined } : {}),
+          },
+        });
+        if (!stored) await lock.release();
+        await send({ type: "delta", text });
+        await send({ type: "done", ...ids, usage: null, text });
       } else {
-        // Nothing to store. An answer cut after some text is settled for what was produced; one that
-        // showed no word costs the member nothing beyond the tool rounds that ran before it. Lock and
-        // money first, then the error.
         if (result.text.trim()) deps.waitUntil(settle(tokens, call.modelId, !result.usage).catch(() => null));
         else await closeUnanswered(call, "O modelo não deu resposta");
         await lock.release();
-        const code = result.ended ? "empty" : "interrupted";
-        console.warn(JSON.stringify({ event: "ai_turn_unanswered", assistant: plan.assistant, code, clientGone, lockLost: lockLost.signal.aborted }));
-        await send({ type: "error", code, message: code === "empty" ? MESSAGES.empty : MESSAGES.interrupted });
+        console.warn(JSON.stringify({ event: "ai_turn_unanswered", assistant: plan.assistant, code: "interrupted", clientGone, lockLost: lockLost.signal.aborted }));
+        await send({ type: "error", code: "interrupted", message: MESSAGES.interrupted });
       }
     } catch {
       // Whatever went wrong, nothing is left held and the browser is told. An answer that already

@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import hmac
 import re
 import time
+import asyncio
+import json
 from contextlib import asynccontextmanager
-from typing import Any, Literal
+from typing import Any, Awaitable, Callable, Literal
 from uuid import UUID
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import __version__
@@ -16,11 +20,23 @@ from app.adapters.document_extract import AssistedDocumentExtractAdapter
 from app.adapters.pgvector_regulations import EmptyRegulationSearch, PgvectorRegulationSearch
 from app.adapters.supabase_approvals import InMemoryApprovalAdapter, SupabaseApprovalAdapter
 from app.adapters.supabase_audit import InMemoryAuditAdapter, SupabaseAuditAdapter
+from app.adapters.edge_member_tools import EdgeMemberToolsAdapter
 from app.adapters.supabase_cases import InMemoryCaseAdapter, SupabaseCaseAdapter
+from app.tools.travel import SearchFlightsTool, SearchHotelsTool
 from app.core.config import get_settings
 from app.core.logging import configure_logging, redact_payload
 from app.core.otel import configure_otel, gen_ai_attrs, start_span
-from app.graphs.case_intake import CaseIntakeState, run_intake_turn, thread_id_for
+from app.core.redis_stream import CONNECTED_SESSIONS_TARGET, publish_thread_event, publish_token_pieces
+from app.core.repeat_memory import is_simple_question, recall_shared, remember_shared
+from app.core.simple_model import plain_simple_answer, stream_simple_answer
+from app.core.turn_once import fail_turn, finish_turn, start_turn
+from app.graphs.case_intake import (
+    CaseIntakeState,
+    run_intake_turn,
+    run_tool_intent,
+    stable_conversation_id,
+    thread_id_for,
+)
 from app.graphs.runtime import graph_backend_label, try_compile_case_intake_graph
 from app.schemas.agent import AgentName, QueueEventEnvelope
 from app.tools.cases import CheckDeadlinesTool, CreateCaseTool, GetCaseTool
@@ -34,6 +50,7 @@ from app.tools.hitl_drafts import (
     RequestPaymentTool,
     SendClientMessageTool,
 )
+from app.tools.base import AtomicTool
 from app.tools.registry import MANDATORY_TOOLS, stub_tools_for_pending
 from app.tools.regulations import SearchRegulationsTool
 from app.tools.validate_document import ValidateDocumentTool
@@ -87,18 +104,23 @@ def _build_tools() -> tuple[
             base_url=settings.supabase_url,
             service_role_key=settings.supabase_service_role_key,
         )
+        member_tools = EdgeMemberToolsAdapter(
+            tools_url=settings.edge_tools_url,
+            shared_secret=settings.ai_runtime_shared_secret,
+        )
     else:
         search_port = EmptyRegulationSearch()
         approvals = InMemoryApprovalAdapter()
         audit = InMemoryAuditAdapter()
         ocr = StubOcrAdapter()
         cases = InMemoryCaseAdapter()
+        member_tools = EdgeMemberToolsAdapter(tools_url="", shared_secret="")
     return (
         SearchRegulationsTool(search_port),
         ExtractDocumentTool(ocr),
         RequestDocumentTool(approvals),
         EscalateToHumanTool(approvals),
-        GetCaseTool(cases),
+        GetCaseTool(cases, member_tools),
         CheckDeadlinesTool(cases),
         CreateCaseTool(approvals),
         ValidateDocumentTool(cases),
@@ -108,6 +130,8 @@ def _build_tools() -> tuple[
         CreateInvoiceTool(approvals),
         RequestPaymentTool(approvals),
         CreateCalendarEventTool(approvals),
+        SearchFlightsTool(member_tools),
+        SearchHotelsTool(member_tools),
         audit,
     )
 
@@ -127,27 +151,80 @@ def _build_tools() -> tuple[
     _create_invoice,
     _request_payment,
     _create_calendar_event,
+    _search_flights,
+    _search_hotels,
     _audit,
 ) = _build_tools()
 _pending_stubs = stub_tools_for_pending()
+_TOOL_CATALOG: dict[str, AtomicTool] = {
+    "search_regulations": _search,
+    "extract_document": _extract,
+    "request_document": _request_doc,
+    "escalate_to_human": _escalate,
+    "get_case": _get_case,
+    "check_deadlines": _check_deadlines,
+    "create_case": _create_case,
+    "validate_document": _validate_document,
+    "generate_form_draft": _generate_form_draft,
+    "send_client_message": _send_client_message,
+    "create_booking_draft": _create_booking_draft,
+    "create_invoice": _create_invoice,
+    "request_payment": _request_payment,
+    "create_calendar_event": _create_calendar_event,
+    "search_flights": _search_flights,
+    "search_hotels": _search_hotels,
+    **_pending_stubs,
+}
 _compiled_graph = None
 _graph_ready = False
+_graph_lock = asyncio.Lock()
+_graph_retry_after = 0.0
+_graph_opening = False
+# A refused database is retried later. It is not opened again on every conversation.
+GRAPH_COMPILE_RETRY_SECONDS = 30.0
+
+
+async def _ensure_graph() -> None:
+    """Compile once per process. A turn does not wait while another opens the pool."""
+    global _compiled_graph, _graph_ready, _graph_retry_after, _graph_opening
+    if _graph_ready or time.monotonic() < _graph_retry_after or _graph_opening:
+        return
+    _graph_opening = True
+    try:
+        async with _graph_lock:
+            if _graph_ready or time.monotonic() < _graph_retry_after:
+                return
+            _compiled_graph = await try_compile_case_intake_graph(
+                search_regulations=_search,
+                extract_document=_extract,
+                request_document=_request_doc,
+                escalate_to_human=_escalate,
+                extra_tools=_TOOL_CATALOG,
+            )
+            if _compiled_graph is not None or not get_settings().database_url:
+                _graph_ready = True
+                return
+            _graph_retry_after = time.monotonic() + GRAPH_COMPILE_RETRY_SECONDS
+    finally:
+        _graph_opening = False
 
 
 async def _intake_via_graph_or_direct(
     *,
     state: CaseIntakeState,
-    intent: Literal["answer", "extract", "request_doc"],
+    intent: str,
 ) -> CaseIntakeState:
     global _compiled_graph, _graph_ready
-    if not _graph_ready:
-        _compiled_graph = await try_compile_case_intake_graph(
-            search_regulations=_search,
-            extract_document=_extract,
-            request_document=_request_doc,
-            escalate_to_human=_escalate,
-        )
-        _graph_ready = True
+    await _ensure_graph()
+    named = _TOOL_CATALOG.get(intent)
+    if named is not None and intent not in {"answer", "extract", "request_doc"}:
+        if _compiled_graph is not None:
+            out = await _compiled_graph.ainvoke(
+                {**state, "intent": intent},
+                config={"configurable": {"thread_id": state["thread_id"]}},
+            )
+            return out  # type: ignore[return-value]
+        return await run_tool_intent({**state, "intent": intent}, named)
     if _compiled_graph is not None:
         # LangGraph path — same tool nodes; checkpointer keyed by thread_id.
         out = await _compiled_graph.ainvoke(
@@ -165,10 +242,14 @@ async def _intake_via_graph_or_direct(
     )
 
 
-def _resolve_intent(raw: str, message: str) -> Literal["answer", "extract", "request_doc"]:
-    if raw in {"answer", "extract", "request_doc"}:
-        if raw != "answer":
-            return raw  # type: ignore[return-value]
+_MANDATORY_NAMES = frozenset(tool.name for tool in MANDATORY_TOOLS)
+
+
+def _resolve_intent(raw: str, message: str) -> str:
+    if raw in _MANDATORY_NAMES:
+        return raw
+    if raw in {"answer", "extract", "request_doc"} and raw != "answer":
+        return raw
     if _REQUEST_DOC_RE.search(message or ""):
         return "request_doc"
     return "answer"
@@ -193,6 +274,8 @@ class HealthResponse(BaseModel):
     approvals: str
     regulations: str
     graph: str
+    connected_sessions_target: int
+    lanes: list[str]
 
 
 class IntakeRequest(BaseModel):
@@ -207,16 +290,16 @@ class IntakeRequest(BaseModel):
     intent: str = "answer"
     document_id: str | None = None
     r2_key: str | None = None
+    tool_args: dict[str, Any] = Field(default_factory=dict)
+    member_context: dict[str, Any] = Field(default_factory=dict)
 
 
 def _require_internal_auth(authorization: str | None) -> None:
-    settings = get_settings()
-    if not settings.ai_runtime_shared_secret:
-        return
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="unauthorized")
-    token = authorization.removeprefix("Bearer ").strip()
-    if token != settings.ai_runtime_shared_secret:
+    secret = get_settings().ai_runtime_shared_secret
+    token = ""
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.removeprefix("Bearer ").strip()
+    if not secret or not hmac.compare_digest(token, secret):
         raise HTTPException(status_code=401, detail="unauthorized")
 
 
@@ -231,6 +314,8 @@ async def healthz() -> HealthResponse:
         approvals="supabase" if configured else "memory",
         regulations="pgvector_rest" if configured else "empty",
         graph=graph_backend_label(),
+        connected_sessions_target=CONNECTED_SESSIONS_TARGET,
+        lanes=["chat", "documents"],
     )
 
 
@@ -256,6 +341,14 @@ async def intake(
     body: IntakeRequest,
     authorization: str | None = Header(default=None),
 ) -> dict:
+    return await _run_intake(body, authorization)
+
+
+async def _run_intake(
+    body: IntakeRequest,
+    authorization: str | None = None,
+    on_token: Callable[[str, int], Awaitable[None]] | None = None,
+) -> dict:
     _require_internal_auth(authorization)
 
     tid = thread_id_for(
@@ -274,6 +367,8 @@ async def intake(
         "jurisdiction": body.jurisdiction,
         "visa_category": body.visa_category,
         "intent": intent,
+        "tool_args": body.tool_args,
+        "member_context": body.member_context if isinstance(body.member_context, dict) else {},
     }
     if intent == "request_doc":
         # Seed tool args from the member message without storing the raw text in audit.
@@ -286,12 +381,25 @@ async def intake(
         doc_id = body.document_id
         if not doc_id and body.conversation_id.startswith("extract:"):
             doc_id = body.conversation_id.removeprefix("extract:")
-        state["answer"] = {
-            "document_id": doc_id,
-            "r2_key": body.r2_key,
-        }
+        if not doc_id:
+            raw_tool_id = body.tool_args.get("document_id")
+            if raw_tool_id:
+                doc_id = str(raw_tool_id)
+        state["answer"] = {"document_id": doc_id}
 
+    await publish_thread_event(tid, {"type": "started", "intent": intent})
     started = time.perf_counter()
+    remembered = await recall_shared(tid, body.user_message, intent)
+    spoken: dict[str, Any] | None = None
+    if remembered is None and is_simple_question(body.user_message, intent):
+        spoken = await stream_simple_answer(
+            body.user_message,
+            agent=body.agent.value,
+            thread_id=tid,
+            on_token=on_token,
+        )
+        if spoken is None:
+            spoken = await plain_simple_answer(body.agent.value, on_token)
     with start_span(
         "panfilo.intake",
         gen_ai_attrs(
@@ -303,7 +411,12 @@ async def intake(
             operation=intent,
         ),
     ):
-        result = await _intake_via_graph_or_direct(state=state, intent=intent)
+        if remembered is not None:
+            result = {**state, "answer": remembered, "errors": []}
+        elif spoken is not None:
+            result = {**state, "answer": spoken, "errors": []}
+        else:
+            result = await _intake_via_graph_or_direct(state=state, intent=intent)
     latency_ms = int((time.perf_counter() - started) * 1000)
     answer: dict[str, Any] = result.get("answer") or {}
     requires_review = bool(answer.get("requires_human_review") or result.get("pending_approval_id"))
@@ -351,6 +464,25 @@ async def intake(
         # Audit failure must not drop a successful intake response.
         pass
 
+    if remembered is None:
+        await remember_shared(tid, body.user_message, intent, answer, requires_human_review=requires_review)
+    answer_text = answer.get("text") if isinstance(answer.get("text"), str) else ""
+    already = spoken.get("stream_tokens") if spoken is not None else None
+    streamed = isinstance(already, list)
+    pieces = [piece for piece in already if isinstance(piece, str) and piece] if streamed else await publish_token_pieces(tid, answer_text[:2000])
+    if streamed:
+        await publish_token_pieces(tid, answer_text[:2000])
+    elif on_token is not None:
+        for index, piece in enumerate(pieces):
+            if isinstance(piece, str) and piece:
+                await on_token(piece, index)
+    await publish_thread_event(tid, {
+        "type": "agent_response",
+        "requires_human_review": requires_review,
+        "confidence": answer.get("confidence"),
+        "text": answer_text[:2000],
+    })
+    result["stream_tokens"] = pieces
     settings = get_settings()
     return redact_payload(result, capture_content=settings.pii_capture_enabled)
 
@@ -359,20 +491,22 @@ async def intake(
 async def consume_chat_event(
     event: QueueEventEnvelope,
     authorization: str | None = Header(default=None),
-) -> dict:
-    """Queue consumer entry — Cloudflare Queue → HTTP into this worker."""
+) -> StreamingResponse:
+    """Queue consumer entry. Each token line is sent before the final result line."""
     _require_internal_auth(authorization)
     message = str(event.payload.get("message") or "").strip()
     if not message:
         raise HTTPException(status_code=400, detail="payload.message required")
     if event.case_id is None:
         raise HTTPException(status_code=400, detail="case_id required")
+    case_id = event.case_id
+    requested = event.payload.get("conversation_id")
 
     body = IntakeRequest(
         tenant_id=str(event.tenant_id),
-        case_id=str(event.case_id),
+        case_id=str(case_id),
         user_id=str(event.user_id),
-        conversation_id=str(event.payload.get("conversation_id") or event.event_id),
+        conversation_id=stable_conversation_id(case_id, requested if isinstance(requested, str) else None),
         agent=event.agent,
         user_message=message,
         jurisdiction=event.payload.get("jurisdiction"),
@@ -380,5 +514,67 @@ async def consume_chat_event(
         intent=str(event.payload.get("intent") or "answer"),
         document_id=str(event.payload["document_id"]) if event.payload.get("document_id") else None,
         r2_key=str(event.payload["r2_key"]) if event.payload.get("r2_key") else None,
+        tool_args=event.payload.get("tool_args") if isinstance(event.payload.get("tool_args"), dict) else {},
+        member_context=(
+            event.payload.get("member_context")
+            if isinstance(event.payload.get("member_context"), dict)
+            else {}
+        ),
     )
-    return await intake(body, authorization=authorization)
+    turn_key = event.idempotency_key.strip()
+    role, handle = await start_turn(turn_key) if turn_key else ("run", None)
+    if role in {"busy", "wait"}:
+        raise HTTPException(status_code=429, detail="turn_in_progress")
+    if role == "replay" and isinstance(handle, dict):
+        line = json.dumps({"type": "result", "payload": handle}, separators=(",", ":")) + "\n"
+
+        async def replay():
+            yield line
+
+        return StreamingResponse(replay(), media_type="application/x-ndjson")
+
+    events: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+
+    async def on_token(text: str, index: int) -> None:
+        await events.put({"type": "token", "text": text, "index": index})
+
+    async def produce() -> None:
+        try:
+            result = await _run_intake(body, authorization, on_token=on_token)
+            payload = dict(result)
+            payload.pop("stream_tokens", None)
+            if turn_key:
+                await finish_turn(turn_key, payload)
+            await events.put({"type": "result", "payload": payload})
+        except HTTPException as exc:
+            if turn_key:
+                await fail_turn(turn_key)
+            await events.put({
+                "type": "error",
+                "retryable": exc.status_code == 429 or exc.status_code >= 500,
+            })
+        except asyncio.CancelledError:
+            if turn_key:
+                await fail_turn(turn_key)
+            raise
+        except Exception:
+            if turn_key:
+                await fail_turn(turn_key)
+            await events.put({"type": "error", "retryable": True})
+        finally:
+            await events.put(None)
+
+    task = asyncio.create_task(produce())
+
+    async def lines():
+        try:
+            while True:
+                item = await events.get()
+                if item is None:
+                    break
+                yield json.dumps(item, separators=(",", ":")) + "\n"
+        finally:
+            if not task.done():
+                task.cancel()
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")

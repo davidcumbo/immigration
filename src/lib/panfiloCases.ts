@@ -278,6 +278,7 @@ export async function sendPanfiloCaseMessage(input: {
   tenantId: string;
   message: string;
   conversationId?: string;
+  clientMessageId?: string;
   jurisdiction?: string | null;
   visaCategory?: string | null;
   intent?: "answer" | "extract" | "request_doc";
@@ -293,6 +294,7 @@ export async function sendPanfiloCaseMessage(input: {
       tenantId: input.tenantId,
       message: input.message,
       conversationId: input.conversationId,
+      clientMessageId: input.clientMessageId,
       jurisdiction: input.jurisdiction || undefined,
       visaCategory: input.visaCategory || undefined,
       intent: input.intent || "answer",

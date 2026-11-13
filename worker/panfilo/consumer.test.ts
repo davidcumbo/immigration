@@ -1,0 +1,66 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import consumer from "../../worker-panfilo/index";
+
+const TENANT = "11111111-1111-4111-8111-111111111111";
+const CASE_ID = "22222222-2222-4222-8222-222222222222";
+const USER = "33333333-3333-4333-8333-333333333333";
+const EVENT = "44444444-4444-4444-8444-444444444444";
+
+function chatEvent() {
+  return {
+    version: 1,
+    event_id: EVENT,
+    tenant_id: TENANT,
+    case_id: CASE_ID,
+    user_id: USER,
+    idempotency_key: `${TENANT}:${CASE_ID}:${EVENT}`,
+    priority: "high",
+    retry_count: 0,
+    created_at: "2026-11-13T16:00:00.000Z",
+    agent: "trip_agent",
+    payload: { message: "Olá", conversation_id: `case:${CASE_ID}`, intent: "answer" },
+  };
+}
+
+function harness(status: number) {
+  const posted: Array<Record<string, unknown>> = [];
+  const ack = vi.fn();
+  const retry = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status })));
+  const env = {
+    AI_RUNTIME_URL: "https://runtime.test",
+    CASE_SESSION: {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: async (_url: string, init?: RequestInit) => {
+          posted.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return new Response("ok");
+        },
+      }),
+    },
+  };
+  const batch = { messages: [{ id: "m1", body: chatEvent(), ack, retry }] };
+  return { posted, ack, retry, env, batch };
+}
+
+describe("panfilo queue consumer", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("tells the case when the runtime refuses the turn", async () => {
+    const { posted, ack, retry, env, batch } = harness(400);
+    await consumer.queue(batch as never, env as never);
+    expect(ack).toHaveBeenCalledOnce();
+    expect(retry).not.toHaveBeenCalled();
+    expect(posted[0]).toMatchObject({ type: "agent_error", payload: { lane: "chat" } });
+  });
+
+  it("retries a runtime outage without closing the case", async () => {
+    const { posted, ack, retry, env, batch } = harness(503);
+    await consumer.queue(batch as never, env as never);
+    expect(retry).toHaveBeenCalledOnce();
+    expect(ack).not.toHaveBeenCalled();
+    expect(posted).toEqual([]);
+  });
+});

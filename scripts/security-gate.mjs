@@ -1459,6 +1459,8 @@ export const SERVICE_KEY_READERS = [
   'worker/billing/payments/service.ts',
   // Bank-transfer evidence (20261106170400): record, purge_due and forget_keys only, through its own allowlist.
   'worker/transferEvidence.ts',
+  // Weekly public-source base (20261113203000): claim and store only, through its own allowlist.
+  'worker/ai/sourceRefresh.ts',
 ];
 /** The regenerated database types list every function of the schema, the payment ones included. */
 const PAYMENT_RPC_NAMED_IN = new Set(['src/lib/database.types.ts']);

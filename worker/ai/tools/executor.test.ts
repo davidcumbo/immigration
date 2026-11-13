@@ -87,6 +87,11 @@ describe('the registry', () => {
       'apply_to_job', 'save_listing', 'cancel_booking', 'reschedule_booking', 'attach_documents_to_quote_request',
       'register_for_event', 'cancel_event_registration', 'save_market_product', 'buy_market_product',
       'join_community_group', 'leave_community_group', 'book_travel_option',
+      'get_case', 'create_case', 'check_deadlines', 'search_regulations', 'search_flights', 'search_hotels',
+      'extract_document', 'request_document', 'generate_form_draft', 'send_client_message', 'create_booking_draft',
+      'create_calendar_event', 'escalate_to_human', 'create_invoice', 'request_payment',
+      'search_travel_advisories', 'search_visa_guidance', 'search_immigration_statistics', 'search_processing_times',
+      'search_portugal_guidance', 'search_external_jobs', 'read_official_page',
     ]);
     for (const tool of toolsForModel(TOOL_DEFINITIONS)) {
       expect(tool.type).toBe('function');
@@ -100,6 +105,8 @@ describe('the registry', () => {
       'apply_to_job', 'save_listing', 'cancel_booking', 'reschedule_booking', 'attach_documents_to_quote_request',
       'register_for_event', 'cancel_event_registration', 'save_market_product', 'buy_market_product',
       'join_community_group', 'leave_community_group', 'book_travel_option',
+      'create_case', 'request_document', 'generate_form_draft', 'send_client_message', 'create_booking_draft',
+      'create_calendar_event', 'escalate_to_human',
     ]);
     expect(writes.every((tool) => tool.consequential)).toBe(true);
     // Six short schemas join a prompt of about 36k characters: each description stays small.
@@ -949,7 +956,7 @@ describe('Modo PANFILO.ai — asking specialists for quotes, as the member', () 
     });
     // One gate read, the member's choice first, then the catalogue's other lawyers for the alternatives; nothing written.
     expect(rpcs).toEqual([{ fn: 'panfilo_case_candidates', args: { p_business_ids: [SILVA, ANA, BRUNO], p_case_type: 'legal_review' } }]);
-    expect(selects).toEqual([`profiles?select=full_name,country,current_city,profession,spoken_languages&id=eq.${USER}&limit=1`]);
+    expect(selects).toEqual([`profiles?select=full_name,country,current_city,profession,spoken_languages,interests,bio,origin_country,destination_country,birth_date&id=eq.${USER}&limit=1`]);
     const one = await runTool({ name: 'request_specialist_quotes', args: { ...requestArgs, specialist_ids: [ANA], mode_wanted: 'video', window: 'this_week', sensitive: true } }, deps) as any;
     expect(one.summary).toBe('Pedir proposta a Ana Advogada');
     expect(one.args).toMatchObject({ specialist_ids: [ANA], mode_wanted: 'video', window: 'this_week', sensitive: true });
@@ -1569,5 +1576,98 @@ describe('Modo PANFILO.ai — asking specialists for quotes, as the member', () 
       expect(rpcs.filter((call) => call.fn === 'panfilo_adjustment_ask')).toHaveLength(1);
       expect(await runTool(confirmOf('ask_quote_adjustment', otherTargets), deps)).toMatchObject({ status: 'error', code: 'invalid', message: 'Já pediste um ajuste a este especialista; só há uma ronda.' });
     });
+  });
+});
+
+describe('Trip Agent tools on the social assistant', () => {
+  const DOC = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+
+  it('reads the case, deadlines and a document status without inventing a file', async () => {
+    const view = ok({
+      case: { id: 'case', status: 'intake', case_type: 'work' },
+      checklist: [{ code: 'passport_upload', label: 'Upload passport bio page', status: 'pending', due_at: '2026-12-01T00:00:00Z' }],
+      tasks: [{ id: 'task', title: 'Book a call', status: 'open', due_at: null }],
+      documents: [{ id: DOC, document_type: 'passport', status: 'uploaded', confidence: null, has_extraction: false }],
+      approvals: [],
+    });
+    const { deps, rpcs } = harness({ rpcs: { panfilo_member_case_view: view } });
+    expect(await runTool({ name: 'get_case', args: {} }, deps)).toMatchObject({ status: 'ok', result: { case: { status: 'intake' } } });
+    expect(await runTool({ name: 'check_deadlines', args: {} }, deps)).toMatchObject({
+      status: 'ok',
+      result: { invented: false, deadlines: [{ code: 'passport_upload' }] },
+    });
+    expect(await runTool({ name: 'extract_document', args: { document_id: DOC } }, deps)).toMatchObject({
+      status: 'ok',
+      result: { needs_human_review: true, has_extraction: false },
+    });
+    expect(rpcs.every((call) => call.fn === 'panfilo_member_case_view')).toBe(true);
+  });
+
+  it('opens a case only after confirmation and never marks it submitted', async () => {
+    const { deps, rpcs } = harness({
+      rpcs: { panfilo_ensure_personal_case: ok({ case_id: 'case', tenant_id: 'tenant', case_type: 'work' }) },
+    });
+    const proposal = await runTool({ name: 'create_case', args: { case_type: 'work', destination_country: 'Portugal' } }, deps) as { token: string; args: Record<string, unknown> };
+    expect(rpcs).toHaveLength(0);
+    const done = await runTool({ name: 'create_case', args: proposal.args, confirmToken: proposal.token }, deps);
+    expect(done).toMatchObject({ status: 'ok', result: { submitted: false, case_type: 'work' } });
+    expect(rpcs[0]?.fn).toBe('panfilo_ensure_personal_case');
+  });
+
+  it('cites only official rows and says unknown when none match', async () => {
+    const { deps } = harness({
+      selects: { official_sources: ok([{ country_code: 'PT', topic: 'visa', authority: 'AIMA', title: 'Portal', source_url: 'https://aima.gov.pt', language: 'pt' }]) },
+    });
+    expect(await runTool({ name: 'search_regulations', args: { country: 'Portugal', topic: 'work' } }, deps)).toMatchObject({
+      status: 'ok',
+      result: { unknown_source: true, count: 0 },
+    });
+    const incomplete = await runTool({ name: 'search_regulations', args: { country: 'Portugal', topic: 'visa' } }, deps);
+    expect(incomplete).toMatchObject({
+      status: 'ok',
+      result: { unknown_source: false, count: 1, insufficient_citation: true, requires_human_review: true, citations: [], confidence: 'unknown' },
+    });
+    expect(JSON.stringify(incomplete)).not.toContain('aima.gov.pt');
+    expect((incomplete as { result?: { reply?: string } }).result?.reply).toContain('Always answer');
+    const dated = harness({
+      selects: { official_sources: ok([{ country_code: 'PT', topic: 'visa', version: '1', effective_from: 'soon', source_url: 'https://aima.gov.pt', title: 'Portal' }]) },
+    });
+    expect(await runTool({ name: 'search_regulations', args: { country: 'Portugal', topic: 'visa' } }, dated.deps)).toMatchObject({
+      status: 'ok',
+      result: { insufficient_citation: true, citations: [], requires_human_review: true },
+    });
+    const real = harness({
+      selects: { official_sources: ok([{ country_code: 'PT', topic: 'visa', version: '1', effective_from: '2026-11-10T00:00:00Z', source_url: 'https://aima.gov.pt', title: 'Portal' }]) },
+    });
+    expect(await runTool({ name: 'search_regulations', args: { country: 'Portugal', topic: 'visa' } }, real.deps)).toMatchObject({
+      status: 'ok',
+      result: { insufficient_citation: false, requires_human_review: false, citations: [{ effective_from: '2026-11-10', version: '1' }] },
+    });
+  });
+
+  it('keeps flights and payments pending when no provider is connected, and still returns published homes', async () => {
+    const { deps } = harness({
+      lists: { accommodations: [{ id: '7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d', title: 'Quarto', location_city: 'Lisboa', location_country: 'Portugal', price: 400, currency: 'EUR' }] },
+    });
+    expect(await runTool({ name: 'search_flights', args: { destination: 'Lisboa' } }, deps)).toMatchObject({
+      status: 'ok',
+      result: { pending: true, options: [] },
+    });
+    expect(await runTool({ name: 'search_hotels', args: { destination: 'Lisboa', city: 'Lisboa' } }, deps)).toMatchObject({
+      status: 'ok',
+      result: { pending: true, published_listings: [{ city: 'Lisboa', price: 400 }] },
+    });
+    expect(await runTool({ name: 'create_invoice', args: {} }, deps)).toMatchObject({ status: 'ok', result: { pending: true, invoice: null } });
+    expect(await runTool({ name: 'request_payment', args: {} }, deps)).toMatchObject({ status: 'ok', result: { pending: true, payment_link: null } });
+  });
+
+  it('queues a human review and does not send anything', async () => {
+    const { deps, rpcs } = harness({
+      rpcs: { panfilo_queue_member_action: ok({ approval_id: 'appr', status: 'pending', external: false }) },
+    });
+    const proposal = await runTool({ name: 'escalate_to_human', args: { reason: 'Preciso de um advogado' } }, deps) as { token: string; args: Record<string, unknown> };
+    const done = await runTool({ name: 'escalate_to_human', args: proposal.args, confirmToken: proposal.token }, deps);
+    expect(done).toMatchObject({ status: 'ok', result: { queued: true, sent: false, paid: false, booked: false } });
+    expect(rpcs[0]).toMatchObject({ fn: 'panfilo_queue_member_action', args: { p_tool: 'escalate_to_human' } });
   });
 });

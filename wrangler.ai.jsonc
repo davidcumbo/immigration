@@ -40,7 +40,10 @@
   "secrets": {
     "required": [
       "AI_RUNTIME_SHARED_SECRET",
-      "SUPABASE_SERVICE_ROLE_KEY"
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "DATABASE_URL",
+      "UPSTASH_REDIS_REST_URL",
+      "UPSTASH_REDIS_REST_TOKEN"
     ]
   },
 

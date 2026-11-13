@@ -57,7 +57,8 @@ describe('relocation dashboard and assessment pages', () => {
   it('points every link to the dashboard at the tab, not at the old address', () => {
     for (const file of ['src/pages/Dashboard.tsx', 'src/pages/EmigrationProcessPage.tsx', 'src/pages/AssessmentPage.tsx']) {
       const source = readSource(file);
-      expect(source, file).toContain('/my-journey?tab=relocation');
+      const pointsAtJourneyTab = source.includes('/my-journey?tab=relocation') || source.includes('/my-journey?tab=${stage.journeyTab}');
+      expect(pointsAtJourneyTab, file).toBe(true);
       expect(source, file).not.toMatch(/['"`]\/relocation['"`]/);
     }
   });
@@ -158,14 +159,16 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     const panfilo = at("<h2 className=\"ui-list-heading\">{t('panfiloPanelTitle')}</h2>");
     const process = at("<h2 className=\"ui-list-heading\">{t('jnyProcessHeading')}</h2>");
     const tools = at("<h2 className=\"ui-list-heading\">{t('hubYourTools')}</h2>");
-    const profile = at("<h2 className=\"ui-list-heading\">{t('profile')}</h2>");
+    const nextAction = at("onClick={handlePrimaryJourneyAction}");
     expect(identity).toBeLessThan(readiness);
     // The readiness is in the identity card (before the first group's heading), and nowhere else on the page.
     expect(readiness).toBeLessThan(panfilo);
     expect(JOURNEY_SOURCE.match(/profileReadinessAI'\)\}<\/span>/g)).toHaveLength(1);
     expect(panfilo).toBeLessThan(process);
-    expect(process).toBeLessThan(tools);
-    expect(tools).toBeLessThan(profile);
+    expect(process).toBeLessThan(nextAction);
+    expect(nextAction).toBeLessThan(tools);
+    expect(JOURNEY_SOURCE).not.toContain("<h2 className=\"ui-list-heading\">{t('journeyNextAction')}</h2>");
+    expect(JOURNEY_SOURCE).not.toContain("<h2 className=\"ui-list-heading\">{t('profile')}</h2>");
     // One list, not two stacked ones: the entry screen has a single `ui-list-page` for the overview tab.
     expect(JOURNEY_SOURCE).not.toContain('className="ui-list-page mb-2.5"');
   });
@@ -348,7 +351,9 @@ describe('the Painel de Viagem draws each thing once, and its places link to eac
 
   it('makes the alerts of the Início tab open the tab that deals with them, in words that read once', () => {
     expect(JOURNEY_SOURCE).not.toContain("{t('onLevel')} {t('levelOne')}");
-    expect(JOURNEY_SOURCE).toContain("openTabFromCard('documents');");
+    // A missing document is the next action on the process card, not a second alert.
+    expect(JOURNEY_SOURCE).toContain("case 'documents':");
+    expect(JOURNEY_SOURCE).not.toContain("openTabFromCard('documents');");
     expect(JOURNEY_SOURCE).toContain("onClick={() => openTabFromCard('financial')}");
   });
 

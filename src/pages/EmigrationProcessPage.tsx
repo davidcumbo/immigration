@@ -164,9 +164,6 @@ export function EmigrationProcessPage() {
             <h2 className="mb-2 text-2xl font-bold sm:text-3xl">{t("needPersonalizedRoadmap")}</h2>
             <p className="text-sm font-medium text-muted-foreground">{t("aiRoadmapDesc")}</p>
             <div className="mt-4 flex flex-wrap gap-3 text-sm">
-              <Link to="/panfilo/case" className="font-bold text-accent hover:underline">
-                Panfilo case
-              </Link>
               <Link to="/my-journey" className="font-bold text-accent hover:underline">
                 {t("myJourney")}
               </Link>

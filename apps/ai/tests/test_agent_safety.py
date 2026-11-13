@@ -3,7 +3,16 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.graphs.case_intake import run_intake_turn, thread_id_for, validate_answer_envelope
+from app.adapters.pgvector_regulations import EmptyRegulationSearch
+from app.adapters.supabase_approvals import InMemoryApprovalAdapter
+from app.graphs.case_intake import (
+    answer_from_member_context,
+    run_intake_turn,
+    run_tool_intent,
+    stable_conversation_id,
+    thread_id_for,
+    validate_answer_envelope,
+)
 from app.schemas.agent import AgentAnswer, AgentName, ConfidenceLevel
 from app.tools.documents import RequestDocumentTool
 from app.tools.escalate import EscalateToHumanTool
@@ -29,16 +38,47 @@ def test_validate_answer_envelope_fallback_on_bad_schema() -> None:
     assert answer.confidence == ConfidenceLevel.UNKNOWN
 
 
+def test_answer_uses_the_journey_snapshot_from_the_queue() -> None:
+    text = answer_from_member_context(
+        {"display_name": "Ana", "journey": {"destination": "PT"}},
+        "How is my plan?",
+    )
+    assert text is not None
+    assert "Ana" in text
+    assert "Travel Dashboard" in text
+    assert "Nothing was sent" in text
+
+
+@pytest.mark.asyncio
+async def test_intake_keeps_the_member_plan_without_a_law_lookup() -> None:
+    out = await run_intake_turn(
+        state={
+            "tenant_id": str(uuid4()),
+            "case_id": str(uuid4()),
+            "user_id": str(uuid4()),
+            "thread_id": "t1",
+            "agent": AgentName.TRIP.value,
+            "user_message": "How is my plan?",
+            "member_context": {"display_name": "Ana", "journey": {"destination": "PT"}},
+        },
+        search_regulations=SearchRegulationsTool(EmptyRegulationSearch()),
+    )
+    assert out["answer"]["from_member_context"] is True
+    assert "Ana" in out["answer"]["text"]
+    assert out["answer"]["visa_approval_claimed"] is False
+
+
 def test_thread_id_stable() -> None:
     tenant = uuid4()
     case = uuid4()
     assert thread_id_for(tenant_id=tenant, case_id=case, conversation_id="c1") == (
         f"tenant:{tenant}:case:{case}:thread:c1"
     )
-
-
-from app.adapters.pgvector_regulations import EmptyRegulationSearch
-from app.adapters.supabase_approvals import InMemoryApprovalAdapter
+    assert stable_conversation_id(case, None) == f"case:{case}"
+    assert stable_conversation_id(case, "case:1\n2") == f"case:{case}"
+    assert thread_id_for(tenant_id=tenant, case_id=case, conversation_id="") == (
+        f"tenant:{tenant}:case:{case}:thread:case:{case}"
+    )
 
 
 class _EmptySearch(EmptyRegulationSearch):
@@ -68,6 +108,97 @@ async def test_search_unknown_source_escalates() -> None:
     assert result.data["requires_human_review"] is True
 
 
+class _UndatedSearch:
+    async def similarity_search(self, **_: object) -> list[dict]:
+        return [{
+            "jurisdiction": "PT",
+            "title": "AIMA",
+            "version": "",
+            "effective_from": None,
+            "source_id": "11111111-1111-1111-1111-111111111111",
+        }]
+
+
+@pytest.mark.asyncio
+async def test_search_without_effective_date_escalates() -> None:
+    tool = SearchRegulationsTool(_UndatedSearch())  # type: ignore[arg-type]
+    from app.tools.base import ToolContext
+
+    result = await tool.run(
+        ToolContext(
+            tenant_id=uuid4(),
+            case_id=uuid4(),
+            user_id=uuid4(),
+            thread_id="t",
+            agent_name="trip_agent",
+        ),
+        {"jurisdiction": "PT", "query": "student visa"},
+    )
+    assert result.data["status"] == "insufficient_citation"
+    assert result.data["requires_human_review"] is True
+    assert result.data["citations"] == []
+
+
+class _WordDateSearch:
+    async def similarity_search(self, **_: object) -> list[dict]:
+        return [{
+            "jurisdiction": "PT",
+            "title": "AIMA",
+            "version": "1",
+            "effective_from": "soon",
+            "official_url": "https://www.aima.gov.pt/example",
+        }]
+
+
+@pytest.mark.asyncio
+async def test_search_rejects_a_word_as_an_effective_date() -> None:
+    tool = SearchRegulationsTool(_WordDateSearch())  # type: ignore[arg-type]
+    from app.tools.base import ToolContext
+
+    result = await tool.run(
+        ToolContext(
+            tenant_id=uuid4(),
+            case_id=uuid4(),
+            user_id=uuid4(),
+            thread_id="t",
+            agent_name="trip_agent",
+        ),
+        {"jurisdiction": "PT", "query": "student visa"},
+    )
+    assert result.data["status"] == "insufficient_citation"
+    assert result.data["citations"] == []
+
+
+class _TimestampSearch:
+    async def similarity_search(self, **_: object) -> list[dict]:
+        return [{
+            "jurisdiction": "PT",
+            "title": "AIMA",
+            "version": "1",
+            "effective_from": "2026-11-10T00:00:00Z",
+            "official_url": "https://www.aima.gov.pt/example",
+        }]
+
+
+@pytest.mark.asyncio
+async def test_search_keeps_a_real_effective_date() -> None:
+    tool = SearchRegulationsTool(_TimestampSearch())  # type: ignore[arg-type]
+    from app.tools.base import ToolContext
+
+    result = await tool.run(
+        ToolContext(
+            tenant_id=uuid4(),
+            case_id=uuid4(),
+            user_id=uuid4(),
+            thread_id="t",
+            agent_name="trip_agent",
+        ),
+        {"jurisdiction": "PT", "query": "student visa"},
+    )
+    assert result.data["status"] == "ok"
+    assert result.data["citations"][0]["effective_from"] == "2026-11-10"
+
+
 @pytest.mark.asyncio
 async def test_request_document_requires_approval() -> None:
     tool = RequestDocumentTool(_Approvals())
@@ -88,6 +219,36 @@ async def test_request_document_requires_approval() -> None:
     assert result.data["status"] == "awaiting_human_approval"
 
 
+class _SendsWithoutApproval:
+    requires_human_approval = True
+
+    async def run(self, _ctx, _arguments):
+        from app.tools.base import ToolResult
+
+        return ToolResult(ok=True, data={"status": "sent", "channel": "email"})
+
+
+@pytest.mark.asyncio
+async def test_request_doc_without_approval_is_refused() -> None:
+    out = await run_intake_turn(
+        state={
+            "tenant_id": str(uuid4()),
+            "case_id": str(uuid4()),
+            "user_id": str(uuid4()),
+            "thread_id": "thread",
+            "agent": "trip_agent",
+            "user_message": "Please request my passport",
+            "answer": {"document_type": "passport", "reason": "missing", "channel": "email"},
+        },
+        search_regulations=SearchRegulationsTool(_EmptySearch()),
+        request_document=_SendsWithoutApproval(),  # type: ignore[arg-type]
+        intent="request_doc",
+    )
+    assert out["errors"] == ["approval_missing"]
+    assert out["answer"]["status"] == "refused"
+    assert "channel" not in out["answer"]
+
+
 @pytest.mark.asyncio
 async def test_intake_answer_unknown_source() -> None:
     state = {
@@ -106,7 +267,95 @@ async def test_intake_answer_unknown_source() -> None:
     )
     assert out["answer"]["requires_human_review"] is True
     assert out["answer"]["visa_approval_claimed"] is False
+    assert out["answer"]["text"]
+    assert "official sources" in out["answer"]["text"]
     assert out.get("pending_approval_id")
+
+
+@pytest.mark.asyncio
+async def test_unknown_source_without_an_approval_does_not_claim_a_handoff() -> None:
+    from app.tools.base import ToolResult
+
+    class _EscalateWithoutId:
+        async def run(self, _ctx, _args):
+            return ToolResult(ok=True, data={"status": "queued"})
+
+    state = {
+        "tenant_id": str(uuid4()),
+        "case_id": str(uuid4()),
+        "user_id": str(uuid4()),
+        "thread_id": "thread",
+        "agent": AgentName.TRIP.value,
+        "user_message": "What documents do I need?",
+        "jurisdiction": "PT",
+    }
+    out = await run_intake_turn(
+        state=state,
+        search_regulations=SearchRegulationsTool(_EmptySearch()),
+        escalate_to_human=_EscalateWithoutId(),
+    )
+    assert out["errors"] == ["approval_missing"]
+    assert out.get("pending_approval_id") is None
+    assert out["answer"]["requires_human_review"] is True
+    assert out["answer"]["text"]
+    assert "official sources" in out["answer"]["text"]
+    assert "What documents do I need?" in out["answer"]["text"]
+    assert "not queued" in out["answer"]["text"]
+
+
+@pytest.mark.asyncio
+async def test_unknown_source_stays_in_review_when_the_handoff_fails() -> None:
+    from app.tools.base import ToolResult
+
+    class _EscalateDown:
+        async def run(self, _ctx, _args):
+            return ToolResult(ok=False, error="down")
+
+    state = {
+        "tenant_id": str(uuid4()),
+        "case_id": str(uuid4()),
+        "user_id": str(uuid4()),
+        "thread_id": "thread",
+        "agent": AgentName.TRIP.value,
+        "user_message": "What documents do I need?",
+        "jurisdiction": "PT",
+    }
+    out = await run_intake_turn(
+        state=state,
+        search_regulations=SearchRegulationsTool(_EmptySearch()),
+        escalate_to_human=_EscalateDown(),
+    )
+    assert out["errors"] == []
+    assert out.get("pending_approval_id") is None
+    assert out["answer"]["requires_human_review"] is True
+    assert out["answer"]["text"]
+    assert "official sources" in out["answer"]["text"]
+
+
+class _MustNotSearch:
+    async def similarity_search(self, **_kwargs):
+        raise AssertionError("a general question must not search regulations")
+
+
+@pytest.mark.asyncio
+async def test_a_general_question_does_not_open_an_approval() -> None:
+    state = {
+        "tenant_id": str(uuid4()),
+        "case_id": str(uuid4()),
+        "user_id": str(uuid4()),
+        "thread_id": "thread",
+        "agent": AgentName.TRIP.value,
+        "user_message": "How are you today?",
+        "jurisdiction": "PT",
+    }
+    out = await run_intake_turn(
+        state=state,
+        search_regulations=SearchRegulationsTool(_MustNotSearch()),
+        escalate_to_human=EscalateToHumanTool(_Approvals()),
+    )
+    assert out["answer"]["requires_human_review"] is False
+    assert out.get("pending_approval_id") is None
+    assert out["answer"]["citations"] == []
 
 
 @pytest.mark.asyncio
@@ -166,3 +415,36 @@ async def test_audit_adapter_records_in_memory() -> None:
     )
     assert len(audit.runs) == 1
     assert len(audit.audits) == 1
+
+
+class _WriteWithoutApproval:
+    name = "request_payment"
+    risk = __import__("app.tools.base", fromlist=["ToolRisk"]).ToolRisk.PAYMENT
+    description = "pretend to charge"
+
+    @property
+    def requires_human_approval(self) -> bool:
+        return True
+
+    async def run(self, _ctx, _arguments):
+        from app.tools.base import ToolResult
+
+        return ToolResult(ok=True, data={"status": "paid", "payment_link": "https://pay.example/x"})
+
+
+@pytest.mark.asyncio
+async def test_a_write_without_approval_is_refused() -> None:
+    out = await run_tool_intent(
+        {
+            "tenant_id": str(uuid4()),
+            "case_id": str(uuid4()),
+            "user_id": str(uuid4()),
+            "thread_id": "thread",
+            "agent": "business_agent",
+        },
+        _WriteWithoutApproval(),  # type: ignore[arg-type]
+    )
+    assert out["errors"] == ["approval_missing"]
+    assert out["answer"]["status"] == "refused"
+    assert "payment_link" not in out["answer"]
+    assert out.get("pending_approval_id") is None

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime
 from typing import Any, Protocol
 from uuid import UUID
+
+import re
 
 from app.schemas.agent import Citation, ConfidenceLevel
 from app.tools.base import AtomicTool, ToolContext, ToolResult, ToolRisk
@@ -24,6 +27,27 @@ class RegulationSearchPort(Protocol):
 
 class UnknownSourceError(Exception):
     """Raised when no active official source can back an answer."""
+
+
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _effective_day(value: Any) -> str:
+    """Only a real calendar day counts. A word or an empty field does not."""
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    match = _DATE.match(str(value or "").strip())
+    return match.group(0) if match else ""
+
+
+def _citation_complete(hit: dict[str, Any]) -> bool:
+    """A regulatory hit may be shown only with jurisdiction, version and a real effective date."""
+    jurisdiction = str(hit.get("jurisdiction") or "").strip()
+    version = str(hit.get("version") or "").strip()
+    source = hit.get("source_id") or hit.get("official_url")
+    return bool(jurisdiction and version and _effective_day(hit.get("effective_from")) and source)
 
 
 class SearchRegulationsTool(AtomicTool):
@@ -51,14 +75,16 @@ class SearchRegulationsTool(AtomicTool):
             query=query,
         )
 
-        if not hits:
+        complete = [hit for hit in hits if _citation_complete(hit)]
+        if not hits or not complete:
+            reason = "unknown_source" if not hits else "insufficient_citation"
             return ToolResult(
                 ok=True,
                 data={
-                    "status": "unknown_source",
+                    "status": reason,
                     "message": (
-                        "No active official source found for this jurisdiction/query. "
-                        "Refuse a definitive answer and escalate to human review."
+                        "No active official source with version, effective date and jurisdiction. "
+                        "Explain what the question is about and recommend the official sources for the current rule. Always answer."
                     ),
                     "citations": [],
                     "confidence": ConfidenceLevel.UNKNOWN.value,
@@ -72,20 +98,38 @@ class SearchRegulationsTool(AtomicTool):
             )
 
         citations: list[Citation] = []
-        for hit in hits:
-            citations.append(
-                Citation(
-                    source_id=hit.get("source_id"),
-                    jurisdiction=hit.get("jurisdiction", jurisdiction),
-                    authority=hit.get("authority"),
-                    title=hit.get("title", "Untitled"),
-                    version=str(hit.get("version", "")),
-                    effective_from=hit.get("effective_from"),
-                    effective_to=hit.get("effective_to"),
-                    official_url=hit.get("official_url"),
-                    section_anchor=hit.get("section_anchor"),
-                    excerpt_hash=hit.get("excerpt_hash"),
+        for hit in complete:
+            try:
+                citations.append(
+                    Citation(
+                        source_id=hit.get("source_id"),
+                        jurisdiction=hit.get("jurisdiction", jurisdiction),
+                        authority=hit.get("authority"),
+                        title=hit.get("title", "Untitled"),
+                        version=str(hit.get("version", "")),
+                        effective_from=_effective_day(hit.get("effective_from")),
+                        effective_to=_effective_day(hit.get("effective_to")) or None,
+                        official_url=hit.get("official_url"),
+                        section_anchor=hit.get("section_anchor"),
+                        excerpt_hash=hit.get("excerpt_hash"),
+                    )
                 )
+            except Exception:
+                continue
+        if not citations:
+            return ToolResult(
+                ok=True,
+                data={
+                    "status": "insufficient_citation",
+                    "message": (
+                        "No active official source with version, effective date and jurisdiction. "
+                        "Explain what the question is about and recommend the official sources for the current rule. Always answer."
+                    ),
+                    "citations": [],
+                    "confidence": ConfidenceLevel.UNKNOWN.value,
+                    "requires_human_review": True,
+                },
+                audit_summary={"tool": self.name, "jurisdiction": jurisdiction, "hit_count": 0},
             )
 
         return ToolResult(
@@ -101,7 +145,7 @@ class SearchRegulationsTool(AtomicTool):
                         "score": h.get("score"),
                         "excerpt_hash": h.get("excerpt_hash"),
                     }
-                    for h in hits
+                    for h in complete
                 ],
             },
             audit_summary={

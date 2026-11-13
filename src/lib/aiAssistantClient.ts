@@ -6,6 +6,8 @@ import { parseProposalPreview, type ProposalPreview } from './relocationClient';
 import { isWireRecord, wireOneOf, type WireRecord } from './schedulingWire';
 import { timeoutSignal } from './timeoutSignal';
 import { platformUrl } from './platform';
+import { applyRuntimeEvent, queuedTurnIds } from './assistantRuntime';
+import { openPanfiloCaseStream } from './panfiloCases';
 
 /**
  * Browser client for the v2 assistant (/api/ai/*): the journey's Panfilo.ai chat with the
@@ -447,6 +449,32 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
     hiddenSinceLastByte = pageIsHidden();
     restartClock();
     if (options.panfiloEvent && response.status === 204) return null;
+    if (response.status === 202) {
+      const queued = await response.json().catch(() => null) as { caseId?: string; conversationId?: string; eventId?: string; clientMessageId?: string; error?: string } | null;
+      const ids = queuedTurnIds(queued);
+      if (!queued?.caseId || !ids) throw new AssistantError('unavailable');
+      options.onStart?.(ids);
+      let answer = '';
+      let streamed = false;
+      const stop = new AbortController();
+      const onAbort = () => stop.abort();
+      controller.signal.addEventListener('abort', onAbort);
+      try {
+        await openPanfiloCaseStream(queued.caseId, (type, data) => {
+          const next = applyRuntimeEvent({ text: answer, streamed }, type, data);
+          answer = next.text;
+          streamed = next.streamed;
+          if (next.delta) options.onToken(next.delta);
+          if (next.done) stop.abort();
+        }, stop.signal);
+      } catch {
+        // The stream ends when the answer arrives and we abort it.
+      } finally {
+        controller.signal.removeEventListener('abort', onAbort);
+      }
+      if (!answer.trim()) throw new AssistantError('empty');
+      return { ...ids, text: answer };
+    }
     if (!response.ok || !response.body) throw errorFromRefusal(response, await response.json().catch(() => null));
 
     const reservedUsage = decodeUsageHeader(response);

@@ -61,3 +61,39 @@ class AtomicTool(ABC):
     @abstractmethod
     async def run(self, ctx: ToolContext, arguments: dict[str, Any]) -> ToolResult:
         raise NotImplementedError
+
+
+def parse_uuid(value: Any) -> UUID | None:
+    """A bad id is a finished refusal, not a crash the queue will retry."""
+    if isinstance(value, UUID):
+        return value
+    try:
+        return UUID(str(value))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def bounded_limit(value: Any, *, default: int = 20, ceiling: int = 50) -> int:
+    try:
+        parsed = int(value) if value not in (None, "") else default
+    except (TypeError, ValueError):
+        parsed = default
+    return max(1, min(parsed, ceiling))
+
+
+def parse_uuid(value: Any) -> UUID | None:
+    """A bad id is a finished refusal, not a crash the queue will retry."""
+    if isinstance(value, UUID):
+        return value
+    try:
+        return UUID(str(value))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def bounded_limit(value: Any, *, default: int = 20, ceiling: int = 50) -> int:
+    try:
+        parsed = int(value) if value not in (None, "") else default
+    except (TypeError, ValueError):
+        parsed = default
+    return max(1, min(parsed, ceiling))

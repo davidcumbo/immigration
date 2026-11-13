@@ -32,6 +32,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { AiModelPricesAdmin } from '../components/ai/AiModelPricesAdmin';
+import { SourceRefreshAdmin } from '../components/admin/SourceRefreshAdmin';
 import { useAuth } from '../lib/AuthContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
@@ -1974,6 +1975,7 @@ export function AdminPage() {
 
           {activeTab === 'panfiloai' && (
             <div className="dash-grid">
+              <SourceRefreshAdmin />
               {/* Brain capacity: what Panfilo.ai reads in every prompt, and what it cannot. */}
               <DashCard
                 span={12}

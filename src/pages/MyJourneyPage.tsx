@@ -102,8 +102,10 @@ import { Avatar } from '../components/Avatar';
 import { JourneyMeter } from '../components/journey/JourneyMeter';
 import { Switch } from '../components/ui/Switch';
 import { AddRow, TopicRow, ValueRow } from '../components/journey/JourneyRows';
+import { JourneyCaseRows } from '../components/journey/JourneyCaseRows';
 import { DocumentDetail, DocumentListRow } from '../components/journey/JourneyDocumentParts';
 import { journeyScreen, journeyScreenTitle } from '../lib/journeyScreens';
+import { journeyBlanksFromAccount, profileReadinessPercent } from '../lib/journeyAccountPrefill';
 
 import { mediaSrc, platformUrl } from '../lib/platform';
 import { useGoBack, useScreenBack } from '../hooks/useGoBack';
@@ -682,29 +684,21 @@ export function MyJourneyPage() {
   // never a raw body.style write, which clobbered whatever another dialog had set.
   useScrollLock(isDiscoveryExpanded, 'MyJourneyDiscovery');
 
-  const calculateProfileCompletion = (p: JourneyProfile | null) => {
-    if (!p) return 0;
-    const fields: (keyof JourneyProfile)[] = [
-      'origin_country', 'destination_country', 'visa_type', 'current_status', 'purpose',
-      'full_name', 'date_of_birth', 'nationality', 'marital_status', 'number_of_dependents',
-      'current_country', 'current_city', 'legal_status', 'has_been_in_destination_country',
-      'education_level', 'field_of_study', 'institution_name', 'graduation_year',
-      'current_job_title', 'years_of_experience', 'professional_field', 'has_job_offer_in_destination',
-      'monthly_income_range', 'savings_range', 'has_sponsor',
-      'previous_visa_refusal', 'previous_deportation', 'previous_illegal_entry', 'has_valid_visa',
-      'goal_type', 'timeline'
-    ];
-    
-    const filledFields = fields.filter(f => {
-      const val = p[f];
-      if (typeof val === 'boolean') return true; // Booleans are considered filled if they exist
-      return val !== undefined && val !== null && val !== '' && val !== 0;
-    });
-    
-    return Math.round((filledFields.length / fields.length) * 100);
-  };
+  const accountPrefill = React.useMemo(
+    () => journeyBlanksFromAccount(profile, account),
+    [profile, account],
+  );
+  const completionPercentage = React.useMemo(
+    () => profileReadinessPercent(profile, account),
+    [profile, account],
+  );
 
-  const completionPercentage = React.useMemo(() => calculateProfileCompletion(profile), [profile]);
+  useEffect(() => {
+    if (loading || !profile || Object.keys(accountPrefill).length === 0) return;
+    void handleUpdateProfile(accountPrefill);
+    // The saved row clears the blanks, so this runs once per empty field.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, profile, accountPrefill]);
 
   // Auto-advances the /process guide's current stage from real progress made in the
   // journey — no manual marking needed. The "current" stage is always the first one
@@ -773,7 +767,7 @@ export function MyJourneyPage() {
 
   const handleOpenProfileWizard = () => {
     if (profile) {
-      setEditProfileData({ ...profile });
+      setEditProfileData({ ...profile, ...journeyBlanksFromAccount(profile, account) });
     }
     setWizardStep(0);
     setIsProfileWizardOpen(true);
@@ -2869,6 +2863,7 @@ export function MyJourneyPage() {
                   </span>
                   <span className="ui-list-value text-accent">{completionPercentage}%</span>
                 </div>
+                <TopicRow icon={CircleHelp} label={t('viewGuide')} onOpen={() => setActiveGuide('overview')} />
               </section>
 
               {/* Entry flow: which path is this user on? Asked once, stored on the profile. */}
@@ -3318,6 +3313,7 @@ export function MyJourneyPage() {
                     </div>
                     <TopicRow icon={MessageSquare} label={discoveryMessages.length > 0 ? t('continueConversation') : t('panfiloPanelOpen')} onOpen={() => openAssistant()} />
                     <TopicRow icon={Sparkles} label={t('relocBriefingButton')} onOpen={() => openAssistant(t('relocBriefingPrompt'))} />
+                    <TopicRow icon={ArrowLeft} label={t('changeMyChoice')} onOpen={() => handleUpdateProfile({ planning_stage: null })} />
                   </div>
                 </section>
               )}
@@ -3333,12 +3329,6 @@ export function MyJourneyPage() {
                     </span>
                     <span className="ui-list-value text-accent">{journeyOverallProgress}%</span>
                   </div>
-                </div>
-              </section>
-
-              <section>
-                <h2 className="ui-list-heading">{t('journeyNextAction')}</h2>
-                <div className="ui-card">
                   <button type="button" className="ui-list-row" onClick={handlePrimaryJourneyAction}>
                     <currentJourneyPhase.icon className="ui-list-icon" aria-hidden="true" />
                     <span className="ui-list-main">
@@ -3348,6 +3338,7 @@ export function MyJourneyPage() {
                     <span className="ui-list-badge">{t('bookingContinue')}</span>
                     <ChevronRight className="ui-list-chevron" aria-hidden="true" />
                   </button>
+                  <JourneyCaseRows onAsk={() => openAssistant()} />
                 </div>
               </section>
 
@@ -3373,58 +3364,22 @@ export function MyJourneyPage() {
                 </nav>
               </section>
 
-              <section>
-                <h2 className="ui-list-heading">{t('profile')}</h2>
-                <nav className="ui-card" aria-label={t('profile')}>
-                  <TopicRow icon={User} label={t('edit')} onOpen={handleOpenProfileWizard} />
-                  <TopicRow icon={CircleHelp} label={t('viewGuide')} onOpen={() => setActiveGuide('overview')} />
-                </nav>
-              </section>
-
-              {/* Alerts: each one opens the tab where it is dealt with. */}
-              {(docMetrics.l1Pending.length > 0 || currentBalance < (profile?.initial_budget || 0) * 0.2) && (
+              {journeyNextAction.kind !== 'financial' && currentBalance < (profile?.initial_budget || 0) * 0.2 && (
                 <section>
                   <h2 className="ui-list-heading">{t('journeyAlerts')}</h2>
                   <div className="ui-card">
-                    {docMetrics.l1Pending.length > 0 && (
-                      <button
-                        type="button"
-                        className="ui-list-row"
-                        onClick={() => {
-                          openTabFromCard('documents');
-                        }}
-                      >
-                        <AlertCircle className="ui-list-icon journey-error" aria-hidden="true" />
-                        <span className="ui-list-main">
-                          <span className="ui-list-title journey-error">{t('missingDocsAlert')}</span>
-                          <span className="ui-list-desc">{t('journeyDocsPendingLevel').replace('{n}', String(docMetrics.l1Pending.length))}</span>
-                        </span>
-                        <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-                      </button>
-                    )}
-                    {currentBalance < (profile?.initial_budget || 0) * 0.2 && (
-                      <button
-                        type="button"
-                        className="ui-list-row"
-                        onClick={() => openTabFromCard('financial')}
-                      >
-                        <AlertCircle className="ui-list-icon journey-error" aria-hidden="true" />
-                        <span className="ui-list-main">
-                          <span className="ui-list-title journey-error">{t('lowBalanceAlert')}</span>
-                          <span className="ui-list-desc">{t('yourCurrentBalanceIs')} {formatJourneyMoney(currentBalance, profile?.budget_currency)}.</span>
-                        </span>
-                        <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {/* Chose the classic path — let them go back and switch. */}
-              {profile?.planning_stage === 'has_plans' && (
-                <section>
-                  <div className="ui-card">
-                    <TopicRow icon={ArrowLeft} label={t('changeMyChoice')} onOpen={() => handleUpdateProfile({ planning_stage: null })} />
+                    <button
+                      type="button"
+                      className="ui-list-row"
+                      onClick={() => openTabFromCard('financial')}
+                    >
+                      <AlertCircle className="ui-list-icon journey-error" aria-hidden="true" />
+                      <span className="ui-list-main">
+                        <span className="ui-list-title journey-error">{t('lowBalanceAlert')}</span>
+                        <span className="ui-list-desc">{t('yourCurrentBalanceIs')} {formatJourneyMoney(currentBalance, profile?.budget_currency)}.</span>
+                      </span>
+                      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                    </button>
                   </div>
                 </section>
               )}
@@ -3941,19 +3896,6 @@ export function MyJourneyPage() {
               {screen === null && (
                 <div className="ui-list-page">
                   <section>
-                    <div className="ui-list-heading-row">
-                      <h2 className="ui-list-heading">{t('status')}</h2>
-                      <span className="ui-list-value--quiet mr-1">{t('jnyPrepared').replace('{percent}', String(documentApprovalProgress))}</span>
-                    </div>
-                    <div className="ui-card">
-                      <ValueRow label={t('total')} value={documents.length} />
-                      <ValueRow label={t('jnyDocsApproved')} value={documents.filter(d => d.status === 'approved' || d.is_completed).length} accent />
-                      <ValueRow label={t('jnyDocsNoUpload')} value={documents.filter(d => !d.image_url).length} />
-                      <ValueRow label={t('jnyDocsToFix')} value={documents.filter(d => d.status === 'rejected' || d.status === 'needs_correction').length} />
-                    </div>
-                  </section>
-
-                  <section>
                     <h2 className="ui-list-heading">{t('jnyDocCenter')}</h2>
                     <nav className="ui-card" aria-label={t('jnyDocCenter')}>
                       {/* The add-document dialog asks the level itself, so it opens from here as well as from each level. */}
@@ -4002,31 +3944,6 @@ export function MyJourneyPage() {
 
               {(screen === 'origin' || screen === 'destination') && (
                 <div className="ui-list-page">
-                  {screen === 'origin' && (docMetrics.l1NotUploaded.length > 0 || docMetrics.l1Rejected.length > 0) && (
-                    <section>
-                      <div className="ui-card">
-                        {docMetrics.l1NotUploaded.length > 0 && (
-                          <div className="ui-list-row">
-                            <AlertCircle className="ui-list-icon journey-error" aria-hidden="true" />
-                            <span className="ui-list-main">
-                              <span className="ui-list-title journey-error">{t('documentsMissing')}</span>
-                              <span className="ui-list-desc">{t('didNotUpload')} {docMetrics.l1NotUploaded.length} {t('mandatoryDocuments')} {t('levelOne')}.</span>
-                            </span>
-                          </div>
-                        )}
-                        {docMetrics.l1Rejected.length > 0 && (
-                          <div className="ui-list-row">
-                            <AlertCircle className="ui-list-icon journey-error" aria-hidden="true" />
-                            <span className="ui-list-main">
-                              <span className="ui-list-title journey-error">{t('rejectedDocuments')}</span>
-                              <span className="ui-list-desc">{t('jnyDocsNeedFix').replace('{n}', String(docMetrics.l1Rejected.length))}</span>
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </section>
-                  )}
-
                   <section>
                     <div className="ui-list-heading-row">
                       <h2 className="ui-list-heading">{screen === 'origin' ? t('level1Progress') : t('level2Progress')}</h2>

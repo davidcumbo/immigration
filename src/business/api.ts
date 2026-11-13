@@ -123,7 +123,7 @@ export function rpc<T = unknown>(name: string, args: Record<string, unknown> = {
 }
 
 /** A Panfilo.ai for business route that answers JSON (the conversation, a new one, a confirmed card). */
-export function panfiloPost<T>(route: 'conversation' | 'reset' | 'tool', body: Record<string, unknown>): Promise<T> {
+export function panfiloPost<T>(route: 'conversation' | 'reset' | 'tool' | 'desk', body: Record<string, unknown>): Promise<T> {
   return send<T>(`/api/biz/panfilo/${route}`, JSON.stringify(body), 30000);
 }
 

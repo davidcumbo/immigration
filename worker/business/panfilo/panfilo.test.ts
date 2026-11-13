@@ -116,6 +116,9 @@ describe('the tools: as the member, by product, no personal data for the model',
     const core = [
       'get_community_pulse', 'get_audience_insights',
       'list_emigration_cases', 'get_emigration_case', 'list_pending_case_approvals', 'search_emigration_regulations',
+      'get_case_desk', 'open_case_from_lead', 'queue_case_draft',
+      'search_regulations', 'get_case', 'create_case', 'extract_document', 'validate_document', 'request_document', 'generate_form_draft', 'check_deadlines',
+      'search_flights', 'search_hotels', 'create_booking_draft', 'send_client_message', 'create_invoice', 'request_payment', 'create_calendar_event', 'escalate_to_human',
     ];
     expect(businessToolsFor({ market: true }).map((tool) => tool.name)).toEqual([
       'get_sales_overview', 'list_products', 'save_product_draft', 'get_product', 'update_product',
@@ -610,6 +613,9 @@ describe('the turn plan', () => {
     expect((toolCalls[0].tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name)).toEqual([
       'get_community_pulse', 'get_audience_insights',
       'list_emigration_cases', 'get_emigration_case', 'list_pending_case_approvals', 'search_emigration_regulations',
+      'get_case_desk', 'open_case_from_lead', 'queue_case_draft',
+      'search_regulations', 'get_case', 'create_case', 'extract_document', 'validate_document', 'request_document', 'generate_form_draft', 'check_deadlines',
+      'search_flights', 'search_hotels', 'create_booking_draft', 'send_client_message', 'create_invoice', 'request_payment', 'create_calendar_event', 'escalate_to_human',
     ]);
     expect(calls).toHaveLength(1);
     expect(calls[0][0].content.startsWith(AI_SERVER_SAFETY_RULES)).toBe(true);
@@ -630,6 +636,9 @@ describe('the turn plan', () => {
       'get_sales_overview', 'list_products', 'save_product_draft', 'get_product', 'update_product',
       'publish_product', 'pause_product', 'list_orders', 'get_community_pulse', 'get_audience_insights',
       'list_emigration_cases', 'get_emigration_case', 'list_pending_case_approvals', 'search_emigration_regulations',
+      'get_case_desk', 'open_case_from_lead', 'queue_case_draft',
+      'search_regulations', 'get_case', 'create_case', 'extract_document', 'validate_document', 'request_document', 'generate_form_draft', 'check_deadlines',
+      'search_flights', 'search_hotels', 'create_booking_draft', 'send_client_message', 'create_invoice', 'request_payment', 'create_calendar_event', 'escalate_to_human',
     ]);
     expect(runTool).toHaveBeenCalledWith('get_sales_overview', {});
     expect(call.extraUsage).toEqual({ inputTokens: 220, outputTokens: 15 });

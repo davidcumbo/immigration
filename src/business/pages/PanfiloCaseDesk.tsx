@@ -11,7 +11,31 @@ import {
   type PanfiloCase,
   type PanfiloDocument,
 } from "../../lib/panfiloCases";
+import { panfiloPost } from "../api";
 import { useBusiness } from "../BusinessContext";
+
+interface CaseDeskSnapshot {
+  available?: boolean;
+  uploads?: number;
+  forms?: number;
+  email?: string;
+  messaging?: string;
+  cases?: number;
+  openCases?: number;
+  openTasks?: number;
+  tasksWithOwner?: number;
+  pendingDocuments?: number;
+  pendingApprovals?: number;
+  cycleTimeDays?: number | null;
+  revenue?: null;
+  invoicing?: string;
+  deadlines?: Array<{ title: string; dueAt: string; overdue: boolean }>;
+  documentIssues?: Array<{ documentType: string; status: string; issues: string[] }>;
+  missingChecklist?: number;
+  documentGapPercent?: number | null;
+  notAVisaDecision?: boolean;
+  signed?: boolean;
+}
 
 /**
  * Business Agent consultant desk — cases, pending docs, HITL approval queue.
@@ -24,12 +48,21 @@ export function PanfiloCaseDesk() {
   const [approvals, setApprovals] = useState<PanfiloApproval[]>([]);
   const [pendingDocs, setPendingDocs] = useState<PanfiloDocument[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [desk, setDesk] = useState<CaseDeskSnapshot | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function refresh() {
     setError(null);
     if (organization?.id) {
       await ensureBusinessTenant(organization.id);
+      try {
+        const snapshot = await panfiloPost<CaseDeskSnapshot>("desk", { org_id: organization.id });
+        setDesk(snapshot?.available ? snapshot : null);
+      } catch {
+        setDesk(null);
+      }
+    } else {
+      setDesk(null);
     }
     const [c, a, d] = await Promise.all([
       listMyCases(),
@@ -77,6 +110,32 @@ export function PanfiloCaseDesk() {
           .
         </p>
       </header>
+
+      {desk ? (
+        <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
+          <h2 className="font-bold">Inbox and productivity</h2>
+          <p className="mt-2 text-sm text-[#d7dadc]">
+            {desk.uploads ?? 0} uploads · {desk.forms ?? 0} forms waiting · {desk.openCases ?? 0} open cases · {desk.openTasks ?? 0} open tasks
+            {desk.tasksWithOwner != null ? ` · ${desk.tasksWithOwner} with an owner` : ""}
+            {desk.cycleTimeDays != null ? ` · ${desk.cycleTimeDays} days to close` : ""}
+          </p>
+          <p className="mt-2 text-sm text-[#818384]">
+            Email and messaging apps are unavailable. Invoicing is unavailable. Revenue is not shown.
+            {desk.documentGapPercent != null ? ` Document gap ${desk.documentGapPercent}%.` : ""}
+            {" "}This is not a visa decision{desk.signed === false ? " and the report is not signed" : ""}.
+          </p>
+          {desk.deadlines && desk.deadlines.length > 0 ? (
+            <ul className="mt-3 space-y-2">
+              {desk.deadlines.map((item) => (
+                <li key={`${item.title}-${item.dueAt}`} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="font-bold">{item.title}</span>
+                  <span className={item.overdue ? "text-biz-danger" : "text-[#818384]"}>{item.dueAt}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
 
       {error ? (
         <p className="text-sm text-biz-danger" role="alert">

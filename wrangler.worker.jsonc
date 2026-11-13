@@ -201,7 +201,12 @@
       { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" },
       { "queue": "himmih-social-toggles", "binding": "SOCIAL_TOGGLE_QUEUE" },
       // Producer only: a chat publish that could not reach a shard; consumed by immigration-realtime.
-      { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" }
+      { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" },
+      // Assistant lanes. Create before the deploy that binds them:
+      //   npx wrangler queues create panfilo-ai-chat-realtime --message-retention-period-secs 604800
+      //   npx wrangler queues create panfilo-ai-documents --message-retention-period-secs 604800
+      { "queue": "panfilo-ai-chat-realtime", "binding": "PANFILO_AI_CHAT_QUEUE" },
+      { "queue": "panfilo-ai-documents", "binding": "PANFILO_AI_DOC_QUEUE" }
     ],
     "consumers": [
       {
@@ -322,6 +327,11 @@
     // 2026-10-04: "on" on the owner's instruction — every signed-in account uses v2.
     // Rollback: set "off" and deploy; the journey chat falls back to /api/chat on the 404.
     "AI_ASSISTANT_V2": "on",
+    // Case assistant (/api/panfilo/case/message): the request only enqueues.
+    // "off" answers 404. The model runs in apps/ai, behind the chat and document queues.
+    "PANFILO_CASE_AGENT": "on",
+    // "off" keeps the current chat model in this Worker. "on" only enqueues; apps/ai answers.
+    "PANFILO_RUNTIME": "off",
     // Shorts engagement through the queue: "off" (today's direct RPC for everyone) | "on" |
     // "drain" (route off, consumer + maintenance keep running until the backlog is empty — the
     // rollback step). ENGAGEMENT_PIPELINE_PERCENT is the share of accounts routed while "on";

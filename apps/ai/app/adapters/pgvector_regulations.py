@@ -6,10 +6,29 @@ are unavailable. Never invents sources — empty result means unknown_source.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from uuid import UUID
 
-import httpx
+from app.core.http_client import http_session
+
+_COUNTRY = re.compile(r"^[A-Za-z][A-Za-z '\-]{0,79}$")
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+
+
+def country_filter(jurisdiction: str) -> str | None:
+    """A country token only. The value is not allowed to change the database filter."""
+    text = " ".join(jurisdiction.split())
+    if not text or not _COUNTRY.fullmatch(text):
+        return None
+    return f"ilike.*{text}*"
+
+
+def uuid_list(values: list[str]) -> str | None:
+    clean = [value for value in values if _UUID.fullmatch(value)]
+    if not clean:
+        return None
+    return f"in.({','.join(clean)})"
 
 
 class PgvectorRegulationSearch:
@@ -36,15 +55,18 @@ class PgvectorRegulationSearch:
         del tenant_id  # regulatory corpus is global; tenant isolation is for cases
         if not self._base or not self._key:
             return []
+        country = country_filter(jurisdiction)
+        if country is None:
+            return []
 
         # Active versions for the jurisdiction (country code / name stored on source).
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with http_session() as client:
             sources = await client.get(
                 f"{self._base}/rest/v1/panfilo_regulatory_sources",
                 headers=self._headers(),
                 params={
                     "select": "id,country,authority,official_url",
-                    "country": f"ilike.*{jurisdiction}*",
+                    "country": country,
                     "limit": "20",
                 },
             )
@@ -55,13 +77,16 @@ class PgvectorRegulationSearch:
                 return []
 
             source_ids = [str(s["id"]) for s in source_rows]
+            source_filter = uuid_list(source_ids)
+            if source_filter is None:
+                return []
             versions = await client.get(
                 f"{self._base}/rest/v1/panfilo_regulatory_versions",
                 headers=self._headers(),
                 params={
                     "select": "id,source_id,version_label,effective_from,effective_to,status",
                     "status": "eq.active",
-                    "source_id": f"in.({','.join(source_ids)})",
+                    "source_id": source_filter,
                     "limit": "50",
                 },
             )
@@ -72,12 +97,15 @@ class PgvectorRegulationSearch:
                 return []
 
             version_ids = [str(v["id"]) for v in version_rows]
+            version_filter = uuid_list(version_ids)
+            if version_filter is None:
+                return []
             sections = await client.get(
                 f"{self._base}/rest/v1/panfilo_regulatory_sections",
                 headers=self._headers(),
                 params={
                     "select": "id,version_id,section_anchor,heading,body_hash,body_text",
-                    "version_id": f"in.({','.join(version_ids)})",
+                    "version_id": version_filter,
                     "limit": str(max(limit * 5, 20)),
                 },
             )

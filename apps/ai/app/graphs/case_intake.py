@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal, TypedDict
 from uuid import UUID
 
 from pydantic import ValidationError
 
+from app.core.repeat_memory import needs_regulation_lookup
 from app.schemas.agent import AgentAnswer, AgentName, ConfidenceLevel
-from app.tools.base import ToolContext
+from app.tools.base import AtomicTool, ToolContext
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool
 from app.tools.escalate import EscalateToHumanTool
 from app.tools.regulations import SearchRegulationsTool
@@ -23,14 +25,51 @@ class CaseIntakeState(TypedDict, total=False):
     user_message: str
     jurisdiction: str | None
     visa_category: str | None
-    intent: Literal["answer", "extract", "request_doc"]
+    intent: str
+    tool_args: dict[str, Any]
+    member_context: dict[str, Any]
     pending_approval_id: str | None
     answer: dict[str, Any]
     errors: list[str]
 
 
+def answer_from_member_context(context: dict[str, Any] | None, question: str) -> str | None:
+    """Use the journey snapshot from the queue when the question is not a law lookup."""
+    if not context:
+        return None
+    name = context.get("display_name")
+    who = f" {name}" if isinstance(name, str) and name.strip() else ""
+    journey = context.get("journey")
+    has_plan = isinstance(journey, dict) and bool(journey)
+    asked = " ".join(question.split())[:200] or "your question"
+    if has_plan:
+        return (
+            f"I understand{who}: {asked}. "
+            "Your Travel Dashboard plan is already on this case. "
+            "I can keep working from that plan here. "
+            "Laws, documents, payments and bookings are looked up on their own, and a person confirms those. "
+            "Nothing was sent, paid, booked or filed."
+        )
+    return (
+        f"I understand{who}: {asked}. "
+        "I can keep going from this chat and the Travel Dashboard. "
+        "Laws, documents, payments and bookings are looked up on their own, and a person confirms those."
+    )
+
+
+_CONVERSATION_ID = re.compile(r"[A-Za-z0-9:_-]{1,200}")
+
+
+def stable_conversation_id(case_id: UUID, requested: str | None) -> str:
+    """One conversation per case when the caller does not send a safe id."""
+    text = (requested or "").strip()
+    if _CONVERSATION_ID.fullmatch(text):
+        return text
+    return f"case:{case_id}"
+
+
 def thread_id_for(*, tenant_id: UUID, case_id: UUID, conversation_id: str) -> str:
-    return f"tenant:{tenant_id}:case:{case_id}:thread:{conversation_id}"
+    return f"tenant:{tenant_id}:case:{case_id}:thread:{stable_conversation_id(case_id, conversation_id)}"
 
 
 def validate_answer_envelope(raw: dict[str, Any], agent: AgentName) -> AgentAnswer:
@@ -63,6 +102,53 @@ def validate_answer_envelope(raw: dict[str, Any], agent: AgentName) -> AgentAnsw
     return answer
 
 
+def law_without_source(question: str) -> str:
+    """A law question with no official database still gets an answer."""
+    asked = " ".join((question or "").split())[:240]
+    understood = f"I understand the question as: {asked}. " if asked else ""
+    return (
+        understood
+        + "This is a general explanation of the question, not a cited law. "
+        + "Check the official sources of that country for the current rule."
+    )
+
+
+def _refused_write(agent: AgentName) -> dict[str, Any]:
+    return {
+        "status": "refused",
+        "text": "This action waits for a person. Nothing was sent, paid, booked or filed.",
+        "requires_human_review": True,
+        "visa_approval_claimed": False,
+        "agent": agent.value,
+    }
+
+
+async def run_tool_intent(state: CaseIntakeState, tool: AtomicTool) -> CaseIntakeState:
+    """One mandatory tool, for either agent. Writes queue a person; they do not send or pay."""
+    agent = AgentName(state.get("agent") or AgentName.TRIP)
+    ctx = ToolContext(
+        tenant_id=UUID(state["tenant_id"]),
+        case_id=UUID(state["case_id"]) if state.get("case_id") else None,
+        user_id=UUID(state["user_id"]),
+        thread_id=state["thread_id"],
+        agent_name=agent.value,
+    )
+    args = dict(state.get("tool_args") or {})
+    result = await tool.run(ctx, args)
+    if tool.requires_human_approval and result.ok and not (result.requires_approval and result.approval_id):
+        state["answer"] = _refused_write(agent)
+        state["errors"] = ["approval_missing"]
+        return state
+    if result.requires_approval and result.approval_id:
+        state["pending_approval_id"] = str(result.approval_id)
+    data = dict(result.data or {})
+    data["visa_approval_claimed"] = False
+    data["agent"] = agent.value
+    state["answer"] = data
+    state["errors"] = list(state.get("errors") or [])
+    return state
+
+
 async def run_intake_turn(
     *,
     state: CaseIntakeState,
@@ -91,11 +177,12 @@ async def run_intake_turn(
             errors.append("extract_document_unavailable")
             state["errors"] = errors
             return state
+        supplied = dict(state.get("tool_args") or {})
+        seeded = state.get("answer") if isinstance(state.get("answer"), dict) else {}
         result = await extract_document.run(
             ctx,
             {
-                "document_id": state.get("answer", {}).get("document_id"),
-                "r2_key": state.get("answer", {}).get("r2_key"),
+                "document_id": supplied.get("document_id") or seeded.get("document_id"),
             },
         )
         state["answer"] = result.data
@@ -115,13 +202,34 @@ async def run_intake_turn(
                 "channel": (state.get("answer") or {}).get("channel", "in_app"),
             },
         )
-        if result.requires_approval:
-            state["pending_approval_id"] = str(result.approval_id) if result.approval_id else None
+        if (request_document.requires_human_approval and result.ok and not (result.requires_approval and result.approval_id)):
+            state["answer"] = _refused_write(agent)
+            state["errors"] = ["approval_missing"]
+            return state
+        if result.requires_approval and result.approval_id:
+            state["pending_approval_id"] = str(result.approval_id)
         state["answer"] = result.data
         state["errors"] = errors
         return state
 
     jurisdiction = state.get("jurisdiction") or ""
+    if not needs_regulation_lookup(state.get("user_message") or ""):
+        context = state.get("member_context") if isinstance(state.get("member_context"), dict) else None
+        text = answer_from_member_context(context, state.get("user_message") or "") or (
+            "I can keep going. Laws, documents, payments and bookings are looked up on their own, "
+            "and a person confirms those."
+        )
+        state["answer"] = {
+            "text": text,
+            "citations": [],
+            "confidence": ConfidenceLevel.LOW.value,
+            "jurisdiction": jurisdiction or None,
+            "requires_human_review": False,
+            "visa_approval_claimed": False,
+            "from_member_context": bool(context),
+        }
+        state["errors"] = errors
+        return state
     search = await search_regulations.run(
         ctx,
         {
@@ -131,7 +239,9 @@ async def run_intake_turn(
         },
     )
     citations = search.data.get("citations") or []
-    unknown = search.data.get("status") == "unknown_source"
+    unknown = search.data.get("status") in {"unknown_source", "insufficient_citation"} or bool(
+        search.data.get("requires_human_review")
+    )
     if unknown and escalate_to_human is not None:
         esc = await escalate_to_human.run(
             ctx,
@@ -143,14 +253,19 @@ async def run_intake_turn(
         )
         if esc.requires_approval and esc.approval_id:
             state["pending_approval_id"] = str(esc.approval_id)
-    raw_answer = {
-        "text": (
-            "I do not have an active official source for this question. "
-            "Escalate to a licensed consultant before advising the client."
-            if unknown
-            else "Here is what active official sources support for this question. "
+        elif esc.ok:
+            errors.append("approval_missing")
+    if unknown:
+        text = law_without_source(state.get("user_message") or "")
+        if "approval_missing" in errors:
+            text += " A person was not queued. Nothing was sent."
+    else:
+        text = (
+            "Here is what active official sources support for this question. "
             "This is not legal advice and does not predict visa outcomes."
-        ),
+        )
+    raw_answer = {
+        "text": text,
         "citations": citations,
         "confidence": search.data.get("confidence", ConfidenceLevel.UNKNOWN.value),
         "jurisdiction": jurisdiction or None,

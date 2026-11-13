@@ -50,6 +50,9 @@ import { runAssistantTurn, type AssistantObjectCall, type TextModelDeps } from "
 import { isBusinessPanfiloLanguage } from "./panfilo/prompt";
 import { businessToolsFor, runBusinessTool, type BusinessExecutorDeps } from "./panfilo/tools";
 import { businessConversationKind, businessPanfiloPlan, type BusinessContext } from "./panfilo/turn";
+import { CASE_SESSION_USER_HEADER } from "../panfilo/caseSession";
+import { businessConversationId, delegateAgentTurn, runtimeOwnsTurn } from "../panfilo/runtimeTurn";
+import { shapeCaseDesk } from "./panfilo/deskView";
 import { businessTurnUsage } from "./panfilo/usage";
 import { businessCardMethods, confirmBusinessCheckout, startBusinessCardCheckout } from "../billing/payments/business";
 import type { CheckoutPrincipal } from "../billing/payments/checkout";
@@ -67,6 +70,10 @@ export interface BusinessEnv extends PaymentsEnv {
   MEDIA?: R2Bucket;
   /** Cloudflare Images: re-encodes an uploaded picture (product photo, offer image, logo, cover) that is outside the image profile. */
   IMAGES?: ImagesBinding;
+  PANFILO_RUNTIME?: string;
+  PANFILO_AI_CHAT_QUEUE?: Queue;
+  PANFILO_AI_DOC_QUEUE?: Queue;
+  CASE_SESSION?: DurableObjectNamespace;
 }
 
 /** Existing, reviewed helpers from worker/index.ts (the same set handed to Ads). */
@@ -588,6 +595,63 @@ function panfiloExecutor(env: BusinessEnv, deps: BusinessDeps, session: Business
  * (worker/ai/turn.ts). The browser sends the question only; the prompt, the history and the money
  * are the server's — the money on the organization's allowance.
  */
+/** POST /api/biz/panfilo/desk {org_id} — inbox and productivity. Never a visa probability or a revenue figure. */
+async function handlePanfiloDesk(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  const body = await readSmallJson<{ org_id?: unknown }>(request, deps, 8 * 1024);
+  const orgId = requireUuid(body?.org_id);
+  const cookie: Record<string, string> = setCookie ? { "Set-Cookie": setCookie } : {};
+  const result = await userRpc(env, session.at, "business_panfilo_desk", { p_org_id: orgId });
+  if (!result.ok) {
+    if (result.status === 404) return jsonResponse(deps, { data: { available: false } }, 200, cookie);
+    const mapped = mapBusinessRpcError(result.status, result.data);
+    return jsonResponse(deps, { error: mapped.error }, mapped.status, cookie);
+  }
+  return jsonResponse(deps, { data: shapeCaseDesk(result.data) }, 200, cookie);
+}
+
+/**
+ * GET /api/biz/panfilo/stream?caseId= — the Business cookie cannot call the social bearer stream.
+ * The member must already be able to read that case. The object only forwards events.
+ */
+async function handlePanfiloStream(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  const resolved = await resolveBusinessSession(request, env, deps);
+  if (!resolved) throw new BusinessHttpError(401, "Your session has expired. Sign in again.", true);
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site && site !== "same-origin") throw new BusinessHttpError(403, "Request origin not allowed.");
+  await rateLimit(deps, resolved.session.uid, "panfilo_burst");
+  const caseId = requireUuid(url.searchParams.get("caseId"));
+  if (!env.CASE_SESSION) throw new BusinessHttpError(503, "The request could not be completed. Try again.");
+  const visible = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/panfilo_cases?id=eq.${caseId}&select=id`,
+    {
+      headers: {
+        authorization: `Bearer ${resolved.session.at}`,
+        apikey: env.SUPABASE_ANON_KEY,
+        accept: "application/json",
+      },
+    },
+  );
+  const rows = visible.ok ? await visible.json().catch(() => null) : null;
+  if (!Array.isArray(rows) || rows.length !== 1) throw new BusinessHttpError(404, "Not found.");
+  const stub = env.CASE_SESSION.get(env.CASE_SESSION.idFromName(`case:${caseId}`));
+  const upstream = await stub.fetch("https://panfilo.internal/stream", {
+    method: "GET",
+    headers: { [CASE_SESSION_USER_HEADER]: resolved.session.uid },
+  });
+  const cookie: Record<string, string> = resolved.setCookie ? { "Set-Cookie": resolved.setCookie } : {};
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      "Content-Type": upstream.headers.get("content-type") || "text/event-stream",
+      "Cache-Control": "no-store",
+      ...deps.securityHeaders,
+      ...cookie,
+    },
+  });
+}
+
 async function handlePanfiloTurn(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
   requireJson(request);
   const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
@@ -605,6 +669,18 @@ async function handlePanfiloTurn(request: Request, url: URL, env: BusinessEnv, d
   const clientDateTime = typeof body?.clientDateTime === "string" ? normalizeUserText(body.clientDateTime, 100) : null;
   const clientTimeZone = typeof body?.clientTimeZone === "string" ? normalizeUserText(body.clientTimeZone, 100) : null;
   const clientMessageId = typeof body?.clientMessageId === "string" ? body.clientMessageId : null;
+  if (runtimeOwnsTurn(env)) {
+    return delegateAgentTurn({
+      env,
+      token: session.at,
+      userId: session.uid,
+      message,
+      agent: "business_agent",
+      conversationId: businessConversationId(orgId),
+      clientMessageId,
+      orgId,
+    });
+  }
 
   const context = await panfiloContext(env, session, orgId);
   const models = await panfilo.models(session.uid);
@@ -1140,6 +1216,8 @@ export async function handleBusinessRequest(request: Request, url: URL, env: Bus
     if (pathname === "/api/biz/partners/image" && request.method === "POST") return await handlePartnerImage(request, url, env, deps);
     if (pathname === "/api/biz/market/image" && request.method === "POST") return await handleMarketImage(request, url, env, deps);
     if (pathname === "/api/biz/org/image" && request.method === "POST") return await handleOrgImage(request, url, env, deps);
+    if (pathname === "/api/biz/panfilo/desk" && request.method === "POST") return await handlePanfiloDesk(request, url, env, deps);
+    if (pathname === "/api/biz/panfilo/stream" && request.method === "GET") return await handlePanfiloStream(request, url, env, deps);
     if (pathname === "/api/biz/panfilo/turn" && request.method === "POST") return await handlePanfiloTurn(request, url, env, deps);
     if (pathname === "/api/biz/panfilo/conversation" && request.method === "POST") return await handlePanfiloConversation(request, url, env, deps);
     if (pathname === "/api/biz/panfilo/reset" && request.method === "POST") return await handlePanfiloReset(request, url, env, deps);

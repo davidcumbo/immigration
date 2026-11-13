@@ -122,13 +122,14 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@14');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@15');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     // Raised from 4,500 with the Modo PANFILO.ai block (2026-10-30, at most 1,400 characters over the 4,495 the
     // rules already measured): six tools, three cases, the comparison and the card rules. Raised again to 6,300
     // (2026-10-31): the offer to contact the specialist when the member wants to speak with one; and to 7,200
-    // (panel@14): Panfilo's own word when a specialist answers.
-    expect(PANEL_TOOL_RULES.length).toBeLessThan(7_200);
+    // (panel@14): Panfilo's own word when a specialist answers. Raised to 9_000
+    // (panel@15): the member's emigration case — read, queue, never send or invent.
+    expect(PANEL_TOOL_RULES.length).toBeLessThan(9_000);
   });
 
   it('tells the model to speak first when a specialist answers: who, what, who is still to answer, and how to decide', () => {

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Protocol
 from uuid import UUID
 
-from app.tools.base import AtomicTool, ToolContext, ToolResult, ToolRisk
+from app.tools.base import AtomicTool, ToolContext, ToolResult, ToolRisk, parse_uuid
 
 
 class DocumentValidatePort(Protocol):
@@ -32,11 +32,15 @@ class ValidateDocumentTool(AtomicTool):
     async def run(self, ctx: ToolContext, arguments: dict[str, Any]) -> ToolResult:
         if ctx.case_id is None and not arguments.get("case_id"):
             return ToolResult(ok=False, error="case_id is required")
-        case_id = UUID(str(arguments.get("case_id") or ctx.case_id))
+        case_id = parse_uuid(arguments.get("case_id") or ctx.case_id)
+        if case_id is None:
+            return ToolResult(ok=False, error="case_id is invalid")
         document_id_raw = arguments.get("document_id")
         if not document_id_raw:
             return ToolResult(ok=False, error="document_id is required")
-        document_id = UUID(str(document_id_raw))
+        document_id = parse_uuid(document_id_raw)
+        if document_id is None:
+            return ToolResult(ok=False, error="document_id is invalid")
 
         doc = await self._port.get_document(
             tenant_id=ctx.tenant_id, case_id=case_id, document_id=document_id
