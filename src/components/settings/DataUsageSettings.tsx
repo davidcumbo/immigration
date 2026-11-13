@@ -5,7 +5,7 @@ import { UiCard, UiRow } from '../ui/Surface';
 import { Switch } from '../ui/Switch';
 
 /**
- * Settings › Uso de dados. One switch, the same shape as Instagram and Facebook: while it is
+ * Settings › Uso de dados. One switch in the same shape as other social apps: while it is
  * on, in-feed video waits for a tap and the next Short is not downloaded ahead. The browser's
  * own Save-Data hint is shown the same way and cannot be switched off from here.
  */
