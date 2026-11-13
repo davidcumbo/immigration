@@ -1,6 +1,6 @@
 -- Business Agent desk: one read of inbox, deadlines, tasks and document gaps,
 -- plus opening a case from a lead the member described and queueing a draft.
--- Email, WhatsApp, invoices and payment links stay unavailable. Nothing is sent.
+-- Email, messaging apps, invoices and payment links stay unavailable. Nothing is sent.
 
 CREATE OR REPLACE FUNCTION public.business_panfilo_desk(p_org_id uuid)
 RETURNS jsonb
@@ -29,7 +29,7 @@ BEGIN
         WHERE a.tenant_id = v_tenant AND a.status = 'pending'
           AND a.tool_name IN ('request_document', 'generate_form_draft', 'form')),
       'email', jsonb_build_object('adapter', 'unavailable', 'messages', '[]'::jsonb),
-      'whatsapp', jsonb_build_object('adapter', 'unavailable', 'messages', '[]'::jsonb)
+      'messaging', jsonb_build_object('adapter', 'unavailable', 'messages', '[]'::jsonb)
     ),
     'productivity', jsonb_build_object(
       'cases', (SELECT count(*)::int FROM public.panfilo_cases c WHERE c.tenant_id = v_tenant),

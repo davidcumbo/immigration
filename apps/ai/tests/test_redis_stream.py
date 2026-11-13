@@ -31,15 +31,21 @@ async def test_token_pieces_use_one_pipeline_call(monkeypatch: pytest.MonkeyPatc
     url, body = recording.calls[0]
     assert url == "https://redis.example/pipeline"
     assert isinstance(body, list)
-    assert len(body) == 3
+    # Each piece: PUBLISH + RPUSH, then one EXPIRE on the edge list.
+    assert len(body) == 7
     assert body[0][0] == "PUBLISH"
     assert body[0][1] == "panfilo:tenant:t:case:c:thread:1"
+    assert body[1][0] == "RPUSH"
+    assert body[1][1] == "panfilo:tok:tenant:t:case:c:thread:1"
+    assert body[-1] == ["EXPIRE", "panfilo:tok:tenant:t:case:c:thread:1", "300"]
 
 
 def test_publish_commands_keep_each_piece() -> None:
     commands = publish_commands("thread", [{"type": "token", "index": 0, "text": "ola"}])
     assert commands[0][0] == "PUBLISH"
     assert "ola" in commands[0][2]
+    assert commands[1][0] == "RPUSH"
+    assert commands[1][1] == "panfilo:tok:thread"
 
 
 def test_one_redis_client_for_the_process() -> None:
