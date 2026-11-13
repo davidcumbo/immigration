@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.34** |
-| **Name** | Panfilo runtime on |
+| **Version** | **1.0.35** |
+| **Name** | Panfilo runtime off (hotfix) |
 | **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.33**: edge turns enqueue only (`PANFILO_RUNTIME=on`); AI checkpointer is Postgres; day-to-day `immigration-ai` deploy uses the Cloudflare managed registry (no local Docker).
+Shippable hotfix on top of **1.0.34**: turn `PANFILO_RUNTIME` back off so Social and Business Panfilo use the Worker model path again. The apps/ai queue path was returning empty answers (desk tools not yet on the runtime).
+
+## 1.0.35 contents
+
+- `PANFILO_RUNTIME=off` — restore working Panfilo on Social and Business
+- Keeps 1.0.34 registry deploy path for immigration-ai
 
 ## 1.0.34 contents
 
