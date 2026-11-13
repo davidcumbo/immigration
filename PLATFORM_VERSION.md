@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.30** |
-| **Name** | Automatic data management |
+| **Version** | **1.0.31** |
+| **Name** | Sound and screen |
 | **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.29**: automatic data management is on until the member turns it off. On a slow link the app gets lighter by itself. Covers still load, so a video can be recognised before it is opened.
+Shippable patch on top of **1.0.30**: sound effects and in-app alerts, Shorts and stories open with sound, and the next Short arrives on its own only when the member asks. The choices follow the account.
+
+## 1.0.31 contents
+
+- Sound effects and in-app alerts, on until turned off
+- Shorts and stories open with sound, on until turned off
+- Hands-free advance to the next Short, off until turned on
+- Keeps 1.0.30: a slow network lightens the app and covers still load
 
 ## 1.0.30 contents
 

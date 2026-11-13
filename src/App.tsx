@@ -142,6 +142,7 @@ import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { InstallPromptProvider } from './lib/InstallPromptContext';
 import { InstallPromptSheet } from './components/InstallPromptSheet';
 import { DataSaverOffer } from './components/DataSaverOffer';
+import { AppSoundAlerts } from './components/AppSoundAlerts';
 import { PermissionAskDialog } from './components/PermissionAskDialog';
 import { TransferSelfieHost } from './components/TransferSelfieHost';
 import { NATIVE_BUILD } from './lib/platform';
@@ -692,6 +693,7 @@ export default function App() {
               {/* The account's saved theme and language, applied from the profile the
                   session already loaded — see components/AccountPreferencesSync.tsx. */}
               <AccountPreferencesSync />
+              <AppSoundAlerts />
               {/* Dev-only request/navigation accounting. Every call it makes is
                   a no-op in a production build — see lib/performance/requestMetrics.ts. */}
               <RoutePerformanceProbe />

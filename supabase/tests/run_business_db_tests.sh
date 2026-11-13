@@ -67,6 +67,7 @@ done
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261113120000_account_content_quality.sql" >/dev/null
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261113120000_account_content_quality.sql" >/dev/null
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261113143000_content_quality_auto_manage.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261113170000_playback_prefs.sql" >/dev/null
 
 echo "running business authorization suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_authorization.sql" 2>&1 | tee "$WORK/auth.log"

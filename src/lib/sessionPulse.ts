@@ -115,6 +115,8 @@ export const refreshSessionPulse = store.refresh;
 export const patchSessionPulse = store.patch;
 export const getSessionPulse = store.getState;
 export const subscribeToSessionPulse = store.subscribe;
+/** Epoch ms of the last server pulse for this account. 0 means none yet — not an arrival. */
+export const getSessionPulseUpdatedAt = store.getUpdatedAt;
 
 /** Re-renders only when one of the three flags actually changes — not once per pulse. */
 export function useSessionPulse(): SessionPulse {
