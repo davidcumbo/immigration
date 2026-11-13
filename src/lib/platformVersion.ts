@@ -6,7 +6,7 @@
 
 export const PLATFORM_NAME = 'HIMMIH';
 export const PLATFORM_VERSION =
-  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.34';
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.35';
 
 /** YYYY-MM-DD from the build stamp, or the raw stamp if it is not a number. */
 export function platformBuildDate(): string {
@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Runtime Panfilo ligado'
-      : lang === 'fr' ? 'Runtime Panfilo activé'
-        : lang === 'es' ? 'Runtime Panfilo activado'
-          : 'Panfilo runtime on';
+    lang === 'pt' ? 'Runtime Panfilo desligado'
+      : lang === 'fr' ? 'Runtime Panfilo désactivé'
+        : lang === 'es' ? 'Runtime Panfilo desactivado'
+          : 'Panfilo runtime off';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

@@ -331,7 +331,7 @@
     // "off" answers 404. The model runs in apps/ai, behind the chat and document queues.
     "PANFILO_CASE_AGENT": "on",
     // "off" keeps the current chat model in this Worker. "on" only enqueues; apps/ai answers.
-    "PANFILO_RUNTIME": "on",
+    "PANFILO_RUNTIME": "off",
     // Shorts engagement through the queue: "off" (today's direct RPC for everyone) | "on" |
     // "drain" (route off, consumer + maintenance keep running until the backlog is empty — the
     // rollback step). ENGAGEMENT_PIPELINE_PERCENT is the share of accounts routed while "on";
