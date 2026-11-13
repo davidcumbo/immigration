@@ -30,8 +30,9 @@ insert into public.profiles (id, theme) values ('00000000-0000-4000-8000-0000000
 
 select pg_temp.check(public.content_quality_prefs_valid(null)
   and public.content_quality_prefs_valid('{}')
-  and public.content_quality_prefs_valid('{"less_mobile_data":true,"high_upload":false,"hdr_off":true}'),
-  'the three booleans are accepted');
+  and public.content_quality_prefs_valid('{"less_mobile_data":true,"high_upload":false,"hdr_off":true}')
+  and public.content_quality_prefs_valid('{"auto_manage":false}'),
+  'the booleans are accepted');
 select pg_temp.check(not public.content_quality_prefs_valid('{"less_mobile_data":1}')
   and not public.content_quality_prefs_valid('{"less_mobile_data":"true"}')
   and not public.content_quality_prefs_valid('{"html":"<b>"}')

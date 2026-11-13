@@ -92,6 +92,7 @@ describe('capacity-100k objective contract', () => {
   it('optimizes Shorts delivery without rewriting the player structure', () => {
     expect(nextCardPreload({ effectiveType: '3g', downlink: 1.2 })).toBe('opening');
     expect(nextCardPreload({ effectiveType: '2g', downlink: 0.4 })).toBe('opening');
+    expect(nextCardPreload({ effectiveType: '4g', downlink: 0.3 })).toBe('opening');
     expect(nextCardPreload({ effectiveType: '4g' }, true)).toBe('none');
     expect(arch).toMatch(/Do not rewrite player/i);
     const player = readFileSync(resolve(root, 'src/components/shorts/ShortPlayer.tsx'), 'utf8');

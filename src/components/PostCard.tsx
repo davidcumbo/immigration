@@ -1,4 +1,5 @@
 import { preloadOpeningImages } from '../lib/openingMedia';
+import { HeldPhoto } from './media/HeldPhoto';
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { createPortal } from 'react-dom';
@@ -283,13 +284,10 @@ const PostCardImpl: React.FC<{
                 : 'aspect-[4/5]'
             )}
           >
-            <img
-              src={mediaSrc(post.image)}
+            <HeldPhoto
+              src={post.image}
               alt={t('postAlt')}
-              referrerPolicy="no-referrer"
-              loading={priority ? 'eager' : 'lazy'}
-              fetchPriority={priority ? 'high' : 'auto'}
-              decoding="async"
+              eager={priority}
               className="h-full w-full object-cover"
             />
           </div>

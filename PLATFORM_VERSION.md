@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.29** |
-| **Name** | Content quality follows the account |
+| **Version** | **1.0.30** |
+| **Name** | Automatic data management |
 | **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.28**: Settings › Content quality has three switches — less mobile data, higher upload quality, and HDR at a normal brightness. They are saved on the account and copied on the phone so they apply at once. Less mobile data still keeps videos from starting on their own.
+Shippable patch on top of **1.0.29**: automatic data management is on until the member turns it off. On a slow link the app gets lighter by itself. Covers still load, so a video can be recognised before it is opened.
+
+## 1.0.30 contents
+
+- Automatic data management follows the network and is on by default
+- Covers still load; the video file waits for a tap
+- Keeps 1.0.29: content quality follows the account
 
 ## 1.0.29 contents
 

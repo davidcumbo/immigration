@@ -16,6 +16,8 @@
  * card is on screen, which is the whole point of them outliving a card.
  */
 
+import { slowLink } from './dataUsage';
+
 const idle: HTMLVideoElement[] = [];
 const inUse = new Set<HTMLVideoElement>();
 /** Enough for the playing card, the one preloading behind it, and one spare for a swipe back. */
@@ -168,6 +170,7 @@ interface ConnectionHints {
   saveData?: boolean;
   effectiveType?: string;
   downlink?: number;
+  rtt?: number;
 }
 
 export type NextCardPreload = 'auto' | 'opening' | 'none';
@@ -176,14 +179,13 @@ export type NextCardPreload = 'auto' | 'opening' | 'none';
  * How much of the NEXT card may be fetched while the current one plays.
  *
  * One card ahead buffers its opening seconds (`auto`) so arriving does not start that
- * download from nothing. On 2G/3G that buffer is the first second only (`opening`), then
- * the download stops. A viewer who asked to save data, or whose browser sent Save-Data,
- * fetches nothing until they open the card.
+ * download from nothing. On 2G, 3G, or a slow 4G that buffer is the first second only
+ * (`opening`), then the download stops. A viewer who asked to save data, or whose browser
+ * sent Save-Data, fetches nothing until they open the card.
  */
 export function nextCardPreload(connection: ConnectionHints | undefined, dataSaver = false): NextCardPreload {
   if (dataSaver || connection?.saveData === true) return 'none';
-  const type = connection?.effectiveType;
-  if (type === 'slow-2g' || type === '2g' || type === '3g') return 'opening';
+  if (slowLink({ ...connection, saveData: false })) return 'opening';
   return 'auto';
 }
 
