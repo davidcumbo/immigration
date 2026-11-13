@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.26** |
-| **Name** | Opening a Short shows no processing ring |
+| **Version** | **1.0.27** |
+| **Name** | The next Short buffers its opening seconds |
 | **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.25**: opening a Short painted a spinning ring on the black frame until the first picture arrived. The still image, when there is one, stays under the video, and the ring is gone.
+Shippable patch on top of **1.0.26**: the next Short waited until the viewer arrived before fetching its first blocks, so the cover sat under a ring. That one card ahead now buffers its opening seconds while the current Short plays. 2G, 3G and reduced-data stay unloaded until arrival.
+
+## 1.0.27 contents
+
+- The next Short preloads its opening media before the swipe
+- Keeps 1.0.26: no processing ring on the cover
 
 ## 1.0.26 contents
 
