@@ -1,17 +1,150 @@
 """LangGraph compile for case intake.
 
-Uses AsyncPostgresSaver when DATABASE_URL is set; otherwise MemorySaver so the
-graph path stays active without opening a Postgres connection per request.
+Postgres keeps the conversation when DATABASE_URL is set, through one shared
+pool for the process. Memory keeps it when the database is not configured. A
+configured database that fails to open is not replaced by memory.
 """
 
 from __future__ import annotations
 
-from typing import Any, Literal
+import asyncio
+from typing import Any, Literal, Mapping
 
-from app.graphs.case_intake import CaseIntakeState, run_intake_turn
+from app.graphs.case_intake import CaseIntakeState, run_intake_turn, run_tool_intent
+from app.tools.base import AtomicTool
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool
 from app.tools.escalate import EscalateToHumanTool
 from app.tools.regulations import SearchRegulationsTool
+
+# The platform shares about 60 Postgres connections. This process may take a few,
+# never one connection per conversation.
+CHECKPOINT_POOL_CEILING = 4
+
+# One pool and one saver for the process. A second caller waits for the open
+# already in progress instead of opening another pool.
+_postgres_saver: Any = None
+_postgres_pool: Any = None
+_opening: asyncio.Future[Any] | None = None
+_checkpointer_failed = False
+# In-memory checkpoints stay only while no database is configured, and only for
+# recent threads. One hundred thousand conversations cannot live in this process.
+MEMORY_THREAD_CAP = 1_024
+CHECKPOINTS_PER_THREAD = 2
+
+
+def bound_memory(
+    storage: dict[str, Any],
+    writes: dict[Any, Any],
+    blobs: dict[Any, Any],
+    order: list[str],
+    thread_id: str,
+    *,
+    max_threads: int = MEMORY_THREAD_CAP,
+) -> None:
+    """Keep the newest checkpoints for the newest threads. Drop the rest."""
+    if thread_id in order:
+        order.remove(thread_id)
+    order.append(thread_id)
+    namespaces = storage.get(thread_id) or {}
+    for checkpoints in list(namespaces.values()):
+        for old in list(checkpoints)[:-CHECKPOINTS_PER_THREAD]:
+            checkpoints.pop(old, None)
+            for key in list(writes):
+                if key[0] == thread_id and key[2] == old:
+                    writes.pop(key, None)
+    while len(order) > max_threads:
+        old_thread = order.pop(0)
+        storage.pop(old_thread, None)
+        for key in list(writes):
+            if key[0] == old_thread:
+                writes.pop(key, None)
+        for key in list(blobs):
+            if key and key[0] == old_thread:
+                blobs.pop(key, None)
+
+
+def bounded_memory_saver() -> Any:
+    from langgraph.checkpoint.memory import MemorySaver  # type: ignore
+
+    class BoundedMemorySaver(MemorySaver):
+        def __init__(self) -> None:
+            super().__init__()
+            self._order: list[str] = []
+
+        def put(self, config: Any, checkpoint: Any, metadata: Any, new_versions: Any) -> Any:
+            saved = super().put(config, checkpoint, metadata, new_versions)
+            thread_id = str((config.get("configurable") or {}).get("thread_id") or "")
+            if thread_id:
+                bound_memory(self.storage, self.writes, self.blobs, self._order, thread_id)
+            return saved
+
+    return BoundedMemorySaver()
+
+
+def psycopg_conninfo(database_url: str) -> str:
+    """psycopg accepts postgresql://. SQLAlchemy's +driver prefix is not a host."""
+    url = database_url.strip()
+    for prefix in ("postgresql+asyncpg://", "postgresql+psycopg://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql://" + url[len(prefix) :]
+    return url
+
+
+def checkpoint_pool_max(pool_size: int, max_overflow: int) -> int:
+    requested = max(1, pool_size) + max(0, max_overflow)
+    return max(1, min(CHECKPOINT_POOL_CEILING, requested))
+
+
+async def _open_new_pool(database_url: str) -> Any:
+    """Open the process pool. The caller publishes it only after this returns."""
+    global _postgres_pool
+    from psycopg.rows import dict_row
+    from psycopg_pool import AsyncConnectionPool
+    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver  # type: ignore
+
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    pool = AsyncConnectionPool(
+        conninfo=psycopg_conninfo(database_url),
+        min_size=1,
+        max_size=checkpoint_pool_max(settings.pool_size, settings.max_overflow),
+        open=False,
+        timeout=5,
+        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        name="panfilo-checkpoints",
+    )
+    try:
+        await pool.open(wait=True, timeout=10)
+        saver = AsyncPostgresSaver(pool)
+        await saver.setup()
+    except Exception:
+        await pool.close()
+        raise
+    _postgres_pool = pool
+    return saver
+
+
+async def open_postgres_checkpointer(database_url: str) -> Any:
+    """Open one AsyncPostgresSaver on a shared pool and keep it for the process."""
+    global _postgres_saver, _opening
+    if _postgres_saver is not None:
+        return _postgres_saver
+    if _opening is not None:
+        return await _opening
+    future: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+    _opening = future
+    try:
+        saver = await _open_new_pool(database_url)
+    except Exception as exc:
+        _opening = None
+        future.set_exception(exc)
+        future.exception()
+        raise
+    _postgres_saver = saver
+    _opening = None
+    future.set_result(saver)
+    return saver
 
 
 async def try_compile_case_intake_graph(
@@ -20,6 +153,7 @@ async def try_compile_case_intake_graph(
     extract_document: ExtractDocumentTool,
     request_document: RequestDocumentTool,
     escalate_to_human: EscalateToHumanTool | None = None,
+    extra_tools: Mapping[str, AtomicTool] | None = None,
 ) -> Any | None:
     try:
         from langgraph.graph import END, StateGraph  # type: ignore
@@ -27,31 +161,35 @@ async def try_compile_case_intake_graph(
         return None
 
     checkpointer: Any
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    global _checkpointer_failed
     try:
-        from app.core.config import get_settings
-
-        settings = get_settings()
         if settings.database_url:
-            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver  # type: ignore
-
-            checkpointer = AsyncPostgresSaver.from_conn_string(settings.database_url)
-            await checkpointer.setup()
+            checkpointer = await open_postgres_checkpointer(settings.database_url)
+            _checkpointer_failed = False
         else:
-            from langgraph.checkpoint.memory import MemorySaver  # type: ignore
-
-            checkpointer = MemorySaver()
+            checkpointer = bounded_memory_saver()
     except Exception:
+        # A configured database must not be replaced by process memory.
+        if settings.database_url:
+            _checkpointer_failed = True
+            return None
         try:
-            from langgraph.checkpoint.memory import MemorySaver  # type: ignore
-
-            checkpointer = MemorySaver()
+            checkpointer = bounded_memory_saver()
         except ImportError:
             return None
 
     graph: Any = StateGraph(CaseIntakeState)
 
+    catalog = dict(extra_tools or {})
+
     async def intake_node(state: CaseIntakeState) -> CaseIntakeState:
         intent_raw = str(state.get("intent") or "answer")
+        named = catalog.get(intent_raw)
+        if named is not None and intent_raw not in {"answer", "extract", "request_doc"}:
+            return await run_tool_intent(state, named)
         intent: Literal["answer", "extract", "request_doc"] = (
             intent_raw if intent_raw in {"answer", "extract", "request_doc"} else "answer"
         )
@@ -74,6 +212,8 @@ def graph_backend_label() -> str:
     from app.core.config import get_settings
 
     settings = get_settings()
-    if settings.database_url:
-        return "langgraph_postgres"
-    return "langgraph_memory"
+    if not settings.database_url:
+        return "langgraph_memory"
+    if _checkpointer_failed:
+        return "langgraph_postgres_unavailable"
+    return "langgraph_postgres"

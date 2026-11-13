@@ -6,12 +6,19 @@ from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from app.schemas.agent import ConfidenceLevel, DocumentExtractionResult, NonConformity
-from app.tools.base import AtomicTool, ToolContext, ToolResult, ToolRisk
+from app.tools.base import AtomicTool, ToolContext, ToolResult, ToolRisk, parse_uuid
 
 
 class OcrPort(Protocol):
-    async def extract(self, *, document_id: UUID, r2_key: str) -> DocumentExtractionResult:
-        """Measure/extract from stored bytes; never trust client MIME alone."""
+    async def extract(
+        self,
+        *,
+        document_id: UUID,
+        r2_key: str,
+        tenant_id: UUID | None = None,
+        case_id: UUID | None = None,
+    ) -> DocumentExtractionResult:
+        """Measure/extract from stored bytes; never trust a client object key."""
 
 
 class ApprovalPort(Protocol):
@@ -38,11 +45,20 @@ class ExtractDocumentTool(AtomicTool):
     async def run(self, ctx: ToolContext, arguments: dict[str, Any]) -> ToolResult:
         document_id_raw = arguments.get("document_id")
         r2_key = str(arguments.get("r2_key") or "").strip()
-        if not document_id_raw or not r2_key:
-            return ToolResult(ok=False, error="document_id and r2_key are required")
+        if not document_id_raw:
+            return ToolResult(ok=False, error="document_id is required")
 
-        document_id = UUID(str(document_id_raw))
-        result = await self._ocr.extract(document_id=document_id, r2_key=r2_key)
+        if ctx.case_id is None:
+            return ToolResult(ok=False, error="case_id is required")
+        document_id = parse_uuid(document_id_raw)
+        if document_id is None:
+            return ToolResult(ok=False, error="document_id is invalid")
+        result = await self._ocr.extract(
+            document_id=document_id,
+            r2_key=r2_key,
+            tenant_id=ctx.tenant_id,
+            case_id=ctx.case_id,
+        )
         return ToolResult(
             ok=True,
             data=result.model_dump(mode="json"),
@@ -110,7 +126,14 @@ class RequestDocumentTool(AtomicTool):
 class StubOcrAdapter:
     """Fail-closed stub until Azure/Google adapter is configured."""
 
-    async def extract(self, *, document_id: UUID, r2_key: str) -> DocumentExtractionResult:
+    async def extract(
+        self,
+        *,
+        document_id: UUID,
+        r2_key: str,
+        tenant_id: UUID | None = None,
+        case_id: UUID | None = None,
+    ) -> DocumentExtractionResult:
         return DocumentExtractionResult(
             document_id=document_id,
             document_type=None,

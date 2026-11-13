@@ -23,7 +23,29 @@ export interface PanfiloChatEventV1 {
     conversation_id: string;
     jurisdiction?: string;
     visa_category?: string;
-    intent?: "answer" | "extract" | "request_doc";
+    intent?:
+      | "answer"
+      | "extract"
+      | "request_doc"
+      | "search_regulations"
+      | "get_case"
+      | "create_case"
+      | "extract_document"
+      | "validate_document"
+      | "request_document"
+      | "generate_form_draft"
+      | "check_deadlines"
+      | "search_flights"
+      | "search_hotels"
+      | "create_booking_draft"
+      | "send_client_message"
+      | "create_invoice"
+      | "request_payment"
+      | "create_calendar_event"
+      | "escalate_to_human";
+    tool_args?: Record<string, string | number | boolean>;
+    /** Journey snapshot taken as the member at enqueue. Never a JWT. */
+    member_context?: Record<string, unknown>;
     document_id?: string;
     r2_key?: string;
   };

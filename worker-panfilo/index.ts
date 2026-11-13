@@ -11,6 +11,8 @@ import {
   CASE_SESSION_TENANT_HEADER,
 } from "../worker/panfilo/caseSession";
 import { isPanfiloChatEventV1, type PanfiloChatEventV1 } from "../worker/panfilo/types";
+import { assistantLane } from "../worker/panfilo/message";
+import { readRuntimeLine } from "../worker/panfilo/runtimeLines";
 
 export { CaseSessionDO } from "../worker/panfilo/caseSession";
 
@@ -22,7 +24,25 @@ interface Env {
 
 class RetryableError extends Error {}
 
+const RUNTIME_WAIT_MS = 120_000;
+
 async function forwardToAiRuntime(event: PanfiloChatEventV1, env: Env): Promise<Record<string, unknown>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), RUNTIME_WAIT_MS);
+  try {
+    return await readRuntime(event, env, controller.signal);
+  } catch (error) {
+    if (error instanceof RetryableError) throw error;
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new RetryableError("ai_runtime_timeout");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readRuntime(event: PanfiloChatEventV1, env: Env, signal: AbortSignal): Promise<Record<string, unknown>> {
   const base = (env.AI_RUNTIME_URL || "").replace(/\/$/, "");
   if (!base) {
     throw new Error("AI_RUNTIME_URL_UNSET");
@@ -35,6 +55,7 @@ async function forwardToAiRuntime(event: PanfiloChatEventV1, env: Env): Promise<
     method: "POST",
     headers,
     body: JSON.stringify(event),
+    signal,
   });
   if (res.status === 429 || res.status >= 500) {
     throw new RetryableError(`ai_runtime_${res.status}`);
@@ -42,22 +63,55 @@ async function forwardToAiRuntime(event: PanfiloChatEventV1, env: Env): Promise<
   if (!res.ok) {
     throw new Error(`ai_runtime_${res.status}`);
   }
-  return (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const type = res.headers.get("content-type") || "";
+  if (!type.includes("ndjson") || !res.body) {
+    return (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let result: Record<string, unknown> | null = null;
+  const take = async (line: string) => {
+    const parsed = readRuntimeLine(line);
+    if (parsed.kind === "token") {
+      await pushSession(event, env, `${event.event_id}:token:${parsed.index}`, "token", {
+        text: parsed.text,
+        index: parsed.index,
+        lane: assistantLane(event.payload.intent),
+      });
+      return;
+    }
+    if (parsed.kind === "result") {
+      result = parsed.payload;
+      return;
+    }
+    if (parsed.kind === "error") {
+      if (parsed.retryable) throw new RetryableError("ai_runtime_stream");
+      throw new Error("ai_runtime_stream");
+    }
+  };
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) await take(line);
+  }
+  if (buffer.trim()) await take(buffer);
+  if (!result) throw new RetryableError("ai_runtime_empty");
+  return { ...result, stream_tokens: [] };
 }
 
-async function notifySession(event: PanfiloChatEventV1, payload: Record<string, unknown>, env: Env): Promise<void> {
+async function pushSession(
+  event: PanfiloChatEventV1,
+  env: Env,
+  eventId: string,
+  type: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
   if (!env.CASE_SESSION) return;
-  const id = env.CASE_SESSION.idFromName(`case:${event.case_id}`);
-  const stub = env.CASE_SESSION.get(id);
-  const answer = payload.answer as
-    | { text?: string; requires_human_review?: boolean; confidence?: string }
-    | undefined;
-  const type =
-    payload.pending_approval_id || answer?.requires_human_review
-      ? "approval_required"
-      : "agent_response";
-  const text =
-    typeof answer?.text === "string" ? answer.text.slice(0, 2000) : undefined;
+  const stub = env.CASE_SESSION.get(env.CASE_SESSION.idFromName(`case:${event.case_id}`));
   await stub.fetch("https://panfilo.internal/event", {
     method: "POST",
     headers: {
@@ -65,26 +119,54 @@ async function notifySession(event: PanfiloChatEventV1, payload: Record<string, 
       [CASE_SESSION_USER_HEADER]: event.user_id,
       [CASE_SESSION_TENANT_HEADER]: event.tenant_id,
     },
-    body: JSON.stringify({
-      event_id: event.event_id,
-      type,
-      payload: {
-        case_id: event.case_id,
-        agent: event.agent,
-        pending_approval_id: payload.pending_approval_id ?? null,
-        requires_human_review: Boolean(answer?.requires_human_review),
-        confidence: answer?.confidence ?? null,
-        text: text ?? null,
-      },
-    }),
+    body: JSON.stringify({ event_id: eventId, type, payload }),
+  });
+}
+
+async function notifySession(event: PanfiloChatEventV1, payload: Record<string, unknown>, env: Env): Promise<void> {
+  const answer = payload.answer as
+    | { text?: string; requires_human_review?: boolean; confidence?: string }
+    | undefined;
+  const pieces = Array.isArray(payload.stream_tokens) ? payload.stream_tokens : [];
+  for (let index = 0; index < pieces.length; index += 1) {
+    const piece = pieces[index];
+    if (typeof piece !== "string" || !piece) continue;
+    await pushSession(event, env, `${event.event_id}:token:${index}`, "token", {
+      text: piece,
+      index,
+      lane: assistantLane(event.payload.intent),
+    });
+  }
+  const type =
+    payload.pending_approval_id || answer?.requires_human_review
+      ? "approval_required"
+      : "agent_response";
+  const text = typeof answer?.text === "string" ? answer.text.slice(0, 2000) : undefined;
+  await pushSession(event, env, event.event_id, type, {
+    case_id: event.case_id,
+    agent: event.agent,
+    pending_approval_id: payload.pending_approval_id ?? null,
+    requires_human_review: Boolean(answer?.requires_human_review),
+    confidence: answer?.confidence ?? null,
+    text: text ?? null,
+    lane: assistantLane(event.payload.intent),
+  });
+}
+
+async function failSession(event: PanfiloChatEventV1, env: Env): Promise<void> {
+  await pushSession(event, env, event.event_id, "agent_error", {
+    case_id: event.case_id,
+    agent: event.agent,
+    lane: assistantLane(event.payload.intent),
+    text: null,
   });
 }
 
 export default {
   async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
     for (const msg of batch.messages) {
+      const body = msg.body;
       try {
-        const body = msg.body;
         if (!isPanfiloChatEventV1(body)) {
           console.error(JSON.stringify({ msg: "panfilo_queue_poison", id: msg.id }));
           msg.ack();
@@ -102,8 +184,12 @@ export default {
             error: error instanceof Error ? error.message : "unknown",
           }),
         );
-        if (retryable) msg.retry({ delaySeconds: 30 });
-        else msg.ack();
+        if (retryable) {
+          msg.retry({ delaySeconds: 30 });
+        } else {
+          if (isPanfiloChatEventV1(body)) await failSession(body, env);
+          msg.ack();
+        }
       }
     }
   },

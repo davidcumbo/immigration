@@ -11,7 +11,7 @@ import re
 from typing import Any
 from uuid import UUID
 
-import httpx
+from app.core.http_client import http_session
 
 from app.schemas.agent import ConfidenceLevel, DocumentExtractionResult, NonConformity
 
@@ -44,13 +44,38 @@ class AssistedDocumentExtractAdapter:
             "Prefer": "return=representation",
         }
 
-    async def extract(self, *, document_id: UUID, r2_key: str) -> DocumentExtractionResult:
+    async def extract(
+        self,
+        *,
+        document_id: UUID,
+        r2_key: str,
+        tenant_id: UUID | None = None,
+        case_id: UUID | None = None,
+    ) -> DocumentExtractionResult:
         non_conformities: list[NonConformity] = []
         fields: dict[str, Any] = {"r2_key_present": bool(r2_key)}
         doc_type: str | None = None
         mime: str | None = None
 
-        row = await self._load_document(document_id)
+        if tenant_id is None or case_id is None:
+            non_conformities.append(
+                NonConformity(
+                    code="document_scope_missing",
+                    field=None,
+                    detail="Extract requires the case tenant. The client key was not read.",
+                    severity="error",
+                )
+            )
+            return self._result(
+                document_id,
+                None,
+                fields,
+                ConfidenceLevel.UNKNOWN,
+                non_conformities,
+                requires_human_review=True,
+            )
+
+        row = await self._load_document(document_id, tenant_id, case_id)
         if row is None:
             non_conformities.append(
                 NonConformity(
@@ -75,6 +100,17 @@ class AssistedDocumentExtractAdapter:
         fields["mime_measured"] = mime
         fields["sha256_present"] = bool(row.get("sha256"))
         fields["status"] = row.get("status")
+        stored_key = str(row.get("r2_key") or "").strip()
+        if r2_key and stored_key and r2_key != stored_key:
+            non_conformities.append(
+                NonConformity(
+                    code="r2_key_mismatch",
+                    field="r2_key",
+                    detail="A client object key was ignored. The stored case file is the one read.",
+                    severity="warning",
+                )
+            )
+        object_key = stored_key
 
         if not row.get("sha256"):
             non_conformities.append(
@@ -106,8 +142,8 @@ class AssistedDocumentExtractAdapter:
 
         text_layer = ""
         bytes_fetched = False
-        if r2_key and self._bytes_base:
-            blob = await self._fetch_bytes(r2_key)
+        if object_key and self._bytes_base:
+            blob = await self._fetch_bytes(object_key)
             if blob is not None:
                 bytes_fetched = True
                 fields["bytes_fetched"] = True
@@ -201,19 +237,21 @@ class AssistedDocumentExtractAdapter:
             non_conformities,
             requires_human_review=requires_human,
         )
-        await self._persist_extraction(document_id, result)
+        await self._persist_extraction(document_id, tenant_id, case_id, result)
         return result
 
-    async def _load_document(self, document_id: UUID) -> dict[str, Any] | None:
+    async def _load_document(self, document_id: UUID, tenant_id: UUID, case_id: UUID) -> dict[str, Any] | None:
         if not self._base or not self._key:
             return None
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with http_session() as client:
             res = await client.get(
                 f"{self._base}/rest/v1/panfilo_documents",
                 headers=self._headers(),
                 params={
-                    "select": "id,document_type,mime_measured,sha256,status,r2_key,r2_bucket",
+                    "select": "id,tenant_id,case_id,document_type,mime_measured,sha256,status,r2_key,r2_bucket",
                     "id": f"eq.{document_id}",
+                    "tenant_id": f"eq.{tenant_id}",
+                    "case_id": f"eq.{case_id}",
                     "limit": "1",
                 },
             )
@@ -228,17 +266,24 @@ class AssistedDocumentExtractAdapter:
         headers: dict[str, str] = {}
         if self._secret:
             headers["Authorization"] = f"Bearer {self._secret}"
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with http_session() as client:
             res = await client.get(
                 f"{self._bytes_base}/v1/internal/document-bytes",
                 headers=headers,
                 params={"key": r2_key},
+                timeout=60.0,
             )
             if res.status_code >= 400:
                 return None
             return res.content
 
-    async def _persist_extraction(self, document_id: UUID, result: DocumentExtractionResult) -> None:
+    async def _persist_extraction(
+        self,
+        document_id: UUID,
+        tenant_id: UUID,
+        case_id: UUID,
+        result: DocumentExtractionResult,
+    ) -> None:
         if not self._base or not self._key:
             return
         payload = {
@@ -246,11 +291,15 @@ class AssistedDocumentExtractAdapter:
             "confidence": result.confidence.value,
             "status": "needs_review" if result.requires_human_review else "extracted",
         }
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with http_session() as client:
             await client.patch(
                 f"{self._base}/rest/v1/panfilo_documents",
                 headers=self._headers(),
-                params={"id": f"eq.{document_id}"},
+                params={
+                    "id": f"eq.{document_id}",
+                    "tenant_id": f"eq.{tenant_id}",
+                    "case_id": f"eq.{case_id}",
+                },
                 json=payload,
             )
 

@@ -2,17 +2,9 @@
  * Travel and relocation providers — the contract every real integration implements, and the
  * registry of the ones configured.
  *
- * STATUS (2026-10-22): NO PROVIDER IS CONTRACTED OR CREDENTIALED. The platform has no flight,
- * hotel or insurance API agreement, so `configuredTravelProviders()` answers an empty list and
- * every search says so to the member ("pending"). Nothing here, and nothing calling it, invents
- * an itinerary, a price or a booking. Accommodation listings published on HIMMIH are real and
- * are searched by the `search_accommodation` tool, which does not go through this file.
- *
- * TO ADD A PROVIDER: implement TravelProvider in its own module under worker/travel/, read its
- * credential from a Wrangler secret declared in TravelEnv, register it in
- * configuredTravelProviders() behind `env.<SECRET>` being set, and cover it with a route-level
- * test. Card data never passes through this Worker: a provider's own hosted checkout (or a
- * PCI-scoped processor such as Stripe) takes payment; we store only its reference.
+ * A conversation does not start an Apify run. Public facts are written into the weekly base
+ * by the cron. A flight or hotel price is not that base. Insurance stays unconnected.
+ * Accommodation published on HIMMIH is a separate tool. Card data never passes through this Worker.
  */
 
 export type TravelKind = "flight" | "lodging" | "insurance" | "ground";
@@ -60,13 +52,11 @@ export interface TravelEnv {
   /** Reserved for the first lodging provider's credential, when one is contracted. */
   TRAVEL_LODGING_API_KEY?: string;
   /** Reserved for the first travel-insurance provider's credential, when one is contracted. */
-  TRAVEL_INSURANCE_API_KEY?: string;
+  /** Apify account token. The weekly base uses it. A conversation does not. */
+  APIFY_TOKEN?: string;
 }
 
-/**
- * The providers that can answer a search right now. Empty until a provider module exists AND its
- * credential is set — a credential without an implementation, or the reverse, registers nothing.
- */
+/** No live provider is registered. A search stays pending and invents no price. */
 export function configuredTravelProviders(_env: TravelEnv): TravelProvider[] {
   return [];
 }

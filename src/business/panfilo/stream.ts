@@ -1,4 +1,5 @@
 import { parseStoredProposals } from '../../lib/panfiloProposals';
+import { applyRuntimeEvent, queuedTurnIds } from '../../lib/assistantRuntime';
 import { postPanfiloTurn } from '../api';
 import type { PanfiloLimit, PanfiloProposal, PanfiloUsage } from './types';
 
@@ -75,6 +76,44 @@ function readProposals(items: unknown): PanfiloProposal[] {
   }));
 }
 
+/** The Business session is a cookie. This stream stays on the Business host. */
+async function openBusinessCaseStream(
+  caseId: string,
+  onEvent: (type: string, data: unknown) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch(`/api/biz/panfilo/stream?caseId=${encodeURIComponent(caseId)}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'text/event-stream' },
+    signal,
+  });
+  if (!res.ok || !res.body) throw new PanfiloTurnError(res.status === 401 ? 'session' : 'unavailable');
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let eventType = 'message';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const chunks = buffer.split('\n');
+    buffer = chunks.pop() || '';
+    for (const line of chunks) {
+      if (line.startsWith('event:')) {
+        eventType = line.slice(6).trim() || 'message';
+        continue;
+      }
+      if (!line.startsWith('data:')) continue;
+      const raw = line.slice(5).trim();
+      let data: unknown = raw;
+      try { data = JSON.parse(raw); } catch { /* keep the string */ }
+      onEvent(eventType, data);
+      eventType = 'message';
+    }
+  }
+}
+
 const pageHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
 /** The answer, its ids and the usage after settling (null when the settlement was slow). */
@@ -112,6 +151,29 @@ export async function streamPanfiloTurn(options: PanfiloTurnOptions): Promise<Pa
     windowMs = IDLE_MS;
     hiddenSinceByte = pageHidden();
     restart();
+    if (response.status === 202) {
+      const queued = await response.json().catch(() => null) as { caseId?: string; conversationId?: string; eventId?: string; clientMessageId?: string } | null;
+      const ids = queuedTurnIds(queued);
+      if (!queued?.caseId || !ids) throw new PanfiloTurnError('unavailable');
+      options.onStart?.(ids);
+      let answer = '';
+      let streamed = false;
+      const end = new AbortController();
+      options.signal?.addEventListener('abort', () => end.abort());
+      try {
+        await openBusinessCaseStream(queued.caseId, (type, data) => {
+          const next = applyRuntimeEvent({ text: answer, streamed }, type, data);
+          answer = next.text;
+          streamed = next.streamed;
+          if (next.delta) options.onToken(next.delta);
+          if (next.done) end.abort();
+        }, end.signal);
+      } catch {
+        // Aborting the stream after the answer is the end of the turn.
+      }
+      if (!answer.trim()) throw new PanfiloTurnError('empty');
+      return { ...ids, text: answer, usage: null };
+    }
     if (!response.ok || !response.body) throw await refusal(response);
 
     const reader = response.body.getReader();

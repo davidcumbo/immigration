@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-import httpx
+from app.core.http_client import http_session
 
 
 class SupabaseAuditAdapter:
@@ -51,7 +51,7 @@ class SupabaseAuditAdapter:
             "schema_validation_ok": schema_validation_ok,
             "requires_human_review": requires_human_review,
         }
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with http_session() as client:
             res = await client.post(
                 f"{self._base}/rest/v1/panfilo_ai_runs",
                 headers=self._headers(),
@@ -87,7 +87,7 @@ class SupabaseAuditAdapter:
             "result": result,
             "trace_id": trace_id,
         }
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with http_session() as client:
             res = await client.post(
                 f"{self._base}/rest/v1/panfilo_audit_logs",
                 headers=self._headers(),

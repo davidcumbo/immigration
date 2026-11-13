@@ -1,13 +1,21 @@
-﻿# HIMMIH platform version
+# HIMMIH platform version
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.31** |
-| **Name** | Sound and screen |
+| **Version** | **1.0.32** |
+| **Name** | Weekly sources and Trip |
 | **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.30**: sound effects and in-app alerts, Shorts and stories open with sound, and the next Short arrives on its own only when the member asks. The choices follow the account.
+Shippable patch on top of **1.0.31**: weekly public-source base (Apify, including owner Actors), Trip case tools, Business Panfilo desk, and the edge path for Panfilo when the runtime flag is on. Chat still does not start a scrape.
+
+## 1.0.32 contents
+
+- Weekly `ai_source_facts` refresh (cron + admin order), including owner Actors (FCDO, Itamaraty, Africa visa portals, visa requirements)
+- Assistant reads that base; never invents a missing fact; never books travel from chat
+- Trip case tools and journey case rows; Business Panfilo desk
+- Edge enqueue / tool bridge behind the runtime flag (Worker still runs the model until the flag is safe)
+- Keeps 1.0.31: sound and screen follow the account
 
 ## 1.0.31 contents
 

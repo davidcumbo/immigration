@@ -370,13 +370,13 @@ describe('runAssistantTurn — what the user sees', () => {
     expect(modelCalls[0].conversation.slice(1).map((m) => m.content)).toEqual(['Olá! Qual é o teu país?', 'Angola', 'E agora?']);
   });
 
-  it('treats an answer that is nothing but internal context as empty, and stores nothing', async () => {
+  it('replaces an answer that is only internal context with a real reply', async () => {
     const { settle, conversation, runDiscovery } = harness({ text: answering([delta(ECHO)]) });
     const events = await readEvents(await runDiscovery('Olá'));
     await settle();
-    expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'error']);
-    expect(events[2].code).toBe('empty');
-    expect((await conversation()).messages).toHaveLength(1);
+    expect(events.at(-1)).toMatchObject({ type: 'done' });
+    expect(String(events.at(-1).text)).toContain('Posso continuar');
+    expect((await conversation()).messages.at(-1).content).toContain('Posso continuar');
   });
 });
 
@@ -450,7 +450,7 @@ describe('runAssistantTurn — refusals before the model runs', () => {
 });
 
 describe('runAssistantTurn — turns that end without an answer', () => {
-  it('reports an empty completion so the page can retry, charges nothing for it (no word was shown), stores nothing', async () => {
+  it('answers when the model finishes with nothing, and does not charge that empty completion', async () => {
     const { turn, settle, conversation, runDiscovery } = harness({
       text: {
         callModel: vi.fn(async () => ({
@@ -462,11 +462,11 @@ describe('runAssistantTurn — turns that end without an answer', () => {
     });
     const events = await readEvents(await runDiscovery());
     await settle();
-    expect(events.map((e) => e.type)).toEqual(['start', 'error']);
-    expect(events[1].code).toBe('empty');
+    expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    expect(events[1].text).toContain('Posso continuar');
     expect(turn.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
     expect(turn.usage.settle).not.toHaveBeenCalled();
-    expect((await conversation()).messages).toHaveLength(1);
+    expect((await conversation()).messages.at(-1).content).toContain('Posso continuar');
   });
 
   it('reports an interrupted stream, settles an estimate of what was produced, stores nothing', async () => {
@@ -899,10 +899,10 @@ describe('runAssistantTurn — the tool rounds that already ran are paid for on 
     });
     const events = await readEvents(await runAssistantTurn('Olá', withCall(h, empty), h.turn));
     await h.settle();
-    expect(events.map((e) => e.type)).toEqual(['start', 'error']);
-    expect(events[1].code).toBe('empty');
+    expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    expect(events[1].text).toContain('Posso continuar');
     roundsSettled(h);
-    expect((await h.conversation()).messages).toHaveLength(1);
+    expect((await h.conversation()).messages.at(-1).content).toContain('Posso continuar');
   });
 
   it('settles them when the turn fails after the answer started but before any word was shown', async () => {

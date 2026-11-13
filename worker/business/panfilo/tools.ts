@@ -113,6 +113,30 @@ const num = (value: unknown): number | null => (typeof value === "number" && Num
 const day = (value: unknown): string | null => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null);
 const rows = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter((row): row is Record<string, unknown> => !!row && typeof row === "object") : []);
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+function regulationForModel(result: unknown): Record<string, unknown> {
+  const value = (result ?? {}) as Record<string, any>;
+  const citations = rows(value.citations).slice(0, 8).map((row) => ({
+    jurisdiction: str(row.jurisdiction, 2),
+    authority: str(row.authority, 80),
+    heading: str(row.heading, 160),
+    excerpt: str(row.excerpt, 400),
+    official_url: str(row.official_url, 240),
+    version_label: str(row.version_label, 80),
+    effective_from: day(row.effective_from),
+    source_id: isUuid(row.source_id) ? row.source_id : null,
+    section_id: isUuid(row.section_id) ? row.section_id : null,
+  })).filter((row) => row.jurisdiction && row.version_label && row.effective_from && (row.official_url || row.source_id));
+  return {
+    status: citations.length > 0 ? str(value.status, 40) : (rows(value.citations).length > 0 ? "insufficient_citation" : "unknown_source"),
+    message: str(value.message, 400),
+    confidence: citations.length > 0 ? str(value.confidence, 20) : "unknown",
+    requires_human_review: citations.length === 0 || value.requires_human_review === true,
+    desk_link: "/panfilo/cases",
+    disclaimer: str(value.disclaimer, 240),
+    citations,
+  };
+}
+
 const counts = (value: unknown): Record<string, number> => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   return Object.fromEntries(Object.entries(value as Record<string, unknown>).flatMap(([key, n]) => (typeof n === "number" ? [[key.slice(0, 40), n]] : [])));
@@ -417,6 +441,8 @@ function contextList(value: unknown, max = 12): string[] | null {
   }
   return out;
 }
+
+const CASE_ID = { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" } as const;
 
 const DEFINITIONS: BusinessToolDefinition[] = [
   {
@@ -2095,7 +2121,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "search_emigration_regulations",
-    description: "Search active official immigration sources indexed for a jurisdiction (ISO-2 country) and query. Returns citations or unknown_source. Never invent law; if unknown_source, refuse a definitive answer and send the member to /panfilo/cases for human review. Not a visa decision.",
+    description: "Search active official immigration sources indexed for a jurisdiction (ISO-2 country) and query. Returns citations or unknown_source. Never invent law. If unknown_source, explain what you understood and recommend the official sources for the current rule. Always answer. Not a visa decision.",
     input: {
       type: "object",
       properties: {
@@ -2113,30 +2139,289 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       p_query: args.query,
       p_visa_category: args.visa_category ?? null,
     }),
+    forModel: regulationForModel,
+  },
+  {
+    name: "get_case_desk",
+    description: "Inbox, deadlines, open tasks, document gaps and productivity for this organization's cases. Email, messaging apps, invoices, payment links and receipts are unavailable when the adapter says so — never invent a message, amount or link. document_gap_percent counts pending checklist items. It is not a visa probability and not a signed report.",
+    input: { type: "object", properties: {} },
+    kind: "read",
+    consequential: false,
+    product: "core",
+    run: (_args, deps) => call(deps, "business_panfilo_desk", {}),
     forModel: (result) => {
       const value = (result ?? {}) as Record<string, any>;
+      const inbox = (value.inbox ?? {}) as Record<string, any>;
+      const productivity = (value.productivity ?? {}) as Record<string, any>;
+      const audit = (value.audit ?? {}) as Record<string, any>;
       return {
-        status: str(value.status, 40),
-        message: str(value.message, 400),
-        confidence: str(value.confidence, 20),
-        requires_human_review: value.requires_human_review === true,
-        desk_link: "/panfilo/cases",
-        disclaimer: str(value.disclaimer, 240),
-        citations: rows(value.citations).slice(0, 8).map((row) => ({
-          jurisdiction: str(row.jurisdiction, 2),
-          authority: str(row.authority, 80),
-          heading: str(row.heading, 160),
-          excerpt: str(row.excerpt, 400),
-          official_url: str(row.official_url, 240),
-          version_label: str(row.version_label, 80),
-          effective_from: day(row.effective_from),
-          source_id: isUuid(row.source_id) ? row.source_id : null,
-          section_id: isUuid(row.section_id) ? row.section_id : null,
+        uploads: num(inbox.uploads),
+        forms_waiting: num(inbox.forms),
+        email: "unavailable",
+        messaging: "unavailable",
+        cases: num(productivity.cases),
+        open_cases: num(productivity.open_cases),
+        open_tasks: num(productivity.open_tasks),
+        tasks_with_owner: num(productivity.tasks_with_owner),
+        pending_documents: num(productivity.pending_documents),
+        pending_approvals: num(productivity.pending_approvals),
+        cycle_time_days: num(productivity.cycle_time_days),
+        revenue: null,
+        invoicing: "unavailable",
+        deadlines: rows(value.deadlines).slice(0, 20).map((row) => ({
+          title: str(row.title, 160),
+          due_at: day(row.due_at) ?? str(row.due_at, 40),
+          overdue: row.overdue === true,
         })),
+        document_issues: rows(value.document_issues).slice(0, 20).map((row) => ({
+          document_type: str(row.document_type, 60),
+          status: str(row.status, 20),
+          issues: strings(row.issues, 6),
+        })),
+        missing_checklist: num(value.missing_checklist),
+        document_gap_percent: num(audit.document_gap_percent),
+        visa_probability: null,
+        not_a_visa_decision: true,
+        signed: false,
+        desk_link: "/panfilo/cases",
       };
     },
   },
+  {
+    name: "open_case_from_lead",
+    description: "Opens an intake case from a lead the member just described. Does not invent a person, a contact or a submitted filing. Confirm on the card first.",
+    input: {
+      type: "object",
+      properties: {
+        case_type: { type: "string", enum: ["tourism", "study", "work", "family", "investment", "residence", "other"] },
+        title: { type: "string", minLength: 2, maxLength: 120 },
+        destination_country: { type: "string", maxLength: 80 },
+        nationality: { type: "string", maxLength: 80 },
+      },
+      required: ["case_type", "title"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "core",
+    target: (args) => `lead:${String(args.case_type)}:${String(args.title).slice(0, 80).toLowerCase()}`,
+    prepare: async (args) => ({ summary: `Open an intake case from this lead: ${String(args.title).slice(0, 120)}` }),
+    run: (args, deps) => call(deps, "business_panfilo_open_lead_case", {
+      p_case_type: args.case_type,
+      p_title: args.title,
+      p_destination_country: args.destination_country ?? null,
+      p_nationality: args.nationality ?? null,
+    }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      return {
+        id: isUuid(value.id) ? value.id : null,
+        status: str(value.status, 30),
+        source: "lead_note",
+        submitted: false,
+        link: "/panfilo/cases",
+      };
+    },
+  },
+  {
+    name: "queue_case_draft",
+    description: "Queues a form, letter, email, summary or sign-off draft for a human on the case desk. Never sends email or messaging apps. Never marks a report as signed. Confirm on the card first.",
+    input: {
+      type: "object",
+      properties: {
+        case_id: { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        kind: { type: "string", enum: ["form", "letter", "email", "summary", "sign_report"] },
+        body: { type: "string", minLength: 2, maxLength: 2000 },
+      },
+      required: ["case_id", "kind", "body"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "core",
+    target: (args) => `draft:${String(args.case_id)}:${String(args.kind)}`,
+    prepare: async (args) => ({ summary: `Queue a ${String(args.kind).replace("_", " ")} for the case desk. Nothing is sent.` }),
+    run: (args, deps) => call(deps, "business_panfilo_queue_case_draft", {
+      p_case_id: args.case_id,
+      p_kind: args.kind,
+      p_body: args.body,
+    }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      return {
+        approval_id: isUuid(value.approval_id) ? value.approval_id : null,
+        status: "pending",
+        sent: false,
+        signed: false,
+        link: "/panfilo/cases",
+      };
+    },
+  },
+  ...mandatoryCaseTools(),
 ];
+
+function pendingAdapter(tool: string): BusinessToolDefinition {
+  return {
+    name: tool,
+    description: `${tool} has no provider. Refuse an invented price, link, file or payment. Say it is unavailable and point to the case desk.`,
+    input: { type: "object", properties: {} },
+    kind: "read",
+    consequential: false,
+    product: "core",
+    run: async () => ({ status: "adapter_unavailable", tool, requires_human_review: true, link: "/panfilo/cases" }),
+    forModel: () => ({ status: "adapter_unavailable", requires_human_review: true, link: "/panfilo/cases" }),
+  };
+}
+
+function queuedDraft(name: string, kind: "form" | "letter" | "email" | "summary", summary: string): BusinessToolDefinition {
+  return {
+    name,
+    description: `${summary} Confirm on the card first. Nothing is sent, booked, paid or signed.`,
+    input: {
+      type: "object",
+      properties: {
+        case_id: CASE_ID,
+        body: { type: "string", minLength: 2, maxLength: 2000 },
+      },
+      required: ["case_id", "body"],
+    },
+    kind: "write",
+    consequential: true,
+    product: "core",
+    target: (args) => `${name}:${String(args.case_id)}`,
+    prepare: async () => ({ summary }),
+    run: (args, deps) => call(deps, "business_panfilo_queue_case_draft", {
+      p_case_id: args.case_id,
+      p_kind: kind,
+      p_body: args.body,
+    }),
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      return {
+        approval_id: isUuid(value.approval_id) ? value.approval_id : null,
+        status: "pending",
+        sent: false,
+        signed: false,
+        booked: false,
+        paid: false,
+        link: "/panfilo/cases",
+      };
+    },
+  };
+}
+
+/** The 16 case tools, on this agent as well as the trip agent. Existing Business tools stay. */
+function mandatoryCaseTools(): BusinessToolDefinition[] {
+  return [
+    {
+      name: "search_regulations",
+      description: "Official regulatory sources for a jurisdiction. Citations or unknown_source. Never invent a law or a visa outcome.",
+      input: {
+        type: "object",
+        properties: {
+          jurisdiction: { type: "string", pattern: ISO2 },
+          query: { type: "string", maxLength: 200 },
+          visa_category: { type: "string", maxLength: 60 },
+        },
+        required: ["jurisdiction", "query"],
+      },
+      kind: "read",
+      consequential: false,
+      product: "core",
+      run: (args, deps) => call(deps, "business_panfilo_search_regulations", {
+        p_jurisdiction: args.jurisdiction,
+        p_query: args.query,
+        p_visa_category: args.visa_category ?? null,
+      }),
+      forModel: regulationForModel,
+    },
+    {
+      name: "get_case",
+      description: "One organization case: checklist and document statuses. No file bytes.",
+      input: { type: "object", properties: { case_id: CASE_ID }, required: ["case_id"] },
+      kind: "read",
+      consequential: false,
+      product: "core",
+      run: (args, deps) => call(deps, "business_panfilo_get_case", { p_case_id: args.case_id }),
+    },
+    {
+      name: "create_case",
+      description: "Open an intake case from a lead the member described. Confirm on the card. Nothing is submitted to an authority.",
+      input: {
+        type: "object",
+        properties: {
+          case_type: { type: "string", enum: ["tourism", "study", "work", "family", "investment", "residence", "other"] },
+          title: { type: "string", minLength: 2, maxLength: 120 },
+          destination_country: { type: "string", maxLength: 80 },
+          nationality: { type: "string", maxLength: 80 },
+        },
+        required: ["case_type", "title"],
+      },
+      kind: "write",
+      consequential: true,
+      product: "core",
+      target: (args) => `case:${String(args.case_type)}:${String(args.title).slice(0, 80).toLowerCase()}`,
+      prepare: async (args) => ({ summary: `Open an intake case: ${String(args.title).slice(0, 120)}` }),
+      run: (args, deps) => call(deps, "business_panfilo_open_lead_case", {
+        p_case_type: args.case_type,
+        p_title: args.title,
+        p_destination_country: args.destination_country ?? null,
+        p_nationality: args.nationality ?? null,
+      }),
+      forModel: () => ({ submitted: false, link: "/panfilo/cases" }),
+    },
+    pendingAdapter("extract_document"),
+    {
+      name: "validate_document",
+      description: "Compare a case's document statuses with its checklist. Missing, unreadable or inconsistent items need a person. This is not a visa decision.",
+      input: { type: "object", properties: { case_id: CASE_ID }, required: ["case_id"] },
+      kind: "read",
+      consequential: false,
+      product: "core",
+      run: (args, deps) => call(deps, "business_panfilo_get_case", { p_case_id: args.case_id }),
+      forModel: (result) => {
+        const value = (result ?? {}) as Record<string, any>;
+        return {
+          documents: rows(value.documents).slice(0, 25).map((row) => ({
+            document_type: str(row.document_type, 60),
+            status: str(row.status, 20),
+          })),
+          checklist_pending: rows(value.checklist).filter((row) => str(row.status, 20) === "pending").length,
+          visa_probability: null,
+          link: "/panfilo/cases",
+        };
+      },
+    },
+    queuedDraft("request_document", "form", "Ask the desk for a missing document. Nothing is sent."),
+    queuedDraft("generate_form_draft", "form", "Queue a form draft for a person on the desk."),
+    {
+      name: "check_deadlines",
+      description: "Deadlines on this organization's cases. Overdue is a date in the past, not a visa outcome.",
+      input: { type: "object", properties: {} },
+      kind: "read",
+      consequential: false,
+      product: "core",
+      run: (_args, deps) => call(deps, "business_panfilo_desk", {}),
+      forModel: (result) => {
+        const value = (result ?? {}) as Record<string, any>;
+        return {
+          deadlines: rows(value.deadlines).slice(0, 20).map((row) => ({
+            title: str(row.title, 160),
+            due_at: day(row.due_at) ?? str(row.due_at, 40),
+            overdue: row.overdue === true,
+          })),
+          visa_probability: null,
+        };
+      },
+    },
+    pendingAdapter("search_flights"),
+    pendingAdapter("search_hotels"),
+    queuedDraft("create_booking_draft", "summary", "Queue a booking draft. Nothing is booked."),
+    queuedDraft("send_client_message", "email", "Queue a message for a person. It is not sent."),
+    pendingAdapter("create_invoice"),
+    pendingAdapter("request_payment"),
+    queuedDraft("create_calendar_event", "summary", "Queue a calendar draft. Nothing is added to a calendar."),
+    queuedDraft("escalate_to_human", "summary", "Ask a person on the desk to take this case."),
+  ];
+}
 
 export const BUSINESS_TOOL_DEFINITIONS: readonly BusinessToolDefinition[] = Object.freeze(DEFINITIONS);
 

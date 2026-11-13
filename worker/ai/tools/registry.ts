@@ -23,11 +23,14 @@ import { rankCandidates, toCandidateFacts, type CandidateFacts, type RankedCandi
 import { rankProducts, toMatchableProduct, type MatchableProduct } from "../../products/matching";
 import { EDUCATION_CATEGORIES, loadEducationIndex, rankInstitutions, type EducationCategory } from "../../education/directory";
 import { TRAVEL_PENDING_MESSAGE, type TravelKind, type TravelProvider } from "../../travel/providers";
+import { SourceUnavailable } from "../../travel/apify";
 import { sha256Hex } from "../documentReview";
 import { requestTranslations, type RequestText } from "../panfiloTranslate";
 import { canonicalJson, type ObjectSchema } from "./schema";
 import { ToolError } from "./toolError";
 import { MEMBER_OPS_TOOLS } from "./memberOps";
+import { APIFY_SOURCE_TOOLS } from "./apifySources";
+import { TRIP_CASE_TOOLS } from "./tripCase";
 
 export { ToolError };
 
@@ -61,7 +64,7 @@ export interface ToolDeps {
   openJobs(country: string | null): Promise<Array<Record<string, unknown>> | null>;
   /** One platform list from the cache (published accommodation…). */
   list(name: PanfiloList): Promise<Array<Record<string, unknown>> | null>;
-  /** The travel providers configured right now (none until one is contracted). */
+  /** Live travel providers. None are registered: a conversation does not start a scrape. */
   travelProviders(): TravelProvider[];
   /** Whether HIMMIH video sessions (mentoring) can be booked right now (worker/mentoring/config.ts). */
   mentoringVideoOpen(): boolean;
@@ -350,7 +353,7 @@ async function loadJourneyProfile(deps: ToolDeps): Promise<Record<string, unknow
 }
 
 async function loadAccountProfile(deps: ToolDeps): Promise<Record<string, unknown> | null> {
-  const result = await deps.select(`profiles?select=full_name,country,current_city,profession,spoken_languages&id=eq.${encodeURIComponent(deps.userId)}&limit=1`);
+  const result = await deps.select(`profiles?select=full_name,country,current_city,profession,spoken_languages,interests,bio,origin_country,destination_country,birth_date&id=eq.${encodeURIComponent(deps.userId)}&limit=1`);
   return rows(result)[0] ?? null;
 }
 
@@ -1301,7 +1304,7 @@ const PENDING_TASKS_MAX = 50;
 const DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_user_profile",
-    description: "The member's immigration profile: origin, destination, purpose, visa type, current stage, timeline, budget, education, work and languages. Read it before advising.",
+    description: "The member's immigration profile and account: origin, destination, purpose, visa, stage, timeline, budget, education, work, languages, interests and bio. Read it before asking for a personal fact.",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,
@@ -1314,7 +1317,11 @@ const DEFINITIONS: ToolDefinition[] = [
         account_country: text(account?.country),
         account_city: text(account?.current_city),
         profession: text(account?.profession),
-        spoken_languages: Array.isArray(account?.spoken_languages) ? account!.spoken_languages.map(String).slice(0, 10) : [],
+        spoken_languages: Array.isArray(account?.spoken_languages) ? account!.spoken_languages.map(String).slice(0, 12) : [],
+        interests: Array.isArray(account?.interests) ? account!.interests.map(String).slice(0, 20) : [],
+        bio: text(account?.bio, 280),
+        account_origin_country: text(account?.origin_country),
+        account_destination_country: text(account?.destination_country),
         destination_code: countryCodeFromText(journey?.destination_country),
         origin_code: countryCodeFromText(journey?.origin_country) ?? countryCodeFromText(journey?.nationality),
       };
@@ -1750,15 +1757,31 @@ const DEFINITIONS: ToolDefinition[] = [
       if (providers.length === 0) {
         return { pending: true, providers: [], options: [], message: TRAVEL_PENDING_MESSAGE };
       }
-      const results = await Promise.all(providers.map((provider) => provider.search({
-        kind,
-        origin: typeof args.origin === "string" ? args.origin : null,
-        destination: String(args.destination),
-        departOn: typeof args.depart_on === "string" ? args.depart_on : null,
-        returnOn: typeof args.return_on === "string" ? args.return_on : null,
-        travellers: typeof args.travellers === "number" ? args.travellers : null,
-      }).catch(() => [])));
-      return { pending: false, providers: providers.map((provider) => provider.name), options: results.flat().slice(0, 20) };
+      const settled = await Promise.all(providers.map(async (provider) => {
+        try {
+          return { options: await provider.search({
+            kind,
+            origin: typeof args.origin === "string" ? args.origin : null,
+            destination: String(args.destination),
+            departOn: typeof args.depart_on === "string" ? args.depart_on : null,
+            returnOn: typeof args.return_on === "string" ? args.return_on : null,
+            travellers: typeof args.travellers === "number" ? args.travellers : null,
+          }), reason: null as string | null };
+        } catch (error) {
+          return { options: [], reason: error instanceof SourceUnavailable ? error.reason : "refused" };
+        }
+      }));
+      const reason = settled.find((item) => item.reason)?.reason ?? null;
+      return {
+        pending: false,
+        providers: providers.map((provider) => provider.name),
+        options: settled.flatMap((item) => item.options).slice(0, 20),
+        ...(reason === "needs_airport_code" ? { needs_airport_code: true } : {}),
+        ...(reason && reason !== "needs_airport_code" ? { source_unavailable: true } : {}),
+        ...(reason ? { reply: reason === "needs_airport_code"
+          ? "Airport codes and a departure date are required. Do not invent a flight."
+          : "The source did not return a quote. Do not invent a flight, a hotel or a price." } : {}),
+      };
     },
   },
   {
@@ -2707,6 +2730,8 @@ const DEFINITIONS: ToolDefinition[] = [
     },
   },
   ...MEMBER_OPS_TOOLS,
+  ...TRIP_CASE_TOOLS,
+  ...APIFY_SOURCE_TOOLS,
 ];
 
 export const TOOL_DEFINITIONS: readonly ToolDefinition[] = Object.freeze(DEFINITIONS);

@@ -19,9 +19,13 @@ import {
 export interface PanfiloMessageEnv {
   CASE_SESSION?: DurableObjectNamespace;
   PANFILO_AI_CHAT_QUEUE?: Queue<PanfiloChatEventV1>;
+  /** Document analysis. Separate from chat so OCR cannot stall live messages. */
+  PANFILO_AI_DOC_QUEUE?: Queue<PanfiloChatEventV1>;
   /** "off" | "on" — routes 404 while off. */
   PANFILO_CASE_AGENT?: string;
   RATE_LIMITER?: DurableObjectNamespace;
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
 }
 
 export type GetUserId = (token: string | null) => Promise<string | null>;
@@ -51,10 +55,100 @@ async function enforceRateLimit(env: PanfiloMessageEnv, userId: string): Promise
   }
 }
 
+const ASSISTANT_INTENTS = new Set([
+  "answer", "extract", "request_doc",
+  "search_regulations", "get_case", "create_case", "extract_document", "validate_document",
+  "request_document", "generate_form_draft", "check_deadlines", "search_flights", "search_hotels",
+  "create_booking_draft", "send_client_message", "create_invoice", "request_payment",
+  "create_calendar_event", "escalate_to_human",
+]);
+
+const DOCUMENT_INTENTS = new Set(["extract", "extract_document", "validate_document"]);
+
+/** Chat and document analysis do not share a queue. A passport scan must not stall live messages. */
+export function assistantLane(intent: string | undefined): "documents" | "chat" {
+  return intent && DOCUMENT_INTENTS.has(intent) ? "documents" : "chat";
+}
+
+export function queueForIntent<T>(
+  env: { PANFILO_AI_DOC_QUEUE?: T; PANFILO_AI_CHAT_QUEUE?: T },
+  intent: string | undefined,
+): T | undefined {
+  return assistantLane(intent) === "documents"
+    ? env.PANFILO_AI_DOC_QUEUE ?? env.PANFILO_AI_CHAT_QUEUE
+    : env.PANFILO_AI_CHAT_QUEUE;
+}
+
+const SAFE_CONVERSATION = /^[A-Za-z0-9:_-]{1,200}$/;
+
+export function stableConversationId(caseId: string, requested: unknown): string {
+  const text = typeof requested === "string" ? requested.trim() : "";
+  if (SAFE_CONVERSATION.test(text)) return text;
+  return `case:${caseId}`;
+}
+
+export function assistantIntent(value: unknown): NonNullable<PanfiloChatEventV1["payload"]["intent"]> {
+  return typeof value === "string" && ASSISTANT_INTENTS.has(value)
+    ? value as NonNullable<PanfiloChatEventV1["payload"]["intent"]>
+    : "answer";
+}
+
+/** Only short scalars. The model never receives a document body through the queue. */
+export function toolArgs(value: unknown): Record<string, string | number | boolean> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const out: Record<string, string | number | boolean> = {};
+  for (const [key, item] of Object.entries(value).slice(0, 12)) {
+    if (key.length > 40) continue;
+    if (typeof item === "string" && item.trim()) out[key] = item.trim().slice(0, 240);
+    else if (typeof item === "number" && Number.isFinite(item)) out[key] = item;
+    else if (typeof item === "boolean") out[key] = item;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function sessionStub(env: PanfiloMessageEnv, caseId: string) {
   if (!env.CASE_SESSION) return null;
   const id = env.CASE_SESSION.idFromName(`case:${caseId}`);
   return env.CASE_SESSION.get(id);
+}
+
+/** The case accepted the turn but the queue did not. Free the lock so the same question can be tried again. */
+export async function releaseQueuedTurn(
+  stub: { fetch: (input: RequestInfo, init?: RequestInit) => Promise<Response> },
+  event: PanfiloChatEventV1,
+): Promise<void> {
+  await stub.fetch("https://panfilo.internal/event", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      [CASE_SESSION_USER_HEADER]: event.user_id,
+      [CASE_SESSION_TENANT_HEADER]: event.tenant_id,
+    },
+    body: JSON.stringify({
+      event_id: event.event_id,
+      type: "agent_error",
+      payload: { lane: assistantLane(event.payload.intent), text: null },
+    }),
+  }).catch(() => undefined);
+}
+
+/** RLS hides a case this member cannot read. Missing config refuses the stream. */
+async function memberCanReadCase(env: PanfiloMessageEnv, token: string, caseId: string, tenantId?: string): Promise<boolean> {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return false;
+  const tenant = tenantId && isUuid(tenantId) ? `&tenant_id=eq.${tenantId}` : "";
+  const response = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/panfilo_cases?id=eq.${caseId}${tenant}&select=id`,
+    {
+      headers: {
+        authorization: `Bearer ${token}`,
+        apikey: env.SUPABASE_ANON_KEY,
+        accept: "application/json",
+      },
+    },
+  );
+  if (!response.ok) return false;
+  const rows = await response.json().catch(() => null);
+  return Array.isArray(rows) && rows.length === 1;
 }
 
 export async function handlePanfiloCaseMessage(
@@ -83,10 +177,7 @@ export async function handlePanfiloCaseMessage(
   const body = raw as Record<string, unknown>;
   const caseId = typeof body.caseId === "string" ? body.caseId : "";
   const tenantId = typeof body.tenantId === "string" ? body.tenantId : "";
-  const conversationId =
-    typeof body.conversationId === "string" && body.conversationId.length > 0
-      ? body.conversationId
-      : crypto.randomUUID();
+  const conversationId = stableConversationId(caseId, body.conversationId);
   const agent = (body.agent === "business_agent" ? "business_agent" : "trip_agent") as PanfiloAgentName;
   const messageRaw = typeof body.message === "string" ? body.message : "";
   const message = normalizeUserText(messageRaw).slice(0, 8000);
@@ -94,15 +185,20 @@ export async function handlePanfiloCaseMessage(
   if (!isUuid(caseId) || !isUuid(tenantId) || !message) {
     return json(400, { error: "INVALID_PAYLOAD" });
   }
+  if (!token || !(await memberCanReadCase(env, token, caseId, tenantId))) {
+    return json(404, { error: "NOT_FOUND" });
+  }
 
   const eventId = crypto.randomUUID();
+  const requestedId = typeof body.clientMessageId === "string" ? body.clientMessageId : "";
+  const clientKey = isUuid(requestedId) ? requestedId : eventId;
   const event: PanfiloChatEventV1 = {
     version: 1,
     event_id: eventId,
     tenant_id: tenantId,
     case_id: caseId,
     user_id: userId,
-    idempotency_key: `${tenantId}:${caseId}:${eventId}`,
+    idempotency_key: `${tenantId}:${caseId}:${clientKey}`,
     priority: "high",
     retry_count: 0,
     created_at: new Date().toISOString(),
@@ -112,11 +208,9 @@ export async function handlePanfiloCaseMessage(
       conversation_id: conversationId,
       jurisdiction: typeof body.jurisdiction === "string" ? body.jurisdiction : undefined,
       visa_category: typeof body.visaCategory === "string" ? body.visaCategory : undefined,
-      intent: body.intent === "extract" || body.intent === "request_doc" ? body.intent : "answer",
+      intent: assistantIntent(body.intent),
+      tool_args: toolArgs(body.toolArgs),
       document_id: typeof body.documentId === "string" && isUuid(body.documentId) ? body.documentId : undefined,
-      r2_key: typeof body.r2Key === "string" && body.r2Key.length > 0 && body.r2Key.length < 500
-        ? body.r2Key
-        : undefined,
     },
   };
 
@@ -149,20 +243,38 @@ export async function handlePanfiloCaseMessage(
       headers: { "content-type": "application/json; charset=utf-8" },
     });
   }
-
-  if (env.PANFILO_AI_CHAT_QUEUE) {
-    await env.PANFILO_AI_CHAT_QUEUE.send(event);
-    return json(202, { status: "queued", eventId, conversationId });
+  const accepted = await doRes.json().catch(() => null) as { duplicate?: boolean; event_id?: string } | null;
+  if (accepted?.duplicate) {
+    return json(202, {
+      status: "queued",
+      duplicate: true,
+      lane: assistantLane(assistantIntent(body.intent)),
+      eventId: accepted.event_id || eventId,
+      clientMessageId: clientKey,
+      conversationId,
+      threadId: `tenant:${tenantId}:case:${caseId}:thread:${conversationId}`,
+    });
   }
 
-  // Queue not bound yet: accept into the DO and report degraded AI path.
-  return json(202, {
-    status: "accepted_local",
-    eventId,
-    conversationId,
-    degraded: true,
-    hint: "AI queue not bound; message coordinated on edge only. Checklist/docs remain available.",
-  });
+  const lane = assistantLane(event.payload.intent);
+  const queue = queueForIntent(env, event.payload.intent);
+  if (!queue) {
+    await releaseQueuedTurn(stub, event);
+    return json(202, {
+      status: "accepted_local",
+      eventId,
+      conversationId,
+      degraded: true,
+      hint: "AI queue not bound; message coordinated on edge only. Checklist/docs remain available.",
+    });
+  }
+  try {
+    await queue.send(event);
+  } catch {
+    await releaseQueuedTurn(stub, event);
+    return json(503, { error: "ASSISTANT_QUEUE_UNAVAILABLE", degraded: true });
+  }
+  return json(202, { status: "queued", lane, eventId, clientMessageId: clientKey, conversationId, threadId: `tenant:${tenantId}:case:${caseId}:thread:${conversationId}` });
 }
 
 export async function handlePanfiloCaseStream(
@@ -176,10 +288,12 @@ export async function handlePanfiloCaseStream(
   const token = deps.getBearerToken(request);
   const userId = await deps.getUserId(token);
   if (!userId) return json(401, { error: "UNAUTHORIZED" });
+  if (!(await enforceRateLimit(env, userId))) return json(429, { error: "RATE_LIMIT" });
 
   const url = new URL(request.url);
   const caseId = url.searchParams.get("caseId") || "";
   if (!isUuid(caseId)) return json(400, { error: "INVALID_CASE" });
+  if (!token || !(await memberCanReadCase(env, token, caseId))) return json(404, { error: "NOT_FOUND" });
 
   const stub = sessionStub(env, caseId);
   if (!stub) return json(503, { error: "CASE_SESSION_UNBOUND", degraded: true });

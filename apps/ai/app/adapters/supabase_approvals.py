@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-import httpx
+from app.core.http_client import http_session
 
 
 class SupabaseApprovalAdapter:
@@ -41,7 +41,7 @@ class SupabaseApprovalAdapter:
             "payload_redacted": payload_redacted,
             "status": "pending",
         }
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with http_session() as client:
             res = await client.post(
                 f"{self._base}/rest/v1/panfilo_approvals",
                 headers=self._headers(),

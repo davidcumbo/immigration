@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Protocol
 from uuid import UUID
 
-from app.tools.base import AtomicTool, ToolContext, ToolResult, ToolRisk
+from app.tools.base import AtomicTool, ToolContext, ToolResult, ToolRisk, bounded_limit, parse_uuid
 from app.tools.documents import ApprovalPort
 
 _ALLOWED_CASE_TYPES = frozenset(
@@ -21,19 +21,38 @@ class CaseReadPort(Protocol):
     ) -> list[dict[str, Any]]: ...
 
 
+class MemberDashboardPort(Protocol):
+    """Optional edge bridge: the Travel Dashboard as the member, during an open turn."""
+
+    configured: bool
+
+    async def run(
+        self,
+        *,
+        tenant_id: UUID,
+        case_id: UUID,
+        user_id: UUID,
+        name: str,
+        arguments: dict[str, Any] | None = None,
+    ) -> dict[str, Any]: ...
+
+
 class GetCaseTool(AtomicTool):
     name = "get_case"
     risk = ToolRisk.READ
     description = "Load case metadata for the caller's tenant. Never crosses tenants."
 
-    def __init__(self, port: CaseReadPort) -> None:
+    def __init__(self, port: CaseReadPort, member_tools: MemberDashboardPort | None = None) -> None:
         self._port = port
+        self._member_tools = member_tools
 
     async def run(self, ctx: ToolContext, arguments: dict[str, Any]) -> ToolResult:
         case_id_raw = arguments.get("case_id") or ctx.case_id
         if not case_id_raw:
             return ToolResult(ok=False, error="case_id is required")
-        case_id = UUID(str(case_id_raw))
+        case_id = parse_uuid(case_id_raw)
+        if case_id is None:
+            return ToolResult(ok=False, error="case_id is invalid")
         row = await self._port.get_case(tenant_id=ctx.tenant_id, case_id=case_id)
         if row is None:
             return ToolResult(
@@ -41,13 +60,25 @@ class GetCaseTool(AtomicTool):
                 data={"status": "not_found", "case_id": str(case_id)},
                 audit_summary={"tool": self.name, "found": False},
             )
+        case = dict(row)
+        if self._member_tools is not None and self._member_tools.configured and ctx.case_id is not None:
+            dashboard = await self._member_tools.run(
+                tenant_id=ctx.tenant_id,
+                case_id=case_id,
+                user_id=ctx.user_id,
+                name="get_dashboard_summary",
+                arguments={},
+            )
+            if dashboard.get("ok") and isinstance(dashboard.get("result"), dict):
+                case["journey"] = dashboard["result"]
         return ToolResult(
             ok=True,
-            data={"status": "ok", "case": row},
+            data={"status": "ok", "case": case},
             audit_summary={
                 "tool": self.name,
                 "found": True,
-                "case_status": row.get("status"),
+                "case_status": case.get("status"),
+                "journey": "journey" in case,
             },
         )
 
@@ -64,8 +95,10 @@ class CheckDeadlinesTool(AtomicTool):
         case_id_raw = arguments.get("case_id") or ctx.case_id
         if not case_id_raw:
             return ToolResult(ok=False, error="case_id is required")
-        case_id = UUID(str(case_id_raw))
-        limit = int(arguments.get("limit") or 20)
+        case_id = parse_uuid(case_id_raw)
+        if case_id is None:
+            return ToolResult(ok=False, error="case_id is invalid")
+        limit = bounded_limit(arguments.get("limit"))
         rows = await self._port.list_deadlines(
             tenant_id=ctx.tenant_id, case_id=case_id, limit=limit
         )

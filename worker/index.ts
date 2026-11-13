@@ -84,6 +84,8 @@ import {
   TEXT_LIMITS,
 } from '../src/lib/textSecurity';
 import { ATTACHMENT_REJECTED_MESSAGE, withServerSafetyRules } from './ai/safety';
+import { handlePanfiloCaseMessage, handlePanfiloCaseStream } from './panfilo/message';
+import { delegateAgentTurn, runtimeOwnsTurn, tripConversationId } from './panfilo/runtimeTurn';
 import { ASSISTANT_PROMPTS } from './ai/prompts';
 import { AI_USER_HEADER } from './ai/assistant';
 import { AI_LIMITS, isUuid } from './ai/validation';
@@ -131,6 +133,8 @@ import { AI_FEATURE, beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, set
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
+import { advanceSourceRefresh, sourceRefreshForStaff } from './ai/sourceRefresh';
+import { handleRuntimeMemberTool } from './panfilo/runtimeTools';
 import { buildRpcRequest, callUserRpc, callUserSelect, shouldUseReplicaGet } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
@@ -353,6 +357,20 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   AI_ASSISTANT_V2?: string;
   /** One Durable Object per active Panfilo case session (worker/panfilo/caseSession.ts). */
   CASE_SESSION?: DurableObjectNamespace;
+  /** "on" opens /api/panfilo/case/message. The handler enqueues; it does not run the model. */
+  PANFILO_CASE_AGENT?: string;
+  /** "on": the journey and business chats enqueue and return. The model runs in apps/ai.
+   * "off": those chats keep the Worker model. Turn this on only when the AI runtime is deployed.
+   */
+  PANFILO_RUNTIME?: string;
+  /** Shared with apps/ai. The runtime uses it to run member read tools during an open turn. */
+  AI_RUNTIME_SHARED_SECRET?: string;
+  /** Apify account token for source actors. Absent: those tools say the source is not connected. */
+  APIFY_TOKEN?: string;
+  /** Chat lane. A message is acknowledged in this request; the model runs in apps/ai. */
+  PANFILO_AI_CHAT_QUEUE?: Queue;
+  /** Document lane. Analysis does not share the chat queue. */
+  PANFILO_AI_DOC_QUEUE?: Queue;
   /** HMAC key for document verdicts; the same value lives in Vault as journey_ai_review_signing_key. */
   AI_REVIEW_SIGNING_KEY?: string;
   // --- Password sign-in, registration and recovery (worker/auth/gateway.ts) -----------
@@ -524,6 +542,7 @@ const POST_API_PATHS = new Set([
   "/api/ai/conversation/delete",
   "/api/ai/data/delete",
   "/api/ai/turn",
+  "/api/panfilo/case/message",
   "/api/ai/document-review",
   // Panfilo.ai's typed tools, run directly by the dashboard (worker/ai/tools).
   "/api/ai/tools/run",
@@ -3546,6 +3565,14 @@ async function aiAssistantAccess(request: Request, env: Env): Promise<{ userId: 
   return { userId, token };
 }
 
+async function handleAiSourceRefresh(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserIdFresh(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const outcome = await sourceRefreshForStaff(request.method === "POST" ? "POST" : "GET", (fn, args) => callUserRpc(fn, args, token, env));
+  return json(outcome.body, outcome.status);
+}
+
 function aiTooManyRequests(retryAfterSeconds: number): Response {
   return json(
     { error: "Demasiados pedidos. Tenta novamente daqui a pouco.", retry_after: retryAfterSeconds },
@@ -4376,6 +4403,17 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
   if (!panfiloEvent && !message.trim()) return json({ error: "No message provided." }, 400);
   // The marker says "the platform wrote this": a member's own message never starts with it.
   if (isPanfiloUpdateMessage(message.trimStart())) return json({ error: "Invalid message." }, 400);
+  if (body.assistant === "discovery" && !panfiloEvent && runtimeOwnsTurn(env)) {
+    return delegateAgentTurn({
+      env,
+      token,
+      userId,
+      message,
+      agent: "trip_agent",
+      conversationId: tripConversationId(userId),
+      clientMessageId: typeof body.clientMessageId === "string" ? body.clientMessageId : null,
+    });
+  }
   const language = isPanfiloLanguage(body.language) ? body.language : "pt";
   // The user's "now", in their time zone and language, for the system prompt's state section.
   // (It used to be appended to the user's message, and models echoed it back as a visible line.)
@@ -7700,6 +7738,18 @@ const handlers = {
       if (pathname === "/api/ai/turn" && request.method === "POST") {
         return await handleAiTurn(request, env, ctx);
       }
+      if (pathname === "/api/panfilo/case/message" && request.method === "POST") {
+        return await handlePanfiloCaseMessage(request, env, {
+          getUserId: (token) => getUserId(token, env),
+          getBearerToken,
+        });
+      }
+      if (pathname === "/api/panfilo/case/stream" && request.method === "GET") {
+        return await handlePanfiloCaseStream(request, env, {
+          getUserId: (token) => getUserId(token, env),
+          getBearerToken,
+        });
+      }
       if (pathname === "/api/ai/document-review" && request.method === "POST") {
         return await handleAiDocumentReview(request, env);
       }
@@ -7717,6 +7767,15 @@ const handlers = {
       }
       if (pathname === "/api/ai/assessment" && request.method === "POST") {
         return await handleAiAssessment(request, env);
+      }
+      if (pathname === "/api/admin/ai-source-refresh" && (request.method === "GET" || request.method === "POST")) {
+        return await handleAiSourceRefresh(request, env);
+      }
+      if (pathname === "/api/internal/panfilo/tools" && request.method === "POST") {
+        return await handleRuntimeMemberTool(request, env, async (name, args, memberToken, memberId) => {
+          const outcome = await runTool({ name, args }, toolExecutorDeps(memberId, memberToken, "pt", env));
+          return outcome;
+        });
       }
       if (pathname === "/api/ai/assessment" && request.method === "GET") {
         return await handleAiAssessmentGet(request, url, env);
@@ -8014,6 +8073,14 @@ const handlers = {
           if (outcome.enabled) console.log(JSON.stringify({ msg: "mentoring_provision", ...outcome }));
         },
         (error) => console.error("Mentoring provisioning failed:", (error as Error)?.name),
+      ),
+    );
+    ctx.waitUntil(
+      advanceSourceRefresh(env).then(
+        (outcome) => {
+          if (outcome.ran) console.log(JSON.stringify({ msg: "source_refresh", ran: true }));
+        },
+        (error) => console.error("Source refresh failed:", (error as Error)?.name),
       ),
     );
     ctx.waitUntil(

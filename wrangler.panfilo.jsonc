@@ -32,12 +32,23 @@
     "consumers": [
       {
         "queue": "panfilo-ai-chat-realtime",
-        "max_batch_size": 5,
-        "max_batch_timeout": 5,
+        // One message per invocation. A slow answer must not hold the rest of a batch.
+        "max_batch_size": 1,
+        "max_batch_timeout": 1,
         "max_retries": 10,
         "max_concurrency": 8,
         "retry_delay": 30,
         "dead_letter_queue": "panfilo-ai-chat-realtime-dlq"
+      },
+      {
+        "queue": "panfilo-ai-documents",
+        // One document per invocation, so a scan does not hold the next one in the same batch.
+        "max_batch_size": 1,
+        "max_batch_timeout": 1,
+        "max_retries": 5,
+        "max_concurrency": 4,
+        "retry_delay": 30,
+        "dead_letter_queue": "panfilo-ai-documents-dlq"
       }
     ]
   }

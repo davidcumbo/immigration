@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-import httpx
+from app.core.http_client import http_session
 
 
 class SupabaseCaseAdapter:
@@ -23,7 +23,7 @@ class SupabaseCaseAdapter:
     async def get_case(self, *, tenant_id: UUID, case_id: UUID) -> dict[str, Any] | None:
         if not self._base or not self._key:
             return None
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with http_session() as client:
             res = await client.get(
                 f"{self._base}/rest/v1/panfilo_cases",
                 headers=self._headers(),
@@ -48,7 +48,7 @@ class SupabaseCaseAdapter:
         if not self._base or not self._key:
             return []
         limit = max(1, min(int(limit), 50))
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with http_session() as client:
             checklist = await client.get(
                 f"{self._base}/rest/v1/panfilo_case_checklist_items",
                 headers=self._headers(),
@@ -106,7 +106,7 @@ class SupabaseCaseAdapter:
     ) -> dict[str, Any] | None:
         if not self._base or not self._key:
             return None
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with http_session() as client:
             res = await client.get(
                 f"{self._base}/rest/v1/panfilo_documents",
                 headers=self._headers(),
@@ -128,7 +128,7 @@ class SupabaseCaseAdapter:
     ) -> list[dict[str, Any]]:
         if not self._base or not self._key:
             return []
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with http_session() as client:
             res = await client.get(
                 f"{self._base}/rest/v1/panfilo_case_checklist_items",
                 headers=self._headers(),

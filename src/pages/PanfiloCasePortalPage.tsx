@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "../lib/LanguageContext";
 import { Link } from "react-router-dom";
 import {
   ensurePersonalCase,
   listCaseDocuments,
   listChecklist,
   listMyCases,
+  listPendingApprovals,
   openPanfiloCaseStream,
   sendPanfiloCaseMessage,
   uploadCaseDocument,
+  type PanfiloApproval,
   type PanfiloCase,
   type PanfiloChecklistItem,
   type PanfiloDocument,
@@ -31,18 +34,20 @@ const CASE_TYPES: PanfiloCaseType[] = [
  * Works without generative AI (degraded mode).
  */
 export function PanfiloCasePortalPage() {
+  const { t } = useLanguage();
   const [cases, setCases] = useState<PanfiloCase[]>([]);
   const [active, setActive] = useState<PanfiloCase | null>(null);
   const [checklist, setChecklist] = useState<PanfiloChecklistItem[]>([]);
   const [documents, setDocuments] = useState<PanfiloDocument[]>([]);
+  const [approvals, setApprovals] = useState<PanfiloApproval[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
-  const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
   const streamAbort = useRef<AbortController | null>(null);
+  const conversationId = active ? `case:${active.id}` : "";
 
   const [caseType, setCaseType] = useState<PanfiloCaseType>("residence");
   const [destination, setDestination] = useState("");
@@ -57,15 +62,18 @@ export function PanfiloCasePortalPage() {
     const current = rows[0] || null;
     setActive(current);
     if (current) {
-      const [items, docs] = await Promise.all([
+      const [items, docs, pending] = await Promise.all([
         listChecklist(current.id),
         listCaseDocuments(current.id),
+        listPendingApprovals(current.tenant_id),
       ]);
       setChecklist(items);
       setDocuments(docs);
+      setApprovals(pending.filter((row) => row.case_id === current.id));
     } else {
       setChecklist([]);
       setDocuments([]);
+      setApprovals([]);
     }
   }
 
@@ -151,20 +159,21 @@ export function PanfiloCasePortalPage() {
   async function sendChat() {
     if (!active || !chatInput.trim()) return;
     const text = chatInput.trim();
+    const lineId = crypto.randomUUID();
     setChatInput("");
     setChatBusy(true);
     setError(null);
-    setChatLines((prev) => [...prev, { id: crypto.randomUUID(), role: "you", text }]);
+    setChatLines((prev) => [...prev, { id: lineId, role: "you", text }]);
     try {
       const result = await sendPanfiloCaseMessage({
         caseId: active.id,
         tenantId: active.tenant_id,
         message: text,
         conversationId,
+        clientMessageId: lineId,
         jurisdiction: active.destination_country,
         visaCategory: active.visa_category,
       });
-      if (result.conversationId) setConversationId(result.conversationId);
       if (result.degraded) {
         setChatLines((prev) => [
           ...prev,
@@ -224,17 +233,14 @@ export function PanfiloCasePortalPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 text-white">
-      <h1 className="text-2xl font-black tracking-tight">Panfilo · My case</h1>
-      <p className="mt-2 text-sm text-[#818384]">
-        Status, documents checklist and deadlines. Panfilo assists you — it never predicts visa
-        approval. External messages require human approval.
-      </p>
+      <h1 className="text-2xl font-black tracking-tight">{t("casePortalTitle")}</h1>
+      <p className="mt-2 text-sm text-[#818384]">{t("casePortalLead")}</p>
       <div className="mt-3 flex flex-wrap gap-4 text-sm font-bold">
         <Link to="/my-journey" className="text-[#1d9bf0] hover:underline">
-          My Journey
+          {t("casePortalJourney")}
         </Link>
         <Link to="/process" className="text-[#1d9bf0] hover:underline">
-          Emigration process
+          {t("casePortalProcessLink")}
         </Link>
       </div>
 
@@ -246,9 +252,9 @@ export function PanfiloCasePortalPage() {
 
       {!active ? (
         <div className="mt-8 space-y-4 rounded-xl border border-[#34353A] bg-[#131315] p-4">
-          <h2 className="font-bold">Start a case</h2>
+          <h2 className="font-bold">{t("casePortalStart")}</h2>
           <label className="block text-sm">
-            <span className="text-[#818384]">Type</span>
+            <span className="text-[#818384]">{t("casePortalType")}</span>
             <select
               className="mt-1 w-full rounded-lg border border-[#34353A] bg-[#0A0A0B] px-3 py-2"
               value={caseType}
@@ -262,7 +268,7 @@ export function PanfiloCasePortalPage() {
             </select>
           </label>
           <label className="block text-sm">
-            <span className="text-[#818384]">Destination country (ISO or name)</span>
+            <span className="text-[#818384]">{t("casePortalDestination")}</span>
             <input
               className="mt-1 w-full rounded-lg border border-[#34353A] bg-[#0A0A0B] px-3 py-2"
               value={destination}
@@ -271,7 +277,7 @@ export function PanfiloCasePortalPage() {
             />
           </label>
           <label className="block text-sm">
-            <span className="text-[#818384]">Nationality</span>
+            <span className="text-[#818384]">{t("casePortalNationality")}</span>
             <input
               className="mt-1 w-full rounded-lg border border-[#34353A] bg-[#0A0A0B] px-3 py-2"
               value={nationality}
@@ -279,7 +285,7 @@ export function PanfiloCasePortalPage() {
             />
           </label>
           <label className="block text-sm">
-            <span className="text-[#818384]">Visa category (optional)</span>
+            <span className="text-[#818384]">{t("casePortalVisa")}</span>
             <input
               className="mt-1 w-full rounded-lg border border-[#34353A] bg-[#0A0A0B] px-3 py-2"
               value={visaCategory}
@@ -287,7 +293,7 @@ export function PanfiloCasePortalPage() {
             />
           </label>
           <label className="block text-sm">
-            <span className="text-[#818384]">Title</span>
+            <span className="text-[#818384]">{t("casePortalName")}</span>
             <input
               className="mt-1 w-full rounded-lg border border-[#34353A] bg-[#0A0A0B] px-3 py-2"
               value={title}
@@ -300,7 +306,7 @@ export function PanfiloCasePortalPage() {
             onClick={() => void startCase()}
             className="rounded-lg bg-[#1d9bf0] px-4 py-2 font-bold text-black hover:bg-[#1a8cd8] disabled:opacity-60"
           >
-            {busy ? "Starting…" : "Start emigration case"}
+            {busy ? t("casePortalStarting") : t("casePortalStartButton")}
           </button>
         </div>
       ) : (
@@ -309,19 +315,19 @@ export function PanfiloCasePortalPage() {
             <h2 className="font-bold">{active.title || "Case"}</h2>
             <dl className="mt-3 grid grid-cols-2 gap-2 text-sm text-[#d7dadc]">
               <div>
-                <dt className="text-[#818384]">Status</dt>
+                <dt className="text-[#818384]">{t("casePortalStatus")}</dt>
                 <dd>{active.status}</dd>
               </div>
               <div>
-                <dt className="text-[#818384]">Type</dt>
+                <dt className="text-[#818384]">{t("casePortalType")}</dt>
                 <dd>{active.case_type}</dd>
               </div>
               <div>
-                <dt className="text-[#818384]">Destination</dt>
+                <dt className="text-[#818384]">{t("casePortalDestination")}</dt>
                 <dd>{active.destination_country || "—"}</dd>
               </div>
               <div>
-                <dt className="text-[#818384]">Visa category</dt>
+                <dt className="text-[#818384]">{t("casePortalVisa")}</dt>
                 <dd>{active.visa_category || "—"}</dd>
               </div>
             </dl>
@@ -329,9 +335,9 @@ export function PanfiloCasePortalPage() {
 
           <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-bold">Documents</h2>
+              <h2 className="font-bold">{t("casePortalDocuments")}</h2>
               <label className="cursor-pointer rounded-lg bg-[#1d9bf0] px-3 py-1.5 text-sm font-bold text-black hover:bg-[#1a8cd8]">
-                {uploading ? "Uploading…" : "Upload"}
+                {uploading ? t("casePortalUploading") : t("casePortalUpload")}
                 <input
                   type="file"
                   className="hidden"
@@ -347,20 +353,20 @@ export function PanfiloCasePortalPage() {
                   className="flex items-start justify-between gap-3 border-b border-[#34353A] pb-2 text-sm last:border-0"
                 >
                   <span>{doc.document_type || "document"} · {doc.sha256.slice(0, 10)}…</span>
-                  <span className="shrink-0 text-[#818384]">{doc.status}</span>
+                  <span className="shrink-0 text-[#818384]">
+                    {doc.status === "needs_review" ? t("casePortalNeedsPerson") : doc.status}
+                  </span>
                 </li>
               ))}
               {documents.length === 0 ? (
-                <li className="text-sm text-[#818384]">No documents uploaded yet.</li>
+                <li className="text-sm text-[#818384]">{t("casePortalNoDocuments")}</li>
               ) : null}
             </ul>
           </section>
 
           <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
-            <h2 className="font-bold">Ask Panfilo</h2>
-            <p className="mt-1 text-xs text-[#818384]">
-              Edge-queued assistant. It never predicts visa approval; outbound asks need human approval.
-            </p>
+            <h2 className="font-bold">{t("casePortalAsk")}</h2>
+            <p className="mt-1 text-xs text-[#818384]">{t("casePortalAskHint")}</p>
             <ul className="mt-3 max-h-56 space-y-2 overflow-y-auto text-sm">
               {chatLines.map((line) => (
                 <li
@@ -374,14 +380,14 @@ export function PanfiloCasePortalPage() {
                   }
                 >
                   <span className="font-bold text-[#818384]">
-                    {line.role === "you" ? "You" : line.role === "system" ? "System" : "Panfilo"}
+                    {line.role === "you" ? t("casePortalYou") : line.role === "system" ? t("casePortalSystem") : t("casePortalPanfilo")}
                     :{" "}
                   </span>
                   {line.text}
                 </li>
               ))}
               {chatLines.length === 0 ? (
-                <li className="text-[#818384]">Ask about checklist items or missing documents.</li>
+                <li className="text-[#818384]">{t("casePortalAskEmpty")}</li>
               ) : null}
             </ul>
             <div className="mt-3 flex gap-2">
@@ -396,7 +402,7 @@ export function PanfiloCasePortalPage() {
                     void sendChat();
                   }
                 }}
-                placeholder="e.g. I need to upload my passport"
+                placeholder={t("casePortalPlaceholder")}
               />
               <button
                 type="button"
@@ -404,13 +410,28 @@ export function PanfiloCasePortalPage() {
                 onClick={() => void sendChat()}
                 className="rounded-lg bg-[#1d9bf0] px-3 py-2 text-sm font-bold text-black hover:bg-[#1a8cd8] disabled:opacity-60"
               >
-                {chatBusy ? "…" : "Send"}
+                {chatBusy ? "…" : t("casePortalSend")}
               </button>
             </div>
           </section>
 
           <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
-            <h2 className="font-bold">Checklist</h2>
+            <h2 className="font-bold">{t("casePortalWaiting")}</h2>
+            <p className="mt-1 text-xs text-[#818384]">{t("casePortalWaitingHint")}</p>
+            <ul className="mt-3 space-y-2">
+              {approvals.map((row) => (
+                <li key={row.id} className="border-b border-[#34353A] pb-2 text-sm last:border-0">
+                  <span className="text-[#d7dadc]">{row.summary}</span>
+                </li>
+              ))}
+              {approvals.length === 0 ? (
+                <li className="text-sm text-[#818384]">{t("casePortalNothingWaiting")}</li>
+              ) : null}
+            </ul>
+          </section>
+
+          <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
+            <h2 className="font-bold">{t("casePortalChecklist")}</h2>
             <ul className="mt-3 space-y-2">
               {checklist.map((item) => (
                 <li
@@ -421,7 +442,7 @@ export function PanfiloCasePortalPage() {
                     {item.label}
                     {item.due_at ? (
                       <span className="mt-1 block text-xs text-[#818384]">
-                        Due {new Date(item.due_at).toLocaleDateString()}
+                        {t("casePortalDue")} {new Date(item.due_at).toLocaleDateString()}
                       </span>
                     ) : null}
                   </span>
@@ -429,14 +450,14 @@ export function PanfiloCasePortalPage() {
                 </li>
               ))}
               {checklist.length === 0 ? (
-                <li className="text-sm text-[#818384]">No checklist items yet.</li>
+                <li className="text-sm text-[#818384]">{t("casePortalNoChecklist")}</li>
               ) : null}
             </ul>
           </section>
 
           {upcomingDeadlines.length > 0 ? (
             <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
-              <h2 className="font-bold">Deadlines</h2>
+              <h2 className="font-bold">{t("casePortalDeadlines")}</h2>
               <ul className="mt-3 space-y-2 text-sm">
                 {upcomingDeadlines.map((item) => (
                   <li key={item.id} className="flex justify-between gap-3">

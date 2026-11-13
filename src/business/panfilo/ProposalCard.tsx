@@ -45,7 +45,9 @@ type CardKind =
   | 'update_ads_creative'
   | 'link_ads_account'
   | 'unlink_ads_account'
-  | 'request_ads_verification';
+  | 'request_ads_verification'
+  | 'open_case_from_lead'
+  | 'queue_case_draft';
 
 const CARD_KINDS = new Set<string>([
   'save_job_draft', 'publish_job', 'evaluate_application', 'move_application_stage',
@@ -54,6 +56,7 @@ const CARD_KINDS = new Set<string>([
   'save_campaign_draft', 'save_creative_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft',
   'pause_ads_campaign', 'withdraw_ads_campaign', 'change_ads_campaign_budget', 'update_ads_campaign',
   'update_ads_creative', 'link_ads_account', 'unlink_ads_account', 'request_ads_verification',
+  'open_case_from_lead', 'queue_case_draft',
 ]);
 
 function isCardKind(tool: string): tool is CardKind {
@@ -182,7 +185,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
       }
       const link = typeof result.result?.link === 'string' ? result.result.link : null;
       const ok = link
-        && (link.startsWith('/jobs/') || link.startsWith('/market/') || link.startsWith('/relocation/'));
+        && (link.startsWith('/jobs/') || link.startsWith('/market/') || link.startsWith('/relocation/') || link.startsWith('/panfilo/cases'));
       onOutcome(ok && link
         ? { state: 'saved', link }
         : { state: 'error', message: t('panfilo.card.failed') });
@@ -194,6 +197,8 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
   }
 
   const kindLabels: Partial<Record<CardKind, string>> = {
+    open_case_from_lead: t('panfilo.card.openLead'),
+    queue_case_draft: t('panfilo.card.caseDraft'),
     save_job_draft: t('panfilo.card.jobDraft'),
     publish_job: t('panfilo.card.jobPublish'),
     evaluate_application: t('panfilo.card.evaluateApplication'),
