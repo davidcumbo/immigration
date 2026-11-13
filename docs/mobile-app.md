@@ -95,53 +95,45 @@ app carregar (o QA desta sessão fê-lo com o Playwright). Sem essa ponte, `dist
 
 ## 4. O que só o dono pode fazer (checklist)
 
-Contas e identificadores — tudo fora do git:
+Contas e identificadores — tudo fora do git.
 
-1. **Apple Developer** (99 USD/ano): App ID `com.immitrip.himmih` com *Sign in with Apple*,
+**Estado 2026-11-13 (tip `main`, plataforma 1.0.29):** Android App Links live
+(`https://immitrip.com/.well-known/assetlinks.json` → `application/json`); Firebase Android/iOS
+configs; OAuth Google Web+iOS+Android + Supabase Authorized Client IDs; `FCM_SERVICE_ACCOUNT` no
+Worker; Turnstile inclui `app.immitrip.com`; keystore de upload + secrets `ANDROID_*` no GitHub
+Actions; AAB/APK locais e emulador API 34. **Ainda do dono:** `APPLE_TEAM_ID` (programa pago),
+SHA-256 da *Play App Signing* quando a consola existir, `APP_STORE_URL_*` após listagens, QA em
+telemóvel real, e AASA iOS após o Team ID.
+
+1. **Apple Developer** (99 USD/ano) — **pendente:** App ID `com.immitrip.himmih` com *Sign in with Apple*,
    *Push Notifications* e *Associated Domains*; uma chave APNs (`.p8`) para o Firebase; o
    **Team ID** (10 caracteres) para `APPLE_TEAM_ID`.
-2. **Google Play Console** (25 USD, uma vez): a app `com.immitrip.himmih`; a *Play App Signing*
-   ativa. A **impressão SHA-256** do certificado de upload e a do certificado de assinatura da
-   Play vão para `ANDROID_CERT_SHA256` (separadas por vírgula).
-3. **Firebase**: um projeto com a app Android (`google-services.json` → `android/app/`) e a app
-   iOS (`GoogleService-Info.plist` → `ios/App/App/`; e a chave APNs carregada em *Cloud
-   Messaging*). Ambos os ficheiros estão no `.gitignore`. Uma **conta de serviço** com o papel
-   *Firebase Cloud Messaging API Admin*; o JSON inteiro é o segredo `FCM_SERVICE_ACCOUNT` do
-   Worker (`npm run mobile:put-fcm` after dropping the JSON in `secrets/mobile/`, or
-   `wrangler secret put FCM_SERVICE_ACCOUNT --config wrangler.worker.jsonc`).
-4. **Google Cloud** (o mesmo projeto do Firebase ou o já usado no site): credenciais OAuth do
-   tipo *Web* (o id vai para `VITE_GOOGLE_WEB_CLIENT_ID`), *iOS* (`VITE_GOOGLE_IOS_CLIENT_ID`; o
-   bundle id `com.immitrip.himmih`) e *Android* (package `com.immitrip.himmih` + SHA-1 do
-   certificado; não vai para a build, mas tem de existir).
-5. **Supabase › Authentication › Providers**: em *Google*, acrescentar os três ids acima a
-   *Authorized Client IDs*; em *Apple*, ativar e acrescentar `com.immitrip.himmih` aos *Client
-   IDs* (o login nativo valida o token com a chave pública da Apple; não precisa do segredo do
-   serviço web).
-6. **Firebase no iOS**: no Xcode, *File › Add Package Dependencies* →
+2. **Google Play Console** (25 USD, uma vez) — **parcial:** keystore de upload e SHA-256 de upload
+   já em `ANDROID_CERT_SHA256` / assetlinks. Falta a consola (se ainda não), *Play App Signing*, e
+   acrescentar a SHA-256 da Play (vírgula) + redeploy Pages.
+3. **Firebase** — **feito** (Android + iOS configs; Admin SDK → `FCM_SERVICE_ACCOUNT` via
+   `npm run mobile:put-fcm`). Falta a chave APNs no *Cloud Messaging* quando o Team ID existir.
+4. **Google Cloud** — **feito:** OAuth *Web* (`VITE_GOOGLE_WEB_CLIENT_ID`), *iOS*
+   (`VITE_GOOGLE_IOS_CLIENT_ID`; bundle `com.immitrip.himmih`) e *Android* (package + SHA-1).
+5. **Supabase › Authentication › Providers** — **Google feito** (três Client IDs autorizados).
+   **Apple pendente** até ao Team ID: ativar e acrescentar `com.immitrip.himmih` aos *Client IDs*.
+6. **Firebase no iOS** — **pendente (Xcode):** *File › Add Package Dependencies* →
    `https://github.com/firebase/firebase-ios-sdk`, produto **FirebaseMessaging** só. O
    `AppDelegate.swift` já está preparado (`#if canImport(FirebaseMessaging)`); sem o pacote a
    app compila e corre, apenas sem push no iOS.
-7. **Cloudflare Turnstile**: acrescentar `app.immitrip.com` aos hostnames do widget usado na
-   entrada (`VITE_TURNSTILE_SITE_KEY`). Verificar num telemóvel real que o formulário de e-mail
-   e palavra-passe conclui o desafio dentro da app; se o Turnstile não renderizar na WebView,
-   o caminho de reserva é o login Apple/Google (nativo, sem Turnstile) e, a prazo, App Attest /
-   Play Integrity na gateway.
-8. **WAF (regras de `scripts/cloudflare-bot-defense.mjs` + `cloudflare-pro-setup/`)**: a
-   WebView envia o user agent normal do Safari/Chrome móvel, por isso não cai nas regras de
-   bloqueio. `/.well-known/` (AASA / assetlinks / ACME) salta o Super Bot Fight Mode —
-   regra `[immi-pro] 1d`. Pedidos `/api/*` com `Origin` `capacitor://app.immitrip.com` ou
-   `https://app.immitrip.com` saltam o SBFM — regra `[immi-pro] 1e` — e a regra 5/5 também os
-   isenta (um desafio nunca é passado por um `fetch`).
-9. **Worker (`wrangler.worker.jsonc` › vars)**: `APP_MIN_VERSION` (a versão mais antiga
-   servida; `1.0.0` até ser preciso cortar), `APP_STORE_URL_IOS` e `APP_STORE_URL_ANDROID` (as
-   páginas das lojas, quando existirem).
+7. **Cloudflare Turnstile** — **feito** (hostnames incluem `app.immitrip.com`). Ainda verificar num
+   telemóvel real o formulário e-mail/palavra-passe; se o Turnstile não renderizar na WebView,
+   o caminho de reserva é Apple/Google nativo e, a prazo, App Attest / Play Integrity.
+8. **WAF** — **feito** (regras `1d` / `1e` + evidência: assetlinks JSON sem desafio;
+   `/api/public/app-version` 200 com Origin Capacitor).
+9. **Worker vars** — `APP_MIN_VERSION=1.0.0` **feito**; `APP_STORE_URL_IOS` /
+   `APP_STORE_URL_ANDROID` **vazios** até existirem listagens (`store: null` em
+   `/api/public/app-version`).
 10. **Migrações** `device_push_tokens`, `account_delete_self` (+ `account_exit_guard`) e
-    `notification_preferences`: **já aplicadas em produção** (confirmado 2026-11-12). O Worker
-    deixa de responder `404 *_OFF` nessas rotas. Manter as suites locais a verde após qualquer
-    alteração.
-11. **Sign in with Apple no iOS exige conta de teste**: a revisão da Apple entra com uma conta
-    de teste; criar uma no Supabase (e-mail e palavra-passe) e indicá-la em *App Review
-    Information*.
+    `notification_preferences`: **já aplicadas em produção** (reconfirmado 2026-11-13). Manter as
+    suites locais a verde após qualquer alteração.
+11. **Sign in with Apple no iOS exige conta de teste** — **pendente** com a submissão iOS: criar
+    no Supabase e indicar em *App Review Information*.
 
 Assinatura e lojas:
 
