@@ -14,6 +14,8 @@
  * dynamic import is a module-cache lookup the second time, not a second network request.
  */
 
+import { dataSaverOn } from './dataUsage';
+
 /**
  * Home's Feed component moved off a static import onto lazy() (Phase 8) so an anonymous
  * visitor landing on any other route (a shared blog link, a business page) no longer downloads
@@ -56,6 +58,7 @@ const alreadyPrefetched = new Set<string>();
 
 /** Warms one route's chunk. No-op for a path with no importer, or one already prefetched. */
 export function prefetchRoute(path: string | undefined): void {
+  if (dataSaverOn()) return;
   if (!path || alreadyPrefetched.has(path)) return;
   const importer = routeImporters[path as keyof typeof routeImporters];
   if (!importer) return;
@@ -87,6 +90,7 @@ export function prefetchOnIdle(): void {
   if (idlePrefetchScheduled) return;
   idlePrefetchScheduled = true;
   onIdle(() => {
+    if (dataSaverOn()) return;
     for (const path of Object.keys(routeImporters)) prefetchRoute(path);
   });
 }
@@ -111,6 +115,7 @@ export function prefetchHomeOnIdle(
   if (!isAuthenticated || feedPrefetched) return;
   feedPrefetched = true;
   onIdle(() => {
+    if (dataSaverOn()) return;
     importer().catch(() => {});
   });
 }

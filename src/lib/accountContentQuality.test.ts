@@ -22,10 +22,13 @@ afterEach(() => {
 describe('the account value', () => {
   it('reads the three booleans and fills the ones that were left out', () => {
     expect(parseAccountContentQuality({ less_mobile_data: true })).toEqual({
-      less_mobile_data: true, high_upload: false, hdr_off: false,
+      less_mobile_data: true, high_upload: false, hdr_off: false, auto_manage: true,
     });
     expect(parseAccountContentQuality({})).toEqual({
-      less_mobile_data: false, high_upload: false, hdr_off: false,
+      less_mobile_data: false, high_upload: false, hdr_off: false, auto_manage: true,
+    });
+    expect(parseAccountContentQuality({ auto_manage: false })).toEqual({
+      less_mobile_data: false, high_upload: false, hdr_off: false, auto_manage: false,
     });
   });
 
@@ -57,7 +60,7 @@ describe('when a session starts', () => {
     setDataSaver(true);
     resetAccountContentQualityForTests();
     expect(settleAccountContentQuality(null)).toEqual({
-      less_mobile_data: true, high_upload: false, hdr_off: false,
+      less_mobile_data: true, high_upload: false, hdr_off: false, auto_manage: true,
     });
   });
 });
@@ -83,7 +86,7 @@ describe('after a change', () => {
   it('does not save a choice that adopt just applied', () => {
     const save = vi.fn();
     const stop = onContentQualityPicked(save);
-    adoptAccountContentQuality({ less_mobile_data: true, high_upload: false, hdr_off: false });
+    adoptAccountContentQuality({ less_mobile_data: true, high_upload: false, hdr_off: false, auto_manage: true });
     vi.advanceTimersByTime(CONTENT_QUALITY_SAVE_AFTER_MS);
     expect(save).not.toHaveBeenCalled();
     stop();

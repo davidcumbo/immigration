@@ -8,6 +8,7 @@ import { BadgeCheck, MoreHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { preloadOpeningImages } from '../lib/openingMedia';
 import { useLanguage } from '../lib/LanguageContext';
+import { useDataSaver } from './media/HeldPhoto';
 import { trackAdOpen, trackAdVideoComplete, useAdExposure } from '../lib/ads/exposure';
 import {
   isAdHidden,
@@ -34,6 +35,7 @@ const noRetryToken = () => {};
  */
 function FeedAdVideo({ ad, viewerId }: { ad: FeedAd; viewerId: string | null }) {
   const { t } = useLanguage();
+  const saver = useDataSaver();
   const { unit } = ad;
   // A video only holds a player while some of it is on screen; scrolled away it rewinds to its poster.
   const frameRef = useRef<HTMLDivElement>(null);
@@ -48,7 +50,7 @@ function FeedAdVideo({ ad, viewerId }: { ad: FeedAd; viewerId: string | null }) 
         publicSrc={unit.video.url}
         posterUrl={unit.video.poster}
         token={undefined}
-        active={inView}
+        active={inView && !saver}
         muted={muted}
         onError={noRetryToken}
         alt={unit.headline}

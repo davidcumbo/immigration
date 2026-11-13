@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type HTMLAttr
 import { MotionConfig } from 'motion/react';
 import { motionSprings } from '../../lib/motion';
 import { applyStoredReduceMotion, reduceMotionChosen, subscribeReduceMotion } from '../../lib/reduceMotion';
-import { applyStoredHdrLimit } from '../../lib/dataUsage';
+import { applyStoredDataSaver, applyStoredHdrLimit } from '../../lib/dataUsage';
 import { installPageSpring, installViewportReveals } from '../../lib/viewportMotion';
 import '../../styles/platformMotion.css';
 
@@ -34,6 +34,7 @@ export function PlatformMotionProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     applyStoredReduceMotion();
     applyStoredHdrLimit();
+    applyStoredDataSaver();
   }, []);
   useEffect(() => {
     if (reduced) return;

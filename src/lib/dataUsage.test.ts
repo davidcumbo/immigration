@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { dataSaverChosen, dataSaverOn, setDataSaver, subscribeDataUsage, systemSaveData } from './dataUsage';
+import { autoDataManage, dataSaverChosen, dataSaverOfferDismissed, dataSaverOn, dismissDataSaverOffer, meteredNetwork, resetDataSaverOfferForTests, setAutoDataManage, setDataSaver, shouldOfferDataSaver, slowLink, subscribeDataUsage, systemSaveData } from './dataUsage';
 
 describe('data saver', () => {
   beforeEach(() => {
@@ -9,6 +9,8 @@ describe('data saver', () => {
   afterEach(() => {
     setDataSaver(false);
     localStorage.clear();
+    sessionStorage.clear();
+    resetDataSaverOfferForTests();
     Object.defineProperty(navigator, 'connection', { configurable: true, value: undefined });
   });
 
@@ -42,5 +44,65 @@ describe('data saver', () => {
     stop();
     setDataSaver(false);
     expect(calls).toBe(1);
+  });
+});
+
+describe('slow link offer', () => {
+  afterEach(() => {
+    setDataSaver(false);
+    sessionStorage.clear();
+    resetDataSaverOfferForTests();
+  });
+
+  it('treats 2G, 3G and a slow 4G as slow, and ignores unknown or fast links', () => {
+    expect(slowLink(undefined)).toBe(false);
+    expect(slowLink({ effectiveType: '4g', downlink: 10 })).toBe(false);
+    expect(slowLink({ effectiveType: '4g' })).toBe(false);
+    expect(slowLink({ effectiveType: '4g', downlink: 0 })).toBe(false);
+    expect(slowLink({ effectiveType: '<img>' })).toBe(false);
+    expect(slowLink({ effectiveType: '3g' })).toBe(true);
+    expect(slowLink({ effectiveType: '2g' })).toBe(true);
+    expect(slowLink({ effectiveType: '4g', downlink: 0.4 })).toBe(true);
+    expect(slowLink({ effectiveType: '4g', rtt: 1600 })).toBe(true);
+    expect(slowLink({ effectiveType: '4g', downlink: 10, rtt: 2000 })).toBe(false);
+    expect(meteredNetwork()).toBe(false);
+  });
+
+  it('offers the switch only while the link is slow and the member has not chosen', () => {
+    const slow = { effectiveType: '3g' as const };
+    expect(shouldOfferDataSaver(slow, false, false, false)).toBe(true);
+    expect(shouldOfferDataSaver(slow, false, false, true)).toBe(false);
+    expect(shouldOfferDataSaver(slow, true, false, false)).toBe(false);
+    expect(shouldOfferDataSaver(slow, false, true)).toBe(false);
+    expect(shouldOfferDataSaver({ saveData: true, effectiveType: '3g' }, false, false)).toBe(false);
+    expect(shouldOfferDataSaver({ effectiveType: '4g', downlink: 12 }, false, false)).toBe(false);
+  });
+
+  it('dismisses with one fixed word and ignores any other stored value', () => {
+    expect(dataSaverOfferDismissed()).toBe(false);
+    sessionStorage.setItem('himmih-data-saver-offer', '<script>');
+    expect(dataSaverOfferDismissed()).toBe(false);
+    dismissDataSaverOffer();
+    expect(sessionStorage.getItem('himmih-data-saver-offer')).toBe('dismissed');
+    expect(dataSaverOfferDismissed()).toBe(true);
+    expect(dataSaverChosen()).toBe(false);
+  });
+
+  it('follows a slow link while automatic management is on, and only the exact off value disables it', () => {
+    expect(autoDataManage()).toBe(true);
+    expect(dataSaverOn()).toBe(false);
+    Object.defineProperty(navigator, 'connection', { configurable: true, value: { effectiveType: '3g' } });
+    expect(dataSaverOn()).toBe(true);
+    localStorage.setItem('himmih-data-auto', '<script>');
+    expect(autoDataManage()).toBe(true);
+    setAutoDataManage(false);
+    expect(localStorage.getItem('himmih-data-auto')).toBe('false');
+    expect(dataSaverOn()).toBe(false);
+    setDataSaver(true);
+    expect(dataSaverOn()).toBe(true);
+    setAutoDataManage(true);
+    expect(localStorage.getItem('himmih-data-auto')).toBeNull();
+    expect(autoDataManage()).toBe(true);
+    Object.defineProperty(navigator, 'connection', { configurable: true, value: undefined });
   });
 });

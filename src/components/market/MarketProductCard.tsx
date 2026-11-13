@@ -7,6 +7,7 @@ import type { MarketItem } from '../../lib/marketDirectory';
 import { MarketPrice } from './MarketListingFacts';
 import './market.css';
 import { mediaSrc } from '../../lib/platform';
+import { useDataSaver } from '../media/HeldPhoto';
 
 /**
  * One card of the market grid, in eBay's format (owner's rule, 2026-10-08): the picture in a rounded
@@ -37,13 +38,14 @@ export function MarketProductCard({
   tile?: boolean;
 }) {
   const { t } = useLanguage();
+  const saver = useDataSaver();
   const href = `/market/${item.id}`;
   const media = useRef<HTMLAnchorElement>(null);
 
   return (
     <article className={cn('market-cell', tile && 'market-cell--tile')}>
       <Link ref={media} to={href} className="market-cell-media" aria-label={item.name}>
-        <img src={mediaSrc(item.image)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+        {saver ? null : <img src={mediaSrc(item.image)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
       </Link>
       {canSave && !isOwn && !tile && (
         <button

@@ -382,7 +382,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                 >
                   <div className="absolute inset-0 z-0">
                     {item.type === 'video' ? (
-                      <video src={mediaSrc(item.mediaUrl)} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                      <video src={mediaSrc(item.mediaUrl)} muted playsInline preload="metadata" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
                     ) : (
                       <img src={mediaSrc(item.mediaUrl)} alt={t('storyAlt')} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerPolicy="no-referrer" />
                     )}

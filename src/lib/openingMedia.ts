@@ -1,9 +1,12 @@
 import { preload } from 'react-dom';
+import { dataSaverOn } from './dataUsage';
 import { mediaSrc } from './platform';
 import { safeHref } from './safeUrl';
 
 /** Only call with media from the viewer's already-filtered, renderable content. */
 export function preloadOpeningImages(sources: readonly unknown[]): void {
+  // Data saver waits for a tap. A preload would spend the data before that tap.
+  if (dataSaverOn()) return;
   // Critical media has a fixed budget. Scrolling must never preload a whole feed.
   for (const source of new Set(sources.slice(0, 5))) {
     const href = safeHref(source, { allowRelative: true });

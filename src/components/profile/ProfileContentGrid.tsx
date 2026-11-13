@@ -8,6 +8,7 @@ import type { ShortTileItem } from '../shorts/ShortTile';
 import { cn } from '../../lib/utils';
 import '../saved/saved.css';
 import { mediaSrc } from '../../lib/platform';
+import { useDataSaver } from '../media/HeldPhoto';
 
 /**
  * A profile's posts and Shorts, drawn exactly as the Guardados grid draws them (the owner,
@@ -50,6 +51,7 @@ export function postPlainText(post: ProfileGridPost, fallback: string): string {
 }
 
 export function ProfilePostTile({ post, fallbackLabel }: { post: ProfileGridPost; fallbackLabel: string }) {
+  const saver = useDataSaver();
   const photo = post.image || post.cover_image || null;
   // A text post written on a Canvas background: that photo, resolved from the static catalog
   // (no database read). Until it resolves — or if it never does — the words are shown alone.
@@ -65,8 +67,8 @@ export function ProfilePostTile({ post, fallbackLabel }: { post: ProfileGridPost
       aria-label={words}
       className={cn('saved-tile', canvasPhoto && 'saved-tile--over-photo')}
     >
-      {src && <img src={mediaSrc(src)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
-      {(!src || canvasPhoto) && (
+      {src && !saver && <img src={mediaSrc(src)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+      {(!src || canvasPhoto || saver) && (
         <span className="saved-tile-text">
           <span className="saved-tile-title">{words}</span>
         </span>

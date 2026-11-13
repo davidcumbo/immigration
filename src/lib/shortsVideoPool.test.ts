@@ -185,6 +185,9 @@ describe('nextCardPreload', () => {
     expect(nextCardPreload({ effectiveType: '3g', downlink: 1.2 })).toBe('opening');
     expect(nextCardPreload({ effectiveType: '2g', downlink: 0.4 })).toBe('opening');
     expect(nextCardPreload({ effectiveType: 'slow-2g' })).toBe('opening');
+    expect(nextCardPreload({ effectiveType: '4g', downlink: 0.4 })).toBe('opening');
+    expect(nextCardPreload({ effectiveType: '4g', rtt: 1600 })).toBe('opening');
+    expect(nextCardPreload({ effectiveType: '4g', downlink: 10, rtt: 1600 })).toBe('auto');
     expect(nextCardPreload({ effectiveType: '4g', downlink: 12 }, true)).toBe('none');
     expect(nextCardPreload({ saveData: false })).toBe('auto');
   });
