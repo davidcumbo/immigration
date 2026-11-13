@@ -9,6 +9,7 @@ import {
   SHORT_PLAYBACK_STALL_MS,
   acquireShortVideo,
   nextCardPreload,
+  openingSecondBuffered,
   rateShortTtff,
   releaseShortVideo,
   setActiveShortVideo,
@@ -18,6 +19,7 @@ import {
 import { currentRoute, reportPerformanceMetric } from '../../lib/performance/reportMetric';
 import { cn } from '../../lib/utils';
 import { mediaSrc } from '../../lib/platform';
+import { dataSaverOn, subscribeDataUsage } from '../../lib/dataUsage';
 
 /**
  * A clip that is not a Short: a sponsored Short (HIMMIH Ads, placement SHORTS). Public and
@@ -164,15 +166,18 @@ export function ShortPlayer({
   // opposed to an authorization that aged out.
   const [missing, setMissing] = useState(false);
 
-  // `Save-Data`, connection type and downlink are read once: they do not meaningfully change
-  // mid-session, and `connection` is absent on Safari and Firefox.
-  const nextPreload = useRef(
-    nextCardPreload(
-      typeof navigator !== 'undefined'
-        ? (navigator as { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number } }).connection
-        : undefined
-    )
+  // Connection type is read once (`connection` is absent on Safari and Firefox). Data saver
+  // can change while this card is on screen, so that one is state.
+  const connectionHint = useRef(
+    typeof navigator !== 'undefined'
+      ? (navigator as { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number } }).connection
+      : undefined,
   ).current;
+  const [saver, setSaver] = useState(dataSaverOn);
+  useEffect(() => subscribeDataUsage(() => setSaver(dataSaverOn())), []);
+  const nextPreload = nextCardPreload(connectionHint, saver);
+  const saverRef = useRef(saver);
+  saverRef.current = saver;
 
   // --- Telemetry buffer ----------------------------------------------------------------
   const bufferRef = useRef<ShortEngagementEvent[]>([]);
@@ -320,7 +325,7 @@ export function ShortPlayer({
     video.src = url;
     video.load();
     lastProgressRef.current = Date.now();
-    if (live.current.isActive && !live.current.pauseOverride && !userPausedRef.current) {
+    if (live.current.isActive && !live.current.pauseOverride && !userPausedRef.current && !saverRef.current) {
       void beginPlayback();
     }
   }, [beginPlayback]);
@@ -467,7 +472,8 @@ export function ShortPlayer({
     push({ type: 'replayed' });
     milestonesRef.current.clear();
     video.currentTime = 0;
-    void beginPlayback();
+    if (!saverRef.current) void beginPlayback();
+    else setPaused(true);
   }, [push, onPlaybackComplete, beginPlayback]);
 
   // The listeners below are bound once per element; these refs are how they reach the
@@ -586,21 +592,28 @@ export function ShortPlayer({
     if (!video) return;
 
     if (!isActive) {
-      // Waiting in line. It does not play and it makes no sound. When the policy allows,
-      // it fetches the opening seconds now, so the swipe does not start that download.
-      video.preload = nextPreload;
+      // Waiting in line. It does not play and it makes no sound. `auto` fetches the opening
+      // seconds; on 2G/3G that fetch stops once the first second is buffered.
+      video.preload = nextPreload === 'none' ? 'none' : 'auto';
       video.pause();
       video.muted = true;
-      if (nextPreload === 'auto' && video.readyState === 0 && video.networkState === HTMLMediaElement.NETWORK_EMPTY) {
+      if (nextPreload !== 'none' && video.readyState === 0 && video.networkState === HTMLMediaElement.NETWORK_EMPTY) {
         video.load();
       }
+      const stopAtOpeningSecond = () => {
+        if (nextPreload !== 'opening') return;
+        if (openingSecondBuffered(video.buffered, video.duration)) video.preload = 'none';
+      };
+      if (nextPreload === 'opening') video.addEventListener('progress', stopAtOpeningSecond);
       if (video.currentTime > 0) video.currentTime = 0;
       userPausedRef.current = false;
       setPaused(false);
       setSoundBlocked(false);
       activeStartedAtRef.current = null;
       ttffReportedRef.current = false;
-      return;
+      return () => {
+        if (nextPreload === 'opening') video.removeEventListener('progress', stopAtOpeningSecond);
+      };
     }
 
     setActiveShortVideo(video);
@@ -616,9 +629,13 @@ export function ShortPlayer({
     }
 
     lastProgressRef.current = Date.now();
-    if (!userPausedRef.current) void beginPlayback();
+    if (!userPausedRef.current && !saver) void beginPlayback();
+    else if (saver) {
+      video.pause();
+      setPaused(true);
+    }
     return () => setActiveShortVideo(null);
-  }, [isActive, pauseOverride, wantsVideo, muted, nextPreload, beginPlayback]);
+  }, [isActive, pauseOverride, wantsVideo, muted, nextPreload, saver, beginPlayback]);
 
   // A clip that should be playing and has not moved is treated like an error. This is what
   // catches the failures that raise no event at all: a connection that went quiet mid-
@@ -699,7 +716,7 @@ export function ShortPlayer({
       if (document.hidden) {
         video.pause();
         flush();
-      } else if (live.current.isActive && !live.current.pauseOverride && !userPausedRef.current) {
+      } else if (live.current.isActive && !live.current.pauseOverride && !userPausedRef.current && !saverRef.current) {
         lastProgressRef.current = Date.now();
         void beginPlayback();
       }

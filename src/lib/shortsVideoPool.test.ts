@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   acquireShortVideo,
   nextCardPreload,
+  openingSecondBuffered,
   releaseShortVideo,
   setActiveShortVideo,
   startShortPlayback,
@@ -180,9 +181,19 @@ describe('nextCardPreload', () => {
     expect(nextCardPreload(undefined)).toBe('auto');
   });
 
-  it('fetches nothing ahead on 2G/3G (metered African mobile)', () => {
-    expect(nextCardPreload({ effectiveType: '3g', downlink: 1.2 })).toBe('none');
-    expect(nextCardPreload({ effectiveType: '2g', downlink: 0.4 })).toBe('none');
-    expect(nextCardPreload({ effectiveType: 'slow-2g' })).toBe('none');
+  it('buffers the first second on 2G/3G, and nothing when data saver is on', () => {
+    expect(nextCardPreload({ effectiveType: '3g', downlink: 1.2 })).toBe('opening');
+    expect(nextCardPreload({ effectiveType: '2g', downlink: 0.4 })).toBe('opening');
+    expect(nextCardPreload({ effectiveType: 'slow-2g' })).toBe('opening');
+    expect(nextCardPreload({ effectiveType: '4g', downlink: 12 }, true)).toBe('none');
+    expect(nextCardPreload({ saveData: false })).toBe('auto');
+  });
+
+  it('stops the 2G/3G buffer once the first second is in hand', () => {
+    const ranges = (end: number) => ({ length: 1, end: () => end });
+    expect(openingSecondBuffered(ranges(0.4), 12)).toBe(false);
+    expect(openingSecondBuffered(ranges(1), 12)).toBe(true);
+    expect(openingSecondBuffered(ranges(0.6), 0.6)).toBe(true);
+    expect(openingSecondBuffered({ length: 0, end: () => 0 }, 8)).toBe(false);
   });
 });

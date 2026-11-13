@@ -14,6 +14,7 @@ import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from './useImageCropper';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
 import { mediaSrc } from '../lib/platform';
+import { dataSaverOn } from '../lib/dataUsage';
 import { requestCurrentPosition } from '../lib/permissionAsk';
 
 interface PublicityScreen {
@@ -460,7 +461,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                           <video 
                             src={mediaSrc(item.mediaUrl)} 
                             className="w-full h-full object-contain"
-                            autoPlay={selectedPublicity.id === item.id} 
+                            autoPlay={selectedPublicity.id === item.id && !dataSaverOn()} 
                             loop 
                             muted={isMuted} 
                             playsInline
