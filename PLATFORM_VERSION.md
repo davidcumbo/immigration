@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.24** |
-| **Name** | Card checkout is the external payment page again |
-| **Declared** | 2026-11-12 |
+| **Version** | **1.0.25** |
+| **Name** | Home lite shell is shared across isolates |
+| **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.23**: every card purpose (credit packs, Panfilo credits, plans, Ads deposits) opens the hosted Checkout page again. Payment Element stays in the tree and is not opened. The 1.0.23 home lite shell is unchanged.
+Shippable patch on top of **1.0.24**: the 100k home step was **100% 2xx** but p50 **1534ms**. A cold isolate now reads the shell another isolate already built (colo, then KV) instead of ranking and hydrating again, and the first scroll pages come from those cards.
+
+## 1.0.25 contents
+
+- Shared lite shell in colo and KV (fresh 30s, usable 5 min)
+- First 100 lite cards stay on the shell, so a scroll does not hydrate again
 
 ## 1.0.24 contents
 

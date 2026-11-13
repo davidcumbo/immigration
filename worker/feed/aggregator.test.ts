@@ -722,6 +722,22 @@ describe('assembleHomePageLite', () => {
     expect(HOME_LITE_SESSION_MAX_IDS).toBeLessThan(HOME_SESSION_MAX_IDS);
   });
 
+  it('serves the next lite page from cards already on the shell', async () => {
+    const { fetchMock, calls } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const first = await assembleHomePageLite({
+      env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(88),
+    });
+    const hydrates = calls.filter((name) => name === 'feed_hydrate_posts').length;
+    expect(hydrates).toBeGreaterThan(0);
+    const second = await assembleHomePageLite({
+      env: makeEnv(), token: 'jwt', userId: USER, cursor: first.cursor, excludeShorts: [], now: () => NOW + 1_000, newId: () => uuid(89),
+    });
+    expect(second.page.posts.length).toBeGreaterThan(0);
+    expect(second.page.posts[0]?.id).not.toBe(first.page.posts[0]?.id);
+    expect(calls.filter((name) => name === 'feed_hydrate_posts').length).toBe(hydrates);
+  });
+
   it('serves a shell past the fresh TTL without waiting for the rebuild', async () => {
     const { fetchMock } = fakeSupabase();
     let holdHydrate = false;

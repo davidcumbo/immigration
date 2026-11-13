@@ -44,9 +44,11 @@
  * entry can only ever mis-order or briefly show a stale counter, never grant access.
  */
 
+import { cacheGet, cacheSet } from '../cache/cache';
 import { loadFeedPage, type FeedPagePayload } from '../cache/feed';
-import { loadPlaybackFacts, type PlaybackFact } from '../cache/playback';
 import { cacheKeys } from '../cache/keys';
+import { coloGet, coloPut } from './edgeCache';
+import { loadPlaybackFacts, type PlaybackFact } from '../cache/playback';
 import { followingList, markSeen, seenAmong } from '../cache/redisStructures';
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
 import { callUserRpc } from '../supabaseRpc';
@@ -216,6 +218,8 @@ interface HomeLiteShell {
   /** Pre-serialized page-0 JSON + etag — soak hot path avoids per-request stringify. */
   page0Json: string;
   page0Etag: string;
+  /** Cards for the first lite pages, so a scroll does not hydrate again. */
+  postsById: Record<string, FeedCard>;
 }
 let homeLiteShell: HomeLiteShell | null = null;
 let homeLiteShellBuild: Promise<HomeLiteShell> | null = null;
@@ -261,7 +265,7 @@ function startHomeLiteShellBuild(env: AggregatorEnv, token: string, nowMs: numbe
   if (!homeLiteShellBuild) {
     homeLiteShellBuild = buildHomeLiteShell(env, token, nowMs)
       .then((shell) => {
-        homeLiteShell = shell;
+        publishHomeLiteShell(env, shell);
         return shell;
       })
       .finally(() => { homeLiteShellBuild = null; });
@@ -275,7 +279,7 @@ export function revalidateHomeLiteShell(env: AggregatorEnv, token: string, nowMs
   return startHomeLiteShellBuild(env, token, nowMs).then(() => undefined, () => undefined);
 }
 
-function page0PayloadFromShell(shell: Omit<HomeLiteShell, 'page0Json' | 'page0Etag'>, nowMs: number): HomePagePayload {
+function page0PayloadFromShell(shell: Omit<HomeLiteShell, 'page0Json' | 'page0Etag' | 'postsById'>, nowMs: number): HomePagePayload {
   const posts = shell.page0Posts;
   const nextOffset = HOME_PAGE_SIZE;
   const nextTurismoCursor = shell.shared.turismo.length > 0
@@ -312,8 +316,13 @@ async function buildHomeLiteShell(env: AggregatorEnv, token: string, nowMs: numb
   const vector = coldViewerVector('lite-shell');
   const cut = selectPostCandidates(postPool, HOME_LITE_SESSION_MAX_IDS);
   const ranked = rankPosts(cut, vector, settings, { nowMs }, []).slice(0, HOME_LITE_SESSION_MAX_IDS);
-  const pageIds = ranked.slice(0, HOME_PAGE_SIZE).map((item) => item.id);
-  const cards = await hydratePosts(env, token, pageIds, { deferWrites: true });
+  const cardIds = ranked.slice(0, 100).map((item) => item.id);
+  const cards = new Map<string, FeedCard>();
+  for (let i = 0; i < cardIds.length; i += 50) {
+    const batch = await hydratePosts(env, token, cardIds.slice(i, i + 50), { deferWrites: true });
+    for (const [id, card] of batch) cards.set(id, card);
+  }
+  const pageIds = cardIds.slice(0, HOME_PAGE_SIZE);
   const page0Posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
   const shorts = rankViralShorts(shortPool, vector, settings, { nowMs, exclude: [], limit: HOME_SHORTS_LIMIT });
   const storyById = new Map(storyPool.map((story) => [story.id, story]));
@@ -325,6 +334,7 @@ async function buildHomeLiteShell(env: AggregatorEnv, token: string, nowMs: numb
   const payload = page0PayloadFromShell(base, nowMs);
   return {
     ...base,
+    postsById: Object.fromEntries(cards),
     page0Json: JSON.stringify(payload),
     page0Etag: `"lite-${postsOrEmpty(page0Posts)}-${page0Posts.length}"`,
   };
@@ -332,6 +342,33 @@ async function buildHomeLiteShell(env: AggregatorEnv, token: string, nowMs: numb
 
 function postsOrEmpty(posts: FeedCard[]): string {
   return posts[0]?.id ?? '0';
+}
+
+function publishHomeLiteShell(env: AggregatorEnv, shell: HomeLiteShell): void {
+  homeLiteShell = shell;
+  const key = cacheKeys.homeLiteShell();
+  void coloPut(key, shell, 60).catch(() => undefined);
+  void cacheSet(env, key, shell, HOME_LITE_SHELL_STALE_MS / 1000, 'home_lite_shell').catch(() => undefined);
+}
+
+function isHomeLiteShell(value: unknown): value is HomeLiteShell {
+  if (!value || typeof value !== 'object') return false;
+  const shell = value as HomeLiteShell;
+  return typeof shell.at === 'number'
+    && typeof shell.page0Json === 'string'
+    && typeof shell.page0Etag === 'string'
+    && Array.isArray(shell.ranked)
+    && Array.isArray(shell.page0Posts)
+    && !!shell.postsById && typeof shell.postsById === 'object';
+}
+
+async function readSharedHomeLiteShell(env: AggregatorEnv, nowMs: number): Promise<HomeLiteShell | null> {
+  const key = cacheKeys.homeLiteShell();
+  const colo = await coloGet(key, isHomeLiteShell);
+  const hit = colo ?? await cacheGet(env, key, isHomeLiteShell, 'home_lite_shell');
+  if (!hit || nowMs - hit.at >= HOME_LITE_SHELL_STALE_MS) return null;
+  if (!colo) void coloPut(key, hit, 60).catch(() => undefined);
+  return hit;
 }
 
 async function loadHomeLiteShell(
@@ -344,6 +381,12 @@ async function loadHomeLiteShell(
   if (shellIsUsable(nowMs)) {
     if (!warmOnly) void startHomeLiteShellBuild(env, token, nowMs).catch(() => undefined);
     return homeLiteShell!;
+  }
+  const shared = await readSharedHomeLiteShell(env, nowMs);
+  if (shared) {
+    homeLiteShell = shared;
+    if (!shellIsFresh(nowMs) && !warmOnly) void startHomeLiteShellBuild(env, token, nowMs).catch(() => undefined);
+    return homeLiteShell;
   }
   if (warmOnly) throw new Error('home_lite_shell_cold');
   return startHomeLiteShellBuild(env, token, nowMs);
@@ -369,8 +412,14 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
     if (offset === 0) {
       posts = shell.page0Posts;
     } else {
-      const cards = await hydratePosts(env, token, pageIds);
-      posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
+      const known = shell.postsById ?? {};
+      const ready = pageIds.map((id) => known[id]).filter((card): card is FeedCard => Boolean(card));
+      if (ready.length === pageIds.length) {
+        posts = ready;
+      } else {
+        const cards = await hydratePosts(env, token, pageIds);
+        posts = pageIds.map((id) => known[id] ?? cards.get(id)).filter((card): card is FeedCard => Boolean(card));
+      }
     }
     const shared = offset === 0
       ? shell.shared
