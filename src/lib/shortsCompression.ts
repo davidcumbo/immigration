@@ -34,6 +34,7 @@
  */
 
 import { SHORTS_DELIVERY } from './shortsConfig';
+import { uploadVideoShortSideCap } from './dataUsage';
 
 export interface CompressionPlan {
   mode: 'transcode' | 'repackage';
@@ -101,7 +102,7 @@ const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
  * Pure — the whole policy is here, so it is tested without a browser or a video.
  */
 export function planCompression(
-  source: SourceVideoFacts, limits: { maxBytes?: number } = {},
+  source: SourceVideoFacts, limits: { maxBytes?: number; maxShortSide?: number } = {},
 ): CompressionPlan {
   const sourceShort = Math.min(source.width, source.height);
   const sourceLong = Math.max(source.width, source.height);
@@ -119,6 +120,11 @@ export function planCompression(
   for (const candidate of QUALITY_LADDER) {
     rung = candidate;
     if (budgetBitrate >= candidate.minBitrate) break;
+  }
+  if (limits.maxShortSide && limits.maxShortSide > 0) {
+    const capped = QUALITY_LADDER.find((candidate) => candidate.shortSide <= limits.maxShortSide!)
+      ?? QUALITY_LADDER[QUALITY_LADDER.length - 1];
+    if (capped.shortSide < rung.shortSide) rung = capped;
   }
   const fits = budgetBitrate >= rung.minBitrate;
 
@@ -162,6 +168,8 @@ export interface PrepareVideoOptions {
   signal?: AbortSignal;
   /** Byte limit the result must meet; quality is lowered until it does. */
   maxBytes?: number;
+  /** Short side cap. Absent means the normal delivery target. */
+  maxShortSide?: number;
 }
 
 /**
@@ -295,7 +303,7 @@ export async function prepareShortForUpload(
       frameRate: stats.averagePacketRate,
       durationSeconds: maxBytes ? await probe.computeDuration() : undefined,
       hasAudio: (await probe.getPrimaryAudioTrack()) !== null,
-    }, { maxBytes });
+    }, { maxBytes, maxShortSide: options.maxShortSide ?? uploadVideoShortSideCap() });
   } catch (error) {
     return original(`probe: ${describe(error)}`);
   }

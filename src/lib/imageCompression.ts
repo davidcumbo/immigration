@@ -13,6 +13,8 @@
  * that what this produces is always accepted as-is.
  */
 
+import { meteredNetwork, uploadHighQuality } from './dataUsage';
+
 export interface ImageTarget {
   /** Longest side of the output, in pixels. Never upscaled. */
   maxSide: number;
@@ -22,11 +24,23 @@ export interface ImageTarget {
 }
 
 export const IMAGE_UPLOAD_TARGETS = Object.freeze({
-  /** Everything shown in the product. */
+  /** Everything shown in the product, on a normal connection. */
   standard: { maxSide: 1600, maxBytes: 900 * 1024, quality: 0.82 },
+  /** The higher upload, chosen in Settings. Still inside the server's standard ceiling. */
+  high: { maxSide: 1920, maxBytes: 1600 * 1024, quality: 0.9 },
+  /** A metered connection, when the member did not ask for the higher upload. */
+  metered: { maxSide: 1080, maxBytes: 450 * 1024, quality: 0.72 },
   /** Private uploads — scanned documents keep more pixels so small print stays legible. */
   document: { maxSide: 2400, maxBytes: 2500 * 1024, quality: 0.88 },
 } as const satisfies Record<string, ImageTarget>);
+
+/** The target a photo actually uses. Documents stay sharp. A public photo follows the upload switch and the network. */
+export function chooseImageUploadTarget(kind: 'standard' | 'document'): ImageTarget {
+  if (kind === 'document') return IMAGE_UPLOAD_TARGETS.document;
+  if (uploadHighQuality()) return IMAGE_UPLOAD_TARGETS.high;
+  if (meteredNetwork()) return IMAGE_UPLOAD_TARGETS.metered;
+  return IMAGE_UPLOAD_TARGETS.standard;
+}
 
 /** Formats a browser can decode into a canvas and that are worth re-encoding. */
 const COMPRESSIBLE = new Set([
@@ -193,10 +207,10 @@ export async function compressImage(blob: Blob, target: ImageTarget): Promise<Bl
  * name is still a lie worth not telling).
  */
 export async function prepareImageForUpload(
-  file: Blob, name: string, kind: keyof typeof IMAGE_UPLOAD_TARGETS,
+  file: Blob, name: string, kind: 'standard' | 'document',
 ): Promise<{ file: Blob; name: string }> {
   if (!isCompressibleImage(file.type)) return { file, name };
-  const compressed = await compressImage(file, IMAGE_UPLOAD_TARGETS[kind]);
+  const compressed = await compressImage(file, chooseImageUploadTarget(kind));
   if (compressed === file) return { file, name };
   return { file: compressed, name: renameForType(name, compressed.type) };
 }

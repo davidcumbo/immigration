@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.28** |
-| **Name** | Data saver, and one second ahead on 2G and 3G |
+| **Version** | **1.0.29** |
+| **Name** | Content quality follows the account |
 | **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.27**: on 2G and 3G the next Short now buffers its first second, then stops. Settings › Data usage has a data-saver switch, kept on the device. While it is on, videos wait for a tap and the next Short is not downloaded ahead.
+Shippable patch on top of **1.0.28**: Settings › Content quality has three switches — less mobile data, higher upload quality, and HDR at a normal brightness. They are saved on the account and copied on the phone so they apply at once. Less mobile data still keeps videos from starting on their own.
+
+## 1.0.29 contents
+
+- Three content-quality switches, saved on the account
+- Less mobile data still turns autoplay off
+- Keeps 1.0.28: 2G and 3G buffer the first second of the next Short
 
 ## 1.0.28 contents
 

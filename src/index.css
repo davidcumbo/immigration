@@ -1243,3 +1243,8 @@ body.no-nav main {
   :is(#root, body) .shorts-people-rail .suggestion-card { padding: 10px; }
   .shorts-people-rail .suggestion-card > a:first-of-type { height: 32%; margin-bottom: 4px; }
 }
+
+/* Settings › Qualidade dos conteúdos. Only the exact attribute this module writes is read. */
+:root[data-hdr="off"] :is(img, video, canvas) {
+  dynamic-range-limit: standard;
+}
