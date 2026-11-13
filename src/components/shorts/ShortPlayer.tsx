@@ -99,7 +99,7 @@ type ShortPlayerProps = ShortPlayerMedia & {
  *  1. THE POSTER IS ITS OWN LAYER. It is an <img> under the video, painted the moment the
  *     card is near, and the video fades in over it once it actually has a frame. A swipe
  *     therefore never lands on black: the worst case is a still image for the instant it
- *     takes the first frame to decode.
+ *     takes the first frame to decode. There is no processing ring on that wait.
  *  2. THE <video> IS POOLED, NOT RENDERED (src/lib/shortsVideoPool.ts). Only the active card
  *     and the one after it hold an element; it is attached here by hand and handed back
  *     when the card moves away, which both aborts its download and keeps the sound
@@ -159,13 +159,10 @@ export function ShortPlayer({
   const [paused, setPaused] = useState(false);
   // Sound is wanted but the browser refused it; the clip is playing muted meanwhile.
   const [soundBlocked, setSoundBlocked] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [buffering, setBuffering] = useState(false);
   const [failed, setFailed] = useState(false);
   // The media itself answered 404 — the only failure that genuinely means "gone", as
   // opposed to an authorization that aged out.
   const [missing, setMissing] = useState(false);
-  const [spinner, setSpinner] = useState(false);
 
   // `Save-Data`, connection type and downlink are read once: they do not meaningfully change
   // mid-session, and `connection` is absent on Safari and Firefox.
@@ -320,7 +317,6 @@ export function ShortPlayer({
     const video = videoRef.current;
     const url = urlRef.current;
     if (!video || !url) return;
-    setBuffering(true);
     video.src = url;
     video.load();
     lastProgressRef.current = Date.now();
@@ -502,11 +498,9 @@ export function ShortPlayer({
     };
     const onFrame = () => {
       video.style.opacity = '1';
-      setReady(true);
     };
     const onPlaying = () => {
       onFrame();
-      setBuffering(false);
       attemptsRef.current = 0;
       lastProgressRef.current = Date.now();
       if (!ttffReportedRef.current && activeStartedAtRef.current !== null) {
@@ -522,7 +516,6 @@ export function ShortPlayer({
       handlers.current.onPlayingChange?.(true);
     };
     const onWaiting = () => {
-      setBuffering(true);
       handlers.current.onPlayingChange?.(false);
     };
     const onPause = () => handlers.current.onPlayingChange?.(false);
@@ -556,8 +549,6 @@ export function ShortPlayer({
 
     stage.appendChild(video);
     video.src = urlRef.current ?? '';
-    setReady(false);
-    setBuffering(false);
 
     return () => {
       video.removeEventListener('loadedmetadata', onLoadedMetadata);
@@ -583,8 +574,6 @@ export function ShortPlayer({
       // Its listeners are gone before the pool pauses it: say so here instead.
       handlers.current.onPlayingChange?.(false);
       releaseShortVideo(video);
-      setReady(false);
-      setBuffering(false);
     };
     // `fitClass` and the label are fixed for a given short; the element is rebuilt only
     // when the card starts or stops needing one.
@@ -743,19 +732,6 @@ export function ShortPlayer({
   // silently drop the watch data it just produced.
   useEffect(() => () => flush(), [flush]);
 
-  const loading = isActive && !paused && !failed && !tokenProblem && (!ready || buffering);
-
-  // The spinner waits a beat before appearing. A swipe onto a preloaded card is ready
-  // within a frame or two, and flashing a spinner at it would make a fast feed look slow.
-  useEffect(() => {
-    if (!loading) {
-      setSpinner(false);
-      return;
-    }
-    const id = window.setTimeout(() => setSpinner(true), 350);
-    return () => window.clearTimeout(id);
-  }, [loading]);
-
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
       {/* The poster, always underneath. `stageRef` is where the pooled <video> is attached,
@@ -823,12 +799,6 @@ export function ShortPlayer({
           </button>
         </div>
       ) : null}
-
-      {spinner && loading && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/30 border-t-white/90" />
-        </div>
-      )}
 
       {/* Pausing is the CENTRE of the frame only — the patch of screen the play button
           itself occupies — not the whole video. Tapping anywhere else (to read the
