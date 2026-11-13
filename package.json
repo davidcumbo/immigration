@@ -1,7 +1,7 @@
 {
   "name": "immigration",
   "private": true,
-  "version": "1.0.33",
+  "version": "1.0.34",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -30,7 +30,7 @@
     "cf:deploy:realtime": "npm run security:check && wrangler deploy --config wrangler.realtime.jsonc",
     "cf:deploy:chatbot": "wrangler deploy --config wrangler.chatbot.jsonc",
     "cf:deploy:panfilo": "wrangler deploy --config wrangler.panfilo.jsonc",
-    "cf:deploy:ai": "wrangler deploy --config wrangler.ai.jsonc",
+    "cf:deploy:ai": "wrangler deploy --config wrangler.ai.jsonc --containers-rollout=immediate",
     "cf:deploy:social": "wrangler deploy --config wrangler.social.jsonc",
     "pages:deploy": "node scripts/pages-deploy.mjs",
     "pages:dev": "wrangler pages dev",

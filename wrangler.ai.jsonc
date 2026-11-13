@@ -1,7 +1,9 @@
 {
   // immigration-ai: Cloudflare Container hosting apps/ai (FastAPI Panfilo AI Runtime).
-  // Requires Docker locally (or Workers Builds with container support) for the first image push.
-  // Deploy: npx wrangler deploy --config wrangler.ai.jsonc
+  // Image lives in the Cloudflare managed registry. Deploy needs no local Docker:
+  //   npx wrangler deploy --config wrangler.ai.jsonc --containers-rollout=immediate
+  // Rebuild the image (Dockerfile change) via Workers Builds or CI with Docker, then
+  // bump the digest below. First-ever push still needs a one-time image build somewhere.
   // Then point wrangler.panfilo.jsonc vars.AI_RUNTIME_URL at this Worker's HTTPS URL.
   "name": "immigration-ai",
   "main": "worker-ai/index.ts",
@@ -18,7 +20,7 @@
   "containers": [
     {
       "class_name": "PanfiloAiRuntime",
-      "image": "./apps/ai/Dockerfile",
+      "image": "registry.cloudflare.com/17c5b1e08e1e88ce1d6490ab28ddc4a3/immigration-ai-panfiloairuntime@sha256:fbb15316529b2770fd3fe8dfbb5041b0da211cebcec1fb18b1eab3f532f7b8f2",
       "max_instances": 3,
       "instance_type": "standard-1"
     }

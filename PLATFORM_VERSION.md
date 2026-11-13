@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.33** |
-| **Name** | Redis token drain |
+| **Version** | **1.0.34** |
+| **Name** | Panfilo runtime on |
 | **Declared** | 2026-11-13 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable patch on top of **1.0.32**: the AI runtime dual-writes tokens to Redis; the panfilo Worker drains `panfilo:tok:*` into CaseSessionDO. `PANFILO_RUNTIME` stays off until soak.
+Shippable patch on top of **1.0.33**: edge turns enqueue only (`PANFILO_RUNTIME=on`); AI checkpointer is Postgres; day-to-day `immigration-ai` deploy uses the Cloudflare managed registry (no local Docker).
+
+## 1.0.34 contents
+
+- `PANFILO_RUNTIME=on` — API Worker enqueues; `apps/ai` owns the turn
+- `immigration-ai` image pinned to Cloudflare registry digest; `cf:deploy:ai` rolls out immediately without local Docker
+- Requires live `/healthz` `graph=langgraph_postgres` (DATABASE_URL secret already on the Worker)
+- Keeps 1.0.33: Redis token drain into the case session
 
 ## 1.0.33 contents
 

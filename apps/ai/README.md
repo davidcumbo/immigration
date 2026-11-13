@@ -28,8 +28,8 @@ Health: `GET /healthz` (reports whether approvals/regulations adapters are Supab
 ## Production hosting (preferred order)
 
 1. **Cloudflare Containers** (same account as Workers):
-   - Requires Docker Desktop (or Workers Builds with containers).
-   - `npm run cf:deploy:ai` → Worker `immigration-ai` + container image from `apps/ai/Dockerfile`.
+   - Day-to-day deploy uses the Cloudflare managed registry image (no local Docker): `npm run cf:deploy:ai`.
+   - Rebuild from `apps/ai/Dockerfile` only when the image must change (Workers Builds or CI with Docker), then pin the new digest in `wrangler.ai.jsonc`.
    - Secrets: `npx wrangler secret put AI_RUNTIME_SHARED_SECRET --config wrangler.ai.jsonc`
    - Secrets: `npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config wrangler.ai.jsonc`
    - Set `AI_RUNTIME_URL` in `wrangler.panfilo.jsonc` to `https://immigration-ai.<subdomain>.workers.dev`
