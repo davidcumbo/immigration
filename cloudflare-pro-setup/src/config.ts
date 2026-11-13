@@ -83,12 +83,27 @@ export const PATHS = {
    */
   feedWebhook: '/api/internal/db-event',
   /**
+   * Native-app association + ACME / security.txt (docs/mobile-app.md). Apple and Google fetch
+   * apple-app-site-association and assetlinks.json with non-browser clients that cannot solve a
+   * managed challenge; without an SBFM skip, Universal Links and App Links never verify
+   * (measured 2026-11-12: `cf-mitigated: challenge` on both paths). Mirrors
+   * worker/botDefense.ts isExemptPath and scripts/cloudflare-bot-defense.mjs ALWAYS_ALLOW_PATHS.
+   */
+  wellKnownPrefix: '/.well-known/',
+  /**
    * The Ads/Business single sign-on handoff: the only credential-adjacent endpoints this zone
    * serves. Members sign in on himmih.supabase.co (Supabase's own domain, behind Turnstile and
    * Supabase's limits), so the brief's /api/auth/login does not exist on immitrip.com.
    */
   sso: ['/api/ads/sso/start', '/api/ads/sso/exchange', '/api/biz/sso/start', '/api/biz/sso/exchange'],
 } as const;
+
+/**
+ * Native app WebView origins (worker/appCors.ts / capacitor.config.ts). A fetch from the app
+ * cannot solve a managed challenge; SBFM must skip these Origins on /api/* (docs/mobile-app.md).
+ * The Origin header can be spoofed — only SBFM is skipped; Worker auth and bot block rules stay.
+ */
+export const APP_ORIGINS = ['capacitor://app.immitrip.com', 'https://app.immitrip.com'] as const;
 
 export const HOSTS = {
   /**

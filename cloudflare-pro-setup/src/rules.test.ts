@@ -25,6 +25,8 @@ import {
   sameRules,
   ssoRateLimitRule,
   stripeWebhookRule,
+  nativeAppApiRule,
+  wellKnownAssociationRule,
   type Rule,
 } from './rules.ts';
 
@@ -85,6 +87,34 @@ describe('custom rules', () => {
     assert.equal(merged[2]?.description, CUSTOM.edgeDbTunnel, 'before every [immi-bot] rule, like the webhook exemptions');
   });
 
+  test('native-app /.well-known/ skips SBFM and managed checks (GET/HEAD only), after the tunnel rule', () => {
+    const rule = wellKnownAssociationRule();
+    assert.equal(rule.action, 'skip');
+    assert.deepEqual(rule.action_parameters, stripeWebhookRule().action_parameters);
+    assert.equal(
+      rule.expression,
+      '(http.request.method in {"GET" "HEAD"} and starts_with(http.request.uri.path, "/.well-known/"))',
+    );
+    assert.deepEqual(rule.logging, { enabled: true });
+
+    const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
+    assert.equal(merged[3]?.description, CUSTOM.wellKnown, 'before every [immi-bot] rule; Apple/Google cannot solve challenges');
+  });
+
+  test('native-app WebView Origin skips only SBFM on /api/, after the well-known rule', () => {
+    const rule = nativeAppApiRule();
+    assert.equal(rule.action, 'skip');
+    assert.deepEqual(rule.action_parameters, { phases: ['http_request_sbfm'] }, 'no ruleset skip: block rules still run');
+    assert.equal(
+      rule.expression,
+      '(starts_with(http.request.uri.path, "/api/") and http.request.headers["origin"][0] in {"capacitor://app.immitrip.com" "https://app.immitrip.com"})',
+    );
+    assert.deepEqual(rule.logging, { enabled: true });
+
+    const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
+    assert.equal(merged[4]?.description, CUSTOM.nativeAppApi, 'fetch() in the WebView cannot solve a challenge');
+  });
+
   test('merge keeps every rule it does not own, in order, and drops stale rules of ours', () => {
     const handMade = live({ description: 'hand-made', action: 'block', expression: '(ip.src eq 192.0.2.1)' }, 9);
     const stale = live({ description: `${MARKER} 9 retired`, action: 'block', expression: 'true' }, 8);
@@ -118,6 +148,7 @@ describe('custom rules', () => {
   test('the fallback keeps the SEO surface open, like [immi-bot] 5/5', () => {
     const { expression } = emptyUserAgentRule();
     assert.match(expression, /not starts_with\(http\.request\.uri\.path, "\/api\/public\/"\)/);
+    assert.match(expression, /not starts_with\(http\.request\.uri\.path, "\/\.well-known\/"\)/);
     assert.match(expression, /"\/sitemap\.xml"/);
     assert.match(expression, /"\/robots\.txt"/);
   });
@@ -187,7 +218,7 @@ describe('rate limiting', () => {
 });
 
 describe('managed rules', () => {
-  test('exceptions first (Stripe, the feed webhook, the edge-db tunnel host), then Cloudflare Managed and OWASP pinned to PL1 / 40 / block', () => {
+  test('exceptions first (Stripe, feed webhook, edge-db tunnel, /.well-known/), then Cloudflare Managed and OWASP pinned to PL1 / 40 / block', () => {
     const rules = desiredManagedRules(IDS);
     assert.equal(rules[0]?.description, MANAGED.exception);
     assert.deepEqual(rules[0]?.action_parameters, { ruleset: 'current' });
@@ -197,8 +228,13 @@ describe('managed rules', () => {
     assert.equal(rules[2]?.description, MANAGED.edgeDbException);
     assert.deepEqual(rules[2]?.action_parameters, { ruleset: 'current' });
     assert.equal(rules[2]?.expression, '(http.host eq "db-edge.immitrip.com")');
-    assert.deepEqual(rules[3]?.action_parameters, { id: 'cf-managed' });
-    assert.deepEqual(rules[4]?.action_parameters, {
+    assert.equal(rules[3]?.description, MANAGED.wellKnownException);
+    assert.equal(
+      rules[3]?.expression,
+      '(http.request.method in {"GET" "HEAD"} and starts_with(http.request.uri.path, "/.well-known/"))',
+    );
+    assert.deepEqual(rules[4]?.action_parameters, { id: 'cf-managed' });
+    assert.deepEqual(rules[5]?.action_parameters, {
       id: 'owasp',
       overrides: {
         categories: [
@@ -209,14 +245,14 @@ describe('managed rules', () => {
         rules: [{ id: 'anomaly', score_threshold: 40, action: 'block' }],
       },
     });
-    assert.equal(rules.length, 5, 'the deprecated Exposed Credentials Check is off by default');
+    assert.equal(rules.length, 6, 'the deprecated Exposed Credentials Check is off by default');
   });
 
   test('the legacy Exposed Credentials Check is deployed only when asked for', () => {
     const policy = { owasp: { paranoiaLevel: 2, scoreThreshold: 60, action: 'managed_challenge' }, legacyExposedCredentialsCheck: true };
     const rules = desiredManagedRules(IDS, policy);
     assert.equal(rules.at(-1)?.description, MANAGED.exposedCredentials);
-    const owasp = rules[4]?.action_parameters as { overrides: { categories: unknown[] } };
+    const owasp = rules[5]?.action_parameters as { overrides: { categories: unknown[] } };
     assert.equal(owasp.overrides.categories.length, 2, 'PL2 keeps paranoia level 2 enabled');
   });
 
@@ -225,7 +261,15 @@ describe('managed rules', () => {
     const dashboardSkip = live({ description: 'skip /health', action: 'skip', action_parameters: { ruleset: 'current' }, expression: 'true' }, 2);
     const { rules, replaced } = mergeManaged([dashboardExecute, dashboardSkip], desiredManagedRules(IDS));
     assert.deepEqual(replaced.map((r) => r.description), ['dashboard']);
-    assert.deepEqual(rules.map((r) => r.description), [MANAGED.exception, MANAGED.feedException, MANAGED.edgeDbException, 'skip /health', MANAGED.cloudflare, rules[5]?.description]);
+    assert.deepEqual(rules.map((r) => r.description), [
+      MANAGED.exception,
+      MANAGED.feedException,
+      MANAGED.edgeDbException,
+      MANAGED.wellKnownException,
+      'skip /health',
+      MANAGED.cloudflare,
+      rules[6]?.description,
+    ]);
   });
 });
 
@@ -255,8 +299,8 @@ describe('comparing with live', () => {
     const ours = desiredCustomRules(BOT_RULES).rules;
     const current = [live({ ...ours[0]!, expression: 'true' }, 1), live({ description: `${MARKER} 9 retired`, action: 'block', expression: 'true' }, 2), ...BOT_RULES];
     const marks = describeChanges(mergeOursFirst(current, ours), current).map((l) => l.mark);
-    // ours = Stripe (changed live), feed webhook, edge-db tunnel host, previews, countries, admin → 1 change + 5 adds.
-    assert.deepEqual(marks, ['change', 'add', 'add', 'add', 'add', 'add', 'keep', 'keep', 'keep', 'keep', 'keep', 'remove']);
+    // ours = Stripe (changed), feed, edge-db, well-known, native-app api, previews, countries, admin → 1 change + 7 adds.
+    assert.deepEqual(marks, ['change', 'add', 'add', 'add', 'add', 'add', 'add', 'add', 'keep', 'keep', 'keep', 'keep', 'keep', 'remove']);
   });
 });
 

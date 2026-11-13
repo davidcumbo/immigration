@@ -12,7 +12,7 @@
  * be safe in first position: skips, or rules that exempt verified crawlers.
  */
 import { LINK_PREVIEW } from '../../scripts/link-preview-agents.mjs';
-import { HOSTS, MARKER, PATHS, POLICY } from './config.ts';
+import { APP_ORIGINS, HOSTS, MARKER, PATHS, POLICY } from './config.ts';
 
 export interface Rule {
   id?: string;
@@ -52,6 +52,10 @@ const TERMINATING = new Set(['block', 'managed_challenge', 'challenge', 'js_chal
 const WEBHOOK_POST = `(http.request.uri.path eq ${quote(PATHS.stripeWebhook)} and http.request.method eq "POST")`;
 const FEED_WEBHOOK_POST = `(http.request.uri.path eq ${quote(PATHS.feedWebhook)} and http.request.method eq "POST")`;
 const EDGE_DB_TUNNEL_HOST = `(http.host eq ${quote(HOSTS.edgeDbTunnel)})`;
+const WELL_KNOWN_GET =
+  `(http.request.method in {"GET" "HEAD"} and starts_with(http.request.uri.path, ${quote(PATHS.wellKnownPrefix)}))`;
+const NATIVE_APP_API =
+  `(starts_with(http.request.uri.path, "/api/") and http.request.headers["origin"][0] in ${set(APP_ORIGINS)})`;
 
 // --- Custom rules (phase http_request_firewall_custom) ------------------------------------------
 
@@ -59,6 +63,8 @@ export const CUSTOM = {
   webhook: `${MARKER} 1 Stripe webhook: skip bot checks, managed rules and rate limits (signature-verified)`,
   feedWebhook: `${MARKER} 1b Feed webhook (pg_net, HMAC-verified in the Worker): skip bot checks, managed rules and rate limits`,
   edgeDbTunnel: `${MARKER} 1c Edge-db tunnel hostname (Hyperdrive, Access service token in front): skip bot checks, managed rules and rate limits`,
+  wellKnown: `${MARKER} 1d Native app /.well-known/ (AASA, assetlinks, ACME): skip bot checks, managed rules and rate limits`,
+  nativeAppApi: `${MARKER} 1e Native app WebView Origin: skip Super Bot Fight Mode on /api/`,
   previews: `${MARKER} 2 Link previews: skip Super Bot Fight Mode on pages and images (never /api/)`,
   countries: `${MARKER} 3 Block unwanted countries (verified crawlers exempt)`,
   admin: `${MARKER} 4 Challenge direct loads of the admin area`,
@@ -130,6 +136,45 @@ export function edgeDbTunnelRule(): Rule {
 }
 
 /**
+ * Apple / Google (and ACME) fetch association files with clients that cannot pass a managed
+ * challenge. Custom `[immi-bot]` already skips the rest of its ruleset for `/.well-known/`, but
+ * Super Bot Fight Mode is a separate phase — without this skip, AASA and assetlinks.json return
+ * "Just a moment..." and Universal Links / App Links never verify (docs/mobile-app.md).
+ * GET/HEAD only under that prefix; nothing else is opened.
+ */
+export function wellKnownAssociationRule(): Rule {
+  return {
+    description: CUSTOM.wellKnown,
+    action: 'skip',
+    action_parameters: {
+      ruleset: 'current',
+      phases: ['http_ratelimit', 'http_request_firewall_managed', 'http_request_sbfm'],
+      products: ['bic', 'securityLevel'],
+    },
+    expression: WELL_KNOWN_GET,
+    enabled: true,
+    logging: { enabled: true },
+  };
+}
+
+/**
+ * The Capacitor WebView fetches /api/* with Origin capacitor://app.immitrip.com (iOS) or
+ * https://app.immitrip.com (Android). A managed challenge is never solvable from fetch()
+ * (docs/mobile-app.md). Only SBFM is skipped — same spoofing trade as link previews; Worker
+ * auth and the [immi-bot] block rules still run. Not a `ruleset` skip.
+ */
+export function nativeAppApiRule(): Rule {
+  return {
+    description: CUSTOM.nativeAppApi,
+    action: 'skip',
+    action_parameters: { phases: ['http_request_sbfm'] },
+    expression: NATIVE_APP_API,
+    enabled: true,
+    logging: { enabled: true },
+  };
+}
+
+/**
  * Several chat apps' preview fetchers (one runs on the sender's phone) are not verified
  * bots, so SBFM would challenge them and a shared link would preview as "Just a moment...".
  * Only SBFM is skipped, only for GET/HEAD, never under /api/ — the User-Agent can be spoofed, so
@@ -188,6 +233,7 @@ export function emptyUserAgentRule(): Rule {
     action: 'managed_challenge',
     expression:
       '(http.user_agent eq "" and not starts_with(http.request.uri.path, "/api/public/") and ' +
+      `not starts_with(http.request.uri.path, ${quote(PATHS.wellKnownPrefix)}) and ` +
       'http.request.uri.path ne "/sitemap.xml" and http.request.uri.path ne "/robots.txt")',
     enabled: true,
   };
@@ -201,9 +247,16 @@ export function emptyUserAgentCoveredBy(live: Rule[]): Rule | undefined {
 }
 
 export function desiredCustomRules(live: Rule[]): { rules: Rule[]; coveredBy?: Rule } {
-  const rules = [stripeWebhookRule(), feedWebhookRule(), edgeDbTunnelRule(), linkPreviewRule(), countryRule(), adminRule()].filter(
-    (r): r is Rule => r !== null,
-  );
+  const rules = [
+    stripeWebhookRule(),
+    feedWebhookRule(),
+    edgeDbTunnelRule(),
+    wellKnownAssociationRule(),
+    nativeAppApiRule(),
+    linkPreviewRule(),
+    countryRule(),
+    adminRule(),
+  ].filter((r): r is Rule => r !== null);
   const coveredBy = emptyUserAgentCoveredBy(live);
   if (!coveredBy) rules.push(emptyUserAgentRule());
   return { rules, coveredBy };
@@ -278,6 +331,7 @@ export const MANAGED = {
   exception: `${MARKER} Exception: Stripe webhook (signature-verified) skips managed rules`,
   feedException: `${MARKER} Exception: feed webhook (pg_net, HMAC-verified) skips managed rules`,
   edgeDbException: `${MARKER} Exception: edge-db tunnel hostname (Access service token in front) skips managed rules`,
+  wellKnownException: `${MARKER} Exception: /.well-known/ association files skip managed rules`,
   cloudflare: `${MARKER} Cloudflare Managed Ruleset`,
   owasp: `${MARKER} Cloudflare OWASP Core Ruleset`,
   exposedCredentials: `${MARKER} Cloudflare Exposed Credentials Check (legacy)`,
@@ -312,6 +366,14 @@ export function desiredManagedRules(ids: ManagedIds, policy: ManagedPolicy = POL
       action: 'skip',
       action_parameters: { ruleset: 'current' },
       expression: EDGE_DB_TUNNEL_HOST,
+      enabled: true,
+      logging: { enabled: true },
+    },
+    {
+      description: MANAGED.wellKnownException,
+      action: 'skip',
+      action_parameters: { ruleset: 'current' },
+      expression: WELL_KNOWN_GET,
       enabled: true,
       logging: { enabled: true },
     },

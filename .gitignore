@@ -38,6 +38,9 @@ android/keystore.properties
 *.p12
 *.mobileprovision
 *.cer
+# Drop zone for the owner (scripts/mobile-apply-secrets.mjs); only the README is tracked.
+secrets/mobile/*
+!secrets/mobile/README.md
 
 # Python
 **/__pycache__/
