@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Accessibility, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, Eye, FileText, Gauge, Globe, Heart, Info, KeyRound,
+  Accessibility, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, Eye, FileText, Gauge, Globe, Heart, Info, KeyRound, Volume2,
   Contrast, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, ShieldCheck, Sun, SlidersHorizontal, Smartphone, Sparkles, Tags, Trash2, UserPlus, UserRound, UserX, Wallet,
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
@@ -40,6 +40,7 @@ import { ReportProblem } from '../components/settings/ReportProblem';
 import { AboutSettings } from '../components/settings/AboutSettings';
 import { DevicePermissions } from '../components/settings/DevicePermissions';
 import { DataUsageSettings } from '../components/settings/DataUsageSettings';
+import { PlaybackSettings } from '../components/settings/PlaybackSettings';
 import { dataSaverOn, subscribeDataUsage } from '../lib/dataUsage';
 
 /** The institutional pages, reachable from Settings so a member never has to hunt for them. */
@@ -82,6 +83,7 @@ const SETTINGS_SCREENS = {
   about: { labelKey: 'settingsAbout', hero: { icon: Info, leadKey: 'settingsLeadAbout' } },
   permissions: { labelKey: 'permissionsTitle', hero: { icon: Smartphone, leadKey: 'settingsLeadPermissions' } },
   data: { labelKey: 'dataUsageTitle', hero: { icon: Gauge, leadKey: 'settingsLeadDataUsage' } },
+  playback: { labelKey: 'playbackTitle', hero: { icon: Volume2, leadKey: 'settingsLeadPlayback' } },
   // Também da HIMMIH: a page that explains each product, with Continue to it.
   business: { labelKey: 'productBusinessName' },
   ads: { labelKey: 'productAdsName' },
@@ -242,6 +244,7 @@ export function SettingsPage() {
             <SettingsGroup title={t('settingsGroupApp')}>
               <SettingsLink icon={Smartphone} label={t('permissionsTitle')} onClick={() => openView('permissions')} />
               <SettingsLink icon={Gauge} label={t('dataUsageTitle')} value={dataSaver ? t('dataUsageOn') : t('dataUsageOff')} onClick={() => openView('data')} />
+              <SettingsLink icon={Volume2} label={t('playbackTitle')} onClick={() => openView('playback')} />
               <SettingsLink icon={Accessibility} label={t('accessibilityTitle')} onClick={() => openView('accessibility')} guide="settings-accessibility" />
               <SettingsLink icon={Globe} label={t('language')} value={languageNames[currentLanguage] ?? currentLanguage} onClick={() => openView('language')} />
               <SettingsLink icon={LOOK_ICON[theme]} label={t('appearance')} value={t(THEME_LABEL_KEY[theme])} onClick={() => openView('appearance')} />
@@ -356,6 +359,8 @@ export function SettingsPage() {
         {view === 'accessibility' && <AccessibilitySettings />}
 
         {view === 'data' && <DataUsageSettings />}
+
+        {view === 'playback' && <PlaybackSettings />}
 
         {view === 'relationship' && (
           <div className="ui-list-page">

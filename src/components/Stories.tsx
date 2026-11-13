@@ -15,6 +15,7 @@ import { useImageCropper } from './useImageCropper';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
 import { mediaSrc } from '../lib/platform';
 import { dataSaverOn } from '../lib/dataUsage';
+import { storiesStartWithSound, usePlaybackMuted } from '../lib/playbackPrefs';
 import { requestCurrentPosition } from '../lib/permissionAsk';
 
 interface PublicityScreen {
@@ -75,7 +76,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
   const [newPublicityScreen, setNewPublicityScreen] = useState('Turismo');
   const [isUploading, setIsUploading] = useState(false);
   const [copySuccess, setCopySuccess] = useState<string | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = usePlaybackMuted(storiesStartWithSound);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(0);

@@ -31,11 +31,14 @@ insert into public.profiles (id, theme) values ('00000000-0000-4000-8000-0000000
 select pg_temp.check(public.content_quality_prefs_valid(null)
   and public.content_quality_prefs_valid('{}')
   and public.content_quality_prefs_valid('{"less_mobile_data":true,"high_upload":false,"hdr_off":true}')
-  and public.content_quality_prefs_valid('{"auto_manage":false}'),
+  and public.content_quality_prefs_valid('{"auto_manage":false}')
+  and public.content_quality_prefs_valid('{"app_sounds":false,"shorts_sound":true,"stories_sound":false,"shorts_advance":true}'),
   'the booleans are accepted');
 select pg_temp.check(not public.content_quality_prefs_valid('{"less_mobile_data":1}')
   and not public.content_quality_prefs_valid('{"less_mobile_data":"true"}')
   and not public.content_quality_prefs_valid('{"html":"<b>"}')
+  and not public.content_quality_prefs_valid('{"shorts_advance":"true"}')
+  and not public.content_quality_prefs_valid('{"app_sounds":"<b>"}')
   and not public.content_quality_prefs_valid('[true]'),
   'anything else is refused');
 

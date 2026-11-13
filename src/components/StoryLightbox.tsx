@@ -38,6 +38,7 @@ import { fetchStoryComments, type StoryCommentRow } from '../lib/storyCommentsCl
 import { useSessionBlocks } from '../hooks/useSessionBlocks';
 import { lightboxStoriesAllowed, type StoryAllowance } from '../lib/storiesStrip';
 import { freshAccessToken } from '../lib/freshAccessToken';
+import { storiesStartWithSound, usePlaybackMuted } from '../lib/playbackPrefs';
 import { mediaSrc } from '../lib/platform';
 
 // Opened by very few stories on screen (only poll stories, and only their
@@ -410,10 +411,10 @@ export function StoryLightbox({
   // neighbour's button from opening the menu against the wrong person.
   const [userActionsTarget, setUserActionsTarget] = useState<LightboxStory | null>(null);
 
-  // Sound on. Muting existed only to get past autoplay policy; now that a story video never
-  // starts on its own, the tap that starts it IS the gesture browsers require, so there is
-  // nothing left to work around. The speaker button below still turns it off.
-  const [muted, setMuted] = useState(false);
+  // Settings › Sons e ecrã. Stories open with sound unless the member turned that off.
+  // The speaker button is for this visit. A tap still starts the video, so a browser
+  // that wants a gesture already has one.
+  const [muted, setMuted] = usePlaybackMuted(storiesStartWithSound);
 
   // Press-and-hold anywhere on the story holds it still, and lets go when the finger or
   // button does. Released from `window` rather than from the element that was pressed: a

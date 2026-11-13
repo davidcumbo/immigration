@@ -10,6 +10,10 @@ import {
   autoDataManage, dataSaverChosen, hdrPresentationOff, setAutoDataManage, setDataSaver, setHdrPresentationOff, setUploadHighQuality,
   subscribeDataUsage, uploadHighQuality,
 } from './dataUsage';
+import {
+  appSoundsOn, setAppSounds, setShortsAutoAdvance, setShortsStartWithSound, setStoriesStartWithSound,
+  shortsAutoAdvance, shortsStartWithSound, storiesStartWithSound, subscribePlayback,
+} from './playbackPrefs';
 
 export interface AccountContentQuality {
   less_mobile_data: boolean;
@@ -17,9 +21,20 @@ export interface AccountContentQuality {
   hdr_off: boolean;
   /** Missing on an older account means on. */
   auto_manage: boolean;
+  /** Missing means on. */
+  app_sounds: boolean;
+  /** Missing means on. */
+  shorts_sound: boolean;
+  /** Missing means on. */
+  stories_sound: boolean;
+  /** Missing means off. */
+  shorts_advance: boolean;
 }
 
-const KEYS = ['less_mobile_data', 'high_upload', 'hdr_off', 'auto_manage'] as const;
+const KEYS = [
+  'less_mobile_data', 'high_upload', 'hdr_off', 'auto_manage',
+  'app_sounds', 'shorts_sound', 'stories_sound', 'shorts_advance',
+] as const;
 
 /** The account's value, completed with the defaults — or null when it is absent or not the database's shape. */
 export function parseAccountContentQuality(value: unknown): AccountContentQuality | null {
@@ -33,6 +48,10 @@ export function parseAccountContentQuality(value: unknown): AccountContentQualit
     high_upload: record.high_upload === true,
     hdr_off: record.hdr_off === true,
     auto_manage: record.auto_manage !== false,
+    app_sounds: record.app_sounds !== false,
+    shorts_sound: record.shorts_sound !== false,
+    stories_sound: record.stories_sound !== false,
+    shorts_advance: record.shorts_advance === true,
   };
 }
 
@@ -43,15 +62,21 @@ export function deviceContentQuality(): AccountContentQuality {
     high_upload: uploadHighQuality(),
     hdr_off: hdrPresentationOff(),
     auto_manage: autoDataManage(),
+    app_sounds: appSoundsOn(),
+    shorts_sound: shortsStartWithSound(),
+    stories_sound: storiesStartWithSound(),
+    shorts_advance: shortsAutoAdvance(),
   };
 }
 
 export function isDefaultContentQuality(prefs: AccountContentQuality): boolean {
-  return !prefs.less_mobile_data && !prefs.high_upload && !prefs.hdr_off && prefs.auto_manage !== false;
+  return !prefs.less_mobile_data && !prefs.high_upload && !prefs.hdr_off && prefs.auto_manage !== false
+    && prefs.app_sounds !== false && prefs.shorts_sound !== false && prefs.stories_sound !== false
+    && prefs.shorts_advance !== true;
 }
 
 const keyOf = (prefs: AccountContentQuality) =>
-  `${prefs.less_mobile_data ? 1 : 0}${prefs.high_upload ? 1 : 0}${prefs.hdr_off ? 1 : 0}${prefs.auto_manage === false ? 0 : 1}`;
+  `${prefs.less_mobile_data ? 1 : 0}${prefs.high_upload ? 1 : 0}${prefs.hdr_off ? 1 : 0}${prefs.auto_manage === false ? 0 : 1}${prefs.app_sounds === false ? 0 : 1}${prefs.shorts_sound === false ? 0 : 1}${prefs.stories_sound === false ? 0 : 1}${prefs.shorts_advance === true ? 1 : 0}`;
 
 let onAccount: string | null = null;
 
@@ -62,6 +87,10 @@ export function adoptAccountContentQuality(prefs: AccountContentQuality): void {
   if (uploadHighQuality() !== prefs.high_upload) setUploadHighQuality(prefs.high_upload);
   if (hdrPresentationOff() !== prefs.hdr_off) setHdrPresentationOff(prefs.hdr_off);
   if (autoDataManage() !== (prefs.auto_manage !== false)) setAutoDataManage(prefs.auto_manage !== false);
+  if (appSoundsOn() !== (prefs.app_sounds !== false)) setAppSounds(prefs.app_sounds !== false);
+  if (shortsStartWithSound() !== (prefs.shorts_sound !== false)) setShortsStartWithSound(prefs.shorts_sound !== false);
+  if (storiesStartWithSound() !== (prefs.stories_sound !== false)) setStoriesStartWithSound(prefs.stories_sound !== false);
+  if (shortsAutoAdvance() !== (prefs.shorts_advance === true)) setShortsAutoAdvance(prefs.shorts_advance === true);
 }
 
 export function markAccountContentQuality(prefs: AccountContentQuality): void {
@@ -89,7 +118,7 @@ export const CONTENT_QUALITY_SAVE_AFTER_MS = 700;
 
 export function onContentQualityPicked(save: (prefs: AccountContentQuality) => void): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const stop = subscribeDataUsage(() => {
+  const schedule = () => {
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = undefined;
@@ -99,10 +128,13 @@ export function onContentQualityPicked(save: (prefs: AccountContentQuality) => v
       onAccount = key;
       save(now);
     }, CONTENT_QUALITY_SAVE_AFTER_MS);
-  });
+  };
+  const stopUsage = subscribeDataUsage(schedule);
+  const stopPlayback = subscribePlayback(schedule);
   return () => {
     if (timer !== undefined) clearTimeout(timer);
-    stop();
+    stopUsage();
+    stopPlayback();
   };
 }
 
@@ -113,6 +145,10 @@ export function saveAccountContentQuality(prefs: AccountContentQuality): void {
     high_upload: prefs.high_upload === true,
     hdr_off: prefs.hdr_off === true,
     auto_manage: prefs.auto_manage !== false,
+    app_sounds: prefs.app_sounds !== false,
+    shorts_sound: prefs.shorts_sound !== false,
+    stories_sound: prefs.stories_sound !== false,
+    shorts_advance: prefs.shorts_advance === true,
   };
   void supabase.rpc('account_set_content_quality', { p_prefs: body }).then(({ error }) => {
     if (error) console.debug('Could not save content quality to the account');

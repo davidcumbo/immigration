@@ -16,6 +16,7 @@ import { ShortPeopleSuggestions, ShortCommunitySuggestions } from './ShortSugges
 import { useCommunitySuggestionFrequency } from '../../hooks/useCommunitySuggestionFrequency';
 import { useCommunitySuggestions } from '../../hooks/useCommunitySuggestions';
 import { prefersReducedMotion as platformPrefersReducedMotion } from '../../lib/reduceMotion';
+import { shortsAutoAdvance, shortsStartWithSound, subscribePlayback, usePlaybackMuted } from '../../lib/playbackPrefs';
 
 interface ShortsFeedProps {
   surface: ShortsSurface;
@@ -113,9 +114,12 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   // failure of its own. A count, not a timestamp: a revive and the re-ask it triggers can
   // share a millisecond, and that re-ask is a request of its own.
   const reviveCountRef = useRef(0);
-  // Muted by default: every mobile browser refuses to autoplay audio, and starting a feed
-  // with sound is hostile anyway. The choice is remembered for the session.
-  const [muted, setMuted] = useState(true);
+  // Settings › Sons e ecrã decides whether a Short opens with sound. A browser that
+  // refuses sound falls back to muted playback inside the player. The speaker button
+  // is for this visit; the switch is what the next visit opens with.
+  const [muted, setMuted] = usePlaybackMuted(shortsStartWithSound);
+  const [advance, setAdvance] = useState(shortsAutoAdvance);
+  useEffect(() => subscribePlayback(() => setAdvance(shortsAutoAdvance())), []);
 
   const { session, profile } = useAuth();
   const viewerId = session?.user.id;
@@ -830,7 +834,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
               muted={muted}
               onToggleMuted={toggleMuted}
               surface={surface}
-              onPlaybackComplete={visibility[index].isActive
+              onPlaybackComplete={visibility[index].isActive && advance
                 ? () => scrollToIndex(Math.min(index + 1, timeline.length - 1)) : undefined}
             />
           ) : (
@@ -852,7 +856,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
               surface={surface}
               onDismiss={handleDismiss}
               onCountsChange={handleCountsChange}
-              onPlaybackComplete={visibility[index].isActive
+              onPlaybackComplete={visibility[index].isActive && advance
                 ? () => scrollToIndex(Math.min(index + 1, timeline.length - 1)) : undefined}
             />
           ) : <div className="h-full w-full bg-black" aria-hidden="true" />}
