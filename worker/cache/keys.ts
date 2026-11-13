@@ -210,6 +210,8 @@ export const cacheKeys = {
    */
   // `n800` busts larger pre-1.0.12 pool KV/colo entries so isolates never re-parse them.
   feedPool: (pool: 'posts' | 'stories' | 'shorts_viral'): string => key('feed', 'pool', 'n800', pool),
+  /** Pre-built shared Home lite shell. Same for every viewer; no account id in the key. */
+  homeLiteShell: (): string => key('feed', 'home-lite-shell', 'v1'),
   feedRankerSettings: (): string => key('feed', 'ranker-settings'),
   /**
    * One hydrated feed card, by post id. Safe to share: feed_hydrate_posts forces the approved
