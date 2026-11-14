@@ -30,11 +30,91 @@ interface Env {
 class RetryableError extends Error {}
 
 const RUNTIME_WAIT_MS = 120_000;
+/** apps/ai returns this when ASSISTANT_MODEL_* is empty — replace via Workers AI proxy. */
+const CANNED_SIMPLE =
+  "Posso continuar por aqui. Leis, documentos, pagamentos e reservas são tratados à parte, e uma pessoa confirma.";
+
+function isCannedSimple(text: unknown): boolean {
+  return typeof text === "string" && text.includes("Posso continuar por aqui. Leis, documentos");
+}
+
+/** Stream a short Workers AI reply through immigration-ai → immigration model proxy. */
+async function fillSimpleModelReply(
+  event: PanfiloChatEventV1,
+  env: Env,
+): Promise<string | null> {
+  const secret = env.AI_RUNTIME_SHARED_SECRET?.trim() || "";
+  if (!secret || !env.AI_RUNTIME) return null;
+  const message = String(event.payload?.message || "").trim().slice(0, 280);
+  if (!message) return null;
+  const agent = event.agent === "business_agent" ? "business" : "trip";
+  const system =
+    agent === "business"
+      ? "You are Panfilo.ai for HIMMIH Business. Answer briefly in the member's language. No legal, visa, payment or booking advice."
+      : "You are Panfilo.ai on HIMMIH. Answer briefly in the member's language. No legal, visa, payment or booking advice.";
+  try {
+    const res = await env.AI_RUNTIME.fetch(
+      new Request("https://immigration-ai.internal/v1/internal/assistant-chat", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${secret}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "@cf/meta/llama-3.2-3b-instruct",
+          stream: true,
+          max_tokens: 180,
+          temperature: 0.2,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: message },
+          ],
+        }),
+      }),
+    );
+    if (!res.ok || !res.body) {
+      console.log(JSON.stringify({ msg: "panfilo_simple_model_proxy", status: res.status }));
+      return null;
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let text = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const raw = trimmed.slice(5).trim();
+        if (!raw || raw === "[DONE]") continue;
+        try {
+          const payload = JSON.parse(raw) as { choices?: Array<{ delta?: { content?: unknown } }> };
+          const piece = payload.choices?.[0]?.delta?.content;
+          if (typeof piece === "string" && piece) text += piece;
+        } catch {
+          /* ignore partial SSE JSON */
+        }
+      }
+    }
+    const out = text.trim().slice(0, 2000);
+    return out && !isCannedSimple(out) ? out : null;
+  } catch (error) {
+    console.log(JSON.stringify({
+      msg: "panfilo_simple_model_proxy_error",
+      error: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+    }));
+    return null;
+  }
+}
 
 async function forwardToAiRuntime(
   event: PanfiloChatEventV1,
   env: Env,
-  live: { ndjsonTokens: boolean } = { ndjsonTokens: false },
+  live: { ndjsonTokens: boolean; suppressedCanned: boolean } = { ndjsonTokens: false, suppressedCanned: false },
 ): Promise<Record<string, unknown>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RUNTIME_WAIT_MS);
@@ -66,7 +146,7 @@ async function readRuntime(
   event: PanfiloChatEventV1,
   env: Env,
   signal: AbortSignal,
-  live: { ndjsonTokens: boolean },
+  live: { ndjsonTokens: boolean; suppressedCanned: boolean },
 ): Promise<Record<string, unknown>> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (env.AI_RUNTIME_SHARED_SECRET) {
@@ -96,6 +176,11 @@ async function readRuntime(
   const take = async (line: string) => {
     const parsed = readRuntimeLine(line);
     if (parsed.kind === "token") {
+      // Do not SSE the canned fallback — fillSimpleModelReply replaces it after the result line.
+      if (isCannedSimple(parsed.text)) {
+        live.suppressedCanned = true;
+        return;
+      }
       live.ndjsonTokens = true;
       await pushSession(event, env, `${event.event_id}:token:${parsed.index}`, "token", {
         text: parsed.text,
@@ -123,6 +208,33 @@ async function readRuntime(
   }
   if (buffer.trim()) await take(buffer);
   if (!result) throw new RetryableError("ai_runtime_empty");
+  const answer = result.answer as { text?: unknown } | undefined;
+  if (live.suppressedCanned || isCannedSimple(answer?.text)) {
+    const filled = await fillSimpleModelReply(event, env);
+    if (filled) {
+      const pieces: string[] = [];
+      for (let i = 0; i < filled.length; i += 48) pieces.push(filled.slice(i, i + 48));
+      for (let index = 0; index < pieces.length; index += 1) {
+        live.ndjsonTokens = true;
+        await pushSession(event, env, `${event.event_id}:model:${index}`, "token", {
+          text: pieces[index],
+          index,
+          lane: assistantLane(event.payload.intent),
+        });
+      }
+      result = {
+        ...result,
+        answer: {
+          ...(typeof answer === "object" && answer ? answer : {}),
+          text: filled,
+          confidence: "low",
+          requires_human_review: false,
+          via: "workers_ai_proxy",
+        },
+        stream_tokens: [],
+      };
+    }
+  }
   return { ...result, stream_tokens: [] };
 }
 
@@ -227,18 +339,22 @@ export default {
         // Drain Redis while the model runs so tokens reach the DO before the final line.
         // Stop the pump once NDJSON tokens arrive — Redis then only duplicates that stream.
         const redisOn = !!(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN);
-        const live = { ndjsonTokens: false };
+        const live = { ndjsonTokens: false, suppressedCanned: false };
         let pump = redisOn;
         const redisPump = (async () => {
           while (pump) {
-            if (!live.ndjsonTokens) await fanOutRedisTokens(body, env);
+            // Skip Redis while NDJSON streams real tokens, and when the canned
+            // fallback was suppressed (Redis would re-inject that same canned text).
+            if (!live.ndjsonTokens && !live.suppressedCanned) await fanOutRedisTokens(body, env);
             await new Promise((resolve) => setTimeout(resolve, 400));
           }
         })();
         try {
           const result = await forwardToAiRuntime(body, env, live);
           pump = false;
-          await notifySession(body, result, env, { skipRedis: live.ndjsonTokens });
+          await notifySession(body, result, env, {
+            skipRedis: live.ndjsonTokens || live.suppressedCanned,
+          });
           msg.ack();
         } finally {
           pump = false;
