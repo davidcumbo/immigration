@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { CreditCard, Landmark, Loader2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ComponentType } from 'react';
+import { Coins, CreditCard, Landmark, Loader2 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
 import { cn } from '../../lib/utils';
@@ -88,6 +88,7 @@ export function PaymentMethodSheet({
   // State lags a click: the ref is what makes a second click in the same frame a no-op.
   const inFlight = useRef(false);
   const cardButton = useRef<HTMLButtonElement>(null);
+  const [CryptoPanel, setCryptoPanel] = useState<ComponentType<{ onBack: () => void }> | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -159,6 +160,11 @@ export function PaymentMethodSheet({
     else onClose();
   };
 
+  const openCrypto = () => {
+    if (inFlight.current) return;
+    void import('./CryptoPayPanel').then((mod) => setCryptoPanel(() => mod.CryptoPayPanel));
+  };
+
   const currencyName = pluralCurrencyName(currency, localeTag(language));
   const statusKey = busy === 'card' ? (closeRefused ? 'payCardStillOpening' : 'payCardOpening') : null;
   const cardDescription = [`${ids}-card-promise`, ...(recurringPriceLabel === undefined ? [] : [`${ids}-card-terms`]), `${ids}-card-charge`].join(' ');
@@ -193,6 +199,9 @@ export function PaymentMethodSheet({
           </div>
         )}
 
+        {CryptoPanel ? (
+          <CryptoPanel onBack={() => setCryptoPanel(null)} />
+        ) : (
         <div role="group" aria-labelledby={`${ids}-method`} className="space-y-3">
           <button
             ref={cardButton}
@@ -235,7 +244,23 @@ export function PaymentMethodSheet({
               {recurringPriceLabel !== undefined && <span id={`${ids}-manual-terms`} className="text-xs font-semibold">{t('payPlanManualTerms')}</span>}
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={openCrypto}
+            disabled={busy !== null}
+            aria-labelledby={`${ids}-crypto-title`}
+            aria-describedby={`${ids}-crypto-promise`}
+            className={cn(OPTION_CLASS, 'border-border bg-input text-foreground hover:border-accent')}
+          >
+            <Coins aria-hidden="true" size={18} className="mt-0.5 shrink-0" />
+            <span className="flex min-w-0 flex-col gap-1">
+              <span id={`${ids}-crypto-title`} className="text-sm font-bold">{t('payMethodCryptoTitle')}</span>
+              <span id={`${ids}-crypto-promise`} className="text-xs font-semibold">{t('payMethodCryptoPromise')}</span>
+            </span>
+          </button>
         </div>
+        )}
 
         {/* The live region exists before it is filled, so a screen reader announces what arrives in it. */}
         <div role="status">

@@ -1,13 +1,18 @@
-# HIMMIH platform version
+﻿# HIMMIH platform version
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.56** |
-| **Name** | Business Panfilo: guide chips stay in chat above composer |
+| **Version** | **1.0.57** |
+| **Name** | Crypto wallets: USDT and USDC pay + admin |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.57 contents
+
+- Pay with cryptocurrency (USDT / USDC) beside card and bank transfer: networks, QR images, copy address; nothing credits until staff confirm
+- Admin Finanças → Criptomoedas: edit assets/networks/addresses/QR behind `financial_crypto` security code; RLS select-only; writes via gated RPCs
 
 ## 1.0.56 contents
 
