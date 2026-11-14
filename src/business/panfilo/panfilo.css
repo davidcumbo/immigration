@@ -65,6 +65,24 @@
 @media (prefers-reduced-motion: reduce) { .biz-panfilo-dots span { animation: none; opacity: 0.7; } }
 
 .biz-panfilo-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Mid-chat guide: stay above the composer so the member can always pick a next ask. */
+.biz-panfilo-suggestions--composer {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 0 12px 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  background: var(--biz-bg);
+}
+.biz-panfilo-suggestions--composer .biz-panfilo-chip {
+  flex: none;
+  max-width: min(280px, 78vw);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .biz-panfilo-chip {
   padding: 9px 14px; border-radius: 999px; border: 1px solid var(--biz-border); background: var(--biz-surface);
   color: var(--biz-text); font-size: calc(14px * var(--a11y-text, 1)); font-weight: 600; text-align: left; transition: border-color 150ms ease;

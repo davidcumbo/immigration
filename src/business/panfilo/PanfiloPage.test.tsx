@@ -94,11 +94,15 @@ describe('Panfilo.ai for business, the page', () => {
     ]);
     routes['/api/biz/panfilo/tool'] = () => Response.json({ data: { status: 'ok', name: 'save_job_draft', kind: 'write', result: { id: JOB, status: 'DRAFT', link: `/jobs/${JOB}/edit` } } });
     await render();
-    await vi.waitFor(() => expect(text()).toContain('I’m Panfilo.ai for business'));
+    await vi.waitFor(() => expect(text()).toContain('We’re Panfilo.ai for business'));
+    expect(container!.querySelector('[data-testid="biz-panfilo-suggestions"]')).not.toBeNull();
 
     const suggestion = [...container!.querySelectorAll('button')].find((button) => button.textContent === 'Write a job ad for a bilingual tour guide')!;
     await act(async () => { suggestion.click(); });
     await vi.waitFor(() => expect(text()).toContain('Here is the ad.'));
+    // After the first turn, guide chips stay above the composer so the member can pick another ask.
+    expect(container!.querySelector('[data-testid="biz-panfilo-suggestions-composer"]')).not.toBeNull();
+    expect(container!.querySelector('[data-testid="biz-panfilo-suggestions"]')).toBeNull();
 
     const turn = requests.find((request) => request.url === '/api/biz/panfilo/turn')!;
     expect(turn.body).toMatchObject({ org_id: ORG, message: 'Write a job ad for a bilingual tour guide', language: 'en' });
