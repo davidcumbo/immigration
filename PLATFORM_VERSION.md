@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.69** |
-| **Name** | Shorts suggestions: glass tiles on colour wash |
-| **Declared** | 2026-11-14 |
+| **Version** | **1.0.70** |
+| **Name** | Path drawer: glass to the phone bottom |
+| **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.70 contents
+
+- Path drawer stretches with `inset-y-0` (not `100dvh`) and drops bottom shell padding so no black gap under the glass on phone
 
 ## 1.0.69 contents
 

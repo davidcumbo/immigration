@@ -279,16 +279,14 @@ export function ShortPathDrawer({
           // The list scrolls vertically; horizontal gestures are ours (swipe to close).
           touchAction: 'pan-y',
           pointerEvents: open ? 'auto' : 'none',
-          // Full-height on a phone: the notch/status bar sits ABOVE the sheet head, so the
-          // head keeps its own position and 58px height instead of being drawn under it.
+          // Notch clearance on the head only — never pad the shell bottom: that left a black
+          // strip of the backdrop under the glass on phones (owner, 2026-11-15).
           paddingTop: 'env(safe-area-inset-top)',
-          paddingBottom: 'env(safe-area-inset-bottom)',
         }}
         className={cn(
-          // Phone: flush to every edge like the Short (100dvh, no corner cut showing the video).
-          // Desktop: 420px right drawer with the left-side radius the liquid system uses.
-          'ui-liquid-dialog ui-liquid-dialog--drawer relative w-full sm:w-[420px]',
-          'h-[100dvh] max-h-[100dvh]',
+          // Phone: stretch to the fixed overlay (inset-0), not 100dvh — dvh vs layout viewport
+          // left a black gap at the bottom. Desktop: 420px right drawer with liquid radius.
+          'ui-liquid-dialog ui-liquid-dialog--drawer absolute inset-y-0 right-0 w-full sm:w-[420px]',
           // Important: surface.css sets drawer radius with higher specificity than utilities.
           '!rounded-none sm:!rounded-l-[var(--ui-radius)]',
           'flex flex-col overflow-hidden',
@@ -306,8 +304,9 @@ export function ShortPathDrawer({
           </button>
         </div>
 
-        {/* No scrollbar chrome — phone must not show a track; desktop Path list scrolls the same. */}
-        <div className="scrollbar-hide flex-1 overflow-y-auto overscroll-contain pb-6">
+        {/* No scrollbar chrome — phone must not show a track; desktop Path list scrolls the same.
+            Home-indicator clearance lives on the list, so the glass still paints to the edge. */}
+        <div className="scrollbar-hide flex-1 overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           {/* Context: what the panel is about, and honestly on what basis. */}
           {(destinationName || basisLabel) && (
             <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-1">
