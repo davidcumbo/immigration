@@ -1213,35 +1213,80 @@ body.no-nav main {
   .suggestion-rail::-webkit-scrollbar { display: none; height: 0; }
 }
 
-/* An interstitial between Shorts shares the feed card actions, with a larger portrait. */
+/* Shorts interstitial: 2×2 suggestion tiles, swipe between pages of four. */
 .shorts-people-suggestions {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   height: 100%; min-height: 0; gap: 12px;
   padding: max(64px, env(safe-area-inset-top)) 0 max(32px, env(safe-area-inset-bottom));
 }
-.shorts-people-rail {
-  display: flex; width: 100%; flex: 1; min-height: 0; max-height: 420px;
-  gap: 16px; padding: 0 max(20px, calc((100% - min(74vw, 288px)) / 2)) 4px;
+.shorts-suggestion-board {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  width: 100%; flex: 1; min-height: 0; max-height: min(68vh, 560px);
+}
+.shorts-suggestion-pages {
+  display: flex; width: 100%; flex: 1; min-height: 0;
   overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
-:is(#root, body) .shorts-people-rail .suggestion-card {
-  height: 100%; width: min(74vw, 288px); padding: 16px;
-  scroll-snap-align: center; --suggestion-action-height: 32px; --suggestion-action-size: 12px;
+.shorts-suggestion-pages::-webkit-scrollbar { display: none; height: 0; }
+.shorts-suggestion-page {
+  box-sizing: border-box;
+  flex: 0 0 100%; width: 100%; height: 100%;
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+  gap: 10px; padding: 0 16px; margin: 0; list-style: none;
+  scroll-snap-align: start; scroll-snap-stop: always;
 }
-.shorts-people-rail .suggestion-card > a:first-of-type {
-  height: 45%; max-height: 180px; aspect-ratio: 1; margin-bottom: 10px;
+:is(#root, body) .shorts-suggestion-page .suggestion-card {
+  position: relative;
+  /* Beat the rail's fixed h/w utilities so the 2×2 cell fills. */
+  height: 100% !important; width: 100% !important; min-width: 0; min-height: 0;
+  flex-shrink: 1;
+  padding: 12px 10px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #131315;
+  color: #fff;
+  scroll-snap-align: unset;
+  --suggestion-action-height: 34px; --suggestion-action-size: 12px;
 }
-.shorts-people-rail .suggestion-card > a:first-of-type > :is(img, div) { height: 100%; width: 100%; }
-:is(#root, body) .shorts-people-rail .suggestion-card p { font-size: clamp(14px, 4vw, 18px); }
-:is(#root, body) .shorts-people-rail .suggestion-card p + p { font-size: calc(12px * var(--a11y-text, 1)); margin-top: 4px; }
+.shorts-suggestion-page .suggestion-card > a:first-of-type {
+  height: auto; max-height: none; width: auto; aspect-ratio: 1;
+  margin: 4px auto 8px; flex: 0 0 auto;
+}
+.shorts-suggestion-page .suggestion-card > a:first-of-type > :is(img, div) {
+  height: min(72px, 22vw); width: min(72px, 22vw);
+}
+:is(#root, body) .shorts-suggestion-page .suggestion-card p {
+  font-size: clamp(12px, 3.4vw, 14px); color: #fff; line-height: 1.2;
+}
+:is(#root, body) .shorts-suggestion-page .suggestion-card p + p {
+  font-size: calc(11px * var(--a11y-text, 1)); margin-top: 4px; color: #d7dadc;
+}
+.shorts-suggestion-page .suggestion-card .suggestion-card-action [&>button],
+.shorts-suggestion-page .suggestion-card > button.suggestion-card-action {
+  min-height: 34px; border-radius: 8px;
+}
+.shorts-suggestion-dots {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 12px;
+}
+.shorts-suggestion-dot {
+  width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35); cursor: pointer;
+}
+.shorts-suggestion-dot--active { width: 7px; height: 7px; background: #fff; }
 
-:is(#root, body) .shorts-people-suggestions h2 { margin: 0; color: #fff; font-size: clamp(16px, 4vw, 22px); white-space: nowrap; text-wrap: nowrap; }
+:is(#root, body) .shorts-people-suggestions h2 {
+  margin: 0; color: #fff; font-size: clamp(16px, 4vw, 22px);
+  white-space: nowrap; text-wrap: nowrap;
+}
 
-.shorts-community-rail .suggestion-card > a:first-of-type { width: 100%; aspect-ratio: auto; }
 @media (max-height: 500px) {
   .shorts-people-suggestions { padding-top: 56px; padding-bottom: 12px; gap: 8px; }
-  :is(#root, body) .shorts-people-rail .suggestion-card { padding: 10px; }
-  .shorts-people-rail .suggestion-card > a:first-of-type { height: 32%; margin-bottom: 4px; }
+  .shorts-suggestion-board { max-height: none; gap: 8px; }
+  :is(#root, body) .shorts-suggestion-page .suggestion-card { padding: 8px; }
+  .shorts-suggestion-page .suggestion-card > a:first-of-type > :is(img, div) {
+    height: min(56px, 18vw); width: min(56px, 18vw);
+  }
 }
 
 /* Settings › Qualidade dos conteúdos. Only the exact attribute this module writes is read. */

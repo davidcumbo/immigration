@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.65** |
-| **Name** | Shorts Path drawer flush to phone bottom |
+| **Version** | **1.0.66** |
+| **Name** | Shorts suggestions: 2×2 swipe pages |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.66 contents
+
+- People and community suggestion slides in Shorts: four tiles per page (2×2), swipe between pages, page dots
 
 ## 1.0.65 contents
 
