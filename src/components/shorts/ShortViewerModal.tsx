@@ -100,7 +100,7 @@ function ShortViewerChrome({
   return (
     <div
       className={cn(
-        // Phone: Instagram-style open — the Short is the whole screen. Computer unchanged.
+        // Phone: edge-to-edge open — the Short is the whole screen. Computer unchanged.
         'fixed inset-0 z-[120] flex overscroll-none bg-black',
         'items-stretch justify-stretch',
         'md:items-center md:justify-center md:bg-black/85 md:p-4',

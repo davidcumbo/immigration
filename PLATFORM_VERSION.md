@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Version** | **1.0.62** |
-| **Name** | Shorts: Instagram-style fullscreen open on phone |
+| **Name** | Shorts: edge-to-edge fullscreen open on phone |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
