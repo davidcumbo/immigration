@@ -137,7 +137,7 @@ async def _open_new_pool(database_url: str) -> Any:
         name="panfilo-checkpoints",
         reconnect_timeout=30,
     )
-        try:
+    try:
         await pool.open(wait=True, timeout=30)
         saver = AsyncPostgresSaver(pool)
         try:
