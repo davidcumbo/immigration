@@ -252,24 +252,19 @@ export const DEFAULT_SHORTS_CONFIG: ShortsConfig = Object.freeze({
 });
 
 /**
- * How a Short's frame sits in the player: whole, never cropped, never stretched.
+ * How a Short's frame sits in the player: fill the phone edge to edge (top and sides),
+ * never stretched.
  *
- * The player is the phone's own screen, and its shape is not 9:16: most phones are about
- * 9:19.5, older ones 9:16, the desktop column something else again. This used to `cover`
- * anything up to 0.62 wide, on the theory that the crop was imperceptible — on a 390×844
- * iPhone a 9:16 Short lost about 18 % of its width, 42 px on each side, and captions
- * burned into the video were cut at both edges (owner, 2026-10-15: "não pode cortar o
- * short nas laterais"). `contain` gives the frame the full width of a screen narrower than
- * it, with the remaining height left black above and below; on a screen of the video's own
- * shape it fills it exactly, as before. Landscape and square videos were already contained.
- *
- * Still a function of the frame, so every place that shows a Short — the player, the
- * composer's preview, the Ads placement preview — answers this in one place.
+ * Phones are usually taller than 9:16 (~9:19.5). `contain` left black bands above and
+ * below a 9:16 clip. Owner 2026-11-14: the open Short must reach the top and the sides of
+ * the phone — so `cover` fills the canvas; a little may be cropped on the long edges of a
+ * taller screen. Landscape / square clips are covered the same way. Every playback surface
+ * (player, composer preview, Ads placement) answers through this one function.
  */
 export function shortFitMode(width: number | null, height: number | null): 'cover' | 'contain' {
   void width;
   void height;
-  return 'contain';
+  return 'cover';
 }
 
 /** Human-readable duration for a caption row: 42 -> "0:42". */

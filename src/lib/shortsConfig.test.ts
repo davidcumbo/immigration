@@ -45,22 +45,21 @@ describe('planUploadParts', () => {
 });
 
 describe('shortFitMode', () => {
-  it('never crops a vertical Short: a 9:16 frame keeps its full width on a taller phone screen', () => {
-    // Covered into a 390×844 screen, 9:16 lost 42 px on each side (captions cut at both edges).
-    expect(shortFitMode(1080, 1920)).toBe('contain'); // 9:16
-    expect(shortFitMode(720, 1280)).toBe('contain');
-    expect(shortFitMode(886, 1920)).toBe('contain'); // 9:19.5, a phone screen recording
+  it('fills the phone canvas edge to edge (cover) for vertical Shorts', () => {
+    expect(shortFitMode(1080, 1920)).toBe('cover'); // 9:16
+    expect(shortFitMode(720, 1280)).toBe('cover');
+    expect(shortFitMode(886, 1920)).toBe('cover'); // 9:19.5
   });
 
-  it('contains a landscape or square video rather than cropping the subject out', () => {
-    expect(shortFitMode(1920, 1080)).toBe('contain');
-    expect(shortFitMode(1080, 1080)).toBe('contain');
-    expect(shortFitMode(1080, 1350)).toBe('contain'); // 4:5
+  it('covers landscape and square clips the same way', () => {
+    expect(shortFitMode(1920, 1080)).toBe('cover');
+    expect(shortFitMode(1080, 1080)).toBe('cover');
+    expect(shortFitMode(1080, 1350)).toBe('cover'); // 4:5
   });
 
-  it('never stretches and never crops when the dimensions are unknown', () => {
-    expect(shortFitMode(null, null)).toBe('contain');
-    expect(shortFitMode(0, 0)).toBe('contain');
+  it('still covers when dimensions are unknown', () => {
+    expect(shortFitMode(null, null)).toBe('cover');
+    expect(shortFitMode(0, 0)).toBe('cover');
   });
 });
 

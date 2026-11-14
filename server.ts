@@ -586,6 +586,10 @@ async function startServer() {
     "/api/profile/",
     "/api/stories/",
     "/api/assets/",
+    // Auth gateway: without this, POST /api/auth/* falls through to Vite and the form shows
+    // "Sign-in is temporarily unavailable". Needs DEV_WORKER_ORIGIN (local wrangler) — proxying
+    // to production hits Cloudflare's bot challenge from Node.
+    "/api/auth/",
   ];
   const PROXIED_EXACT = new Set(["/api/upload", "/api/sign", "/api/delete"]);
 
@@ -599,7 +603,7 @@ async function startServer() {
       const headers = new Headers();
       // Only the headers the Worker actually reads. Forwarding the browser's Host/Origin
       // wholesale would make the upstream see requests for 127.0.0.1.
-      for (const name of ["authorization", "content-type", "range", "if-none-match", "accept"]) {
+      for (const name of ["authorization", "content-type", "range", "if-none-match", "accept", "origin"]) {
         const value = req.headers[name];
         if (typeof value === "string") headers.set(name, value);
       }

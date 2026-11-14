@@ -143,15 +143,13 @@ describe('ShortPlayer', () => {
     expect(host.querySelector('img')).not.toBeNull();
   });
 
-  it('shows the whole frame of a 9:16 Short — never cropped at the sides — video and poster alike', async () => {
+  it('fills the canvas edge to edge (cover) for video and poster alike', async () => {
     await render();
     const poster = host.querySelector('img')!;
-    // object-contain: on a phone narrower than 9:16 the frame takes the full width and the
-    // leftover height stays black; object-cover cut ~18 % of the width off a 390×844 iPhone.
-    expect(video()!.className).toContain('object-contain');
-    expect(video()!.className).not.toContain('object-cover');
-    expect(poster.className).toContain('object-contain');
-    expect(poster.className).not.toContain('object-cover');
+    expect(video()!.className).toContain('object-cover');
+    expect(video()!.className).not.toContain('object-contain');
+    expect(poster.className).toContain('object-cover');
+    expect(poster.className).not.toContain('object-contain');
   });
 
   it('sets src on the element itself, so a failed request is reported to the player', async () => {
@@ -499,8 +497,8 @@ describe('ShortPlayer', () => {
       // Only the pool's own elements carry this: sound unlocked once is kept from card to card.
       expect(video()!.hasAttribute('webkit-playsinline')).toBe(true);
       expect(video()!.getAttribute('aria-label')).toBe('Estude em Lisboa');
-      // A sponsored 9:16 clip follows the Shorts rule too: never cropped at the sides.
-      expect(video()!.className).toContain('object-contain');
+      // Sponsored 9:16 clips follow the same edge-to-edge cover rule.
+      expect(video()!.className).toContain('object-cover');
     });
 
     it('records nothing for the Shorts ranking — no impression, view, progress or completion', async () => {

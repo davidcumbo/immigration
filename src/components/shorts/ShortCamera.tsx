@@ -311,12 +311,11 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
       data-testid="short-camera">
       {/* A size container, so the grid below can work out the shown frame's size in CSS. */}
       <div className="relative min-h-0 flex-1 overflow-hidden [container-type:size]">
-        {/* The whole frame, never cropped: what is shown is exactly what is recorded, and
-            exactly what viewers will see (shortFitMode is always contain). A cover preview
-            hid the sides of a 9:16 take on a taller phone screen. */}
+        {/* Same cover fill as playback (shortFitMode): reaches the phone top and sides.
+            What is recorded is still the full sensor frame; the preview matches how viewers see it. */}
         <video
           ref={videoRef}
-          className={cn('h-full w-full object-contain', facing === 'user' && '-scale-x-100')}
+          className={cn('h-full w-full object-cover', facing === 'user' && '-scale-x-100')}
           onLoadedMetadata={(event) => {
             const { videoWidth: w, videoHeight: h } = event.currentTarget;
             setFrame(w > 0 && h > 0 ? { w, h } : null);
