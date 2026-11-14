@@ -1,13 +1,17 @@
-# HIMMIH platform version
+﻿# HIMMIH platform version
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.71** |
-| **Name** | Shorts ads: Shorts-style avatar + IMAGE in the reel |
+| **Version** | **1.0.72** |
+| **Name** | Path drawer: kill surface.css 24px max-height gap |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.72 contents
+
+- Path drawer adds `h-full` so surface.css `max-height: calc(100dvh - 24px)` no longer leaves a black strip under the glass
 
 ## 1.0.71 contents
 
