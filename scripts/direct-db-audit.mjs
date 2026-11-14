@@ -133,7 +133,10 @@ import path from 'node:path';
 // 2026-11-13: 667 — the signed-in member saves Qualidade dos conteúdos with one own-row RPC
 // (account_set_content_quality in src/lib/accountContentQuality.ts, +1). Authenticated only;
 // the function takes no user id. Same class of write as the look and accessibility save.
-const BASELINE = 667;
+// 2026-11-14: 674 — Pins social map client (src/lib/pinMapAvatarsClient.ts, +7): viewport
+// avatar RPC, own-row ensure/place/style reads+writes, pin comment insert + list RPC.
+// Same direct-Supabase class as geoPinsClient (RLS-owned spatial surface, no Worker cache yet).
+const BASELINE = 674;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
