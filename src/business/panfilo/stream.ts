@@ -41,6 +41,8 @@ export interface PanfiloTurnOptions {
 
 const HEADERS_MS = 45_000;
 const IDLE_MS = 20_000;
+/** Matches immigration-panfilo RUNTIME_WAIT_MS — case SSE has no keep-alive until the first token. */
+const QUEUED_MS = 120_000;
 const STREAM_ERRORS = new Set(['upstream', 'timeout', 'interrupted', 'empty']);
 
 function readLimit(value: unknown): PanfiloLimit | null {
@@ -156,12 +158,19 @@ export async function streamPanfiloTurn(options: PanfiloTurnOptions): Promise<Pa
       const ids = queuedTurnIds(queued);
       if (!queued?.caseId || !ids) throw new PanfiloTurnError('unavailable');
       options.onStart?.(ids);
+      windowMs = QUEUED_MS;
+      restart();
       let answer = '';
       let streamed = false;
+      let failed = false;
       const end = new AbortController();
-      options.signal?.addEventListener('abort', () => end.abort());
+      const onAbort = () => end.abort();
+      controller.signal.addEventListener('abort', onAbort);
+      options.signal?.addEventListener('abort', onAbort);
       try {
         await openBusinessCaseStream(queued.caseId, (type, data) => {
+          restart();
+          if (type === 'agent_error') failed = true;
           const next = applyRuntimeEvent({ text: answer, streamed }, type, data);
           answer = next.text;
           streamed = next.streamed;
@@ -170,8 +179,11 @@ export async function streamPanfiloTurn(options: PanfiloTurnOptions): Promise<Pa
         }, end.signal);
       } catch {
         // Aborting the stream after the answer is the end of the turn.
+      } finally {
+        controller.signal.removeEventListener('abort', onAbort);
       }
-      if (!answer.trim()) throw new PanfiloTurnError('empty');
+      if (failed && !answer.trim()) throw new PanfiloTurnError('unavailable');
+      if (!answer.trim()) throw new PanfiloTurnError(stalled ? 'timeout' : 'empty');
       return { ...ids, text: answer, usage: null };
     }
     if (!response.ok || !response.body) throw await refusal(response);

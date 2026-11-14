@@ -405,6 +405,39 @@ describe('streamAssistantTurn — its clocks', () => {
     page.show();
     expect(await pending).toMatchObject({ kind: 'suspended' });
   });
+
+  it('waits on the case stream with queuedMs, not the short idle window, after a 202', async () => {
+    __setAssistantStreamWindowsForTests({ idleMs: 40, queuedMs: 250 });
+    const caseId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, request?: RequestInit) => {
+      if (request?.signal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
+      const url = String(input);
+      if (url.includes('/api/ai/turn')) {
+        return new Response(JSON.stringify({
+          status: 'queued',
+          caseId,
+          conversationId: 'journey:user',
+          eventId: IDS.assistantMessageId,
+          clientMessageId: IDS.userMessageId,
+        }), { status: 202, headers: { 'content-type': 'application/json' } });
+      }
+      // First token arrives after the short idle would have fired, still inside queuedMs.
+      const body = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          await sleep(90);
+          controller.enqueue(encoder.encode(`event: agent_response\ndata: ${JSON.stringify({ text: 'Perfil ok.', lane: 'chat' })}\n\n`));
+          controller.close();
+        },
+      });
+      return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }));
+    expect(await turn()).toEqual({
+      conversationId: 'journey:user',
+      userMessageId: IDS.userMessageId,
+      assistantMessageId: IDS.assistantMessageId,
+      text: 'Perfil ok.',
+    });
+  });
 });
 
 describe('getJourneyConversation', () => {

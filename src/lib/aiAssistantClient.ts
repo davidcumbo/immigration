@@ -334,16 +334,25 @@ export async function reviewJourneyDocument(documentId: string, language: string
 }
 
 /**
- * The stream's two clocks. Before the response arrives the server takes the lock, reads the
+ * The stream's clocks. Before the response arrives the server takes the lock, reads the
  * context and reserves the money — normally 1–3 s, bounded on its side at about 40 s when the
- * database is slow. Once it has arrived, no byte for `idleMs` means the connection died: the
- * server sends a keep-alive comment at most every 5 s for the whole turn.
+ * database is slow. Once a streaming body has arrived, no byte for `idleMs` means the connection
+ * died: the server sends a keep-alive comment at most every 5 s for the whole turn.
+ *
+ * A `202` hands the turn to apps/ai via the case session. That path has no keep-alive on the
+ * SSE until the first token (container cold start + LangGraph can take a minute), so `queuedMs`
+ * matches the panfilo consumer's wait (120 s) and restarts on every case-session event.
  */
 interface StreamWindows {
   headersMs: number;
   idleMs: number;
+  queuedMs: number;
 }
-const STREAM_WINDOWS: Readonly<StreamWindows> = Object.freeze({ headersMs: 45_000, idleMs: 20_000 });
+const STREAM_WINDOWS: Readonly<StreamWindows> = Object.freeze({
+  headersMs: 45_000,
+  idleMs: 20_000,
+  queuedMs: 120_000,
+});
 let streamWindows: StreamWindows = { ...STREAM_WINDOWS };
 export function __setAssistantStreamWindowsForTests(windows: Partial<StreamWindows> = {}): void {
   streamWindows = { ...STREAM_WINDOWS, ...windows };
@@ -454,13 +463,19 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
       const ids = queuedTurnIds(queued);
       if (!queued?.caseId || !ids) throw new AssistantError('unavailable');
       options.onStart?.(ids);
+      // Case-session SSE has no keep-alive until the first token; use the queued window.
+      windowMs = streamWindows.queuedMs;
+      restartClock();
       let answer = '';
       let streamed = false;
+      let failed = false;
       const stop = new AbortController();
       const onAbort = () => stop.abort();
       controller.signal.addEventListener('abort', onAbort);
       try {
         await openPanfiloCaseStream(queued.caseId, (type, data) => {
+          restartClock();
+          if (type === 'agent_error') failed = true;
           const next = applyRuntimeEvent({ text: answer, streamed }, type, data);
           answer = next.text;
           streamed = next.streamed;
@@ -472,7 +487,8 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
       } finally {
         controller.signal.removeEventListener('abort', onAbort);
       }
-      if (!answer.trim()) throw new AssistantError('empty');
+      if (failed && !answer.trim()) throw new AssistantError('unavailable');
+      if (!answer.trim()) throw new AssistantError(stalledByUs ? 'timeout' : 'empty');
       return { ...ids, text: answer };
     }
     if (!response.ok || !response.body) throw errorFromRefusal(response, await response.json().catch(() => null));
