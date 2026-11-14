@@ -99,7 +99,12 @@ function ShortViewerChrome({
   const chromeTop = cn('short-chrome', 'short-chrome--top', chromeIdle && 'short-chrome--idle');
   return (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#1a1a1b] md:bg-black/85 md:p-4"
+      className={cn(
+        // Phone: Instagram-style open — the Short is the whole screen. Computer unchanged.
+        'fixed inset-0 z-[120] flex overscroll-none bg-black',
+        'items-stretch justify-stretch',
+        'md:items-center md:justify-center md:bg-black/85 md:p-4',
+      )}
       role="dialog"
       aria-modal="true"
       aria-label="Visualizador de Shorts"
@@ -117,7 +122,11 @@ function ShortViewerChrome({
         <X size={20} strokeWidth={2.8} />
       </button>
       <div
-        className="relative h-full w-full overflow-hidden bg-black md:h-[calc(100dvh-2rem)] md:w-auto md:aspect-[9/16] md:rounded-sm md:border md:border-white/15"
+        className={cn(
+          'relative overflow-hidden bg-black',
+          'h-[100dvh] w-[100vw] max-w-[100vw]',
+          'md:h-[calc(100dvh-2rem)] md:w-auto md:max-w-none md:aspect-[9/16] md:rounded-sm md:border md:border-white/15',
+        )}
         onMouseDown={(event) => event.stopPropagation()}
       >
         {isLoading ? (
