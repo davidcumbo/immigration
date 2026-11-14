@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.61** |
-| **Name** | Crypto pay: load wallets via pay RPCs on Android Chrome |
+| **Version** | **1.0.62** |
+| **Name** | Shorts: Instagram-style fullscreen open on phone |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.62 contents
+
+- Phone only: ShortViewerModal opens edge-to-edge (`100dvh` / black shell); desktop framed player unchanged
+- Opening shell only — no fit mode, ShortsPage, or ShortPlayer changes
 
 ## 1.0.61 contents
 
