@@ -11,7 +11,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.48 contents
 
-- Bridge: when the still-old `immigration-ai` container returns a simple-path visa refusal, `worker-panfilo` replaces it with the journey Claude stack (travel/visa process allowed)
+- Bridge: when the still-old `immigration-ai` container returns a simple-path visa refusal, `worker-panfilo` replaces it with the journey model stack (travel/visa process allowed)
 - Hold NDJSON tokens until the result so a refusal never flashes before the repair
 - Re-allow `claude-haiku-5-5` in `worker-panfilo` for that repair call
 
