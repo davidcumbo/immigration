@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.55** |
-| **Name** | Business Panfilo: all consequential cards render in chat |
+| **Version** | **1.0.56** |
+| **Name** | Business Panfilo: guide chips stay in chat above composer |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.56 contents
+
+- Suggestion chips (cases, sales, audience, marketing, job, offer, report) stay above the composer mid-conversation — not only on a new chat
 
 ## 1.0.55 contents
 

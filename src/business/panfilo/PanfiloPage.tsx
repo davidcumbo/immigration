@@ -34,7 +34,42 @@ import './panfilo.css';
 type Line = ChatMessage & { pending?: boolean; failed?: boolean; clientId?: string };
 
 const STAR_KEY = 'himmih-business-panfilo-stars';
-const SUGGESTIONS = ['panfilo.suggest.cases', 'panfilo.suggest.sales', 'panfilo.suggest.audience', 'panfilo.suggest.marketing', 'panfilo.suggest.job', 'panfilo.suggest.report'] as const;
+const SUGGESTIONS = [
+  'panfilo.suggest.cases',
+  'panfilo.suggest.sales',
+  'panfilo.suggest.audience',
+  'panfilo.suggest.marketing',
+  'panfilo.suggest.job',
+  'panfilo.suggest.offer',
+  'panfilo.suggest.report',
+] as const;
+
+/** Clickable prompts that guide the member — opening thread and above the composer mid-chat. */
+function SuggestionChips({
+  label,
+  onPick,
+  placement,
+}: {
+  label: string;
+  onPick: (text: string) => void;
+  placement: 'thread' | 'composer';
+}) {
+  const { t } = useBusinessT();
+  return (
+    <div
+      className={placement === 'composer' ? 'biz-panfilo-suggestions biz-panfilo-suggestions--composer' : 'biz-panfilo-suggestions'}
+      aria-label={label}
+      data-guide={placement === 'composer' ? 'biz-panfilo-suggestions-composer' : 'biz-panfilo-suggestions'}
+      data-testid={placement === 'composer' ? 'biz-panfilo-suggestions-composer' : 'biz-panfilo-suggestions'}
+    >
+      {SUGGESTIONS.map((key) => (
+        <button key={key} type="button" className="biz-panfilo-chip" onClick={() => onPick(t(key))}>
+          {t(key)}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function readStars(): Set<string> {
   try {
@@ -308,11 +343,11 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
               </article>
             ))}
             {onlyOpening && !sending && (
-              <div className="biz-panfilo-suggestions" aria-label={t('panfilo.suggest.label')} data-guide="biz-panfilo-suggestions">
-                {SUGGESTIONS.map((key) => (
-                  <button key={key} type="button" className="biz-panfilo-chip" onClick={() => void send(t(key))}>{t(key)}</button>
-                ))}
-              </div>
+              <SuggestionChips
+                label={t('panfilo.suggest.label')}
+                placement="thread"
+                onPick={(text) => void send(text)}
+              />
             )}
             {failure && (
               <div className="biz-panfilo-failure" role="alert">
@@ -328,6 +363,13 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
             <div ref={end} />
           </div>
         </div>
+        {!onlyOpening && !sending && (
+          <SuggestionChips
+            label={t('panfilo.suggest.label')}
+            placement="composer"
+            onPick={(text) => void send(text)}
+          />
+        )}
         <PanfiloComposer
           value={draft}
           onChange={setDraft}
