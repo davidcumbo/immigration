@@ -142,7 +142,7 @@ describe('the panel chat: the member watches the answer being written', () => {
     expect(deps.streamRound).toHaveBeenCalledTimes(1);
     expect(roundPrompts).toHaveLength(0);
     expect(finalPrompts).toHaveLength(0);
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@15' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@16' }));
     expect((await stored()).at(-1)).toMatchObject({ role: 'assistant', content: 'Tens 3 tarefas em aberto.' });
   });
 
@@ -154,7 +154,8 @@ describe('the panel chat: the member watches the answer being written', () => {
     expect(firstPrompts[0].tools.length).toBeGreaterThan(10);
     expect(system.startsWith(AI_SERVER_SAFETY_RULES)).toBe(true);
     // The assistant of the panel, with the discovery protocol it always had…
-    expect(system).toContain('Painel de Viagem do utilizador');
+    expect(system).toContain('Painel de Viagem');
+    expect(system).toContain('fazes parte desta plataforma');
     expect(system).toContain('[FIELD_REQUEST]');
     expect(system).toContain('[DOCUMENT_REQUEST]');
     expect(system).toContain('[FINAL_PLAN]');
@@ -260,8 +261,10 @@ describe('the panel chat: tools', () => {
     const asks: boolean[] = [];
     for (let turn = 0; turn < PROPOSAL_LOOKBACK_ANSWERS + 2; turn += 1) {
       const at = firstPrompts.length;
-      await (await run('E agora?')).text();
+      await (await run(`E agora? (#${turn})`)).text();
       await settle();
+      // A turn may call streamRound more than once (tool round, then answer). Use the first of this turn.
+      expect(firstPrompts[at], `streamRound missing on turn ${turn}`).toBeDefined();
       asks.push(firstPrompts[at].conversation[0].content.includes(PANEL_TO_VALIDATE_HEADING));
     }
     // Held back while the answer that proposed it is among the newest PROPOSAL_LOOKBACK_ANSWERS — from
@@ -289,7 +292,7 @@ describe('the panel chat: tools', () => {
     expect(deps.callModelWithTools).not.toHaveBeenCalled();
     // Money: reserved for every possible round, settled from the answer's usage plus the round's.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 3 * 4096 + (MAX_TOOL_ROUNDS - 2) * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@15' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@16' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {
@@ -583,11 +586,11 @@ describe('the panel chat: links', () => {
   });
 
   it('applies the same rule to an answer that was streamed from the first call', async () => {
-    const { run, settle, events } = harness({
+    const { run, settle, stored } = harness({
       first: [written('Experimenta [este](/jobs/00000000-0000-4000-8000-000000000000) ou a secção [Empregos](/jobs).')],
     });
-    const seen = await events(await run('Há empregos?'));
+    await (await run('Há empregos?')).text();
     await settle();
-    expect(seen.at(-1).text).toBe('Experimenta este ou a secção [Empregos](/jobs).');
+    expect((await stored()).at(-1)?.content).toBe('Experimenta este ou a secção [Empregos](/jobs).');
   });
 });

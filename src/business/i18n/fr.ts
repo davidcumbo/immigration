@@ -1496,7 +1496,7 @@ const fr: Record<string, string> = {
   'panfilo.menu.new': 'Nouvelle conversation',
   'panfilo.menu.credits': 'Utilisation et crédits',
   'panfilo.menu.cases': 'Bureau des dossiers',
-  'panfilo.opening': 'Bonjour ! Je suis Panfilo.ai pour les entreprises — l’agent Business de cette organisation. Je peux traiter vos dossiers d’émigration et de visa, consulter des sources officielles, et aussi les ventes, le marketing, les talents et les rapports. Le bureau des dossiers est sur /panfilo/cases. Par quoi commençons-nous ?',
+  'panfilo.opening': 'Bonjour ! Nous sommes Panfilo.ai pour les entreprises — l’agent Business de cette organisation. Nous parlons et agissons comme une partie de votre équipe (pas comme un fournisseur externe). Ensemble nous traitons vos dossiers d’émigration et de visa, consultons des sources officielles, et aussi les ventes, le marketing, les talents et les rapports. Notre bureau des dossiers est sur /panfilo/cases. Par où allons-nous commencer ?',
   'panfilo.placeholder': 'Posez votre question à Panfilo.ai sur votre activité…',
   'panfilo.status.writing': 'Panfilo.ai écrit…',
   'panfilo.status.reading': 'Consultation des données de l’organisation…',

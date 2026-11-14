@@ -187,7 +187,7 @@ describe("CaseSessionDO", () => {
       method: "GET",
       headers: { "x-panfilo-user": USER_A },
     }));
-    expect(await open.json()).toEqual({ token: "member-jwt-token-long-enough" });
+    expect(await open.json()).toEqual({ token: "member-jwt-token-long-enough", agent: "trip_agent" });
     await session.fetch(new Request("https://panfilo.internal/event", {
       method: "POST",
       headers: { "x-panfilo-user": USER_A },

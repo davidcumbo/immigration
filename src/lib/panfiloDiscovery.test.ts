@@ -45,6 +45,15 @@ const build = (overrides: Partial<Parameters<typeof buildDiscoveryFastSystemProm
   });
 
 describe('discovery prompt', () => {
+  it('speaks as part of HIMMIH TRIP and lists what we do when asked about capabilities', () => {
+    const prompt = build();
+    expect(prompt).toContain('VOZ INCLUSIVA');
+    expect(prompt).toContain('nós, nosso/nossa, vamos');
+    expect(prompt).toContain('O QUE FAZEMOS JUNTOS');
+    expect(prompt).toContain('Modo PANFILO.ai');
+    expect(prompt).toContain('fazes parte desta plataforma');
+  });
+
   it('records the understanding check from the conversation, in any language', () => {
     expect(isDiscoveryUnderstandingConfirmed(CONFIRMED)).toBe(true);
     expect(isDiscoveryUnderstandingConfirmed([CONFIRMED[0], { role: 'user', content: 'Oui' }])).toBe(true);
@@ -169,13 +178,13 @@ describe('discovery prompt', () => {
   it('answers in the account language, falling back to English and Portuguese like the page', () => {
     expect(build({ language: 'fr' })).toContain('Responde em French;');
     expect(getAiLanguageName('de')).toBe('English');
-    expect(getDiscoveryOpening('es')).toContain('Soy Panfilo.ai');
-    expect(getDiscoveryOpening('de')).toContain('Eu sou o Panfilo.ai');
-    // Modo PANFILO.ai: the opening says Panfilo asks specialists for quotes — only with the member's confirmation.
-    expect(getDiscoveryOpening('pt')).toContain('peço-lhe propostas por ti, sempre com a tua confirmação');
-    expect(getDiscoveryOpening('en')).toContain('I ask specialists for quotes on your behalf, always with your confirmation');
-    expect(getDiscoveryOpening('fr')).toContain('je lui demande des propositions pour vous, toujours avec votre confirmation');
-    expect(getDiscoveryOpening('es')).toContain('le pido propuestas por ti, siempre con tu confirmación');
+    expect(getDiscoveryOpening('es')).toContain('Somos Panfilo.ai');
+    expect(getDiscoveryOpening('de')).toContain('Somos o Panfilo.ai');
+    // Modo PANFILO.ai: the opening says we ask specialists for quotes — only with the member's confirmation.
+    expect(getDiscoveryOpening('pt')).toContain('pedimos-lhe propostas por ti, sempre com a tua confirmação');
+    expect(getDiscoveryOpening('en')).toContain('we ask specialists for quotes on your behalf, always with your confirmation');
+    expect(getDiscoveryOpening('fr')).toContain('nous lui demandons des propositions pour vous, toujours avec votre confirmation');
+    expect(getDiscoveryOpening('es')).toContain('le pedimos propuestas por ti, siempre con tu confirmación');
     expect(isPanfiloLanguage('es')).toBe(true);
     expect(isPanfiloLanguage('toString')).toBe(false);
   });

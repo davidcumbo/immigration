@@ -7,7 +7,14 @@
  */
 
 import { CASE_SESSION_TOOL_AUTH_HEADER } from "./caseTools";
-import type { PanfiloChatEventV1 } from "./types";
+import { isUuid, type PanfiloChatEventV1 } from "./types";
+
+/** Org id encoded in the business conversation id (`biz:{uuid}`). Kept here to avoid a runtimeTurn import cycle. */
+function orgIdFromBusinessConversation(conversationId: string | null | undefined): string | null {
+  if (!conversationId || !conversationId.startsWith("biz:")) return null;
+  const orgId = conversationId.slice(4).trim().toLowerCase();
+  return isUuid(orgId) ? orgId : null;
+}
 
 export const CASE_SESSION_USER_HEADER = "x-panfilo-user";
 export const CASE_SESSION_TENANT_HEADER = "x-panfilo-tenant";
@@ -154,8 +161,15 @@ export class CaseSessionDO {
     }
     await this.writeMeta(meta);
     const toolAuth = request.headers.get(CASE_SESSION_TOOL_AUTH_HEADER)?.trim() || "";
+    const orgId = orgIdFromBusinessConversation(body.payload?.conversation_id);
     if (!documentWork && toolAuth.length >= 20 && toolAuth.length <= 8_000) {
-      await this.state.storage.put("toolAuth", { token: toolAuth, until: now + LOCK_MS, userId });
+      await this.state.storage.put("toolAuth", {
+        token: toolAuth,
+        until: now + LOCK_MS,
+        userId,
+        agent: typeof body.agent === "string" ? body.agent : null,
+        orgId,
+      });
     } else if (!documentWork) {
       await this.state.storage.delete("toolAuth");
     }
@@ -166,6 +180,7 @@ export class CaseSessionDO {
       // Store length only — never persist full message text in DO long-term beyond last turn.
       message_chars: body.payload?.message?.length ?? 0,
       conversation_id: body.payload?.conversation_id,
+      org_id: orgId,
     });
 
     this.pushEvent({
@@ -217,11 +232,21 @@ export class CaseSessionDO {
     if (meta.lockUntil <= Date.now() || meta.turnDone) {
       return Response.json({ error: "CASE_UNLOCKED" }, { status: 409 });
     }
-    const auth = await this.state.storage.get<{ token: string; until: number; userId: string }>("toolAuth");
+    const auth = await this.state.storage.get<{
+      token: string;
+      until: number;
+      userId: string;
+      agent?: string | null;
+      orgId?: string | null;
+    }>("toolAuth");
     if (!auth?.token || auth.userId !== userId || auth.until <= Date.now()) {
       return Response.json({ error: "TOOL_AUTH_MISSING" }, { status: 404 });
     }
-    return Response.json({ token: auth.token });
+    return Response.json({
+      token: auth.token,
+      ...(auth.orgId ? { org_id: auth.orgId } : {}),
+      ...(auth.agent ? { agent: auth.agent } : {}),
+    });
   }
 
   private handleStream(userId: string | null): Response {

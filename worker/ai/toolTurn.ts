@@ -431,12 +431,18 @@ export function toolTurnOutputTokens(maxRounds: number): number {
   return (Math.min(rounds, 2) + 1) * TURN_MAX_OUTPUT_TOKENS + Math.max(0, rounds - 2) * TOOL_ROUND_MAX_TOKENS;
 }
 
-/** What a tool turn holds before it runs: every round re-reads the prompt, and the tools' answers join the last one. */
+/**
+ * What a tool turn holds before it runs. Most turns use one round (or two); multiplying by every
+ * allowed round made a hold of ~18 credits while the UI showed a wallet of 9 and refused the turn.
+ * Reserve for two prompt re-reads plus tool results — enough for a normal tool loop; settlement
+ * still refunds unused units.
+ */
 export function toolTurnReservation(basePromptChars: number, maxRounds: number, modelId: string): BeginTurnInput {
+  const rereads = Math.min(Math.max(1, maxRounds), 2);
   return {
     feature: "glm_chat",
     modelId,
-    estimatedInputTokens: Math.ceil(basePromptChars / RESERVE_CHARS_PER_TOKEN) * (maxRounds + 1) + TOOL_RESULTS_TOKEN_ALLOWANCE,
+    estimatedInputTokens: Math.ceil(basePromptChars / RESERVE_CHARS_PER_TOKEN) * rereads + TOOL_RESULTS_TOKEN_ALLOWANCE,
     maxOutputTokens: toolTurnOutputTokens(maxRounds),
   };
 }
@@ -681,10 +687,11 @@ export async function runToolRounds(input: {
         streamed = { kind: "unavailable", reason: "outage" };
       }
       if (streamed.kind === "answer") {
-        // allowDirect false (Business / panel writes): a streamed reply with no tool call yet is not
-        // the turn — the model was writing "[save_campaign_draft → …]" and "card sent" as prose, so no
-        // confirmation card was minted (2026-11-10). Drop that stream and run a plain tool round.
-        if (allowDirect || state.toolResults.length > 0 || state.proposals.length > 0) {
+        // allowDirect false without a continuation: drop a tool-less stream and run a plain tool
+        // round so a confirmation card can be minted (Business unit path, 2026-11-10).
+        // When finalAnswer is set (Social panel), keep the stream — continueAfter may still call
+        // tools after the text, and remint/scrub catch narrated "[tool → card]" prose.
+        if (allowDirect || state.toolResults.length > 0 || state.proposals.length > 0 || input.finalAnswer) {
           return { direct: null, streamed: streamed.upstream, ...(streamed.model ? { streamedModel: streamed.model } : {}), extra, toolsUnavailable: false };
         }
         console.warn(JSON.stringify({ event: "ai_tool_stream_answer_ignored", round, reason: "allow_direct_false_no_tools" }));

@@ -1502,7 +1502,7 @@ const en: Record<string, string> = {
   'panfilo.menu.new': 'New conversation',
   'panfilo.menu.credits': 'Usage and credits',
   'panfilo.menu.cases': 'Case desk',
-  'panfilo.opening': 'Hello! I’m Panfilo.ai for business — this organization’s Business Agent. I can work your emigration and visa cases, look up official sources, and also sales, marketing, talent and reports. The case desk is at /panfilo/cases. Where shall we start?',
+  'panfilo.opening': 'Hello! We’re Panfilo.ai for business — this organization’s Business Agent. We speak and act as part of your team (not as an outside vendor). Together we work your emigration and visa cases, look up official sources, and also sales, marketing, talent and reports. Our case desk is at /panfilo/cases. Where shall we start?',
   'panfilo.placeholder': 'Ask Panfilo.ai about your business…',
   'panfilo.status.writing': 'Panfilo.ai is writing…',
   'panfilo.status.reading': 'Reading the organization’s data…',

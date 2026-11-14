@@ -547,6 +547,13 @@ describe('the prompt', () => {
     expect(prompt).not.toContain(`"id":"${JOB}"`);
     expect(prompt).toContain('never rank, score, rate, shortlist or reject an individual');
     expect(prompt).toContain('TOOLS (get_sales_overview)');
+    expect(prompt).toContain('INCLUSIVE VOICE');
+    expect(prompt).toContain('WHAT WE DO TOGETHER');
+    expect(prompt).toContain('THIS organization');
+    expect(prompt).toContain('never HIMMIH headquarters');
+    expect(getBusinessOpening('pt')).toContain('parte da vossa equipa');
+    expect(getBusinessOpening('en')).toContain('part of your team');
+    expect(getBusinessOpening('pt')).not.toContain('equipa HIMMIH Business');
     expect(buildBusinessSystemPrompt({ language: 'fr', now: 'lundi', context, withTools: false, toolNames: ['x'], toolResults: [], proposals: [], earlierToolNotes: [], toolsUnavailable: false })).not.toContain('TOOLS (');
   });
 
@@ -554,6 +561,8 @@ describe('the prompt', () => {
     const huge = { organization: { name: 'x'.repeat(20_000) } };
     expect(contextForPrompt(huge).length).toBeLessThanOrEqual(6_000);
     expect(getBusinessOpening('pt')).toContain('Business Agent');
+    expect(getBusinessOpening('pt')).toContain('Somos o Panfilo.ai');
+    expect(getBusinessOpening('pt')).toContain('vamos começar');
     expect(getBusinessOpening('xx')).toBe(getBusinessOpening('en'));
   });
 
