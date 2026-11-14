@@ -4,6 +4,7 @@ import { AI_SERVER_SAFETY_RULES } from '../../ai/safety';
 import type { ModelMessage, TurnModelCall } from '../../ai/turn';
 import type { ToolRound } from '../../ai/toolTurn';
 import { buildBusinessSystemPrompt, contextForPrompt, getBusinessOpening, isBusinessPanfiloLanguage } from './prompt';
+import { BUSINESS_CHAT_CARD_KIND_SET } from './chatCardKinds';
 import {
   BUSINESS_TOOL_DEFINITIONS,
   businessToolsFor,
@@ -663,5 +664,23 @@ describe('the turn plan', () => {
     const prepared = await plan.prepare([], 'x', []);
     expect(prepared).toBeInstanceOf(Response);
     expect((prepared as Response).status).toBe(400);
+  });
+});
+
+describe('Business chat confirmation cards', () => {
+  it('renders every consequential write tool — none silently return null in ProposalCard', () => {
+    const consequential = BUSINESS_TOOL_DEFINITIONS
+      .filter((tool) => tool.consequential)
+      .map((tool) => tool.name)
+      .sort();
+    const missing = consequential.filter((name) => !BUSINESS_CHAT_CARD_KIND_SET.has(name));
+    expect(missing, `add to chatCardKinds.ts + ProposalCard labels: ${missing.join(', ')}`).toEqual([]);
+    // Case desk writes that used to be minted but invisible in chat:
+    for (const name of [
+      'create_case', 'request_document', 'generate_form_draft', 'send_client_message',
+      'create_booking_draft', 'create_calendar_event', 'escalate_to_human',
+    ]) {
+      expect(BUSINESS_CHAT_CARD_KIND_SET.has(name)).toBe(true);
+    }
   });
 });

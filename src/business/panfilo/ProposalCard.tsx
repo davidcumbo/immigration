@@ -1,7 +1,11 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Briefcase, Check, ImagePlus, Megaphone, Package, X } from 'lucide-react';
+import { Briefcase, Check, FileText, ImagePlus, Megaphone, Package, X } from 'lucide-react';
 import { safeExternalHref } from '../../lib/safeUrl';
+import {
+  isBusinessChatCardKind,
+  type BusinessChatCardKind,
+} from '../../../worker/business/panfilo/chatCardKinds';
 import { adsAccountUrl, adsCampaignEditUrl, adsCreativesUrl } from '../adsProduct/adsLink';
 import { panfiloPost, uploadPanfiloCreativeImage } from '../api';
 import { useBusinessT } from '../i18n';
@@ -24,44 +28,7 @@ interface ToolOutcome {
 
 const DESCRIPTION_PREVIEW = 420;
 
-type CardKind =
-  | 'save_job_draft'
-  | 'publish_job'
-  | 'evaluate_application'
-  | 'move_application_stage'
-  | 'save_product_draft'
-  | 'update_product'
-  | 'publish_product'
-  | 'pause_product'
-  | 'set_relocation_stage'
-  | 'save_campaign_draft'
-  | 'save_creative_draft'
-  | 'attach_creatives_to_campaign'
-  | 'submit_campaign_draft'
-  | 'pause_ads_campaign'
-  | 'withdraw_ads_campaign'
-  | 'change_ads_campaign_budget'
-  | 'update_ads_campaign'
-  | 'update_ads_creative'
-  | 'link_ads_account'
-  | 'unlink_ads_account'
-  | 'request_ads_verification'
-  | 'open_case_from_lead'
-  | 'queue_case_draft';
-
-const CARD_KINDS = new Set<string>([
-  'save_job_draft', 'publish_job', 'evaluate_application', 'move_application_stage',
-  'save_product_draft', 'update_product', 'publish_product', 'pause_product',
-  'set_relocation_stage',
-  'save_campaign_draft', 'save_creative_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft',
-  'pause_ads_campaign', 'withdraw_ads_campaign', 'change_ads_campaign_budget', 'update_ads_campaign',
-  'update_ads_creative', 'link_ads_account', 'unlink_ads_account', 'request_ads_verification',
-  'open_case_from_lead', 'queue_case_draft',
-]);
-
-function isCardKind(tool: string): tool is CardKind {
-  return CARD_KINDS.has(tool);
-}
+type CardKind = BusinessChatCardKind;
 
 const CAMPAIGN_ADS_TOOLS = new Set<CardKind>([
   'save_campaign_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft',
@@ -70,6 +37,11 @@ const CAMPAIGN_ADS_TOOLS = new Set<CardKind>([
 
 const CREATIVE_ADS_TOOLS = new Set<CardKind>(['save_creative_draft', 'update_ads_creative']);
 const ACCOUNT_ADS_TOOLS = new Set<CardKind>(['link_ads_account', 'unlink_ads_account', 'request_ads_verification']);
+const CASE_TOOLS = new Set<CardKind>([
+  'open_case_from_lead', 'queue_case_draft', 'create_case', 'request_document',
+  'generate_form_draft', 'send_client_message', 'create_booking_draft',
+  'create_calendar_event', 'escalate_to_human',
+]);
 
 function sameArgs(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -98,7 +70,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
   const [uploadName, setUploadName] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  if (!isCardKind(proposal.tool)) return null;
+  if (!isBusinessChatCardKind(proposal.tool)) return null;
   const args = proposal.args;
   const text = (key: string) => (typeof args[key] === 'string' ? args[key] as string : '');
   const expired = liveExpiresAt > 0 && liveExpiresAt < Date.now();
@@ -183,6 +155,13 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
         onOutcome({ state: 'saved', link: '/jobs' });
         return;
       }
+      if (CASE_TOOLS.has(proposal.tool)) {
+        const link = typeof result.result?.link === 'string' && result.result.link.startsWith('/panfilo/cases')
+          ? result.result.link
+          : '/panfilo/cases';
+        onOutcome({ state: 'saved', link });
+        return;
+      }
       const link = typeof result.result?.link === 'string' ? result.result.link : null;
       const ok = link
         && (link.startsWith('/jobs/') || link.startsWith('/market/') || link.startsWith('/relocation/') || link.startsWith('/panfilo/cases'));
@@ -199,6 +178,13 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
   const kindLabels: Partial<Record<CardKind, string>> = {
     open_case_from_lead: t('panfilo.card.openLead'),
     queue_case_draft: t('panfilo.card.caseDraft'),
+    create_case: t('panfilo.card.createCase'),
+    request_document: t('panfilo.card.requestDocument'),
+    generate_form_draft: t('panfilo.card.generateFormDraft'),
+    send_client_message: t('panfilo.card.sendClientMessage'),
+    create_booking_draft: t('panfilo.card.createBookingDraft'),
+    create_calendar_event: t('panfilo.card.createCalendarEvent'),
+    escalate_to_human: t('panfilo.card.escalateToHuman'),
     save_job_draft: t('panfilo.card.jobDraft'),
     publish_job: t('panfilo.card.jobPublish'),
     evaluate_application: t('panfilo.card.evaluateApplication'),
@@ -221,16 +207,29 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
     unlink_ads_account: t('panfilo.card.unlinkAccount'),
     request_ads_verification: t('panfilo.card.requestVerification'),
   };
-  const kindLabel = kindLabels[proposal.tool] ?? t('panfilo.card.campaignDraft');
-  const Icon = (proposal.tool === 'save_job_draft' || proposal.tool === 'publish_job'
-    || proposal.tool === 'evaluate_application' || proposal.tool === 'move_application_stage')
-    ? Briefcase
-    : (proposal.tool === 'save_product_draft' || proposal.tool === 'update_product'
-      || proposal.tool === 'publish_product' || proposal.tool === 'pause_product')
-      ? Package
-      : Megaphone;
-  const title = text('name') || text('title') || text('job_title') || text('label') || text('legal_name') || kindLabel;
+  const kindLabel = kindLabels[proposal.tool] ?? t('panfilo.card.caseDraft');
+  const Icon = CASE_TOOLS.has(proposal.tool)
+    ? FileText
+    : (proposal.tool === 'save_job_draft' || proposal.tool === 'publish_job'
+      || proposal.tool === 'evaluate_application' || proposal.tool === 'move_application_stage')
+      ? Briefcase
+      : (proposal.tool === 'save_product_draft' || proposal.tool === 'update_product'
+        || proposal.tool === 'publish_product' || proposal.tool === 'pause_product')
+        ? Package
+        : Megaphone;
+  const title = text('name') || text('title') || text('job_title') || text('label') || text('legal_name')
+    || (CASE_TOOLS.has(proposal.tool) && text('body') ? text('body').slice(0, 80) : '')
+    || kindLabel;
   const notes: Partial<Record<CardKind, string>> = {
+    open_case_from_lead: t('panfilo.card.openLeadNote'),
+    queue_case_draft: t('panfilo.card.caseDraftNote'),
+    create_case: t('panfilo.card.createCaseNote'),
+    request_document: t('panfilo.card.requestDocumentNote'),
+    generate_form_draft: t('panfilo.card.generateFormDraftNote'),
+    send_client_message: t('panfilo.card.sendClientMessageNote'),
+    create_booking_draft: t('panfilo.card.createBookingDraftNote'),
+    create_calendar_event: t('panfilo.card.createCalendarEventNote'),
+    escalate_to_human: t('panfilo.card.escalateToHumanNote'),
     save_job_draft: t('panfilo.card.note'),
     publish_job: t('panfilo.card.jobPublishNote'),
     evaluate_application: t('panfilo.card.evaluateNote'),
@@ -253,7 +252,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
     unlink_ads_account: t('panfilo.card.unlinkNote'),
     request_ads_verification: t('panfilo.card.verificationNote'),
   };
-  const note = notes[proposal.tool] ?? t('panfilo.card.campaignNote');
+  const note = notes[proposal.tool] ?? t('panfilo.card.caseDraftNote');
   const confirmLabel = proposal.tool === 'submit_campaign_draft'
     ? t('panfilo.card.confirmSubmit')
     : proposal.tool === 'attach_creatives_to_campaign'
@@ -274,9 +273,12 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
                     ? t('panfilo.card.confirmVerification')
                     : (proposal.tool === 'update_ads_campaign' || proposal.tool === 'update_ads_creative' || proposal.tool === 'change_ads_campaign_budget')
                       ? t('panfilo.card.confirmUpdate')
-                      : t('panfilo.card.confirm');
+                      : CASE_TOOLS.has(proposal.tool)
+                        ? t('panfilo.card.confirmCase')
+                        : t('panfilo.card.confirm');
 
-  const description = text('description') || text('scorecard') || text('primary_text') || text('headline');
+  const description = text('description') || text('scorecard') || text('primary_text') || text('headline')
+    || (CASE_TOOLS.has(proposal.tool) ? text('body') : '');
   const salary = proposal.tool === 'save_job_draft' && (typeof args.salary_min === 'number' || typeof args.salary_max === 'number')
     ? `${[args.salary_min, args.salary_max].filter((n) => typeof n === 'number').join(' – ')} ${text('salary_currency')} · ${t(`panfilo.card.period.${text('salary_period') || 'MONTH'}`)}`
     : null;
