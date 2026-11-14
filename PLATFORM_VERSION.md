@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.51** |
-| **Name** | Panfilo: full Trip vs Business platform capability answers |
+| **Version** | **1.0.52** |
+| **Name** | Panfilo capability answers: bold on key platform terms |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.52 contents
+
+- Capability lists (Trip + Business) use Markdown `**negrito**` on brands and section titles so ChatMarkdown renders emphasis
 
 ## 1.0.51 contents
 

@@ -54,7 +54,9 @@ def test_capability_ask_in_portuguese_lists_full_trip_platform() -> None:
         {"display_name": "Ana", "journey": {"destination": "PT"}},
         "oque podes fazer por mim",
     )
-    assert "Painel de Viagem" in text
+    assert "**Painel de Viagem**" in text
+    assert "**HIMMIH TRIP**" in text
+    assert "**Panfilo.ai**" in text
     assert "HIMMIH BUY" in text or "loja" in text.casefold()
     assert "comunidade" in text.casefold() or "compatriotas" in text.casefold()
     assert "I understand" not in text
@@ -69,11 +71,14 @@ def test_business_capability_ask_is_not_travel_copy() -> None:
         "oque podes fazer por mim",
         agent=AgentName.BUSINESS,
     )
-    assert "Business Agent" in text or "negócio" in text.casefold()
-    assert "Engenharia e Construção" in text
-    assert "HIMMIH Ads" in text or "Ads" in text
-    assert "HIMMIH Talent" in text or "Talent" in text
+    assert "**Panfilo.ai**" in text
+    assert "**Business Agent**" in text or "negócio" in text.casefold()
+    assert "**HIMMIH Business**" in text
+    assert "«**Engenharia e Construção**»" in text
+    assert "**HIMMIH Ads**" in text or "Ads" in text
+    assert "**Contratação / HIMMIH Talent**" in text or "Talent" in text
     assert "loja" in text.casefold() or "BUY" in text
+    assert "**Casos de emigração / vistos**" in text
     assert "Painel de Viagem" not in text
     assert "de que país partes" not in text
     assert "1." in text and "11." in text
