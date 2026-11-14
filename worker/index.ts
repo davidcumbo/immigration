@@ -367,6 +367,10 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   PANFILO_RUNTIME?: string;
   /** Shared with apps/ai. The runtime uses it to run member read tools during an open turn. */
   AI_RUNTIME_SHARED_SECRET?: string;
+  /** Service binding to immigration-ai (admin runtime health). Prefer this over workers.dev. */
+  AI_RUNTIME?: Fetcher;
+  /** Service binding to immigration-ai (admin runtime health). Prefer this over workers.dev. */
+  AI_RUNTIME?: Fetcher;
   /** Apify account token for source actors. Absent: those tools say the source is not connected. */
   APIFY_TOKEN?: string;
   /** Chat lane. A message is acknowledged in this request; the model runs in apps/ai. */

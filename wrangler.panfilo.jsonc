@@ -18,9 +18,15 @@
   },
 
   "vars": {
-    // Public workers.dev URL of immigration-ai (Cloudflare Container hosting apps/ai).
+    // Fallback only for local/dev when AI_RUNTIME is unbound. Production uses the service binding —
+    // Worker→workers.dev same-zone fetch is blocked (returns 403/404).
     "AI_RUNTIME_URL": "https://immigration-ai.edximmigration7.workers.dev"
   },
+
+  // Same-account call into immigration-ai. Do not use the public workers.dev URL from this Worker.
+  "services": [
+    { "binding": "AI_RUNTIME", "service": "immigration-ai" }
+  ],
 
   "durable_objects": {
     "bindings": [

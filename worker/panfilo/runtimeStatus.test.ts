@@ -49,4 +49,29 @@ describe("panfiloRuntimeStatusForStaff", () => {
     expect(result.body.data?.runtime).toBe("on");
     expect(result.body.data?.ai.reachable).toBe(false);
   });
+
+  it("prefers the AI_RUNTIME service binding over the public health URL", async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new Error("must not use public URL");
+    });
+    const runtimeFetch = vi.fn(async () =>
+      new Response(JSON.stringify({
+        status: "ok",
+        service: "immitrip-ai",
+        graph: "langgraph_postgres",
+      }), { status: 200 }),
+    );
+    const result = await panfiloRuntimeStatusForStaff(
+      {
+        PANFILO_RUNTIME: "on",
+        PANFILO_AI_CHAT_QUEUE: {},
+        AI_RUNTIME: { fetch: runtimeFetch } as unknown as Fetcher,
+      },
+      async () => ({ ok: true, data: true }),
+      fetchImpl as unknown as typeof fetch,
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(runtimeFetch).toHaveBeenCalledOnce();
+    expect(result.body.data?.ai.reachable).toBe(true);
+  });
 });

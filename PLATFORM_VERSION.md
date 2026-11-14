@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.42** |
-| **Name** | Panfilo runtime always on |
+| **Version** | **1.0.43** |
+| **Name** | Panfilo AI service binding |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.43 contents
+
+- Root cause of empty Social answers with runtime on: `immigration-panfilo` fetched `immigration-ai.workers.dev` (same-zone Worker fetch blocked → `ai_runtime_404` → `agent_error`)
+- `immigration-panfilo` and `immigration` call `immigration-ai` via **service binding** `AI_RUNTIME`
+- Consumer retries 403/404 (transient block / cold start) instead of failing the case
+- Admin runtime health uses the same binding
 
 ## 1.0.42 contents
 

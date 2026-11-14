@@ -63,4 +63,48 @@ describe("panfilo queue consumer", () => {
     expect(ack).not.toHaveBeenCalled();
     expect(posted).toEqual([]);
   });
+
+  it("retries workers.dev block / missing route instead of failing the case", async () => {
+    for (const status of [403, 404]) {
+      const { posted, ack, retry, env, batch } = harness(status);
+      await consumer.queue(batch as never, env as never);
+      expect(retry).toHaveBeenCalledOnce();
+      expect(ack).not.toHaveBeenCalled();
+      expect(posted).toEqual([]);
+      vi.clearAllMocks();
+    }
+  });
+
+  it("calls apps/ai through the AI_RUNTIME service binding when set", async () => {
+    const posted: Array<Record<string, unknown>> = [];
+    const ack = vi.fn();
+    const retry = vi.fn();
+    const runtimeFetch = vi.fn(async () =>
+      new Response(
+        `${JSON.stringify({ type: "result", payload: { answer: { text: "Olá", requires_human_review: false } } })}\n`,
+        { status: 200, headers: { "content-type": "application/x-ndjson" } },
+      ),
+    );
+    const env = {
+      AI_RUNTIME: { fetch: runtimeFetch },
+      CASE_SESSION: {
+        idFromName: (name: string) => name,
+        get: () => ({
+          fetch: async (_url: string, init?: RequestInit) => {
+            posted.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+            return new Response("ok");
+          },
+        }),
+      },
+    };
+    await consumer.queue(
+      { messages: [{ id: "m1", body: chatEvent(), ack, retry }] } as never,
+      env as never,
+    );
+    expect(runtimeFetch).toHaveBeenCalledOnce();
+    expect(String(runtimeFetch.mock.calls[0]?.[0])).toContain("/v1/queue/ai-chat-realtime");
+    expect(ack).toHaveBeenCalledOnce();
+    expect(retry).not.toHaveBeenCalled();
+    expect(posted.some((row) => row.type === "agent_response")).toBe(true);
+  });
 });

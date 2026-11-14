@@ -156,6 +156,11 @@
     { "tag": "v4-panfilo-case-session", "new_sqlite_classes": ["CaseSessionDO"] }
   ],
 
+  // Admin Panfilo runtime health uses this binding — Worker→workers.dev same-zone fetch is blocked.
+  "services": [
+    { "binding": "AI_RUNTIME", "service": "immigration-ai" }
+  ],
+
   // Producer only — this Worker never consumes either queue. Both queues and their
   // consumers already exist and were created 2026-08-28: chatbot-historico is consumed by
   // immigration-chatbot (source in worker-chatbot/), moderacao by immigration-social
