@@ -129,7 +129,8 @@ export class PanfiloAiRuntime extends Container<Env> {
       || "https://immigration-ai.edximmigration7.workers.dev/v1/internal/assistant-chat",
     // Must be the same shared secret the proxy checks (Bearer).
     ASSISTANT_MODEL_TOKEN: this.env.AI_RUNTIME_SHARED_SECRET || this.env.ASSISTANT_MODEL_TOKEN || "",
-    ASSISTANT_MODEL_NAME: this.env.ASSISTANT_MODEL_NAME || "@cf/meta/llama-3.2-3b-instruct",
+    // Primary of the journey stack; proxy falls through the same chain as /api/ai/turn.
+    ASSISTANT_MODEL_NAME: this.env.ASSISTANT_MODEL_NAME || "claude-haiku-5-5",
     // Bump (wrangler vars.PANFILO_ROLL_HINT) to force a fresh container process.
     PANFILO_ROLL_HINT: this.env.PANFILO_ROLL_HINT || "",
   };
@@ -159,7 +160,7 @@ export default {
       return Response.json({
         immigration_bound: !!env.IMMIGRATION,
         shared_secret_set: !!(env.AI_RUNTIME_SHARED_SECRET && env.AI_RUNTIME_SHARED_SECRET.length > 8),
-        model_name: env.ASSISTANT_MODEL_NAME || "@cf/meta/llama-3.2-3b-instruct",
+        model_name: env.ASSISTANT_MODEL_NAME || "claude-haiku-5-5",
         model_url:
           env.ASSISTANT_MODEL_URL
           || "https://immigration-ai.edximmigration7.workers.dev/v1/internal/assistant-chat",
@@ -178,7 +179,7 @@ export default {
             "content-type": "application/json",
           },
           body: JSON.stringify({
-            model: env.ASSISTANT_MODEL_NAME || "@cf/meta/llama-3.2-3b-instruct",
+            model: env.ASSISTANT_MODEL_NAME || "claude-haiku-5-5",
             stream: true,
             max_tokens: 24,
             messages: [
@@ -255,7 +256,7 @@ export default {
               "content-type": "application/json",
             },
             body: JSON.stringify({
-              model: env.ASSISTANT_MODEL_NAME || "@cf/meta/llama-3.2-3b-instruct",
+              model: env.ASSISTANT_MODEL_NAME || "claude-haiku-5-5",
               stream: true,
               max_tokens: 24,
               messages: [

@@ -7830,7 +7830,15 @@ const handlers = {
         });
       }
       if (pathname === "/api/internal/panfilo/assistant-chat" && request.method === "POST") {
-        return await handleAssistantModelProxy(request, env);
+        // Same model stack as /api/ai/turn (premium → GLM-5.3 → GLM-4.7 → second → third → GLM direct).
+        return await handleAssistantModelProxy(request, env, {
+          runJourneyChain: (conversation, opts) => runJourneyModelChain(conversation, env, {
+            maxTokens: opts.maxTokens,
+            temperature: opts.temperature,
+            signal: opts.signal,
+            timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
+          }),
+        });
       }
       if (pathname === "/api/ai/assessment" && request.method === "GET") {
         return await handleAiAssessmentGet(request, url, env);
