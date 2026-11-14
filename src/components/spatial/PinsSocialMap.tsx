@@ -14,8 +14,11 @@ import {
 } from '../../lib/pinMapAvatarsClient';
 import { socialQueryOptions } from '../../lib/queryOptions';
 import { nearestTransportHub } from '../../lib/transportProximity';
+import { openSafeExternalUrl } from '../../lib/openSafeExternalUrl';
+import { safeExternalHref } from '../../lib/safeUrl';
 import type { MapBounds, PinAvatarIcon, PinMapAvatar } from '../../types/pinMapAvatar';
 import type { NearbyGeoPin } from '../../types/geoPin';
+import type { TransportHub } from '../../data/transportHubs';
 import { MapEngine, type MapEngineHandle } from './MapEngine';
 import { attachPinLayer, type PinGlLayerHandle } from './pinGlLayer';
 import { attachAvatarLayer, type AvatarMarkerLayerHandle } from './avatarMarkerLayer';
@@ -23,6 +26,10 @@ import { attachTransportHubsLayer, type TransportHubsLayerHandle } from './trans
 import { AvatarStyleEditor } from './AvatarStyleEditor';
 import { PinDetailSheet } from './PinDetailSheet';
 import './spatial.css';
+
+function hubMapHref(hub: TransportHub): string {
+  return `https://www.openstreetmap.org/?mlat=${hub.latitude}&mlon=${hub.longitude}#map=15/${hub.latitude}/${hub.longitude}`;
+}
 
 const LISBON: [number, number] = [-9.1393, 38.7223];
 const START_ZOOM = 12;
@@ -177,6 +184,7 @@ export function PinsSocialMap() {
   }, []);
 
   const nearbyHub = ownPos ? nearestTransportHub(ownPos.lat, ownPos.lng) : null;
+  const travelHref = nearbyHub ? hubMapHref(nearbyHub) : null;
 
   return (
     <div className="himmih-social-map relative h-[min(68vh,32rem)] w-full overflow-hidden rounded-sm border border-border bg-black">
@@ -243,12 +251,13 @@ export function PinsSocialMap() {
           <Palette size={15} />
           {t('pinsAvatarStyle')}
         </button>
-        {nearbyHub && (
+        {nearbyHub && travelHref && (
           <a
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(nearbyHub.name)}`}
+            href={safeExternalHref(travelHref)}
             target="_blank"
             rel="noopener noreferrer"
             className="himmih-glass himmih-ctrl flex items-center gap-2 rounded-sm px-3 py-2 text-xs font-bold text-white"
+            onClick={(event) => { if (openSafeExternalUrl(travelHref)) event.preventDefault(); }}
           >
             <Plane size={15} style={{ color: 'var(--himmih-accent)' }} />
             {t('pinsTravelNear')} {nearbyHub.name}
