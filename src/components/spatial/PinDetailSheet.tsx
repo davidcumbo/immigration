@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ThumbsUp, ThumbsDown, Check } from 'lucide-react';
+import { X, ThumbsUp, ThumbsDown, Check, Loader2, Send } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { cn } from '../../lib/utils';
 import { REPORT_REASONS } from '../../lib/reportReasons';
 import { setReaction, reportPin, updatePin, deletePin } from '../../lib/geoPinsClient';
+import { listGeoPinComments, postGeoPinComment } from '../../lib/pinMapAvatarsClient';
+import type { GeoPinComment } from '../../types/pinMapAvatar';
 import {
   PIN_CATEGORIES, PIN_VISIBILITIES, pinCategoryLabel, pinVisibilityLabel,
   type NearbyGeoPin, type PinCategory, type PinVisibility,
@@ -232,6 +234,8 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
                   <button type="button" onClick={remove} disabled={busy} className="ui-pill flex-1 disabled:opacity-60">{t('delete')}</button>
                 </div>
               )}
+
+              <PinSpeechThread pinId={pin.id} onPosted={onChanged} />
             </div>
           ) : (
             <div className="space-y-4 px-4 pb-4">
@@ -283,5 +287,77 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
         </motion.div>
       </div>
     </AnimatePresence>
+  );
+}
+
+/** Lightweight public speech on a pin — polled, appears as map bubbles. */
+function PinSpeechThread({ pinId, onPosted }: { pinId: string; onPosted: () => void }) {
+  const { t } = useLanguage();
+  const { addToast } = useToast();
+  const [comments, setComments] = useState<GeoPinComment[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      void listGeoPinComments(pinId)
+        .then((rows) => { if (alive) setComments(rows); })
+        .catch(() => undefined);
+    };
+    load();
+    const timer = window.setInterval(load, 12_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [pinId]);
+
+  const send = async () => {
+    if (busy || !draft.trim()) return;
+    setBusy(true);
+    try {
+      await postGeoPinComment(pinId, draft);
+      setDraft('');
+      const rows = await listGeoPinComments(pinId);
+      setComments(rows);
+      onPosted();
+    } catch (err: unknown) {
+      addToast(err instanceof Error ? err.message : t('somethingWentWrong'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="border-t border-border pt-3">
+      <p className="ui-section-label mb-2">{t('pinsSpeech')}</p>
+      <div className="mb-3 max-h-36 space-y-2 overflow-y-auto">
+        {comments.length === 0 ? (
+          <p className="ui-row-desc">{t('pinsSpeechEmpty')}</p>
+        ) : comments.map((comment) => (
+          <div key={comment.id} className="rounded-sm bg-background/60 px-2.5 py-2">
+            <p className="text-[11px] font-bold text-muted-foreground">
+              {comment.author_name || comment.author_username || '…'}
+            </p>
+            <p className="text-sm font-semibold text-foreground whitespace-pre-wrap">{comment.body}</p>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          maxLength={280}
+          placeholder={t('pinsSpeechPlaceholder')}
+          aria-label={t('pinsSpeechPlaceholder')}
+          className="ui-input flex-1"
+          onKeyDown={(e) => { if (e.key === 'Enter') void send(); }}
+        />
+        <button type="button" onClick={() => void send()} disabled={busy || !draft.trim()} className="ui-pill ui-pill--primary disabled:opacity-60" aria-label={t('send')}>
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+        </button>
+      </div>
+    </div>
   );
 }

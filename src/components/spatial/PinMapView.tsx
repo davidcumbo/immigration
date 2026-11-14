@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Box, Globe2, Layers3, Loader2, LocateFixed, Search, X } from 'lucide-react';
+import { ArrowLeft, Box, Layers3, Loader2, LocateFixed, Search, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useAuth } from '../../lib/AuthContext';
 import { useSpatialSession } from '../../spatial-engine';
@@ -13,29 +13,17 @@ import type { NearbyGeoPin } from '../../types/geoPin';
 import { MapEngine, type MapEngineHandle } from './MapEngine';
 import { attachPinLayer, type PinGlLayerHandle } from './pinGlLayer';
 import { attachStoryLayer, type StoryMarkerLayerHandle } from './storyMarkerLayer';
-import { prefersReducedMotion } from '../../lib/reduceMotion';
 import { useGoBack } from '../../hooks/useGoBack';
 import './spatial.css';
 
 const LISBON_FALLBACK: [number, number] = [-9.1393, 38.7223];
-// Atlantic-centred start so Europe/Africa/the Americas are all in frame while
-// the globe spins — a generic, pleasant "whole Earth" shot, not tied to any
-// one user's location (which isn't known yet at this point anyway).
-const SPACE_CENTER: [number, number] = [-20, 15];
 const GROUND_ZOOM = 17;
-const INTRO_FLIGHT_MS = 4000;
-const SPIN_DEGREES_PER_FRAME = 0.05;
 
 /**
- * Full-screen map for HIMMIH Pins — MapEngine's globe projection (satellite
- * Earth, no terrain/3D buildings) with geo_pins layered on via pinGlLayer.ts.
- * Opens pulled back over the whole planet, slowly spinning, then flies down
- * to the user's real position the moment it's known — MapLibre's own globe/
- * mercator interpolation is what turns that descent into flat satellite
- * imagery on arrival, not anything this view does by hand. This view owns the
- * data (fetch + selection); all map rendering lives in the two reusable
- * modules so a future module (Stories/Events/Journeys) can mount MapEngine
- * and attach its own layer the same way, without touching this file.
+ * Full-screen map for HIMMIH Pins — flat 2D MapLibre (no globe) with geo_pins
+ * layered via pinGlLayer.ts. Opens on a city-scale camera and eases to the
+ * user's position when known. This view owns the data (fetch + selection);
+ * rendering lives in MapEngine + layer modules so other surfaces can reuse them.
  */
 export function PinMapView() {
   const { t } = useLanguage();
@@ -50,7 +38,7 @@ export function PinMapView() {
   const storyLayerRef = useRef<StoryMarkerLayerHandle | null>(null);
   const pinsRef = useRef<NearbyGeoPin[]>([]);
   const [followUser, setFollowUser] = useState(false);
-  const [introDone, setIntroDone] = useState(false);
+  const [centeredOnce, setCenteredOnce] = useState(false);
   const [selected, setSelected] = useState<NearbyGeoPin | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
   const [mapReady, setMapReady] = useState(false);
@@ -117,52 +105,27 @@ export function PinMapView() {
   useEffect(() => { if (mapReady) layerRef.current?.setPins(pins); }, [pins, mapReady]);
   useEffect(() => { if (mapReady) storyLayerRef.current?.setStories(stories); }, [stories, mapReady]);
 
-  // Slow globe spin while nothing else is happening — stops the moment the
-  // descent starts (`introDone` flips), and the flyTo below takes the bearing
-  // back to 0 as part of that same animation.
+  // Flat map: ease once to the real position (or Lisbon if location is denied).
   useEffect(() => {
-    if (!mapReady || introDone) return;
-    if (prefersReducedMotion()) return;
-    const map = engineRef.current?.getMap();
-    if (!map) return;
-    let raf = 0;
-    const spin = () => {
-      map.setBearing((map.getBearing() + SPIN_DEGREES_PER_FRAME) % 360);
-      raf = requestAnimationFrame(spin);
-    };
-    raf = requestAnimationFrame(spin);
-    return () => cancelAnimationFrame(raf);
-  }, [mapReady, introDone]);
-
-  // The one-time "fall from space" descent: fires the instant a real position
-  // is known, or onto the Lisbon fallback if location permission is denied —
-  // either way the globe shouldn't spin forever with nothing to land on.
-  useEffect(() => {
-    if (!mapReady || introDone) return;
+    if (!mapReady || centeredOnce) return;
     if (pose) {
-      setIntroDone(true);
-      engineRef.current?.flyTo({
-        center: [pose.longitude, pose.latitude], zoom: GROUND_ZOOM, pitch: 0, bearing: 0, durationMs: INTRO_FLIGHT_MS,
+      setCenteredOnce(true);
+      engineRef.current?.easeTo({
+        center: [pose.longitude, pose.latitude], zoom: GROUND_ZOOM, pitch: 0, bearing: 0, durationMs: 900,
       });
-      const timer = setTimeout(() => setFollowUser(true), INTRO_FLIGHT_MS + 200);
-      return () => clearTimeout(timer);
+      setFollowUser(true);
+      return;
     }
     if (session.status === 'error') {
-      setIntroDone(true);
-      engineRef.current?.flyTo({ center: LISBON_FALLBACK, zoom: 14, pitch: 0, bearing: 0, durationMs: INTRO_FLIGHT_MS });
+      setCenteredOnce(true);
+      engineRef.current?.easeTo({ center: LISBON_FALLBACK, zoom: 14, pitch: 0, bearing: 0, durationMs: 900 });
     }
-  }, [mapReady, pose, introDone, session.status]);
+  }, [mapReady, pose, centeredOnce, session.status]);
 
   const handleRecenter = () => {
     if (!pose) return;
     setFollowUser(true);
     engineRef.current?.easeTo({ center: [pose.longitude, pose.latitude], zoom: GROUND_ZOOM, pitch: 0, bearing: 0 });
-  };
-
-  const showEarth = () => {
-    setFollowUser(false);
-    setPerspective(false);
-    engineRef.current?.flyTo({ center: SPACE_CENTER, zoom: 1.3, pitch: 0, bearing: 0, durationMs: 1800 });
   };
 
   const selectSearchResult = (pin: NearbyGeoPin) => {
@@ -178,9 +141,9 @@ export function PinMapView() {
       <MapEngine
         ref={engineRef}
         className="absolute inset-0"
-        globe
-        center={SPACE_CENTER}
-        zoom={1.3}
+        lightweight
+        center={pose ? [pose.longitude, pose.latitude] : LISBON_FALLBACK}
+        zoom={pose ? GROUND_ZOOM : 12}
         pitch={0}
         bearing={0}
         userLocation={pose ? { lng: pose.longitude, lat: pose.latitude, accuracy: pose.accuracy } : null}
@@ -244,7 +207,6 @@ export function PinMapView() {
       </div>
 
       <div className="himmih-map-tools absolute flex flex-col gap-2 pointer-events-auto">
-        <button onClick={showEarth} aria-label="Show Earth" className="himmih-glass himmih-ctrl himmih-map-action"><Globe2 size={19} /><span>Earth</span></button>
         <button
           onClick={() => { const next = !perspective; setPerspective(next); engineRef.current?.setPerspective(next); }}
           aria-label={perspective ? 'Switch to 2D map' : 'Switch to 3D map'}

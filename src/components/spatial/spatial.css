@@ -244,6 +244,79 @@ div.himmih-map {
   .himmih-story-marker:active { transform: none; }
 }
 
+/* Social-map avatars on /pins — speech bubble sits above the head. */
+.himmih-avatar-marker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0 0.45rem;
+  line-height: 0;
+  --avatar-accent: #1d9bf0;
+}
+
+.himmih-avatar-marker-bubble {
+  max-width: 10.5rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.75rem 0.75rem 0.75rem 0.2rem;
+  background: rgba(19, 19, 21, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: left;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+.himmih-avatar-marker-btn {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.himmih-avatar-marker-frame {
+  display: block;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: #0a0a0b;
+  border: 2px solid var(--avatar-accent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(0, 0, 0, 0.55);
+  color: #d7dadc;
+}
+
+.himmih-avatar-marker-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.himmih-avatar-marker-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 0.95rem;
+  color: var(--avatar-accent);
+}
+
+.himmih-avatar-marker[data-self='1'] .himmih-avatar-marker-frame {
+  border-width: 3px;
+}
+
+.himmih-social-map .maplibregl-ctrl-attrib {
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.7);
+}
+
 /* --- AR camera overlay -------------------------------------------------- */
 /* Note: the 3D map's pin markers and user-location dot are NOT DOM elements —
    they're native MapLibre GL circle layers (see MapEngine.tsx / pinGlLayer.ts),
