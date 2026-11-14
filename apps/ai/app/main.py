@@ -262,6 +262,7 @@ class HealthResponse(BaseModel):
     graph_error: str | None = None
     connected_sessions_target: int
     lanes: list[str]
+    db_probe: dict[str, Any] | None = None
 
 
 class IntakeRequest(BaseModel):
@@ -289,20 +290,98 @@ def _require_internal_auth(authorization: str | None) -> None:
         raise HTTPException(status_code=401, detail="unauthorized")
 
 
+
+async def _db_probe() -> dict[str, Any]:
+    """Redacted connectivity probe for /healthz when the checkpointer is down."""
+    import asyncio
+    import socket
+    from urllib.parse import urlparse
+
+    settings = get_settings()
+    raw = (settings.database_url or "").strip()
+    if not raw:
+        return {"ok": False, "stage": "missing_url"}
+    normalized = raw
+    for prefix in ("postgresql+asyncpg://", "postgresql+psycopg://", "postgres://"):
+        if normalized.startswith(prefix):
+            normalized = "postgresql://" + normalized[len(prefix) :]
+            break
+    try:
+        parsed = urlparse(normalized)
+    except Exception as exc:
+        return {"ok": False, "stage": "parse", "error": f"{type(exc).__name__}"}
+    host = parsed.hostname or ""
+    port = parsed.port or 5432
+    out: dict[str, Any] = {
+        "ok": False,
+        "host_kind": (
+            "supabase_pooler"
+            if "pooler.supabase" in host
+            else "supabase_direct"
+            if "supabase.co" in host
+            else "other"
+        ),
+        "port": port,
+        "sslmode": ("sslmode=" in normalized.lower()),
+    }
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        out["dns"] = sorted({f"{i[0].name}:{i[4][0]}" for i in infos})[:6]
+    except Exception as exc:
+        out["dns_error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+        return out
+
+    def _tcp() -> str:
+        with socket.create_connection((host, port), timeout=5):
+            return "ok"
+
+    try:
+        await asyncio.get_running_loop().run_in_executor(None, _tcp)
+        out["tcp"] = "ok"
+    except Exception as exc:
+        out["tcp"] = f"{type(exc).__name__}: {str(exc)[:160]}"
+        return out
+
+    try:
+        import psycopg
+        from app.graphs.runtime import psycopg_conninfo
+
+        conninfo = psycopg_conninfo(raw)
+
+        def _pg() -> None:
+            with psycopg.connect(conninfo, connect_timeout=8) as conn:
+                conn.execute("select 1")
+
+        await asyncio.get_running_loop().run_in_executor(None, _pg)
+        out["ok"] = True
+        out["psycopg"] = "ok"
+    except Exception as exc:
+        out["psycopg"] = f"{type(exc).__name__}: {str(exc)[:180]}"
+    return out
+
+
 @app.get("/healthz", response_model=HealthResponse)
 async def healthz() -> HealthResponse:
     settings = get_settings()
     configured = bool(settings.supabase_url and settings.supabase_service_role_key)
+    # Nudge a refused checkpointer open again so /healthz recovers without a chat turn.
+    if settings.database_url and graph_backend_label() != "langgraph_postgres":
+        await _ensure_graph()
+    label = graph_backend_label()
+    probe = None
+    if settings.database_url and label != "langgraph_postgres":
+        probe = await _db_probe()
     return HealthResponse(
         status="ok",
         version=__version__,
         service="immitrip-ai",
         approvals="supabase" if configured else "memory",
         regulations="pgvector_rest" if configured else "empty",
-        graph=graph_backend_label(),
+        graph=label,
         graph_error=graph_checkpointer_error(),
         connected_sessions_target=CONNECTED_SESSIONS_TARGET,
         lanes=["chat", "documents"],
+        db_probe=probe,
     )
 
 
