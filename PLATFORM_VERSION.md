@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.54** |
-| **Name** | Panfilo: full answers + no Redis/NDJSON double stream |
+| **Version** | **1.0.55** |
+| **Name** | Business Panfilo: all consequential cards render in chat |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.55 contents
+
+- Business chat showed only a whitelist of confirmation cards; 7 case/desk writes (`create_case`, `request_document`, `generate_form_draft`, `send_client_message`, `create_booking_draft`, `create_calendar_event`, `escalate_to_human`) were minted then silently dropped — now render in `ProposalCard` with a gate test
 
 ## 1.0.54 contents
 
