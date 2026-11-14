@@ -19,6 +19,8 @@ export { CaseSessionDO } from "../worker/panfilo/caseSession";
 
 interface Env {
   CASE_SESSION?: DurableObjectNamespace;
+  /** Service binding to immigration-ai. Required in production (workers.dev same-zone fetch is blocked). */
+  AI_RUNTIME?: Fetcher;
   AI_RUNTIME_URL?: string;
   AI_RUNTIME_SHARED_SECRET?: string;
   UPSTASH_REDIS_REST_URL?: string;
@@ -45,22 +47,30 @@ async function forwardToAiRuntime(event: PanfiloChatEventV1, env: Env): Promise<
   }
 }
 
-async function readRuntime(event: PanfiloChatEventV1, env: Env, signal: AbortSignal): Promise<Record<string, unknown>> {
+async function callAiRuntime(env: Env, path: string, init: RequestInit): Promise<Response> {
+  if (env.AI_RUNTIME) {
+    return env.AI_RUNTIME.fetch(`https://immigration-ai.internal${path}`, init);
+  }
   const base = (env.AI_RUNTIME_URL || "").replace(/\/$/, "");
   if (!base) {
-    throw new Error("AI_RUNTIME_URL_UNSET");
+    throw new Error("AI_RUNTIME_UNBOUND");
   }
+  return fetch(`${base}${path}`, init);
+}
+
+async function readRuntime(event: PanfiloChatEventV1, env: Env, signal: AbortSignal): Promise<Record<string, unknown>> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (env.AI_RUNTIME_SHARED_SECRET) {
     headers.authorization = `Bearer ${env.AI_RUNTIME_SHARED_SECRET}`;
   }
-  const res = await fetch(`${base}/v1/queue/ai-chat-realtime`, {
+  const res = await callAiRuntime(env, "/v1/queue/ai-chat-realtime", {
     method: "POST",
     headers,
     body: JSON.stringify(event),
     signal,
   });
-  if (res.status === 429 || res.status >= 500) {
+  // 403/404: same-zone workers.dev block or cold container — retry, do not fail the case.
+  if (res.status === 403 || res.status === 404 || res.status === 429 || res.status >= 500) {
     throw new RetryableError(`ai_runtime_${res.status}`);
   }
   if (!res.ok) {

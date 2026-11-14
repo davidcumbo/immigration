@@ -32,7 +32,8 @@ Health: `GET /healthz` (reports whether approvals/regulations adapters are Supab
    - Rebuild from `apps/ai/Dockerfile` only when the image must change (Workers Builds or CI with Docker), then pin the new digest in `wrangler.ai.jsonc`.
    - Secrets: `npx wrangler secret put AI_RUNTIME_SHARED_SECRET --config wrangler.ai.jsonc`
    - Secrets: `npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config wrangler.ai.jsonc`
-   - Set `AI_RUNTIME_URL` in `wrangler.panfilo.jsonc` to `https://immigration-ai.<subdomain>.workers.dev`
+   - Production: `services` binding `AI_RUNTIME` → `immigration-ai` in `wrangler.panfilo.jsonc` (do not rely on Worker→workers.dev fetch; same-zone is blocked)
+   - Local fallback only: `AI_RUNTIME_URL` in `wrangler.panfilo.jsonc` vars
    - Then `npm run cf:deploy:panfilo`
 2. **Fly.io** fallback: see `apps/ai/fly.toml` (`flyctl auth login` then `flyctl deploy`).
 
@@ -59,7 +60,7 @@ Health: `GET /healthz`. Internal routes expect `Authorization: Bearer $AI_RUNTIM
 3. Consumer Worker: `npx wrangler deploy --config wrangler.panfilo.jsonc`
 4. Set consumer secrets/vars after the runtime URL is live:
    - `npx wrangler secret put AI_RUNTIME_SHARED_SECRET --config wrangler.panfilo.jsonc`
-   - set `AI_RUNTIME_URL` in `wrangler.panfilo.jsonc` `vars` (or `wrangler versions secret` / dashboard) to the public HTTPS base of this service
+   - ensure `services` → `AI_RUNTIME` → `immigration-ai` is bound on `immigration-panfilo` and `immigration`
 5. Edge flag: `PANFILO_CASE_AGENT=on` (already on in `wrangler.worker.jsonc` for MVP).
 6. Trip portal chat posts to `/api/panfilo/case/message` and listens on `/api/panfilo/case/stream`.
 

@@ -23,6 +23,8 @@ export async function panfiloRuntimeStatusForStaff(
     PANFILO_RUNTIME?: string;
     PANFILO_AI_CHAT_QUEUE?: unknown;
     PANFILO_AI_HEALTH_URL?: string;
+    /** Service binding to immigration-ai — preferred (workers.dev same-zone fetch is blocked). */
+    AI_RUNTIME?: Fetcher;
   },
   userRpc: (fn: string, args?: Record<string, unknown>) => Promise<{ ok: boolean; data: unknown }>,
   fetchImpl: typeof fetch = fetch,
@@ -44,7 +46,10 @@ export async function panfiloRuntimeStatusForStaff(
     service: null,
   };
   try {
-    const res = await fetchImpl(healthUrl, { method: "GET", signal: AbortSignal.timeout(8_000) });
+    const signal = AbortSignal.timeout(8_000);
+    const res = env.AI_RUNTIME
+      ? await env.AI_RUNTIME.fetch("https://immigration-ai.internal/healthz", { method: "GET", signal })
+      : await fetchImpl(healthUrl, { method: "GET", signal });
     const body = (await res.json().catch(() => null)) as {
       status?: unknown;
       graph?: unknown;
