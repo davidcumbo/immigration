@@ -137,10 +137,19 @@ async def _open_new_pool(database_url: str) -> Any:
         name="panfilo-checkpoints",
         reconnect_timeout=30,
     )
-    try:
+        try:
         await pool.open(wait=True, timeout=30)
         saver = AsyncPostgresSaver(pool)
-        await saver.setup()
+        try:
+            await saver.setup()
+        except Exception as setup_exc:
+            # panfilo_ai has DML on checkpoint_* but not CREATE on public (Supabase default).
+            # Tables already exist — verify read access, then continue.
+            msg = f"{type(setup_exc).__name__}: {setup_exc}".lower()
+            if "insufficientprivilege" not in msg and "permission denied" not in msg:
+                raise
+            async with pool.connection() as conn:
+                await conn.execute("select 1 from checkpoint_migrations limit 1")
     except Exception:
         await pool.close()
         raise
