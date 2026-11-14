@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.39** |
-| **Name** | Panfilo runtime stream wait (runtime off) |
+| **Version** | **1.0.40** |
+| **Name** | Panfilo edge desk (runtime on) |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Fix on top of **1.0.38**: after a `202` queued turn, the browser was aborting the case-session wait with the short 20 s idle clock (no keep-alive until the first token). Use a 120 s queued window (matching the panfilo consumer) and restart on every case event. `PANFILO_RUNTIME` stays **off** until the runtime path is re-gated.
+Re-enable `PANFILO_RUNTIME=on` after the 1.0.39 client fix (120 s case-stream wait). Gate Social + Business; roll back to `off` immediately if the runtime path fails again.
+
+## 1.0.40 contents
+
+- `PANFILO_RUNTIME=on` — API Worker enqueues; `apps/ai` owns the turn
+- Depends on 1.0.39 queuedMs client fix + 1.0.36 edge desk + AI image `@sha256:dcc9f028…`
 
 ## 1.0.39 contents
 
