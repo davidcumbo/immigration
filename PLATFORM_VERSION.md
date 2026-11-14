@@ -2,17 +2,23 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.40** |
-| **Name** | Panfilo edge desk (runtime on) |
+| **Version** | **1.0.41** |
+| **Name** | Panfilo edge desk (runtime off) |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Re-enable `PANFILO_RUNTIME=on` after the 1.0.39 client fix (120 s case-stream wait). Gate Social + Business; roll back to `off` immediately if the runtime path fails again.
+Hotfix: Social gate still returned `Não foi possível obter resposta` with runtime on after the 1.0.39 wait fix — failure is past the client clock (queue → immigration-panfilo → apps/ai → case SSE). Flag back to **off**.
+
+## 1.0.41 contents
+
+- `PANFILO_RUNTIME=off` — restore Worker-owned turns after 1.0.40 gate failure
+- Keeps 1.0.39 queuedMs client fix for the next runtime attempt
 
 ## 1.0.40 contents
 
 - `PANFILO_RUNTIME=on` — API Worker enqueues; `apps/ai` owns the turn
 - Depends on 1.0.39 queuedMs client fix + 1.0.36 edge desk + AI image `@sha256:dcc9f028…`
+- Social gate failed again → rolled back in 1.0.41
 
 ## 1.0.39 contents
 
