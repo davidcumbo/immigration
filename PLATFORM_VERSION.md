@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.53** |
-| **Name** | Panfilo answers: finish full capability text (no mid-item cut) |
+| **Version** | **1.0.54** |
+| **Name** | Panfilo: full answers + no Redis/NDJSON double stream |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.54 contents
+
+- When the queue streams NDJSON tokens, do not also publish the same pieces to Redis (pump was racing ahead → garbled overlapping capability text)
 
 ## 1.0.53 contents
 

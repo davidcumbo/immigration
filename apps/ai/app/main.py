@@ -27,7 +27,12 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging, redact_payload
 from app.core.otel import configure_otel, gen_ai_attrs, start_span
 from app.core.answer_text import clip_answer_text
-from app.core.redis_stream import CONNECTED_SESSIONS_TARGET, publish_thread_event, publish_token_pieces
+from app.core.redis_stream import (
+    CONNECTED_SESSIONS_TARGET,
+    publish_thread_event,
+    publish_token_pieces,
+    token_pieces,
+)
 from app.core.turn_once import fail_turn, finish_turn, start_turn
 from app.graphs.case_intake import (
     CaseIntakeState,
@@ -532,11 +537,16 @@ async def _run_intake(
     if isinstance(answer, dict) and answer_text:
         answer["text"] = answer_text
         result["answer"] = answer
-    pieces = await publish_token_pieces(tid, answer_text)
+    # NDJSON (on_token) is the live path for the queue consumer. Publishing the
+    # same pieces to Redis first lets the Redis pump race ahead and double the
+    # SSE text (garbled overlapping answer). Skip Redis tokens when streaming.
     if on_token is not None:
+        pieces = token_pieces(answer_text)
         for index, piece in enumerate(pieces):
             if isinstance(piece, str) and piece:
                 await on_token(piece, index)
+    else:
+        pieces = await publish_token_pieces(tid, answer_text)
     await publish_thread_event(tid, {
         "type": "agent_response",
         "requires_human_review": requires_review,
