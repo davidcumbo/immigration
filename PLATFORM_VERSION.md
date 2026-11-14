@@ -1,13 +1,18 @@
-﻿# HIMMIH platform version
+# HIMMIH platform version
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.60** |
-| **Name** | Crypto pay: network detail page with large QR |
+| **Version** | **1.0.61** |
+| **Name** | Crypto pay: load wallets via pay RPCs on Android Chrome |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.61 contents
+
+- List pay wallets through `fin_list_pay_assets` / `fin_list_pay_networks` (paths without `crypto`) so Android Chrome ad-blockers do not block the sheet
+- Serve QR images from `/pay-qr/` instead of `/crypto-qr/`
 
 ## 1.0.60 contents
 

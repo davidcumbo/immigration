@@ -13925,6 +13925,29 @@ export type Database = {
         Args: { p_business_id: string }
         Returns: string
       }
+      fin_list_pay_assets: {
+        Args: Record<string, never>
+        Returns: {
+          id: string
+          symbol: string
+          name: string
+          is_active: boolean
+          sort_order: number
+        }[]
+      }
+      fin_list_pay_networks: {
+        Args: Record<string, never>
+        Returns: {
+          id: string
+          asset_id: string
+          name: string
+          chain_kind: string
+          address: string
+          qr_asset: string | null
+          is_active: boolean
+          sort_order: number
+        }[]
+      }
       fin_set_crypto_asset_active: {
         Args: { p_active: boolean; p_id: string; p_security_code: string }
         Returns: Json
