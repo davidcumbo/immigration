@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.36** |
-| **Name** | Panfilo edge desk (runtime off) |
+| **Version** | **1.0.37** |
+| **Name** | Panfilo edge desk (runtime on) |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable release on top of **1.0.35**: wire Social + Business desk **reads** into `apps/ai` via the edge member-tool bridge, fix the oversized tool-turn credit hold, and set inclusive voice correctly (Social = HIMMIH TRIP; Business = the organization). `PANFILO_RUNTIME` stays **off** until the production gate is green on the runtime path.
+Shippable release on top of **1.0.36**: flip `PANFILO_RUNTIME=on` so the API Worker only enqueues and `apps/ai` (LangGraph + edge desk reads) owns the turn. Gate Social + Business in production; roll back to `off` immediately if the runtime path fails.
+
+## 1.0.37 contents
+
+- `PANFILO_RUNTIME=on` — API Worker enqueues; `apps/ai` owns the turn
+- Depends on 1.0.36: edge desk reads, credit-hold fix, identity (Social = HIMMIH TRIP; Business = organization), `immigration-ai` `@sha256:dcc9f028…`
 
 ## 1.0.36 contents
 
