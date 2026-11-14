@@ -10,7 +10,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { usePeopleSuggestions } from '../../hooks/usePeopleSuggestions';
 import { usePeopleSuggestionFrequency } from '../../hooks/usePeopleSuggestionFrequency';
 import { buildShortsTimeline, planShortSuggestions, planShortCommunitySuggestions, type ShortAdPlacement, type ShortSuggestionPlacement } from '../../lib/shortsSuggestions';
-import { planSponsoredShorts, useSponsoredShorts } from '../../lib/sponsoredShorts';
+import { planShortOverlays, planSponsoredShorts, useShortsAdOverlays, useSponsoredShorts, type ShortOverlayPlacement } from '../../lib/sponsoredShorts';
 import { ShortAdSlide } from '../ads/ShortAdSlide';
 import { ShortPeopleSuggestions, ShortCommunitySuggestions } from './ShortSuggestions';
 import { useCommunitySuggestionFrequency } from '../../hooks/useCommunitySuggestionFrequency';
@@ -131,7 +131,10 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   // Sponsored Shorts (HIMMIH Ads, placement SHORTS): the ads engine's slots every few Shorts,
   // placed in this same timeline and by its same rule — only ever ahead of the viewer.
   const sponsored = useSponsoredShorts({ enabled: Boolean(viewerId), surface, items });
+  const overlays = useShortsAdOverlays({ enabled: Boolean(viewerId), surface, items });
   const [adPlacements, setAdPlacements] = useState<readonly ShortAdPlacement[]>([]);
+  const [overlayPlacements, setOverlayPlacements] = useState<readonly ShortOverlayPlacement[]>([]);
+  const overlayByKey = useMemo(() => new Map(overlayPlacements.map((o) => [o.shortKey, o.choice])), [overlayPlacements]);
   const timeline = useMemo(() => buildShortsTimeline(items, placements, adPlacements), [items, placements, adPlacements]);
   const activeShortIndex = timeline[activeIndex]?.shortIndex ?? 0;
   const activeKeyRef = useRef<string | null>(null);
@@ -180,6 +183,12 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
     const earliest = Math.max(activeShortIndex, furthestShortRef.current);
     setAdPlacements((previous) => planSponsoredShorts(previous, items, sponsored, earliest, placements));
   }, [items, sponsored, placements, activeShortIndex, viewerId]);
+
+  useEffect(() => {
+    if (!viewerId) return;
+    const earliest = Math.max(activeShortIndex, furthestShortRef.current);
+    setOverlayPlacements((previous) => planShortOverlays(previous, items, overlays, earliest, adPlacements, placements));
+  }, [items, overlays, adPlacements, placements, activeShortIndex, viewerId]);
 
   // --- Paging --------------------------------------------------------------------------
   /**
@@ -840,6 +849,8 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
           ) : (
             <ShortCard
               short={entry.short}
+              overlayAd={overlayByKey.get(entry.key) ?? null}
+              viewerId={viewerId ?? null}
               token={tokens[entry.short.id]}
               tokenFailed={tokenStateRef.current.get(entry.short.id)?.kind === 'failed'}
               tokenRefused={tokenStateRef.current.get(entry.short.id)?.kind === 'refused'}
