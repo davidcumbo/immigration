@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.70** |
-| **Name** | Path drawer: glass to the phone bottom |
+| **Version** | **1.0.71** |
+| **Name** | Shorts ads: Shorts-style avatar + IMAGE in the reel |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.71 contents
+
+- Sponsored Shorts avatar matches organic Shorts (rail Avatar + white ring + page logo)
+- SHORTS placement accepts IMAGE as well as VIDEO; still fills the reel like a paused Short
 
 ## 1.0.70 contents
 

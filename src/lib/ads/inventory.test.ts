@@ -18,7 +18,7 @@ function rawUnit(overrides: Record<string, unknown> = {}) {
   return {
     id: UNIT_ID,
     ad_set_id: SET_ID,
-    advertiser: { id: ACCOUNT_ID, name: 'Escola Lisboa', verified: true },
+    advertiser: { id: ACCOUNT_ID, name: 'Escola Lisboa', verified: true, avatarUrl: null },
     format: 'IMAGE',
     headline: 'Estude em Lisboa',
     body: 'Cursos de português',
@@ -45,7 +45,7 @@ describe('parseAdUnit', () => {
     expect(unit).toMatchObject({
       id: UNIT_ID,
       adSetId: SET_ID,
-      advertiser: { id: ACCOUNT_ID, name: 'Escola Lisboa', verified: true },
+      advertiser: { id: ACCOUNT_ID, name: 'Escola Lisboa', verified: true, avatarUrl: null },
       cta: 'APPLY_NOW',
       placements: ['FEED', 'STORIES'],
       billingEvent: 'CPM',
@@ -58,6 +58,16 @@ describe('parseAdUnit', () => {
 
   it('shows the host the link really goes to, not a stored label', () => {
     expect(parseAdUnit(rawUnit(), false)?.destinationHost).toBe('escola.example');
+  });
+
+  it('takes a same-origin advertiser avatar and drops anything else', () => {
+    const ok = '/media/avatars/82123539-0d8b-4d3c-8e2d-18cd590bda44/ac943839-fd1a-4534-a371-5265c3597613.jpg';
+    expect(parseAdUnit(rawUnit({
+      advertiser: { id: ACCOUNT_ID, name: 'Escola Lisboa', verified: true, avatar_url: ok },
+    }), false)?.advertiser.avatarUrl).toBe(ok);
+    expect(parseAdUnit(rawUnit({
+      advertiser: { id: ACCOUNT_ID, name: 'Escola Lisboa', verified: true, avatar_url: 'https://evil.example/a.jpg' },
+    }), false)?.advertiser.avatarUrl).toBeNull();
   });
 
   it('drops a unit whose link is not a safe https address', () => {
