@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.66** |
-| **Name** | Shorts suggestions: 2×2 swipe pages |
+| **Version** | **1.0.67** |
+| **Name** | Shorts: hide scrollbars on phone |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.67 contents
+
+- Phone / touch: no scrollbar on Shorts feed, suggestion pages, or Path list (swipe still works)
 
 ## 1.0.66 contents
 

@@ -36,7 +36,7 @@ function SuggestionPages({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="shorts-suggestion-board">
-      <div ref={scrollerRef} className="shorts-suggestion-pages suggestion-rail">
+      <div ref={scrollerRef} className="shorts-suggestion-pages">
         {children}
       </div>
       {pageCount > 1 && (
