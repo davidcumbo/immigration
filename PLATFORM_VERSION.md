@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.57** |
-| **Name** | Crypto wallets: USDT and USDC pay + admin |
+| **Version** | **1.0.58** |
+| **Name** | Crypto wallets: allow public Sui receive addresses in migrations |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.58 contents
+
+- Security gate: a Sui receive address (`0x` + 64 hex) in a migration is a public deposit target, not a secret — unblocks Pages deploy of crypto wallets
+
 
 ## 1.0.57 contents
 

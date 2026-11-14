@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+﻿import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -1730,7 +1730,9 @@ function paymentsMigrationFailures(root) {
   for (const name of fs.readdirSync(directory).filter((file) => file.endsWith('.sql'))) {
     const text = fs.readFileSync(path.join(directory, name), 'utf8');
     if (/hp_(?:live|test)_/i.test(text)) out.push(`supabase/migrations/${name}: a migration must not carry a payment API key`);
-    if (/[0-9a-f]{48,}/i.test(text)) out.push(`supabase/migrations/${name}: a migration must not contain a secret (a run of 48 or more hex digits)`);
+    // Public crypto receive addresses (Sui is 0x + 64 hex) are deposit targets shown to members, not secrets.
+    const withoutPublicWallets = text.replace(/0x[0-9a-fA-F]{64}/g, '');
+    if (/[0-9a-f]{48,}/i.test(withoutPublicWallets)) out.push(`supabase/migrations/${name}: a migration must not contain a secret (a run of 48 or more hex digits)`);
   }
   return out;
 }
