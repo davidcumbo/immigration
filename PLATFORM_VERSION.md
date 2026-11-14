@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.50** |
-| **Name** | Panfilo: stop garbled double-stream + PT capability answers |
+| **Version** | **1.0.51** |
+| **Name** | Panfilo: full Trip vs Business platform capability answers |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.51 contents
+
+- Capability asks (“o que podes fazer…”) return the full platform list for that chat: Trip = HIMMIH TRIP end-to-end; Business = cases, shop, Talent, Ads, relocation, reports, org — never travel-only copy on Business
+- Business queue turns send organization name in member_context
 
 ## 1.0.50 contents
 

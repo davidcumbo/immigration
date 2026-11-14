@@ -45,21 +45,38 @@ def test_answer_uses_the_journey_snapshot_from_the_queue() -> None:
     )
     assert text is not None
     assert "Ana" in text
-    assert "Travel Dashboard" in text
-    assert "full travel process" in text
+    assert "Travel Dashboard" in text or "HIMMIH TRIP" in text
     assert "visa" in text.casefold()
 
 
-def test_capability_ask_in_portuguese_stays_portuguese() -> None:
+def test_capability_ask_in_portuguese_lists_full_trip_platform() -> None:
     text = answer_from_member_context(
         {"display_name": "Ana", "journey": {"destination": "PT"}},
         "oque podes fazer por mim",
     )
-    assert text is not None
     assert "Painel de Viagem" in text
+    assert "HIMMIH BUY" in text or "loja" in text.casefold()
+    assert "comunidade" in text.casefold() or "compatriotas" in text.casefold()
     assert "I understand" not in text
     assert "Travel Dashboard" not in text
     assert "visto" in text.casefold()
+    assert "1." in text and "10." in text
+
+
+def test_business_capability_ask_is_not_travel_copy() -> None:
+    text = answer_from_member_context(
+        {"display_name": "Jeremias", "organization_name": "Engenharia e Construção"},
+        "oque podes fazer por mim",
+        agent=AgentName.BUSINESS,
+    )
+    assert "Business Agent" in text or "negócio" in text.casefold()
+    assert "Engenharia e Construção" in text
+    assert "HIMMIH Ads" in text or "Ads" in text
+    assert "HIMMIH Talent" in text or "Talent" in text
+    assert "loja" in text.casefold() or "BUY" in text
+    assert "Painel de Viagem" not in text
+    assert "de que país partes" not in text
+    assert "1." in text and "11." in text
 
 
 @pytest.mark.asyncio
