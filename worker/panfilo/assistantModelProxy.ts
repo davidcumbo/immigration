@@ -9,12 +9,6 @@ import { PREMIUM_CHAT_MODEL } from "../ai/premiumChat";
 
 export interface AssistantModelProxyEnv {
   AI_RUNTIME_SHARED_SECRET?: string;
-  ANTHROPIC_API_KEY?: string;
-  CLOUDFLARE_ACCOUNT_ID?: string;
-  CLOUDFLARE_API_TOKEN?: string;
-  AI_GATEWAY_ID?: string;
-  CF_AI_GATEWAY_TOKEN?: string;
-  OPENAI_API_KEY?: string;
 }
 
 /** Same shape as runJourneyModelChain — injected so this module stays free of index.ts. */
@@ -24,7 +18,7 @@ export type AssistantJourneyChain = (
 ) => Promise<{ upstream: Response | null; modelId: string; stage: string }>;
 
 /** Primary name advertised to apps/ai; the chain still falls through exactly as journey. */
-export const ASSISTANT_STACK_PRIMARY = PREMIUM_CHAT_MODEL; // claude-haiku-5-5
+export const ASSISTANT_STACK_PRIMARY = PREMIUM_CHAT_MODEL;
 
 const MAX_TOKENS_CAP = 1536;
 

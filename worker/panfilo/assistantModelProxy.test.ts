@@ -60,7 +60,7 @@ describe("handleAssistantModelProxy", () => {
         max_tokens: 40,
         temperature: 0.2,
       }),
-      { AI_RUNTIME_SHARED_SECRET: SECRET, ANTHROPIC_API_KEY: "sk-test" },
+      { AI_RUNTIME_SHARED_SECRET: SECRET },
       { runJourneyChain },
     );
     expect(res.status).toBe(200);
@@ -70,7 +70,7 @@ describe("handleAssistantModelProxy", () => {
     expect(runJourneyChain).toHaveBeenCalledOnce();
   });
 
-  it("advertises Claude Haiku as the stack primary", () => {
+  it("advertises the premium chat model id as the stack primary", () => {
     expect(ASSISTANT_STACK_PRIMARY).toBe("claude-haiku-5-5");
   });
 });
