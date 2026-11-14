@@ -127,8 +127,9 @@ export async function delegateAgentTurn(input: {
   const requestedId = input.clientMessageId || "";
   const clientKey = isUuid(requestedId) ? requestedId : eventId;
   const intent = input.intent && input.intent !== "answer" ? input.intent : "answer";
-  const memberContext = input.agent === "trip_agent"
-    ? contextForQueue(await memberContextSnapshot(
+  let memberContext: Record<string, unknown> | undefined;
+  if (input.agent === "trip_agent") {
+    memberContext = contextForQueue(await memberContextSnapshot(
       (fn, args) => asUser(input.env, input.token, fn, args).then((data) => ({ ok: data !== null, data })),
       async (query) => {
         const response = await fetch(`${input.env.SUPABASE_URL}/rest/v1/${query}`, {
@@ -137,8 +138,25 @@ export async function delegateAgentTurn(input: {
         if (!response.ok) return { ok: false, data: null };
         return { ok: true, data: await response.json().catch(() => null) };
       },
-    ))
-    : undefined;
+    ));
+  } else if (input.agent === "business_agent" && input.orgId) {
+    const biz = await asUser(input.env, input.token, "business_panfilo_context", { p_org_id: input.orgId });
+    const orgName =
+      (typeof biz?.organization_name === "string" && biz.organization_name.trim())
+      || (typeof biz?.name === "string" && biz.name.trim())
+      || (biz?.organization && typeof biz.organization === "object" && !Array.isArray(biz.organization)
+        && typeof (biz.organization as { name?: unknown }).name === "string"
+        && String((biz.organization as { name: string }).name).trim())
+      || "";
+    const displayName =
+      (typeof biz?.display_name === "string" && biz.display_name.trim())
+      || (typeof biz?.member_display_name === "string" && biz.member_display_name.trim())
+      || "";
+    memberContext = {
+      ...(displayName ? { display_name: displayName } : {}),
+      ...(orgName ? { organization_name: orgName } : {}),
+    };
+  }
   const event: PanfiloChatEventV1 = {
     version: 1,
     event_id: eventId,
