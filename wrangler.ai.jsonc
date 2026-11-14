@@ -25,8 +25,8 @@
   "containers": [
     {
       "class_name": "PanfiloAiRuntime",
-      // Digest without apps/ai simple path (Workers Builds 2026-11-14, tip after 1.0.47). Do not roll back to 16510a79.
-      "image": "registry.cloudflare.com/17c5b1e08e1e88ce1d6490ab28ddc4a3/immigration-ai-panfiloairuntime@sha256:8f2ba51b040f4443bf939a076c4885572e4ce1eca058ada4caf72599a2d11982",
+      // Digest without apps/ai simple path (Workers Builds tip 27424b1d). Do not roll back to 16510a79.
+      "image": "registry.cloudflare.com/17c5b1e08e1e88ce1d6490ab28ddc4a3/immigration-ai-panfiloairuntime@sha256:42377894cf279ff79ac0c6832f9da6514081c0aa45dcd78eb069a906b2e838d0",
       // One sticky primary — avoids cold multi-instance flapping on the checkpointer pool.
       "max_instances": 1,
       "instance_type": "standard-1"
