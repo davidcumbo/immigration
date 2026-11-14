@@ -105,6 +105,9 @@ describe('the sheet shows both ways to pay with the owner promises', () => {
     expect(manual.textContent).toContain('payMethodManualTitle');
     expect(manual.textContent).toContain('payMethodManualPromise');
     expect(dialog()?.textContent).toContain('payMethodTitle');
+    const buttons = document.body.querySelectorAll('[role="group"] button');
+    expect(buttons).toHaveLength(3);
+    expect(buttons[2]?.textContent).toContain('payMethodCryptoTitle');
   });
 
   it('is titled with the item name and price', async () => {

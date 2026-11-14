@@ -42,6 +42,26 @@ export interface Currency {
   sort_order: number;
 }
 
+export interface CryptoAsset {
+  id: string;
+  symbol: string;
+  name: string;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface CryptoNetwork {
+  id: string;
+  asset_id: string;
+  name: string;
+  chain_kind: 'evm' | 'solana' | 'sui' | 'tron';
+  address: string;
+  /** Key of a picture shipped in the app. Never a URL. */
+  qr_asset: string | null;
+  is_active: boolean;
+  sort_order: number;
+}
+
 export interface BankAccount {
   id: string;
   bank_name: string;
@@ -297,6 +317,50 @@ export async function upsertBankAccount(params: {
 
 export async function setBankAccountActive(id: string, active: boolean, securityCode: string): Promise<SecureActionResult> {
   const { data, error } = await supabase.rpc('fin_set_bank_account_active', { p_id: id, p_active: active, p_security_code: securityCode });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function listCryptoAssets(): Promise<CryptoAsset[]> {
+  const { data, error } = await supabase.from('crypto_assets').select('id, symbol, name, is_active, sort_order').order('sort_order');
+  return unwrap(data as CryptoAsset[] | null, error) ?? [];
+}
+
+export async function listCryptoNetworks(): Promise<CryptoNetwork[]> {
+  const { data, error } = await supabase.from('crypto_networks').select('id, asset_id, name, chain_kind, address, qr_asset, is_active, sort_order').order('sort_order');
+  return unwrap(data as CryptoNetwork[] | null, error) ?? [];
+}
+
+export async function upsertCryptoAsset(params: {
+  id?: string | null; symbol: string; name: string; securityCode: string;
+}): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_upsert_crypto_asset', {
+    p_id: params.id ?? null, p_symbol: params.symbol, p_name: params.name, p_security_code: params.securityCode,
+  });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function setCryptoAssetActive(id: string, active: boolean, securityCode: string): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_set_crypto_asset_active', {
+    p_id: id, p_active: active, p_security_code: securityCode,
+  });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function upsertCryptoNetwork(params: {
+  id?: string | null; assetId: string; name: string; chainKind: string; address: string;
+  qrAsset: string | null; securityCode: string;
+}): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_upsert_crypto_network', {
+    p_id: params.id ?? null, p_asset_id: params.assetId, p_name: params.name, p_chain_kind: params.chainKind,
+    p_address: params.address, p_qr_asset: params.qrAsset, p_security_code: params.securityCode,
+  });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function setCryptoNetworkActive(id: string, active: boolean, securityCode: string): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_set_crypto_network_active', {
+    p_id: id, p_active: active, p_security_code: securityCode,
+  });
   return unwrap(data as SecureActionResult | null, error);
 }
 

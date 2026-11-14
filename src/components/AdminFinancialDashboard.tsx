@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   DollarSign, TrendingUp, Clock, CheckCircle2, XCircle, Loader2, KeyRound,
   Plus, Landmark, Crown, RefreshCw, ArrowUpCircle, ArrowDownCircle,
-  Ban, Wallet, ReceiptText, Pencil,
+  Ban, Wallet, ReceiptText, Pencil, Coins,
 } from 'lucide-react';
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { matchesPaymentSearch } from '../lib/paymentReferences';
@@ -12,6 +12,7 @@ import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { SecurityCodeGate } from './console/SecurityCodeGate';
+import { CryptoWalletsSection } from './finance/CryptoWalletsSection';
 import { DashAvatar, DashCard, DashFigure, DashTabs } from '../dashboard/DashKit';
 import '../dashboard/finance.css';
 import * as fin from '../lib/financeClient';
@@ -21,7 +22,7 @@ import type {
   PaymentClaim, Currency,
 } from '../lib/financeClient';
 
-type Section = 'overview' | 'pricing' | 'payments' | 'banks' | 'employees' | 'settings';
+type Section = 'overview' | 'pricing' | 'payments' | 'banks' | 'crypto' | 'employees' | 'settings';
 type RangeKey = 'today' | 'week' | 'month' | 'all';
 
 function rangeToDates(range: RangeKey): { from?: Date; to?: Date } {
@@ -210,6 +211,7 @@ export const AdminFinancialDashboard: React.FC = () => {
     { id: 'pricing', label: t('finPricing') || 'Preços', icon: ReceiptText },
     { id: 'payments', label: t('finPayments') || 'Pagamentos', icon: Wallet },
     { id: 'banks', label: t('finBanks') || 'Contas Bancárias', icon: Landmark },
+    { id: 'crypto', label: t('finCrypto') || 'Criptomoedas', icon: Coins },
     { id: 'employees', label: t('finRolesSection') || 'Perfis', icon: Crown },
     { id: 'settings', label: t('finSettings') || 'Definições', icon: KeyRound },
   ];
@@ -232,6 +234,7 @@ export const AdminFinancialDashboard: React.FC = () => {
       {/* The HIMMIH Business and HIMMIH Ads transfer queue moved to the console's "HIMMIH Business" section. */}
       {section === 'payments' && <PaymentsSection canManage={access.canManage} />}
       {section === 'banks' && <BanksSection canManage={access.canManage} />}
+      {section === 'crypto' && <CryptoWalletsSection canManage={access.canManage} />}
       {section === 'employees' && <EmployeesSection isCeo={access.isCeo} />}
       {section === 'settings' && <SettingsSection canManage={access.canManage} isCeo={access.isCeo} />}
     </div>

@@ -2689,6 +2689,95 @@ export type Database = {
           },
         ]
       }
+      crypto_assets: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+          symbol: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+          symbol: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+          symbol?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      crypto_networks: {
+        Row: {
+          address: string
+          asset_id: string
+          chain_kind: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          name: string
+          qr_asset: string | null
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          address: string
+          asset_id: string
+          chain_kind: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          qr_asset?: string | null
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          address?: string
+          asset_id?: string
+          chain_kind?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          qr_asset?: string | null
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crypto_networks_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "crypto_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       billing_cycles: {
         Row: {
           business_id: string
@@ -13835,6 +13924,30 @@ export type Database = {
       fin_start_billing_cycle: {
         Args: { p_business_id: string }
         Returns: string
+      }
+      fin_set_crypto_asset_active: {
+        Args: { p_active: boolean; p_id: string; p_security_code: string }
+        Returns: Json
+      }
+      fin_set_crypto_network_active: {
+        Args: { p_active: boolean; p_id: string; p_security_code: string }
+        Returns: Json
+      }
+      fin_upsert_crypto_asset: {
+        Args: { p_id: string | null; p_name: string; p_security_code: string; p_symbol: string }
+        Returns: Json
+      }
+      fin_upsert_crypto_network: {
+        Args: {
+          p_address: string
+          p_asset_id: string
+          p_chain_kind: string
+          p_id: string | null
+          p_name: string
+          p_qr_asset: string | null
+          p_security_code: string
+        }
+        Returns: Json
       }
       fin_upsert_bank_account: {
         Args: {
