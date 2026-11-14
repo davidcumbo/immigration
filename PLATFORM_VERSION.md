@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.59** |
-| **Name** | Crypto wallets: raise direct-db baseline for financeClient |
+| **Version** | **1.0.60** |
+| **Name** | Crypto pay: network detail page with large QR |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.60 contents
+
+- Crypto pay: after USDT/USDC, list networks only; tapping one opens name, large QR, wrong-network warning and copyable address
+
 
 ## 1.0.59 contents
 

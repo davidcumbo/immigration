@@ -1,12 +1,28 @@
 import { cryptoQrSrc } from '../../lib/cryptoQr';
+import { cn } from '../../lib/utils';
 
 /** The network's QR, or the empty frame when that network has no bundled picture yet. */
-export function CryptoQrFrame({ asset, label }: { asset: string | null; label: string }) {
+export function CryptoQrFrame({
+  asset,
+  label,
+  size = 'sm',
+}: {
+  asset: string | null;
+  label: string;
+  /** sm = list thumbnail; lg = network detail so the code can be scanned. */
+  size?: 'sm' | 'lg';
+}) {
   const src = cryptoQrSrc(asset);
+  const box = size === 'lg' ? 'h-56 w-56' : 'h-28 w-28';
+  const px = size === 'lg' ? 224 : 112;
   if (!src) {
     return (
       <div
-        className="flex h-28 w-28 shrink-0 items-center justify-center rounded-sm border border-dashed border-border bg-input px-2 text-center text-[10px] font-bold leading-tight text-muted-foreground"
+        className={cn(
+          'flex shrink-0 items-center justify-center rounded-sm border border-dashed border-border bg-input px-2 text-center font-bold leading-tight text-muted-foreground',
+          box,
+          size === 'lg' ? 'text-xs' : 'text-[10px]',
+        )}
         role="img"
         aria-label={label}
       >
@@ -18,9 +34,9 @@ export function CryptoQrFrame({ asset, label }: { asset: string | null; label: s
     <img
       src={src}
       alt={label}
-      width={112}
-      height={112}
-      className="h-28 w-28 shrink-0 rounded-sm border border-border bg-white object-contain"
+      width={px}
+      height={px}
+      className={cn('shrink-0 rounded-sm border border-border bg-white object-contain', box)}
     />
   );
 }
