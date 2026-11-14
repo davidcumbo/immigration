@@ -37,7 +37,7 @@ from app.graphs.case_intake import (
     stable_conversation_id,
     thread_id_for,
 )
-from app.graphs.runtime import graph_backend_label, try_compile_case_intake_graph
+from app.graphs.runtime import graph_backend_label, graph_checkpointer_error, try_compile_case_intake_graph
 from app.schemas.agent import AgentName, QueueEventEnvelope
 from app.tools.cases import CheckDeadlinesTool, CreateCaseTool, GetCaseTool
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool, StubOcrAdapter
@@ -162,7 +162,7 @@ _graph_lock = asyncio.Lock()
 _graph_retry_after = 0.0
 _graph_opening = False
 # A refused database is retried later. It is not opened again on every conversation.
-GRAPH_COMPILE_RETRY_SECONDS = 30.0
+GRAPH_COMPILE_RETRY_SECONDS = 10.0
 
 
 async def _ensure_graph() -> None:
@@ -185,6 +185,7 @@ async def _ensure_graph() -> None:
             if _compiled_graph is not None or not get_settings().database_url:
                 _graph_ready = True
                 return
+            # Keep retrying a refused database; do not stick on unavailable forever.
             _graph_retry_after = time.monotonic() + GRAPH_COMPILE_RETRY_SECONDS
     finally:
         _graph_opening = False
@@ -238,6 +239,9 @@ def _resolve_intent(raw: str, message: str) -> str:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Open the shared checkpoint pool once at boot when DATABASE_URL is set —
+    # do not wait for the first chat turn (and do not fall back to MemorySaver).
+    await _ensure_graph()
     yield
 
 
@@ -255,6 +259,7 @@ class HealthResponse(BaseModel):
     approvals: str
     regulations: str
     graph: str
+    graph_error: str | None = None
     connected_sessions_target: int
     lanes: list[str]
 
@@ -295,6 +300,7 @@ async def healthz() -> HealthResponse:
         approvals="supabase" if configured else "memory",
         regulations="pgvector_rest" if configured else "empty",
         graph=graph_backend_label(),
+        graph_error=graph_checkpointer_error(),
         connected_sessions_target=CONNECTED_SESSIONS_TARGET,
         lanes=["chat", "documents"],
     )

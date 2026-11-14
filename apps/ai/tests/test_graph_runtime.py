@@ -51,6 +51,15 @@ def test_checkpoint_pool_is_shared_and_capped() -> None:
     info = psycopg_conninfo("postgresql+asyncpg://role:secret@db.example:5432/postgres")
     assert info.startswith("postgresql://")
     assert "+asyncpg" not in info
+    assert "sslmode=require" in info
+    already = psycopg_conninfo("postgresql://role:secret@db.example:5432/postgres?sslmode=require")
+    assert already.count("sslmode=") == 1
+    session = psycopg_conninfo(
+        "postgresql://role.project:secret@aws-1-eu-west-1.pooler.supabase.com:6543/postgres"
+    )
+    assert ":5432/" in session
+    assert ":6543" not in session
+    assert "sslmode=require" in session
 
 
 def test_memory_drops_old_threads_and_old_checkpoints() -> None:

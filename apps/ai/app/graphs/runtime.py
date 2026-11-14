@@ -26,6 +26,8 @@ _postgres_saver: Any = None
 _postgres_pool: Any = None
 _opening: asyncio.Future[Any] | None = None
 _checkpointer_failed = False
+# Safe for /healthz — exception type + short message, never the DSN or password.
+_checkpointer_error: str | None = None
 # In-memory checkpoints stay only while no database is configured, and only for
 # recent threads. One hundred thousand conversations cannot live in this process.
 MEMORY_THREAD_CAP = 1_024
@@ -82,11 +84,25 @@ def bounded_memory_saver() -> Any:
 
 
 def psycopg_conninfo(database_url: str) -> str:
-    """psycopg accepts postgresql://. SQLAlchemy's +driver prefix is not a host."""
+    """psycopg accepts postgresql://. SQLAlchemy's +driver prefix is not a host.
+
+    Supabase (and most hosted Postgres) require TLS. A DSN without sslmode often
+    fails from Cloudflare Containers even when the same URL worked over REST.
+
+    AsyncPostgresSaver needs a session-capable connection (LISTEN / temp tables /
+    multi-statement setup). Supavisor transaction mode (:6543) is rewritten to
+    session mode (:5432) on the same host — never invent a new password or user.
+    """
     url = database_url.strip()
     for prefix in ("postgresql+asyncpg://", "postgresql+psycopg://", "postgres://"):
         if url.startswith(prefix):
-            return "postgresql://" + url[len(prefix) :]
+            url = "postgresql://" + url[len(prefix) :]
+            break
+    # Transaction pooler → session pooler (same host). Leave direct :5432 alone.
+    if ":///" not in url:
+        url = url.replace(":6543/", ":5432/", 1).replace(":6543?", ":5432?", 1)
+    if "sslmode=" not in url.lower():
+        url = f"{url}&sslmode=require" if "?" in url else f"{url}?sslmode=require"
     return url
 
 
@@ -110,12 +126,14 @@ async def _open_new_pool(database_url: str) -> Any:
         min_size=1,
         max_size=checkpoint_pool_max(settings.pool_size, settings.max_overflow),
         open=False,
-        timeout=5,
+        # Cold starts from Cloudflare Containers need more than a few seconds.
+        timeout=20,
         kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
         name="panfilo-checkpoints",
+        reconnect_timeout=30,
     )
     try:
-        await pool.open(wait=True, timeout=10)
+        await pool.open(wait=True, timeout=30)
         saver = AsyncPostgresSaver(pool)
         await saver.setup()
     except Exception:
@@ -127,7 +145,7 @@ async def _open_new_pool(database_url: str) -> Any:
 
 async def open_postgres_checkpointer(database_url: str) -> Any:
     """Open one AsyncPostgresSaver on a shared pool and keep it for the process."""
-    global _postgres_saver, _opening
+    global _postgres_saver, _opening, _checkpointer_error
     if _postgres_saver is not None:
         return _postgres_saver
     if _opening is not None:
@@ -138,10 +156,12 @@ async def open_postgres_checkpointer(database_url: str) -> Any:
         saver = await _open_new_pool(database_url)
     except Exception as exc:
         _opening = None
+        _checkpointer_error = f"{type(exc).__name__}: {str(exc)[:180]}"
         future.set_exception(exc)
         future.exception()
         raise
     _postgres_saver = saver
+    _checkpointer_error = None
     _opening = None
     future.set_result(saver)
     return saver
@@ -164,17 +184,20 @@ async def try_compile_case_intake_graph(
     from app.core.config import get_settings
 
     settings = get_settings()
-    global _checkpointer_failed
+    global _checkpointer_failed, _checkpointer_error
     try:
         if settings.database_url:
             checkpointer = await open_postgres_checkpointer(settings.database_url)
             _checkpointer_failed = False
+            _checkpointer_error = None
         else:
             checkpointer = bounded_memory_saver()
-    except Exception:
+    except Exception as exc:
         # A configured database must not be replaced by process memory.
         if settings.database_url:
             _checkpointer_failed = True
+            if not _checkpointer_error:
+                _checkpointer_error = f"{type(exc).__name__}: {str(exc)[:180]}"
             return None
         try:
             checkpointer = bounded_memory_saver()
@@ -214,6 +237,14 @@ def graph_backend_label() -> str:
     settings = get_settings()
     if not settings.database_url:
         return "langgraph_memory"
+    if _postgres_saver is not None:
+        return "langgraph_postgres"
     if _checkpointer_failed:
         return "langgraph_postgres_unavailable"
-    return "langgraph_postgres"
+    # DATABASE_URL is set but the pool has not opened yet (or is opening).
+    return "langgraph_postgres_pending"
+
+
+def graph_checkpointer_error() -> str | None:
+    """Last open failure, safe for healthz (no DSN)."""
+    return _checkpointer_error
