@@ -2,17 +2,23 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.37** |
-| **Name** | Panfilo edge desk (runtime on) |
+| **Version** | **1.0.38** |
+| **Name** | Panfilo edge desk (runtime off) |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable release on top of **1.0.36**: flip `PANFILO_RUNTIME=on` so the API Worker only enqueues and `apps/ai` (LangGraph + edge desk reads) owns the turn. Gate Social + Business in production; roll back to `off` immediately if the runtime path fails.
+Hotfix on top of **1.0.37**: Social Panfilo gate failed on the runtime path (`Não foi possível obter resposta`). `PANFILO_RUNTIME` back to **off** so Worker-owned turns work again while the queue → `apps/ai` path is fixed.
+
+## 1.0.38 contents
+
+- `PANFILO_RUNTIME=off` — restore working Panfilo on Social and Business after runtime-on gate failure
+- Keeps 1.0.36/1.0.37 edge desk + AI image; flag stays off until runtime path is fixed and re-gated
 
 ## 1.0.37 contents
 
 - `PANFILO_RUNTIME=on` — API Worker enqueues; `apps/ai` owns the turn
 - Depends on 1.0.36: edge desk reads, credit-hold fix, identity (Social = HIMMIH TRIP; Business = organization), `immigration-ai` `@sha256:dcc9f028…`
+- Social gate failed → rolled back in 1.0.38
 
 ## 1.0.36 contents
 
