@@ -27,6 +27,14 @@ describe('Shorts suggestion slides', () => {
     expect(host.querySelector('li')?.getAttribute('data-surface')).toBe('shorts');
     expect(host.querySelector('a')?.getAttribute('href')).toBe('/people');
   });
+  it('pages people into a 2×2 board with swipe dots after four cards', () => {
+    const people = Array.from({ length: 9 }, (_, i) => ({ ...person, id: `p${i}`, name: `P${i}` }));
+    mount(<ShortPeopleSuggestions people={people} viewerId="alice" active onDismiss={vi.fn()} onContinue={vi.fn()} />);
+    expect(host.querySelectorAll('.shorts-suggestion-page')).toHaveLength(3);
+    expect(host.querySelectorAll('.shorts-suggestion-page')[0].querySelectorAll('li')).toHaveLength(4);
+    expect(host.querySelectorAll('.shorts-suggestion-dot')).toHaveLength(3);
+    expect(host.querySelector('.shorts-suggestion-dot--active')).not.toBeNull();
+  });
   it('tracks only visible communities and preserves the join action', () => {
     const join = vi.fn(); const group = { ...person, flag: '', bannerUrl: undefined, description: '', members: 5 };
     const render = (active: boolean) => mount(<ShortCommunitySuggestions communities={[group]} viewerId="alice" active={active} onDismiss={vi.fn()} onJoin={join} busy={false} onContinue={vi.fn()} />);
