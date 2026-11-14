@@ -11,8 +11,9 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.49 contents
 
-- Pin `immigration-ai` container digest `sha256:8f2ba51b…` (no apps/ai simple path) — already rolled by Cloudflare Workers Builds
+- Pin `immigration-ai` container digest `sha256:42377894…` (no apps/ai simple path) — rolled by Cloudflare Workers Builds
 - Document Workers Builds as the canonical image rebuild path; GitHub Actions deploy workflow is optional `workflow_dispatch` only (runners currently empty on this private repo)
+- Workers Builds watch paths: `apps/ai` / `worker-ai` / lockfile only (digest-only `wrangler.ai.jsonc` pins do not re-trigger a rebuild loop)
 
 ## 1.0.48 contents
 
