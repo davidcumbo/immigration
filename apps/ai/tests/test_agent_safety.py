@@ -50,6 +50,18 @@ def test_answer_uses_the_journey_snapshot_from_the_queue() -> None:
     assert "visa" in text.casefold()
 
 
+def test_capability_ask_in_portuguese_stays_portuguese() -> None:
+    text = answer_from_member_context(
+        {"display_name": "Ana", "journey": {"destination": "PT"}},
+        "oque podes fazer por mim",
+    )
+    assert text is not None
+    assert "Painel de Viagem" in text
+    assert "I understand" not in text
+    assert "Travel Dashboard" not in text
+    assert "visto" in text.casefold()
+
+
 @pytest.mark.asyncio
 async def test_intake_keeps_the_member_plan_without_a_law_lookup() -> None:
     out = await run_intake_turn(

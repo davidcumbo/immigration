@@ -191,6 +191,9 @@ async function readRuntime(
   const take = async (line: string) => {
     const parsed = readRuntimeLine(line);
     if (parsed.kind === "token") {
+      // Stop the Redis pump immediately — holding NDJSON must not leave Redis
+      // fan-out appending the same answer under different event ids (garbled SSE).
+      live.ndjsonTokens = true;
       pendingTokens.push({ text: parsed.text, index: parsed.index });
       joinedTokens += parsed.text;
       if (isLegacySimpleRefusal(parsed.text) || isLegacySimpleRefusal(joinedTokens)) {
