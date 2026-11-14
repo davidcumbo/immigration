@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.63** |
-| **Name** | Shorts: viewer open sits flush (no tab-bar gap) |
+| **Version** | **1.0.64** |
+| **Name** | Shorts: fill phone top and sides (cover) |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.64 contents
+
+- `shortFitMode` → `cover` so the Short reaches the phone top and sides (no black letterbox bands)
+- Camera preview matches playback; local `/api/auth/` proxy so sign-in is not a silent 404
 
 ## 1.0.63 contents
 
