@@ -103,6 +103,11 @@ def psycopg_conninfo(database_url: str) -> str:
         url = url.replace(":6543/", ":5432/", 1).replace(":6543?", ":5432?", 1)
     if "sslmode=" not in url.lower():
         url = f"{url}&sslmode=require" if "?" in url else f"{url}?sslmode=require"
+    # Containers often hang on GSS negotiation; keep TCP connect bounded.
+    if "gssencmode=" not in url.lower():
+        url = f"{url}&gssencmode=disable"
+    if "connect_timeout=" not in url.lower():
+        url = f"{url}&connect_timeout=10"
     return url
 
 
