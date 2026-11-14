@@ -516,4 +516,54 @@ describe('Short card sideways pull: a tap on a control stays a tap, a real pull 
     expect(move.defaultPrevented).toBe(true);
     touch('touchend', video, 270, 402);
   });
+
+  it('sits edge-to-edge when the viewer modal covers BottomNav (home open, not /shorts)', async () => {
+    const { ShortsChromeIdleProvider } = await import('./ShortsChromeIdle');
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/']}>
+          <ShortsChromeIdleProvider edgeToEdge>
+            <ShortCard
+              short={SHORT}
+              token={undefined}
+              isActive
+              isNear
+              muted
+              onToggleMuted={() => {}}
+              surface="for_you"
+              onDismiss={() => {}}
+              onCountsChange={() => {}}
+            />
+          </ShortsChromeIdleProvider>
+        </MemoryRouter>,
+      );
+    });
+    const commentBar = host.querySelector('button[aria-label^="Comentários"]')!;
+    expect(commentBar.className).toContain('bottom-[calc(0.25rem+env(safe-area-inset-bottom))]');
+    expect(commentBar.className).not.toContain('bottom-[calc(3.875rem+env(safe-area-inset-bottom))]');
+    expect(rail().className).toContain('bottom-[calc(4rem+env(safe-area-inset-bottom))]');
+    expect(rail().className).not.toContain('bottom-[calc(9.125rem+env(safe-area-inset-bottom))]');
+  });
+
+  it('keeps BottomNav clearance when opened on a normal page without the viewer flag', async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/']}>
+          <ShortCard
+            short={SHORT}
+            token={undefined}
+            isActive
+            isNear
+            muted
+            onToggleMuted={() => {}}
+            surface="for_you"
+            onDismiss={() => {}}
+            onCountsChange={() => {}}
+          />
+        </MemoryRouter>,
+      );
+    });
+    const commentBar = host.querySelector('button[aria-label^="Comentários"]')!;
+    expect(commentBar.className).toContain('bottom-[calc(3.875rem+env(safe-area-inset-bottom))]');
+  });
 });

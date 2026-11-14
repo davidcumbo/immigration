@@ -63,7 +63,8 @@ export function ShortViewerModal({
 
   if (typeof document === 'undefined') return null;
   return createPortal(
-    <ShortsChromeIdleProvider>
+    // edgeToEdge: the modal already covers BottomNav; cards must not leave a tab-bar gap.
+    <ShortsChromeIdleProvider edgeToEdge>
       <ShortViewerChrome
         onClose={onClose}
         isLoading={isLoading}
