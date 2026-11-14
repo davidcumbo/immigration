@@ -9,7 +9,7 @@ import {
 describe('platformVersion', () => {
   it('exposes the platform release as 1.0.42', () => {
     expect(PLATFORM_NAME).toBe('HIMMIH');
-    expect(PLATFORM_VERSION).toBe('1.0.46');
+    expect(PLATFORM_VERSION).toBe('1.0.47');
   });
 
   it('builds a Settings version copy block', () => {
@@ -23,8 +23,8 @@ describe('platformVersion', () => {
 
   it('labels product lines on Business and Ads', () => {
     expect(platformVersionCopy('pt', 'Business').brand).toBe('HIMMIH · Business');
-    expect(platformVersionCopy('pt', 'Ads').version).toBe('Versão 1.0.46');
-    expect(platformVersionCopy('pt').release).toBe('Panfilo journey model stack');
+    expect(platformVersionCopy('pt', 'Ads').version).toBe('Versão 1.0.47');
+    expect(platformVersionCopy('pt').release).toBe('Panfilo full travel process');
   });
 
   it('formats the build stamp as a date when numeric', () => {

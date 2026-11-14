@@ -46,7 +46,8 @@ def test_answer_uses_the_journey_snapshot_from_the_queue() -> None:
     assert text is not None
     assert "Ana" in text
     assert "Travel Dashboard" in text
-    assert "Nothing was sent" in text
+    assert "full travel process" in text
+    assert "visa" in text.casefold()
 
 
 @pytest.mark.asyncio

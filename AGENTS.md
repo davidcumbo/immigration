@@ -20,6 +20,11 @@ tree and production (Cloudflare Workers/Pages) must stay aligned with that tip.
   stay on GitHub and live (`.cursor/rules/no-erase-other-sessions.mdc`).
 - Secrets never go into Git; behaviour-defining code and config always do.
 - Detail for agents: `.cursor/rules/version-sync-three-sites.mdc` (alwaysApply).
+- **Canonical production deploy path (every session):** Pages project is **`immi7`**
+  (never `immitrip`); worktree needs `.env` with `VITE_SUPABASE_*`; HEAD must equal
+  `origin/main`; on Windows set `NODE_OPTIONS=--max-old-space-size=8192` before
+  `npm run pages:deploy -- --project-name=immi7 --branch=main`. Full steps:
+  `.cursor/rules/production-deploy-path.mdc` (alwaysApply).
 
 # Styling and Branding Guidelines
 

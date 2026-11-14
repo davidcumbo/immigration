@@ -19,6 +19,7 @@ _MAX_PER_THREAD = 8
 _MAX_CHARS = 280
 _SHARED_TTL_SECONDS = 6 * 60 * 60
 
+# Official / money / booking lookups only — not the whole travel conversation.
 _SERIOUS = (
     "visa", "visto", "law", "lei", "regulament", "passport", "passaporte",
     "document", "documento", "payment", "pagamento", "invoice", "fatura",
