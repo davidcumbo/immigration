@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../../test/readSource';
 
 describe('Short Path drawer — phone flush', () => {
-  it('fills the phone height and kills the bottom corner radius on mobile', () => {
+  it('stretches to the overlay edges with no bottom shell padding (no black gap)', () => {
     const source = readSource('src/components/shorts/ShortPathDrawer.tsx');
-    expect(source).toContain('h-[100dvh]');
-    expect(source).toContain('max-h-[100dvh]');
+    expect(source).toContain('absolute inset-y-0 right-0');
     expect(source).toContain('!rounded-none');
     expect(source).toContain('sm:!rounded-l-[var(--ui-radius)]');
+    expect(source).not.toContain("paddingBottom: 'env(safe-area-inset-bottom)'");
+    expect(source).toContain('pb-[max(1.5rem,env(safe-area-inset-bottom))]');
   });
 
   it('never paints a Path list scrollbar (scrollbar-hide only, no custom-scrollbar)', () => {
