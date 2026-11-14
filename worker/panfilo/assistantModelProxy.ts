@@ -1,5 +1,5 @@
 /**
- * OpenAI-compatible chat proxy for apps/ai simple replies.
+ * Chat-completions compatible proxy for apps/ai simple replies.
  * Auth: Bearer AI_RUNTIME_SHARED_SECRET. Uses the same Workers AI / AI Gateway
  * credentials as the journey chats — the container never holds those tokens.
  */
@@ -42,7 +42,7 @@ function asMessages(raw: unknown): Array<{ role: string; content: string }> | nu
   return out;
 }
 
-/** POST /api/internal/panfilo/assistant-chat — streamed chat.completions for the AI runtime. */
+/** POST /api/internal/panfilo/assistant-chat — streamed chat completions for the AI runtime. */
 export async function handleAssistantModelProxy(
   request: Request,
   env: AssistantModelProxyEnv,

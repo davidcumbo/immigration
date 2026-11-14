@@ -26,7 +26,7 @@ describe("handleAssistantModelProxy", () => {
     expect(res.status).toBe(503);
   });
 
-  it("streams an OpenAI-compatible upstream body", async () => {
+  it("streams a chat-completions upstream body", async () => {
     const upstream = new Response("data: {\"choices\":[{\"delta\":{\"content\":\"Olá\"}}]}\n\n", {
       status: 200,
       headers: { "content-type": "text/event-stream" },
