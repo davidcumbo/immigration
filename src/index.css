@@ -1230,19 +1230,22 @@ body.no-nav main {
 }
 .shorts-suggestion-pages::-webkit-scrollbar { display: none !important; width: 0; height: 0; }
 
-/* Phone / touch: no scrollbar chrome on Shorts feed, suggestion pages, or Path list. */
+/* Phone / touch: no scrollbar chrome on Shorts feed, suggestion pages, or Path list.
+   Path drawer never uses .custom-scrollbar — .scrollbar-hide alone. Keep this as belt. */
 @media (max-width: 767px), (pointer: coarse) {
   .shorts-people-suggestions,
   .shorts-suggestion-pages,
   [role="feed"][aria-label="Shorts"],
-  .ui-liquid-dialog--drawer .custom-scrollbar {
+  .ui-liquid-dialog--drawer .scrollbar-hide,
+  .ui-liquid-dialog--drawer [class*="overflow-y-auto"] {
     scrollbar-width: none !important;
     -ms-overflow-style: none !important;
   }
   .shorts-people-suggestions::-webkit-scrollbar,
   .shorts-suggestion-pages::-webkit-scrollbar,
   [role="feed"][aria-label="Shorts"]::-webkit-scrollbar,
-  .ui-liquid-dialog--drawer .custom-scrollbar::-webkit-scrollbar {
+  .ui-liquid-dialog--drawer .scrollbar-hide::-webkit-scrollbar,
+  .ui-liquid-dialog--drawer [class*="overflow-y-auto"]::-webkit-scrollbar {
     display: none !important;
     width: 0 !important;
     height: 0 !important;

@@ -306,7 +306,8 @@ export function ShortPathDrawer({
           </button>
         </div>
 
-        <div className="custom-scrollbar max-md:scrollbar-hide flex-1 overflow-y-auto overscroll-contain pb-6">
+        {/* No scrollbar chrome — phone must not show a track; desktop Path list scrolls the same. */}
+        <div className="scrollbar-hide flex-1 overflow-y-auto overscroll-contain pb-6">
           {/* Context: what the panel is about, and honestly on what basis. */}
           {(destinationName || basisLabel) && (
             <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-1">
