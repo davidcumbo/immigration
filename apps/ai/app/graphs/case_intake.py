@@ -33,27 +33,58 @@ class CaseIntakeState(TypedDict, total=False):
     errors: list[str]
 
 
+def _prefers_portuguese(question: str) -> bool:
+    q = question.casefold()
+    return any(
+        marker in q
+        for marker in (
+            "ç", "ã", "õ", "ção", "quero", "criar", "processo", "viagem", "visto",
+            "origem", "destino", "tarefa", "olá", "ola", "obrigad",
+        )
+    )
+
+
 def answer_from_member_context(context: dict[str, Any] | None, question: str) -> str | None:
-    """Use the journey snapshot from the queue when the question is not a law lookup."""
-    if not context:
-        return None
-    name = context.get("display_name")
-    who = f" {name}" if isinstance(name, str) and name.strip() else ""
-    journey = context.get("journey")
-    has_plan = isinstance(journey, dict) and bool(journey)
-    asked = " ".join(question.split())[:200] or "your question"
+    """Travel-process reply when the question is not an official-source lookup."""
+    pt = _prefers_portuguese(question)
+    name = None
+    journey = None
+    if context:
+        raw_name = context.get("display_name")
+        name = raw_name if isinstance(raw_name, str) and raw_name.strip() else None
+        journey = context.get("journey") if isinstance(context.get("journey"), dict) else None
+    who = f" {name}" if name else ""
+    asked = " ".join(question.split())[:200] or ("a tua pergunta" if pt else "your question")
+    has_plan = bool(journey)
+    if pt:
+        if has_plan:
+            return (
+                f"Percebi{who}: {asked}. "
+                "O teu plano no Painel de Viagem já está neste caso — continuo a partir daí. "
+                "Ajudo com o processo completo: origem, destino, visto, documentos, tarefas e logística. "
+                "Não prometo aprovação de visto. Alterações (tarefas, perfil, reservas) passam pelo cartão de confirmação na conversa."
+            )
+        return (
+            f"Percebi{who}: {asked}. "
+            "Sou o Panfilo.ai e estou aqui para o teu processo de viagem e emigração completo — "
+            "motivação, origem e destino, via/visto, documentos, checklist, tarefas e logística. "
+            "Não sou um escritório de advogados e nunca garanto aprovação de visto. "
+            "Diz-me de que país partes e para onde queres ir, e avançamos passo a passo (com cartão de confirmação quando houver alteração)."
+        )
     if has_plan:
         return (
             f"I understand{who}: {asked}. "
-            "Your Travel Dashboard plan is already on this case. "
-            "I can keep working from that plan here. "
-            "Laws, documents, payments and bookings are looked up on their own, and a person confirms those. "
-            "Nothing was sent, paid, booked or filed."
+            "Your Travel Dashboard plan is already on this case — I will keep working from it. "
+            "I help with the full travel process: origin, destination, visa path, documents, tasks and logistics. "
+            "I never promise a visa will be approved. Changes use the confirmation card in the chat."
         )
     return (
         f"I understand{who}: {asked}. "
-        "I can keep going from this chat and the Travel Dashboard. "
-        "Laws, documents, payments and bookings are looked up on their own, and a person confirms those."
+        "I am Panfilo.ai and I am here for your full travel and emigration process — "
+        "motivation, origin and destination, visa path, documents, checklist, tasks and logistics. "
+        "I am not a law firm and I never guarantee a visa outcome. "
+        "Tell me where you are leaving from and where you want to go, and we continue step by step "
+        "(with a confirmation card when something should be saved)."
     )
 
 
@@ -144,6 +175,15 @@ async def run_tool_intent(state: CaseIntakeState, tool: AtomicTool) -> CaseIntak
     data = dict(result.data or {})
     data["visa_approval_claimed"] = False
     data["agent"] = agent.value
+    data["requires_human_review"] = bool(result.requires_approval and result.approval_id)
+    if tool.name == "create_case" and result.requires_approval and result.approval_id:
+        data["text"] = (
+            "Vou abrir o teu processo de viagem neste caso. "
+            "Confirma no cartão da conversa para o rascunho ficar guardado — "
+            "depois seguimos com origem, destino, visto, documentos e tarefas. "
+            "Nunca garanto aprovação de visto."
+        )
+        data["confidence"] = ConfidenceLevel.LOW.value
     state["answer"] = data
     state["errors"] = list(state.get("errors") or [])
     return state
@@ -215,10 +255,7 @@ async def run_intake_turn(
     jurisdiction = state.get("jurisdiction") or ""
     if not needs_regulation_lookup(state.get("user_message") or ""):
         context = state.get("member_context") if isinstance(state.get("member_context"), dict) else None
-        text = answer_from_member_context(context, state.get("user_message") or "") or (
-            "I can keep going. Laws, documents, payments and bookings are looked up on their own, "
-            "and a person confirms those."
-        )
+        text = answer_from_member_context(context, state.get("user_message") or "")
         state["answer"] = {
             "text": text,
             "citations": [],

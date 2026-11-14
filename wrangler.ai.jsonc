@@ -68,7 +68,7 @@
     "GOVERNMENT_SEARCH_ADAPTER": "disabled",
     "DOCUMENT_BYTES_BASE_URL": "https://immigration-ai.edximmigration7.workers.dev",
     // Bump to force container rollout after DATABASE_URL / network changes (no image rebuild).
-    "PANFILO_ROLL_HINT": "2026-11-14T11-journey-stack",
+    "PANFILO_ROLL_HINT": "2026-11-14T12-no-simple-path",
     // Primary of the journey stack (proxy still runs the full /api/ai/turn fallbacks).
     "ASSISTANT_MODEL_NAME": "claude-haiku-5-5",
     "ASSISTANT_MODEL_URL": "https://immigration-ai.edximmigration7.workers.dev/v1/internal/assistant-chat"

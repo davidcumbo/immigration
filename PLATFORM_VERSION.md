@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.46** |
-| **Name** | Panfilo uses the classic journey model stack |
+| **Version** | **1.0.47** |
+| **Name** | Panfilo: remove simple path — full travel process on the graph |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.47 contents
+
+- Remove apps/ai short “simple reply” path (it refused visas/travel work the product owns)
+- Remove worker-panfilo canned/fillSimpleModelReply bypass
+- Every turn goes through the graph; “criar processo de viagem” routes to `create_case` (HITL card)
+- Graph non-regulation answers help with the full travel process (visas included as guidance; never promise approval)
 
 ## 1.0.46 contents
 

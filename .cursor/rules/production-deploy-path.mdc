@@ -1,0 +1,97 @@
+---
+description: Canonical production deploy path for every agent session (Workers + Pages immi7)
+alwaysApply: true
+---
+
+# Production deploy path — every session
+
+Owner rule (2026-11-14): **one path for all sessions**. Do not invent a second Pages project name, skip `.env`, or deploy from a tip behind `origin/main`.
+
+Works with `version-sync-three-sites.mdc` (always deploy after GitHub) and `no-erase-other-sessions.mdc` (never wipe another session’s tip).
+
+## 0. Prerequisites (every worktree)
+
+1. Working tree is a real checkout of `davidcumbo/immigration` (or a worktree of it).
+2. **`.env` must exist in that worktree root** with at least:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`  
+   Copy from a checkout that already builds (e.g. `Immigration-admin-rpc-port` or `Immigration project`). **Never commit `.env`.**
+3. Cloudflare auth: `CLOUDFLARE_API_TOKEN` or legacy `CF_API_TOKEN` in the environment.
+4. Before deploy: `git fetch origin main` and **HEAD must equal `origin/main`** (the Pages gate refuses anything else).
+
+```powershell
+git fetch origin main
+git rev-parse HEAD
+git rev-parse origin/main
+# must be identical SHAs
+```
+
+If behind: `git reset --hard origin/main` only when this worktree has **no** unpushed shippable work you still need (otherwise stash/port onto a branch from `origin/main` first).
+
+## 1. Order after merge to `main`
+
+1. Sync worktree to **`origin/main` tip**.
+2. Deploy **Workers** that changed (from that tip).
+3. Deploy **Pages** project **`immi7`** (not `immitrip` — that name does not exist).
+4. Confirm live behaviour / healthz.
+
+### Workers (from repo root)
+
+```powershell
+# Main API Worker (wrangler-only is OK when vite OOM; still run security:check when shipping UI+Worker together)
+npx wrangler deploy --config wrangler.worker.jsonc
+
+# Only if those packages changed:
+npm run cf:deploy:ai
+npm run cf:deploy:panfilo
+# optional: npm run cf:deploy:realtime / cf:deploy:social / cf:deploy:chatbot
+```
+
+### Pages (canonical)
+
+```powershell
+$env:NODE_OPTIONS = '--max-old-space-size=8192'   # avoid Vite ENOMEM on Windows
+npm run pages:deploy -- --project-name=immi7 --branch=main
+```
+
+- **Project name is always `immi7`** (hosts: `immitrip.com`, `business.immitrip.com`, `ads.immitrip.com`, `immi7.pages.dev`).
+- Do **not** use `--project-name=immitrip` (fails: project does not exist).
+
+### If `pages:deploy` built `dist` but wrangler failed on the project name
+
+```powershell
+# HEAD must still == origin/main
+npx wrangler pages deploy dist --project-name=immi7 --branch=main
+```
+
+## 2. Temporary worktrees (`C:\tmp\…`)
+
+Same path. Missing `.env` is the usual failure (`web-build-smoke: pre` refuses empty Vite Supabase vars):
+
+```powershell
+Copy-Item "C:\Users\Dav HUSTLER\Documents\IMMIGRATION\Immigration-admin-rpc-port\.env" "C:\tmp\<worktree>\.env"
+cd C:\tmp\<worktree>
+git fetch origin main
+git checkout --detach origin/main   # or reset --hard origin/main on a disposable branch
+$env:NODE_OPTIONS = '--max-old-space-size=8192'
+npm run pages:deploy -- --project-name=immi7 --branch=main
+```
+
+## 3. Hard stops
+
+- Do **not** stop at “code is on `main`” without Pages/Workers deploy when the change is shippable.
+- Do **not** deploy Pages from a SHA ≠ `origin/main`.
+- Do **not** create a new Pages project to “fix” a missing name — use **`immi7`**.
+- Do **not** force-push `main` or redeploy a tip that drops another session’s merged work.
+- Secrets stay out of Git.
+
+## 4. Quick checklist
+
+| Step | Command / check |
+|---|---|
+| Tip | `git rev-parse HEAD` == `git rev-parse origin/main` |
+| Env | `.env` has `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
+| Memory | `NODE_OPTIONS=--max-old-space-size=8192` on Windows if Vite OOM |
+| Pages | `--project-name=immi7 --branch=main` |
+| Workers | `wrangler.worker.jsonc` (+ ai/panfilo if touched) |
+| Done | Live site / Worker version matches the git tip |

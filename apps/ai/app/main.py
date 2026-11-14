@@ -27,8 +27,6 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging, redact_payload
 from app.core.otel import configure_otel, gen_ai_attrs, start_span
 from app.core.redis_stream import CONNECTED_SESSIONS_TARGET, publish_thread_event, publish_token_pieces
-from app.core.repeat_memory import is_simple_question, recall_shared, remember_shared
-from app.core.simple_model import plain_simple_answer, stream_simple_answer
 from app.core.turn_once import fail_turn, finish_turn, start_turn
 from app.graphs.case_intake import (
     CaseIntakeState,
@@ -65,6 +63,15 @@ _REQUEST_DOC_RE = re.compile(
     r"\b(?:document|passport|doc|documento|passaporte)\b|"
     r"\b(?:document|passport|documento|passaporte)\b.{0,40}"
     r"\b(?:request|ask|need|upload|send|preciso|enviar|pedir|solicitar)\b"
+    r")",
+    re.IGNORECASE | re.DOTALL,
+)
+
+_CREATE_CASE_RE = re.compile(
+    r"(?:"
+    r"\b(?:criar|abrir|iniciar|começar|comecar|start|create|open)\b.{0,48}"
+    r"\b(?:processo|caso|case|journey|viagem|emigra\w*|immigra\w*|reloc\w*)\b|"
+    r"\b(?:processo|caso)\b.{0,24}\b(?:viagem|emigra\w*|visto)\b"
     r")",
     re.IGNORECASE | re.DOTALL,
 )
@@ -234,6 +241,8 @@ def _resolve_intent(raw: str, message: str) -> str:
         return raw
     if _REQUEST_DOC_RE.search(message or ""):
         return "request_doc"
+    if raw in {"answer", ""} and _CREATE_CASE_RE.search(message or ""):
+        return "create_case"
     return "answer"
 
 
@@ -455,17 +464,8 @@ async def _run_intake(
 
     await publish_thread_event(tid, {"type": "started", "intent": intent})
     started = time.perf_counter()
-    remembered = await recall_shared(tid, body.user_message, intent)
-    spoken: dict[str, Any] | None = None
-    if remembered is None and is_simple_question(body.user_message, intent):
-        spoken = await stream_simple_answer(
-            body.user_message,
-            agent=body.agent.value,
-            thread_id=tid,
-            on_token=on_token,
-        )
-        if spoken is None:
-            spoken = await plain_simple_answer(body.agent.value, on_token)
+    # Every turn goes through the graph (tools + confirmation cards). There is no
+    # short "simple reply" path — that path refused travel/visa work the product owns.
     with start_span(
         "panfilo.intake",
         gen_ai_attrs(
@@ -477,12 +477,7 @@ async def _run_intake(
             operation=intent,
         ),
     ):
-        if remembered is not None:
-            result = {**state, "answer": remembered, "errors": []}
-        elif spoken is not None:
-            result = {**state, "answer": spoken, "errors": []}
-        else:
-            result = await _intake_via_graph_or_direct(state=state, intent=intent)
+        result = await _intake_via_graph_or_direct(state=state, intent=intent)
     latency_ms = int((time.perf_counter() - started) * 1000)
     answer: dict[str, Any] = result.get("answer") or {}
     requires_review = bool(answer.get("requires_human_review") or result.get("pending_approval_id"))
@@ -530,21 +525,12 @@ async def _run_intake(
         # Audit failure must not drop a successful intake response.
         pass
 
-    if remembered is None:
-        await remember_shared(tid, body.user_message, intent, answer, requires_human_review=requires_review)
     answer_text = answer.get("text") if isinstance(answer.get("text"), str) else ""
-    already = spoken.get("stream_tokens") if spoken is not None else None
-    streamed = isinstance(already, list)
-    # Tokens already sent via on_token (NDJSON) must not be re-published to Redis as
-    # the full answer — the consumer would SSE-duplicate the same text.
-    if streamed:
-        pieces = [piece for piece in already if isinstance(piece, str) and piece]
-    else:
-        pieces = await publish_token_pieces(tid, answer_text[:2000])
-        if on_token is not None:
-            for index, piece in enumerate(pieces):
-                if isinstance(piece, str) and piece:
-                    await on_token(piece, index)
+    pieces = await publish_token_pieces(tid, answer_text[:2000])
+    if on_token is not None:
+        for index, piece in enumerate(pieces):
+            if isinstance(piece, str) and piece:
+                await on_token(piece, index)
     await publish_thread_event(tid, {
         "type": "agent_response",
         "requires_human_review": requires_review,
