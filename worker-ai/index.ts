@@ -123,12 +123,12 @@ export class PanfiloAiRuntime extends Container<Env> {
     // Three containers must not take the pool. Memory still holds a turn when this URL is empty.
     POOL_SIZE: "2",
     MAX_OVERFLOW: "1",
-    // Default: this Worker's /v1/internal/assistant-chat → immigration Workers AI proxy.
-    // Token reuses the runtime shared secret already on the container (no new model secrets).
+    // Always point at this Worker's proxy (workers.dev). Never immitrip.com — WAF challenges it.
     ASSISTANT_MODEL_URL:
       this.env.ASSISTANT_MODEL_URL
-      || `${(this.env.DOCUMENT_BYTES_BASE_URL || "https://immigration-ai.edximmigration7.workers.dev").replace(/\/$/, "")}/v1/internal/assistant-chat`,
-    ASSISTANT_MODEL_TOKEN: this.env.ASSISTANT_MODEL_TOKEN || this.env.AI_RUNTIME_SHARED_SECRET || "",
+      || "https://immigration-ai.edximmigration7.workers.dev/v1/internal/assistant-chat",
+    // Must be the same shared secret the proxy checks (Bearer).
+    ASSISTANT_MODEL_TOKEN: this.env.AI_RUNTIME_SHARED_SECRET || this.env.ASSISTANT_MODEL_TOKEN || "",
     ASSISTANT_MODEL_NAME: this.env.ASSISTANT_MODEL_NAME || "@cf/meta/llama-3.2-3b-instruct",
     // Bump (wrangler vars.PANFILO_ROLL_HINT) to force a fresh container process.
     PANFILO_ROLL_HINT: this.env.PANFILO_ROLL_HINT || "",
@@ -153,6 +153,48 @@ export default {
 
     if (url.pathname === "/v1/internal/document-bytes" && request.method === "GET") {
       return serveDocumentBytes(request, env);
+    }
+    // Booleans only — confirms the model proxy wiring without leaking secrets.
+    if (url.pathname === "/v1/internal/assistant-config" && request.method === "GET") {
+      return Response.json({
+        immigration_bound: !!env.IMMIGRATION,
+        shared_secret_set: !!(env.AI_RUNTIME_SHARED_SECRET && env.AI_RUNTIME_SHARED_SECRET.length > 8),
+        model_name: env.ASSISTANT_MODEL_NAME || "@cf/meta/llama-3.2-3b-instruct",
+        model_url:
+          env.ASSISTANT_MODEL_URL
+          || "https://immigration-ai.edximmigration7.workers.dev/v1/internal/assistant-chat",
+      });
+    }
+    // One authenticated model call; returns status only (no model text).
+    if (url.pathname === "/v1/internal/assistant-smoke" && request.method === "GET") {
+      if (!env.IMMIGRATION || !env.AI_RUNTIME_SHARED_SECRET) {
+        return Response.json({ ok: false, reason: "unbound" }, { status: 503 });
+      }
+      const res = await env.IMMIGRATION.fetch(
+        new Request("https://immigration.internal/api/internal/panfilo/assistant-chat", {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${env.AI_RUNTIME_SHARED_SECRET}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            model: env.ASSISTANT_MODEL_NAME || "@cf/meta/llama-3.2-3b-instruct",
+            stream: true,
+            max_tokens: 24,
+            messages: [
+              { role: "system", content: "Reply with one short word only." },
+              { role: "user", content: "ping" },
+            ],
+          }),
+        }),
+      );
+      const preview = (await res.text().catch(() => "")).slice(0, 80);
+      return Response.json({
+        ok: res.ok,
+        status: res.status,
+        has_sse: preview.includes("data:"),
+        preview_kind: preview.startsWith("{") ? "json" : preview.startsWith("data:") ? "sse" : "other",
+      });
     }
     // Container → this Worker → immigration service binding → Workers AI (SSE chat completions).
     if (url.pathname === "/v1/internal/assistant-chat" && request.method === "POST") {
@@ -198,7 +240,33 @@ export default {
   /** Keep the primary container awake so the shared Postgres checkpointer stays open. */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
-      pingPrimary(env).catch((err) => {
+      (async () => {
+        await pingPrimary(env);
+        // Smoke the model proxy with the shared secret (no prompt content logged).
+        if (!env.IMMIGRATION || !env.AI_RUNTIME_SHARED_SECRET) {
+          console.log(JSON.stringify({ msg: "panfilo_ai_model_proxy_skip", immigration: !!env.IMMIGRATION, secret: !!env.AI_RUNTIME_SHARED_SECRET }));
+          return;
+        }
+        const res = await env.IMMIGRATION.fetch(
+          new Request("https://immigration.internal/api/internal/panfilo/assistant-chat", {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${env.AI_RUNTIME_SHARED_SECRET}`,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              model: env.ASSISTANT_MODEL_NAME || "@cf/meta/llama-3.2-3b-instruct",
+              stream: true,
+              max_tokens: 24,
+              messages: [
+                { role: "system", content: "Reply with one short word only." },
+                { role: "user", content: "ping" },
+              ],
+            }),
+          }),
+        );
+        console.log(JSON.stringify({ msg: "panfilo_ai_model_proxy_smoke", status: res.status, ok: res.ok }));
+      })().catch((err) => {
         console.log(JSON.stringify({ msg: "panfilo_ai_keepwarm_failed", error: String(err).slice(0, 120) }));
       }),
     );
