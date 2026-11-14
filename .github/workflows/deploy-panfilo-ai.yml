@@ -1,25 +1,19 @@
-# Deploy the Panfilo AI Runtime (FastAPI) as a Cloudflare Container Worker.
-# Builds the image from apps/ai/Dockerfile on ubuntu (Docker available there).
+# Optional fallback: build apps/ai/Dockerfile on a GitHub ubuntu runner.
 #
-# Required GitHub Actions secrets:
+# Canonical rebuild path (no local Docker, no GitHub runner): Cloudflare Workers Builds
+# on the immigration-ai Worker (auto on main when apps/ai / worker-ai / wrangler.ai.jsonc change).
+# Push triggers live there — do not rely on this workflow for production image rollouts.
+#
+# Required GitHub Actions secrets (only if you run this fallback):
 #   CLOUDFLARE_API_TOKEN
 #   CLOUDFLARE_ACCOUNT_ID
 #
-# Worker secrets (DATABASE_URL, AI_RUNTIME_SHARED_SECRET, …) stay in Cloudflare —
-# this job does not rewrite them. Put them once with:
-#   npx wrangler secret put DATABASE_URL --config wrangler.ai.jsonc
+# Worker secrets stay in Cloudflare — this job does not rewrite them.
 
 name: Deploy Panfilo AI Runtime
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "apps/ai/**"
-      - "worker-ai/**"
-      - "wrangler.ai.jsonc"
-      - ".github/workflows/deploy-panfilo-ai.yml"
 
 permissions:
   contents: read
