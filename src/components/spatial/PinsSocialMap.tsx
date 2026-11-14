@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Palette, Plane, MapPinned } from 'lucide-react';
+import { Loader2, Palette, PenLine, Plane } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
@@ -24,6 +24,7 @@ import { attachPinLayer, type PinGlLayerHandle } from './pinGlLayer';
 import { attachAvatarLayer, type AvatarMarkerLayerHandle } from './avatarMarkerLayer';
 import { attachTransportHubsLayer, type TransportHubsLayerHandle } from './transportHubsLayer';
 import { AvatarStyleEditor } from './AvatarStyleEditor';
+import { AvatarWalkStick, type WalkVector } from './AvatarWalkStick';
 import { PinDetailSheet } from './PinDetailSheet';
 import './spatial.css';
 
@@ -32,15 +33,22 @@ function hubMapHref(hub: TransportHub): string {
 }
 
 const LISBON: [number, number] = [-9.1393, 38.7223];
-const START_ZOOM = 12;
+const START_ZOOM = 15.5;
+const START_PITCH = 58;
+const START_BEARING = -18;
+const FOCUS_ZOOM = 18.6;
+const FOCUS_PITCH = 62;
+/** Human walking pace (~1.4 m/s). Stick magnitude scales 0 → this. */
+const WALK_SPEED_MS = 1.4;
+const METERS_PER_DEG_LAT = 111_320;
 /** Poll only while the map is open — comments/bubbles, not continuous tracking. */
 const AVATAR_POLL_MS = 12_000;
 
 /**
- * Flat 2D social map embedded on /pins: avatars, pin markers, transport hubs,
+ * Fullscreen 3D social map on /pins: avatars, pin markers, transport hubs,
  * and speech bubbles from the pin comment/message system. No globe, no GPS loop.
  */
-export function PinsSocialMap() {
+export function PinsSocialMap({ onWrite }: { onWrite: () => void }) {
   const { t } = useLanguage();
   const { user, profile } = useAuth();
   const { addToast } = useToast();
@@ -51,9 +59,13 @@ export function PinsSocialMap() {
   const avatarLayerRef = useRef<AvatarMarkerLayerHandle | null>(null);
   const transportLayerRef = useRef<TransportHubsLayerHandle | null>(null);
   const pinsRef = useRef<NearbyGeoPin[]>([]);
+  const ownPosRef = useRef<{ lat: number; lng: number } | null>(null);
+  const walkRef = useRef<WalkVector>({ x: 0, y: 0, magnitude: 0 });
+  const walkRafRef = useRef(0);
   const moveTimerRef = useRef(0);
   const onMapClickRef = useRef<(lng: number, lat: number) => void>(() => undefined);
   const onSelfMovedRef = useRef<(lng: number, lat: number) => void>(() => undefined);
+  const focusAvatarRef = useRef<(userId: string, lng: number, lat: number) => void>(() => undefined);
 
   const [mapReady, setMapReady] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
@@ -65,6 +77,17 @@ export function PinsSocialMap() {
     icon: 'user',
   });
   const [ownPos, setOwnPos] = useState<{ lat: number; lng: number } | null>(null);
+  ownPosRef.current = ownPos;
+
+  const easeCamera = useCallback((lng: number, lat: number, zoom = START_ZOOM) => {
+    engineRef.current?.easeTo({
+      center: [lng, lat],
+      zoom,
+      pitch: START_PITCH,
+      bearing: START_BEARING,
+      durationMs: 700,
+    });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -85,7 +108,7 @@ export function PinsSocialMap() {
               const lng = pos.coords.longitude;
               setOwnPos({ lat, lng });
               void upsertOwnAvatarPosition(lat, lng).then(() => {
-                engineRef.current?.easeTo({ center: [lng, lat], zoom: START_ZOOM, pitch: 0, bearing: 0 });
+                easeCamera(lng, lat);
                 void queryClient.invalidateQueries({ queryKey: ['pin-map-avatars'] });
               }).catch(() => undefined);
             },
@@ -93,19 +116,14 @@ export function PinsSocialMap() {
             { enableHighAccuracy: false, maximumAge: 60_000, timeout: 8_000 },
           );
         } else {
-          engineRef.current?.easeTo({
-            center: [own.longitude, own.latitude],
-            zoom: START_ZOOM,
-            pitch: 0,
-            bearing: 0,
-          });
+          easeCamera(own.longitude, own.latitude);
         }
       } catch {
         // Map still opens; avatar row may appear on next poll after ensure.
       }
     })();
     return () => { cancelled = true; };
-  }, [queryClient]);
+  }, [easeCamera, queryClient]);
 
   const { data: worldPins = [] } = useQuery({
     ...socialQueryOptions(),
@@ -165,19 +183,73 @@ export function PinsSocialMap() {
   }, [addToast, refetchAvatars, t]);
 
   const onMapClick = useCallback((lng: number, lat: number) => {
-    // Tap-to-place / move self without GPS.
+    // Tap-to-place / teleport self without GPS.
     onSelfMoved(lng, lat);
+    avatarLayerRef.current?.moveSelf(lng, lat);
     avatarLayerRef.current?.setAvatars(
       mergeSelfPosition(avatars, user?.id ?? null, lat, lng, ownStyle),
       user?.id ?? null,
     );
   }, [avatars, onSelfMoved, ownStyle, user?.id]);
 
+  const focusAvatar = useCallback((userId: string, lng: number, lat: number) => {
+    engineRef.current?.easeTo({
+      center: [lng, lat],
+      zoom: FOCUS_ZOOM,
+      pitch: FOCUS_PITCH,
+      bearing: START_BEARING,
+      durationMs: 900,
+    });
+    if (userId === user?.id) setStyleOpen(true);
+  }, [user?.id]);
+
   onMapClickRef.current = onMapClick;
   onSelfMovedRef.current = onSelfMoved;
+  focusAvatarRef.current = focusAvatar;
+
+  // Realistic walk loop driven by the analog stick (no GPS).
+  useEffect(() => {
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      walkRafRef.current = window.requestAnimationFrame(tick);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const stick = walkRef.current;
+      if (stick.magnitude <= 0) {
+        avatarLayerRef.current?.setWalking(false);
+        return;
+      }
+      const pos = ownPosRef.current;
+      if (!pos) return;
+
+      const map = engineRef.current?.getMap();
+      const bearingRad = ((map?.getBearing() ?? START_BEARING) * Math.PI) / 180;
+      // Stick: x = screen-right, y = screen-up → east/north in map space.
+      const east = stick.x * Math.cos(bearingRad) + stick.y * Math.sin(bearingRad);
+      const north = -stick.x * Math.sin(bearingRad) + stick.y * Math.cos(bearingRad);
+      const speed = WALK_SPEED_MS * stick.magnitude;
+      const dEast = east * speed * dt;
+      const dNorth = north * speed * dt;
+      const cosLat = Math.max(0.2, Math.cos((pos.lat * Math.PI) / 180));
+      const nextLat = pos.lat + dNorth / METERS_PER_DEG_LAT;
+      const nextLng = pos.lng + dEast / (METERS_PER_DEG_LAT * cosLat);
+
+      // Face the walk direction on screen (0 = up).
+      const facingDeg = (Math.atan2(stick.x, stick.y) * 180) / Math.PI;
+      avatarLayerRef.current?.moveSelf(nextLng, nextLat);
+      avatarLayerRef.current?.setWalking(true, facingDeg);
+      onSelfMovedRef.current(nextLng, nextLat);
+      map?.setCenter([nextLng, nextLat]);
+    };
+
+    walkRafRef.current = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(walkRafRef.current);
+  }, []);
 
   useEffect(() => () => {
     window.clearTimeout(moveTimerRef.current);
+    window.cancelAnimationFrame(walkRafRef.current);
     pinLayerRef.current?.destroy();
     avatarLayerRef.current?.destroy();
     transportLayerRef.current?.destroy();
@@ -187,16 +259,15 @@ export function PinsSocialMap() {
   const travelHref = nearbyHub ? hubMapHref(nearbyHub) : null;
 
   return (
-    <div className="himmih-social-map relative h-[min(68vh,32rem)] w-full overflow-hidden rounded-sm border border-border bg-black">
+    <div className="himmih-social-map absolute inset-0 overflow-hidden bg-black">
       <MapEngine
         ref={engineRef}
         className="absolute inset-0 himmih-map"
-        lightweight
         controls={false}
         center={ownPos ? [ownPos.lng, ownPos.lat] : LISBON}
         zoom={START_ZOOM}
-        pitch={0}
-        bearing={0}
+        pitch={START_PITCH}
+        bearing={START_BEARING}
         onFatalError={() => setMapFailed(true)}
         onReady={(map) => {
           pinLayerRef.current = attachPinLayer(map, (pinId) => {
@@ -204,9 +275,7 @@ export function PinsSocialMap() {
             if (pin) setSelectedPin(pin);
           });
           avatarLayerRef.current = attachAvatarLayer(map, {
-            onSelect: (userId) => {
-              if (userId === user?.id) setStyleOpen(true);
-            },
+            onSelect: (userId, lng, lat) => focusAvatarRef.current(userId, lng, lat),
             onSelfMoved: (lng, lat) => onSelfMovedRef.current(lng, lat),
           });
           transportLayerRef.current = attachTransportHubsLayer(map);
@@ -235,18 +304,11 @@ export function PinsSocialMap() {
         }}
       />
 
-      <div className="pointer-events-none absolute left-2 top-2 z-10 flex flex-col gap-2">
-        <div className="himmih-glass pointer-events-none flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-[11px] font-bold text-white/85">
-          <MapPinned size={14} style={{ color: 'var(--himmih-accent)' }} />
-          {t('pinsSocialMapHint')}
-        </div>
-      </div>
-
-      <div className="absolute bottom-2 left-2 z-10 flex flex-col gap-2">
+      <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex flex-col gap-2">
         <button
           type="button"
           onClick={() => setStyleOpen(true)}
-          className="himmih-glass himmih-ctrl flex items-center gap-2 rounded-sm px-3 py-2 text-xs font-bold text-white"
+          className="himmih-glass himmih-ctrl flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-white"
         >
           <Palette size={15} />
           {t('pinsAvatarStyle')}
@@ -256,13 +318,31 @@ export function PinsSocialMap() {
             href={safeExternalHref(travelHref)}
             target="_blank"
             rel="noopener noreferrer"
-            className="himmih-glass himmih-ctrl flex items-center gap-2 rounded-sm px-3 py-2 text-xs font-bold text-white"
+            className="himmih-glass himmih-ctrl flex max-w-[12rem] items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-white"
             onClick={(event) => { if (openSafeExternalUrl(travelHref)) event.preventDefault(); }}
           >
             <Plane size={15} style={{ color: 'var(--himmih-accent)' }} />
-            {t('pinsTravelNear')} {nearbyHub.name}
+            <span className="truncate">{t('pinsTravelNear')} {nearbyHub.name}</span>
           </a>
         )}
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="pointer-events-auto shrink-0">
+          <AvatarWalkStick
+            label={t('pinsWalkStick')}
+            onVector={(vector) => { walkRef.current = vector; }}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={onWrite}
+          className="himmih-glass himmih-ctrl pointer-events-auto mb-6 flex min-w-[10rem] items-center justify-center gap-2 rounded-full bg-accent px-6 py-3.5 text-sm font-black text-black"
+        >
+          <PenLine size={18} strokeWidth={2.6} />
+          {t('pinsWrite')}
+        </button>
+        <div className="w-[7.375rem] shrink-0" aria-hidden />
       </div>
 
       {mapFailed && (

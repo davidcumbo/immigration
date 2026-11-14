@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { GeoPin, NearbyGeoPin, PinCategory, PinTrackingMode, PinVisibility } from '../types/geoPin';
+import type { GeoPin, NearbyGeoPin, PinTrackingMode } from '../types/geoPin';
 import type { Pose } from '../spatial-engine/types';
 
 // --- HIMMIH Pins client -------------------------------------------------------------------
@@ -17,8 +17,6 @@ async function requireUserId(message: string): Promise<string> {
 export interface CreatePinInput {
   title: string;
   message: string;
-  category: PinCategory;
-  visibility: PinVisibility;
 }
 
 /** Creates a pin at the observer's current pose — position/orientation are never chosen manually. */
@@ -39,8 +37,6 @@ export async function createPin(pose: Pose, trackingMode: PinTrackingMode, input
       tracking_mode: trackingMode,
       title: input.title.trim(),
       message: input.message.trim() || null,
-      category: input.category,
-      visibility: input.visibility,
     })
     .select('*')
     .single();
@@ -79,7 +75,7 @@ export async function getNearbyPins(latitude: number, longitude: number, radiusM
 export async function getWorldPins(): Promise<NearbyGeoPin[]> {
   const { data, error } = await supabase
     .from('geo_pins')
-    .select('id,user_id,latitude,longitude,altitude,accuracy,heading,pitch,roll,tracking_mode,anchor_id,title,message,category,visibility,created_at,updated_at,expires_at')
+    .select('id,user_id,latitude,longitude,altitude,accuracy,heading,pitch,roll,tracking_mode,anchor_id,title,message,created_at,updated_at,expires_at')
     .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
     .order('created_at', { ascending: false })
     .limit(1000);
@@ -100,19 +96,15 @@ export async function getWorldPins(): Promise<NearbyGeoPin[]> {
 export interface UpdatePinInput {
   title: string;
   message: string;
-  category: PinCategory;
-  visibility: PinVisibility;
 }
 
-/** Editing only ever touches title/message/category/visibility — never the captured geo/orientation fields. */
+/** Editing only ever touches title/message — never the captured geo/orientation fields. */
 export async function updatePin(pinId: string, input: UpdatePinInput): Promise<void> {
   const { error } = await supabase
     .from('geo_pins')
     .update({
       title: input.title.trim(),
       message: input.message.trim() || null,
-      category: input.category,
-      visibility: input.visibility,
     })
     .eq('id', pinId);
 

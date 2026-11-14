@@ -1,27 +1,9 @@
-import {
-  Info, Lightbulb, AlertTriangle, Briefcase, Home, Globe, Calendar, Shield, Heart, Users, MoreHorizontal,
-  ThumbsUp, type LucideIcon,
-} from 'lucide-react';
+import { MapPin, ThumbsUp } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { useLanguage } from '../../lib/LanguageContext';
-import { cn } from '../../lib/utils';
-import { pinCategoryDef, type NearbyGeoPin, type PinCategory } from '../../types/geoPin';
+import type { NearbyGeoPin } from '../../types/geoPin';
 import '../ui/listRows.css';
 import './spatial.css';
-
-export const PIN_CATEGORY_ICON: Record<PinCategory, LucideIcon> = {
-  information: Info,
-  tip: Lightbulb,
-  alert: AlertTriangle,
-  job: Briefcase,
-  housing: Home,
-  immigration: Globe,
-  event: Calendar,
-  safety: Shield,
-  recommendation: Heart,
-  services: Users,
-  other: MoreHorizontal,
-};
 
 /** "há 2h" / "há 5 min" — matches the mockup's relative timestamps. */
 export function timeAgo(iso: string, t: (key: string) => string): string {
@@ -40,14 +22,11 @@ interface PinBubbleProps {
 }
 
 /**
- * The AR overlay card: a solid, category-coloured bubble that has to stay
- * legible over an arbitrary camera image, hence the opaque fill and the
- * distance badge floating above it.
+ * The AR overlay card: solid accent bubble so it stays legible over an
+ * arbitrary camera image, with the distance badge floating above it.
  */
 export function PinBubble({ pin, onOpen }: PinBubbleProps) {
   const { t } = useLanguage();
-  const category = pinCategoryDef(pin.category);
-  const Icon = PIN_CATEGORY_ICON[pin.category] ?? MoreHorizontal;
 
   return (
     <div className="flex flex-col items-start w-52">
@@ -56,22 +35,19 @@ export function PinBubble({ pin, onOpen }: PinBubbleProps) {
       </span>
       <button
         onClick={onOpen}
-        className={cn(
-          'himmih-bubble w-full text-left rounded-sm p-3 transition-transform active:scale-95',
-          category.bg, category.fg
-        )}
+        className="himmih-bubble w-full rounded-sm bg-accent p-3 text-left text-black transition-transform active:scale-95"
       >
         <div className="flex items-start gap-2">
           {pin.author_avatar_url
-            ? <Avatar src={pin.author_avatar_url} alt={pin.author_name || ''} className="w-8 h-8 rounded-full shrink-0 border border-white/25" />
-            : <span className="w-8 h-8 rounded-full shrink-0 bg-black/25 flex items-center justify-center"><Icon size={14} /></span>}
+            ? <Avatar src={pin.author_avatar_url} alt={pin.author_name || ''} className="w-8 h-8 rounded-full shrink-0 border border-black/25" />
+            : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/20"><MapPin size={14} /></span>}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold leading-snug line-clamp-3">{pin.message || pin.title}</p>
-            <div className="flex items-center justify-between gap-2 mt-1.5">
-              <span className="text-xs font-bold opacity-80 truncate">
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <span className="truncate text-xs font-bold opacity-80">
                 {pin.author_name || pin.author_username || '—'} • {timeAgo(pin.created_at, t)}
               </span>
-              <span className="flex items-center gap-1 text-xs font-bold opacity-90 shrink-0">
+              <span className="flex shrink-0 items-center gap-1 text-xs font-bold opacity-90">
                 <ThumbsUp size={11} /> {pin.like_count}
               </span>
             </div>
@@ -82,18 +58,13 @@ export function PinBubble({ pin, onOpen }: PinBubbleProps) {
   );
 }
 
-/**
- * The list-row form of a pin (radar/list screens): the Settings row — the category's icon, the note,
- * who left it and when, how far it is — on the app's own surfaces. Colour is kept for the AR overlay,
- * where it is the only way to tell an alert from a tip over a camera image.
- */
+/** List-row form of a pin (radar/list screens). */
 export function PinRow({ pin, onOpen }: PinBubbleProps) {
   const { t } = useLanguage();
-  const Icon = PIN_CATEGORY_ICON[pin.category] ?? MoreHorizontal;
 
   return (
     <button type="button" onClick={onOpen} className="ui-list-row ui-list-row--top">
-      <Icon className="ui-list-icon" aria-hidden />
+      <MapPin className="ui-list-icon" aria-hidden />
       <span className="ui-list-main">
         <span className="ui-list-title line-clamp-2">{pin.message || pin.title}</span>
         <span className="ui-list-desc">

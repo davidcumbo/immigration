@@ -4,11 +4,7 @@ import { X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { createPin } from '../../lib/geoPinsClient';
-import {
-  PIN_CATEGORIES, PIN_VISIBILITIES, pinVisibilityLabel,
-  type PinCategory, type PinTrackingMode, type PinVisibility,
-} from '../../types/geoPin';
-import { UiChips, UiSegmented } from '../ui/Surface';
+import type { PinTrackingMode } from '../../types/geoPin';
 import type { Pose } from '../../spatial-engine/types';
 
 interface CreatePinModalProps {
@@ -27,16 +23,11 @@ interface CreatePinModalProps {
   onCreated?: () => void;
 }
 
-const CATEGORY_CODES = PIN_CATEGORIES.map((c) => c.code);
-const VISIBILITY_CODES = PIN_VISIBILITIES.map((v) => v.code);
-
 export function CreatePinModal({ placedPose, trackingMode, status = 'active', error, onClose, onCreated }: CreatePinModalProps) {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
-  const [category, setCategory] = useState<PinCategory>('information');
-  const [visibility, setVisibility] = useState<PinVisibility>('all');
   const [submitting, setSubmitting] = useState(false);
 
   const ready = !!placedPose && status !== 'error';
@@ -50,8 +41,6 @@ export function CreatePinModal({ placedPose, trackingMode, status = 'active', er
       await createPin(placedPose, trackingMode, {
         title: title.trim() || message.trim().slice(0, 60),
         message,
-        category,
-        visibility,
       });
       addToast(t('pinCreatedSuccess'), 'success');
       onCreated?.();
@@ -86,7 +75,6 @@ export function CreatePinModal({ placedPose, trackingMode, status = 'active', er
           </div>
 
           <div className="space-y-4 px-4 pb-4">
-            {/* Where the note will be left: the position, or why there is none yet. */}
             {status === 'error' ? (
               <p role="alert" className="text-sm font-semibold text-error">
                 {error === 'orientation_permission_denied' ? t('pinsOrientationDenied') : t('pinsLocationError')}
@@ -101,21 +89,6 @@ export function CreatePinModal({ placedPose, trackingMode, status = 'active', er
                   : t('pinsCapturingLocation')}
               </p>
             )}
-
-            <div>
-              <p className="ui-field-label ui-field-label--inline mb-2">{t('pinCategory')}</p>
-              <UiChips
-                options={CATEGORY_CODES}
-                selected={[category]}
-                mode="single"
-                label={t('pinCategory')}
-                onToggle={(code) => {
-                  const picked = PIN_CATEGORIES.find((c) => c.code === code);
-                  if (picked) setCategory(picked.code);
-                }}
-                renderLabel={(code) => t(PIN_CATEGORIES.find((c) => c.code === code)?.translationKey ?? code)}
-              />
-            </div>
 
             <input
               value={title}
@@ -135,19 +108,6 @@ export function CreatePinModal({ placedPose, trackingMode, status = 'active', er
               autoFocus
               className="ui-input"
             />
-
-            <div>
-              <p className="ui-field-label ui-field-label--inline mb-2">{t('pinVisibility')}</p>
-              <UiSegmented<PinVisibility>
-                options={VISIBILITY_CODES}
-                value={visibility}
-                onChange={setVisibility}
-                renderLabel={(code) => pinVisibilityLabel(code, t)}
-                semantics="radiogroup"
-                label={t('pinVisibility')}
-                className="ui-segmented--fill w-full"
-              />
-            </div>
 
             <div className="ui-dialog-foot flex gap-2 pt-2">
               <button type="button" onClick={onClose} className="ui-pill flex-1">{t('cancel')}</button>

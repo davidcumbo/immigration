@@ -244,16 +244,23 @@ div.himmih-map {
   .himmih-story-marker:active { transform: none; }
 }
 
-/* Social-map avatars on /pins — speech bubble sits above the head. */
+/* Full-body social-map avatars — human proportions + gait while walking. */
 .himmih-avatar-marker {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0 0 0.45rem;
+  gap: 0.28rem;
+  padding: 0;
   line-height: 0;
   --avatar-accent: #1d9bf0;
+  --avatar-skin: #c9957a;
+  --avatar-skin-deep: #a8765c;
+  --avatar-pants: #2a2b30;
+  --avatar-facing: 0deg;
+  --walk-cadence: 0.72s;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.6));
+  transform-origin: bottom center;
 }
 
 .himmih-avatar-marker-bubble {
@@ -279,19 +286,30 @@ div.himmih-map {
   cursor: pointer;
 }
 
-.himmih-avatar-marker-frame {
-  display: block;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 9999px;
-  overflow: hidden;
-  background: #0a0a0b;
-  border: 2px solid var(--avatar-accent);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(0, 0, 0, 0.55);
-  color: #d7dadc;
+.himmih-avatar-marker-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 3.1rem;
+  transform: rotate(var(--avatar-facing));
+  transform-origin: 50% 88%;
+  transition: transform 0.18s ease-out;
 }
 
-.himmih-avatar-marker-frame img {
+.himmih-avatar-marker-head {
+  display: block;
+  width: 1.7rem;
+  height: 1.85rem;
+  border-radius: 48% 48% 46% 46%;
+  overflow: hidden;
+  background: var(--avatar-skin);
+  border: 2px solid rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+  color: #d7dadc;
+  z-index: 3;
+}
+
+.himmih-avatar-marker-head img {
   display: block;
   width: 100%;
   height: 100%;
@@ -304,12 +322,247 @@ div.himmih-map {
   justify-content: center;
   width: 100%;
   height: 100%;
-  font-size: 0.95rem;
-  color: var(--avatar-accent);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #0a0a0b;
+  background: linear-gradient(180deg, var(--avatar-skin) 0%, var(--avatar-skin-deep) 100%);
 }
 
-.himmih-avatar-marker[data-self='1'] .himmih-avatar-marker-frame {
-  border-width: 3px;
+.himmih-avatar-marker-neck {
+  display: block;
+  width: 0.42rem;
+  height: 0.32rem;
+  margin-top: -1px;
+  background: var(--avatar-skin);
+  border-radius: 2px;
+  z-index: 2;
+}
+
+.himmih-avatar-marker-shoulders {
+  display: block;
+  width: 1.85rem;
+  height: 0.38rem;
+  margin-top: -1px;
+  border-radius: 0.35rem 0.35rem 0.1rem 0.1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--avatar-accent) 88%, #fff) 0%, var(--avatar-accent) 100%);
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  z-index: 2;
+}
+
+.himmih-avatar-marker-torso-wrap {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  height: 1.7rem;
+  margin-top: -0.12rem;
+}
+
+.himmih-avatar-marker-torso {
+  position: relative;
+  display: block;
+  width: 1.25rem;
+  height: 1.7rem;
+  border-radius: 0.28rem 0.28rem 0.18rem 0.18rem;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--avatar-accent) 80%, #fff) 0%, var(--avatar-accent) 55%, color-mix(in srgb, var(--avatar-accent) 75%, #000) 100%);
+  border: 1px solid rgba(0, 0, 0, 0.32);
+  z-index: 1;
+}
+
+.himmih-avatar-marker-waist {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 0.08rem;
+  height: 0.22rem;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.himmih-avatar-marker-arm {
+  position: absolute;
+  top: 0.05rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 0.4rem;
+  transform-origin: top center;
+  z-index: 0;
+}
+
+.himmih-avatar-marker-arm--l { left: 0.18rem; }
+.himmih-avatar-marker-arm--r { right: 0.18rem; }
+
+.himmih-avatar-marker-upper-arm {
+  display: block;
+  width: 0.38rem;
+  height: 0.72rem;
+  border-radius: 9999px;
+  background: var(--avatar-accent);
+  border: 1px solid rgba(0, 0, 0, 0.28);
+}
+
+.himmih-avatar-marker-forearm {
+  display: block;
+  width: 0.34rem;
+  height: 0.68rem;
+  margin-top: -2px;
+  border-radius: 9999px;
+  background: var(--avatar-skin);
+  border: 1px solid rgba(0, 0, 0, 0.22);
+}
+
+.himmih-avatar-marker-hand {
+  display: block;
+  width: 0.36rem;
+  height: 0.28rem;
+  margin-top: -1px;
+  border-radius: 40%;
+  background: var(--avatar-skin-deep);
+  border: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.himmih-avatar-marker-hips {
+  display: block;
+  width: 1.35rem;
+  height: 0.42rem;
+  margin-top: -2px;
+  border-radius: 0.2rem;
+  background: var(--avatar-pants);
+  border: 1px solid rgba(0, 0, 0, 0.4);
+}
+
+.himmih-avatar-marker-legs {
+  display: flex;
+  gap: 0.2rem;
+  margin-top: -1px;
+}
+
+.himmih-avatar-marker-leg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 0.48rem;
+  transform-origin: top center;
+}
+
+.himmih-avatar-marker-thigh {
+  display: block;
+  width: 0.46rem;
+  height: 0.85rem;
+  border-radius: 0.2rem 0.2rem 0.12rem 0.12rem;
+  background: var(--avatar-pants);
+  border: 1px solid rgba(0, 0, 0, 0.4);
+}
+
+.himmih-avatar-marker-calf {
+  display: block;
+  width: 0.4rem;
+  height: 0.78rem;
+  margin-top: -1px;
+  border-radius: 0.14rem 0.14rem 0.2rem 0.2rem;
+  background: color-mix(in srgb, var(--avatar-pants) 82%, #000);
+  border: 1px solid rgba(0, 0, 0, 0.45);
+}
+
+.himmih-avatar-marker-foot {
+  display: block;
+  width: 0.62rem;
+  height: 0.24rem;
+  margin-top: -1px;
+  border-radius: 0.08rem 0.28rem 0.18rem 0.1rem;
+  background: #0a0a0b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.himmih-avatar-marker[data-self='1'] .himmih-avatar-marker-head {
+  border-color: var(--avatar-accent);
+  border-width: 2.5px;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Realistic opposing gait: arms ↔ legs, soft body bob. */
+.himmih-avatar-marker[data-walking='1'] .himmih-avatar-marker-figure {
+  animation: himmih-walk-bob var(--walk-cadence) ease-in-out infinite;
+}
+
+.himmih-avatar-marker[data-walking='1'] .himmih-avatar-marker-arm--l {
+  animation: himmih-walk-arm-l var(--walk-cadence) ease-in-out infinite;
+}
+
+.himmih-avatar-marker[data-walking='1'] .himmih-avatar-marker-arm--r {
+  animation: himmih-walk-arm-r var(--walk-cadence) ease-in-out infinite;
+}
+
+.himmih-avatar-marker[data-walking='1'] .himmih-avatar-marker-leg--l {
+  animation: himmih-walk-leg-l var(--walk-cadence) ease-in-out infinite;
+}
+
+.himmih-avatar-marker[data-walking='1'] .himmih-avatar-marker-leg--r {
+  animation: himmih-walk-leg-r var(--walk-cadence) ease-in-out infinite;
+}
+
+@keyframes himmih-walk-bob {
+  0%, 100% { transform: rotate(var(--avatar-facing)) translateY(0); }
+  50% { transform: rotate(var(--avatar-facing)) translateY(-1.5px); }
+}
+
+@keyframes himmih-walk-arm-l {
+  0%, 100% { transform: rotate(22deg); }
+  50% { transform: rotate(-26deg); }
+}
+
+@keyframes himmih-walk-arm-r {
+  0%, 100% { transform: rotate(-22deg); }
+  50% { transform: rotate(26deg); }
+}
+
+@keyframes himmih-walk-leg-l {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(16deg); }
+}
+
+@keyframes himmih-walk-leg-r {
+  0%, 100% { transform: rotate(18deg); }
+  50% { transform: rotate(-16deg); }
+}
+
+/* Analog walk stick — bottom-left control pad. */
+.himmih-walk-stick {
+  position: relative;
+  width: 7.375rem;
+  height: 7.375rem;
+  border-radius: 9999px;
+  background: rgba(10, 10, 11, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.himmih-walk-stick-ring {
+  position: absolute;
+  inset: 18%;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+}
+
+.himmih-walk-stick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2.875rem;
+  height: 2.875rem;
+  border-radius: 9999px;
+  background: #1d9bf0;
+  border: 2px solid rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  will-change: transform;
 }
 
 .himmih-social-map .maplibregl-ctrl-attrib {

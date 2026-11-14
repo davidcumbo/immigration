@@ -362,8 +362,6 @@ create table if not exists public.geo_pins (
   anchor_id text,
   title text,
   message text,
-  category text,
-  visibility text default 'all'::text,
   geom text,
   created_at timestamp with time zone default now(),
   updated_at timestamp with time zone default now(),
@@ -897,7 +895,7 @@ grant select, insert, update, delete on public.ai_credit_costs, public.ai_credit
 
 alter table public.geo_pins enable row level security;
 create policy geo_pins_select on public.geo_pins for select to authenticated
-  using ((visibility = any (array['all'::text, 'community'::text])) or (user_id = (select auth.uid())) or (select is_admin()));
+  using (true);
 create policy geo_pins_select_worker_reports on public.geo_pins for select to authenticated using (worker_has_permission('reports'));
 grant select on public.geo_pins to authenticated;
 
@@ -1466,9 +1464,9 @@ $t$;
 -- 4. PRIVACY -------------------------------------------------------------------------------------------------------------------
 update public.profiles set deactivation_reason = 'teste' where id = pg_temp.u('m2');
 insert into public.posts (id, author_id, title, content) values ('00000000-0000-4000-8000-0000000000a1', pg_temp.u('m1'), 'Título denunciado', 'texto');
-insert into public.geo_pins (id, user_id, title, message, visibility) values
-  ('00000000-0000-4000-8000-0000000000a2', pg_temp.u('m3'), 'Casa', 'privado', 'private'),
-  ('00000000-0000-4000-8000-0000000000a3', pg_temp.u('m3'), 'Abuso', 'denunciado', 'private');
+insert into public.geo_pins (id, user_id, title, message) values
+  ('00000000-0000-4000-8000-0000000000a2', pg_temp.u('m3'), 'Casa', 'nota'),
+  ('00000000-0000-4000-8000-0000000000a3', pg_temp.u('m3'), 'Abuso', 'denunciado');
 insert into public.messages (id, user_id, sender_id, text, type) values
   ('00000000-0000-4000-8000-0000000000a4', pg_temp.u('m3'), pg_temp.u('m3'), 'conversa privada', 'text'),
   ('00000000-0000-4000-8000-0000000000a5', pg_temp.u('m3'), pg_temp.u('m3'), 'mensagem denunciada', 'text');
