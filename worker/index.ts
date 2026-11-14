@@ -134,6 +134,7 @@ import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
 import { advanceSourceRefresh, sourceRefreshForStaff } from './ai/sourceRefresh';
+import { panfiloRuntimeStatusForStaff } from './panfilo/runtimeStatus';
 import { handleRuntimeMemberTool } from './panfilo/runtimeTools';
 import { runRuntimeBusinessRead } from './panfilo/runtimeBusinessTools';
 import { buildRpcRequest, callUserRpc, callUserSelect, shouldUseReplicaGet } from './supabaseRpc';
@@ -3571,6 +3572,14 @@ async function handleAiSourceRefresh(request: Request, env: Env): Promise<Respon
   const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
   const outcome = await sourceRefreshForStaff(request.method === "POST" ? "POST" : "GET", (fn, args) => callUserRpc(fn, args, token, env));
+  return json(outcome.body, outcome.status);
+}
+
+async function handlePanfiloRuntimeStatus(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserIdFresh(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const outcome = await panfiloRuntimeStatusForStaff(env, (fn, args) => callUserRpc(fn, args ?? {}, token, env));
   return json(outcome.body, outcome.status);
 }
 
@@ -7771,6 +7780,9 @@ const handlers = {
       }
       if (pathname === "/api/admin/ai-source-refresh" && (request.method === "GET" || request.method === "POST")) {
         return await handleAiSourceRefresh(request, env);
+      }
+      if (pathname === "/api/admin/panfilo-runtime" && request.method === "GET") {
+        return await handlePanfiloRuntimeStatus(request, env);
       }
       if (pathname === "/api/internal/panfilo/tools" && request.method === "POST") {
         return await handleRuntimeMemberTool(request, env, async (name, args, memberToken, memberId, ctx) => {

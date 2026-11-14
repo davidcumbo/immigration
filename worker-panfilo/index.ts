@@ -167,6 +167,7 @@ async function notifySession(event: PanfiloChatEventV1, payload: Record<string, 
   await pushSession(event, env, event.event_id, type, {
     case_id: event.case_id,
     agent: event.agent,
+    turn_event_id: event.event_id,
     pending_approval_id: payload.pending_approval_id ?? null,
     requires_human_review: Boolean(answer?.requires_human_review),
     confidence: answer?.confidence ?? null,
@@ -179,6 +180,7 @@ async function failSession(event: PanfiloChatEventV1, env: Env): Promise<void> {
   await pushSession(event, env, event.event_id, "agent_error", {
     case_id: event.case_id,
     agent: event.agent,
+    turn_event_id: event.event_id,
     lane: assistantLane(event.payload.intent),
     text: null,
   });

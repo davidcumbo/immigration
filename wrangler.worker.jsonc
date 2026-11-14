@@ -330,9 +330,9 @@
     // Case assistant (/api/panfilo/case/message): the request only enqueues.
     // "off" answers 404. The model runs in apps/ai, behind the chat and document queues.
     "PANFILO_CASE_AGENT": "on",
-    // "off" keeps the current chat model in this Worker. "on" only enqueues; apps/ai answers.
-    // 2026-11-14: rolled back again — Social gate still empty on runtime path after 1.0.39 wait fix.
-    "PANFILO_RUNTIME": "off",
+    // "on" only enqueues; apps/ai answers. Owner 2026-11-14: runtime never turns off again —
+    // fix the path if it fails; do not flip this flag to "off".
+    "PANFILO_RUNTIME": "on",
     // Shorts engagement through the queue: "off" (today's direct RPC for everyone) | "on" |
     // "drain" (route off, consumer + maintenance keep running until the backlog is empty — the
     // rollback step). ENGAGEMENT_PIPELINE_PERCENT is the share of accounts routed while "on";
