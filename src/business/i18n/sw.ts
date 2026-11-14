@@ -1505,7 +1505,7 @@ const sw: Record<string, string> = {
   'panfilo.menu.new': 'Mazungumzo mapya',
   'panfilo.menu.credits': 'Matumizi na krediti',
   'panfilo.menu.cases': 'Dawati la kesi',
-  'panfilo.opening': 'Habari! Mimi ni Panfilo.ai kwa biashara — Wakala wa Biashara wa shirika hili. Ninaweza kushughulikia kesi zenu za uhamiaji na visa, kutafuta vyanzo rasmi, na pia mauzo, masoko, vipaji na ripoti. Dawati la kesi liko /panfilo/cases. Tuanzie wapi?',
+  'panfilo.opening': 'Habari! Sisi ni Panfilo.ai kwa biashara — Wakala wa Biashara wa shirika hili. Tunazungumza na kutenda kama sehemu ya timu yenu (si kama muuzaji wa nje). Pamoja tunashughulikia kesi zenu za uhamiaji na visa, kutafuta vyanzo rasmi, na pia mauzo, masoko, vipaji na ripoti. Dawati letu la kesi liko /panfilo/cases. Tuanzie wapi?',
   'panfilo.placeholder': 'Muulize Panfilo.ai kuhusu biashara yako…',
   'panfilo.status.writing': 'Panfilo.ai anaandika…',
   'panfilo.status.reading': 'Anasoma data za shirika…',

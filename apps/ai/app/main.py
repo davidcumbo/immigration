@@ -51,6 +51,7 @@ from app.tools.hitl_drafts import (
     SendClientMessageTool,
 )
 from app.tools.base import AtomicTool
+from app.tools.edge_reads import business_edge_read_tools, social_edge_read_tools
 from app.tools.registry import MANDATORY_TOOLS, stub_tools_for_pending
 from app.tools.regulations import SearchRegulationsTool
 from app.tools.validate_document import ValidateDocumentTool
@@ -70,14 +71,7 @@ _REQUEST_DOC_RE = re.compile(
 
 
 def _build_tools() -> tuple[
-    SearchRegulationsTool,
-    ExtractDocumentTool,
-    RequestDocumentTool,
-    EscalateToHumanTool,
-    GetCaseTool,
-    CheckDeadlinesTool,
-    CreateCaseTool,
-    ValidateDocumentTool,
+    dict[str, AtomicTool],
     SupabaseAuditAdapter | InMemoryAuditAdapter,
 ]:
     settings = get_settings()
@@ -115,66 +109,53 @@ def _build_tools() -> tuple[
         ocr = StubOcrAdapter()
         cases = InMemoryCaseAdapter()
         member_tools = EdgeMemberToolsAdapter(tools_url="", shared_secret="")
-    return (
-        SearchRegulationsTool(search_port),
-        ExtractDocumentTool(ocr),
-        RequestDocumentTool(approvals),
-        EscalateToHumanTool(approvals),
-        GetCaseTool(cases, member_tools),
-        CheckDeadlinesTool(cases),
-        CreateCaseTool(approvals),
-        ValidateDocumentTool(cases),
-        GenerateFormDraftTool(approvals),
-        SendClientMessageTool(approvals),
-        CreateBookingDraftTool(approvals),
-        CreateInvoiceTool(approvals),
-        RequestPaymentTool(approvals),
-        CreateCalendarEventTool(approvals),
-        SearchFlightsTool(member_tools),
-        SearchHotelsTool(member_tools),
-        audit,
-    )
+
+    search = SearchRegulationsTool(search_port)
+    extract = ExtractDocumentTool(ocr)
+    request_doc = RequestDocumentTool(approvals)
+    escalate = EscalateToHumanTool(approvals)
+    get_case = GetCaseTool(cases, member_tools)
+    check_deadlines = CheckDeadlinesTool(cases)
+    create_case = CreateCaseTool(approvals)
+    validate_document = ValidateDocumentTool(cases)
+    generate_form_draft = GenerateFormDraftTool(approvals)
+    send_client_message = SendClientMessageTool(approvals)
+    create_booking_draft = CreateBookingDraftTool(approvals)
+    create_invoice = CreateInvoiceTool(approvals)
+    request_payment = RequestPaymentTool(approvals)
+    create_calendar_event = CreateCalendarEventTool(approvals)
+    search_flights = SearchFlightsTool(member_tools)
+    search_hotels = SearchHotelsTool(member_tools)
+
+    catalog: dict[str, AtomicTool] = {
+        "search_regulations": search,
+        "extract_document": extract,
+        "request_document": request_doc,
+        "escalate_to_human": escalate,
+        "get_case": get_case,
+        "check_deadlines": check_deadlines,
+        "create_case": create_case,
+        "validate_document": validate_document,
+        "generate_form_draft": generate_form_draft,
+        "send_client_message": send_client_message,
+        "create_booking_draft": create_booking_draft,
+        "create_invoice": create_invoice,
+        "request_payment": request_payment,
+        "create_calendar_event": create_calendar_event,
+        "search_flights": search_flights,
+        "search_hotels": search_hotels,
+        **social_edge_read_tools(member_tools),
+        **business_edge_read_tools(member_tools),
+        **stub_tools_for_pending(),
+    }
+    return catalog, audit
 
 
-(
-    _search,
-    _extract,
-    _request_doc,
-    _escalate,
-    _get_case,
-    _check_deadlines,
-    _create_case,
-    _validate_document,
-    _generate_form_draft,
-    _send_client_message,
-    _create_booking_draft,
-    _create_invoice,
-    _request_payment,
-    _create_calendar_event,
-    _search_flights,
-    _search_hotels,
-    _audit,
-) = _build_tools()
-_pending_stubs = stub_tools_for_pending()
-_TOOL_CATALOG: dict[str, AtomicTool] = {
-    "search_regulations": _search,
-    "extract_document": _extract,
-    "request_document": _request_doc,
-    "escalate_to_human": _escalate,
-    "get_case": _get_case,
-    "check_deadlines": _check_deadlines,
-    "create_case": _create_case,
-    "validate_document": _validate_document,
-    "generate_form_draft": _generate_form_draft,
-    "send_client_message": _send_client_message,
-    "create_booking_draft": _create_booking_draft,
-    "create_invoice": _create_invoice,
-    "request_payment": _request_payment,
-    "create_calendar_event": _create_calendar_event,
-    "search_flights": _search_flights,
-    "search_hotels": _search_hotels,
-    **_pending_stubs,
-}
+_TOOL_CATALOG, _audit = _build_tools()
+_search = _TOOL_CATALOG["search_regulations"]
+_extract = _TOOL_CATALOG["extract_document"]
+_request_doc = _TOOL_CATALOG["request_document"]
+_escalate = _TOOL_CATALOG["escalate_to_human"]
 _compiled_graph = None
 _graph_ready = False
 _graph_lock = asyncio.Lock()

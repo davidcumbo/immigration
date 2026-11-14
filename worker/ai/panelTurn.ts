@@ -185,6 +185,9 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
         },
         call: async (signal): Promise<TurnModelCall> => {
           const answerCall = (after: ModelMessage[]) => d.callModel({ conversation: [...turnConversation(false), ...after], maxTokens: TURN_MAX_OUTPUT_TOKENS, signal });
+          // allowDirect false: a plain tool-round's short text is not the member's answer (finalCall
+          // writes in full). finalAnswer keeps streamed answers + text-then-tools (continueAfter).
+          // Fake "[tool → card]" prose is scrubbed and reminted below. Business omits streamRound.
           const rounds = await runToolRounds({ conversation: () => turnConversation(), tools, maxRounds, deps: d, state: loop, allowDirect: false, signal, finalAnswer: answerCall });
           toolsUnavailable = rounds.toolsUnavailable;
           if (!signal?.aborted) {

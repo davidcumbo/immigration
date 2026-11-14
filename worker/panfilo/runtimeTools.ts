@@ -12,11 +12,19 @@ export interface RuntimeToolsEnv {
   CASE_SESSION?: DurableObjectNamespace;
 }
 
+export interface RuntimeToolAuthContext {
+  orgId: string | null;
+  agent: string | null;
+  tenantId: string;
+  caseId: string;
+}
+
 export type RunMemberTool = (
   name: string,
   args: Record<string, unknown>,
   token: string,
   userId: string,
+  ctx: RuntimeToolAuthContext,
 ) => Promise<unknown>;
 
 function json(status: number, body: unknown): Response {
@@ -73,12 +81,18 @@ export async function handleRuntimeMemberTool(
   });
   if (auth.status === 409) return json(409, { error: "case_unlocked" });
   if (!auth.ok) return json(404, { error: "tool_auth_missing" });
-  const payload = await auth.json().catch(() => null) as { token?: unknown } | null;
+  const payload = await auth.json().catch(() => null) as {
+    token?: unknown;
+    org_id?: unknown;
+    agent?: unknown;
+  } | null;
   const memberToken = typeof payload?.token === "string" ? payload.token : "";
   if (!memberToken) return json(404, { error: "tool_auth_missing" });
+  const orgId = typeof payload?.org_id === "string" && isUuid(payload.org_id) ? payload.org_id.toLowerCase() : null;
+  const agent = typeof payload?.agent === "string" ? payload.agent : null;
 
   try {
-    const result = await run(name, args, memberToken, userId);
+    const result = await run(name, args, memberToken, userId, { orgId, agent, tenantId, caseId });
     return json(200, { ok: true, name, result });
   } catch {
     return json(503, { error: "tool_failed" });

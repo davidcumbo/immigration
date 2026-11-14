@@ -2,12 +2,20 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.35** |
-| **Name** | Panfilo runtime off (hotfix) |
-| **Declared** | 2026-11-13 |
+| **Version** | **1.0.36** |
+| **Name** | Panfilo edge desk (runtime off) |
+| **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Shippable hotfix on top of **1.0.34**: turn `PANFILO_RUNTIME` back off so Social and Business Panfilo use the Worker model path again. The apps/ai queue path was returning empty answers (desk tools not yet on the runtime).
+Shippable release on top of **1.0.35**: wire Social + Business desk **reads** into `apps/ai` via the edge member-tool bridge, fix the oversized tool-turn credit hold, and set inclusive voice correctly (Social = HIMMIH TRIP; Business = the organization). `PANFILO_RUNTIME` stays **off** until the production gate is green on the runtime path.
+
+## 1.0.36 contents
+
+- Edge bridge: `RUNTIME_READ_TOOLS` + `runRuntimeBusinessRead` (org id from CaseSession); Social reads via existing `runTool`
+- `apps/ai` registers Social/Business edge read tools (`edge_reads.py`) for LangGraph turns
+- Credit hold: `toolTurnReservation` caps prompt re-reads at 2 (wallet of 9 no longer blocked by ~18 hold)
+- Identity: Social «nós» = HIMMIH TRIP; Business «nós» = THIS organization
+- `PANFILO_RUNTIME=off` until prod gate (Social + Business) passes with runtime on
 
 ## 1.0.35 contents
 

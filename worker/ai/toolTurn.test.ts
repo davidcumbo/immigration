@@ -131,7 +131,7 @@ describe('the dashboard assistant turn', () => {
     // round after a text that asked for tools, the answer after the tools, a tool round's room for
     // each other round), settled from the streamed answer's usage plus the rounds'.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 3 * 4096 + (MAX_TOOL_ROUNDS - 2) * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 500 + 1000 + 1100, outputTokens: 60 + 30 + 20, promptVersion: 'dashboard@3' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 500 + 1000 + 1100, outputTokens: 60 + 30 + 20, promptVersion: 'dashboard@4' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {

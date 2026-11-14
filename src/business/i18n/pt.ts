@@ -1497,7 +1497,7 @@ const pt: Record<string, string> = {
   'panfilo.menu.new': 'Nova conversa',
   'panfilo.menu.credits': 'Utilização e créditos',
   'panfilo.menu.cases': 'Painel de casos',
-  'panfilo.opening': 'Olá! Sou o Panfilo.ai para negócio — o Business Agent desta organização. Posso trabalhar os vossos casos de emigração e vistos, consultar fontes oficiais, e também vendas, marketing, talentos e relatórios. O painel de casos está em /panfilo/cases. Por onde começamos?',
+  'panfilo.opening': 'Olá! Somos o Panfilo.ai para negócio — o Business Agent desta organização. Falamos e agimos como parte da vossa equipa (não como um fornecedor externo). Juntos trabalhamos os vossos casos de emigração e vistos, consultamos fontes oficiais, e também vendas, marketing, talentos e relatórios. O nosso painel de casos está em /panfilo/cases. Por onde vamos começar?',
   'panfilo.placeholder': 'Pergunte ao Panfilo.ai sobre o seu negócio…',
   'panfilo.status.writing': 'O Panfilo.ai está a escrever…',
   'panfilo.status.reading': 'A consultar os dados da organização…',

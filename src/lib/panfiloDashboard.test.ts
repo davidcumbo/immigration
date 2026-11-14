@@ -11,6 +11,7 @@ import {
   documentsToValidate,
   formatPanelState,
   proposalNoteLabel,
+  getDashboardOpening,
   getPanelOpening,
   linksReservations,
   reservationsNote,
@@ -46,9 +47,11 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
     expect(panel.indexOf('DOCUMENTOS E PLANO')).toBeLessThan(panel.indexOf('FERRAMENTAS E PLANO DO PAINEL'));
     expect(panel.indexOf('FERRAMENTAS E PLANO DO PAINEL')).toBeLessThan(panel.indexOf('A HIMMIH TRIP (a plataforma onde o utilizador está)'));
     expect(panel.indexOf('ESTADO ATUAL')).toBeLessThan(panel.indexOf('ESTADO DO PAINEL DE VIAGEM'));
-    // Who it is, here.
-    expect(panel.startsWith('És Panfilo.ai, assistente oficial da HIMMIH TRIP no Painel de Viagem')).toBe(true);
-    expect(discovery.startsWith('És Panfilo.ai, assistente oficial da HIMMIH TRIP para organizar uma jornada de emigração.')).toBe(true);
+    // Who it is, here — part of the platform, inclusive voice.
+    expect(panel.startsWith('És o Panfilo.ai da HIMMIH TRIP no Painel de Viagem')).toBe(true);
+    expect(discovery.startsWith('És o Panfilo.ai da HIMMIH TRIP: fazes parte desta plataforma.')).toBe(true);
+    expect(panel).toContain('O QUE FAZEMOS JUNTOS');
+    expect(panel).toContain('VOZ INCLUSIVA');
     // The discovery prompt is not affected by the panel's existence.
     expect(discovery).not.toContain('FERRAMENTAS');
     expect(discovery).not.toContain('ESTADO DO PAINEL');
@@ -122,14 +125,15 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@15');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@16');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     // Raised from 4,500 with the Modo PANFILO.ai block (2026-10-30, at most 1,400 characters over the 4,495 the
     // rules already measured): six tools, three cases, the comparison and the card rules. Raised again to 6,300
     // (2026-10-31): the offer to contact the specialist when the member wants to speak with one; and to 7,200
     // (panel@14): Panfilo's own word when a specialist answers. Raised to 9_000
     // (panel@15): the member's emigration case — read, queue, never send or invent.
-    expect(PANEL_TOOL_RULES.length).toBeLessThan(9_000);
+    // (panel@16): pointer to O QUE FAZEMOS JUNTOS — keep under 9_500.
+    expect(PANEL_TOOL_RULES.length).toBeLessThan(9_500);
   });
 
   it('tells the model to speak first when a specialist answers: who, what, who is still to answer, and how to decide', () => {
@@ -242,13 +246,15 @@ describe('the panel\'s opening', () => {
       expect(getPanelOpening(language), language).not.toBe(getDiscoveryOpening(language));
     }
     expect(getPanelOpening('pt')).toContain('só acontecem depois de as confirmares');
+    expect(getPanelOpening('pt')).toContain('Somos o Panfilo.ai');
+    expect(getPanelOpening('en')).toContain("We're Panfilo.ai");
   });
 
-  it('says, in every language, that Panfilo asks specialists for quotes when no service fits — only with the member\'s confirmation', () => {
-    expect(getPanelOpening('pt')).toContain('quando não há um serviço para o teu caso ou precisas da análise de um especialista humano, peço-lhe propostas por ti, sempre com a tua confirmação');
-    expect(getPanelOpening('en')).toContain('I ask specialists for quotes on your behalf, always with your confirmation');
-    expect(getPanelOpening('fr')).toContain('je lui demande des propositions pour vous, toujours avec votre confirmation');
-    expect(getPanelOpening('es')).toContain('le pido propuestas por ti, siempre con tu confirmación');
+  it('says, in every language, that we ask specialists for quotes when no service fits — only with the member\'s confirmation', () => {
+    expect(getPanelOpening('pt')).toContain('quando não há um serviço para o teu caso ou precisas da análise de um especialista humano, pedimos-lhe propostas por ti, sempre com a tua confirmação');
+    expect(getPanelOpening('en')).toContain('we ask specialists for quotes on your behalf, always with your confirmation');
+    expect(getPanelOpening('fr')).toContain('nous lui demandons des propositions pour vous, toujours avec votre confirmation');
+    expect(getPanelOpening('es')).toContain('le pedimos propuestas por ti, siempre con tu confirmación');
     for (const language of ['pt', 'en', 'fr', 'es', 'sw']) expect(getPanelOpening(language), language).not.toMatch(/em breve|soon|bientôt|pronto|hivi karibuni/i);
   });
 
@@ -262,6 +268,16 @@ describe('the dashboard prompt that remains for older browsers', () => {
     const prompt = buildDashboardSystemPrompt({ language: 'pt', dashboard: DASHBOARD, brain: [] });
     expect(prompt).toContain('ESTADO DO PAINEL');
     expect(prompt).toContain('COMUNIDADE');
+  });
+
+  it('speaks as part of HIMMIH TRIP and lists what we do when asked about capabilities', () => {
+    const prompt = buildDashboardSystemPrompt({ language: 'pt', dashboard: DASHBOARD, brain: [] });
+    expect(prompt).toContain('VOZ INCLUSIVA');
+    expect(prompt).toContain('O QUE FAZEMOS JUNTOS');
+    expect(prompt).toContain('fazes parte desta plataforma');
+    expect(getDashboardOpening('pt')).toContain('Somos o Panfilo.ai');
+    expect(getDashboardOpening('en')).toContain("We're Panfilo.ai");
+    expect(getDashboardOpening('pt')).toContain('vamos começar');
   });
 });
 

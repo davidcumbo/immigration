@@ -135,6 +135,7 @@ import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
 import { advanceSourceRefresh, sourceRefreshForStaff } from './ai/sourceRefresh';
 import { handleRuntimeMemberTool } from './panfilo/runtimeTools';
+import { runRuntimeBusinessRead } from './panfilo/runtimeBusinessTools';
 import { buildRpcRequest, callUserRpc, callUserSelect, shouldUseReplicaGet } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
@@ -7772,9 +7773,18 @@ const handlers = {
         return await handleAiSourceRefresh(request, env);
       }
       if (pathname === "/api/internal/panfilo/tools" && request.method === "POST") {
-        return await handleRuntimeMemberTool(request, env, async (name, args, memberToken, memberId) => {
-          const outcome = await runTool({ name, args }, toolExecutorDeps(memberId, memberToken, "pt", env));
-          return outcome;
+        return await handleRuntimeMemberTool(request, env, async (name, args, memberToken, memberId, ctx) => {
+          const business = await runRuntimeBusinessRead({
+            env,
+            name,
+            args,
+            memberToken,
+            userId: memberId,
+            orgId: ctx.orgId,
+            allowRate: (kind) => allowRateLimit(memberId, `business-panfilo-tool-${kind}`, 60, kind === "read" ? 60 : 10, env),
+          });
+          if (business !== null) return business;
+          return runTool({ name, args }, toolExecutorDeps(memberId, memberToken, "pt", env));
         });
       }
       if (pathname === "/api/ai/assessment" && request.method === "GET") {

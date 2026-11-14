@@ -35,6 +35,13 @@ export function businessConversationId(orgId: string): string {
   return `biz:${orgId}`;
 }
 
+/** Org id encoded in the business conversation id (`biz:{uuid}`). */
+export function orgIdFromBusinessConversation(conversationId: string | null | undefined): string | null {
+  if (!conversationId || !conversationId.startsWith("biz:")) return null;
+  const orgId = conversationId.slice(4).trim().toLowerCase();
+  return isUuid(orgId) ? orgId : null;
+}
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
