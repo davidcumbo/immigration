@@ -66,10 +66,23 @@ async function main() {
 
   // Create or update the load-test user (admin API).
   let userId = null;
-  const listed = await admin(`/auth/v1/admin/users?page=1&per_page=50`, { method: 'GET' }, key);
-  if (listed.ok && Array.isArray(listed.json?.users)) {
-    const existing = listed.json.users.find((u) => u.email === EMAIL);
+  const byEmail = await admin(
+    `/auth/v1/admin/users?email=${encodeURIComponent(EMAIL)}&page=1&per_page=5`,
+    { method: 'GET' },
+    key,
+  );
+  if (byEmail.ok && Array.isArray(byEmail.json?.users)) {
+    const existing = byEmail.json.users.find((u) => u.email === EMAIL);
     if (existing) userId = existing.id;
+  }
+  if (!userId) {
+    // Paginated scan fallback — email filter is not always honoured.
+    for (let page = 1; page <= 20 && !userId; page++) {
+      const listed = await admin(`/auth/v1/admin/users?page=${page}&per_page=200`, { method: 'GET' }, key);
+      if (!listed.ok || !Array.isArray(listed.json?.users) || listed.json.users.length === 0) break;
+      const existing = listed.json.users.find((u) => u.email === EMAIL);
+      if (existing) userId = existing.id;
+    }
   }
   if (!userId) {
     const created = await admin('/auth/v1/admin/users', {
@@ -81,9 +94,16 @@ async function main() {
         user_metadata: { load_ramp: true },
       }),
     }, key);
-    if (!created.ok) throw new Error(`create user failed ${created.status}: ${created.text.slice(0, 200)}`);
-    userId = created.json?.id;
-  } else {
+    if (!created.ok && created.json?.error_code === 'email_exists') {
+      // Race / filter miss: resolve via generate_link which still works for existing emails.
+      userId = 'existing';
+    } else if (!created.ok) {
+      throw new Error(`create user failed ${created.status}: ${created.text.slice(0, 200)}`);
+    } else {
+      userId = created.json?.id;
+    }
+  }
+  if (userId && userId !== 'existing') {
     const updated = await admin(`/auth/v1/admin/users/${userId}`, {
       method: 'PUT',
       body: JSON.stringify({ password, email_confirm: true }),

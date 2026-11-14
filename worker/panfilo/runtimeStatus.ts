@@ -12,6 +12,7 @@ export interface PanfiloRuntimeStatus {
     reachable: boolean;
     status: string | null;
     graph: string | null;
+    graph_error: string | null;
     service: string | null;
   };
 }
@@ -43,6 +44,7 @@ export async function panfiloRuntimeStatusForStaff(
     reachable: false,
     status: null,
     graph: null,
+    graph_error: null,
     service: null,
   };
   try {
@@ -53,6 +55,7 @@ export async function panfiloRuntimeStatusForStaff(
     const body = (await res.json().catch(() => null)) as {
       status?: unknown;
       graph?: unknown;
+      graph_error?: unknown;
       service?: unknown;
     } | null;
     if (res.ok && body) {
@@ -60,6 +63,7 @@ export async function panfiloRuntimeStatusForStaff(
         reachable: true,
         status: typeof body.status === "string" ? body.status : null,
         graph: typeof body.graph === "string" ? body.graph : null,
+        graph_error: typeof body.graph_error === "string" ? body.graph_error.slice(0, 240) : null,
         service: typeof body.service === "string" ? body.service : null,
       };
     }

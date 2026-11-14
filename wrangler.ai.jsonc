@@ -20,11 +20,18 @@
   "containers": [
     {
       "class_name": "PanfiloAiRuntime",
-      "image": "registry.cloudflare.com/17c5b1e08e1e88ce1d6490ab28ddc4a3/immigration-ai-panfiloairuntime@sha256:dcc9f0284b9a4ab650fe516968d36ddfd00216466b6090e57725df2aa91ab6aa",
-      "max_instances": 3,
+      // Digest with psycopg[binary]+pool (no local Docker — built remotely). Do not roll back to dcc9f028.
+      "image": "registry.cloudflare.com/17c5b1e08e1e88ce1d6490ab28ddc4a3/immigration-ai-panfiloairuntime@sha256:16510a791c93bd654761ba2f915133b33ea357254444e14626ac4667abb23d73",
+      // One sticky primary — avoids cold multi-instance flapping on the checkpointer pool.
+      "max_instances": 1,
       "instance_type": "standard-1"
     }
   ],
+
+  // Keep the FastAPI process warm so AsyncPostgresSaver does not reopen on every cold start.
+  "triggers": {
+    "crons": ["*/4 * * * *"]
+  },
 
   "durable_objects": {
     "bindings": [
@@ -54,6 +61,8 @@
     "OTEL_SERVICE_NAME": "immitrip-ai",
     "PII_CAPTURE_ENABLED": "false",
     "GOVERNMENT_SEARCH_ADAPTER": "disabled",
-    "DOCUMENT_BYTES_BASE_URL": "https://immigration-ai.edximmigration7.workers.dev"
+    "DOCUMENT_BYTES_BASE_URL": "https://immigration-ai.edximmigration7.workers.dev",
+    // Bump to force container rollout after DATABASE_URL / network changes (no image rebuild).
+    "PANFILO_ROLL_HINT": "2026-11-14T08-owner-panfilo"
   }
 }

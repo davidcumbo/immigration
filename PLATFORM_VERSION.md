@@ -2,12 +2,20 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.43** |
-| **Name** | Panfilo AI service binding |
+| **Version** | **1.0.44** |
+| **Name** | Panfilo AI langgraph_postgres + admin source facts |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.44 contents
+
+- AI image digest `16510a79…` (psycopg binary+pool); pooler DSN rewrite; skip checkpointer `setup()` when tables exist
+- Container keep-warm cron + `max_instances=1`; `PANFILO_ROLL_HINT` for forced rolls
+- CI Dockerfile/workflow for remote image builds (no local Docker)
+- Admin source-facts RPCs + Source Refresh UI; edge e2e script
+- Live browser Social/Business: turn 202 → case SSE `agent_response`; healthz `graph=langgraph_postgres`
 
 ## 1.0.43 contents
 

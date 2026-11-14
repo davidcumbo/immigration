@@ -27,6 +27,37 @@ interface Env {
 
 const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
 
+/** Redacted DSN shape for /healthz — never host user/password/full URL. */
+function databaseUrlShape(raw: string | undefined): {
+  configured: boolean;
+  port: string | null;
+  sslmode: boolean;
+  host_kind: "missing" | "supabase_pooler" | "supabase_direct" | "other" | "unparseable";
+} {
+  const value = (raw || "").trim();
+  if (!value) return { configured: false, port: null, sslmode: false, host_kind: "missing" };
+  try {
+    const normalized = value.replace(/^postgres(ql)?(\+[a-z0-9]+)?:\/\//i, "https://");
+    const parsed = new URL(normalized);
+    const host = parsed.hostname.toLowerCase();
+    const host_kind = host.includes("pooler.supabase")
+      ? "supabase_pooler"
+      : host.includes("supabase.co")
+        ? "supabase_direct"
+        : host
+          ? "other"
+          : "missing";
+    return {
+      configured: true,
+      port: parsed.port || "5432",
+      sslmode: /[?&]sslmode=/i.test(value),
+      host_kind,
+    };
+  } catch {
+    return { configured: true, port: null, sslmode: /[?&]sslmode=/i.test(value), host_kind: "unparseable" };
+  }
+}
+
 function requireSharedSecret(request: Request, env: Env): Response | null {
   if (!env.AI_RUNTIME_SHARED_SECRET) return null;
   const auth = request.headers.get("authorization") || "";
@@ -67,7 +98,9 @@ async function serveDocumentBytes(request: Request, env: Env): Promise<Response>
 
 export class PanfiloAiRuntime extends Container<Env> {
   defaultPort = 8081;
-  sleepAfter = "15m";
+  // Keep the process warm: cold starts were flipping /healthz to
+  // langgraph_postgres_unavailable until the shared checkpointer pool reopened.
+  sleepAfter = "6h";
   // Container needs outbound HTTPS for Supabase REST adapters + document-bytes self-call.
   enableInternet = true;
 
@@ -91,7 +124,14 @@ export class PanfiloAiRuntime extends Container<Env> {
     ASSISTANT_MODEL_URL: this.env.ASSISTANT_MODEL_URL || "",
     ASSISTANT_MODEL_TOKEN: this.env.ASSISTANT_MODEL_TOKEN || "",
     ASSISTANT_MODEL_NAME: this.env.ASSISTANT_MODEL_NAME || "",
+    // Bump (wrangler vars.PANFILO_ROLL_HINT) to force a fresh container process.
+    PANFILO_ROLL_HINT: this.env.PANFILO_ROLL_HINT || "",
   };
+}
+
+async function pingPrimary(env: Env): Promise<void> {
+  const container = getContainer(env.PANFILO_AI_RUNTIME, "panfilo-ai-primary");
+  await container.fetch("https://immigration-ai.internal/healthz", { method: "GET" });
 }
 
 export default {
@@ -115,6 +155,32 @@ export default {
     }
 
     const container = getContainer(env.PANFILO_AI_RUNTIME, "panfilo-ai-primary");
-    return container.fetch(request);
+    const upstream = await container.fetch(request);
+
+    // Annotate public healthz with a redacted DSN shape so we can see why the
+    // checkpointer is down without reading the secret. Body shape stays JSON.
+    if (url.pathname === "/healthz" && request.method === "GET") {
+      const database = databaseUrlShape(env.DATABASE_URL);
+      try {
+        const body = (await upstream.json()) as Record<string, unknown>;
+        return Response.json(
+          { ...body, database },
+          { status: upstream.status, headers: { "cache-control": "no-store" } },
+        );
+      } catch {
+        return new Response(upstream.body, upstream);
+      }
+    }
+
+    return upstream;
+  },
+
+  /** Keep the primary container awake so the shared Postgres checkpointer stays open. */
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      pingPrimary(env).catch((err) => {
+        console.log(JSON.stringify({ msg: "panfilo_ai_keepwarm_failed", error: String(err).slice(0, 120) }));
+      }),
+    );
   },
 };

@@ -133,7 +133,7 @@ import { AI_FEATURE, beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, set
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
-import { advanceSourceRefresh, sourceRefreshForStaff } from './ai/sourceRefresh';
+import { advanceSourceRefresh, sourceFactUpsertForStaff, sourceFactsForStaff, sourceRefreshForStaff } from './ai/sourceRefresh';
 import { panfiloRuntimeStatusForStaff } from './panfilo/runtimeStatus';
 import { handleRuntimeMemberTool } from './panfilo/runtimeTools';
 import { runRuntimeBusinessRead } from './panfilo/runtimeBusinessTools';
@@ -3577,6 +3577,28 @@ async function handleAiSourceRefresh(request: Request, env: Env): Promise<Respon
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
   const outcome = await sourceRefreshForStaff(request.method === "POST" ? "POST" : "GET", (fn, args) => callUserRpc(fn, args, token, env));
   return json(outcome.body, outcome.status);
+}
+
+async function handleAiSourceFacts(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserIdFresh(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const userRpc = (fn: string, args: Record<string, unknown>) => callUserRpc(fn, args, token, env);
+  if (request.method === "GET") {
+    const outcome = await sourceFactsForStaff(userRpc);
+    return json(outcome.body, outcome.status);
+  }
+  if (request.method === "PUT") {
+    let body: { source_key?: unknown; scope?: unknown; body?: unknown };
+    try {
+      body = await readBoundedJson<typeof body>(request, 4096);
+    } catch {
+      return json({ error: "Invalid JSON." }, 400);
+    }
+    const outcome = await sourceFactUpsertForStaff(body, userRpc);
+    return json(outcome.body, outcome.status);
+  }
+  return json({ error: "Method not allowed." }, 405);
 }
 
 async function handlePanfiloRuntimeStatus(request: Request, env: Env): Promise<Response> {
@@ -7784,6 +7806,9 @@ const handlers = {
       }
       if (pathname === "/api/admin/ai-source-refresh" && (request.method === "GET" || request.method === "POST")) {
         return await handleAiSourceRefresh(request, env);
+      }
+      if (pathname === "/api/admin/ai-source-facts" && (request.method === "GET" || request.method === "PUT")) {
+        return await handleAiSourceFacts(request, env);
       }
       if (pathname === "/api/admin/panfilo-runtime" && request.method === "GET") {
         return await handlePanfiloRuntimeStatus(request, env);
