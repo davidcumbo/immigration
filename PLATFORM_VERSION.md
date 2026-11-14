@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.68** |
-| **Name** | Path drawer: no scrollbar |
+| **Version** | **1.0.69** |
+| **Name** | Shorts suggestions: glass tiles on colour wash |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.69 contents
+
+- Suggestion slides: blurred colour wash from portraits/flags behind liquid-glass 2×2 tiles
 
 ## 1.0.68 contents
 
