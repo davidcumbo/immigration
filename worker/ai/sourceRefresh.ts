@@ -139,3 +139,67 @@ export async function sourceRefreshForStaff(method: "GET" | "POST", userRpc: Sou
   if (!result.ok) return { status: 503, body: { error: "The base could not be read." } };
   return { status: 200, body: { data: result.data } };
 }
+
+export type SourceFactRow = {
+  source_key: string;
+  scope: string;
+  body: string;
+  fetched_at: string | null;
+  actor?: string;
+};
+
+/** Catalog rows the weekly cron walks — no Apify input, only what staff need to read. */
+export function sourceCatalogUnits(): Array<{ source: string; scope: string; actor: string }> {
+  return SOURCE_REFRESH_UNITS.map(({ source, scope, actor }) => ({ source, scope, actor }));
+}
+
+/** Staff SCRAPPERS tab: catalog + stored table rows. */
+export async function sourceFactsForStaff(userRpc: SourceRpc): Promise<{ status: number; body: { data?: unknown; error?: string } }> {
+  const gate = await userRpc("ai_can_manage", {});
+  if (!gate.ok || gate.data !== true) return { status: 404, body: { error: "Not found." } };
+  const listed = await userRpc("ai_source_facts_admin_list", {});
+  if (!listed.ok) return { status: 503, body: { error: "The base could not be read." } };
+  const facts = Array.isArray(listed.data) ? listed.data as SourceFactRow[] : [];
+  const byKey = new Map(facts.map((row) => [`${row.source_key}\0${row.scope}`, row]));
+  const units = sourceCatalogUnits().map((unit) => {
+    const stored = byKey.get(`${unit.source}\0${unit.scope}`);
+    if (stored) byKey.delete(`${unit.source}\0${unit.scope}`);
+    return {
+      source_key: unit.source,
+      scope: unit.scope,
+      actor: unit.actor,
+      body: stored?.body ?? "",
+      fetched_at: stored?.fetched_at ?? null,
+    };
+  });
+  const orphans = [...byKey.values()].map((row) => ({
+    source_key: row.source_key,
+    scope: row.scope,
+    actor: "",
+    body: row.body,
+    fetched_at: row.fetched_at,
+  }));
+  return { status: 200, body: { data: { units: [...units, ...orphans] } } };
+}
+
+/** Staff edit of one scraper table cell. */
+export async function sourceFactUpsertForStaff(
+  input: { source_key?: unknown; scope?: unknown; body?: unknown },
+  userRpc: SourceRpc,
+): Promise<{ status: number; body: { data?: unknown; error?: string } }> {
+  const gate = await userRpc("ai_can_manage", {});
+  if (!gate.ok || gate.data !== true) return { status: 404, body: { error: "Not found." } };
+  const source_key = typeof input.source_key === "string" ? input.source_key.trim() : "";
+  const scope = typeof input.scope === "string" ? input.scope.trim() : "";
+  const body = typeof input.body === "string" ? input.body : "";
+  if (!source_key || !scope || body.trim().length < 1) {
+    return { status: 400, body: { error: "Invalid source row." } };
+  }
+  const result = await userRpc("ai_source_facts_admin_upsert", {
+    p_source: source_key,
+    p_scope: scope,
+    p_body: body,
+  });
+  if (!result.ok) return { status: result.status >= 400 && result.status < 500 ? 400 : 503, body: { error: "The row could not be saved." } };
+  return { status: 200, body: { data: result.data } };
+}

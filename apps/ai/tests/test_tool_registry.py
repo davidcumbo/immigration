@@ -43,12 +43,27 @@ def test_implemented_subset() -> None:
     assert "request_document" in impl
     assert "get_case" in impl
     assert "check_deadlines" in impl
-    assert "search_flights" not in impl
+    # Travel quote tools are wired as implemented (edge adapter); stubs only for adapter_pending.
+    assert "search_flights" in impl
+    assert len(MANDATORY_TOOLS) == 16
+    assert len(impl) + len(pending_specs()) == 16
 
 
 @pytest.mark.asyncio
 async def test_fail_closed_stub_refuses_invention() -> None:
-    spec = next(s for s in pending_specs() if s.name == "search_flights")
+    pending = pending_specs()
+    if not pending:
+        # All 16 mandatory tools are implemented — invent a pending-shaped stub.
+        from app.tools.registry import MandatoryToolSpec
+
+        spec = MandatoryToolSpec(
+            "synthetic_pending_tool",
+            ToolRisk.READ,
+            "adapter_pending",
+            "test-only stub",
+        )
+    else:
+        spec = pending[0]
     tool = FailClosedStubTool(spec)
     assert tool.risk == ToolRisk.READ
     result = await tool.run(

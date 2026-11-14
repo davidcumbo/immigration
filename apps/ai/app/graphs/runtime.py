@@ -8,6 +8,7 @@ configured database that fails to open is not replaced by memory.
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any, Literal, Mapping
 
 from app.graphs.case_intake import CaseIntakeState, run_intake_turn, run_tool_intent
@@ -101,6 +102,25 @@ def psycopg_conninfo(database_url: str) -> str:
     # Transaction pooler → session pooler (same host). Leave direct :5432 alone.
     if ":///" not in url:
         url = url.replace(":6543/", ":5432/", 1).replace(":6543?", ":5432?", 1)
+    # Cloudflare Containers cannot reach Supabase's IPv6-only direct host reliably.
+    # Rewrite db.<ref>.supabase.co → aws-1-eu-west-1 pooler and user → user.<ref>.
+    m = re.search(r"@db\.([a-z0-9]+)\.supabase\.co(?::(\d+))?", url, re.I)
+    if m:
+        ref = m.group(1)
+        port = m.group(2) or "5432"
+        url = re.sub(
+            r"@db\.[a-z0-9]+\.supabase\.co(?::\d+)?",
+            f"@aws-1-eu-west-1.pooler.supabase.com:{port}",
+            url,
+            count=1,
+            flags=re.I,
+        )
+        url = re.sub(
+            r"^(postgresql://)([^:@/?#.]+)(?!\.[^:@/?#]+)(:)",
+            rf"\1\2.{ref}\3",
+            url,
+            count=1,
+        )
     if "sslmode=" not in url.lower():
         url = f"{url}&sslmode=require" if "?" in url else f"{url}?sslmode=require"
     # Containers often hang on GSS negotiation; keep TCP connect bounded.
@@ -140,16 +160,18 @@ async def _open_new_pool(database_url: str) -> Any:
     try:
         await pool.open(wait=True, timeout=30)
         saver = AsyncPostgresSaver(pool)
-        try:
-            await saver.setup()
-        except Exception as setup_exc:
-            # panfilo_ai has DML on checkpoint_* but not CREATE on public (Supabase default).
-            # Tables already exist — verify read access, then continue.
-            msg = f"{type(setup_exc).__name__}: {setup_exc}".lower()
-            if "insufficientprivilege" not in msg and "permission denied" not in msg:
-                raise
-            async with pool.connection() as conn:
+        # Prefer existing tables (owned by postgres; panfilo_ai has DML only).
+        # Never require ownership / CREATE — do not drop or recreate checkpoint_*.
+        tables_ready = False
+        async with pool.connection() as conn:
+            try:
                 await conn.execute("select 1 from checkpoint_migrations limit 1")
+                tables_ready = True
+            except Exception:
+                tables_ready = False
+        if not tables_ready:
+            await saver.setup()
+        # If tables exist, skip setup(): LangGraph ALTER needs table owner.
     except Exception:
         await pool.close()
         raise

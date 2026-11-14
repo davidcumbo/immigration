@@ -432,6 +432,8 @@ export function AdminPage() {
   // instead of one long scroll (balances / plans / requests / costs / packages).
   type CreditsSection = 'balances' | 'ai_plans' | 'pending_subs' | 'active_subs' | 'costs' | 'metering' | 'packages' | 'pending_purchases' | 'card_payments';
   const [creditsSection, setCreditsSection] = useState<CreditsSection>('balances');
+  type PanfiloSection = 'brain' | 'scrapers';
+  const [panfiloSection, setPanfiloSection] = useState<PanfiloSection>('brain');
 
   // Same sub-tab treatment for Desativados (users vs. businesses) and Geral
   // (charts grouped by concern instead of one long scroll).
@@ -1976,8 +1978,32 @@ export function AdminPage() {
 
           {activeTab === 'panfiloai' && (
             <div className="dash-grid">
+              <div className="dash-span-12">
+                <DashTabs label={t('tabPanfiloAI') || 'Panfilo.ai Intelligence'} role="tablist">
+                  {([
+                    { id: 'brain' as const, label: t('panfiloBrainTab') || 'Cérebro', icon: Brain },
+                    { id: 'scrapers' as const, label: t('panfiloScrapersTab') || 'SCRAPPERS', icon: RefreshCw },
+                  ]).map((section) => (
+                    <button
+                      key={section.id}
+                      type="button"
+                      role="tab"
+                      className="dash-tab"
+                      aria-selected={panfiloSection === section.id}
+                      onClick={() => setPanfiloSection(section.id)}
+                    >
+                      <section.icon size={14} aria-hidden="true" />
+                      {section.label}
+                    </button>
+                  ))}
+                </DashTabs>
+              </div>
+
+              {panfiloSection === 'scrapers' && <SourceRefreshAdmin />}
+
+              {panfiloSection === 'brain' && (
+              <>
               <PanfiloRuntimeAdmin />
-              <SourceRefreshAdmin />
               {/* Brain capacity: what Panfilo.ai reads in every prompt, and what it cannot. */}
               <DashCard
                 span={12}
@@ -2211,6 +2237,8 @@ export function AdminPage() {
                   </div>
                 )}
               </AnimatePresence>
+              </>
+              )}
             </div>
           )}
 

@@ -60,6 +60,12 @@ def test_checkpoint_pool_is_shared_and_capped() -> None:
     assert ":5432/" in session
     assert ":6543" not in session
     assert "sslmode=require" in session
+    direct = psycopg_conninfo(
+        "postgresql://postgres:secret@db.aqntoiismiwfjnknjhyk.supabase.co:5432/postgres"
+    )
+    assert "aws-1-eu-west-1.pooler.supabase.com:5432" in direct
+    assert "postgres.aqntoiismiwfjnknjhyk:" in direct
+    assert "@db." not in direct
 
 
 def test_memory_drops_old_threads_and_old_checkpoints() -> None:
