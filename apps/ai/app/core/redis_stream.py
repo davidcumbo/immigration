@@ -52,9 +52,13 @@ def publish_commands(thread_id: str, events: list[dict[str, Any]]) -> list[list[
 CONNECTED_SESSIONS_TARGET = 120_000
 
 
-def token_pieces(text: str, *, size: int = 80, limit: int = 24) -> list[str]:
+def token_pieces(text: str, *, size: int = 80, limit: int = 100) -> list[str]:
     """Short pieces of one finished answer. The queue holds the model call; these
-    pieces are what Redis and the browser session carry."""
+    pieces are what Redis and the browser session carry.
+
+    Default size×limit = 8000 so full platform capability lists (Trip/Business)
+    stream complete — never stop mid-item (was 80×24 ≈ 1920).
+    """
     clipped = text[: size * limit]
     return [clipped[i : i + size] for i in range(0, len(clipped), size) if clipped[i : i + size]]
 

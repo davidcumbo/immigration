@@ -327,7 +327,8 @@ async function notifySession(
     payload.pending_approval_id || answer?.requires_human_review
       ? "approval_required"
       : "agent_response";
-  const text = typeof answer?.text === "string" ? answer.text.slice(0, 2000) : undefined;
+  // 8000 matches apps/ai ANSWER_TEXT_MAX — Business capability lists are ~2.7k and must finish.
+  const text = typeof answer?.text === "string" ? answer.text.slice(0, 8000) : undefined;
   await pushSession(event, env, event.event_id, type, {
     case_id: event.case_id,
     agent: event.agent,
