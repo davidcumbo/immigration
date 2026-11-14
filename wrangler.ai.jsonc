@@ -68,8 +68,9 @@
     "GOVERNMENT_SEARCH_ADAPTER": "disabled",
     "DOCUMENT_BYTES_BASE_URL": "https://immigration-ai.edximmigration7.workers.dev",
     // Bump to force container rollout after DATABASE_URL / network changes (no image rebuild).
-    "PANFILO_ROLL_HINT": "2026-11-14T09-model-proxy-3",
-    "ASSISTANT_MODEL_NAME": "@cf/meta/llama-3.2-3b-instruct",
+    "PANFILO_ROLL_HINT": "2026-11-14T11-journey-stack",
+    // Primary of the journey stack (proxy still runs the full /api/ai/turn fallbacks).
+    "ASSISTANT_MODEL_NAME": "claude-haiku-5-5",
     "ASSISTANT_MODEL_URL": "https://immigration-ai.edximmigration7.workers.dev/v1/internal/assistant-chat"
   }
 }

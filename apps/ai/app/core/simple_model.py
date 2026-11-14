@@ -74,8 +74,8 @@ async def stream_simple_answer(
     body = {
         "model": settings.assistant_model_name,
         "stream": True,
-        "max_tokens": 180,
-        "temperature": 0.2,
+        "max_tokens": 1024,
+        "temperature": 0.7,
         "messages": [
             {
                 "role": "system",

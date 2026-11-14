@@ -38,7 +38,7 @@ function isCannedSimple(text: unknown): boolean {
   return typeof text === "string" && text.includes("Posso continuar por aqui. Leis, documentos");
 }
 
-/** Stream a short Workers AI reply through immigration-ai → immigration model proxy. */
+/** Stream a journey-stack reply through immigration-ai → immigration model proxy. */
 async function fillSimpleModelReply(
   event: PanfiloChatEventV1,
   env: Env,
@@ -61,10 +61,11 @@ async function fillSimpleModelReply(
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          model: "@cf/meta/llama-3.2-3b-instruct",
+          // Name only — proxy always runs the journey stack (premium primary first).
+          model: "claude-haiku-5-5",
           stream: true,
-          max_tokens: 180,
-          temperature: 0.2,
+          max_tokens: 1024,
+          temperature: 0.7,
           messages: [
             { role: "system", content: system },
             { role: "user", content: message },

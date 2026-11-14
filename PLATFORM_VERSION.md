@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.45** |
-| **Name** | Panfilo AI model proxy for simple chat |
+| **Version** | **1.0.46** |
+| **Name** | Panfilo uses the classic journey model stack |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.46 contents
+
+- Panfilo `/api/internal/panfilo/assistant-chat` runs the same stack as `/api/ai/turn`: `claude-haiku-5-5` → `@cf/zai-org/glm-5.3-flash` → `@cf/zai-org/glm-4.7-flash` → `google-ai-studio/gemini-3.5-flash` → `gpt-4.1-mini` → GLM direct
+- Drop the fast-tier-only simple-reply path; `ASSISTANT_MODEL_NAME` defaults to `claude-haiku-5-5`
+- Raise simple-reply `max_tokens` so process/creation answers are not cut mid-sentence
 
 ## 1.0.45 contents
 
