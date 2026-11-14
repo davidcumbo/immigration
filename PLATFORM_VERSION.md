@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.49** |
-| **Name** | Pin immigration-ai image without simple path (Workers Builds) |
+| **Version** | **1.0.50** |
+| **Name** | Panfilo: stop garbled double-stream + PT capability answers |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.50 contents
+
+- Stop Redis + NDJSON both appending the same answer (garbled overlapping English in the chat)
+- Portuguese capability asks (“o que podes fazer…”) stay in Portuguese — no English canned echo of the user line
 
 ## 1.0.49 contents
 
