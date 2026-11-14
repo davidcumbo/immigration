@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planSponsoredShorts } from './sponsoredShorts';
+import { planShortOverlays, planSponsoredShorts } from './sponsoredShorts';
 import { shortKeys } from './shortsSuggestions';
 import type { ShortFeedItem } from './shortsClient';
 
@@ -22,5 +22,28 @@ describe('planSponsoredShorts', () => {
   it('skips a slot where a suggestion rail is', () => {
     const placed = planSponsoredShorts([], items, planWith({ 9: 'a' }), 0, [{ kind: 'people', afterKey: keys[8], ids: ['p'] }]);
     expect(placed).toEqual([]);
+  });
+});
+
+describe('planShortOverlays', () => {
+  it('attaches IMAGE overlays onto the Short itself, never behind the viewer', () => {
+    const placed = planShortOverlays([], items, planWith({ 3: 'behind', 9: 'a', 16: 'b' }), 5, [], []);
+    expect(placed.map((ad) => [ad.shortKey, (ad.choice as { unit: { id: string } }).unit.id])).toEqual([[keys[8], 'a'], [keys[15], 'b']]);
+  });
+  it('skips Shorts that already have a full-screen ad or a suggestion rail', () => {
+    const placed = planShortOverlays(
+      [],
+      items,
+      planWith({ 9: 'a', 12: 'b' }),
+      0,
+      [{ afterKey: keys[8], choice: choice('full') }],
+      [{ kind: 'people', afterKey: keys[11], ids: ['p'] }],
+    );
+    expect(placed).toEqual([]);
+  });
+  it('keeps what it placed when the engine changes its mind', () => {
+    const first = planShortOverlays([], items, planWith({ 9: 'a' }), 0, [], []);
+    const again = planShortOverlays(first, items, planWith({ 9: 'other' }), 0, [], []);
+    expect(again).toBe(first);
   });
 });
