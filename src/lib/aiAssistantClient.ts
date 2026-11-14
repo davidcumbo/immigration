@@ -475,6 +475,14 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
       try {
         await openPanfiloCaseStream(queued.caseId, (type, data) => {
           restartClock();
+          // Ignore terminals from a previous turn that still sit on the case session.
+          if (
+            data && typeof data === 'object'
+            && (type === 'agent_response' || type === 'agent_error' || type === 'approval_required')
+          ) {
+            const turnId = (data as { turn_event_id?: unknown }).turn_event_id;
+            if (typeof turnId === 'string' && turnId && turnId !== ids.assistantMessageId) return;
+          }
           if (type === 'agent_error') failed = true;
           const next = applyRuntimeEvent({ text: answer, streamed }, type, data);
           answer = next.text;

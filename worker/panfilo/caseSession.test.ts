@@ -214,4 +214,41 @@ describe("CaseSessionDO", () => {
     expect(again.status).toBe(202);
     expect(await again.json()).not.toMatchObject({ duplicate: true });
   });
+
+  it("does not replay a previous agent_error when a new chat turn opens the stream", async () => {
+    const { store, state } = fakeState();
+    const session = new CaseSessionDO(state);
+    expect((await session.fetch(message(USER_A))).status).toBe(202);
+    await session.fetch(new Request("https://panfilo.internal/event", {
+      method: "POST",
+      headers: { "x-panfilo-user": USER_A },
+      body: JSON.stringify({
+        type: "agent_error",
+        event_id: "66666666-6666-4666-8666-666666666666",
+        payload: { lane: "chat", text: null },
+      }),
+    }));
+    expect(store.get("latestEvent")).toBeTruthy();
+    expect((await session.fetch(message(USER_A, "retry-after-fail"))).status).toBe(202);
+    expect(store.get("latestEvent")).toBeUndefined();
+
+    const stream = await session.fetch(new Request("https://panfilo.internal/stream", {
+      method: "GET",
+      headers: { "x-panfilo-user": USER_A },
+    }));
+    expect(stream.status).toBe(200);
+    const reader = stream.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    for (let i = 0; i < 6; i += 1) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      if (text.includes("message_queued")) break;
+    }
+    reader.cancel().catch(() => undefined);
+    expect(text).toContain("event: ready");
+    expect(text).toContain("message_queued");
+    expect(text).not.toContain("agent_error");
+  });
 });

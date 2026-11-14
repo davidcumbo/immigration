@@ -2,12 +2,20 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.41** |
-| **Name** | Panfilo edge desk (runtime off) |
+| **Version** | **1.0.42** |
+| **Name** | Panfilo runtime always on |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Hotfix: Social gate still returned `Não foi possível obter resposta` with runtime on after the 1.0.39 wait fix — failure is past the client clock (queue → immigration-panfilo → apps/ai → case SSE). Flag back to **off**.
+Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.42 contents
+
+- `PANFILO_RUNTIME=on` permanently (never roll back to off)
+- CaseSession: clear stale terminals on new chat turn (fixes empty reply from replaying prior `agent_error`)
+- Clients ignore terminals whose `turn_event_id` is not this turn
+- Admin → Panfilo.ai: runtime status card (`GET /api/admin/panfilo-runtime`)
+- Redeploy `immigration-panfilo` with `turn_event_id` on terminal payloads
 
 ## 1.0.41 contents
 

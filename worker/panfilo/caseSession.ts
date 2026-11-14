@@ -183,6 +183,13 @@ export class CaseSessionDO {
       org_id: orgId,
     });
 
+    // A new chat turn must not replay a previous terminal on the case stream — that made the
+    // browser treat the new ask as already done (empty / stale answer) before apps/ai replied.
+    if (!documentWork) {
+      await this.state.storage.delete("latestEvent");
+      this.ring = this.ring.filter((item) => !TERMINAL_EVENTS.has(item.type));
+    }
+
     this.pushEvent({
       id: body.event_id,
       at: now,
@@ -191,6 +198,7 @@ export class CaseSessionDO {
         case_id: body.case_id,
         agent: body.agent,
         conversation_id: body.payload?.conversation_id,
+        turn_event_id: body.event_id,
       },
     });
 
@@ -257,13 +265,20 @@ export class CaseSessionDO {
       start: async (controller) => {
         this.clients.set(clientId, { id: clientId, controller });
         controller.enqueue(this.encoder.encode(`event: ready\ndata: ${JSON.stringify({ clientId })}\n\n`));
-        const replay = this.ring.slice(-8);
+        const meta = await this.readMeta();
+        const openTurnId = meta.lockUntil > Date.now() && !meta.turnDone ? meta.lastEventId : null;
+        const replay = this.ring.slice(-8).filter((item) => {
+          if (!TERMINAL_EVENTS.has(item.type)) return true;
+          // While a turn is open, never replay an older terminal — wait for this turn's answer.
+          if (openTurnId) return item.id === openTurnId || item.id.startsWith(`${openTurnId}:`);
+          return true;
+        });
         for (const item of replay) {
           controller.enqueue(
             this.encoder.encode(`event: ${item.type}\ndata: ${JSON.stringify(item.payload)}\n\n`),
           );
         }
-        if (!replay.some((item) => TERMINAL_EVENTS.has(item.type))) {
+        if (!openTurnId && !replay.some((item) => TERMINAL_EVENTS.has(item.type))) {
           const stored = await this.state.storage.get<SessionEvent>("latestEvent");
           if (stored) {
             controller.enqueue(

@@ -170,6 +170,13 @@ export async function streamPanfiloTurn(options: PanfiloTurnOptions): Promise<Pa
       try {
         await openBusinessCaseStream(queued.caseId, (type, data) => {
           restart();
+          if (
+            data && typeof data === 'object'
+            && (type === 'agent_response' || type === 'agent_error' || type === 'approval_required')
+          ) {
+            const turnId = (data as { turn_event_id?: unknown }).turn_event_id;
+            if (typeof turnId === 'string' && turnId && turnId !== ids.assistantMessageId) return;
+          }
           if (type === 'agent_error') failed = true;
           const next = applyRuntimeEvent({ text: answer, streamed }, type, data);
           answer = next.text;

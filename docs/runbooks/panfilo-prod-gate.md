@@ -1,13 +1,13 @@
 # Panfilo production gate (owner, 2026-11-13)
 
-**Rule:** do not publish (`PANFILO_RUNTIME=on`, Workers/Pages ship of that path) until every Social and Business Panfilo capability below passes **in production**.
+**Rule (owner, 2026-11-14):** `PANFILO_RUNTIME` stays **on**. Do not flip it to `off` to “fix” chat — fix the queue → `immigration-panfilo` → `apps/ai` → case SSE path instead. Admin → Panfilo.ai shows live status.
 
-## Must pass before publish
+## Must stay green in production
 
 ### Shared
 
 1. `immigration-ai` `/healthz` → `graph=langgraph_postgres` (checkpointer ready).
-2. Live Worker var `PANFILO_RUNTIME` matches the intended experiment (`off` until the list below is green with `on`).
+2. Live Worker var `PANFILO_RUNTIME=on` and Admin → Panfilo.ai reports the 100k path healthy.
 
 ### HIMMIH Social (discovery / Painel)
 
@@ -29,6 +29,6 @@
 12. Queue consumer `immigration-panfilo` does not emit `agent_error` for a normal ask.
 13. Every tool used in 4–10 is available on `apps/ai` (or edge member-tool bridge) for **both** agents with permission limits — not only on the Worker model path.
 
-## Fail → stay off
+## Fail → fix the path (flag stays on)
 
-If any row fails with `PANFILO_RUNTIME=on`, leave the flag **off**, fix, re-test in production, then publish.
+If any row fails, keep `PANFILO_RUNTIME=on`, fix queue / consumer / apps/ai / case SSE, re-test in production. Do not roll the flag back to `off`.
