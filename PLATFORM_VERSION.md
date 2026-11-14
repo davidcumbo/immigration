@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.62** |
-| **Name** | Shorts: edge-to-edge fullscreen open on phone |
+| **Version** | **1.0.63** |
+| **Name** | Shorts: viewer open sits flush (no tab-bar gap) |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.63 contents
+
+- ShortViewerModal marks chrome edge-to-edge so ShortCard no longer reserves BottomNav space under a covered tab bar
+- Opening path only; shortFitMode stay contain; desktop unchanged
 
 ## 1.0.62 contents
 

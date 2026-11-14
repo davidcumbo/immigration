@@ -37,7 +37,7 @@ import { cn } from '../../lib/utils';
 import { useDoubleTap } from '../../lib/doubleTap';
 import { siteUrl } from '../../lib/platform';
 import { shareSheet } from '../../lib/shareSheet';
-import { useShortsChromeIdle } from './ShortsChromeIdle';
+import { useShortsChromeIdle, useShortsEdgeToEdge } from './ShortsChromeIdle';
 import './shortChrome.css';
 
 interface ShortCardProps {
@@ -161,11 +161,12 @@ export function ShortCard({
   isActive, isNear, isNext, muted, onToggleMuted, surface, onDismiss, onCountsChange,
   onPlaybackComplete,
 }: ShortCardProps) {
-  // The /shorts route draws no Navbar and no BottomNav (see Navigation.tsx), so the
-  // overlays there sit where the desktop ones already sat — there is no floating pill
-  // left to clear. Everywhere else this card appears, it is the ShortViewerModal opened
-  // over a normal page, and that page's BottomNav is still floating underneath it.
-  const immersive = useLocation().pathname.startsWith('/shorts');
+  // Flush chrome when Navbar/BottomNav are not in the way: the /shorts route hides them,
+  // and ShortViewerModal covers them (edgeToEdge on its ShortsChromeIdleProvider). Without
+  // that flag the modal left a dead band above the tab bar the reader cannot see.
+  const location = useLocation();
+  const edgeToEdge = useShortsEdgeToEdge();
+  const immersive = edgeToEdge || location.pathname.startsWith('/shorts');
   const { user, session } = useAuth();
   const { t } = useLanguage();
   const { addToast } = useToast();
