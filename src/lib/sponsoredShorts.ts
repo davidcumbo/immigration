@@ -1,10 +1,10 @@
 /**
- * Sponsored Shorts — a full-screen video ad among the Shorts (HIMMIH Ads delivery v2, placement
- * SHORTS). Same engine as the Feed and Explore (ads/listPlan.ts): slots every
+ * Sponsored Shorts — a full-screen ad among the Shorts (HIMMIH Ads delivery v2, placement SHORTS).
+ * Same engine as the Feed and Explore (ads/listPlan.ts): slots every
  * `shorts_spacing_min`–`shorts_spacing_max` Shorts (never first), a slot's context taken from the
- * captions of the Shorts around it, the auction choosing between the eligible ads — only video
- * ads: the database never lists SHORTS for an image creative, and a unit without a clip is refused
- * here too rather than drawn as a black screen.
+ * captions of the Shorts around it, the auction choosing between the eligible ads — video clips or
+ * still images (an IMAGE unit fills the reel like a paused Short). A unit with neither a clip nor
+ * an image is refused here rather than drawn as a black screen.
  *
  * Not on a business's own Shorts tab ('page'): a page's videos are not where a competitor's ad
  * belongs.
@@ -56,7 +56,7 @@ export function useSponsoredShorts(options: {
         spacingMax: inventory?.config.shortsSpacingMax ?? 10,
         seedSalt: SHORTS_SEED_SALT,
         textOf: (item) => item.caption ?? '',
-        relevance: (unit, reasons) => (unit.video ? reasons : null),
+        relevance: (unit, reasons) => (unit.video || unit.image ? reasons : null),
       })
       : EMPTY_LIST_AD_PLAN),
     [active, inventory, viewer, items, surfaceKey],

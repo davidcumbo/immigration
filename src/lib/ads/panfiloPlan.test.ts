@@ -37,7 +37,7 @@ const partner = (overrides: Partial<AdUnit> = {}) => testUnit({
   placements: ['PANFILO_SPONSORED'],
   frequencyCapPerDay: null,
   headline: 'Parceiro de confiança',
-  advertiser: { id: testId(5000 + ++advertiserSeq), name: 'Parceiro', verified: true },
+  advertiser: { id: testId(5000 + ++advertiserSeq), name: 'Parceiro', verified: true, avatarUrl: null },
   targeting: { ...PORTUGAL, contexts: ['FLIGHTS'] },
   ...overrides,
 });

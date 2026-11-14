@@ -116,6 +116,14 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
   const advertiserName = advertiser ? text(advertiser.name, 120) : null;
   if (!advertiser || !advertiserName) return null;
   const advertiserId = typeof advertiser.id === 'string' && UUID_RE.test(advertiser.id) ? advertiser.id : null;
+  // Same-origin media path the Shorts Avatar already draws for a page logo — never a free URL.
+  const rawAvatar = typeof advertiser.avatar_url === 'string' ? advertiser.avatar_url.trim() : '';
+  const avatarUrl = rawAvatar
+    && rawAvatar.startsWith('/media/')
+    && !rawAvatar.includes('..')
+    && rawAvatar.length <= 512
+    ? rawAvatar
+    : null;
 
   // An image ad has its image; a video ad its clip and poster — and the poster is then the still
   // every surface draws, so a surface that does not play video still shows the ad whole.
@@ -158,7 +166,7 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
   return {
     id,
     adSetId,
-    advertiser: { id: advertiserId, name: advertiserName, verified: advertiser.verified === true },
+    advertiser: { id: advertiserId, name: advertiserName, verified: advertiser.verified === true, avatarUrl },
     format,
     headline,
     body,

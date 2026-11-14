@@ -45,7 +45,7 @@ describe('chooseSearchAd', () => {
   });
 
   it('answers a search by its words when at least half of them are in the ad', () => {
-    const school = searchUnit({ headline: 'Matrículas abertas', advertiser: { id: 'adv-1', name: 'Escola Internacional de Lisboa', verified: true } });
+    const school = searchUnit({ headline: 'Matrículas abertas', advertiser: { id: 'adv-1', name: 'Escola Internacional de Lisboa', verified: true, avatarUrl: null } });
     expect(search('escola internacional', [school])?.reasons).toEqual([{ kind: 'search' }]);
     resetDeliverySession();
     expect(search('maria lisboa santos', [school])).toBeNull();
