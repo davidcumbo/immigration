@@ -154,7 +154,7 @@ export default {
     if (url.pathname === "/v1/internal/document-bytes" && request.method === "GET") {
       return serveDocumentBytes(request, env);
     }
-    // Container → this Worker → immigration service binding → Workers AI (OpenAI-compatible SSE).
+    // Container → this Worker → immigration service binding → Workers AI (SSE chat completions).
     if (url.pathname === "/v1/internal/assistant-chat" && request.method === "POST") {
       if (!env.IMMIGRATION) {
         return Response.json({ error: "immigration_binding_missing" }, { status: 503 });
