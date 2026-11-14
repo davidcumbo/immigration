@@ -38,8 +38,13 @@ const START_PITCH = 58;
 const START_BEARING = -18;
 const FOCUS_ZOOM = 18.6;
 const FOCUS_PITCH = 62;
-/** Human walking pace (~1.4 m/s). Stick magnitude scales 0 → this. */
-const WALK_SPEED_MS = 1.4;
+/** Street-level chase on real MapTiler hybrid satellite (roofs + streets from photo). */
+const STREET_ZOOM = 18.9;
+const STREET_PITCH = 72;
+/** Soft chase distance behind the avatar (metres) — third-person street roam. */
+const CHASE_BACK_M = 22;
+/** Human walk ~1.4 m/s; stick full throw reaches a light jog for freer streets. */
+const WALK_SPEED_MS = 2.1;
 const METERS_PER_DEG_LAT = 111_320;
 /** Poll only while the map is open — comments/bubbles, not continuous tracking. */
 const AVATAR_POLL_MS = 12_000;
@@ -207,9 +212,12 @@ export function PinsSocialMap({ onWrite }: { onWrite: () => void }) {
   onSelfMovedRef.current = onSelfMoved;
   focusAvatarRef.current = focusAvatar;
 
-  // Realistic walk loop driven by the analog stick (no GPS).
+  // Street roam on MapTiler hybrid: real satellite streets/roofs + terrain.
+  // Grey vector extrusions stay off so the photo is the city (Google-like
+  // photoreal mesh would need a billed Map Tiles API key).
   useEffect(() => {
     let last = performance.now();
+    let chaseBearing = START_BEARING;
 
     const tick = (now: number) => {
       walkRafRef.current = window.requestAnimationFrame(tick);
@@ -224,8 +232,10 @@ export function PinsSocialMap({ onWrite }: { onWrite: () => void }) {
       if (!pos) return;
 
       const map = engineRef.current?.getMap();
-      const bearingRad = ((map?.getBearing() ?? START_BEARING) * Math.PI) / 180;
-      // Stick: x = screen-right, y = screen-up → east/north in map space.
+      if (!map) return;
+
+      const bearingRad = (chaseBearing * Math.PI) / 180;
+      // Stick relative to chase camera: forward = into the street ahead.
       const east = stick.x * Math.cos(bearingRad) + stick.y * Math.sin(bearingRad);
       const north = -stick.x * Math.sin(bearingRad) + stick.y * Math.cos(bearingRad);
       const speed = WALK_SPEED_MS * stick.magnitude;
@@ -235,12 +245,26 @@ export function PinsSocialMap({ onWrite }: { onWrite: () => void }) {
       const nextLat = pos.lat + dNorth / METERS_PER_DEG_LAT;
       const nextLng = pos.lng + dEast / (METERS_PER_DEG_LAT * cosLat);
 
-      // Face the walk direction on screen (0 = up).
-      const facingDeg = (Math.atan2(stick.x, stick.y) * 180) / Math.PI;
+      // World heading (MapLibre: 0 = north, clockwise) — camera turns to follow.
+      const targetBearing = (Math.atan2(east, north) * 180) / Math.PI;
+      const turn = ((targetBearing - chaseBearing + 540) % 360) - 180;
+      chaseBearing += turn * Math.min(1, dt * 4.5);
+
+      const backEast = -Math.sin((chaseBearing * Math.PI) / 180) * CHASE_BACK_M;
+      const backNorth = -Math.cos((chaseBearing * Math.PI) / 180) * CHASE_BACK_M;
+      const camLat = nextLat + backNorth / METERS_PER_DEG_LAT;
+      const camLng = nextLng + backEast / (METERS_PER_DEG_LAT * cosLat);
+
+      // Chase cam faces walk direction → avatar faces "up" on screen.
       avatarLayerRef.current?.moveSelf(nextLng, nextLat);
-      avatarLayerRef.current?.setWalking(true, facingDeg);
+      avatarLayerRef.current?.setWalking(true, 0);
       onSelfMovedRef.current(nextLng, nextLat);
-      map?.setCenter([nextLng, nextLat]);
+      map.jumpTo({
+        center: [camLng, camLat],
+        zoom: STREET_ZOOM,
+        pitch: STREET_PITCH,
+        bearing: chaseBearing,
+      });
     };
 
     walkRafRef.current = window.requestAnimationFrame(tick);
@@ -268,6 +292,7 @@ export function PinsSocialMap({ onWrite }: { onWrite: () => void }) {
         zoom={START_ZOOM}
         pitch={START_PITCH}
         bearing={START_BEARING}
+        buildingExtrusion={false}
         onFatalError={() => setMapFailed(true)}
         onReady={(map) => {
           pinLayerRef.current = attachPinLayer(map, (pinId) => {

@@ -109,6 +109,13 @@ export interface MapEngineProps {
    * neighbourhood and would never show either anyway.
    */
   lightweight?: boolean;
+  /**
+   * When true (default), draw extruded vector building massing on top of the
+   * satellite hybrid. When false, keep terrain + sky but leave roofs and
+   * streets as the real MapTiler satellite photo — the closest licensed look
+   * to Google Maps satellite 3D without Google Photorealistic 3D Tiles.
+   */
+  buildingExtrusion?: boolean;
   /** Eases the camera to follow `userLocation`, ignoring GPS jitter under ~5m. */
   followUser?: boolean;
   onReady?: (map: MapLibreMap) => void;
@@ -133,13 +140,15 @@ export interface MapEngineHandle {
  * standing up its own MapLibre instance.
  */
 export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function MapEngine(
-  { className, center, zoom = 16, pitch = 60, bearing = -20, userLocation, controls = true, globe = false, lightweight = false, followUser, onReady, onFatalError },
+  { className, center, zoom = 16, pitch = 60, bearing = -20, userLocation, controls = true, globe = false, lightweight = false, buildingExtrusion = true, followUser, onReady, onFatalError },
   ref
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const pulseFrameRef = useRef<number>(0);
   const lastFollowedAtRef = useRef<UserLocation | null>(null);
+  const buildingExtrusionRef = useRef(buildingExtrusion);
+  buildingExtrusionRef.current = buildingExtrusion;
 
   useImperativeHandle(ref, () => ({
     getMap: () => mapRef.current,
@@ -167,9 +176,9 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
         zoom,
         pitch,
         bearing,
-        // Crisper edges on the 3D building extrusions.
+        // Crisper edges on terrain / optional building extrusions.
         canvasContextAttributes: { antialias: true },
-        maxPitch: 75,
+        maxPitch: 85,
         // Placed manually below — MapLibre's default corner for it is
         // bottom-right, which is exactly where the recenter button sits.
         attributionControl: false,
@@ -214,10 +223,10 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
           // still grows the atmospheric edge glow on its own once sky is set.
           setupSky(map);
         } else {
-          // Terrain and building massing are harmless while the globe is far
-          // away and become visible during the descent, producing the same
-          // continuous Earth-to-street transition users expect from Earth.
-          setupTerrainAndBuildings(map);
+          // Terrain always; extruded massing only when the caller wants it.
+          // Pins street-walk uses the raw satellite so roofs/streets are real
+          // photography (Google Photorealistic 3D Tiles need a separate billed key).
+          setupTerrainAndBuildings(map, { extrudeBuildings: buildingExtrusionRef.current });
         }
       } catch (err) { console.error('[MapEngine] terrain/buildings', err); }
       try { onReady?.(map); } catch (err) { console.error('[MapEngine] onReady', err); }
@@ -300,7 +309,10 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
   return <div ref={containerRef} className={`himmih-map ${className ?? ''}`} />;
 });
 
-function setupTerrainAndBuildings(map: MapLibreMap): void {
+function setupTerrainAndBuildings(
+  map: MapLibreMap,
+  opts: { extrudeBuildings: boolean } = { extrudeBuildings: true },
+): void {
   if (!map.getSource(TERRAIN_SOURCE_ID) && MAPTILER_KEY) {
     map.addSource(TERRAIN_SOURCE_ID, {
       type: 'raster-dem',
@@ -320,7 +332,11 @@ function setupTerrainAndBuildings(map: MapLibreMap): void {
   // stacking a synthetic one on top only greys the imagery out.)
   const beforeId = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
 
-  if (map.getSource(VECTOR_SOURCE_ID) && !map.getLayer('himmih-3d-buildings')) {
+  if (
+    opts.extrudeBuildings
+    && map.getSource(VECTOR_SOURCE_ID)
+    && !map.getLayer('himmih-3d-buildings')
+  ) {
     map.addLayer({
       id: 'himmih-3d-buildings',
       type: 'fill-extrusion',
