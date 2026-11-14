@@ -16,6 +16,7 @@ Shippable release on top of **1.0.35**: wire Social + Business desk **reads** in
 - Credit hold: `toolTurnReservation` caps prompt re-reads at 2 (wallet of 9 no longer blocked by ~18 hold)
 - Identity: Social «nós» = HIMMIH TRIP; Business «nós» = THIS organization
 - `PANFILO_RUNTIME=off` until prod gate (Social + Business) passes with runtime on
+- `immigration-ai` image rebuilt with edge desk reads (`@sha256:dcc9f028…`)
 
 ## 1.0.35 contents
 

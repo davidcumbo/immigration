@@ -20,7 +20,7 @@
   "containers": [
     {
       "class_name": "PanfiloAiRuntime",
-      "image": "registry.cloudflare.com/17c5b1e08e1e88ce1d6490ab28ddc4a3/immigration-ai-panfiloairuntime@sha256:fbb15316529b2770fd3fe8dfbb5041b0da211cebcec1fb18b1eab3f532f7b8f2",
+      "image": "registry.cloudflare.com/17c5b1e08e1e88ce1d6490ab28ddc4a3/immigration-ai-panfiloairuntime@sha256:dcc9f0284b9a4ab650fe516968d36ddfd00216466b6090e57725df2aa91ab6aa",
       "max_instances": 3,
       "instance_type": "standard-1"
     }
