@@ -1,13 +1,17 @@
-﻿# HIMMIH platform version
+# HIMMIH platform version
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.72** |
-| **Name** | Path drawer: kill surface.css 24px max-height gap |
+| **Version** | **1.0.73** |
+| **Name** | Shorts in-stream ad overlay |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.73 contents
+
+- IMAGE ads can also appear as an in-stream banner over an organic Short (delivery algorithm)
 
 ## 1.0.72 contents
 

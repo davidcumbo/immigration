@@ -38,11 +38,16 @@ import { useDoubleTap } from '../../lib/doubleTap';
 import { siteUrl } from '../../lib/platform';
 import { shareSheet } from '../../lib/shareSheet';
 import { useShortsChromeIdle, useShortsEdgeToEdge } from './ShortsChromeIdle';
+import { ShortAdOverlay } from '../ads/ShortAdOverlay';
+import type { AdSlotChoice } from '../../lib/ads/types';
 import './shortChrome.css';
 
 interface ShortCardProps {
   short: ShortFeedItem;
   token: ShortPlaybackToken | undefined;
+  /** In-stream IMAGE banner from the ads engine (ShortAdOverlay). */
+  overlayAd?: AdSlotChoice | null;
+  viewerId?: string | null;
   /** The mint request for this short failed — retryable, with a button. */
   tokenFailed?: boolean;
   /** The server answered and declined to mint for THIS short: it is not playable. */
@@ -159,7 +164,7 @@ const DRAG_DECIDE_FROM_CONTROL_PX = 24;
 export function ShortCard({
   short, token, tokenFailed, tokenRefused, tokenStalled, tokenUndecided, onRetryToken, onPlaybackError, onTokenStall,
   isActive, isNear, isNext, muted, onToggleMuted, surface, onDismiss, onCountsChange,
-  onPlaybackComplete,
+  onPlaybackComplete, overlayAd = null, viewerId = null,
 }: ShortCardProps) {
   // Flush chrome when Navbar/BottomNav are not in the way: the /shorts route hides them,
   // and ShortViewerModal covers them (edgeToEdge on its ShortsChromeIdleProvider). Without
@@ -842,6 +847,20 @@ export function ShortCard({
           </RailButton>
         </div>
       </div>
+
+      {overlayAd && (
+        <ShortAdOverlay
+          choice={overlayAd}
+          viewerId={viewerId ?? session?.user?.id ?? null}
+          isActive={isActive}
+          className={cn(
+            immersive
+              ? 'bottom-[calc(7.25rem+env(safe-area-inset-bottom))]'
+              : 'bottom-[calc(10.5rem+env(safe-area-inset-bottom))]',
+            'md:bottom-[calc(7.25rem+env(safe-area-inset-bottom))]',
+          )}
+        />
+      )}
 
       {/* Author name + caption. Sits above the comment bar below, which is what the
           bottom offsets here clear — plus the floating BottomNav when this card is the
