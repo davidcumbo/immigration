@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.67** |
-| **Name** | Shorts: hide scrollbars on phone |
+| **Version** | **1.0.68** |
+| **Name** | Path drawer: no scrollbar |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.68 contents
+
+- Path list drops `custom-scrollbar` entirely (`scrollbar-hide` only) so the phone never shows a track
 
 ## 1.0.67 contents
 

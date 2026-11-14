@@ -10,8 +10,9 @@ describe('Short Path drawer — phone flush', () => {
     expect(source).toContain('sm:!rounded-l-[var(--ui-radius)]');
   });
 
-  it('hides the Path list scrollbar on phone', () => {
+  it('never paints a Path list scrollbar (scrollbar-hide only, no custom-scrollbar)', () => {
     const source = readSource('src/components/shorts/ShortPathDrawer.tsx');
-    expect(source).toContain('max-md:scrollbar-hide');
+    expect(source).toContain('scrollbar-hide');
+    expect(source).not.toMatch(/className="[^"]*custom-scrollbar/);
   });
 });
