@@ -8,11 +8,7 @@ import { REPORT_REASONS } from '../../lib/reportReasons';
 import { setReaction, reportPin, updatePin, deletePin } from '../../lib/geoPinsClient';
 import { listGeoPinComments, postGeoPinComment } from '../../lib/pinMapAvatarsClient';
 import type { GeoPinComment } from '../../types/pinMapAvatar';
-import {
-  PIN_CATEGORIES, PIN_VISIBILITIES, pinCategoryLabel, pinVisibilityLabel,
-  type NearbyGeoPin, type PinCategory, type PinVisibility,
-} from '../../types/geoPin';
-import { UiChips, UiSegmented } from '../ui/Surface';
+import type { NearbyGeoPin } from '../../types/geoPin';
 
 interface PinDetailSheetProps {
   pin: NearbyGeoPin;
@@ -22,9 +18,6 @@ interface PinDetailSheetProps {
   onChanged: () => void;
   floating?: boolean;
 }
-
-const CATEGORY_CODES = PIN_CATEGORIES.map((c) => c.code);
-const VISIBILITY_CODES = PIN_VISIBILITIES.map((v) => v.code);
 
 export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged, floating = false }: PinDetailSheetProps) {
   const { t } = useLanguage();
@@ -37,8 +30,6 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
 
   const [title, setTitle] = useState(pin.title);
   const [message, setMessage] = useState(pin.message || '');
-  const [category, setCategory] = useState<PinCategory>(pin.category);
-  const [visibility, setVisibility] = useState<PinVisibility>(pin.visibility);
 
   const isOwner = !!currentUserId && currentUserId === pin.user_id;
   const canModerate = isOwner || isAdmin;
@@ -76,7 +67,7 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
     if (!title.trim()) return;
     setBusy(true);
     try {
-      await updatePin(pin.id, { title, message, category, visibility });
+      await updatePin(pin.id, { title, message });
       addToast(t('pinUpdatedSuccess'), 'success');
       setEditing(false);
       onChanged();
@@ -197,7 +188,6 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
 
           {!editing ? (
             <div className="space-y-3 px-4 pb-4">
-              <p className="ui-row-desc">{pinCategoryLabel(pin.category, t)} · {pinVisibilityLabel(pin.visibility, t)}</p>
               {pin.message && <p className="ui-row-title whitespace-pre-wrap">{pin.message}</p>}
 
               <div className="flex flex-wrap items-center gap-2">
@@ -253,26 +243,6 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
                 maxLength={500}
                 rows={3}
                 className="ui-input"
-              />
-              <UiChips
-                options={CATEGORY_CODES}
-                selected={[category]}
-                mode="single"
-                label={t('pinCategory')}
-                onToggle={(code) => {
-                  const picked = PIN_CATEGORIES.find((c) => c.code === code);
-                  if (picked) setCategory(picked.code);
-                }}
-                renderLabel={(code) => t(PIN_CATEGORIES.find((c) => c.code === code)?.translationKey ?? code)}
-              />
-              <UiSegmented<PinVisibility>
-                options={VISIBILITY_CODES}
-                value={visibility}
-                onChange={setVisibility}
-                renderLabel={(code) => pinVisibilityLabel(code, t)}
-                semantics="radiogroup"
-                label={t('pinVisibility')}
-                className="ui-segmented--fill w-full"
               />
               <div className="ui-dialog-foot flex gap-2 pt-2">
                 <button type="button" onClick={() => setEditing(false)} disabled={busy} className="ui-pill flex-1 disabled:opacity-60">

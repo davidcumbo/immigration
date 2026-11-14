@@ -73,9 +73,6 @@ export function attachPinLayer(
   let hoveredId: string | number | null = null;
 
   const toneColorExpr: any = ['match', ['get', 'tone'],
-    'green', PIN_MARKER_COLORS.green,
-    'orange', PIN_MARKER_COLORS.orange,
-    'purple', PIN_MARKER_COLORS.purple,
     'gold', PIN_MARKER_COLORS.gold,
     PIN_MARKER_COLORS.blue,
   ];
