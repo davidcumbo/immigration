@@ -284,9 +284,10 @@ export function ShortPathDrawer({
           paddingTop: 'env(safe-area-inset-top)',
         }}
         className={cn(
-          // Phone: stretch to the fixed overlay (inset-0), not 100dvh — dvh vs layout viewport
-          // left a black gap at the bottom. Desktop: 420px right drawer with liquid radius.
-          'ui-liquid-dialog ui-liquid-dialog--drawer absolute inset-y-0 right-0 w-full sm:w-[420px]',
+          // Phone: stretch to the fixed overlay (inset-0). `h-full` opts out of surface.css
+          // `max-height: calc(100dvh - 24px)` on .ui-liquid-dialog — that 24px was the black
+          // strip under the Path glass (owner, 2026-11-15). Desktop: 420px right drawer.
+          'ui-liquid-dialog ui-liquid-dialog--drawer absolute inset-y-0 right-0 h-full w-full sm:w-[420px]',
           // Important: surface.css sets drawer radius with higher specificity than utilities.
           '!rounded-none sm:!rounded-l-[var(--ui-radius)]',
           'flex flex-col overflow-hidden',
