@@ -285,7 +285,12 @@ export function ShortPathDrawer({
           paddingBottom: 'env(safe-area-inset-bottom)',
         }}
         className={cn(
-          'ui-liquid-dialog ui-liquid-dialog--drawer relative w-full sm:w-[420px] h-full',
+          // Phone: flush to every edge like the Short (100dvh, no corner cut showing the video).
+          // Desktop: 420px right drawer with the left-side radius the liquid system uses.
+          'ui-liquid-dialog ui-liquid-dialog--drawer relative w-full sm:w-[420px]',
+          'h-[100dvh] max-h-[100dvh]',
+          // Important: surface.css sets drawer radius with higher specificity than utilities.
+          '!rounded-none sm:!rounded-l-[var(--ui-radius)]',
           'flex flex-col overflow-hidden',
         )}
       >

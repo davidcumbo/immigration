@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.64** |
-| **Name** | Shorts: fill phone top and sides (cover) |
+| **Version** | **1.0.65** |
+| **Name** | Shorts Path drawer flush to phone bottom |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.65 contents
+
+- Path drawer on phone: `100dvh` and no bottom corner radius, so the sheet reaches the bottom edge like the Short
 
 ## 1.0.64 contents
 
