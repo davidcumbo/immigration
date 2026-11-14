@@ -9,6 +9,8 @@ import { Container, getContainer } from "@cloudflare/containers";
 
 interface Env {
   PANFILO_AI_RUNTIME: DurableObjectNamespace;
+  /** Service binding to the main immigration Worker (Workers AI model proxy). */
+  IMMIGRATION?: Fetcher;
   MEDIA?: R2Bucket;
   AI_RUNTIME_SHARED_SECRET?: string;
   SUPABASE_URL?: string;
@@ -23,6 +25,7 @@ interface Env {
   ASSISTANT_MODEL_URL?: string;
   ASSISTANT_MODEL_TOKEN?: string;
   ASSISTANT_MODEL_NAME?: string;
+  PANFILO_ROLL_HINT?: string;
 }
 
 const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
@@ -120,10 +123,13 @@ export class PanfiloAiRuntime extends Container<Env> {
     // Three containers must not take the pool. Memory still holds a turn when this URL is empty.
     POOL_SIZE: "2",
     MAX_OVERFLOW: "1",
-    // Empty until a model secret is set. A simple question then stays on the tool graph.
-    ASSISTANT_MODEL_URL: this.env.ASSISTANT_MODEL_URL || "",
-    ASSISTANT_MODEL_TOKEN: this.env.ASSISTANT_MODEL_TOKEN || "",
-    ASSISTANT_MODEL_NAME: this.env.ASSISTANT_MODEL_NAME || "",
+    // Default: this Worker's /v1/internal/assistant-chat → immigration Workers AI proxy.
+    // Token reuses the runtime shared secret already on the container (no new model secrets).
+    ASSISTANT_MODEL_URL:
+      this.env.ASSISTANT_MODEL_URL
+      || `${(this.env.DOCUMENT_BYTES_BASE_URL || "https://immigration-ai.edximmigration7.workers.dev").replace(/\/$/, "")}/v1/internal/assistant-chat`,
+    ASSISTANT_MODEL_TOKEN: this.env.ASSISTANT_MODEL_TOKEN || this.env.AI_RUNTIME_SHARED_SECRET || "",
+    ASSISTANT_MODEL_NAME: this.env.ASSISTANT_MODEL_NAME || "@cf/meta/llama-3.2-3b-instruct",
     // Bump (wrangler vars.PANFILO_ROLL_HINT) to force a fresh container process.
     PANFILO_ROLL_HINT: this.env.PANFILO_ROLL_HINT || "",
   };
@@ -147,6 +153,20 @@ export default {
 
     if (url.pathname === "/v1/internal/document-bytes" && request.method === "GET") {
       return serveDocumentBytes(request, env);
+    }
+    // Container → this Worker → immigration service binding → Workers AI (OpenAI-compatible SSE).
+    if (url.pathname === "/v1/internal/assistant-chat" && request.method === "POST") {
+      if (!env.IMMIGRATION) {
+        return Response.json({ error: "immigration_binding_missing" }, { status: 503 });
+      }
+      return env.IMMIGRATION.fetch(
+        new Request("https://immigration.internal/api/internal/panfilo/assistant-chat", {
+          method: "POST",
+          headers: request.headers,
+          body: request.body,
+          signal: request.signal,
+        }),
+      );
     }
 
     if (env.AI_RUNTIME_SHARED_SECRET && url.pathname.startsWith("/v1/")) {

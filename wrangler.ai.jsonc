@@ -17,6 +17,11 @@
     { "binding": "MEDIA", "bucket_name": "immigration-media" }
   ],
 
+  // apps/ai simple replies call /v1/internal/assistant-chat → this binding → Workers AI.
+  "services": [
+    { "binding": "IMMIGRATION", "service": "immigration" }
+  ],
+
   "containers": [
     {
       "class_name": "PanfiloAiRuntime",
@@ -63,6 +68,7 @@
     "GOVERNMENT_SEARCH_ADAPTER": "disabled",
     "DOCUMENT_BYTES_BASE_URL": "https://immigration-ai.edximmigration7.workers.dev",
     // Bump to force container rollout after DATABASE_URL / network changes (no image rebuild).
-    "PANFILO_ROLL_HINT": "2026-11-14T08-owner-panfilo"
+    "PANFILO_ROLL_HINT": "2026-11-14T09-model-proxy",
+    "ASSISTANT_MODEL_NAME": "@cf/meta/llama-3.2-3b-instruct"
   }
 }

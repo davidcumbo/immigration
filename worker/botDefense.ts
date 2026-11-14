@@ -73,6 +73,8 @@ function isExemptPath(pathname: string): boolean {
   // The database's change events arrive from pg_net (User-Agent himmih-db-events/1), signed
   // with a shared secret the route verifies before anything else (worker/events/dbEvents.ts).
   if (pathname === "/api/internal/db-event") return true;
+  // AI runtime (container) → edge model / tool proxies; Bearer shared secret on the route.
+  if (pathname === "/api/internal/panfilo/tools" || pathname === "/api/internal/panfilo/assistant-chat") return true;
   // ACME challenges, security.txt, app-association files — infrastructure, never a browser.
   if (pathname.startsWith("/.well-known/")) return true;
   return false;
