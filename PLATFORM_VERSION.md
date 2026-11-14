@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.48** |
-| **Name** | Panfilo: repair legacy simple refusals until AI image rebuilds |
+| **Version** | **1.0.49** |
+| **Name** | Pin immigration-ai image without simple path (Workers Builds) |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.49 contents
+
+- Pin `immigration-ai` container digest `sha256:8f2ba51b…` (no apps/ai simple path) — already rolled by Cloudflare Workers Builds
+- Document Workers Builds as the canonical image rebuild path; GitHub Actions deploy workflow is optional `workflow_dispatch` only (runners currently empty on this private repo)
 
 ## 1.0.48 contents
 
