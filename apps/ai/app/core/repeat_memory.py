@@ -12,6 +12,7 @@ import json
 from collections import OrderedDict
 from typing import Any
 
+from app.core.answer_text import clip_answer_text
 from app.core.redis_stream import redis_command
 
 _MAX_THREADS = 4_096
@@ -88,7 +89,7 @@ def remember(
         bucket = OrderedDict()
         _threads[thread_id] = bucket
     bucket[key] = {
-        "text": text[:2000],
+        "text": clip_answer_text(text),
         "confidence": answer.get("confidence"),
         "requires_human_review": False,
         "citations": [],
@@ -115,7 +116,7 @@ def _stored_answer(raw: Any) -> dict[str, Any] | None:
     if not isinstance(text, str) or not text.strip() or raw.get("citations") or raw.get("visa_approval_claimed"):
         return None
     return {
-        "text": text[:2000],
+        "text": clip_answer_text(text),
         "confidence": raw.get("confidence"),
         "requires_human_review": False,
         "citations": [],

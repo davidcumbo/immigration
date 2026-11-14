@@ -26,6 +26,7 @@ from app.tools.travel import SearchFlightsTool, SearchHotelsTool
 from app.core.config import get_settings
 from app.core.logging import configure_logging, redact_payload
 from app.core.otel import configure_otel, gen_ai_attrs, start_span
+from app.core.answer_text import clip_answer_text
 from app.core.redis_stream import CONNECTED_SESSIONS_TARGET, publish_thread_event, publish_token_pieces
 from app.core.turn_once import fail_turn, finish_turn, start_turn
 from app.graphs.case_intake import (
@@ -525,8 +526,13 @@ async def _run_intake(
         # Audit failure must not drop a successful intake response.
         pass
 
-    answer_text = answer.get("text") if isinstance(answer.get("text"), str) else ""
-    pieces = await publish_token_pieces(tid, answer_text[:2000])
+    answer_text = clip_answer_text(
+        answer.get("text") if isinstance(answer.get("text"), str) else ""
+    )
+    if isinstance(answer, dict) and answer_text:
+        answer["text"] = answer_text
+        result["answer"] = answer
+    pieces = await publish_token_pieces(tid, answer_text)
     if on_token is not None:
         for index, piece in enumerate(pieces):
             if isinstance(piece, str) and piece:
@@ -535,7 +541,7 @@ async def _run_intake(
         "type": "agent_response",
         "requires_human_review": requires_review,
         "confidence": answer.get("confidence"),
-        "text": answer_text[:2000],
+        "text": answer_text,
     })
     result["stream_tokens"] = pieces
     settings = get_settings()

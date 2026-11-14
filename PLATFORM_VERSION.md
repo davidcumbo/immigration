@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.52** |
-| **Name** | Panfilo capability answers: bold on key platform terms |
+| **Version** | **1.0.53** |
+| **Name** | Panfilo answers: finish full capability text (no mid-item cut) |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.53 contents
+
+- Raise answer/stream cap from ~2000 to 8000 and clip only at paragraph/sentence ends — Business «o que podes fazer» was cutting mid-item 8 («relatórios seman…»)
 
 ## 1.0.52 contents
 
