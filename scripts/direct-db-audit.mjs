@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * The ratchet on direct browser → Postgres access.
  *
@@ -134,9 +134,10 @@ import path from 'node:path';
 // (account_set_content_quality in src/lib/accountContentQuality.ts, +1). Authenticated only;
 // the function takes no user id. Same class of write as the look and accessibility save.
 // 2026-11-14: 674 — Pins social map client (src/lib/pinMapAvatarsClient.ts, +7): viewport
+// 2026-11-14: 680 — Crypto wallets (src/lib/financeClient.ts, +6): list/upsert/activate assets+networks; admin-only writes behind financial_crypto; member SELECT via RLS.
 // avatar RPC, own-row ensure/place/style reads+writes, pin comment insert + list RPC.
 // Same direct-Supabase class as geoPinsClient (RLS-owned spatial surface, no Worker cache yet).
-const BASELINE = 674;
+const BASELINE = 680;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

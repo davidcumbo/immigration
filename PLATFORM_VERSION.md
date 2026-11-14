@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.58** |
-| **Name** | Crypto wallets: allow public Sui receive addresses in migrations |
+| **Version** | **1.0.59** |
+| **Name** | Crypto wallets: raise direct-db baseline for financeClient |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.59 contents
+
+- Raise direct-db-audit BASELINE 674→680 for the six crypto wallet reads/RPCs in financeClient (admin Finanças + pay sheet)
+
 
 ## 1.0.58 contents
 
