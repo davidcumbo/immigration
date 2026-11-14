@@ -154,7 +154,7 @@ export function StoryAdSlide({
               {advertiserInitial(unit.advertiser.name)}
             </span>
             <div className="min-w-0">
-              <span className="flex min-w-0 items-center gap-1 text-sm font-bold text-white">
+              <span className="flex min-w-0 items-center gap-1 text-xs font-normal text-white/90">
                 <span className="truncate">{unit.advertiser.name}</span>
                 {unit.advertiser.verified && <BadgeCheck size={14} className="shrink-0 text-accent" aria-label={t('adsVerifiedAdvertiser')} />}
               </span>

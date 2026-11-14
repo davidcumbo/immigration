@@ -80,7 +80,7 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
             {t('adsPreviewBadge')}
           </span>
         )}
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 fs-11 font-bold text-white">
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 fs-10 font-normal text-white/90">
           {unit.advertiser.name}
         </span>
       </Link>

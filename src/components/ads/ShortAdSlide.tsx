@@ -198,7 +198,7 @@ export function ShortAdSlide({
             immersive ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(6.625rem+env(safe-area-inset-bottom))]',
           )}>
             <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate fs-15 font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+              <span className="truncate text-xs font-normal text-white/90 [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
                 {unit.advertiser.name}
               </span>
               {unit.advertiser.verified && (
