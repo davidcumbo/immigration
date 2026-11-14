@@ -31,10 +31,102 @@ class RetryableError extends Error {}
 
 const RUNTIME_WAIT_MS = 120_000;
 
+/** Legacy apps/ai simple-path / canned answers that refuse the travel product. */
+function isLegacySimpleRefusal(text: unknown): boolean {
+  if (typeof text !== "string" || !text.trim()) return false;
+  const t = text.toLowerCase();
+  return (
+    t.includes("posso continuar por aqui")
+    || t.includes("i can keep going")
+    || t.includes("não posso ajudar com processos de visto")
+    || t.includes("nao posso ajudar com processos de visto")
+    || t.includes("cannot help with visa")
+    || t.includes("do not give legal, visa")
+    || (t.includes("infelizmente não posso") && t.includes("visto"))
+    || (t.includes("infelizmente nao posso") && t.includes("visto"))
+  );
+}
+
+/**
+ * Bridge until the immigration-ai container image rebuilds without the simple path:
+ * replace legacy refusals with the journey model stack and a travel-process system prompt.
+ */
+async function repairLegacySimpleAnswer(
+  event: PanfiloChatEventV1,
+  env: Env,
+): Promise<string | null> {
+  const secret = env.AI_RUNTIME_SHARED_SECRET?.trim() || "";
+  if (!secret || !env.AI_RUNTIME) return null;
+  const message = String(event.payload?.message || "").trim().slice(0, 280);
+  if (!message) return null;
+  const agent = event.agent === "business_agent" ? "business" : "trip";
+  const system =
+    agent === "business"
+      ? "You are Panfilo.ai for HIMMIH Business. Answer in the member's language. Help with organisation work. Never promise a visa outcome. Data changes need a confirmation card."
+      : "You are Panfilo.ai on HIMMIH TRIP. Answer in the member's language. You help with the FULL travel and emigration process: motivation, origin, destination, visa path, documents, checklist, tasks and logistics (general guidance, not a law firm). Never refuse visa or travel-process help. Never promise a visa will be approved. When creating or changing a process or task, say the confirmation card in the chat must be confirmed.";
+  try {
+    const res = await env.AI_RUNTIME.fetch(
+      new Request("https://immigration-ai.internal/v1/internal/assistant-chat", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${secret}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "claude-haiku-5-5",
+          stream: true,
+          max_tokens: 1024,
+          temperature: 0.7,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: message },
+          ],
+        }),
+      }),
+    );
+    if (!res.ok || !res.body) {
+      console.log(JSON.stringify({ msg: "panfilo_legacy_repair", status: res.status }));
+      return null;
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let text = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const raw = trimmed.slice(5).trim();
+        if (!raw || raw === "[DONE]") continue;
+        try {
+          const payload = JSON.parse(raw) as { choices?: Array<{ delta?: { content?: unknown } }> };
+          const piece = payload.choices?.[0]?.delta?.content;
+          if (typeof piece === "string" && piece) text += piece;
+        } catch {
+          /* ignore partial SSE JSON */
+        }
+      }
+    }
+    const out = text.trim().slice(0, 2000);
+    return out && !isLegacySimpleRefusal(out) ? out : null;
+  } catch (error) {
+    console.log(JSON.stringify({
+      msg: "panfilo_legacy_repair_error",
+      error: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+    }));
+    return null;
+  }
+}
+
 async function forwardToAiRuntime(
   event: PanfiloChatEventV1,
   env: Env,
-  live: { ndjsonTokens: boolean } = { ndjsonTokens: false },
+  live: { ndjsonTokens: boolean; suppressLegacy: boolean } = { ndjsonTokens: false, suppressLegacy: false },
 ): Promise<Record<string, unknown>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RUNTIME_WAIT_MS);
@@ -66,7 +158,7 @@ async function readRuntime(
   event: PanfiloChatEventV1,
   env: Env,
   signal: AbortSignal,
-  live: { ndjsonTokens: boolean },
+  live: { ndjsonTokens: boolean; suppressLegacy: boolean },
 ): Promise<Record<string, unknown>> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (env.AI_RUNTIME_SHARED_SECRET) {
@@ -93,15 +185,19 @@ async function readRuntime(
   const decoder = new TextDecoder();
   let buffer = "";
   let result: Record<string, unknown> | null = null;
+  /** Hold NDJSON tokens until the result so a legacy refusal never flashes, then repair. */
+  const pendingTokens: Array<{ text: string; index: number }> = [];
+  let joinedTokens = "";
   const take = async (line: string) => {
     const parsed = readRuntimeLine(line);
     if (parsed.kind === "token") {
-      live.ndjsonTokens = true;
-      await pushSession(event, env, `${event.event_id}:token:${parsed.index}`, "token", {
-        text: parsed.text,
-        index: parsed.index,
-        lane: assistantLane(event.payload.intent),
-      });
+      pendingTokens.push({ text: parsed.text, index: parsed.index });
+      joinedTokens += parsed.text;
+      if (isLegacySimpleRefusal(parsed.text) || isLegacySimpleRefusal(joinedTokens)) {
+        live.suppressLegacy = true;
+        pendingTokens.length = 0;
+        joinedTokens = "";
+      }
       return;
     }
     if (parsed.kind === "result") {
@@ -123,6 +219,43 @@ async function readRuntime(
   }
   if (buffer.trim()) await take(buffer);
   if (!result) throw new RetryableError("ai_runtime_empty");
+  const answer = result.answer as { text?: unknown } | undefined;
+  if (live.suppressLegacy || isLegacySimpleRefusal(answer?.text) || isLegacySimpleRefusal(joinedTokens)) {
+    live.suppressLegacy = true;
+    const filled = await repairLegacySimpleAnswer(event, env);
+    if (filled) {
+      const pieces: string[] = [];
+      for (let i = 0; i < filled.length; i += 48) pieces.push(filled.slice(i, i + 48));
+      for (let index = 0; index < pieces.length; index += 1) {
+        live.ndjsonTokens = true;
+        await pushSession(event, env, `${event.event_id}:repair:${index}`, "token", {
+          text: pieces[index],
+          index,
+          lane: assistantLane(event.payload.intent),
+        });
+      }
+      result = {
+        ...result,
+        answer: {
+          ...(typeof answer === "object" && answer ? answer : {}),
+          text: filled,
+          confidence: "low",
+          requires_human_review: false,
+          via: "legacy_simple_repair",
+        },
+        stream_tokens: [],
+      };
+      return { ...result, stream_tokens: [] };
+    }
+  }
+  for (const token of pendingTokens) {
+    live.ndjsonTokens = true;
+    await pushSession(event, env, `${event.event_id}:token:${token.index}`, "token", {
+      text: token.text,
+      index: token.index,
+      lane: assistantLane(event.payload.intent),
+    });
+  }
   return { ...result, stream_tokens: [] };
 }
 
@@ -227,11 +360,11 @@ export default {
         // Drain Redis while the model runs so tokens reach the DO before the final line.
         // Stop the pump once NDJSON tokens arrive — Redis then only duplicates that stream.
         const redisOn = !!(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN);
-        const live = { ndjsonTokens: false };
+        const live = { ndjsonTokens: false, suppressLegacy: false };
         let pump = redisOn;
         const redisPump = (async () => {
           while (pump) {
-            if (!live.ndjsonTokens) await fanOutRedisTokens(body, env);
+            if (!live.ndjsonTokens && !live.suppressLegacy) await fanOutRedisTokens(body, env);
             await new Promise((resolve) => setTimeout(resolve, 400));
           }
         })();
@@ -239,7 +372,7 @@ export default {
           const result = await forwardToAiRuntime(body, env, live);
           pump = false;
           await notifySession(body, result, env, {
-            skipRedis: live.ndjsonTokens,
+            skipRedis: live.ndjsonTokens || live.suppressLegacy,
           });
           msg.ack();
         } finally {
