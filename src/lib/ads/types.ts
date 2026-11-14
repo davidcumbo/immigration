@@ -49,7 +49,13 @@ export interface AdTargeting {
 export interface AdUnit {
   id: string;
   adSetId: string;
-  advertiser: { id: string | null; name: string; verified: boolean };
+  advertiser: {
+    id: string | null;
+    name: string;
+    verified: boolean;
+    /** Business page logo — same shape Shorts use for `page_logo_url`. Null when none. */
+    avatarUrl: string | null;
+  };
   format: AdFormat;
   headline: string;
   body: string | null;

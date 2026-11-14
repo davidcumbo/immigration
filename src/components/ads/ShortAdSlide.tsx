@@ -2,7 +2,13 @@ import React, { Suspense, lazy, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BadgeCheck, MoreVertical, Volume2, VolumeX } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { trackAdOpen, trackAdVideoComplete, useAdExposure, VIDEO_VIEWABLE_DWELL_MS } from '../../lib/ads/exposure';
+import {
+  trackAdOpen,
+  trackAdVideoComplete,
+  useAdExposure,
+  VIDEO_VIEWABLE_DWELL_MS,
+  VIEWABLE_DWELL_MS,
+} from '../../lib/ads/exposure';
 import {
   isAdHidden,
   readHiddenAds,
@@ -13,9 +19,11 @@ import {
 import type { AdSlotChoice } from '../../lib/ads/types';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import { unlockShortVideoSound } from '../../lib/shortsVideoPool';
+import { mediaSrc } from '../../lib/platform';
 import { cn } from '../../lib/utils';
+import { Avatar } from '../Avatar';
 import { ShortPlayer } from '../shorts/ShortPlayer';
-import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './adCopy';
+import { adCtaLabel } from './adCopy';
 
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
 
@@ -54,20 +62,17 @@ function RailControl({ label, pressed, onClick, children }: {
 }
 
 /**
- * A sponsored Short (HIMMIH Ads delivery v2, placement SHORTS): one full-screen video among the
- * Shorts, played by the Shorts' own player (ShortPlayer, through the shared element pool) so it
- * starts, sounds, pauses and recovers exactly like the clips around it — and records nothing into
- * the Shorts ranking.
+ * A sponsored Short (HIMMIH Ads delivery v2, placement SHORTS): one full-screen card among the
+ * Shorts — a video played by ShortPlayer (shared pool), or a still image filling the reel the same
+ * way. Records nothing into the Shorts ranking.
  *
- * Laid out like a Short — the rail on the right, the words at the bottom left — with what an ad
- * must always show: the advertiser and "Sponsored", the "…" menu (why am I seeing this, hide,
- * report), and the call to action where a Short has its comment bar, opening the ad's HIMMIH page.
- * No likes, saves or comments: those belong to people's posts.
+ * Laid out like a Short — avatar at the head of the right rail (same Avatar + white ring as
+ * ShortCard), the words at the bottom left — with what an ad must always show: the advertiser and
+ * "Sponsored", the "…" menu, and the call to action where a Short has its comment bar. No likes,
+ * saves, comments or follow: those belong to people's posts.
  *
- * Measured by useAdExposure with the video standard: IMPRESSION when it reaches the screen,
- * VIEWABLE after two continuous seconds at least half in view WHILE the video is really playing
- * (ShortPlayer `onPlayingChange`) — a refused autoplay or a failed clip is never billed as seen.
- * The clip's end is VIDEO_COMPLETE, and the feed moves on as after any Short.
+ * Measured by useAdExposure: video uses the two-second playing standard; an image uses the still
+ * one-second viewable dwell.
  */
 export function ShortAdSlide({
   choice, viewerId, isActive, isNear, isNext, muted, onToggleMuted, surface, onPlaybackComplete,
@@ -78,16 +83,17 @@ export function ShortAdSlide({
   const [menuLoaded, setMenuLoaded] = useState(false);
   useHiddenAdsVersion();
   const hidden = isAdHidden(readHiddenAds(viewerId), unit);
-  // "Viewed" means the video really played for two seconds on screen — never a poster left
-  // behind by a refused autoplay or a clip that failed (what a CPM advertiser pays for).
+  const video = unit.video;
+  const image = unit.image;
+  const hasMedia = Boolean(video || image);
+  // "Viewed" for video means the clip really played; for an image the on-screen dwell is enough.
   const [playing, setPlaying] = useState(false);
-  const exposureRef = useAdExposure<HTMLElement>(hidden ? null : choice, viewerId, {
-    dwellMs: VIDEO_VIEWABLE_DWELL_MS,
-    viewable: playing,
+  const exposureRef = useAdExposure<HTMLElement>(hidden || !hasMedia ? null : choice, viewerId, {
+    dwellMs: video ? VIDEO_VIEWABLE_DWELL_MS : VIEWABLE_DWELL_MS,
+    viewable: video ? playing : true,
   });
   // On /shorts there is no bottom navigation to clear; as a viewer over another page there is.
   const immersive = useLocation().pathname.startsWith('/shorts');
-  const video = unit.video;
 
   const undo = () => {
     if (!viewerId) return;
@@ -110,7 +116,7 @@ export function ShortAdSlide({
       aria-roledescription="Short"
       aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
     >
-      {hidden || !video ? (
+      {hidden || !hasMedia ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center">
           {hidden && (
             <>
@@ -123,32 +129,56 @@ export function ShortAdSlide({
         </div>
       ) : (
         <>
-          <ShortPlayer
-            clip={{ url: video.url, poster: video.poster, width: video.width, height: video.height, label: unit.headline }}
-            isActive={isActive}
-            isNear={isNear}
-            isNext={isNext}
-            muted={muted}
-            surface={surface}
-            // The menu's sheets are over the video: it holds its frame while they are open.
-            pauseOverride={menuOpen}
-            onPlayingChange={setPlaying}
-            onPlaybackComplete={onPlaybackComplete && (() => {
-              trackAdVideoComplete(choice, viewerId);
-              onPlaybackComplete();
-            })}
-          />
+          {video ? (
+            <ShortPlayer
+              clip={{ url: video.url, poster: video.poster, width: video.width, height: video.height, label: unit.headline }}
+              isActive={isActive}
+              isNear={isNear}
+              isNext={isNext}
+              muted={muted}
+              surface={surface}
+              pauseOverride={menuOpen}
+              onPlayingChange={setPlaying}
+              onPlaybackComplete={onPlaybackComplete && (() => {
+                trackAdVideoComplete(choice, viewerId);
+                onPlaybackComplete();
+              })}
+            />
+          ) : (
+            <img
+              src={mediaSrc(image!.url)}
+              alt=""
+              className="absolute inset-0 h-full w-full object-contain"
+              loading={isActive || isNear ? 'eager' : 'lazy'}
+              decoding="async"
+              referrerPolicy="no-referrer"
+            />
+          )}
 
-          {/* The rail, at the height the Shorts' own rail has, so nothing jumps on the swipe in. */}
+          {/* The rail — avatar first, same place and ring as ShortCard, then sound (video) and menu. */}
           <div className={cn(
             'absolute right-2 z-20 flex flex-col items-center gap-3 md:bottom-[calc(4rem+env(safe-area-inset-bottom))]',
             immersive ? 'bottom-[calc(4rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(9.125rem+env(safe-area-inset-bottom))]',
           )}>
-            {isActive && (
+            <div className="relative mb-2">
+              <Link
+                to={`/publicidade/${unit.id}?p=${choice.placement}`}
+                state={{ adReasons: choice.reasons }}
+                onClick={() => trackAdOpen(choice, viewerId)}
+                aria-label={unit.advertiser.name}
+                className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                <Avatar
+                  src={unit.advertiser.avatarUrl}
+                  alt={unit.advertiser.name}
+                  className="h-11 w-11 rounded-full border-2 border-white"
+                />
+              </Link>
+            </div>
+            {video && isActive && (
               <RailControl
                 label={muted ? t('unmute') : t('mute')}
                 pressed={!muted}
-                // Sound is granted per element and only inside a tap (shortsVideoPool.ts).
                 onClick={() => {
                   if (muted) unlockShortVideoSound();
                   onToggleMuted();
@@ -162,19 +192,12 @@ export function ShortAdSlide({
             </RailControl>
           </div>
 
-          {/* Who is behind it, always, then the words. Text only — ad copy is third-party input. */}
+          {/* Who is behind it, always, then the words — name only here; avatar lives on the rail. */}
           <div className={cn(
             'pointer-events-none absolute inset-x-0 z-10 p-3 pb-3 pr-14 md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
             immersive ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(6.625rem+env(safe-area-inset-bottom))]',
           )}>
             <div className="flex min-w-0 items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="flex h-8 w-8 shrink-0 items-center justify-center text-xs font-bold text-foreground"
-                style={AD_MARK_STYLE}
-              >
-                {advertiserInitial(unit.advertiser.name)}
-              </span>
               <span className="truncate fs-15 font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
                 {unit.advertiser.name}
               </span>
@@ -196,7 +219,6 @@ export function ShortAdSlide({
             )}
           </div>
 
-          {/* Where a Short has its comment bar: the call to action, to the ad's HIMMIH page. */}
           <Link
             to={`/publicidade/${unit.id}?p=${choice.placement}`}
             state={{ adReasons: choice.reasons }}

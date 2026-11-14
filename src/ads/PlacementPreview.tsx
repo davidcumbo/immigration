@@ -11,11 +11,11 @@ export type PreviewPlacement = (typeof PREVIEW_PLACEMENTS)[number];
 
 /**
  * The placements each format can run on — the `ad_placements.formats` column, which the database
- * enforces when a campaign is submitted and again at delivery: Shorts is video only, and the
- * compact cards of Search and Panfilo are image only.
+ * enforces when a campaign is submitted and again at delivery: Shorts takes image or video (a still
+ * fills the reel like a paused Short), and the compact cards of Search and Panfilo are image only.
  */
 const FORMAT_PLACEMENTS: Record<'IMAGE' | 'VIDEO', readonly PreviewPlacement[]> = {
-  IMAGE: ['FEED', 'STORIES', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED'],
+  IMAGE: ['FEED', 'STORIES', 'SHORTS', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED'],
   VIDEO: ['FEED', 'STORIES', 'SHORTS', 'EXPLORE'],
 };
 
@@ -172,24 +172,25 @@ function StoriesPreview({ image, video, advertiser, headline, body, cta, host, s
 }
 
 /**
- * The sponsored Short (the app's ShortAdSlide): one full screen among the Shorts, the video shown
- * whole (full width on a phone, black above and below on taller screens), the advertiser with
- * "Sponsored" and the words at the bottom left, the CTA where a Short has
- * its comment bar, and down the right edge only the sound and the ad's menu — no likes, saves or
+ * The sponsored Short (the app's ShortAdSlide): one full screen among the Shorts — video or still —
+ * the advertiser avatar on the right rail (same place as an organic Short), name + "Sponsored" and
+ * the words at the bottom left, the CTA where a Short has its comment bar. No likes, saves or
  * comments: those belong to people's posts.
  */
-function ShortsPreview({ image, fit, advertiser, headline, body, cta, sponsored }: View) {
+function ShortsPreview({ image, fit, advertiser, headline, body, cta, sponsored, video }: View) {
   return (
     <div className="relative aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-[18px] bg-black">
       {image && <img src={image} alt="" className={`absolute inset-0 h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`} loading="lazy" decoding="async" />}
-      <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+      {video && <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
       <div aria-hidden="true" className="absolute bottom-16 right-1.5 flex flex-col items-center gap-2.5 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]">
-        <VolumeX className="h-5 w-5" />
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-white bg-ads-surface-2 fs-11 font-bold text-ads-text">
+          {initialOf(advertiser)}
+        </span>
+        {video && <VolumeX className="h-5 w-5" />}
         <MoreVertical className="h-5 w-5" />
       </div>
       <div className="absolute inset-x-2.5 bottom-12 flex flex-col gap-1 pr-8 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Mark name={advertiser} size="h-6 w-6 fs-10" />
           <p className="min-w-0 truncate fs-11 font-bold text-white">{advertiser}</p>
           <span className="shrink-0 rounded-full border border-white/30 px-1.5 py-px fs-9 font-bold text-white/85">{sponsored}</span>
         </div>
