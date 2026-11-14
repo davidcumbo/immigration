@@ -3,19 +3,19 @@
  * Anything else — a URL, a path, a look-alike key — is not an image.
  */
 export const CRYPTO_QR_FILES = {
-  'usdt-bep20': '/crypto-qr/usdt-bep20.jpg',
-  'usdt-arbitrum': '/crypto-qr/usdt-arbitrum.jpg',
-  'usdt-solana': '/crypto-qr/usdt-solana.jpg',
-  'usdt-trc20': '/crypto-qr/usdt-trc20.jpg',
-  'usdt-erc20': '/crypto-qr/usdt-erc20.jpg',
-  'usdc-base': '/crypto-qr/usdc-base.jpg',
-  'usdc-erc20': '/crypto-qr/usdc-erc20.jpg',
-  'usdc-sonic': '/crypto-qr/usdc-sonic.jpg',
-  'usdc-bep20': '/crypto-qr/usdc-bep20.jpg',
-  'usdc-arbitrum': '/crypto-qr/usdc-arbitrum.jpg',
-  'usdc-solana': '/crypto-qr/usdc-solana.jpg',
-  'usdc-sui': '/crypto-qr/usdc-sui.jpg',
-  'usdc-polygon': '/crypto-qr/usdc-polygon.jpg',
+  'usdt-bep20': '/pay-qr/usdt-bep20.jpg',
+  'usdt-arbitrum': '/pay-qr/usdt-arbitrum.jpg',
+  'usdt-solana': '/pay-qr/usdt-solana.jpg',
+  'usdt-trc20': '/pay-qr/usdt-trc20.jpg',
+  'usdt-erc20': '/pay-qr/usdt-erc20.jpg',
+  'usdc-base': '/pay-qr/usdc-base.jpg',
+  'usdc-erc20': '/pay-qr/usdc-erc20.jpg',
+  'usdc-sonic': '/pay-qr/usdc-sonic.jpg',
+  'usdc-bep20': '/pay-qr/usdc-bep20.jpg',
+  'usdc-arbitrum': '/pay-qr/usdc-arbitrum.jpg',
+  'usdc-solana': '/pay-qr/usdc-solana.jpg',
+  'usdc-sui': '/pay-qr/usdc-sui.jpg',
+  'usdc-polygon': '/pay-qr/usdc-polygon.jpg',
 } as const;
 
 export type CryptoQrAsset = keyof typeof CRYPTO_QR_FILES;

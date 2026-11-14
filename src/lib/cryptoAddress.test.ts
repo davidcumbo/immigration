@@ -26,15 +26,15 @@ describe('crypto address shape', () => {
 
 describe('crypto QR files', () => {
   it('returns only the bundled picture for a known key', () => {
-    expect(cryptoQrSrc('usdt-bep20')).toBe('/crypto-qr/usdt-bep20.jpg');
-    expect(cryptoQrSrc('usdc-base')).toBe('/crypto-qr/usdc-base.jpg');
-    expect(cryptoQrSrc('usdc-erc20')).toBe('/crypto-qr/usdc-erc20.jpg');
-    expect(cryptoQrSrc('usdc-sonic')).toBe('/crypto-qr/usdc-sonic.jpg');
-    expect(cryptoQrSrc('usdc-bep20')).toBe('/crypto-qr/usdc-bep20.jpg');
-    expect(cryptoQrSrc('usdc-arbitrum')).toBe('/crypto-qr/usdc-arbitrum.jpg');
-    expect(cryptoQrSrc('usdc-solana')).toBe('/crypto-qr/usdc-solana.jpg');
-    expect(cryptoQrSrc('usdc-sui')).toBe('/crypto-qr/usdc-sui.jpg');
-    expect(cryptoQrSrc('usdc-polygon')).toBe('/crypto-qr/usdc-polygon.jpg');
+    expect(cryptoQrSrc('usdt-bep20')).toBe('/pay-qr/usdt-bep20.jpg');
+    expect(cryptoQrSrc('usdc-base')).toBe('/pay-qr/usdc-base.jpg');
+    expect(cryptoQrSrc('usdc-erc20')).toBe('/pay-qr/usdc-erc20.jpg');
+    expect(cryptoQrSrc('usdc-sonic')).toBe('/pay-qr/usdc-sonic.jpg');
+    expect(cryptoQrSrc('usdc-bep20')).toBe('/pay-qr/usdc-bep20.jpg');
+    expect(cryptoQrSrc('usdc-arbitrum')).toBe('/pay-qr/usdc-arbitrum.jpg');
+    expect(cryptoQrSrc('usdc-solana')).toBe('/pay-qr/usdc-solana.jpg');
+    expect(cryptoQrSrc('usdc-sui')).toBe('/pay-qr/usdc-sui.jpg');
+    expect(cryptoQrSrc('usdc-polygon')).toBe('/pay-qr/usdc-polygon.jpg');
     expect(cryptoQrSrc('https://evil.example/qr.png')).toBeNull();
     expect(cryptoQrSrc('../usdt-bep20')).toBeNull();
     expect(cryptoQrSrc(null)).toBeNull();

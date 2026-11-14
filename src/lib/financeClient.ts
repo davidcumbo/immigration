@@ -320,13 +320,17 @@ export async function setBankAccountActive(id: string, active: boolean, security
   return unwrap(data as SecureActionResult | null, error);
 }
 
+/**
+ * Listed through RPCs named without "crypto" in the path. Android Chrome / ad-blockers
+ * often block `/rest/v1/crypto_*`; `/rest/v1/rpc/fin_list_pay_*` still loads.
+ */
 export async function listCryptoAssets(): Promise<CryptoAsset[]> {
-  const { data, error } = await supabase.from('crypto_assets').select('id, symbol, name, is_active, sort_order').order('sort_order');
+  const { data, error } = await supabase.rpc('fin_list_pay_assets');
   return unwrap(data as CryptoAsset[] | null, error) ?? [];
 }
 
 export async function listCryptoNetworks(): Promise<CryptoNetwork[]> {
-  const { data, error } = await supabase.from('crypto_networks').select('id, asset_id, name, chain_kind, address, qr_asset, is_active, sort_order').order('sort_order');
+  const { data, error } = await supabase.rpc('fin_list_pay_networks');
   return unwrap(data as CryptoNetwork[] | null, error) ?? [];
 }
 
