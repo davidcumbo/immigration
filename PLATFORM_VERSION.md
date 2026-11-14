@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.47** |
-| **Name** | Panfilo: remove simple path — full travel process on the graph |
+| **Version** | **1.0.48** |
+| **Name** | Panfilo: repair legacy simple refusals until AI image rebuilds |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.48 contents
+
+- Bridge: when the still-old `immigration-ai` container returns a simple-path visa refusal, `worker-panfilo` replaces it with the journey Claude stack (travel/visa process allowed)
+- Hold NDJSON tokens until the result so a refusal never flashes before the repair
+- Re-allow `claude-haiku-5-5` in `worker-panfilo` for that repair call
 
 ## 1.0.47 contents
 
