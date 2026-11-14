@@ -35,6 +35,12 @@ describe('Shorts suggestion slides', () => {
     expect(host.querySelectorAll('.shorts-suggestion-dot')).toHaveLength(3);
     expect(host.querySelector('.shorts-suggestion-dot--active')).not.toBeNull();
   });
+  it('paints a colour-wash ambient layer behind the glass tiles', () => {
+    mount(<ShortPeopleSuggestions people={[{ ...person, avatarUrl: 'https://cdn.example/a.jpg' }]} viewerId="alice" active onDismiss={vi.fn()} onContinue={vi.fn()} />);
+    expect(host.querySelector('.shorts-suggestion-ambient')).not.toBeNull();
+    expect(host.querySelector('.shorts-suggestion-ambient-blob')).not.toBeNull();
+    expect(host.querySelector('.shorts-suggestion-foreground')).not.toBeNull();
+  });
   it('tracks only visible communities and preserves the join action', () => {
     const join = vi.fn(); const group = { ...person, flag: '', bannerUrl: undefined, description: '', members: 5 };
     const render = (active: boolean) => mount(<ShortCommunitySuggestions communities={[group]} viewerId="alice" active={active} onDismiss={vi.fn()} onJoin={join} busy={false} onContinue={vi.fn()} />);

@@ -6,6 +6,8 @@ import { markCommunitySuggestionsSeen, type SuggestedCommunity } from '../../lib
 import { SuggestedPersonCard } from '../PeopleSuggestions';
 import { useLanguage } from '../../lib/LanguageContext';
 import { markPeopleSuggestionsSeen, type SuggestedPerson } from '../../lib/peopleSuggestions';
+import { flagEmojiToCountryCode } from '../../lib/flagEmoji';
+import { mediaSrc } from '../../lib/platform';
 
 const PAGE_SIZE = 4;
 
@@ -14,6 +16,39 @@ function chunkPages<T>(items: T[], size: number): T[][] {
   const pages: T[][] = [];
   for (let i = 0; i < items.length; i += size) pages.push(items.slice(i, i + size));
   return pages;
+}
+
+function communityGlowUrl(community: SuggestedCommunity): string | null {
+  const code = flagEmojiToCountryCode(community.flag || '');
+  if (code) return `https://flagcdn.com/w160/${code}.png`;
+  return community.bannerUrl || null;
+}
+
+/**
+ * Soft colour wash behind the tiles: large, heavily blurred portraits/flags so the
+ * slide picks up the same hues as the suggestions (liquid glass over a tinted canvas).
+ */
+function SuggestionAmbient({ urls }: { urls: Array<string | null | undefined> }) {
+  const srcs = urls.map((url) => (url ? mediaSrc(url) : '')).filter(Boolean).slice(0, 4);
+  if (!srcs.length) {
+    return <div className="shorts-suggestion-ambient shorts-suggestion-ambient--fallback" aria-hidden="true" />;
+  }
+  return (
+    <div className="shorts-suggestion-ambient" aria-hidden="true">
+      {srcs.map((src, index) => (
+        <img
+          key={`${src}-${index}`}
+          src={src}
+          alt=""
+          className={`shorts-suggestion-ambient-blob shorts-suggestion-ambient-blob--${index}`}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+        />
+      ))}
+      <div className="shorts-suggestion-ambient-veil" />
+    </div>
+  );
 }
 
 /** Horizontal pages of a 2×2 tile grid — swipe between pages; dots mark the active page. */
@@ -62,25 +97,33 @@ function SuggestionPages({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Slide({ title, href, empty, children, onContinue }: {
-  title: string; href: string; empty: boolean; children: React.ReactNode; onContinue: () => void;
+function Slide({ title, href, empty, glowUrls, children, onContinue }: {
+  title: string;
+  href: string;
+  empty: boolean;
+  glowUrls: Array<string | null | undefined>;
+  children: React.ReactNode;
+  onContinue: () => void;
 }) {
   const { t } = useLanguage();
   const titleId = useId();
   return (
-    <section className="shorts-people-suggestions bg-black text-white" aria-labelledby={titleId}>
-      <div className="flex w-full items-center justify-between gap-3 px-5">
-        <h2 id={titleId} className="min-w-0 truncate text-xl font-bold">{t(title)}</h2>
-        <Link to={href} className="shrink-0 text-sm font-bold text-accent">{t('seeAll')}</Link>
+    <section className="shorts-people-suggestions text-white" aria-labelledby={titleId}>
+      <SuggestionAmbient urls={glowUrls} />
+      <div className="shorts-suggestion-foreground">
+        <div className="flex w-full items-center justify-between gap-3 px-5">
+          <h2 id={titleId} className="min-w-0 truncate text-xl font-bold">{t(title)}</h2>
+          <Link to={href} className="shrink-0 text-sm font-bold text-accent">{t('seeAll')}</Link>
+        </div>
+        {empty ? <p className="px-5 text-center text-sm text-[#d7dadc]">{t('peopleSuggestionsEmpty')}</p> : children}
+        <button
+          type="button"
+          onClick={onContinue}
+          className="mx-auto flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-white hover:bg-white/10"
+        >
+          {t('peopleSuggestionsContinueShorts')} <ArrowDown size={18} />
+        </button>
       </div>
-      {empty ? <p className="px-5 text-center text-sm text-[#d7dadc]">{t('peopleSuggestionsEmpty')}</p> : children}
-      <button
-        type="button"
-        onClick={onContinue}
-        className="mx-auto flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-white hover:bg-white/10"
-      >
-        {t('peopleSuggestionsContinueShorts')} <ArrowDown size={18} />
-      </button>
     </section>
   );
 }
@@ -91,8 +134,9 @@ export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, di
 }) {
   useEffect(() => { if (active && people.length) markPeopleSuggestionsSeen(viewerId); }, [active, viewerId, people.length]);
   const pages = useMemo(() => chunkPages(people, PAGE_SIZE), [people]);
+  const glowUrls = useMemo(() => people.slice(0, 4).map((person) => person.avatarUrl), [people]);
   return (
-    <Slide title="peopleSuggestionsTitle" href="/people" empty={!people.length} onContinue={onContinue}>
+    <Slide title="peopleSuggestionsTitle" href="/people" empty={!people.length} glowUrls={glowUrls} onContinue={onContinue}>
       <SuggestionPages>
         {pages.map((page, pageIndex) => (
           <ul key={pageIndex} className="shorts-suggestion-page">
@@ -118,8 +162,9 @@ export function ShortCommunitySuggestions({ communities, viewerId, active, onCon
 } & CommunitySuggestionActions) {
   useEffect(() => { if (active && communities.length) markCommunitySuggestionsSeen(viewerId); }, [active, viewerId, communities.length]);
   const pages = useMemo(() => chunkPages(communities, PAGE_SIZE), [communities]);
+  const glowUrls = useMemo(() => communities.slice(0, 4).map(communityGlowUrl), [communities]);
   return (
-    <Slide title="communitySuggestionsTitle" href="/discover-communities" empty={!communities.length} onContinue={onContinue}>
+    <Slide title="communitySuggestionsTitle" href="/discover-communities" empty={!communities.length} glowUrls={glowUrls} onContinue={onContinue}>
       <SuggestionPages>
         {pages.map((page, pageIndex) => (
           <ul key={pageIndex} className="shorts-suggestion-page">
