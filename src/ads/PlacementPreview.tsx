@@ -151,7 +151,7 @@ function StoriesPreview({ image, video, advertiser, headline, body, cta, host, s
         <div className="flex min-w-0 items-center gap-1.5">
           <Mark name={advertiser} size="h-6 w-6 fs-10" />
           <div className="min-w-0 leading-tight">
-            <p className="truncate fs-11 font-bold text-white">{advertiser}</p>
+            <p className="truncate fs-10 font-normal text-white/90">{advertiser}</p>
             <p className="fs-10 font-semibold text-white/70">{sponsored}</p>
           </div>
         </div>
@@ -191,7 +191,7 @@ function ShortsPreview({ image, fit, advertiser, headline, body, cta, sponsored,
       </div>
       <div className="absolute inset-x-2.5 bottom-12 flex flex-col gap-1 pr-8 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
         <div className="flex min-w-0 items-center gap-1.5">
-          <p className="min-w-0 truncate fs-11 font-bold text-white">{advertiser}</p>
+          <p className="min-w-0 truncate fs-10 font-normal text-white/90">{advertiser}</p>
           <span className="shrink-0 rounded-full border border-white/30 px-1.5 py-px fs-9 font-bold text-white/85">{sponsored}</span>
         </div>
         <p className="line-clamp-2 text-xs font-bold leading-tight text-white">{headline}</p>
@@ -212,7 +212,7 @@ function ExplorePreview({ image, video, advertiser, sponsored }: View) {
           <span className="absolute left-1 top-1 max-w-[calc(100%-2rem)] truncate rounded-md bg-black/55 px-1 py-0.5 fs-9 font-bold text-white">{sponsored}</span>
           <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white"><MoreHorizontal className="h-3 w-3" aria-hidden="true" /></span>
           {video && <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
-          <span className="absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] truncate rounded-md bg-black/55 px-1 py-0.5 fs-9 font-bold text-white">{advertiser}</span>
+          <span className="absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] truncate rounded-md bg-black/55 px-1 py-0.5 fs-9 font-normal text-white/90">{advertiser}</span>
         </div>
       ) : (
         <div key={cell} aria-hidden="true" className="aspect-[3/4] bg-ads-surface" />
@@ -232,7 +232,7 @@ function CompactPreview({ image, advertiser, headline, body, cta, host, label }:
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex min-w-0 items-center gap-1.5 pr-6">
             <span className="shrink-0 rounded-md bg-ads-accent-soft px-1.5 py-0.5 fs-11 font-bold text-ads-accent-text">{label}</span>
-            <span className="truncate fs-11 font-bold text-ads-muted">{advertiser}</span>
+            <span className="truncate fs-10 font-normal text-ads-muted">{advertiser}</span>
           </div>
           <p className="line-clamp-2 text-sm font-semibold text-ads-text">{headline}</p>
           {body && <p className="mt-0.5 line-clamp-2 text-xs text-ads-muted">{body}</p>}
