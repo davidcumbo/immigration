@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.38** |
-| **Name** | Panfilo edge desk (runtime off) |
+| **Version** | **1.0.39** |
+| **Name** | Panfilo runtime stream wait (runtime off) |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Hotfix on top of **1.0.37**: Social Panfilo gate failed on the runtime path (`Não foi possível obter resposta`). `PANFILO_RUNTIME` back to **off** so Worker-owned turns work again while the queue → `apps/ai` path is fixed.
+Fix on top of **1.0.38**: after a `202` queued turn, the browser was aborting the case-session wait with the short 20 s idle clock (no keep-alive until the first token). Use a 120 s queued window (matching the panfilo consumer) and restart on every case event. `PANFILO_RUNTIME` stays **off** until the runtime path is re-gated.
+
+## 1.0.39 contents
+
+- Social + Business clients: `queuedMs` (120 s) for the case-stream wait after `202`; restart clock on each SSE event; `agent_error` → unavailable
+- `PANFILO_RUNTIME=off` until re-gate
 
 ## 1.0.38 contents
 
