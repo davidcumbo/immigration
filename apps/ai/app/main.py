@@ -535,13 +535,16 @@ async def _run_intake(
     answer_text = answer.get("text") if isinstance(answer.get("text"), str) else ""
     already = spoken.get("stream_tokens") if spoken is not None else None
     streamed = isinstance(already, list)
-    pieces = [piece for piece in already if isinstance(piece, str) and piece] if streamed else await publish_token_pieces(tid, answer_text[:2000])
+    # Tokens already sent via on_token (NDJSON) must not be re-published to Redis as
+    # the full answer — the consumer would SSE-duplicate the same text.
     if streamed:
-        await publish_token_pieces(tid, answer_text[:2000])
-    elif on_token is not None:
-        for index, piece in enumerate(pieces):
-            if isinstance(piece, str) and piece:
-                await on_token(piece, index)
+        pieces = [piece for piece in already if isinstance(piece, str) and piece]
+    else:
+        pieces = await publish_token_pieces(tid, answer_text[:2000])
+        if on_token is not None:
+            for index, piece in enumerate(pieces):
+                if isinstance(piece, str) and piece:
+                    await on_token(piece, index)
     await publish_thread_event(tid, {
         "type": "agent_response",
         "requires_human_review": requires_review,

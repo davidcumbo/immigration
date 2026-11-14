@@ -86,6 +86,7 @@ import {
 import { ATTACHMENT_REJECTED_MESSAGE, withServerSafetyRules } from './ai/safety';
 import { handlePanfiloCaseMessage, handlePanfiloCaseStream } from './panfilo/message';
 import { delegateAgentTurn, runtimeOwnsTurn, tripConversationId } from './panfilo/runtimeTurn';
+import { handleAssistantModelProxy } from './panfilo/assistantModelProxy';
 import { ASSISTANT_PROMPTS } from './ai/prompts';
 import { AI_USER_HEADER } from './ai/assistant';
 import { AI_LIMITS, isUuid } from './ai/validation';
@@ -7827,6 +7828,9 @@ const handlers = {
           if (business !== null) return business;
           return runTool({ name, args }, toolExecutorDeps(memberId, memberToken, "pt", env));
         });
+      }
+      if (pathname === "/api/internal/panfilo/assistant-chat" && request.method === "POST") {
+        return await handleAssistantModelProxy(request, env);
       }
       if (pathname === "/api/ai/assessment" && request.method === "GET") {
         return await handleAiAssessmentGet(request, url, env);

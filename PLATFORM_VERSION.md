@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.44** |
-| **Name** | Panfilo AI langgraph_postgres + admin source facts |
+| **Version** | **1.0.45** |
+| **Name** | Panfilo AI model proxy for simple chat |
 | **Declared** | 2026-11-14 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.45 contents
+
+- Wire apps/ai simple replies to Workers AI via `/api/internal/panfilo/assistant-chat` (reuse GLM/Llama stack; no model secrets on the container)
+- Stop SSE double-delivery when NDJSON already streamed tokens (Redis leftovers skipped)
+- `immigration-ai` service binding `IMMIGRATION` + ASSISTANT_MODEL_* defaults
 
 ## 1.0.44 contents
 

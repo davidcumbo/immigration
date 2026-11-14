@@ -31,11 +31,15 @@ class RetryableError extends Error {}
 
 const RUNTIME_WAIT_MS = 120_000;
 
-async function forwardToAiRuntime(event: PanfiloChatEventV1, env: Env): Promise<Record<string, unknown>> {
+async function forwardToAiRuntime(
+  event: PanfiloChatEventV1,
+  env: Env,
+  live: { ndjsonTokens: boolean } = { ndjsonTokens: false },
+): Promise<Record<string, unknown>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RUNTIME_WAIT_MS);
   try {
-    return await readRuntime(event, env, controller.signal);
+    return await readRuntime(event, env, controller.signal, live);
   } catch (error) {
     if (error instanceof RetryableError) throw error;
     if (error instanceof Error && error.name === "AbortError") {
@@ -58,7 +62,12 @@ async function callAiRuntime(env: Env, path: string, init: RequestInit): Promise
   return fetch(`${base}${path}`, init);
 }
 
-async function readRuntime(event: PanfiloChatEventV1, env: Env, signal: AbortSignal): Promise<Record<string, unknown>> {
+async function readRuntime(
+  event: PanfiloChatEventV1,
+  env: Env,
+  signal: AbortSignal,
+  live: { ndjsonTokens: boolean },
+): Promise<Record<string, unknown>> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (env.AI_RUNTIME_SHARED_SECRET) {
     headers.authorization = `Bearer ${env.AI_RUNTIME_SHARED_SECRET}`;
@@ -87,6 +96,7 @@ async function readRuntime(event: PanfiloChatEventV1, env: Env, signal: AbortSig
   const take = async (line: string) => {
     const parsed = readRuntimeLine(line);
     if (parsed.kind === "token") {
+      live.ndjsonTokens = true;
       await pushSession(event, env, `${event.event_id}:token:${parsed.index}`, "token", {
         text: parsed.text,
         index: parsed.index,
@@ -153,12 +163,20 @@ async function fanOutRedisTokens(event: PanfiloChatEventV1, env: Env): Promise<v
   }
 }
 
-async function notifySession(event: PanfiloChatEventV1, payload: Record<string, unknown>, env: Env): Promise<void> {
+async function notifySession(
+  event: PanfiloChatEventV1,
+  payload: Record<string, unknown>,
+  env: Env,
+  opts: { skipRedis: boolean } = { skipRedis: false },
+): Promise<void> {
   const answer = payload.answer as
     | { text?: string; requires_human_review?: boolean; confidence?: string }
     | undefined;
-  // Redis list is the edge-readable pub/sub channel; drain before NDJSON leftovers.
-  await fanOutRedisTokens(event, env);
+  // When NDJSON already streamed tokens, Redis leftovers are the same answer re-chunked
+  // (apps/ai publish_token_pieces after on_token) — pushing them duplicates the SSE text.
+  if (!opts.skipRedis) {
+    await fanOutRedisTokens(event, env);
+  }
   const pieces = Array.isArray(payload.stream_tokens) ? payload.stream_tokens : [];
   for (let index = 0; index < pieces.length; index += 1) {
     const piece = pieces[index];
@@ -207,18 +225,20 @@ export default {
           continue;
         }
         // Drain Redis while the model runs so tokens reach the DO before the final line.
+        // Stop the pump once NDJSON tokens arrive — Redis then only duplicates that stream.
         const redisOn = !!(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN);
+        const live = { ndjsonTokens: false };
         let pump = redisOn;
         const redisPump = (async () => {
           while (pump) {
-            await fanOutRedisTokens(body, env);
+            if (!live.ndjsonTokens) await fanOutRedisTokens(body, env);
             await new Promise((resolve) => setTimeout(resolve, 400));
           }
         })();
         try {
-          const result = await forwardToAiRuntime(body, env);
+          const result = await forwardToAiRuntime(body, env, live);
           pump = false;
-          await notifySession(body, result, env);
+          await notifySession(body, result, env, { skipRedis: live.ndjsonTokens });
           msg.ack();
         } finally {
           pump = false;
