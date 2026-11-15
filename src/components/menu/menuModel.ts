@@ -169,9 +169,10 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   //   1  Início   [ Peritos  Serviços  Estadia  Empregos ]   full-width lead (phone top)
   //                 Shorts  Turismo   Eventos  Pins                  discover
   //                 Grupos  [ Comunidade                    ]        the people
-  //                 Educação  Loja    Ajustes                        services, the account
-  //                 Guardados Ajuda   [ Créditos de IA      ]        (a visitor: "Entrar" first,
-  //                                                                   these three on page 2)
+  //                 Educação  Loja    [ Créditos de IA      ]        (member)
+  //                 Guardados Ajuda   Ajustes                        always last on page one
+  //                                                                   (visitor: these three on
+  //                                                                    page 2, under everything)
   //   2  Mais     [ Namoro & Amizade                        ]
   //               [ Destinos          ] [ Vídeos            ]
   //               [ Educação — Categorias                   ]        a picker of the nine
@@ -179,10 +180,11 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   //                 [Tema] [Idioma]     [ Reservas          ]        the preferences and the
   //                 [    ] [      ]     [ Sair              ]        account, Sair last
   const theme = ctx.theme;
-  const accountExtras: CcTile[] = [
+  // Owner, 2026-11-15: Guardados, Ajuda and Ajustes sit under every other button on the menu.
+  const menuFooter: CcTile[] = [
     { kind: 'round', ...saved },
     { kind: 'round', ...support },
-    { kind: 'pill2', ...credits },
+    { kind: 'round', ...settings },
   ];
   const compact: CcPage = {
     id: 'compact',
@@ -207,8 +209,7 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'pill3', ...community },
       { kind: 'round', ...education },
       { kind: 'round', ...market },
-      { kind: 'round', ...settings },
-      ...(ctx.signedIn ? accountExtras : []),
+      ...(ctx.signedIn ? [{ kind: 'pill2' as const, ...credits }, ...menuFooter] : []),
     ],
   };
 
@@ -287,11 +288,11 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'pill2', ...reservations },
       // Sign out is a named tile, here and only here, with the power symbol the old corner button
       // had (the owner, 2026-11-07: "o símbolo do botão de sair deve ser aquele de desligar"), and
-      // the last thing in the menu. A visitor has nothing to sign out of, and finds here instead
-      // what a member has on page one.
+      // the last thing in the menu for a member. A visitor has nothing to sign out of: Guardados,
+      // Ajuda and Ajustes land here under everything else (page one has no room once "Entrar" is on it).
       ...(ctx.signedIn
         ? [{ kind: 'pill2' as const, id: 'signout', icon: Power, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }]
-        : accountExtras),
+        : [{ kind: 'pill2' as const, ...credits }, ...menuFooter]),
       // No admin or employee row: those panels live in the staff console, whose address the
       // public app never names (src/console).
     ],
