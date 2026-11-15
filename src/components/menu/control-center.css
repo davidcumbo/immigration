@@ -556,8 +556,11 @@ body .cc-cluster-pill {
   -webkit-tap-highlight-color: transparent;
   transition: background-color 0.15s, transform 0.15s;
 }
+/* A step larger than other half-pills (owner, 2026-11-15); floor stays modest so a 320px
+   phone still fits "Serviços" / "Empregos" without wrapping or overflowing the pill. */
 body .cc-cluster-pill .cc-title {
-  font-size: clamp(13px, 4.7cqw, 15px);
+  font-size: clamp(14px, 5.2cqw, 16px);
+  line-height: 1.15;
   overflow-wrap: break-word;
   hyphens: manual;
 }
