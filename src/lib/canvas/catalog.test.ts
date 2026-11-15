@@ -203,7 +203,7 @@ describe('catalog fetch/cache behaviour', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(calls.filter((u) => u.includes('portugal.h1'))).toHaveLength(1);
     expect(calls.filter((u) => u.includes('travel-airports'))).toHaveLength(1);
-    expect(mod.FEED_CANVAS_TIER).toBe('thumb');
+    expect(mod.FEED_CANVAS_TIER).toBe('preview');
   });
 
   it('a failed manifest fetch does not poison the cache — a later call can retry', async () => {

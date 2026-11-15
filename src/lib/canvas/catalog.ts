@@ -112,12 +112,11 @@ avifProbe.then((supported) => {
 });
 
 /**
- * Feed covers and profile cartazes use the thumb tier (~10 KB avg, 320 long-edge) so the
- * list and profile header stay light on 2G and reuse the immutable Cloudflare cache.
- * Preview (~70 KB, 960) is for composers and the opened full post — never the scrolling
- * feed or the profile cartaz (owner, 2026-11-15).
+ * Display covers use the preview tier (~960 long-edge). Thumb stays for pickers/grids only.
+ * Delivery compression is Cloudflare's job — do not downshift feed/cartaz/story viewers to
+ * thumb (owner, 2026-11-15: restore Canvas sharpness; edge already optimizes).
  */
-export const FEED_CANVAS_TIER: CanvasVariantTier = 'thumb';
+export const FEED_CANVAS_TIER: CanvasVariantTier = 'preview';
 
 /** Best-format URL for a given tier — AVIF where supported, WebP otherwise. Prefer
  *  <picture> with both sources when you control the markup (the picker does); this

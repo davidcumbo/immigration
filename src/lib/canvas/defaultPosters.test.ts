@@ -66,8 +66,7 @@ describe('the profile never repeats the avatar as its cartaz', () => {
   it('draws the chosen photo, the upload or the default — and with none of them, no cartaz at all', () => {
     const page = readSource('src/pages/ProfilePage.tsx');
     expect(page).toContain('useCanvasEntry(posterCanvasId(profile))');
-    expect(page).toContain('FEED_CANVAS_TIER');
-    expect(page).toContain('backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, FEED_CANVAS_TIER)) || profile.poster_url || null}');
+    expect(page).toContain("backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || null}");
     expect(page).not.toMatch(/backgroundImage=\{[^}]*avatar_url/);
   });
 

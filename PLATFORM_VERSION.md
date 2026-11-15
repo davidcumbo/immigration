@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.94** |
-| **Name** | Restore Stories viewer; fix ad preview scroll |
+| **Version** | **1.0.95** |
+| **Name** | Restore Canvas display quality (preview/full) |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.95 contents
+
+- Feed and profile cartazes back to Canvas **preview** (~960); Stories viewers back to **full** (~1600)
+- Thumb stays for pickers/grids only — Cloudflare already optimizes delivery, so viewers must not downshift quality
 
 ## 1.0.94 contents
 
