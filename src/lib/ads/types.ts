@@ -44,6 +44,8 @@ export interface AdTargeting {
   languages: string[];
   /** `ad_context_categories.code` — matched against what is on screen, not against the person. */
   contexts: string[];
+  /** HIMMIH Business page ids the reader must have visited (retargeting). */
+  engagedPageIds: string[];
 }
 
 export interface AdUnit {
@@ -61,6 +63,8 @@ export interface AdUnit {
     messageUserId: string | null;
   };
   format: AdFormat;
+  /** Campaign objective from inventory (e.g. LEADS, MESSAGES). Null when absent. */
+  objective: string | null;
   headline: string;
   body: string | null;
   cta: AdCta;
@@ -124,6 +128,8 @@ export interface AdViewer {
   minor: boolean;
   /** When the account was created (ISO timestamp), for the new-user grace period. */
   accountCreatedAt: string | null;
+  /** Business pages this browser visited recently (retargeting). */
+  engagedPageIds: string[];
 }
 
 /** What is on screen around a slot — matched against an ad set's contexts. */
@@ -140,6 +146,7 @@ export type AdMatchReason =
   /** Search only: the ad answers what the reader searched for — a context or a country the
    *  search was about when one was recognised, otherwise its own words (searchPlan.ts). */
   | { kind: 'search'; context?: string; country?: string }
+  | { kind: 'engagedPage'; pageId: string }
   | { kind: 'broad' };
 
 /** A unit chosen for one slot, with the reasons it matched — what the card renders. */

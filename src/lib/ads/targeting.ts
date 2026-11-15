@@ -19,7 +19,7 @@ import type { AdMatchReason, AdPlacement, AdSurfaceContext, AdUnit, AdViewer } f
 
 export type AdMatch =
   | { eligible: true; reasons: AdMatchReason[] }
-  | { eligible: false; why: 'placement' | 'minor' | 'viewerCountry' | 'destination' | 'language' | 'context' };
+  | { eligible: false; why: 'placement' | 'minor' | 'viewerCountry' | 'destination' | 'language' | 'context' | 'engagedPage' };
 
 export function matchAdUnit(
   unit: AdUnit,
@@ -55,6 +55,14 @@ export function matchAdUnit(
     const context = surface.contexts.find((code) => t.contexts.includes(code));
     if (!context) return { eligible: false, why: 'context' };
     reasons.push({ kind: 'context', context });
+  }
+
+  const engagedPages = t.engagedPageIds ?? [];
+  if (engagedPages.length > 0) {
+    const viewerPages = viewer.engagedPageIds ?? [];
+    const pageId = viewerPages.find((id) => engagedPages.includes(id));
+    if (!pageId) return { eligible: false, why: 'engagedPage' };
+    reasons.push({ kind: 'engagedPage', pageId });
   }
 
   return { eligible: true, reasons: reasons.length > 0 ? reasons : [{ kind: 'broad' }] };

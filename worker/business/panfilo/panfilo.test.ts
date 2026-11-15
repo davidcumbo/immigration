@@ -132,7 +132,7 @@ describe('the tools: as the member, by product, no personal data for the model',
     expect(businessToolsFor({ ads: true }).map((tool) => tool.name)).toEqual([
       'get_ads_overview', 'list_ads_campaigns', 'list_ads', 'save_campaign_draft', 'list_ads_creatives', 'get_ads_campaign',
       'save_creative_draft', 'attach_creatives_to_campaign', 'submit_campaign_draft',
-      'list_ads_ad_sets', 'get_ads_report', 'get_ads_billing', 'list_ads_team', 'get_ads_account',
+      'list_ads_ad_sets', 'list_ads_leads', 'get_ads_report', 'get_ads_billing', 'list_ads_team', 'get_ads_account',
       'pause_ads_campaign', 'withdraw_ads_campaign', 'change_ads_campaign_budget', 'update_ads_campaign',
       'update_ads_creative', 'link_ads_account', 'unlink_ads_account', 'request_ads_verification',
       ...core,

@@ -204,6 +204,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_ads_attach_creatives: "write",
   business_ads_submit_campaign: "write",
   business_ads_list_ad_sets: "read",
+  business_ads_list_leads: "read",
   business_ads_report: "read",
   business_ads_billing_overview: "read",
   business_ads_list_members: "read",

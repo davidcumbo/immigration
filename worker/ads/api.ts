@@ -156,6 +156,9 @@ export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
   ads_admin_transfer_evidence: "admin",
   // "Promote with HIMMIH Ads" from a Talent job (database checks account, organization and job).
   ads_talent_job_reference: "read",
+  ads_post_promote_reference: "read",
+  ads_mark_campaign_promote_post: "write",
+  ads_list_leads: "read",
   // The account's look (dark, light, pink or mono), read and saved by the member for their own account only
   // (20261107140000_looks_business_ads.sql): Ads Manager always follows it.
   ads_account_preferences: "read",
@@ -178,6 +181,7 @@ const ADS_SERVICE_RPCS = new Set([
   "ads_ingest_events_v2",
   "ads_report_unit",
   "ads_inventory_preview",
+  "ads_record_site_conversion",
 ]);
 
 class AdsHttpError extends Error {

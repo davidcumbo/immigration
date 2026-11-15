@@ -38,12 +38,13 @@ interface Form {
   viewerCountries: string[];
   languages: string[];
   contexts: string[];
+  engagedPageIds: string[];
   creativeIds: string[];
 }
 
 const EMPTY: Form = {
   name: '', objective: '', budgetType: 'DAILY', budget: '', start: '', end: '', placementMode: 'auto', placements: ['FEED'], billingEvent: 'CPM',
-  bid: '', frequency: 3, destinations: [], viewerCountries: [], languages: [], contexts: [], creativeIds: [],
+  bid: '', frequency: 3, destinations: [], viewerCountries: [], languages: [], contexts: [], engagedPageIds: [], creativeIds: [],
 };
 
 function toDraft(form: Form, bookable: string[]): Record<string, unknown> {
@@ -52,6 +53,7 @@ function toDraft(form: Form, bookable: string[]): Record<string, unknown> {
   if (form.viewerCountries.length) targeting.current_countries = form.viewerCountries;
   if (form.languages.length) targeting.languages = form.languages;
   if (form.contexts.length) targeting.contexts = form.contexts;
+  if (form.engagedPageIds.length) targeting.engaged_page_ids = form.engagedPageIds;
   return {
     name: form.name.trim(),
     objective: form.objective || null,
@@ -96,6 +98,7 @@ function fromDetail(d: CampaignDetailData, bookable: string[]): Form {
     viewerCountries: t.current_countries ?? [],
     languages: t.languages ?? [],
     contexts: t.contexts ?? [],
+    engagedPageIds: t.engaged_page_ids ?? [],
     creativeIds: d.creative_ids ?? [],
   };
 }
@@ -145,7 +148,8 @@ export function CampaignBuilder() {
   const { id } = useParams();
   const [search] = useSearchParams();
   const navigate = useNavigate();
-  const { account, bootstrap, refreshSummary } = useAds();
+  const { account, bootstrap, refreshSummary, summary } = useAds();
+  const linkedPage = summary?.account.business_page ?? null;
   const { t, tn, language, locale } = useAdsT();
   const deliveryLive = useDeliveryLive();
   const detail = useRpc<CampaignDetailData>('ads_get_campaign', account && id ? { p_account_id: account.id, p_campaign_id: id } : null);
@@ -244,6 +248,28 @@ export function CampaignBuilder() {
   }, [id, ready, account, jobParam, jobRef, t]);
   const jobUrl = jobRef ? `${window.location.origin.replace('://ads.', '://')}${jobRef.path}` : '';
 
+  // "Promote post" from HIMMIH social (`?post=…`): database checks author/page ownership; prefills POST_ENGAGEMENT.
+  const [postRef, setPostRef] = useState<{ id: string; title: string; path: string; has_image: boolean } | null>(null);
+  const postParam = search.get('post');
+  const promoteMarked = useRef(false);
+  useEffect(() => {
+    if (id || !ready || !account || !postParam || !/^[0-9a-f-]{36}$/i.test(postParam) || postRef) return;
+    let alive = true;
+    rpc<{ id: string; title: string; path: string; has_image: boolean }>('ads_post_promote_reference', { p_account_id: account.id, p_post_id: postParam })
+      .then((ref) => {
+        if (!alive || !ref) return;
+        setPostRef(ref);
+        setForm((current) => (current.name || current.objective ? current : {
+          ...current,
+          name: t('builder.postName', { title: ref.title || t('builder.postFallback') }).slice(0, 120),
+          objective: 'POST_ENGAGEMENT',
+        }));
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [id, ready, account, postParam, postRef, t]);
+  const postUrl = postRef ? `${window.location.origin.replace('://ads.', '://')}${postRef.path}` : '';
+
   const save = useCallback(async (): Promise<boolean> => {
     if (!account) return false;
     if (inFlight.current) await inFlight.current;
@@ -265,8 +291,14 @@ export function CampaignBuilder() {
         else writeBackup(key, { form: formRef.current, version: result.version, campaignId: result.id, at: Date.now() });
         if (wasNew) {
           clearBackup(backupKey(account.id, null));
-          // The URL now names the saved draft (and the current step), so a reload resumes here.
-          navigate(`/campaigns/${result.id}/edit?step=${stepRef.current === 'payment' ? 'review' : stepRef.current}`, { replace: true });
+          // Keep ?post= on the first save URL so a reload still shows the promote banner; step resumes here.
+          const stepQ = stepRef.current === 'payment' ? 'review' : stepRef.current;
+          const postQ = postParam && /^[0-9a-f-]{36}$/i.test(postParam) ? `&post=${encodeURIComponent(postParam)}` : '';
+          navigate(`/campaigns/${result.id}/edit?step=${stepQ}${postQ}`, { replace: true });
+          if (postParam && !promoteMarked.current) {
+            promoteMarked.current = true;
+            void rpc('ads_mark_campaign_promote_post', { p_account_id: account.id, p_campaign_id: result.id }).catch(() => undefined);
+          }
         }
         return true;
       } catch (err) {
@@ -284,7 +316,7 @@ export function CampaignBuilder() {
     } finally {
       if (inFlight.current === run) inFlight.current = null;
     }
-  }, [account, navigate, bookable, t]);
+  }, [account, navigate, bookable, t, postParam]);
 
   // Autosave: every edit is backed up locally at once and saved to the server shortly after.
   function update(patch: Partial<Form>) {
@@ -419,6 +451,17 @@ export function CampaignBuilder() {
           </Notice>
         </div>
       )}
+      {postRef && (
+        <div className="mb-4">
+          <Notice tone="info">
+            <span className="block">{t('builder.postBanner', { title: postRef.title || t('builder.postFallback') })}</span>
+            <span className="mt-2 flex flex-wrap items-center gap-2">
+              <input readOnly value={postUrl} aria-label={t('builder.postLink')} className="ads-input min-w-0 flex-1" onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" className="ads-btn" onClick={() => { void navigator.clipboard?.writeText(postUrl); }}>{t('builder.jobCopy')}</button>
+            </span>
+          </Notice>
+        </div>
+      )}
       {saveState === 'conflict' && <div className="mb-4"><ErrorNote message={t('builder.conflict')} onRetry={() => window.location.reload()} /></div>}
 
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_18rem]">
@@ -469,6 +512,22 @@ export function CampaignBuilder() {
                   </div>
                 </fieldset>
                 <p className="text-xs text-ads-muted">{t('builder.sensitiveNote')}</p>
+                {linkedPage ? (
+                  <label className="flex items-start gap-2 text-sm text-ads-text-2">
+                    <input
+                      type="checkbox"
+                      className="ads-checkbox mt-0.5"
+                      checked={form.engagedPageIds.includes(linkedPage.id)}
+                      onChange={(e) => update({
+                        engagedPageIds: e.target.checked ? [linkedPage.id] : form.engagedPageIds.filter((id) => id !== linkedPage.id),
+                      })}
+                    />
+                    <span>
+                      <span className="block font-semibold text-ads-text">{t('builder.retargetPage')}</span>
+                      <span className="block text-xs text-ads-muted">{t('builder.retargetPageBody', { page: linkedPage.name })}</span>
+                    </span>
+                  </label>
+                ) : null}
                 <Advanced>
                   <MultiSelect label={t('builder.viewerNow')} options={countryOptions} value={form.viewerCountries} onChange={(v) => update({ viewerCountries: v })} placeholder={t('builder.anywhere')} />
                 </Advanced>

@@ -57,6 +57,7 @@ import { SpecialistNotice } from '../components/specialist/SpecialistNotice';
 import { useHubBusinessProfile } from '../lib/professionalHub';
 import { fetchPublicSpecialistProfile } from '../lib/publicSeoDetail';
 import { fetchReviewSummaries } from '../lib/specialistsDirectory';
+import { recordPageEngagement } from '../lib/ads/engagementAudience';
 import {
   SPECIALIST_SUMMARY_COLUMNS, isActiveSpecialist, isProfileTabId, profileRow, specialistTabs,
   type ProfileTabId, type SpecialistStats, type SpecialistSummary,
@@ -382,6 +383,10 @@ export function ProfilePage() {
   // Listed (approved, not deactivated): what visitors see as a specialist. The owner sees the
   // professional facts and the Hub in any status, and the notice says why the rest is not there.
   const isSpecialist = isActiveSpecialist(specialist);
+  // Retargeting: remember that this device opened the business page (local only; see engagementAudience).
+  useEffect(() => {
+    if (isSpecialist && specialist?.id) recordPageEngagement(specialist.id);
+  }, [isSpecialist, specialist?.id]);
   const tabs = specialistTabs(specialist, { isOwner: isOwnProfile });
   // A remembered or deep-linked tab this profile does not have (a specialist tab on a member's
   // profile) shows the default instead of an empty pane.

@@ -2,12 +2,20 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.79** |
-| **Name** | Platform menu: Guardados, Ajuda, Ajustes at the bottom |
+| **Version** | **1.0.80** |
+| **Name** | Ads money path: Boost, Leads, Pixel, Retargeting |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.80 contents
+
+- Boost / Promote Post from HIMMIH social → Ads Manager (`?post=`, source `promote_post`, flag `ads.promote_post` on)
+- Lead Ads: native HIMMIH form (`LeadAdForm`), `ad_leads`, Ads Manager Leads page, Panfilo `list_ads_leads`
+- Pixel: `himmih_click` on LINK_CLICK → conversion tokens → `GET /api/public/ads/pixel`
+- Retargeting: `engaged_page_ids` targeting + local page-visit audience; CampaignBuilder checkbox for linked page
+- Panfilo understands LEADS / MESSAGES / POST_ENGAGEMENT and engaged_page_ids drafts
 
 ## 1.0.79 contents
 

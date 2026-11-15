@@ -135,6 +135,9 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
   // every surface draws, so a surface that does not play video still shows the ad whole.
   const format = value.format === 'IMAGE' || value.format === 'VIDEO' ? value.format : null;
   if (!format) return null;
+  const objective = typeof value.objective === 'string' && /^[A-Z_]{2,40}$/.test(value.objective)
+    ? value.objective
+    : null;
   const video = format === 'VIDEO' ? parseVideo(value.video) : null;
   if (format === 'VIDEO' && !video) return null;
   const image = video ? { url: video.poster, width: video.width, height: video.height } : parseImage(value.image);
@@ -181,6 +184,7 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
       messageUserId,
     },
     format,
+    objective,
     headline,
     body,
     cta,
@@ -198,6 +202,7 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
       viewerCountries: codes(targeting.viewer_countries, COUNTRY_RE, (c) => c.toUpperCase()),
       languages: codes(targeting.languages, LANGUAGE_RE, (c) => c.toLowerCase()),
       contexts: codes(targeting.contexts, CONTEXT_RE, (c) => c.toUpperCase()),
+      engagedPageIds: codes(targeting.engaged_page_ids, UUID_RE, (c) => c.toLowerCase()),
     },
     highRisk: value.high_risk === true,
     preview: preview && value.preview === true,
