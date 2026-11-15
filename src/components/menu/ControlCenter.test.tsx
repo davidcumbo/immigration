@@ -67,7 +67,7 @@ function Where() {
   at = l.pathname + l.search;
   return null;
 }
-function Host({ signedIn, variant }: { signedIn: boolean; variant: 'phone' | 'panel' }) {
+function Host({ signedIn, variant, user }: { signedIn: boolean; variant: 'phone' | 'panel'; user?: { name: string } | null }) {
   const [open, setOpen] = React.useState(true);
   return (
     <>
@@ -78,6 +78,7 @@ function Host({ signedIn, variant }: { signedIn: boolean; variant: 'phone' | 'pa
       hideRoutes={hidden}
       pages={pages}
       onClose={() => { closes += 1; setOpen(false); }}
+      user={user === undefined ? (signedIn ? { name: 'Maria' } : null) : user}
       onCreate={signedIn ? (action) => { created.push(action); } : undefined}
       t={() => ''}
       languageCode="PT"
@@ -86,11 +87,11 @@ function Host({ signedIn, variant }: { signedIn: boolean; variant: 'phone' | 'pa
     </>
   );
 }
-function mount(signedIn = true, variant: 'phone' | 'panel' = 'phone') {
+function mount(signedIn = true, variant: 'phone' | 'panel' = 'phone', user?: { name: string } | null) {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  act(() => root!.render(<MemoryRouter><Host signedIn={signedIn} variant={variant} /></MemoryRouter>));
+  act(() => root!.render(<MemoryRouter><Host signedIn={signedIn} variant={variant} user={user} /></MemoryRouter>));
 }
 const corner = (name: string) => document.querySelector(`.cc-top button[aria-label="${name}"]`) as HTMLButtonElement;
 // jsdom traverses history in a task of its own — a slow one on a loaded machine.
@@ -172,6 +173,23 @@ describe('the corners', () => {
   it('Back on the left, the "+" on the right, each named', () => {
     const corners = [...document.querySelectorAll('.cc-top button')].map((b) => b.getAttribute('aria-label'));
     expect(corners).toEqual(['Voltar', 'Criar']);
+  });
+
+  it('puts the member name between Back and "+", with no language glyph', () => {
+    const top = document.querySelector('.cc-top')!;
+    expect(top.querySelector('.cc-top-name')?.textContent).toBe('Maria');
+    expect(top.querySelector('svg.lucide-languages')).toBeNull();
+    const kids = [...top.children].map((el) => el.className);
+    expect(kids[0]).toContain('cc-corner');
+    expect(kids[1]).toContain('cc-top-name');
+    expect(kids[2]).toContain('cc-corner');
+  });
+
+  it('a visitor sees the brand between Back and an empty right corner', () => {
+    act(() => root?.unmount());
+    mount(false);
+    expect(document.querySelector('.cc-top-name')?.textContent).toBe('HIMMIH TRIP');
+    expect([...document.querySelectorAll('.cc-top button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Voltar']);
   });
 
   it('Back pops the step the menu holds, which is what closes it', async () => {

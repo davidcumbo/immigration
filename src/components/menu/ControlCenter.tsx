@@ -3,9 +3,8 @@ import { useScrollLock } from '../../lib/scrollLock';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
-import { ArrowLeft, ChevronsUpDown, Languages, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronsUpDown, Plus } from 'lucide-react';
 import { CREATE_ACTIONS, type CreateAction } from '../createActions';
-import { Avatar } from '../Avatar';
 import { usePlatformReducedMotion } from '../ui/PlatformMotion';
 import { motionSprings } from '../../lib/motion';
 import { useBackDismiss, type BackDismiss } from '../../hooks/useGoBack';
@@ -14,12 +13,12 @@ import type { CcItem, CcPage, CcPickOption, CcTile } from './menuModel';
 import './control-center.css';
 
 /**
- * The platform menu, drawn like the iOS Control Center the owner supplied: a top bar with the
- * "+" (or a visitor's "Entrar") and the close button, a status line, then pages of glass tiles
- * on a four-column grid (round buttons, clusters of four round buttons, pills, squares, tall
- * pills) with the page pager on the right edge. `phone` is a full-screen overlay over a blurred
- * page; `panel`, the desktop rail's "Mais", is a floating glass card holding the same menu as a list
- * of rows drawn like the rail's own (MenuList), with the same corners, status line and pickers.
+ * The platform menu, drawn like the iOS Control Center the owner supplied: a top bar with Back,
+ * the member's name, and the "+" (empty for a visitor), then pages of glass tiles on a four-column
+ * grid (round buttons, clusters of four round buttons, pills, squares, tall pills) with the page
+ * pager on the right edge. `phone` is a full-screen overlay over a blurred page; `panel`, the
+ * desktop rail's "Mais", is a floating glass card holding the same menu as a list of rows drawn
+ * like the rail's own (MenuList), with the same corners and pickers.
  *
  * It renders what it is given (menuModel.ts decides the content) and owns only presentation:
  * the portal, the pager, and the open/close behaviour — its motion, and the history step that
@@ -339,7 +338,7 @@ function ListRowView({ row, index }: { row: ListRow; index: number }) {
   const style = { ['--cc-i' as string]: index } as React.CSSProperties;
   if (row.kind === 'picker') {
     // Its name only, as every rail row: in the slim card the current choice beside it cut the name
-    // ("Aparên…"). The glyph already tells it (the moon or the sun; the status line's "PT"), and the
+    // ("Aparên…"). The glyph already tells it (the moon or the sun; the language tall's badge), and the
     // picker it opens names it.
     return (
       <button type="button" className="cc-row" style={style} aria-haspopup="dialog" onClick={() => cc.openPicker(row.tile.id)}>
@@ -401,7 +400,7 @@ function renderTile(tile: CcTile, index: number) {
 }
 
 function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boolean }) {
-  const { pages, onClose, user, onCreate, languageCode, labels, variant, back } = props;
+  const { pages, onClose, user, onCreate, labels, variant, back } = props;
   // The "+"'s picker (the owner, 2026-11-07: "deve abrir como abre o botão de línguas"): the Feed
   // bar's own create actions (createActions.ts), one full-colour circle each; choosing one closes the
   // menu and the Feed performs it, once the menu's history step is gone.
@@ -507,20 +506,20 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
   // On the phone the empty space around the tiles dismisses the menu, as in the reference.
   const dismissOnEmpty = (e: React.MouseEvent) => {
     if (variant !== 'phone') return;
-    if (!(e.target as HTMLElement).closest('.cc-glass, .cc-round, .cc-pager, .cc-status')) onClose();
+    if (!(e.target as HTMLElement).closest('.cc-glass, .cc-round, .cc-pager, .cc-top-name')) onClose();
   };
 
   return (
     <CcContext.Provider value={ctx}>
-      {/* The two corners (the owner, 2026-11-07). Left: Back, the very step the phone's own Back key
-          takes (useBackDismiss) — the way out, with the scrim, Escape and that key; with a picker open
-          it returns to the grid. Right: the Feed bar's "+", which opens its create options in a
-          picker, as the sliders do; it turns into an X while that picker is open, as the Feed's does.
-          Sign out is the Sair tile on the second page. */}
+      {/* The top bar (owner, 2026-11-15): Back | member name | "+". Left: Back, the very step the
+          phone's own Back key takes (useBackDismiss). Centre: the signed-in name (or the brand for
+          a visitor) — no language glyph. Right: the Feed bar's "+", which opens its create options
+          in a picker; it turns into an X while that picker is open. Sign out is the Sair tile. */}
       <div className="cc-top">
         <button type="button" className="cc-glass ui-liquid cc-corner" aria-label={labels.back} title={labels.back} onClick={() => (pickerOpen ? pickerBack() : back.back())}>
           <ArrowLeft aria-hidden="true" />
         </button>
+        <span className="cc-top-name">{user?.name || labels.brand}</span>
         {onCreate ? (
           <button
             type="button"
@@ -535,20 +534,6 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
             <Plus aria-hidden="true" />
           </button>
         ) : <span className="cc-corner" aria-hidden="true" />}
-      </div>
-
-      <div className="cc-status">
-        <span>
-          {user ? (
-            <>
-              <span className="cc-status-avatar"><Avatar src={user.avatarUrl} className="w-full h-full" /></span>
-              <span className="cc-status-name">{user.name}</span>
-            </>
-          ) : (
-            <span className="cc-status-name">{labels.brand}</span>
-          )}
-        </span>
-        <span aria-hidden="true"><Languages />{languageCode}</span>
       </div>
 
       {/* The pages, the tab strip and — over both, when open — a slider's picker. `data-picker` blurs
