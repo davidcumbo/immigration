@@ -1,0 +1,22 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const page = readFileSync(path.join(process.cwd(), 'src/pages/AccommodationsPage.tsx'), 'utf8');
+
+describe('accommodations directory matches platform chrome', () => {
+  it('uses the shared directory search, filter dialog and empty state', () => {
+    expect(page).toContain('DirectorySearchBar');
+    expect(page).toContain('FilterDialog');
+    expect(page).toContain('UiEmptyState');
+    expect(page).not.toContain('PageFilterBar');
+  });
+
+  it('keeps list and detail inside ui-page / ui-shell with platform pills', () => {
+    expect(page).toContain('ui-page');
+    expect(page).toContain('ui-shell');
+    expect(page).toContain('ui-pill ui-pill--primary');
+    expect(page).not.toContain('bg-black');
+    expect(page).not.toContain('bg-cta');
+  });
+});
