@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { safeExternalHref } from './safeUrl';
+import { openSafeExternalUrl } from './openSafeExternalUrl';
 
 /** The HIMMIH Ads host next to the social app (immitrip.com → ads.immitrip.com). */
 export function adsOriginFromSocial(): string {
@@ -32,6 +32,5 @@ export async function fetchPromotePostTargets(postId: string): Promise<PromotePo
 }
 
 export function openPromotePost(accountId: string, postId: string): void {
-  const href = safeExternalHref(adsPromotePostUrl(accountId, postId));
-  if (href) window.open(href, '_blank', 'noopener,noreferrer');
+  openSafeExternalUrl(adsPromotePostUrl(accountId, postId));
 }
