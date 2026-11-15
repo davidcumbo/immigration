@@ -2,17 +2,22 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.99** |
+| **Version** | **1.0.100** |
 | **Name** | Accommodations page uses platform directory design |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
-## 1.0.99 contents
+## 1.0.100 contents
 
 - Estadia / Alojamento matches Jobs & Serviços: `DirectorySearchBar`, `FilterDialog`, `UiEmptyState`, `ui-card--padded` list cards, stacked detail in `ui-page` / `ui-shell`
 - Removed marketplace black overlays and raw CTA fills; contact uses `ui-pill--primary`; create form uses platform `Switch`
+
+## 1.0.99 contents
+
+- Settings › Aparência (Escuro / Claro / Pink / Preto e branco) saves again to `profiles.theme`
+- Cause: `content_quality_prefs_valid` was revoked from `authenticated` while still used by a CHECK on every profile UPDATE; grant restored like accessibility
 
 ## 1.0.98 contents
 
