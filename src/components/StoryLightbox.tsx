@@ -23,11 +23,14 @@ import { UserActionMenu } from './UserActionMenu';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { useAdInventory } from '../lib/ads/inventory';
 import { useAdViewer } from '../lib/ads/viewer';
-import { buildStorySlides, type StorySlide } from '../lib/ads/storiesPlan';
+import { buildStorySlides, seedStoryAdIndex, seedStoryAdSlide, type StorySlide } from '../lib/ads/storiesPlan';
 import { releaseUnseenSlots } from '../lib/ads/delivery';
 import { trackAdOpen } from '../lib/ads/exposure';
 import type { AdSlotChoice } from '../lib/ads/types';
 import { StoryAdSlide } from './ads/StoryAdSlide';
+
+/** Coverflow opened an ads-only strip card — no organic story id to anchor on. */
+export const STORIES_AD_PREVIEW_ID = '__stories_ad_preview__';
 import { markStorySeen } from '../lib/storySeen';
 import { StoryEndSlide } from './StoryEndSlide';
 import { useStoryBox } from './story/useStoryBox';
@@ -133,6 +136,11 @@ interface StoryLightboxProps {
    * see `stories` below — including one the caller no longer holds.
    */
   allowance?: StoryAllowance;
+  /**
+   * A STORIES unit tapped on the Home coverflow: open on that creative as a StoryAdSlide
+   * preview. The CTA (not the strip tap) opens `/publicidade`.
+   */
+  seedAd?: AdSlotChoice | null;
 }
 
 /**
@@ -264,6 +272,7 @@ export function StoryLightbox({
   onClose,
   endPrompt = false,
   allowance,
+  seedAd = null,
 }: StoryLightboxProps) {
   // The list is FROZEN for as long as a story stays open. Callers hand down a list that
   // is recomputed under the reader — a refetch on window focus, a personalised ranking
@@ -274,10 +283,15 @@ export function StoryLightbox({
   // change shape because a background query landed. The snapshot follows the live list
   // while nothing is open, and is replaced if the open id is not in it (a story opened
   // that arrived after the snapshot was taken).
+  const adsOnlyPreview = activeId === STORIES_AD_PREVIEW_ID && !!seedAd;
   const groupedLive = useMemo(() => groupByAuthor(liveStories), [liveStories]);
   const frozenStories = useRef<LightboxStory[]>(groupedLive);
-  if (activeId === null || !frozenStories.current.some((s) => s.id === activeId)) {
-    frozenStories.current = groupedLive;
+  if (
+    activeId === null
+    || adsOnlyPreview
+    || (!adsOnlyPreview && !frozenStories.current.some((s) => s.id === activeId))
+  ) {
+    frozenStories.current = adsOnlyPreview ? [] : groupedLive;
   }
   // Frozen against everything but a block (lightboxStoriesAllowed).
   const frozen = frozenStories.current;
@@ -287,7 +301,8 @@ export function StoryLightbox({
     [frozen, sessionBlocked, allowance],
   );
   // The story being read is one of them: the viewer leaves it, as it does after the reader acts on it.
-  const activeWithdrawn = activeId !== null && frozen.some((s) => s.id === activeId) && !stories.some((s) => s.id === activeId);
+  const activeWithdrawn = activeId !== null && !adsOnlyPreview
+    && frozen.some((s) => s.id === activeId) && !stories.some((s) => s.id === activeId);
   useEffect(() => {
     if (activeWithdrawn) onClose();
   }, [activeWithdrawn, onClose]);
@@ -309,14 +324,30 @@ export function StoryLightbox({
   const adsEnabled = !!session && (endPrompt || activeId !== null);
   const { inventory: adInventory } = useAdInventory(adsEnabled);
   const adViewer = useAdViewer(adsEnabled);
-  const slidesRef = useRef<{ forStories: LightboxStory[]; slides: StorySlide<LightboxStory>[]; adsReady: boolean } | null>(null);
+  const slidesRef = useRef<{
+    forStories: LightboxStory[];
+    slides: StorySlide<LightboxStory>[];
+    adsReady: boolean;
+    seedUnitId: string | null;
+  } | null>(null);
+  const seedUnitId = seedAd?.unit.id ?? null;
   if (activeId === null) {
     slidesRef.current = null;
-  } else if (!slidesRef.current || slidesRef.current.forStories !== stories) {
+  } else if (
+    !slidesRef.current
+    || slidesRef.current.forStories !== stories
+    || slidesRef.current.seedUnitId !== seedUnitId
+  ) {
+    const anchorId = adsOnlyPreview ? null : activeId;
+    let built = adsOnlyPreview && seedAd
+      ? seedStoryAdSlide([], seedAd, null)
+      : buildStorySlides(stories, adInventory, adViewer, Date.now());
+    if (seedAd && !adsOnlyPreview) built = seedStoryAdSlide(built, seedAd, anchorId);
     slidesRef.current = {
       forStories: stories,
-      slides: buildStorySlides(stories, adInventory, adViewer, Date.now()),
-      adsReady: !!adInventory && !!adViewer,
+      slides: built,
+      adsReady: adsOnlyPreview || (!!adInventory && !!adViewer),
+      seedUnitId,
     };
   }
   const [, setSlidesVersion] = useState(0);
@@ -610,7 +641,12 @@ export function StoryLightbox({
   const [offSlide, setOffSlide] = useState<number | null>(null);
   const offSlideRef = useRef<number | null>(null);
   offSlideRef.current = offSlide;
-  useEffect(() => { if (!story) { setOffSlide(null); setAdMenuOpen(false); } }, [!!story]);
+  useEffect(() => {
+    if (!story && !adsOnlyPreview) {
+      setOffSlide(null);
+      setAdMenuOpen(false);
+    }
+  }, [!!story, adsOnlyPreview]);
   const atEnd = endPrompt && offSlide === slides.length;
   const adSlide = offSlide !== null && offSlide < slides.length && slides[offSlide]?.kind === 'ad' ? slides[offSlide] : null;
 
@@ -619,17 +655,35 @@ export function StoryLightbox({
   // (a pixel offset into them) stays exactly where the reader is. Once per opening.
   useEffect(() => {
     const current = slidesRef.current;
-    if (!current || current.adsReady || !adInventory || !adViewer || activeId === null) return;
+    if (!current || current.adsReady || !adInventory || !adViewer || activeId === null || adsOnlyPreview) return;
     if (offSlideRef.current !== null) return; // on the end slide: leave the layout alone
     const at = current.forStories.findIndex((s) => s.id === activeId);
     if (at < 0) return;
+    let built = buildStorySlides(current.forStories, adInventory, adViewer, Date.now(), { onlyAfterStoryIndex: at });
+    if (seedAd) built = seedStoryAdSlide(built, seedAd, activeId);
     slidesRef.current = {
       forStories: current.forStories,
-      slides: buildStorySlides(current.forStories, adInventory, adViewer, Date.now(), { onlyAfterStoryIndex: at }),
+      slides: built,
       adsReady: true,
+      seedUnitId: seedAd?.unit.id ?? null,
     };
     setSlidesVersion((v) => v + 1);
-  }, [adInventory, adViewer, activeId]);
+  }, [adInventory, adViewer, activeId, adsOnlyPreview, seedAd]);
+
+  // Coverflow opened on a strip ad: land on that StoryAdSlide preview (not `/publicidade`).
+  const seedSnapDone = useRef<string | null>(null);
+  useEffect(() => {
+    if (!seedAd || activeId === null) {
+      seedSnapDone.current = null;
+      return;
+    }
+    const token = `${activeId}:${seedAd.unit.id}`;
+    if (seedSnapDone.current === token) return;
+    const i = seedStoryAdIndex(slides, seedAd.unit.id);
+    if (i < 0) return;
+    seedSnapDone.current = token;
+    setOffSlide(i);
+  }, [seedAd, activeId, slides]);
 
   // The end prompt hands the composer a file the reader picked before it opened.
   const [composerOpen, setComposerOpen] = useState(false);
@@ -644,16 +698,22 @@ export function StoryLightbox({
     return () => observer.disconnect();
     // Re-attached only when the panel itself mounts/unmounts — the scroll element does not
     // exist while the viewer is closed.
-  }, [!!story]);
+  }, [!!story || adsOnlyPreview]);
 
   const snapToActive = useCallback(() => {
     const el = scrollElRef.current;
     const height = el?.clientHeight ?? 0;
-    if (!el || storySlide < 0 || !height) return;
-    const target = (offSlideRef.current ?? storySlide) * height;
+    const anchor = offSlideRef.current ?? storySlide;
+    if (!el || anchor < 0 || !height) return;
+    const target = anchor * height;
     if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
     applyCube();
   }, [storySlide, applyCube]);
+
+  useEffect(() => {
+    if (!seedAd || offSlide === null) return;
+    snapToActive();
+  }, [seedAd, offSlide, snapToActive]);
 
   // Whether the index change React is about to render came from the reader's own scrolling.
   // If it did, the effect below MUST leave the scroll alone: the browser is mid-gesture and
@@ -719,11 +779,12 @@ export function StoryLightbox({
   const go = useCallback(
     (dir: number) => {
       const el = scrollElRef.current;
-      if (!el || storySlide < 0) return;
+      const from = offSlideRef.current ?? storySlide;
+      if (!el || from < 0) return;
       // Counted in SLIDES (stories and sponsored slides); the end-of-tray slide is one more slot
       // past the last one, when there is one.
       const lastSlot = endPrompt ? slides.length : slides.length - 1;
-      const next = (offSlideRef.current ?? storySlide) + dir;
+      const next = from + dir;
       // From the end page, "next" carries on to the first story again (the owner, 2026-10-09).
       if (endPrompt && dir > 0 && next > lastSlot) {
         el.scrollTo({ top: 0, behavior: 'auto' });
@@ -743,9 +804,9 @@ export function StoryLightbox({
    *  seconds reads as a bug. Closing is always the reader's own act: the X, Escape, or a
    *  tap outside. (`go` refuses to step past the last slot, so this needs no bounds check.) */
   const advanceOrClose = useCallback(() => {
-    if (index < 0) return;
+    if (index < 0 && !adsOnlyPreview) return;
     go(1);
-  }, [index, go]);
+  }, [index, go, adsOnlyPreview]);
 
   // Paused for any reason a person is doing something OTHER than reading the current
   // slide: a sheet/menu/dialog is open over it, or they are typing a reply, or the tab
@@ -772,13 +833,17 @@ export function StoryLightbox({
 
   const timedProgress = useAutoAdvanceProgress({
     // A sponsored slide runs on the timer whatever the story behind it is — unless its video plays.
-    active: !!story && (onAd ? !adVideoPlaying : !isVideoStory),
+    active: (!!story || adsOnlyPreview) && (onAd ? !adVideoPlaying : !isVideoStory),
     durationMs: autoAdvanceDurationMs,
     paused: advancePaused,
     // Different on the end slide, so stepping BACK to the last story restarts its timer at
     // zero instead of resuming from a full bar — which would complete instantly and carry
     // the reader straight back to the end slide they just left.
-    resetKey: story ? (onAd ? `ad:${offSlide}` : atEnd ? `${story.id}:end` : story.id) : undefined,
+    resetKey: onAd
+      ? `ad:${offSlide}`
+      : story
+        ? (atEnd ? `${story.id}:end` : story.id)
+        : undefined,
     onComplete: advanceOrClose,
   });
 
@@ -807,7 +872,7 @@ export function StoryLightbox({
   // regardless of panel size: this dialog is a fixed, full-viewport z-[100]
   // layer, so the nav underneath is already fully covered without hiding it.
   useEffect(() => {
-    if (!story) return;
+    if (!story && !adsOnlyPreview) return;
     const onKey = (e: KeyboardEvent) => {
       // The composer is open over the viewer: its keys are not the viewer's.
       if (composerOpen) return;
@@ -822,7 +887,7 @@ export function StoryLightbox({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [story, go, onClose, composerOpen]);
+  }, [story, adsOnlyPreview, go, onClose, composerOpen]);
 
   // One view per story per opening. Still non-blocking — a view counter is not worth
   // interrupting someone's reading over — but no longer SILENT.
@@ -957,9 +1022,11 @@ export function StoryLightbox({
   // number you can hand to a duration.
   const MOVE = { duration: 0.34, ease: [0.22, 1, 0.36, 1] as const };
 
+  const showViewer = !!story || adsOnlyPreview;
+
   const body = (
     <AnimatePresence>
-      {story && (
+      {showViewer && (
         <div
           key="story-lightbox"
           role="dialog"

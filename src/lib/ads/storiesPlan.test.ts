@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildStorySlides } from './storiesPlan';
+import { buildStorySlides, seedStoryAdIndex, seedStoryAdSlide } from './storiesPlan';
 import { deliverySession, resetDeliverySession } from './delivery';
 import { testInventory, testUnit, testViewer } from './testFixtures';
+import type { AdSlotChoice } from './types';
 
 const NOW = Date.parse('2026-10-05T12:00:00Z');
 
@@ -89,5 +90,35 @@ describe('buildStorySlides', () => {
     const ad = about.find((s) => s.kind === 'ad');
     expect(ad && ad.kind === 'ad' ? ad.choice.reasons : null).toEqual([{ kind: 'context', context: 'FLIGHTS' }]);
     expect(ad && ad.kind === 'ad' ? ad.choice.placement : null).toBe('STORIES');
+  });
+});
+
+describe('seedStoryAdSlide', () => {
+  const seed = (): AdSlotChoice => ({
+    unit: testUnit({ placements: ['STORIES'], id: 'seed-unit' }),
+    placement: 'STORIES',
+    slotKey: 'STORIES:seed',
+    reasons: [{ kind: 'broad' }],
+    preview: false,
+  });
+
+  it('opens an ads-only tray on the seeded creative', () => {
+    const slides = seedStoryAdSlide([], seed(), null);
+    expect(slides).toHaveLength(1);
+    expect(seedStoryAdIndex(slides, 'seed-unit')).toBe(0);
+  });
+
+  it('inserts the seeded creative after the tapped story', () => {
+    const base = buildStorySlides(
+      tray(2, 1),
+      testInventory([testUnit({ placements: ['STORIES'], frequencyCapPerDay: null })], {
+        storiesAfterGroups: 2,
+        maxAdsPerSession: 100,
+      }),
+      testViewer(),
+      NOW,
+    );
+    const slides = seedStoryAdSlide(base, seed(), 'p0s0');
+    expect(seedStoryAdIndex(slides, 'seed-unit')).toBe(1);
   });
 });

@@ -96,3 +96,38 @@ export function buildStorySlides<S extends StoryLike>(
   }
   return slides;
 }
+
+/**
+ * Places a strip-tapped STORIES unit into the viewer tray so the reader lands on that same
+ * creative as a StoryAdSlide preview (CTA still opens `/publicidade`). Dedupes any auction
+ * slide that already uses the same unit id.
+ */
+export function seedStoryAdSlide<S extends StoryLike>(
+  slides: readonly StorySlide<S>[],
+  seed: AdSlotChoice,
+  afterStoryId: string | null,
+): StorySlide<S>[] {
+  const seeded: StorySlide<S> = { kind: 'ad', key: `ad:seed:${seed.unit.id}`, choice: seed };
+  const withoutDup = slides.filter(
+    (slide) => !(slide.kind === 'ad' && slide.choice.unit.id === seed.unit.id),
+  );
+  if (!afterStoryId) return [seeded, ...withoutDup];
+  const out: StorySlide<S>[] = [];
+  let inserted = false;
+  for (const slide of withoutDup) {
+    out.push(slide);
+    if (!inserted && slide.kind === 'story' && slide.story.id === afterStoryId) {
+      out.push(seeded);
+      inserted = true;
+    }
+  }
+  if (!inserted) out.unshift(seeded);
+  return out;
+}
+
+/** Index of the strip-seeded ad, or -1. */
+export function seedStoryAdIndex<S>(slides: readonly StorySlide<S>[], unitId: string): number {
+  return slides.findIndex(
+    (slide) => slide.kind === 'ad' && slide.key === `ad:seed:${unitId}`,
+  );
+}

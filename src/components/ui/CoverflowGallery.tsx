@@ -25,7 +25,7 @@ export interface CoverflowSlide {
   title: string;
   /** Sponsored Stories ad card in the Home strip. */
   sponsored?: boolean;
-  /** Present when `sponsored` — opens the ad page on tap. */
+  /** Present when `sponsored` — opens the Stories viewer on that creative's preview. */
   choice?: import('../../lib/ads/types').AdSlotChoice;
 }
 
