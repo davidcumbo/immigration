@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.77** |
-| **Name** | Platform menu: drop Home, Search, Notifications, Messages |
+| **Version** | **1.0.78** |
+| **Name** | Platform menu: drop Perfil; services cluster full-width on top |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.78 contents
+
+- Platform menu: Perfil removed (stays on navbar / Feed chrome)
+- Peritos / Serviços / Estadia / Empregos cluster spans the full top of page one (larger buttons on phone)
 
 ## 1.0.77 contents
 

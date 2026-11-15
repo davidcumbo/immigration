@@ -31,7 +31,7 @@ const LEGACY_ROUTES = [
   // Home, Mensagens, Avisos and Procurar left the menu (owner, 2026-11-15) — they stay on the
   // navbar / Feed chrome, so they are not required here.
   '/community', '/shorts', '/countries', '/blog', '/statistics', '/reservations',
-  '/profile', '/credits', '/settings',
+  '/credits', '/settings',
   ...['infantil', 'primaria', 'secundaria', 'tecnico', 'superior', 'linguas', 'especializada', 'especial', 'adultos']
     .map((c) => `/education?category=${c}`),
 ];
@@ -40,7 +40,7 @@ const flat = (tiles: CcTile[]) =>
   tiles.flatMap((t) => (t.kind === 'cluster' ? t.items : [t]));
 
 /** Columns × rows each shape takes (control-center.css). */
-const SPAN: Record<CcTile['kind'], [number, number]> = { cluster: [2, 2], square: [2, 2], pill: [4, 1], pill3: [3, 1], pill2: [2, 1], tall: [1, 2], round: [1, 1] };
+const SPAN: Record<CcTile['kind'], [number, number]> = { cluster: [4, 2], square: [2, 2], pill: [4, 1], pill3: [3, 1], pill2: [2, 1], tall: [1, 2], round: [1, 1] };
 /** How many rows a page's tiles take, placed the way `grid-auto-flow: row dense` places them on 4 columns. */
 function rows(tiles: CcTile[]): number {
   const taken = new Set<string>();
@@ -100,11 +100,11 @@ describe('the platform menu keeps every destination', () => {
     expect(ids.has('signout')).toBe(false);
   });
 
-  it('does not offer Home, Mensagens, Avisos or Procurar — those live outside this menu', () => {
+  it('does not offer Home, Mensagens, Avisos, Procurar or Perfil — those live outside this menu', () => {
     const ids = new Set(buildMenuPages(ctx()).flatMap((p) => flat(p.tiles)).map((t) => t.id));
-    for (const id of ['home', 'messages', 'notifications', 'search']) expect(ids.has(id)).toBe(false);
+    for (const id of ['home', 'messages', 'notifications', 'search', 'profile']) expect(ids.has(id)).toBe(false);
     const routes = menuRoutes(buildMenuPages(ctx()));
-    for (const route of ['/', '/messages', '/notifications', '/search']) expect(routes.has(route)).toBe(false);
+    for (const route of ['/', '/messages', '/notifications', '/search', '/profile']) expect(routes.has(route)).toBe(false);
   });
 });
 
@@ -129,7 +129,7 @@ describe('the platform menu is well formed', () => {
   it('gives every round button one word for under its circle, and nothing else gets one', () => {
     const pages = buildMenuPages(ctx({ signedIn: false }));
     const round = pages.flatMap((p) => p.tiles).flatMap((t) => (t.kind === 'cluster' ? t.items : t.kind === 'round' ? [t] : []));
-    expect(round.length).toBe(15);
+    expect(round.length).toBe(14);
     for (const item of round) expect(item.short, item.id).toMatch(/^menuWord\w+$/i);
     const others = pages.flatMap((p) => p.tiles).filter((t) => t.kind !== 'cluster' && t.kind !== 'round');
     for (const t of others) expect('short' in t && t.short).toBeFalsy();
@@ -233,7 +233,7 @@ describe('the platform menu is well formed', () => {
       'cluster:cluster-services',
       'round:shorts', 'round:turismo', 'round:events', 'round:pins',
       'round:my-groups', 'pill3:community',
-      'round:education', 'round:market', 'round:profile', 'round:settings',
+      'round:education', 'round:market', 'round:settings',
       'round:saved', 'round:support', 'pill2:credits',
     ]);
     expect(second).toEqual([

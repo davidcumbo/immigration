@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Award, Baby, Book, BookOpen, Bookmark, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
   Heart, HelpCircle, Home, Languages, LayoutGrid, LogIn, MapPin, Moon, Pin, Power, Settings,
-  ShoppingBag, Sparkles, Star, Sun, User, Users, Wrench, Contrast,
+  ShoppingBag, Sparkles, Star, Sun, Users, Wrench, Contrast,
 } from 'lucide-react';
 import { THEMES, baseTheme, type Theme } from '../../lib/themeModes';
 
@@ -133,8 +133,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   // abaixo do círculo … apenas 1 nome para cada"): the `menuWord*` keys, chosen per language to fit a
   // 51px cell on a 320px phone. The full name stays the accessible label and the tooltip.
   //
-  // Home (feed), Mensagens, Avisos and Procurar are intentionally absent (owner, 2026-11-15):
-  // they live on the navbar / Feed chrome, not in this menu.
+  // Home (feed), Mensagens, Avisos, Procurar and Perfil are intentionally absent
+  // (owner, 2026-11-15): they live on the navbar / Feed chrome, not in this menu.
   const word = (key: string, fallback: string) => L(key, fallback);
   const relationships = go('relationships', Heart, L('relationships', 'Namoro & Amizade'), '/relationships', { subtitle: ctx.language === 'pt' ? 'Novo' : 'New' });
   const community = go('community', Users, L('community', 'Comunidades'), '/community');
@@ -155,7 +155,6 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   const scholarships = go('scholarships', Star, L('scholarships', 'Bolsas de Estudo'), '/statistics');
   const reservations = go('reservations', Calendar, L('myReservations', 'As minhas marcações'), '/reservations');
   const saved = go('saved', Bookmark, L('savedPageTitle', 'Guardados'), '/saved', { short: word('menuWordSaved', 'Guardados') });
-  const profile = go('profile', User, L('profile', 'Perfil'), '/profile', { subtitle: ctx.handle ? `@${ctx.handle}` : undefined, short: word('menuWordProfile', 'Perfil') });
   const credits = go('credits', Sparkles, L('aiCredits', 'Créditos de IA'), '/credits');
   const settings = go('settings', Settings, L('accountSettings', 'Configurações'), '/settings', { short: word('menuWordSettings', 'Ajustes') });
   const support: CcItem = { id: 'support', icon: HelpCircle, label: L('support', 'Suporte'), onClick: ctx.onSupport, short: word('menuWordHelp', 'Ajuda') };
@@ -167,11 +166,10 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   // must fit one screen — at most PAGE_ROWS rows of the 4-column grid (the test counts each, for a
   // member and for a visitor). Still two pages ("apenas 2", the owner's earlier word), read in groups:
   //
-  //   1  Início   [ Especialistas Serviços ]   what members come for
-  //               [ Estadia       Empregos ]
+  //   1  Início   [ Peritos  Serviços  Estadia  Empregos ]   full-width lead (phone top)
   //                 Shorts  Turismo   Eventos  Pins                  discover
   //                 Grupos  [ Comunidade                    ]        the people
-  //                 Educação  Loja    Perfil   Ajustes               services, the account
+  //                 Educação  Loja    Ajustes                        services, the account
   //                 Guardados Ajuda   [ Créditos de IA      ]        (a visitor: "Entrar" first,
   //                                                                   these three on page 2)
   //   2  Mais     [ Namoro & Amizade                        ]
@@ -209,7 +207,6 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'pill3', ...community },
       { kind: 'round', ...education },
       { kind: 'round', ...market },
-      { kind: 'round', ...profile, subtitle: undefined },
       { kind: 'round', ...settings },
       ...(ctx.signedIn ? accountExtras : []),
     ],

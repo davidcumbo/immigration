@@ -539,9 +539,11 @@ body .cc-grid:has(> .cc-round) > .cc-pill { height: var(--cc-cell); align-self: 
    0.16 of a cell around and between them keeps each at least 44px: 47px on a 320px phone, 58px at
    390px. The corner is concentric with them — a button's radius (0.38 of a cell + a quarter gap)
    plus the inset — as iOS draws a tile around its discs. */
+/* Full width at the top of page one (owner, 2026-11-15): Peritos / Serviços / Estadia /
+   Empregos occupy the upper band on the phone — each quadrant is twice the old half-width box. */
 body .cc-cluster {
-  --cc-cluster-pad: calc(var(--cc-cell) * 0.16);
-  grid-column: span 2;
+  --cc-cluster-pad: calc(var(--cc-cell) * 0.14);
+  grid-column: span 4;
   grid-row: span 2;
   border-radius: calc(var(--cc-cell) * 0.54 + var(--cc-gap) / 4);
   padding: var(--cc-cluster-pad);
