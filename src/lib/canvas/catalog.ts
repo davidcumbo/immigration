@@ -112,9 +112,10 @@ avifProbe.then((supported) => {
 });
 
 /**
- * Feed covers use the thumb tier (~10 KB avg, 320 long-edge) so the list stays light on
- * 2G and reuses the immutable Cloudflare cache. Preview (~70 KB, 960) is for composers,
- * the full post and cartazes — never the scrolling feed (owner, 2026-11-15).
+ * Feed covers and profile cartazes use the thumb tier (~10 KB avg, 320 long-edge) so the
+ * list and profile header stay light on 2G and reuse the immutable Cloudflare cache.
+ * Preview (~70 KB, 960) is for composers and the opened full post — never the scrolling
+ * feed or the profile cartaz (owner, 2026-11-15).
  */
 export const FEED_CANVAS_TIER: CanvasVariantTier = 'thumb';
 

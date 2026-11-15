@@ -13,8 +13,14 @@ const KNOWN_LABELS: Record<string, string> = {
   portugal: 'Portugal',
   europe: 'Europa',
   africa: 'África',
+  nigeria: 'Nigéria',
   asia: 'Ásia',
   americas: 'Américas',
+  brazil: 'Brasil',
+  'united-states': 'Estados Unidos',
+  canada: 'Canadá',
+  france: 'França',
+  'united-kingdom': 'Reino Unido',
   'travel-airports': 'Viagens',
   cities: 'Cidades',
   nature: 'Natureza',
@@ -28,6 +34,7 @@ const KNOWN_LABELS: Record<string, string> = {
   lifestyle: 'Estilo de Vida',
   objects: 'Objetos',
   vehicles: 'Veículos',
+  abstract: 'Abstracto',
 };
 
 function prettify(slug: string): string {

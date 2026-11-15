@@ -2,17 +2,29 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.87** |
-| **Name** | Feed: light Canvas thumbs + warm catalog shards |
+| **Version** | **1.0.89** |
+| **Name** | Canvas library: 531 ultra photos + light feed/cartaz thumbs |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
+## 1.0.89 contents
+
+- Canvas catalog expanded to **531** backgrounds across **24** categories (África, Nigéria, Brasil, Estados Unidos, Canadá, França, Reino Unido, Europa, Portugal, Ásia, and more)
+- New country categories in the picker with Portuguese labels; CC / public-domain sources with an attribution ledger in `CANVAS/_attribution.jsonl`
+- Feed and profile cartazes use the light thumb tier (~10 KB); Stories strip warms Canvas shards before the lightbox
+- `canvas-build` encodes in parallel and reuses finished `img/` folders after interrupted runs
+
+## 1.0.88 contents
+
+- Home Stories coverflow interleaves STORIES ad cards among organic stories (tap opens `/publicidade/:id`)
+- Lightbox short-tray guarantee counts filled ads only (failed auction no longer blocks the end-of-tray slot)
+
 ## 1.0.87 contents
 
-- Feed Canvas covers use the thumb tier (~10 KB) instead of preview (~70 KB); `<picture>` for AVIF/WebP
-- Warm Canvas category shards once per visible feed (not per card) so cached Cloudflare bytes paint fast on 2G
+- Every platform ad surface shows the existing ShareMenu (\AdShareButton\) to \/publicidade/:id- Stories ads: short/single-author trays get a sponsored slide; cadence default \stories_after_groups\ = 2
+- Ads video upload: Shorts delivery profile + mandatory thumbnail (\poster_asset_id\); \creative.video_max_seconds\ = 180
 
 ## 1.0.86 contents
 
