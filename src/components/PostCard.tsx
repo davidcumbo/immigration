@@ -35,7 +35,7 @@ import { PostSlide, TextAlign, VerticalAlign, resolvePostSlides, getSlidePositio
 import { PostCoverView } from './PostCoverView';
 import { isPickedCover } from '../lib/postCovers';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
-import { resolveCanvasUrl } from '../lib/canvas/catalog';
+import { FEED_CANVAS_TIER, resolveCanvasUrls } from '../lib/canvas/catalog';
 import type { Poll } from '../lib/pollDraft';
 import type { ReferencedArticle } from '../lib/postReference';
 import { VerifiedBadge } from './VerifiedBadge';
@@ -232,11 +232,13 @@ const PostCardImpl: React.FC<{
   // Resolved lazily and only when the post actually has one — every other post pays
   // nothing for this (React Query's `enabled: !!id` short-circuits the fetch).
   const { data: canvasEntry } = useCanvasEntry(post.backgroundId);
-  // Reuse the exact cover selected by this card, including the shared video parser.
-  // A Canvas preview is anticipated as soon as its existing query resolves.
+  // Feed list: thumb (~10 KB). Watch / composers keep preview elsewhere.
+  // A Canvas thumb is anticipated as soon as its existing query resolves.
+  const canvasTier = variant === 'feed' ? FEED_CANVAS_TIER : 'preview';
+  const canvasUrls = canvasEntry ? resolveCanvasUrls(canvasEntry, canvasTier) : null;
   if (priority) {
     preloadOpeningImages([videoId ? externalVideoStill(videoId, 'hq')
-      : canvasEntry ? resolveCanvasUrl(canvasEntry, 'preview')
+      : canvasUrls ? canvasUrls.webp
       : post.backgroundId ? null : post.image]);
   }
 
@@ -248,7 +250,7 @@ const PostCardImpl: React.FC<{
     // original stacked layout — they were framed by their author as standalone
     // photos, and overlaying text on an arbitrary upload would cover whatever the
     // photo was actually about.
-    const coverImage = canvasEntry ? resolveCanvasUrl(canvasEntry, 'preview') : isPickedCover(post.image) ? post.image : null;
+    const coverImage = canvasUrls ? canvasUrls.webp : isPickedCover(post.image) ? post.image : null;
     if (coverImage) {
       return (
         <div
@@ -256,6 +258,7 @@ const PostCardImpl: React.FC<{
         >
           <PostCoverView
             image={coverImage}
+            imageAvif={canvasUrls?.avif}
             title={post.title}
             contentHtml={hasText ? processedContent : undefined}
             textAlign={post.text_align}

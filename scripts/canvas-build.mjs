@@ -15,7 +15,7 @@
  * incremental caching, AVIF, three size tiers, and build-time textTheme analysis.
  */
 import sharp from 'sharp';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -77,15 +77,65 @@ async function scanSources(dir, category = null) {
 
 const errors = [];
 
-async function processOne(source, cache, usedIds) {
+/** Encode concurrency — Sharp is CPU-bound; 4 keeps Windows responsive while cutting wall time. */
+const ENCODE_CONCURRENCY = Number(process.env.CANVAS_ENCODE_CONCURRENCY || 4);
+
+/** Reuse an existing public/canvas/img/<id>/ folder (all six variants) without re-encoding. */
+function entryFromExistingOutputs(id, source, metadata, textTheme, overlay) {
+  const outDir = path.join(OUT, 'img', id);
+  if (!existsSync(outDir)) return null;
+  let files;
+  try {
+    files = readdirSync(outDir);
+  } catch {
+    return null;
+  }
+  const variants = {};
+  for (const tierName of Object.keys(TIERS)) {
+    const webp = files.find((f) => f.startsWith(`${tierName}.`) && f.endsWith('.webp'));
+    const avif = files.find((f) => f.startsWith(`${tierName}.`) && f.endsWith('.avif'));
+    if (!webp || !avif) return null;
+    variants[tierName] = {
+      webp: `canvas/img/${id}/${webp}`,
+      avif: `canvas/img/${id}/${avif}`,
+    };
+  }
+  return {
+    id,
+    category: source.category,
+    width: metadata.width,
+    height: metadata.height,
+    textTheme,
+    overlay,
+    position: 'center',
+    thumb: variants.thumb,
+    preview: variants.preview,
+    full: variants.full,
+  };
+}
+
+async function mapPool(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  async function run() {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await worker(items[i], i);
+    }
+  }
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, () => run());
+  await Promise.all(runners);
+  return results;
+}
+
+async function processOne(source, cache, id) {
   const relSrc = path.relative(ROOT, source.abs);
   const bytes = readFileSync(source.abs);
   const sourceHash = shortHash(bytes);
-  const id = uniqueId(deterministicId(source.category, source.slug), usedIds);
 
   const cached = cache[relSrc];
   if (cached && cached.sourceHash === sourceHash && cached.id === id && outputsExist(cached.entry)) {
-    return { entry: cached.entry, status: 'unchanged' };
+    return { entry: cached.entry, status: 'unchanged', sourceHash, relSrc, id };
   }
 
   let metadata;
@@ -96,17 +146,33 @@ async function processOne(source, cache, usedIds) {
     metadata = await sharp(bytes, { limitInputPixels: MAX_SOURCE_DIMENSION * MAX_SOURCE_DIMENSION }).rotate().metadata();
   } catch (err) {
     errors.push({ file: relSrc, reason: `unreadable/corrupt image: ${err.message}` });
-    return { entry: null, status: 'error' };
+    return { entry: null, status: 'error', sourceHash, relSrc, id };
   }
 
   if (!metadata.width || !metadata.height) {
     errors.push({ file: relSrc, reason: 'could not determine dimensions' });
-    return { entry: null, status: 'error' };
+    return { entry: null, status: 'error', sourceHash, relSrc, id };
   }
 
   if (metadata.width < 80 || metadata.height < 80) {
     errors.push({ file: relSrc, reason: `source too small (${metadata.width}x${metadata.height}) for any usable tier` });
-    return { entry: null, status: 'error' };
+    return { entry: null, status: 'error', sourceHash, relSrc, id };
+  }
+
+  // Luminance sample — needed for both reuse and encode paths.
+  const { data: greyPixels } = await sharp(bytes, { limitInputPixels: MAX_SOURCE_DIMENSION * MAX_SOURCE_DIMENSION })
+    .rotate()
+    .resize(32, 32, { fit: 'cover' })
+    .greyscale()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { textTheme, overlay } = textThemeFromLuminance(average(greyPixels));
+
+  // After a killed run there is no cache file, but finished img/<id>/ folders are still valid —
+  // reuse them so we only encode what is still missing.
+  const reused = entryFromExistingOutputs(id, source, metadata, textTheme, overlay);
+  if (reused) {
+    return { entry: reused, status: 'unchanged', sourceHash, relSrc, id };
   }
 
   const outDir = path.join(OUT, 'img', id);
@@ -137,16 +203,6 @@ async function processOne(source, cache, usedIds) {
     };
   }
 
-  // Luminance on a tiny greyscale sample — cheap, and the only place textTheme is ever
-  // computed (never on the client at runtime).
-  const { data: greyPixels } = await sharp(bytes, { limitInputPixels: MAX_SOURCE_DIMENSION * MAX_SOURCE_DIMENSION })
-    .rotate()
-    .resize(32, 32, { fit: 'cover' })
-    .greyscale()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const { textTheme, overlay } = textThemeFromLuminance(average(greyPixels));
-
   const entry = {
     id,
     category: source.category,
@@ -160,7 +216,7 @@ async function processOne(source, cache, usedIds) {
     full: variants.full,
   };
 
-  return { entry, status: cached ? 'changed' : 'new', sourceHash };
+  return { entry, status: cached ? 'changed' : 'new', sourceHash, relSrc, id };
 }
 
 function average(buf) {
@@ -192,16 +248,32 @@ async function main() {
   const entries = [];
   const counts = { new: 0, changed: 0, unchanged: 0, errors: 0 };
 
-  for (const source of sources) {
-    const result = await processOne(source, cache, usedIds);
+  // Claim ids first (order-stable, uniqueId is sync) so encodes can run in parallel.
+  const planned = sources.map((source) => ({
+    source,
+    id: uniqueId(deterministicId(source.category, source.slug), usedIds),
+  }));
+
+  console.log(`Encoding ${planned.length} sources (concurrency ${ENCODE_CONCURRENCY})…`);
+  let done = 0;
+  const results = await mapPool(planned, ENCODE_CONCURRENCY, async ({ source, id }) => {
+    const result = await processOne(source, cache, id);
+    done++;
+    if (done % 25 === 0 || done === planned.length) {
+      console.log(`  … ${done}/${planned.length}`);
+    }
+    return result;
+  });
+
+  for (const result of results) {
     if (result.status === 'error') {
       counts.errors++;
       continue;
     }
     entries.push(result.entry);
     counts[result.status]++;
-    newCache[path.relative(ROOT, source.abs)] = {
-      sourceHash: result.sourceHash ?? cache[path.relative(ROOT, source.abs)]?.sourceHash,
+    newCache[result.relSrc] = {
+      sourceHash: result.sourceHash ?? cache[result.relSrc]?.sourceHash,
       id: result.entry.id,
       entry: result.entry,
     };
@@ -214,14 +286,22 @@ async function main() {
   const catalogDir = path.join(OUT, 'catalog');
   mkdirSync(catalogDir, { recursive: true });
   const shardFiles = {};
+  const keptShards = new Set();
   for (const [category, shard] of Object.entries(shards)) {
     const json = JSON.stringify(shard);
     const hash = shortHash(json).slice(0, 8);
     const filename = `${category}.${hash}.json`;
     writeFileSync(path.join(catalogDir, filename), json);
     shardFiles[category] = `canvas/catalog/${filename}`;
+    keptShards.add(filename);
   }
   manifest.shards = shardFiles;
+
+  // Drop previous hashed shards so Pages/Git do not keep stale category JSON forever.
+  for (const filename of readdirSync(catalogDir)) {
+    if (!filename.endsWith('.json') || keptShards.has(filename)) continue;
+    rmSync(path.join(catalogDir, filename), { force: true });
+  }
 
   const manifestJson = JSON.stringify(manifest);
   writeFileSync(path.join(OUT, 'manifest.json'), manifestJson);

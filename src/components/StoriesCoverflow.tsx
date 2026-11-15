@@ -25,6 +25,7 @@ import { useHomeStripsGate } from '../hooks/useHomeStripsGate';
 import { useSessionBlocks } from '../hooks/useSessionBlocks';
 import { pickHomeStory, seenStoryIds } from '../lib/storySeen';
 import { useStoriesIdleCollapse } from '../hooks/useStoriesIdleCollapse';
+import { warmCanvasEntries } from '../lib/canvas/catalog';
 import { useNavigate } from 'react-router-dom';
 import { useAdInventory } from '../lib/ads/inventory';
 import { useAdViewer } from '../lib/ads/viewer';
@@ -323,6 +324,11 @@ export function StoriesCoverflow() {
     lastCheckRef.current = { viewerId, clearance: draw.clearance, at: blockAskedAt };
   }, [draw.clearance, blockAskedAt, checkNeeded, viewerId]);
   const activeStories = draw.shown;
+
+  // Warm Canvas category shards for text stories before the lightbox opens (same light path as the feed).
+  useEffect(() => {
+    warmCanvasEntries(activeStories.map((story) => story.background_id));
+  }, [activeStories]);
 
   // What each card says: only the author's name, inside the circle (the owner, 2026-11-06: no avatar).
   // STORIES ads sit among the cards so the carousel itself shows sponsored units (not only the lightbox).

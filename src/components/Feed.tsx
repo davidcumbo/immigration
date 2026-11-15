@@ -18,6 +18,7 @@ import { FeedToTopButton } from './FeedToTopButton';
 import { PanfiloStartBox } from './PanfiloStartBox';
 import { lapKey, maxExtraLaps, withLaps } from '../lib/feedLaps';
 import { openingItems } from '../lib/openingMedia';
+import { warmCanvasEntries } from '../lib/canvas/catalog';
 import { StoriesCoverflow } from './StoriesCoverflow';
 import { StoryComposer } from './StoryComposer';
 import { CreatePostModal } from './CreatePostModal';
@@ -280,6 +281,13 @@ export function Feed() {
     if (hold !== null) window.scrollTo({ top: hold, behavior: 'instant' });
   }, [feedMode]);
   const feedItems = feed.items;
+
+  // Warm Canvas category shards for the posts on screen — one shard per category, not one
+  // request per card — so thumb URLs resolve from cache and the cover can paint without
+  // waiting on a cold catalog fetch (owner, 2026-11-15: feed must stay light on 2G).
+  useEffect(() => {
+    warmCanvasEntries(feedItems.map((item) => (item.type === 'post' ? item.backgroundId : null)));
+  }, [feedItems]);
 
   /**
    * THE DISCOVERY MIX (lib/discovery/, owner's rule 2026-10-09).

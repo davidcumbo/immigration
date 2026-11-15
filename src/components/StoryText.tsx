@@ -36,7 +36,10 @@ export function StoryText({ text, backgroundId, className }: StoryTextProps) {
   const frameClassName = className ?? 'absolute inset-0 h-full w-full';
 
   if (!isLegacy && canvasEntry) {
-    const urls = resolveVariantUrls(canvasEntry.full);
+    // Preview (~960 / ~70 KB), not full (~1600): the lightbox is phone-sized, and full was
+    // what made Canvas stories feel heavy even when Cloudflare already had the file cached
+    // (owner, 2026-11-15 — same light path as the feed). Export/rasterize still uses full.
+    const urls = resolveVariantUrls(canvasEntry.preview);
     return (
       <div className={frameClassName} style={{ containerType: 'inline-size' }}>
         <picture>
@@ -46,6 +49,8 @@ export function StoryText({ text, backgroundId, className }: StoryTextProps) {
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
             decoding="async"
+            loading="eager"
+            fetchPriority="high"
           />
         </picture>
         {canvasEntry.overlay === 'subtle-dark' && (

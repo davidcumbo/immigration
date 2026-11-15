@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.88** |
-| **Name** | Stories ads visible in the Home coverflow carousel |
+| **Version** | **1.0.89** |
+| **Name** | Canvas library: 531 ultra photos + light feed/cartaz thumbs |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.89 contents
+
+- Canvas catalog expanded to **531** backgrounds across **24** categories (África, Nigéria, Brasil, Estados Unidos, Canadá, França, Reino Unido, Europa, Portugal, Ásia, and more)
+- New country categories in the picker with Portuguese labels; CC / public-domain sources with an attribution ledger in `CANVAS/_attribution.jsonl`
+- Feed and profile cartazes use the light thumb tier (~10 KB); Stories strip warms Canvas shards before the lightbox
+- `canvas-build` encodes in parallel and reuses finished `img/` folders after interrupted runs
 
 ## 1.0.88 contents
 

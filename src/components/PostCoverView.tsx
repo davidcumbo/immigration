@@ -54,6 +54,8 @@ export const PostCoverView: React.FC<{
   className?: string;
   /** Above-the-fold cover (first card in the feed): load eager, not lazy. */
   priority?: boolean;
+  /** Optional AVIF twin — `<picture>` lets the browser pick once, without a probe reload. */
+  imageAvif?: string | null;
 }> = ({
   image,
   title,
@@ -65,6 +67,7 @@ export const PostCoverView: React.FC<{
   reserveIndicatorSpace = false,
   className,
   priority = false,
+  imageAvif = null,
 }) => (
   <div
     className={cn(
@@ -74,15 +77,30 @@ export const PostCoverView: React.FC<{
     )}
   >
     <div className="absolute inset-0">
-      <img
-        src={mediaSrc(image)}
-        alt=""
-        loading={priority ? 'eager' : 'lazy'}
-        fetchPriority={priority ? 'high' : 'auto'}
-        referrerPolicy="no-referrer"
-        decoding="async"
-        className="h-full w-full object-cover"
-      />
+      {imageAvif ? (
+        <picture>
+          <source type="image/avif" srcSet={mediaSrc(imageAvif)} />
+          <img
+            src={mediaSrc(image)}
+            alt=""
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
+            referrerPolicy="no-referrer"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+        </picture>
+      ) : (
+        <img
+          src={mediaSrc(image)}
+          alt=""
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
+          referrerPolicy="no-referrer"
+          decoding="async"
+          className="h-full w-full object-cover"
+        />
+      )}
     </div>
     <div className={cn("absolute inset-0", coverScrimClass(verticalAlign))} />
 

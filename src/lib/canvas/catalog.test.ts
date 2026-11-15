@@ -184,6 +184,28 @@ describe('catalog fetch/cache behaviour', () => {
     expect(mod.getCachedCanvasEntry('portugal-lisboa')?.id).toBe('portugal-lisboa');
   });
 
+  it('warmCanvasEntries loads each needed category shard once, not once per post', async () => {
+    const { calls } = mockFetchJson({
+      '/canvas/manifest.json': MANIFEST,
+      '/canvas/catalog/portugal.h1.json': PORTUGAL_SHARD,
+      '/canvas/catalog/travel-airports.h2.json': TRAVEL_SHARD,
+    });
+    const mod = await import('./catalog');
+    mod.warmCanvasEntries([
+      'portugal-lisboa',
+      'portugal-lisboa',
+      'travel-airports-check-in',
+      null,
+      '../../evil',
+    ]);
+    await Promise.resolve();
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.filter((u) => u.includes('portugal.h1'))).toHaveLength(1);
+    expect(calls.filter((u) => u.includes('travel-airports'))).toHaveLength(1);
+    expect(mod.FEED_CANVAS_TIER).toBe('thumb');
+  });
+
   it('a failed manifest fetch does not poison the cache — a later call can retry', async () => {
     let attempt = 0;
     vi.stubGlobal(
