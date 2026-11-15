@@ -121,8 +121,9 @@ describe('the platform menu is well formed', () => {
     expect([...menuRoutes(visitor)].filter((r) => !member.has(r))).toEqual(['/auth']);
     expect(member.has('/auth')).toBe(false);
     expect(visitor[0].tiles[0]).toMatchObject({ kind: 'pill', id: 'signin', to: '/auth' });
-    // What a member has at the foot of page one, a visitor finds on page two, beside Reservas.
-    expect(visitor[1].tiles.slice(-4).map((t) => t.id)).toEqual(['reservations', 'saved', 'support', 'credits']);
+    // Guardados, Ajuda and Ajustes sit under everything else (owner, 2026-11-15); a visitor
+    // finds them on page two with Créditos, under Reservas.
+    expect(visitor[1].tiles.slice(-5).map((t) => t.id)).toEqual(['reservations', 'credits', 'saved', 'support', 'settings']);
   });
 
   // The owner, 2026-11-07: "ponha seus nomes abaixo do círculo … apenas 1 nome para cada".
@@ -233,13 +234,19 @@ describe('the platform menu is well formed', () => {
       'cluster:cluster-services',
       'round:shorts', 'round:turismo', 'round:events', 'round:pins',
       'round:my-groups', 'pill3:community',
-      'round:education', 'round:market', 'round:settings',
-      'round:saved', 'round:support', 'pill2:credits',
+      'round:education', 'round:market', 'pill2:credits',
+      'round:saved', 'round:support', 'round:settings',
     ]);
     expect(second).toEqual([
       'pill:relationships', 'pill2:destinations', 'pill2:videos', 'pill:edu-categories', 'pill2:blog', 'pill2:scholarships',
       'tall:theme', 'tall:language', 'pill2:reservations', 'pill2:signout',
     ]);
+  });
+
+  it('puts Guardados, Ajuda and Ajustes under every other button on the menu', () => {
+    const foot = (tiles: { id: string }[]) => tiles.slice(-3).map((t) => t.id);
+    expect(foot(buildMenuPages(ctx())[0].tiles)).toEqual(['saved', 'support', 'settings']);
+    expect(foot(buildMenuPages(ctx({ signedIn: false }))[1].tiles)).toEqual(['saved', 'support', 'settings']);
   });
 });
 
