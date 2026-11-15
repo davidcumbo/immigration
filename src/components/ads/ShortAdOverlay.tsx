@@ -75,7 +75,7 @@ export function ShortAdOverlay({
           </div>
           <div className="min-w-0 flex-1 self-center">
             <p className="line-clamp-2 text-sm font-bold leading-snug text-white">{unit.headline}</p>
-            <p className="mt-1 flex min-w-0 items-center gap-1 fs-11 font-normal text-white/75">
+            <p className="mt-1 flex min-w-0 items-center gap-1 text-xs font-semibold text-white/80">
               <span className="truncate">{unit.advertiser.name}</span>
               {unit.advertiser.verified && (
                 <BadgeCheck size={13} className="shrink-0 text-accent" aria-label={t('adsVerifiedAdvertiser')} />

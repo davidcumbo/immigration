@@ -890,7 +890,9 @@ export function ShortCard({
                 no predictable background, and this is what keeps it crisp over a bright
                 frame instead of dissolving into it. Two layers — a hard 2px edge for the
                 letterforms and a wider, softer one to lift them off busy footage. */}
-            <span className="fs-15 font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+            {/* HIMMIH Business page name: smaller and not bold (owner, 2026-11-15). Ads
+                advertiser names stay bold on ShortAdSlide — this line is organic Shorts only. */}
+            <span className="text-xs font-normal text-white/90 [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
               {short.page_name ?? 'Página'}
             </span>
           </Link>

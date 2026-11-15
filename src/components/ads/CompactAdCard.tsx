@@ -90,7 +90,7 @@ export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
               <span className="shrink-0 rounded-sm border border-accent/20 bg-accent/10 px-1.5 py-0.5 text-xs font-bold text-accent">
                 {label ?? t('sponsored')}
               </span>
-              <span className="flex min-w-0 items-center gap-1 fs-11 font-normal text-muted-foreground">
+              <span className="flex min-w-0 items-center gap-1 text-xs font-bold text-muted-foreground">
                 <span className="truncate">{unit.advertiser.name}</span>
                 {unit.advertiser.verified && (
                   <BadgeCheck size={13} className="shrink-0 text-accent" aria-label={t('adsVerifiedAdvertiser')} />
