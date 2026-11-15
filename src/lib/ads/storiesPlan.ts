@@ -125,6 +125,21 @@ export function seedStoryAdSlide<S extends StoryLike>(
   return out;
 }
 
+/**
+ * Ads-only Home strip: the viewer tray is every strip STORIES unit (coverflow order), so the
+ * reader can page to the next ad — not a single-slide dead end after the tap.
+ */
+export function buildAdsOnlySeedTray<S>(seeds: readonly AdSlotChoice[]): StorySlide<S>[] {
+  const seen = new Set<string>();
+  const out: StorySlide<S>[] = [];
+  for (const seed of seeds) {
+    if (seen.has(seed.unit.id)) continue;
+    seen.add(seed.unit.id);
+    out.push({ kind: 'ad', key: `ad:seed:${seed.unit.id}`, choice: seed });
+  }
+  return out;
+}
+
 /** Index of the strip-seeded ad, or -1. */
 export function seedStoryAdIndex<S>(slides: readonly StorySlide<S>[], unitId: string): number {
   return slides.findIndex(
