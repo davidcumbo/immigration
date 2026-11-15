@@ -1,18 +1,372 @@
-﻿# HIMMIH platform version
+# HIMMIH platform version
 
 | Field | Value |
 |---|---|
 | **Version** | **1.0.87** |
 | **Name** | Ads: Share on every unit + Stories ads on short trays |
 | **Declared** | 2026-11-15 |
-| **Source of truth** | GitHub (`davidcumbo/immigration`) |
+| **Source of truth** | GitHub (\davidcumbo/immigration\) |
 
-Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+Owner rule (2026-11-14): **\PANFILO_RUNTIME\ never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
 ## 1.0.87 contents
 
-- Every platform ad surface shows the existing ShareMenu (`AdShareButton`) to `/publicidade/:id`
-- Stories ads: short/single-author trays get a sponsored slide; cadence default `stories_after_groups` = 2
-- Ads video upload: Shorts delivery profile + mandatory thumbnail (`poster_asset_id`); `creative.video_max_seconds` = 180
+- Every platform ad surface shows the existing ShareMenu (\AdShareButton\) to \/publicidade/:id- Stories ads: short/single-author trays get a sponsored slide; cadence default \stories_after_groups\ = 2
+- Ads video upload: Shorts delivery profile + mandatory thumbnail (\poster_asset_id\); \creative.video_max_seconds\ = 180
+
+## 1.0.86 contents
+
+- Lead cluster (Peritos / Serviços / Estadia / Empregos): larger title type via clamp, still safe on 320px phones
+- Page two: Ajustes + Ajuda, then Sair where Ajustes was; Guardados as half-pill where Sair was
+
+## 1.0.85 contents
+
+- Menu credits tile label is "AI credits" (page title stays the translated aiCredits string)
+
+## 1.0.84 contents
+
+- Menu top bar shows the username; if missing, the full name; never the account email
+- Reservas (short label) and Blog close page one where Guardados/Ajustes were
+- Guardados, Ajuda and Ajustes move to page two (phone second swipe)
+
+## 1.0.83 contents
+
+- Peritos / Serviços / Estadia / Empregos keep one shared outline, with half-pill faces (disc + word) in a 2×2 alone on top — two left, two right, nothing beside or above them
+
+## 1.0.82 contents
+
+- Menu top bar: Back | member name | "+" — language glyph removed from the header
+- Peritos / Serviços / Estadia / Empregos share one glass outline again (the cluster that united the four circles), pulled near the phone sides like a feed post card
+
+## 1.0.81 contents
+
+- Peritos / Serviços / Estadia / Empregos are four half-pills alone on the top two rows (two left, two right) — nothing packs beside or above them
+
+## 1.0.80 contents
+
+- Boost / Promote Post from HIMMIH social → Ads Manager (`?post=`, source `promote_post`, flag `ads.promote_post` on)
+- Lead Ads: native HIMMIH form (`LeadAdForm`), `ad_leads`, Ads Manager Leads page, Panfilo `list_ads_leads`
+- Pixel: `himmih_click` on LINK_CLICK → conversion tokens → `GET /api/public/ads/pixel`
+- Retargeting: `engaged_page_ids` targeting + local page-visit audience; CampaignBuilder checkbox for linked page
+- Panfilo understands LEADS / MESSAGES / POST_ENGAGEMENT and engaged_page_ids drafts
+
+## 1.0.79 contents
+
+- Platform menu: Guardados, Ajuda and Ajustes sit under every other button (page one for members; page two for visitors)
+
+## 1.0.78 contents
+
+- Platform menu: Perfil removed (stays on navbar / Feed chrome)
+- Peritos / Serviços / Estadia / Empregos cluster spans the full top of page one (larger buttons on phone)
+
+## 1.0.77 contents
+
+- Platform Control Center menu no longer shows Início (feed), Procurar, Avisos or Mensagens — those stay on the navbar / Feed chrome
+
+## 1.0.76 contents
+
+- SEND_MESSAGE opens chat with the linked HIMMIH Business page owner (`/messages?type=user&id=…`)
+- Website `destination_url` stays available on every ad detail (secondary when SEND_MESSAGE)
+- New bookable placement NOTIFICATIONS (IMAGE) via delivery v2 + `ads.notifications` flag
+- Inventory exposes page logo, `page_id`, and `message_user_id` for messaging CTAs
+
+## 1.0.75 contents
+
+- Organic Shorts: HIMMIH Business `page_name` is smaller and not bold
+- Reverts 1.0.74 ads advertiser-name typography (Ads names stay as before)
+
+## 1.0.74 contents
+
+- Advertiser / organisation name on ads is smaller and not bold (Shorts, Stories, Explore, search, overlays, Ads Manager preview) — superseded by 1.0.75 for Ads; kept for Business Shorts intent
+
+## 1.0.73 contents
+
+- IMAGE ads can also appear as an in-stream banner over an organic Short (delivery algorithm)
+
+## 1.0.72 contents
+
+- Path drawer adds `h-full` so surface.css `max-height: calc(100dvh - 24px)` no longer leaves a black strip under the glass
+
+## 1.0.71 contents
+
+- Sponsored Shorts avatar matches organic Shorts (rail Avatar + white ring + page logo)
+- SHORTS placement accepts IMAGE as well as VIDEO; still fills the reel like a paused Short
+
+## 1.0.70 contents
+
+- Path drawer stretches with `inset-y-0` (not `100dvh`) and drops bottom shell padding so no black gap under the glass on phone
+
+## 1.0.69 contents
+
+- Suggestion slides: blurred colour wash from portraits/flags behind liquid-glass 2×2 tiles
+
+## 1.0.68 contents
+
+- Path list drops `custom-scrollbar` entirely (`scrollbar-hide` only) so the phone never shows a track
+
+## 1.0.67 contents
+
+- Phone / touch: no scrollbar on Shorts feed, suggestion pages, or Path list (swipe still works)
+
+## 1.0.66 contents
+
+- People and community suggestion slides in Shorts: four tiles per page (2×2), swipe between pages, page dots
+
+## 1.0.65 contents
+
+- Path drawer on phone: `100dvh` and no bottom corner radius, so the sheet reaches the bottom edge like the Short
+
+## 1.0.64 contents
+
+- `shortFitMode` → `cover` so the Short reaches the phone top and sides (no black letterbox bands)
+- Camera preview matches playback; local `/api/auth/` proxy so sign-in is not a silent 404
+
+## 1.0.63 contents
+
+- ShortViewerModal marks chrome edge-to-edge so ShortCard no longer reserves BottomNav space under a covered tab bar
+- Opening path only; shortFitMode stay contain; desktop unchanged
+
+## 1.0.62 contents
+
+- Phone only: ShortViewerModal opens edge-to-edge (`100dvh` / black shell); desktop framed player unchanged
+- Opening shell only — no fit mode, ShortsPage, or ShortPlayer changes
+
+## 1.0.61 contents
+
+- List pay wallets through `fin_list_pay_assets` / `fin_list_pay_networks` (paths without `crypto`) so Android Chrome ad-blockers do not block the sheet
+- Serve QR images from `/pay-qr/` instead of `/crypto-qr/`
+
+## 1.0.60 contents
+
+- Crypto pay: after USDT/USDC, list networks only; tapping one opens name, large QR, wrong-network warning and copyable address
 
 
+## 1.0.59 contents
+
+- Raise direct-db-audit BASELINE 674→680 for the six crypto wallet reads/RPCs in financeClient (admin Finanças + pay sheet)
+
+
+## 1.0.58 contents
+
+- Security gate: a Sui receive address (`0x` + 64 hex) in a migration is a public deposit target, not a secret — unblocks Pages deploy of crypto wallets
+
+
+## 1.0.57 contents
+
+- Pay with cryptocurrency (USDT / USDC) beside card and bank transfer: networks, QR images, copy address; nothing credits until staff confirm
+- Admin Finanças → Criptomoedas: edit assets/networks/addresses/QR behind `financial_crypto` security code; RLS select-only; writes via gated RPCs
+
+## 1.0.56 contents
+
+- Suggestion chips (cases, sales, audience, marketing, job, offer, report) stay above the composer mid-conversation — not only on a new chat
+
+## 1.0.55 contents
+
+- Business chat showed only a whitelist of confirmation cards; 7 case/desk writes (`create_case`, `request_document`, `generate_form_draft`, `send_client_message`, `create_booking_draft`, `create_calendar_event`, `escalate_to_human`) were minted then silently dropped — now render in `ProposalCard` with a gate test
+
+## 1.0.54 contents
+
+- When the queue streams NDJSON tokens, do not also publish the same pieces to Redis (pump was racing ahead → garbled overlapping capability text)
+
+## 1.0.53 contents
+
+- Raise answer/stream cap from ~2000 to 8000 and clip only at paragraph/sentence ends — Business «o que podes fazer» was cutting mid-item 8 («relatórios seman…»)
+
+## 1.0.52 contents
+
+- Capability lists (Trip + Business) use Markdown `**negrito**` on brands and section titles so ChatMarkdown renders emphasis
+
+## 1.0.51 contents
+
+- Capability asks (“o que podes fazer…”) return the full platform list for that chat: Trip = HIMMIH TRIP end-to-end; Business = cases, shop, Talent, Ads, relocation, reports, org — never travel-only copy on Business
+- Business queue turns send organization name in member_context
+
+## 1.0.50 contents
+
+- Stop Redis + NDJSON both appending the same answer (garbled overlapping English in the chat)
+- Portuguese capability asks (“o que podes fazer…”) stay in Portuguese — no English canned echo of the user line
+
+## 1.0.49 contents
+
+- Pin `immigration-ai` container digest `sha256:42377894…` (no apps/ai simple path) — rolled by Cloudflare Workers Builds
+- Document Workers Builds as the canonical image rebuild path; GitHub Actions deploy workflow is optional `workflow_dispatch` only (runners currently empty on this private repo)
+- Workers Builds watch paths: `apps/ai` / `worker-ai` / lockfile only (digest-only `wrangler.ai.jsonc` pins do not re-trigger a rebuild loop)
+
+## 1.0.48 contents
+
+- Bridge: when the still-old `immigration-ai` container returns a simple-path visa refusal, `worker-panfilo` replaces it with the journey model stack (travel/visa process allowed)
+- Hold NDJSON tokens until the result so a refusal never flashes before the repair
+- Re-allow `claude-haiku-5-5` in `worker-panfilo` for that repair call
+
+## 1.0.47 contents
+
+- Remove apps/ai short “simple reply” path (it refused visas/travel work the product owns)
+- Remove worker-panfilo canned/fillSimpleModelReply bypass
+- Every turn goes through the graph; “criar processo de viagem” routes to `create_case` (HITL card)
+- Graph non-regulation answers help with the full travel process (visas included as guidance; never promise approval)
+
+## 1.0.46 contents
+
+- Panfilo `/api/internal/panfilo/assistant-chat` runs the same stack as `/api/ai/turn`: `claude-haiku-5-5` → `@cf/zai-org/glm-5.3-flash` → `@cf/zai-org/glm-4.7-flash` → `google-ai-studio/gemini-3.5-flash` → `gpt-4.1-mini` → GLM direct
+- Drop the fast-tier-only simple-reply path; `ASSISTANT_MODEL_NAME` defaults to `claude-haiku-5-5`
+- Raise simple-reply `max_tokens` so process/creation answers are not cut mid-sentence
+
+## 1.0.45 contents
+
+- Wire apps/ai simple replies to Workers AI via `/api/internal/panfilo/assistant-chat` (reuse GLM/Llama stack; no model secrets on the container)
+- Stop SSE double-delivery when NDJSON already streamed tokens (Redis leftovers skipped)
+- `immigration-ai` service binding `IMMIGRATION` + ASSISTANT_MODEL_* defaults
+
+## 1.0.44 contents
+
+- AI image digest `16510a79…` (psycopg binary+pool); pooler DSN rewrite; skip checkpointer `setup()` when tables exist
+- Container keep-warm cron + `max_instances=1`; `PANFILO_ROLL_HINT` for forced rolls
+- CI Dockerfile/workflow for remote image builds (no local Docker)
+- Admin source-facts RPCs + Source Refresh UI; edge e2e script
+- Live browser Social/Business: turn 202 → case SSE `agent_response`; healthz `graph=langgraph_postgres`
+
+## 1.0.43 contents
+
+- Root cause of empty Social answers with runtime on: `immigration-panfilo` fetched `immigration-ai.workers.dev` (same-zone Worker fetch blocked → `ai_runtime_404` → `agent_error`)
+- `immigration-panfilo` and `immigration` call `immigration-ai` via **service binding** `AI_RUNTIME`
+- Consumer retries 403/404 (transient block / cold start) instead of failing the case
+- Admin runtime health uses the same binding
+
+## 1.0.42 contents
+
+- `PANFILO_RUNTIME=on` permanently (never roll back to off)
+- CaseSession: clear stale terminals on new chat turn (fixes empty reply from replaying prior `agent_error`)
+- Clients ignore terminals whose `turn_event_id` is not this turn
+- Admin → Panfilo.ai: runtime status card (`GET /api/admin/panfilo-runtime`)
+- Redeploy `immigration-panfilo` with `turn_event_id` on terminal payloads
+
+## 1.0.41 contents
+
+- `PANFILO_RUNTIME=off` — restore Worker-owned turns after 1.0.40 gate failure
+- Keeps 1.0.39 queuedMs client fix for the next runtime attempt
+
+## 1.0.40 contents
+
+- `PANFILO_RUNTIME=on` — API Worker enqueues; `apps/ai` owns the turn
+- Depends on 1.0.39 queuedMs client fix + 1.0.36 edge desk + AI image `@sha256:dcc9f028…`
+- Social gate failed again → rolled back in 1.0.41
+
+## 1.0.39 contents
+
+- Social + Business clients: `queuedMs` (120 s) for the case-stream wait after `202`; restart clock on each SSE event; `agent_error` → unavailable
+- `PANFILO_RUNTIME=off` until re-gate
+
+## 1.0.38 contents
+
+- `PANFILO_RUNTIME=off` — restore working Panfilo on Social and Business after runtime-on gate failure
+- Keeps 1.0.36/1.0.37 edge desk + AI image; flag stays off until runtime path is fixed and re-gated
+
+## 1.0.37 contents
+
+- `PANFILO_RUNTIME=on` — API Worker enqueues; `apps/ai` owns the turn
+- Depends on 1.0.36: edge desk reads, credit-hold fix, identity (Social = HIMMIH TRIP; Business = organization), `immigration-ai` `@sha256:dcc9f028…`
+- Social gate failed → rolled back in 1.0.38
+
+## 1.0.36 contents
+
+- Edge bridge: `RUNTIME_READ_TOOLS` + `runRuntimeBusinessRead` (org id from CaseSession); Social reads via existing `runTool`
+- `apps/ai` registers Social/Business edge read tools (`edge_reads.py`) for LangGraph turns
+- Credit hold: `toolTurnReservation` caps prompt re-reads at 2 (wallet of 9 no longer blocked by ~18 hold)
+- Identity: Social «nós» = HIMMIH TRIP; Business «nós» = THIS organization
+- `PANFILO_RUNTIME=off` until prod gate (Social + Business) passes with runtime on
+- `immigration-ai` image rebuilt with edge desk reads (`@sha256:dcc9f028…`)
+
+## 1.0.35 contents
+
+- `PANFILO_RUNTIME=off` — restore working Panfilo on Social and Business
+- Keeps 1.0.34 registry deploy path for immigration-ai
+
+## 1.0.34 contents
+
+- `PANFILO_RUNTIME=on` — API Worker enqueues; `apps/ai` owns the turn
+- `immigration-ai` image pinned to Cloudflare registry digest; `cf:deploy:ai` rolls out immediately without local Docker
+- Requires live `/healthz` `graph=langgraph_postgres` (DATABASE_URL secret already on the Worker)
+- Keeps 1.0.33: Redis token drain into the case session
+
+## 1.0.33 contents
+
+- Redis PUBLISH + RPUSH token channel; edge LPOP drain into the case session
+- Keeps 1.0.32: weekly sources, Trip tools, Business desk, edge path behind the flag
+
+## 1.0.32 contents
+
+- Weekly `ai_source_facts` refresh (cron + admin order), including owner Actors (FCDO, Itamaraty, Africa visa portals, visa requirements)
+- Assistant reads that base; never invents a missing fact; never books travel from chat
+- Trip case tools and journey case rows; Business Panfilo desk
+- Edge enqueue / tool bridge behind the runtime flag (Worker still runs the model until the flag is safe)
+- Keeps 1.0.31: sound and screen follow the account
+
+## 1.0.31 contents
+
+- Sound effects and in-app alerts, on until turned off
+- Shorts and stories open with sound, on until turned off
+- Hands-free advance to the next Short, off until turned on
+- Keeps 1.0.30: a slow network lightens the app and covers still load
+
+## 1.0.30 contents
+
+- Automatic data management follows the network and is on by default
+- Covers still load; the video file waits for a tap
+- Keeps 1.0.29: content quality follows the account
+
+## 1.0.29 contents
+
+- Three content-quality switches, saved on the account
+- Less mobile data still turns autoplay off
+- Keeps 1.0.28: 2G and 3G buffer the first second of the next Short
+
+## 1.0.28 contents
+
+- 2G and 3G buffer the first second of the next Short, then stop
+- Settings › Data usage: data saver turns autoplay off
+- Keeps 1.0.27: the next Short still buffers its opening seconds on a normal connection
+
+## 1.0.27 contents
+
+- The next Short preloads its opening media before the swipe
+- Keeps 1.0.26: no processing ring on the cover
+
+## 1.0.26 contents
+
+- The Short player no longer covers the opening frame with a processing ring
+
+## 1.0.25 contents
+
+- Shared lite shell in colo and KV (fresh 30s, usable 5 min)
+- First 100 lite cards stay on the shell, so a scroll does not hydrate again
+
+## 1.0.24 contents
+
+- `usesEmbeddedElement` is off: HandyPay Checkout Sessions, not PaymentIntents
+- Open hosted sessions are reused again
+- Keeps 1.0.23 home lite stale-while-revalidate
+
+## 1.0.23 contents
+
+- Stale-while-revalidate lite shell (fresh 30s, usable 5 min)
+- Lite shell hydrate defers colo/KV writes so the cold build returns the cards first
+
+## 1.0.22 contents
+
+- Embedded purposes drop a reused hosted session (`hosted_superseded`) and open Payment Element
+- Keeps 1.0.21 home lite page-0 cache
+
+## 1.0.21 contents
+
+- `peekLitePage0Response` — warm page-0 returns cached JSON + etag
+- Lite shell TTL 10s → 30s
+- Keeps 1.0.20 uncapped lite + empty-200 fallback
+
+## 1.0.20 contents
+
+- preferLite uncapped; empty 200 on transient failure
+- 50k saudável; 100k 2xx=1.0 / p50~1.1s
+
+## 1.0.19–1.0.7
+
+- See git history / prior PLATFORM_VERSION entries on main
