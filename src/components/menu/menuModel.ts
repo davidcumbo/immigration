@@ -166,7 +166,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   // must fit one screen — at most PAGE_ROWS rows of the 4-column grid (the test counts each, for a
   // member and for a visitor). Still two pages ("apenas 2", the owner's earlier word), read in groups:
   //
-  //   1  Início   [ Peritos  Serviços  Estadia  Empregos ]   full-width lead (phone top)
+  //   1  Início     Peritos | Serviços     two-by-two lead, own two rows — nothing beside them
+  //                 Estadia | Empregos     (owner, 2026-11-15)
   //                 Shorts  Turismo   Eventos  Pins                  discover
   //                 Grupos  [ Comunidade                    ]        the people
   //                 Educação  Loja    [ Créditos de IA      ]        (member)
@@ -186,6 +187,16 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
     { kind: 'round', ...support },
     { kind: 'round', ...settings },
   ];
+  // Half-pills in a 2×2: each row is full width, so dense packing cannot put another tile
+  // beside them. One-word labels (the old cluster shorts) so they fit a half cell on a phone.
+  const leadPill = (item: CcItem): CcTile => ({
+    kind: 'pill2',
+    id: item.id,
+    icon: item.icon,
+    label: item.short ?? item.label,
+    to: item.to,
+    onClick: item.onClick,
+  });
   const compact: CcPage = {
     id: 'compact',
     icon: Home,
@@ -195,8 +206,10 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       // A visitor's first row: "Entrar", across the width, where it cannot be missed (the corners
       // are Back and "+" only — the owner, 2026-11-07).
       ...(ctx.signedIn ? [] : [{ kind: 'pill' as const, ...signIn }]),
-      { kind: 'cluster', id: 'cluster-services', label: L('services', 'Serviços'),
-        items: [specialists, services, accommodations, jobs] },
+      leadPill(specialists),
+      leadPill(services),
+      leadPill(accommodations),
+      leadPill(jobs),
       { kind: 'round', ...shorts },
       { kind: 'round', ...turismo },
       { kind: 'round', ...events },

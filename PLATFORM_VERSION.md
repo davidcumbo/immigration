@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.80** |
-| **Name** | Ads money path: Boost, Leads, Pixel, Retargeting |
+| **Version** | **1.0.81** |
+| **Name** | Platform menu: services lead as 2×2 half-pills on top |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.81 contents
+
+- Peritos / Serviços / Estadia / Empregos are four half-pills alone on the top two rows (two left, two right) — nothing packs beside or above them
 
 ## 1.0.80 contents
 

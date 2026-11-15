@@ -130,7 +130,7 @@ describe('the platform menu is well formed', () => {
   it('gives every round button one word for under its circle, and nothing else gets one', () => {
     const pages = buildMenuPages(ctx({ signedIn: false }));
     const round = pages.flatMap((p) => p.tiles).flatMap((t) => (t.kind === 'cluster' ? t.items : t.kind === 'round' ? [t] : []));
-    expect(round.length).toBe(14);
+    expect(round.length).toBe(10);
     for (const item of round) expect(item.short, item.id).toMatch(/^menuWord\w+$/i);
     const others = pages.flatMap((p) => p.tiles).filter((t) => t.kind !== 'cluster' && t.kind !== 'round');
     for (const t of others) expect('short' in t && t.short).toBeFalsy();
@@ -231,7 +231,7 @@ describe('the platform menu is well formed', () => {
   it('lays the two pages out in their groups', () => {
     const [first, second] = buildMenuPages(ctx()).map((p) => p.tiles.map((t) => `${t.kind}:${t.id}`));
     expect(first).toEqual([
-      'cluster:cluster-services',
+      'pill2:specialists', 'pill2:services', 'pill2:accommodations', 'pill2:jobs',
       'round:shorts', 'round:turismo', 'round:events', 'round:pins',
       'round:my-groups', 'pill3:community',
       'round:education', 'round:market', 'pill2:credits',
@@ -248,23 +248,25 @@ describe('the platform menu is well formed', () => {
     expect(foot(buildMenuPages(ctx())[0].tiles)).toEqual(['saved', 'support', 'settings']);
     expect(foot(buildMenuPages(ctx({ signedIn: false }))[1].tiles)).toEqual(['saved', 'support', 'settings']);
   });
+
+  // Owner, 2026-11-15: the four lead services sit alone on the top two rows — two left, two right.
+  it('opens page one with Peritos | Serviços / Estadia | Empregos as half-pills, with nothing beside them', () => {
+    const lead = buildMenuPages(ctx())[0].tiles.slice(0, 4);
+    expect(lead.map((t) => `${t.kind}:${t.id}`)).toEqual([
+      'pill2:specialists', 'pill2:services', 'pill2:accommodations', 'pill2:jobs',
+    ]);
+    expect(buildMenuPages(ctx()).flatMap((p) => p.tiles).filter((t) => t.kind === 'cluster')).toEqual([]);
+  });
 });
 
 // The owner, 2026-11-06: "Remova os botões pequenos e ponha fora de caixa para serem mais acessíveis."
 describe('the platform menu has no small buttons', () => {
-  it('fills each box with four big buttons and nothing else', () => {
-    const clusters = buildMenuPages(ctx()).flatMap((p) => p.tiles).filter((t) => t.kind === 'cluster');
-    expect(clusters.map((c) => c.kind === 'cluster' && c.items.map((i) => i.to))).toEqual([
-      ['/specialists', '/services', '/accommodations', '/jobs'],
-    ]);
-    for (const c of clusters) expect(Object.keys(c).sort()).toEqual(['id', 'items', 'kind', 'label']);
-  });
-
   it('gives every destination the small buttons led to a whole tile of its own, on the first page', () => {
     const first = buildMenuPages(ctx())[0].tiles;
     const ownTile = new Set(first.filter((t) => t.kind !== 'cluster').map((t) => ('to' in t ? t.to : undefined)));
     // Discover / people / account tiles that used to be mini buttons — each a whole cell now.
-    for (const route of ['/my-groups', '/eventos', '/shorts', '/market', '/education', '/turismo']) {
+    // The four lead services are half-pills of their own (not a cluster box).
+    for (const route of ['/specialists', '/services', '/accommodations', '/jobs', '/my-groups', '/eventos', '/shorts', '/market', '/education', '/turismo']) {
       expect(ownTile.has(route)).toBe(true);
     }
   });
