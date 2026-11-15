@@ -98,7 +98,11 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
       }
     } catch (err) {
       setError(err instanceof VideoPreparationError
-        ? (err.code === 'tooLong' ? t('creatives.videoTooLong', { seconds: videoMaxSeconds }) : t('creatives.videoNotPrepared'))
+        ? (err.code === 'tooLong'
+          ? t('creatives.videoTooLong', { seconds: videoMaxSeconds })
+          : err.code === 'noThumbnail'
+            ? t('creatives.videoNoThumbnail')
+            : t('creatives.videoNotPrepared'))
         : err instanceof Error ? err.message : t('creatives.uploadFailed'));
     } finally {
       setUploading(false);

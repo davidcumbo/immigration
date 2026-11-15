@@ -6,6 +6,7 @@ import { trackAdOpen, useAdExposure } from '../../lib/ads/exposure';
 import type { AdSlotChoice } from '../../lib/ads/types';
 import { mediaSrc } from '../../lib/platform';
 import { cn } from '../../lib/utils';
+import { AdShareButton } from './AdShareButton';
 
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
 
@@ -62,7 +63,7 @@ export function ShortAdOverlay({
           state={{ adReasons: choice.reasons }}
           onClick={() => trackAdOpen(choice, viewerId)}
           aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
-          className="flex items-stretch gap-3 p-3 pr-10"
+          className="flex items-stretch gap-3 p-3 pr-16"
         >
           <div className="h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-surface-2">
             <img
@@ -99,6 +100,14 @@ export function ShortAdOverlay({
         >
           <X size={16} strokeWidth={2.4} />
         </button>
+        <AdShareButton
+          unitId={unit.id}
+          title={unit.headline}
+          placement={choice.placement}
+          iconSize={16}
+          strokeWidth={2.4}
+          className="absolute bottom-2 right-9 h-7 w-7 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+        />
         <button
           type="button"
           onClick={() => { setMenuLoaded(true); setMenuOpen(true); }}

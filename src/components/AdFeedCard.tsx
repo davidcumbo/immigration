@@ -19,6 +19,7 @@ import {
 } from '../lib/ads/readerState';
 import type { FeedAd } from '../lib/feedAds';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './ads/adCopy';
+import { AdShareButton } from './ads/AdShareButton';
 import { StoryVideo } from './StoryVideo';
 import { mediaSrc } from '../lib/platform';
 
@@ -181,6 +182,13 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
             <span className="shrink-0 text-xs font-medium text-muted-foreground">{t('sponsored')}</span>
           </div>
         </div>
+        <AdShareButton
+          unitId={unit.id}
+          title={unit.headline}
+          placement={ad.placement}
+          className="h-6 w-[38px] shrink-0"
+          iconSize={18}
+        />
         <button
           type="button"
           onClick={() => { setMenuLoaded(true); setMenuOpen(true); }}

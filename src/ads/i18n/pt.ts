@@ -491,6 +491,7 @@ const pt: Record<string, string> = {
   'creatives.preparingVideo': 'A preparar o vídeo… {percent}%',
   'creatives.videoTooLong': 'O vídeo tem de ter {seconds} segundos ou menos.',
   'creatives.videoNotPrepared': 'Este navegador não conseguiu preparar o vídeo. Experimente noutro navegador ou exporte-o em MP4 (H.264) até 720p.',
+  'creatives.videoNoThumbnail': 'Não foi possível criar a miniatura deste vídeo. Experimente outro ficheiro ou exporte-o em MP4 (H.264).',
   'creatives.replaceMedia': 'Substituir ficheiro',
   'creatives.uploadMedia': 'Carregar imagem ou vídeo',
   'creatives.headline': 'Título',

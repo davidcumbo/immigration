@@ -12,6 +12,7 @@ import {
 } from '../../lib/ads/readerState';
 import type { AdSlotChoice } from '../../lib/ads/types';
 import { adCtaLabel } from './adCopy';
+import { AdShareButton } from './AdShareButton';
 import { mediaSrc } from '../../lib/platform';
 
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
@@ -85,8 +86,8 @@ export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
           )}
 
           <div className="min-w-0 flex-1">
-            {/* Room on the right for the "…", which sits over this line. */}
-            <div className="mb-1 flex min-w-0 items-center gap-2 pr-9">
+            {/* Room on the right for share + "…", which sit over this line. */}
+            <div className="mb-1 flex min-w-0 items-center gap-2 pr-16">
               <span className="shrink-0 rounded-sm border border-accent/20 bg-accent/10 px-1.5 py-0.5 text-xs font-bold text-accent">
                 {label ?? t('sponsored')}
               </span>
@@ -117,6 +118,13 @@ export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
         </div>
       </Link>
 
+      <AdShareButton
+        unitId={unit.id}
+        title={unit.headline}
+        placement={choice.placement}
+        className="absolute right-10 top-2.5 h-8 w-8 sm:right-11 sm:top-3.5"
+        iconSize={18}
+      />
       <button
         type="button"
         onClick={() => { setMenuLoaded(true); setMenuOpen(true); }}

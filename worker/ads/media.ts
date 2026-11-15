@@ -221,8 +221,11 @@ export function inspectAdImage(input: Uint8Array): InspectedImage {
 
 /** Byte ceiling for an advertiser's video; the Manager compresses to fit (prepareVideoForDelivery). */
 export const AD_VIDEO_MAX_BYTES = 30 * 1024 * 1024;
-/** Matches the `creative.video_max_seconds` setting (30); the database re-checks against the setting. */
-export const AD_VIDEO_MAX_SECONDS = 30;
+/**
+ * Same ceiling as platform Shorts (`SHORTS_FORMAT.maxDurationSeconds` / `shorts_settings`).
+ * Matches `creative.video_max_seconds`; the database re-checks against the setting.
+ */
+export const AD_VIDEO_MAX_SECONDS = 180;
 /** 9:16 through 16:9, with a little slack either side for encoder padding. */
 export const AD_VIDEO_MIN_ASPECT = 0.55;
 export const AD_VIDEO_MAX_ASPECT = 1.8;

@@ -2,9 +2,10 @@
  * Sponsored slides in the Stories viewer (HIMMIH Ads delivery v2, placement STORIES), as a pure
  * function of what the viewer was opened with — no React, no network.
  *
- * One sponsored slide after every `stories_after_groups` people (4 by default), and only BETWEEN
- * people: never inside one person's stories, never after the last person (the end-of-tray prompt
- * comes there). The slot's context is the captions of the stories since the previous ad slot.
+ * One sponsored slide after every `stories_after_groups` people (2 by default), BETWEEN people and
+ * also after the last person (the end-of-tray prompt, when present, follows the ad). Short trays
+ * that never reach the cadence still get one ad after the last author — otherwise a single-author
+ * viewer (feed story card, DM open) would never show Stories ads at all.
  *
  * The viewer computes this ONCE per opening and freezes it with its story list: a slide that
  * appeared, moved or vanished under the reader would shift every scroll position after it.
@@ -63,8 +64,12 @@ export function buildStorySlides<S extends StoryLike>(
     const groupEnds = !next || next.user_id !== story.user_id;
     if (!groupEnds) continue;
     groupsSinceAd += 1;
-    // Only between two people: after the last person the end-of-tray prompt follows instead.
-    if (!next || groupsSinceAd < every) continue;
+    const isLast = !next;
+    // Cadence between (and after) people, plus one guaranteed chance on short trays that never
+    // reached `every` authors — single-author feed cards included.
+    const dueByCadence = groupsSinceAd >= every;
+    const dueAsOnlyChance = isLast && boundary === 0 && groupsSinceAd > 0;
+    if (!dueByCadence && !dueAsOnlyChance) continue;
     const slotIndex = boundary;
     boundary += 1;
     const context = detectAdContexts(captions.join(' '), allowedContexts);
