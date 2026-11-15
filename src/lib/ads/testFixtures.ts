@@ -18,7 +18,14 @@ export function testUnit(overrides: Partial<AdUnit> = {}): AdUnit {
   return {
     id,
     adSetId: overrides.adSetId ?? testId(2000 + next),
-    advertiser: { id: testId(3000 + next), name: `Advertiser ${next}`, verified: true, avatarUrl: null },
+    advertiser: {
+      id: testId(3000 + next),
+      name: `Advertiser ${next}`,
+      verified: true,
+      avatarUrl: null,
+      pageId: null,
+      messageUserId: null,
+    },
     format: 'IMAGE',
     headline: 'Estude em Lisboa',
     body: null,

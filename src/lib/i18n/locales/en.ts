@@ -61,6 +61,7 @@ const en: Record<string, string> = {
   "adsReportDetailsTooLong": "Details can be up to 500 characters.",
   "adsReportFailed": "The report couldn't be sent. Please try again.",
   "adsLeavesTo": "This button opens {host}, outside HIMMIH TRIP.",
+  "adsVisitWebsite": "Visit website",
   "adsVideoFailed": "This video could not be played.",
   "adsCta_LEARN_MORE": "Learn more",
   "adsCta_BOOK_NOW": "Book now",

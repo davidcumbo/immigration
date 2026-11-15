@@ -18,7 +18,14 @@ function rawUnit(overrides: Record<string, unknown> = {}) {
   return {
     id: UNIT_ID,
     ad_set_id: SET_ID,
-    advertiser: { id: ACCOUNT_ID, name: 'Escola Lisboa', verified: true, avatarUrl: null },
+    advertiser: {
+      id: ACCOUNT_ID,
+      name: 'Escola Lisboa',
+      verified: true,
+      avatarUrl: null,
+      pageId: null,
+      messageUserId: null,
+    },
     format: 'IMAGE',
     headline: 'Estude em Lisboa',
     body: 'Cursos de português',
@@ -45,7 +52,14 @@ describe('parseAdUnit', () => {
     expect(unit).toMatchObject({
       id: UNIT_ID,
       adSetId: SET_ID,
-      advertiser: { id: ACCOUNT_ID, name: 'Escola Lisboa', verified: true, avatarUrl: null },
+      advertiser: {
+      id: ACCOUNT_ID,
+      name: 'Escola Lisboa',
+      verified: true,
+      avatarUrl: null,
+      pageId: null,
+      messageUserId: null,
+    },
       cta: 'APPLY_NOW',
       placements: ['FEED', 'STORIES'],
       billingEvent: 'CPM',
@@ -68,6 +82,34 @@ describe('parseAdUnit', () => {
     expect(parseAdUnit(rawUnit({
       advertiser: { id: ACCOUNT_ID, name: 'Escola Lisboa', verified: true, avatar_url: 'https://evil.example/a.jpg' },
     }), false)?.advertiser.avatarUrl).toBeNull();
+  });
+
+  it('keeps the linked page owner for SEND_MESSAGE and drops forged ids', () => {
+    const pageId = '55555555-5555-4555-8555-555555555555';
+    const ownerId = '66666666-6666-4666-8666-666666666666';
+    const parsed = parseAdUnit(rawUnit({
+      advertiser: {
+        id: ACCOUNT_ID,
+        name: 'Escola Lisboa',
+        verified: true,
+        avatar_url: null,
+        page_id: pageId,
+        message_user_id: ownerId,
+      },
+      placements: ['NOTIFICATIONS', 'FEED'],
+    }), false);
+    expect(parsed?.advertiser.pageId).toBe(pageId);
+    expect(parsed?.advertiser.messageUserId).toBe(ownerId);
+    expect(parsed?.placements).toEqual(['NOTIFICATIONS', 'FEED']);
+    expect(parseAdUnit(rawUnit({
+      advertiser: {
+        id: ACCOUNT_ID,
+        name: 'Escola Lisboa',
+        verified: true,
+        page_id: 'not-a-uuid',
+        message_user_id: 'also-bad',
+      },
+    }), false)?.advertiser).toMatchObject({ pageId: null, messageUserId: null });
   });
 
   it('drops a unit whose link is not a safe https address', () => {

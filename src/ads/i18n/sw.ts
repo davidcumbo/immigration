@@ -122,6 +122,7 @@ const sw: Record<string, string> = {
   'preview.where.SEARCH': 'Juu ya matokeo, pale tu tangazo linapojibu utafutaji.',
   'preview.where.PANFILO_SPONSORED': 'Baada ya jibu kamili la Panfilo kuhusu mada ya tangazo, kwa watu wanaokwenda nchi lengwa ambayo kikundi cha matangazo kinalenga — kamwe si ndani ya jibu.',
   'preview.where.SHORTS': 'Skrini nzima kati ya Shorts, kama Short moja zaidi. Video huonyeshwa yote kila wakati: video ya 9:16 huchukua upana wote wa simu (kwenye simu ndefu zaidi, kukiwa na mikanda myeusi juu na chini); video pana zaidi huonyeshwa ikiwa na mistari myeusi.',
+  'preview.where.NOTIFICATIONS': 'Kadi fupi ya ufadhili katika orodha ya Arifa, kati ya arifa za msomaji mwenyewe.',
   'preview.whereVideo.FEED': 'Kati ya machapisho kwenye Mlisho, katika kadi ya 4:5 — huonyesha picha ya jalada ya video, iliyokatwa katikati, na video hucheza mtu anapoigusa.',
   'preview.whereVideo.STORIES': 'Skrini nzima kati ya hadithi za watu — huonyesha picha ya jalada kwa sekunde 5; mtu akiigusa, video yote hucheza hadi mwisho.',
   'preview.whereVideo.EXPLORE': 'Kigae cha 3:4 kati ya Shorts katika Gundua — huonyesha picha ya jalada ya video, iliyokatwa katikati; kuigusa hufungua tangazo, ambamo video hucheza.',
@@ -750,6 +751,7 @@ const sw: Record<string, string> = {
   'placement.EXPLORE': 'Gundua',
   'placement.SEARCH': 'Utafutaji',
   'placement.PANFILO_SPONSORED': 'Washirika wanaodhamini wa Panfilo',
+  'placement.NOTIFICATIONS': 'Arifa',
 
   'status.DRAFT': 'Rasimu',
   'status.PENDING_PAYMENT': 'Inasubiri fedha',

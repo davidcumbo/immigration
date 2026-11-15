@@ -124,6 +124,12 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
     && rawAvatar.length <= 512
     ? rawAvatar
     : null;
+  const pageId = typeof advertiser.page_id === 'string' && UUID_RE.test(advertiser.page_id)
+    ? advertiser.page_id
+    : null;
+  const messageUserId = typeof advertiser.message_user_id === 'string' && UUID_RE.test(advertiser.message_user_id)
+    ? advertiser.message_user_id
+    : null;
 
   // An image ad has its image; a video ad its clip and poster — and the poster is then the still
   // every surface draws, so a surface that does not play video still shows the ad whole.
@@ -166,7 +172,14 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
   return {
     id,
     adSetId,
-    advertiser: { id: advertiserId, name: advertiserName, verified: advertiser.verified === true, avatarUrl },
+    advertiser: {
+      id: advertiserId,
+      name: advertiserName,
+      verified: advertiser.verified === true,
+      avatarUrl,
+      pageId,
+      messageUserId,
+    },
     format,
     headline,
     body,

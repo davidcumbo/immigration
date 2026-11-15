@@ -120,6 +120,7 @@ const en: Record<string, string> = {
   'preview.where.SEARCH': 'At the top of the results, only when the ad answers the search.',
   'preview.where.PANFILO_SPONSORED': 'After a completed Panfilo answer about the ad\'s topic, to people going to a destination the ad set targets — never inside the answer.',
   'preview.where.SHORTS': 'Full screen between Shorts, like one more Short. The video is always shown whole: a 9:16 video takes the full width of the phone (on taller phones, with black bands above and below); a wider one is shown with black bars.',
+  'preview.where.NOTIFICATIONS': 'A compact sponsored card in the Notifications list, among the reader\'s own alerts.',
   'preview.whereVideo.FEED': 'Between posts in the Feed, in a 4:5 card — it shows the video\'s poster, cropped to the centre, and the video plays when the person taps it.',
   'preview.whereVideo.STORIES': 'Full screen between people\'s stories — it shows the poster for 5 seconds; if the person taps it, the whole video plays to the end.',
   'preview.whereVideo.EXPLORE': 'A 3:4 tile among the Shorts in Explore — it shows the video\'s poster, cropped to the centre; a tap opens the ad, where the video plays.',
@@ -748,6 +749,7 @@ const en: Record<string, string> = {
   'placement.EXPLORE': 'Explore',
   'placement.SEARCH': 'Search',
   'placement.PANFILO_SPONSORED': 'Panfilo sponsored partners',
+  'placement.NOTIFICATIONS': 'Notifications',
 
   'status.DRAFT': 'Draft',
   'status.PENDING_PAYMENT': 'Waiting for funds',

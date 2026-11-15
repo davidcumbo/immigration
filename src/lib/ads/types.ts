@@ -7,7 +7,7 @@
  * (supabase/migrations/20261003120000 and 20261003130000).
  */
 
-export const AD_PLACEMENTS = ['FEED', 'SHORTS', 'STORIES', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED'] as const;
+export const AD_PLACEMENTS = ['FEED', 'SHORTS', 'STORIES', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED', 'NOTIFICATIONS'] as const;
 export type AdPlacement = (typeof AD_PLACEMENTS)[number];
 
 export const AD_CTAS = [
@@ -55,6 +55,10 @@ export interface AdUnit {
     verified: boolean;
     /** Business page logo — same shape Shorts use for `page_logo_url`. Null when none. */
     avatarUrl: string | null;
+    /** Linked HIMMIH page id (`business_profiles`). Null when the page is missing or inactive. */
+    pageId: string | null;
+    /** Page owner — SEND_MESSAGE opens `/messages?type=user&id=…`. Website links stay on destinationUrl. */
+    messageUserId: string | null;
   };
   format: AdFormat;
   headline: string;
