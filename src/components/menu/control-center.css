@@ -258,17 +258,17 @@ body .cc-row-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overfl
 /* Closer to its word than the row's 16px gap, so "Educação — Categorias" fits the slim card whole. */
 body .cc-row-chev { width: 16px; height: 16px; flex-shrink: 0; margin-left: -10px; color: var(--cc-text-dim); }
 
-/* ── top bar and status row ───────────────────────────────────────────────────────────── */
-/* The two corners — Back and the close X — are glass discs of their own, 44px, lined up with the
-   tile column's edges, so the way out is as plain to see and to hit as any tile. They were bare
-   17px glyphs in an invisible 44px box. */
+/* ── top bar ──────────────────────────────────────────────────────────────────────────── */
+/* Back | name | "+" — glass discs on the corners (owner, 2026-11-15: name between them; no
+   language glyph). The corners are 44px, lined up with the tile column's edges. */
 body .cc-top {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   min-height: 59px;
-  padding: max(env(safe-area-inset-top, 0px), 15px) var(--cc-margin) 0;
+  padding: max(env(safe-area-inset-top, 0px), 15px) var(--cc-margin) 8px;
 }
 body .cc-corner {
   flex-shrink: 0;
@@ -281,34 +281,22 @@ body .cc-corner {
 body .cc-corner svg { width: 20px; height: 20px; stroke-width: 2.5; transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* The "+" turns into an X while its create options are open, as the Feed bar's own does. */
 body .cc-corner--open svg { transform: rotate(45deg); }
-body .cc-status {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  height: 24px;
-  margin-top: 15px;
-  padding: 0 calc(var(--cc-margin) + 6px);
+body .cc-top-name {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
   font-size: 15px;
   font-weight: 700;
-  line-height: 1;
-}
-body .cc-status > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-body .cc-status svg { width: 17px; height: 17px; flex-shrink: 0; }
-body .cc-status-avatar {
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
+  line-height: 1.2;
+  color: var(--cc-text);
   overflow: hidden;
-  border-radius: 999px;
-  background: var(--cc-disc);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-body .cc-status-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── scrolling pages ──────────────────────────────────────────────────────────────────── */
 /* The pages, the tab strip and a slider's picker share this box, the rest of the shell under the
-   status line. While a picker is open the pages and the strip are blurred and dimmed under it,
+   top bar. While a picker is open the pages and the strip are blurred and dimmed under it,
    as iOS dims the Control Center under an expanded tile: the filter sits on THEM (their tiles are
    backdrop no more), never on the picker, whose glass is their sibling and keeps seeing the page. */
 body .cc-body {
@@ -536,11 +524,9 @@ body .cc-round-disc svg { width: calc(var(--cc-cell) * 0.4); height: calc(var(--
 /* Pills beside a round tile keep the circle's height and line up with it, not with its word. */
 body .cc-grid:has(> .cc-round) > .cc-pill { height: var(--cc-cell); align-self: start; }
 /* Four big buttons, one per quadrant, and nothing smaller (the owner: "Remova os botões pequenos").
-   0.16 of a cell around and between them keeps each at least 44px: 47px on a 320px phone, 58px at
-   390px. The corner is concentric with them — a button's radius (0.38 of a cell + a quarter gap)
-   plus the inset — as iOS draws a tile around its discs. */
-/* Full width at the top of page one (owner, 2026-11-15): Peritos / Serviços / Estadia /
-   Empregos occupy the upper band on the phone — each quadrant is twice the old half-width box. */
+   0.14 of a cell around and between them keeps each at least 44px. The corner is concentric with
+   them — a button's radius plus the inset — as iOS draws a tile around its discs. One shared
+   glass outline unites Peritos / Serviços / Estadia / Empregos (owner, 2026-11-15). */
 body .cc-cluster {
   --cc-cluster-pad: calc(var(--cc-cell) * 0.14);
   grid-column: span 4;
@@ -550,6 +536,11 @@ body .cc-cluster {
   display: grid;
   grid-template: 1fr 1fr / 1fr 1fr;
   gap: var(--cc-cluster-pad);
+}
+/* On the phone the outline sits ~4px from the sides — the same inset as a feed post card
+   (HOME_FEED_LAYOUT.page `px-1`), not the wider tile column. */
+body .cc-shell .cc-cluster {
+  margin-inline: calc(4px - var(--cc-margin));
 }
 
 /* the icon disc, in tiles and pills */
@@ -843,9 +834,9 @@ body .cc-pick-hint {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-/* The status line, the pager and the words under the round buttons hold no glass, so they can
+/* The top name, the pager and the words under the round buttons hold no glass, so they can
    simply fade with the tiles (a word takes its tile's own delay, through the inherited `--cc-i`). */
-body .cc-status,
+body .cc-top-name,
 body .cc-pager { animation: cc-tile-fade-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 body .cc-word {
   animation: cc-tile-fade-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
@@ -900,8 +891,8 @@ body .cc-panel[data-leaving='true'] .cc-glass > * {
   animation: cc-tile-fade-out 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
   animation-delay: calc(var(--cc-exit-span) - min(var(--cc-i, 0) * 10ms, 60ms));
 }
-body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word),
-body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word, .cc-row) {
+body .cc-shell[data-leaving='true'] :is(.cc-top-name, .cc-pager, .cc-word),
+body .cc-panel[data-leaving='true'] :is(.cc-top-name, .cc-pager, .cc-word, .cc-row) {
   animation: cc-tile-fade-out 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 /* The card's glass goes last, just inside the panel's 0.22s exit. */
@@ -917,14 +908,14 @@ body .cc-panel[data-leaving='true']::after {
   body .cc-glass::before,
   body .cc-glass::after,
   body .cc-glass > *,
-  body .cc-status,
+  body .cc-top-name,
   body .cc-pager,
   body .cc-word,
   body .cc-row,
   body .cc-panel::before,
   body .cc-panel::after,
-  body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word),
-  body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word, .cc-row),
+  body .cc-shell[data-leaving='true'] :is(.cc-top-name, .cc-pager, .cc-word),
+  body .cc-panel[data-leaving='true'] :is(.cc-top-name, .cc-pager, .cc-word, .cc-row),
   body .cc-panel[data-leaving='true']::before,
   body .cc-panel[data-leaving='true']::after,
   body .cc-shell[data-leaving='true'] .cc-glass,
