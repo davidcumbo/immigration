@@ -137,7 +137,9 @@ import path from 'node:path';
 // 2026-11-14: 680 — Crypto wallets (src/lib/financeClient.ts, +6): list/upsert/activate assets+networks; admin-only writes behind financial_crypto; member SELECT via RLS.
 // avatar RPC, own-row ensure/place/style reads+writes, pin comment insert + list RPC.
 // Same direct-Supabase class as geoPinsClient (RLS-owned spatial surface, no Worker cache yet).
-const BASELINE = 680;
+// 2026-11-15: 682 — Ads money path (+2): ads_submit_lead (LeadAdForm) and ads_promote_post_targets
+// (promotePost.ts). Authenticated RPCs; lead write and boost-target list are not Worker-cached.
+const BASELINE = 682;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

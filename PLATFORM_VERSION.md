@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.81** |
-| **Name** | Platform menu: services lead as 2×2 half-pills on top |
+| **Version** | **1.0.82** |
+| **Name** | direct-db-audit BASELINE 682 for Ads lead + promote RPCs |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.82 contents
+
+- Raise direct-db-audit BASELINE 680→682 for `ads_submit_lead` and `ads_promote_post_targets` (unblocks Pages deploy of 1.0.81 menu)
 
 ## 1.0.81 contents
 
