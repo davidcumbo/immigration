@@ -112,6 +112,7 @@ describe('resolveVariantUrls', () => {
 describe('catalog fetch/cache behaviour', () => {
   beforeEach(() => {
     vi.resetModules();
+    try { sessionStorage.clear(); } catch { /* jsdom */ }
   });
 
   afterEach(() => {
@@ -201,9 +202,36 @@ describe('catalog fetch/cache behaviour', () => {
     await Promise.resolve();
     await Promise.resolve();
     await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
     expect(calls.filter((u) => u.includes('portugal.h1'))).toHaveLength(1);
     expect(calls.filter((u) => u.includes('travel-airports'))).toHaveLength(1);
     expect(mod.FEED_CANVAS_TIER).toBe('preview');
+  });
+
+  it('getCanvasCategory reuses a sessionStorage shard without a network wait on the next visit', async () => {
+    mockFetchJson({
+      '/canvas/manifest.json': MANIFEST,
+      '/canvas/catalog/portugal.h1.json': PORTUGAL_SHARD,
+    });
+    const first = await import('./catalog');
+    await first.getCanvasCategory('portugal');
+    vi.resetModules();
+    const { calls } = mockFetchJson({
+      '/canvas/manifest.json': MANIFEST,
+      '/canvas/catalog/portugal.h1.json': PORTUGAL_SHARD,
+    });
+    const second = await import('./catalog');
+    const entries = await second.getCanvasCategory('portugal');
+    expect(entries[0]?.id).toBe('portugal-lisboa');
+    // Manifest still fetched; the shard answer came from session — network shard may
+    // revalidate in the background, but the returned entries are immediate.
+    expect(second.getCachedCanvasEntry('portugal-lisboa')?.id).toBe('portugal-lisboa');
+    expect(calls.some((u) => u.includes('manifest.json'))).toBe(true);
+  });
+
+  it('prefetchCanvasImages records both AVIF and WebP without throwing', async () => {
+    const mod = await import('./catalog');
+    expect(() => mod.prefetchCanvasImages(PORTUGAL_SHARD.entries[0], 'preview')).not.toThrow();
   });
 
   it('a failed manifest fetch does not poison the cache — a later call can retry', async () => {

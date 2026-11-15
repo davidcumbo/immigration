@@ -22,8 +22,10 @@ describe('Canvas display quality (Cloudflare optimizes delivery)', () => {
     expect(storyText).not.toContain('resolveVariantUrls(canvasEntry.thumb)');
   });
 
-  it('warms category shards once for the visible feed, before each card asks alone', () => {
+  it('warms category shards and prefetches display-tier bytes for the visible feed', () => {
     expect(feed).toContain('warmCanvasEntries');
     expect(catalog).toContain('export function warmCanvasEntries');
+    expect(catalog).toContain('export function prefetchCanvasImages');
+    expect(catalog).toContain("force-cache");
   });
 });

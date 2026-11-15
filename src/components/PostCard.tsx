@@ -232,8 +232,7 @@ const PostCardImpl: React.FC<{
   // Resolved lazily and only when the post actually has one — every other post pays
   // nothing for this (React Query's `enabled: !!id` short-circuits the fetch).
   const { data: canvasEntry } = useCanvasEntry(post.backgroundId);
-  // Feed list: thumb (~10 KB). Watch / composers keep preview elsewhere.
-  // A Canvas thumb is anticipated as soon as its existing query resolves.
+  // Feed + watch both keep preview quality; Cloudflare caches the bytes at the edge.
   const canvasTier = variant === 'feed' ? FEED_CANVAS_TIER : 'preview';
   const canvasUrls = canvasEntry ? resolveCanvasUrls(canvasEntry, canvasTier) : null;
   if (priority) {

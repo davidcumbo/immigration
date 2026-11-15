@@ -284,7 +284,8 @@ export function Feed() {
 
   // Warm Canvas category shards for the posts on screen — one shard per category, not one
   // request per card — so thumb URLs resolve from cache and the cover can paint without
-  // waiting on a cold catalog fetch (owner, 2026-11-15: feed must stay light on 2G).
+  // Warm catalog shards + prefetch preview-tier bytes from Cloudflare's immutable cache
+  // so covers paint sharp and fast (owner, 2026-11-15: quality stays; edge + browser cache).
   useEffect(() => {
     warmCanvasEntries(feedItems.map((item) => (item.type === 'post' ? item.backgroundId : null)));
   }, [feedItems]);
