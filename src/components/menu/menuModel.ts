@@ -155,7 +155,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   const scholarships = go('scholarships', Star, L('scholarships', 'Bolsas de Estudo'), '/statistics');
   // Menu label is the short word only (owner, 2026-11-15: "Minhas reservas … resuma em Reservas").
   const reservations = go('reservations', Calendar, L('menuReservations', 'Reservas'), '/reservations');
-  const saved = go('saved', Bookmark, L('savedPageTitle', 'Guardados'), '/saved', { short: word('menuWordSaved', 'Guardados') });
+  // Half-pill on page two (owner, 2026-11-15) — no under-circle word.
+  const saved = go('saved', Bookmark, L('savedPageTitle', 'Guardados'), '/saved');
   // Menu label is the English brand word (owner, 2026-11-15: "AI credits"); the page keeps aiCredits.
   const credits = go('credits', Sparkles, L('menuAiCredits', 'AI credits'), '/credits');
   const settings = go('settings', Settings, L('accountSettings', 'Configurações'), '/settings', { short: word('menuWordSettings', 'Ajustes') });
@@ -179,15 +180,9 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   //               [ Educação — Categorias                   ]
   //               [ Bolsas de Estudo  ]
   //                 [Tema] [Idioma]
-  //                 [    ] [      ]     Guardados Ajuda Ajustes     2ª página (owner, 2026-11-15)
-  //                                   [ Sair              ]
+  //                 [    ] [      ]     Ajustes  Ajuda  [ Sair ]     2ª página (owner, 2026-11-15)
+  //                                   [ Guardados          ]        Guardados half-pill where Sair was
   const theme = ctx.theme;
-  // Owner, 2026-11-15: Guardados, Ajuda and Ajustes live on the second page (phone swipe).
-  const menuFooter: CcTile[] = [
-    { kind: 'round', ...saved },
-    { kind: 'round', ...support },
-    { kind: 'round', ...settings },
-  ];
   const compact: CcPage = {
     id: 'compact',
     icon: Home,
@@ -293,16 +288,24 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
           solid: true,
           onSelect: () => ctx.onSetLanguage(code),
         })) },
-      // Guardados, Ajuda and Ajustes: second page for everyone (owner, 2026-11-15). A visitor also
-      // gets Reservas, Blog and Créditos here (page one has no room once "Entrar" is on it). Sign
-      // out stays last for a member, with the power symbol (2026-11-07).
+      // Second page footer (owner, 2026-11-15): Ajustes where Guardados was, Sair where Ajustes
+      // was, Guardados as a half-pill where Sair was. A visitor also gets Reservas, Blog and
+      // Créditos here (page one has no room once "Entrar" is on it).
       ...(ctx.signedIn
-        ? []
-        : [{ kind: 'pill2' as const, ...reservations }, { kind: 'pill2' as const, ...blog }, { kind: 'pill2' as const, ...credits }]),
-      ...menuFooter,
-      ...(ctx.signedIn
-        ? [{ kind: 'pill2' as const, id: 'signout', icon: Power, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }]
-        : []),
+        ? [
+            { kind: 'round' as const, ...settings },
+            { kind: 'round' as const, ...support },
+            { kind: 'pill2' as const, id: 'signout', icon: Power, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true },
+            { kind: 'pill2' as const, ...saved },
+          ]
+        : [
+            { kind: 'pill2' as const, ...reservations },
+            { kind: 'pill2' as const, ...blog },
+            { kind: 'pill2' as const, ...credits },
+            { kind: 'round' as const, ...support },
+            { kind: 'round' as const, ...settings },
+            { kind: 'pill2' as const, ...saved },
+          ]),
       // No admin or employee row: those panels live in the staff console, whose address the
       // public app never names (src/console).
     ],

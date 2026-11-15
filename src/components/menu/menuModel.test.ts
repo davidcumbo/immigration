@@ -121,10 +121,10 @@ describe('the platform menu is well formed', () => {
     expect([...menuRoutes(visitor)].filter((r) => !member.has(r))).toEqual(['/auth']);
     expect(member.has('/auth')).toBe(false);
     expect(visitor[0].tiles[0]).toMatchObject({ kind: 'pill', id: 'signin', to: '/auth' });
-    // Guardados, Ajuda and Ajustes sit on page two (owner, 2026-11-15). A visitor also finds
-    // Reservas, Blog and Créditos there — page one already spends a row on "Entrar".
+    // Page two for a visitor (owner, 2026-11-15): Reservas/Blog/Créditos, then Ajuda, Ajustes,
+    // Guardados as the closing half-pill.
     expect(visitor[1].tiles.slice(-6).map((t) => t.id)).toEqual([
-      'reservations', 'blog', 'credits', 'saved', 'support', 'settings',
+      'reservations', 'blog', 'credits', 'support', 'settings', 'saved',
     ]);
   });
 
@@ -132,8 +132,9 @@ describe('the platform menu is well formed', () => {
   it('gives every round button one word for under its circle, and nothing else gets one', () => {
     const pages = buildMenuPages(ctx({ signedIn: false }));
     const round = pages.flatMap((p) => p.tiles).flatMap((t) => (t.kind === 'cluster' ? t.items : t.kind === 'round' ? [t] : []));
-    // 4 in the services cluster + 10 lone rounds (discover / people / footer on page 2).
-    expect(round.length).toBe(14);
+    // 4 in the services cluster + 9 lone rounds (discover / people / Ajuda+Ajustes on page 2;
+    // Guardados is a half-pill now).
+    expect(round.length).toBe(13);
     for (const item of round) expect(item.short, item.id).toMatch(/^menuWord\w+$/i);
     const others = pages.flatMap((p) => p.tiles).filter((t) => t.kind !== 'cluster' && t.kind !== 'round');
     for (const t of others) expect('short' in t && t.short).toBeFalsy();
@@ -243,15 +244,17 @@ describe('the platform menu is well formed', () => {
     expect(second).toEqual([
       'pill:relationships', 'pill2:destinations', 'pill2:videos', 'pill:edu-categories', 'pill2:scholarships',
       'tall:theme', 'tall:language',
-      'round:saved', 'round:support', 'round:settings', 'pill2:signout',
+      'round:settings', 'round:support', 'pill2:signout', 'pill2:saved',
     ]);
   });
 
-  it('puts Guardados, Ajuda and Ajustes on the second page, under Reservas/Blog on the first for a member', () => {
+  it('puts Guardados as a half-pill where Sair was, and Sair where Ajustes was', () => {
     expect(buildMenuPages(ctx())[0].tiles.slice(-2).map((t) => t.id)).toEqual(['reservations', 'blog']);
-    expect(buildMenuPages(ctx())[1].tiles.slice(-4).map((t) => t.id)).toEqual(['saved', 'support', 'settings', 'signout']);
+    expect(buildMenuPages(ctx())[1].tiles.slice(-4).map((t) => `${t.kind}:${t.id}`)).toEqual([
+      'round:settings', 'round:support', 'pill2:signout', 'pill2:saved',
+    ]);
     expect(buildMenuPages(ctx({ signedIn: false }))[1].tiles.slice(-6).map((t) => t.id)).toEqual([
-      'reservations', 'blog', 'credits', 'saved', 'support', 'settings',
+      'reservations', 'blog', 'credits', 'support', 'settings', 'saved',
     ]);
   });
 
@@ -304,9 +307,10 @@ describe('the platform menu has no small buttons', () => {
     expect(PAGE_ROWS).toBe(6);
   });
 
-  it('ends the menu with signing out, for a member; a visitor has nothing to sign out of', () => {
+  it('ends the menu with Guardados for a member; a visitor has nothing to sign out of', () => {
     const member = buildMenuPages(ctx())[1].tiles;
-    expect(member[member.length - 1].id).toBe('signout');
+    expect(member[member.length - 1].id).toBe('saved');
+    expect(member[member.length - 2].id).toBe('signout');
     expect(buildMenuPages(ctx({ signedIn: false })).flatMap((p) => p.tiles).map((t) => t.id)).not.toContain('signout');
   });
 });
