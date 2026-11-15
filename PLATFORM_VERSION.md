@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.76** |
-| **Name** | Ads: Messages to page inbox, Notifications placement, website on every ad |
+| **Version** | **1.0.77** |
+| **Name** | Platform menu: drop Home, Search, Notifications, Messages |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.77 contents
+
+- Platform Control Center menu no longer shows Início (feed), Procurar, Avisos or Mensagens — those stay on the navbar / Feed chrome
 
 ## 1.0.76 contents
 

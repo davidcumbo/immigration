@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Award, Baby, Bell, Book, BookOpen, Bookmark, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
-  Heart, HelpCircle, Home, Languages, LayoutGrid, LogIn, MapPin, MessageSquare, Moon, Pin, Power, Search, Settings,
+  Award, Baby, Book, BookOpen, Bookmark, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
+  Heart, HelpCircle, Home, Languages, LayoutGrid, LogIn, MapPin, Moon, Pin, Power, Settings,
   ShoppingBag, Sparkles, Star, Sun, User, Users, Wrench, Contrast,
 } from 'lucide-react';
 import { THEMES, baseTheme, type Theme } from '../../lib/themeModes';
@@ -105,8 +105,6 @@ export interface MenuContext {
   language: string;
   signedIn: boolean;
   datingParticipating: boolean;
-  hasNewMessages: boolean;
-  hasNewNotifications: boolean;
   handle?: string;
   theme: Theme;
   languageCode: string;
@@ -134,17 +132,14 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   // `short` is the one word drawn under a round button (the owner, 2026-11-07: "ponha seus nomes
   // abaixo do círculo … apenas 1 nome para cada"): the `menuWord*` keys, chosen per language to fit a
   // 51px cell on a 320px phone. The full name stays the accessible label and the tooltip.
+  //
+  // Home (feed), Mensagens, Avisos and Procurar are intentionally absent (owner, 2026-11-15):
+  // they live on the navbar / Feed chrome, not in this menu.
   const word = (key: string, fallback: string) => L(key, fallback);
-  const home = go('home', Home, L('inicio', 'Página Inicial'), '/', { short: word('menuWordHome', 'Início') });
-  const messages = go('messages', MessageSquare, L('messages', 'Mensagens'), '/messages', { dot: ctx.hasNewMessages, short: word('menuWordMessages', 'Mensagens') });
-  const notifications = go('notifications', Bell, L('notifications', 'Notificações'), '/notifications', { dot: ctx.hasNewNotifications, short: word('menuWordNotifications', 'Avisos') });
   const relationships = go('relationships', Heart, L('relationships', 'Namoro & Amizade'), '/relationships', { subtitle: ctx.language === 'pt' ? 'Novo' : 'New' });
   const community = go('community', Users, L('community', 'Comunidades'), '/community');
   const myGroups = go('my-groups', Users, L('myGroups', 'Meus Grupos'), '/my-groups', { short: word('menuWordGroups', 'Grupos') });
   const events = go('events', Calendar, L('events', 'Eventos'), '/eventos', { short: word('menuWordEvents', 'Eventos') });
-  // Search, whose browse state is the Explore grid. '/popular' was never a route — it fell through
-  // to Home. Named "Pesquisar", as its glyph says, now that it is one of the main four buttons.
-  const search = go('search', Search, L('search', 'Pesquisar'), '/search', { short: word('menuWordSearch', 'Procurar') });
   const shorts = go('shorts', Clapperboard, L('shorts', 'Shorts'), '/shorts', { short: word('menuWordShorts', 'Shorts') });
   const videos = go('videos', Clapperboard, L('videos', 'Vídeos'), '/videos');
   const turismo = go('turismo', MapPin, L('turismo', 'Turismo'), '/turismo', { short: word('menuWordTourism', 'Turismo') });
@@ -172,8 +167,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   // must fit one screen — at most PAGE_ROWS rows of the 4-column grid (the test counts each, for a
   // member and for a visitor). Still two pages ("apenas 2", the owner's earlier word), read in groups:
   //
-  //   1  Início   [ Início  Mensagens ] [ Especialistas Serviços ]   where members talk, and what
-  //               [ Avisos  Procurar  ] [ Estadia       Empregos ]   they come for
+  //   1  Início   [ Especialistas Serviços ]   what members come for
+  //               [ Estadia       Empregos ]
   //                 Shorts  Turismo   Eventos  Pins                  discover
   //                 Grupos  [ Comunidade                    ]        the people
   //                 Educação  Loja    Perfil   Ajustes               services, the account
@@ -200,8 +195,6 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       // A visitor's first row: "Entrar", across the width, where it cannot be missed (the corners
       // are Back and "+" only — the owner, 2026-11-07).
       ...(ctx.signedIn ? [] : [{ kind: 'pill' as const, ...signIn }]),
-      { kind: 'cluster', id: 'cluster-social', label: L('connectionsAndMessages', 'Conexões & Mensagens'),
-        items: [home, messages, notifications, search] },
       { kind: 'cluster', id: 'cluster-services', label: L('services', 'Serviços'),
         items: [specialists, services, accommodations, jobs] },
       { kind: 'round', ...shorts },
