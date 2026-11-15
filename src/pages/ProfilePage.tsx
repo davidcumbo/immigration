@@ -25,7 +25,7 @@ import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
 import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
 import { CreatePostModal } from '../components/CreatePostModal';
-import { FEED_CANVAS_TIER, resolveCanvasUrl } from '../lib/canvas/catalog';
+import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { posterCanvasId } from '../lib/canvas/defaultPosters';
 import { PostCarousel } from '../components/PostCarousel';
@@ -1464,7 +1464,7 @@ export function ProfilePage() {
             <ContactProfileHeader
               name={profile.full_name || 'Utilizador'}
               avatar={profile.avatar_url}
-              backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, FEED_CANVAS_TIER)) || profile.poster_url || null}
+              backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || null}
               seal={profileSeal}
               backLabel={t('back') || 'Voltar'}
               // A signed-in visitor accompanies the person by tapping their photo (the owner, 2026-10-24).

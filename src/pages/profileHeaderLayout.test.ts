@@ -268,10 +268,10 @@ describe('contact profile header', () => {
   it('is the one profile page, drawn with the shared contact header', () => {
     const source = readSource('src/pages/ProfilePage.tsx');
     expect(source).toContain('<ContactProfileHeader');
-    // A Canvas-picked cartaz first (light thumb tier, same as the feed), then the uploaded poster.
+    // A Canvas-picked cartaz first (`resolveCanvasUrl(...entry, 'preview')`), then the uploaded poster.
     expect(source).toContain("backgroundImage={(");
     expect(source).toContain("resolveCanvasUrl(");
-    expect(source).toContain('FEED_CANVAS_TIER)) || profile.');
+    expect(source).toContain("'preview')) || profile.");
     // The sticky row of circles is the header row (actions + tabs, the owner 2026-10-10).
     expect(source).toMatch(/actionsLabel=\{t\('profileNavigation'\)/);
     expect(source).toContain("aria-current={shownTab === id ? 'page' : undefined}");
