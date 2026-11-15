@@ -5451,6 +5451,7 @@ const sw: Record<string, string> = {
   "bookConsultation": "Weka nafasi ya mashauriano",
   "bookings": "Nafasi",
   "myReservations": "Nafasi nilizoweka",
+  "menuReservations": "Reservations",
   "upcomingConsultations": "Nafasi zijazo",
   "serviceConfirmAuto": "Uthibitisho wa kiotomatiki",
   "serviceConfirmManual": "Idhini ya mkono",

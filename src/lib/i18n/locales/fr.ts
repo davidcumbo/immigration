@@ -5462,6 +5462,7 @@ const fr: Record<string, string> = {
   "bookConsultation": "Prendre rendez-vous",
   "bookings": "Réservations",
   "myReservations": "Mes réservations",
+  "menuReservations": "Réservations",
   "upcomingConsultations": "Prochaines réservations",
   "serviceConfirmAuto": "Confirmation automatique",
   "serviceConfirmManual": "Approbation manuelle",

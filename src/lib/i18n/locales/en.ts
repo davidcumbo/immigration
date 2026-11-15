@@ -5478,6 +5478,7 @@ const en: Record<string, string> = {
   "bookConsultation": "Book a consultation",
   "bookings": "Bookings",
   "myReservations": "My bookings",
+  "menuReservations": "Reservations",
   "upcomingConsultations": "Upcoming bookings",
   "serviceConfirmAuto": "Automatic confirmation",
   "serviceConfirmManual": "Manual approval",

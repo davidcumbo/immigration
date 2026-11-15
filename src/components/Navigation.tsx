@@ -24,6 +24,7 @@ import himmihIcon from '../assets/images/himmih-icon.png';
 import { getPageTitleKey } from '../lib/pageTitles';
 import { getPageIcon } from '../lib/pageIcons';
 import { prefetchRoute, prefetchOnIdle, prefetchHomeOnIdle } from '../lib/routePrefetch';
+import { menuMemberName } from '../lib/menuMemberName';
 
 export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; profile?: any }) {
   const { session, signOut } = useAuth();
@@ -750,10 +751,18 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const controlCenterProps = {
     pages: menuPages,
     user: session
-      // The photo comes from the auth profile: App mounts the Sidebar without a `profile`, so reading
-      // only the prop left the status line with the generic glyph (the owner, 2026-11-07: "o avatar
-      // do usuário deve aparecer foto").
-      ? { name: profile?.display_name || authProfile?.username || profile?.username || 'User', avatarUrl: profile?.avatar_url || authProfile?.avatar_url }
+      // Name: username, else full name — never the email (owner, 2026-11-15). Photo from the auth
+      // profile: App mounts the Sidebar without a `profile`, so reading only the prop left the
+      // status line with the generic glyph (the owner, 2026-11-07: "o avatar do usuário deve
+      // aparecer foto").
+      ? {
+          name: menuMemberName({
+            username: authProfile?.username ?? profile?.username,
+            full_name: authProfile?.full_name ?? profile?.full_name,
+            email: authProfile?.email ?? profile?.email,
+          }) || t('userSingular') || 'Utilizador',
+          avatarUrl: profile?.avatar_url || authProfile?.avatar_url,
+        }
       : null,
     // The menu's "+" offers the Feed bar's own create actions; the Feed performs them (it owns the
     // composers), so a reader elsewhere is sent Home first and the request waits for it to mount.

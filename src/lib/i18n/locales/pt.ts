@@ -5478,6 +5478,7 @@ const pt: Record<string, string> = {
   "bookConsultation": "Marcar consulta",
   "bookings": "Marcações",
   "myReservations": "As minhas marcações",
+  "menuReservations": "Reservas",
   "upcomingConsultations": "Próximas marcações",
   "serviceConfirmAuto": "Confirmação automática",
   "serviceConfirmManual": "Aprovação manual",

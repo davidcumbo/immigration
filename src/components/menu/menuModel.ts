@@ -153,7 +153,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   const jobs = go('jobs', Briefcase, L('jobs', 'Empregos'), '/jobs', { short: word('menuWordJobs', 'Empregos') });
   const market = go('market', ShoppingBag, L('marketCentral', 'Mercado'), '/market', { short: word('menuWordShop', 'Loja') });
   const scholarships = go('scholarships', Star, L('scholarships', 'Bolsas de Estudo'), '/statistics');
-  const reservations = go('reservations', Calendar, L('myReservations', 'As minhas marcações'), '/reservations');
+  // Menu label is the short word only (owner, 2026-11-15: "Minhas reservas … resuma em Reservas").
+  const reservations = go('reservations', Calendar, L('menuReservations', 'Reservas'), '/reservations');
   const saved = go('saved', Bookmark, L('savedPageTitle', 'Guardados'), '/saved', { short: word('menuWordSaved', 'Guardados') });
   const credits = go('credits', Sparkles, L('aiCredits', 'Créditos de IA'), '/credits');
   const settings = go('settings', Settings, L('accountSettings', 'Configurações'), '/settings', { short: word('menuWordSettings', 'Ajustes') });
@@ -171,17 +172,16 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   //                 Shorts  Turismo   Eventos  Pins                  discover
   //                 Grupos  [ Comunidade                    ]        the people
   //                 Educação  Loja    [ Créditos de IA      ]        (member)
-  //                 Guardados Ajuda   Ajustes                        always last on page one
-  //                                                                   (visitor: these three on
-  //                                                                    page 2, under everything)
+  //                 [ Reservas        ] [ Blog              ]        where Guardados/Ajustes were
   //   2  Mais     [ Namoro & Amizade                        ]
   //               [ Destinos          ] [ Vídeos            ]
-  //               [ Educação — Categorias                   ]        a picker of the nine
-  //               [ Blog              ] [ Bolsas de Estudo  ]
-  //                 [Tema] [Idioma]     [ Reservas          ]        the preferences and the
-  //                 [    ] [      ]     [ Sair              ]        account, Sair last
+  //               [ Educação — Categorias                   ]
+  //               [ Bolsas de Estudo  ]
+  //                 [Tema] [Idioma]
+  //                 [    ] [      ]     Guardados Ajuda Ajustes     2ª página (owner, 2026-11-15)
+  //                                   [ Sair              ]
   const theme = ctx.theme;
-  // Owner, 2026-11-15: Guardados, Ajuda and Ajustes sit under every other button on the menu.
+  // Owner, 2026-11-15: Guardados, Ajuda and Ajustes live on the second page (phone swipe).
   const menuFooter: CcTile[] = [
     { kind: 'round', ...saved },
     { kind: 'round', ...support },
@@ -212,7 +212,12 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'pill3', ...community },
       { kind: 'round', ...education },
       { kind: 'round', ...market },
-      ...(ctx.signedIn ? [{ kind: 'pill2' as const, ...credits }, ...menuFooter] : []),
+      // Reservas + Blog take the old Guardados/Ajuda/Ajustes slot at the end of page one for a
+      // member (owner, 2026-11-15). A visitor's page one already spends a row on "Entrar", so
+      // those two land on page two with Créditos instead — six rows is the ceiling.
+      ...(ctx.signedIn
+        ? [{ kind: 'pill2' as const, ...credits }, { kind: 'pill2' as const, ...reservations }, { kind: 'pill2' as const, ...blog }]
+        : []),
     ],
   };
 
@@ -259,7 +264,6 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'pill2', ...destinations },
       { kind: 'pill2', ...videos },
       { kind: 'pill', ...eduCategoriesTile, chevrons: true },
-      { kind: 'pill2', ...blog },
       { kind: 'pill2', ...scholarships },
       // The reference's brightness and volume sliders. Here they are the two preferences a
       // reader actually changes on this platform: the theme, and the language. Each opens its
@@ -288,14 +292,16 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
           solid: true,
           onSelect: () => ctx.onSetLanguage(code),
         })) },
-      { kind: 'pill2', ...reservations },
-      // Sign out is a named tile, here and only here, with the power symbol the old corner button
-      // had (the owner, 2026-11-07: "o símbolo do botão de sair deve ser aquele de desligar"), and
-      // the last thing in the menu for a member. A visitor has nothing to sign out of: Guardados,
-      // Ajuda and Ajustes land here under everything else (page one has no room once "Entrar" is on it).
+      // Guardados, Ajuda and Ajustes: second page for everyone (owner, 2026-11-15). A visitor also
+      // gets Reservas, Blog and Créditos here (page one has no room once "Entrar" is on it). Sign
+      // out stays last for a member, with the power symbol (2026-11-07).
+      ...(ctx.signedIn
+        ? []
+        : [{ kind: 'pill2' as const, ...reservations }, { kind: 'pill2' as const, ...blog }, { kind: 'pill2' as const, ...credits }]),
+      ...menuFooter,
       ...(ctx.signedIn
         ? [{ kind: 'pill2' as const, id: 'signout', icon: Power, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }]
-        : [{ kind: 'pill2' as const, ...credits }, ...menuFooter]),
+        : []),
       // No admin or employee row: those panels live in the staff console, whose address the
       // public app never names (src/console).
     ],
