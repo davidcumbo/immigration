@@ -4,6 +4,9 @@
  * The lightbox already inserts StoryAdSlide between authors while reading. The strip itself
  * used to be organic-only, so a member who only browses the carousel never saw Stories ads.
  * This interleaves Coverflow-ready sponsored cards among organic story cards.
+ *
+ * When the platform has no live organic stories (empty `turismo_posts`), the strip still
+ * fills with sponsored cards so STORIES campaigns can deliver and members see them.
  */
 
 import { chooseAdForSlot, deliverySession } from "./delivery";
@@ -25,6 +28,9 @@ export interface StripAdCard extends StripStoryCard {
 
 export type StripCard = StripStoryCard | StripAdCard;
 
+/** How many sponsored cards to show when there are no organic stories. */
+const ADS_ONLY_STRIP_MAX = 6;
+
 function adImage(choice: AdSlotChoice): string | null {
   return choice.unit.image?.url || choice.unit.video?.poster || null;
 }
@@ -45,7 +51,8 @@ function toAdCard(choice: AdSlotChoice, sponsoredLabel: string): StripAdCard | n
 /**
  * Organic story cards with STORIES ads inserted after every `storiesAfterGroups` cards
  * (same cadence setting as the lightbox). Short strips that never hit the cadence still get
- * one sponsored card at the end when inventory can fill it.
+ * one sponsored card at the end when inventory can fill it. An empty organic strip still
+ * gets up to {@link ADS_ONLY_STRIP_MAX} sponsored cards when inventory can fill them.
  */
 export function interleaveStoriesStripAds(
   organic: readonly StripStoryCard[],
@@ -54,7 +61,7 @@ export function interleaveStoriesStripAds(
   now: number,
   sponsoredLabel: string,
 ): StripCard[] {
-  if (!inventory || !viewer || inventory.units.length === 0 || organic.length === 0) {
+  if (!inventory || !viewer || inventory.units.length === 0) {
     return [...organic];
   }
 
@@ -83,6 +90,15 @@ export function interleaveStoriesStripAds(
     if (!choice) return null;
     return toAdCard(choice, sponsoredLabel);
   };
+
+  if (organic.length === 0) {
+    for (let i = 0; i < ADS_ONLY_STRIP_MAX; i++) {
+      const ad = trySlot();
+      if (!ad) break;
+      out.push(ad);
+    }
+    return out;
+  }
 
   for (let i = 0; i < organic.length; i++) {
     out.push(organic[i]);

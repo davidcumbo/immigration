@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.88** |
-| **Name** | Stories ads visible in the Home coverflow carousel |
+| **Version** | **1.0.89** |
+| **Name** | Stories ads when the organic strip is empty |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.89 contents
+
+- Home Stories coverflow shows STORIES ad cards even when `turismo_posts` has no live organic stories (ads-only strip up to 6 cards)
 
 ## 1.0.88 contents
 

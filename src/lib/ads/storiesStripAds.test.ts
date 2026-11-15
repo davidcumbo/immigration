@@ -54,4 +54,31 @@ describe("interleaveStoriesStripAds", () => {
     expect(slides[0].id).toBe("s0");
     expect(slides[1].sponsored).toBe(true);
   });
+
+  it("fills an empty organic strip with sponsored cards so STORIES still delivers", () => {
+    const slides = interleaveStoriesStripAds(
+      [],
+      testInventory([testUnit({ placements: ["STORIES"], frequencyCapPerDay: null })], {
+        storiesAfterGroups: 2,
+        maxAdsPerSession: 100,
+      }),
+      testViewer(),
+      NOW,
+      "Sponsored",
+    );
+    expect(slides.length).toBeGreaterThan(0);
+    expect(slides.every((s) => s.sponsored)).toBe(true);
+  });
+
+  it("keeps an empty strip empty when there is no viewer", () => {
+    expect(
+      interleaveStoriesStripAds(
+        [],
+        testInventory([testUnit({ placements: ["STORIES"] })]),
+        null,
+        NOW,
+        "Sponsored",
+      ),
+    ).toEqual([]);
+  });
 });

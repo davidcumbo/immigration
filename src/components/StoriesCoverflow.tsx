@@ -326,6 +326,7 @@ export function StoriesCoverflow() {
 
   // What each card says: only the author's name, inside the circle (the owner, 2026-11-06: no avatar).
   // STORIES ads sit among the cards so the carousel itself shows sponsored units (not only the lightbox).
+  // When turismo has no live stories, the strip still fills with ads-only cards (storiesStripAds).
   const slides: CoverflowSlide[] = useMemo(() => {
     const organic = activeStories
       .filter((story) => !!story.media_url)
