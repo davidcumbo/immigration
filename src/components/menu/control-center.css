@@ -523,25 +523,49 @@ body .cc-round:focus-visible .cc-round-disc { outline: 2px solid var(--cc-accent
 body .cc-round-disc svg { width: calc(var(--cc-cell) * 0.4); height: calc(var(--cc-cell) * 0.4); }
 /* Pills beside a round tile keep the circle's height and line up with it, not with its word. */
 body .cc-grid:has(> .cc-round) > .cc-pill { height: var(--cc-cell); align-self: start; }
-/* Four big buttons, one per quadrant, and nothing smaller (the owner: "Remova os botões pequenos").
-   0.14 of a cell around and between them keeps each at least 44px. The corner is concentric with
-   them — a button's radius plus the inset — as iOS draws a tile around its discs. One shared
-   glass outline unites Peritos / Serviços / Estadia / Empregos (owner, 2026-11-15). */
+/* One shared glass outline around the four lead services (owner, 2026-11-15): half-pill faces
+   in a 2×2 — two left, two right — alone on the top band, nothing packed beside or above them. */
 body .cc-cluster {
-  --cc-cluster-pad: calc(var(--cc-cell) * 0.14);
+  --cc-cluster-pad: calc(var(--cc-cell) * 0.1);
   grid-column: span 4;
   grid-row: span 2;
-  border-radius: calc(var(--cc-cell) * 0.54 + var(--cc-gap) / 4);
+  border-radius: calc(var(--cc-cell) * 0.42);
   padding: var(--cc-cluster-pad);
   display: grid;
   grid-template: 1fr 1fr / 1fr 1fr;
   gap: var(--cc-cluster-pad);
+  align-items: stretch;
 }
 /* On the phone the outline sits ~4px from the sides — the same inset as a feed post card
    (HOME_FEED_LAYOUT.page `px-1`), not the wider tile column. */
 body .cc-shell .cc-cluster {
   margin-inline: calc(4px - var(--cc-margin));
 }
+/* Same face as a half-pill: disc + one-word title, inside the shared outline (not its own glass). */
+body .cc-cluster-pill {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--cc-cell) * 0.1);
+  min-width: 0;
+  min-height: calc(var(--cc-cell) * 0.92);
+  padding: 0 calc(var(--cc-pad) * 0.55) 0 calc(var(--cc-pad) * 0.3);
+  border-radius: 999px;
+  background: var(--cc-disc);
+  color: var(--cc-text);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s, transform 0.15s;
+}
+body .cc-cluster-pill .cc-title {
+  font-size: clamp(13px, 4.7cqw, 15px);
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+body .cc-cluster-pill:hover { background: color-mix(in srgb, var(--cc-disc), var(--cc-text) 14%); }
+body .cc-cluster-pill:active { transform: scale(0.965); }
+body .cc-cluster-pill:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
+body .cc-cluster-pill.cc-on { background: var(--cc-accent); color: #000; }
+body .cc-cluster-pill.cc-on .cc-disc { background: rgba(0, 0, 0, 0.18); color: #000; }
 
 /* the icon disc, in tiles and pills */
 body .cc-disc {
@@ -595,37 +619,6 @@ body .cc-sub {
 }
 body .cc-chev { width: 14px; height: 14px; flex-shrink: 0; color: var(--cc-text-dim); }
 body .cc-pill > .cc-chev { margin-left: auto; margin-right: 2px; }
-
-/* the cluster's buttons: a disc and its word, the quadrant's width wide. With the rows 18px taller
-   for the words, each quadrant is exactly the disc plus that 18px. */
-body .cc-big {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  color: var(--cc-text);
-  text-decoration: none;
-  -webkit-tap-highlight-color: transparent;
-}
-body .cc-big-disc {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--cc-disc);
-  transition: transform 0.15s, background-color 0.15s;
-}
-body .cc-big-disc svg { width: 42%; height: 42%; }
-body .cc-big:hover .cc-big-disc { background: color-mix(in srgb, var(--cc-disc), var(--cc-text) 14%); }
-body .cc-big:active .cc-big-disc { transform: scale(0.9); }
-body .cc-big:focus-visible { outline: none; }
-body .cc-big:focus-visible .cc-big-disc { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
-body .cc-big.cc-on .cc-big-disc { background: var(--cc-accent); color: #000; }
-body .cc-big .cc-dot { top: 4%; right: 4%; }
-/* The quadrant's word may reach half the cluster's inner gap either side. */
-body .cc-big .cc-word { margin: 0 calc(var(--cc-cluster-pad) / -2); }
 
 /* the tall pills: the reference's sliders */
 body .cc-tall {
@@ -931,7 +924,7 @@ body .cc-panel[data-leaving='true']::after {
   body .cc-pick { animation: none; }
   body .cc-glass,
   body .cc-round-disc,
-  body .cc-big-disc,
+  body .cc-cluster-pill,
   body .cc-pick-disc,
   body .cc-body > .cc-scroll,
   body .cc-body > .cc-list,

@@ -202,12 +202,14 @@ function Word({ item }: { item: CcItem }) {
 
 function ClusterTile({ tile, style }: { tile: Extract<CcTile, { kind: 'cluster' }>; style?: React.CSSProperties }) {
   const cc = useCc();
+  // One shared glass outline; inside, half-pill faces in a 2×2 (owner, 2026-11-15: the pill
+  // style of the four lead services, two left / two right, not under other tiles).
   return (
     <div className="cc-glass ui-liquid cc-cluster" role="group" aria-label={tile.label} style={style}>
       {tile.items.map((item) => (
-        <Target key={item.id} item={item} iconOnly className={cn('cc-big', cc.isActive(item.to) && 'cc-on')}>
-          <RoundDisc item={item} className="cc-big-disc" />
-          <Word item={item} />
+        <Target key={item.id} item={item} className={cn('cc-cluster-pill', cc.isActive(item.to) && 'cc-on')}>
+          <Disc item={item} />
+          <span className="cc-text"><span className="cc-title">{item.short ?? item.label}</span></span>
         </Target>
       ))}
     </div>

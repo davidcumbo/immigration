@@ -250,13 +250,15 @@ describe('the platform menu is well formed', () => {
     expect(foot(buildMenuPages(ctx({ signedIn: false }))[1].tiles)).toEqual(['saved', 'support', 'settings']);
   });
 
-  // Owner, 2026-11-15: one shared outline around the four circles (the contour that united them).
+  // Owner, 2026-11-15: one shared outline; half-pill faces in a 2×2 alone on top.
   it('opens page one with Peritos / Serviços / Estadia / Empregos in one cluster', () => {
     const lead = buildMenuPages(ctx())[0].tiles[0];
     expect(lead.kind).toBe('cluster');
     if (lead.kind !== 'cluster') throw new Error('expected cluster');
     expect(lead.id).toBe('cluster-services');
     expect(lead.items.map((i) => i.id)).toEqual(['specialists', 'services', 'accommodations', 'jobs']);
+    // Alone on the top band: the next tile is discover (Shorts), not another lead service.
+    expect(buildMenuPages(ctx())[0].tiles[1]?.id).toBe('shorts');
   });
 });
 
