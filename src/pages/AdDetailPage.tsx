@@ -10,6 +10,7 @@ import { matchSignals } from '../lib/ads/targeting';
 import { trackAdVideoComplete } from '../lib/ads/exposure';
 import { AD_PLACEMENTS, type AdMatchReason, type AdPlacement, type AdSlotChoice, type AdUnit } from '../lib/ads/types';
 import { AdMenu } from '../components/ads/AdMenu';
+import { AdShareButton } from '../components/ads/AdShareButton';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from '../components/ads/adCopy';
 import { StoryVideo } from '../components/StoryVideo';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -102,9 +103,21 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
     });
     adEvents.flushNow();
   };
+  const trackConversion = (kind: string) => {
+    if (!placement || !viewerId) return;
+    adEvents.track({
+      viewerId,
+      unitId: unit.id,
+      type: 'CONVERSION',
+      placement,
+      preview,
+      signals: { kind, ...matchSignals(choice.reasons) },
+    });
+    adEvents.flushNow();
+  };
   const openPageInbox = () => {
     if (!messageUserId) return;
-    trackLeave();
+    trackConversion('message');
     openMessages(navigate, `/messages?type=user&id=${messageUserId}`);
   };
   const onWebsiteClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -138,6 +151,13 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
               {preview && ` · ${t('adsPreviewBadge')}`}
             </span>
           </div>
+          <AdShareButton
+            unitId={unit.id}
+            title={unit.headline}
+            placement={placement}
+            className="ui-control shrink-0 text-foreground hover:bg-surface-2"
+            iconSize={18}
+          />
           <button
             type="button"
             onClick={() => setMenuOpen(true)}

@@ -12,6 +12,7 @@ import {
 } from '../../lib/ads/readerState';
 import type { AdSlotChoice } from '../../lib/ads/types';
 import { mediaSrc } from '../../lib/platform';
+import { AdShareButton } from './AdShareButton';
 
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
 
@@ -69,7 +70,7 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
         )}
         {/* Same flat chips as the posters' view count — no gradients on this platform — sized to
             their text like those, never wider than the tile, and the label never under the "…". */}
-        <span className="pointer-events-none absolute left-1.5 top-1.5 flex max-w-[calc(100%-2.75rem)] items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 fs-11 font-bold text-white">
+        <span className="pointer-events-none absolute left-1.5 top-1.5 flex max-w-[calc(100%-5rem)] items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 fs-11 font-bold text-white">
           {/* A video ad shows its poster here, like the Shorts around it; it plays on its page. */}
           {unit.video && <Play size={10} className="shrink-0 fill-current" aria-hidden="true" />}
           <span className="truncate">{t('sponsored')}</span>
@@ -84,6 +85,13 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
           {unit.advertiser.name}
         </span>
       </Link>
+      <AdShareButton
+        unitId={unit.id}
+        title={unit.headline}
+        placement={choice.placement}
+        iconSize={15}
+        className="absolute right-8 top-1 h-7 w-7 bg-black/55 text-white transition-opacity hover:bg-black/55 hover:text-white hover:opacity-80"
+      />
       <button
         type="button"
         onClick={() => { setMenuLoaded(true); setMenuOpen(true); }}

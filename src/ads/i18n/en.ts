@@ -495,6 +495,7 @@ const en: Record<string, string> = {
   'creatives.preparingVideo': 'Preparing video… {percent}%',
   'creatives.videoTooLong': 'The video must be {seconds} seconds or shorter.',
   'creatives.videoNotPrepared': 'This browser could not prepare the video. Try another browser, or export it as MP4 (H.264) at up to 720p.',
+  'creatives.videoNoThumbnail': 'Could not create a thumbnail from this video. Try another clip, or export it as MP4 (H.264).',
   'creatives.replaceMedia': 'Replace file',
   'creatives.uploadMedia': 'Upload image or video',
   'creatives.headline': 'Headline',

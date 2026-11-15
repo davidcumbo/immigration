@@ -47,7 +47,7 @@ export const DEFAULT_DELIVERY_CONFIG: AdDeliveryConfig = Object.freeze({
   feedSpacingMax: 12,
   shortsSpacingMin: 6,
   shortsSpacingMax: 10,
-  storiesAfterGroups: 4,
+  storiesAfterGroups: 2,
   maxAdsPerSession: 12,
   maxAdsPerDay: 40,
   newUserGraceDays: 3,
