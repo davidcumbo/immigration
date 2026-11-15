@@ -107,7 +107,7 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
           </span>
           {/* Spans, not paragraphs: the base 12px paragraph margin would loosen the two lines. */}
           <div className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground">
+            <span className="ui-row-title flex min-w-0 items-center gap-1.5">
               <span className="truncate">{unit.advertiser.name}</span>
               {unit.advertiser.verified && (
                 <BadgeCheck size={16} className="shrink-0 text-accent" aria-label={t('adsVerifiedAdvertiser')} />
