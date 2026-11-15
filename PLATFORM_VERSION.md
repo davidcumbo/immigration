@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.83** |
-| **Name** | Platform menu: services cluster with half-pill faces in a 2×2 |
+| **Version** | **1.0.84** |
+| **Name** | Platform menu: name never email; Reservas/Blog on page one; Guardados on page two |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.84 contents
+
+- Menu top bar shows the username; if missing, the full name; never the account email
+- Reservas (short label) and Blog close page one where Guardados/Ajustes were
+- Guardados, Ajuda and Ajustes move to page two (phone second swipe)
 
 ## 1.0.83 contents
 
