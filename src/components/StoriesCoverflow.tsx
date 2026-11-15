@@ -26,11 +26,11 @@ import { useSessionBlocks } from '../hooks/useSessionBlocks';
 import { pickHomeStory, seenStoryIds } from '../lib/storySeen';
 import { useStoriesIdleCollapse } from '../hooks/useStoriesIdleCollapse';
 import { warmCanvasEntries } from '../lib/canvas/catalog';
-import { useNavigate } from 'react-router-dom';
 import { useAdInventory } from '../lib/ads/inventory';
 import { useAdViewer } from '../lib/ads/viewer';
-import { trackAdOpen } from '../lib/ads/exposure';
+import type { AdSlotChoice } from '../lib/ads/types';
 import { interleaveStoriesStripAds, isStripAdId } from '../lib/ads/storiesStripAds';
+import { STORIES_AD_PREVIEW_ID } from './StoryLightbox';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
 type TurismoStoryRow = LightboxStory;
@@ -69,11 +69,12 @@ const NO_ACCOUNTS: ReadonlySet<string> = new Set();
 export function StoriesCoverflow() {
   const { t } = useLanguage();
   const { session } = useAuth();
-  const navigate = useNavigate();
   // Prefetch Stories ads for the strip and the lightbox (same shared inventory as Feed).
   const { inventory: stripAdInventory } = useAdInventory(!!session);
   const stripAdViewer = useAdViewer(!!session);
   const [openId, setOpenId] = useState<string | null>(null);
+  /** Strip-tapped STORIES unit — opens as StoryAdSlide preview; CTA opens details. */
+  const [seedAd, setSeedAd] = useState<AdSlotChoice | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   // Its own composer rather than the feed's: this button only ever appears when
   // the strip is empty, and reaching the feed's state from here would mean
@@ -429,16 +430,34 @@ export function StoriesCoverflow() {
 
   // Stable handlers: the gallery's cards are memoised, and a new function on every render
   // would re-render all of them on every midpoint the strip crosses.
-  const openSlide = useCallback((slide: CoverflowSlide, _index: number, rect: DOMRect | null) => {
+  const openSlide = useCallback((slide: CoverflowSlide, index: number, rect: DOMRect | null) => {
     if (isStripAdId(slide.id) && 'choice' in slide && slide.choice) {
-      const choice = slide.choice;
-      trackAdOpen(choice, session?.user?.id ?? null);
-      navigate(`/publicidade/${choice.unit.id}?p=STORIES`, { state: { adReasons: choice.reasons } });
+      // Same StoryAdSlide preview the lightbox already uses between authors — details only
+      // when the reader taps the CTA on that preview (`openAd` → `/publicidade`).
+      let anchor: string | null = null;
+      for (let i = index - 1; i >= 0; i--) {
+        if (!isStripAdId(slides[i].id)) {
+          anchor = slides[i].id;
+          break;
+        }
+      }
+      if (!anchor) {
+        for (let i = index + 1; i < slides.length; i++) {
+          if (!isStripAdId(slides[i].id)) {
+            anchor = slides[i].id;
+            break;
+          }
+        }
+      }
+      setSeedAd(slide.choice);
+      setOriginRect(rect);
+      setOpenId(anchor ?? STORIES_AD_PREVIEW_ID);
       return;
     }
+    setSeedAd(null);
     setOriginRect(rect);
     setOpenId(slide.id);
-  }, [navigate, session?.user?.id]);
+  }, [slides]);
 
   // Owner, 2026-11-10: only at the top of the feed, after a few quiet seconds, the strip
   // shrinks like the empty band; cursor/finger/key wakes it. Scrolling the feed never collapses
@@ -512,7 +531,11 @@ export function StoriesCoverflow() {
         originRect={originRect}
         onActiveIdChange={showStory}
         endPrompt
-        onClose={() => setOpenId(null)}
+        seedAd={seedAd}
+        onClose={() => {
+          setOpenId(null);
+          setSeedAd(null);
+        }}
       />
 
       <StoryComposer open={composing} onClose={() => setComposing(false)} />
