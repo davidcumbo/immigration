@@ -166,7 +166,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   // must fit one screen — at most PAGE_ROWS rows of the 4-column grid (the test counts each, for a
   // member and for a visitor). Still two pages ("apenas 2", the owner's earlier word), read in groups:
   //
-  //   1  Início   [ Peritos  Serviços  Estadia  Empregos ]   one shared outline (owner, 2026-11-15)
+  //   1  Início   [ Peritos | Serviços ]   half-pills in one outline, 2×2 alone on top
+  //                 [ Estadia | Empregos ]  (owner, 2026-11-15)
   //                 Shorts  Turismo   Eventos  Pins                  discover
   //                 Grupos  [ Comunidade                    ]        the people
   //                 Educação  Loja    [ Créditos de IA      ]        (member)
@@ -195,8 +196,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       // A visitor's first row: "Entrar", across the width, where it cannot be missed (the corners
       // are Back and "+" only — the owner, 2026-11-07).
       ...(ctx.signedIn ? [] : [{ kind: 'pill' as const, ...signIn }]),
-      // One glass outline around the four circles (owner, 2026-11-15: "o contorno que lhes unia"),
-      // pulled near the phone sides like a feed post card.
+      // One glass outline; half-pill faces in a 2×2 (two left, two right), alone on top — nothing
+      // under or beside them. Outline near the phone sides like a feed post card (owner, 2026-11-15).
       { kind: 'cluster', id: 'cluster-services', label: L('services', 'Serviços'),
         items: [specialists, services, accommodations, jobs] },
       { kind: 'round', ...shorts },

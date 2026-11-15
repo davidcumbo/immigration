@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.82** |
-| **Name** | Platform menu: username in top bar; services cluster outline restored |
+| **Version** | **1.0.83** |
+| **Name** | Platform menu: services cluster with half-pill faces in a 2×2 |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.83 contents
+
+- Peritos / Serviços / Estadia / Empregos keep one shared outline, with half-pill faces (disc + word) in a 2×2 alone on top — two left, two right, nothing beside or above them
 
 ## 1.0.82 contents
 
