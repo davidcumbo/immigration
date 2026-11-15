@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.91** |
-| **Name** | Stories strip ads open as in-viewer preview |
+| **Version** | **1.0.92** |
+| **Name** | Fix ads-only Stories preview crash |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.92 contents
+
+- Ads-only strip tap no longer crashes Home (`story.id` on null while offSlide was still unset); lands on StoryAdSlide on first paint
 
 ## 1.0.91 contents
 
