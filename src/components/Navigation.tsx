@@ -737,8 +737,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     language,
     signedIn: Boolean(session),
     datingParticipating: Boolean(datingParticipating),
-    hasNewMessages,
-    hasNewNotifications,
     handle: authProfile?.username || profile?.username,
     theme,
     languageCode: language.toUpperCase(),

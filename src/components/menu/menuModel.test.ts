@@ -12,8 +12,6 @@ const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
   language: 'pt',
   signedIn: true,
   datingParticipating: true,
-  hasNewMessages: false,
-  hasNewNotifications: false,
   handle: 'janeth',
   theme: 'dark',
   languageCode: 'PT',
@@ -29,9 +27,10 @@ const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
 const LEGACY_ROUTES = [
   '/turismo', '/videos', '/my-groups', '/eventos', '/specialists', '/services', '/accommodations',
   '/education', '/jobs', '/market', '/pins',
-  '/relationships', '/messages', '/notifications',
-  // "Explorar" lives at /search (its Explore grid); the old '/popular' was never a route.
-  '/', '/community', '/search', '/shorts', '/countries', '/blog', '/statistics', '/reservations',
+  '/relationships',
+  // Home, Mensagens, Avisos and Procurar left the menu (owner, 2026-11-15) — they stay on the
+  // navbar / Feed chrome, so they are not required here.
+  '/community', '/shorts', '/countries', '/blog', '/statistics', '/reservations',
   '/profile', '/credits', '/settings',
   ...['infantil', 'primaria', 'secundaria', 'tecnico', 'superior', 'linguas', 'especializada', 'especial', 'adultos']
     .map((c) => `/education?category=${c}`),
@@ -101,11 +100,11 @@ describe('the platform menu keeps every destination', () => {
     expect(ids.has('signout')).toBe(false);
   });
 
-  it('marks unread messages and notifications', () => {
-    const tiles = buildMenuPages(ctx({ hasNewMessages: true, hasNewNotifications: false })).flatMap((p) => flat(p.tiles));
-    const dots = (id: string) => tiles.filter((t) => t.id === id).every((t) => 'dot' in t && Boolean(t.dot));
-    expect(dots('messages')).toBe(true);
-    expect(tiles.filter((t) => t.id === 'notifications').every((t) => !('dot' in t && t.dot))).toBe(true);
+  it('does not offer Home, Mensagens, Avisos or Procurar — those live outside this menu', () => {
+    const ids = new Set(buildMenuPages(ctx()).flatMap((p) => flat(p.tiles)).map((t) => t.id));
+    for (const id of ['home', 'messages', 'notifications', 'search']) expect(ids.has(id)).toBe(false);
+    const routes = menuRoutes(buildMenuPages(ctx()));
+    for (const route of ['/', '/messages', '/notifications', '/search']) expect(routes.has(route)).toBe(false);
   });
 });
 
@@ -130,7 +129,7 @@ describe('the platform menu is well formed', () => {
   it('gives every round button one word for under its circle, and nothing else gets one', () => {
     const pages = buildMenuPages(ctx({ signedIn: false }));
     const round = pages.flatMap((p) => p.tiles).flatMap((t) => (t.kind === 'cluster' ? t.items : t.kind === 'round' ? [t] : []));
-    expect(round.length).toBe(19);
+    expect(round.length).toBe(15);
     for (const item of round) expect(item.short, item.id).toMatch(/^menuWord\w+$/i);
     const others = pages.flatMap((p) => p.tiles).filter((t) => t.kind !== 'cluster' && t.kind !== 'round');
     for (const t of others) expect('short' in t && t.short).toBeFalsy();
@@ -231,7 +230,7 @@ describe('the platform menu is well formed', () => {
   it('lays the two pages out in their groups', () => {
     const [first, second] = buildMenuPages(ctx()).map((p) => p.tiles.map((t) => `${t.kind}:${t.id}`));
     expect(first).toEqual([
-      'cluster:cluster-social', 'cluster:cluster-services',
+      'cluster:cluster-services',
       'round:shorts', 'round:turismo', 'round:events', 'round:pins',
       'round:my-groups', 'pill3:community',
       'round:education', 'round:market', 'round:profile', 'round:settings',
@@ -249,7 +248,6 @@ describe('the platform menu has no small buttons', () => {
   it('fills each box with four big buttons and nothing else', () => {
     const clusters = buildMenuPages(ctx()).flatMap((p) => p.tiles).filter((t) => t.kind === 'cluster');
     expect(clusters.map((c) => c.kind === 'cluster' && c.items.map((i) => i.to))).toEqual([
-      ['/', '/messages', '/notifications', '/search'],
       ['/specialists', '/services', '/accommodations', '/jobs'],
     ]);
     for (const c of clusters) expect(Object.keys(c).sort()).toEqual(['id', 'items', 'kind', 'label']);
@@ -258,8 +256,7 @@ describe('the platform menu has no small buttons', () => {
   it('gives every destination the small buttons led to a whole tile of its own, on the first page', () => {
     const first = buildMenuPages(ctx())[0].tiles;
     const ownTile = new Set(first.filter((t) => t.kind !== 'cluster').map((t) => ('to' in t ? t.to : undefined)));
-    // The eight old mini buttons: Explorar, Meus Grupos, Eventos, Shorts | Serviços, Mercado, Educação, Turismo.
-    // Two of them (Pesquisar, Serviços) are big buttons in a box now; the other six are tiles.
+    // Discover / people / account tiles that used to be mini buttons — each a whole cell now.
     for (const route of ['/my-groups', '/eventos', '/shorts', '/market', '/education', '/turismo']) {
       expect(ownTile.has(route)).toBe(true);
     }
