@@ -34,9 +34,6 @@ import { releaseUnseenSlots } from '../lib/ads/delivery';
 import { trackAdOpen } from '../lib/ads/exposure';
 import type { AdSlotChoice } from '../lib/ads/types';
 import { StoryAdSlide } from './ads/StoryAdSlide';
-
-/** Coverflow opened an ads-only strip card — no organic story id to anchor on. */
-export const STORIES_AD_PREVIEW_ID = '__stories_ad_preview__';
 import { markStorySeen } from '../lib/storySeen';
 import { StoryEndSlide } from './StoryEndSlide';
 import { useStoryBox } from './story/useStoryBox';
@@ -49,6 +46,9 @@ import { lightboxStoriesAllowed, type StoryAllowance } from '../lib/storiesStrip
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { storiesStartWithSound, usePlaybackMuted } from '../lib/playbackPrefs';
 import { mediaSrc } from '../lib/platform';
+
+/** Coverflow opened an ads-only strip card — no organic story id to anchor on. */
+export const STORIES_AD_PREVIEW_ID = '__stories_ad_preview__';
 
 // Opened by very few stories on screen (only poll stories, and only their
 // creator ever taps into it) — same lazy pattern PostCard uses for its own
@@ -143,14 +143,11 @@ interface StoryLightboxProps {
    */
   allowance?: StoryAllowance;
   /**
-   * A STORIES unit tapped on the Home coverflow: open on that creative as a StoryAdSlide
-   * preview. The CTA (not the strip tap) opens `/publicidade`.
+   * Strip-tapped STORIES unit: open as StoryAdSlide preview (CTA → `/publicidade`).
+   * Organic story viewing is unchanged when this is null.
    */
   seedAd?: AdSlotChoice | null;
-  /**
-   * Every STORIES unit currently on the Home coverflow (strip order). Ads-only open builds the
-   * viewer tray from these so swipe/arrows can reach the next ad, not only the tapped one.
-   */
+  /** Strip STORIES units in coverflow order — ads-only tray so swipe can reach neighbours. */
   seedStripAds?: readonly AdSlotChoice[] | null;
 }
 
@@ -303,6 +300,7 @@ export function StoryLightbox({
     || adsOnlyPreview
     || (!adsOnlyPreview && !frozenStories.current.some((s) => s.id === activeId))
   ) {
+    // Ads-only strip: no organic id — keep an empty freeze so the original story path is untouched.
     frozenStories.current = adsOnlyPreview ? [] : groupedLive;
   }
   // Frozen against everything but a block (lightboxStoriesAllowed).
@@ -340,37 +338,31 @@ export function StoryLightbox({
     forStories: LightboxStory[];
     slides: StorySlide<LightboxStory>[];
     adsReady: boolean;
-    seedUnitId: string | null;
-    seedStripKey: string;
+    seedKey: string;
   } | null>(null);
-  const seedUnitId = seedAd?.unit.id ?? null;
-  const seedStripKey = seedStripAds && seedStripAds.length > 0
-    ? seedStripAds.map((c) => c.unit.id).join(',')
-    : seedUnitId ?? '';
+  const seedKey = seedAd
+    ? `${seedAd.unit.id}:${seedStripAds?.map((c) => c.unit.id).join(',') ?? ''}`
+    : '';
   if (activeId === null) {
     slidesRef.current = null;
   } else if (
     !slidesRef.current
     || slidesRef.current.forStories !== stories
-    || slidesRef.current.seedUnitId !== seedUnitId
-    || slidesRef.current.seedStripKey !== seedStripKey
+    || slidesRef.current.seedKey !== seedKey
   ) {
-    const anchorId = adsOnlyPreview ? null : activeId;
     let built: StorySlide<LightboxStory>[];
     if (adsOnlyPreview && seedAd) {
-      // Full strip tray (coverflow order), falling back to the single tapped unit.
       const tray = seedStripAds && seedStripAds.length > 0 ? seedStripAds : [seedAd];
       built = buildAdsOnlySeedTray(tray);
     } else {
       built = buildStorySlides(stories, adInventory, adViewer, Date.now());
-      if (seedAd) built = seedStoryAdSlide(built, seedAd, anchorId);
+      if (seedAd) built = seedStoryAdSlide(built, seedAd, activeId);
     }
     slidesRef.current = {
       forStories: stories,
       slides: built,
       adsReady: adsOnlyPreview || (!!adInventory && !!adViewer),
-      seedUnitId,
-      seedStripKey,
+      seedKey,
     };
   }
   const [, setSlidesVersion] = useState(0);
@@ -408,7 +400,6 @@ export function StoryLightbox({
   // The latest comment shown over the story on screen: the same cached Worker route the thread
   // itself reads (storyCommentsClient), for the ACTIVE story only, kept a minute — light. With
   // the token supabase-js holds now (lib/freshAccessToken.ts), not React state's expired copy.
-  // Ads-only strip open: activeId is STORIES_AD_PREVIEW_ID, not a turismo_posts row.
   const peekStoryId = viewerOpen && !adsOnlyPreview ? activeId : null;
   const { data: peekThread } = useQuery({
     queryKey: ['story-comments-peek', peekStoryId],
@@ -663,28 +654,18 @@ export function StoryLightbox({
   // index in `slides`) or the end prompt (`slides.length`). `activeId` stays on the last story
   // read either way, exactly as it always did for the end slide.
   const [offSlide, setOffSlide] = useState<number | null>(null);
-  // Ads-only strip open: there is no organic storySlide, so land on the seeded ad on the
-  // FIRST paint (before the effect below). Waiting for the effect left offSlide null and the
-  // comment bar read `story.id` → RouteErrorBoundary ("Algo correu mal").
-  const seedIndex = seedAd ? seedStoryAdIndex(slides, seedAd.unit.id) : -1;
-  const resolvedOffSlide =
-    offSlide !== null
-      ? offSlide
-      : seedIndex >= 0 && storySlide < 0
-        ? seedIndex
-        : null;
   const offSlideRef = useRef<number | null>(null);
-  offSlideRef.current = resolvedOffSlide;
+  offSlideRef.current = offSlide;
+  // Original viewer clears offSlide when there is no story — but ads-only preview has no story
+  // for the whole session, so clearing here would wipe every page turn on the ad tray.
   useEffect(() => {
     if (!story && !adsOnlyPreview) {
       setOffSlide(null);
       setAdMenuOpen(false);
     }
   }, [!!story, adsOnlyPreview]);
-  const atEnd = endPrompt && resolvedOffSlide === slides.length;
-  const adSlide = resolvedOffSlide !== null && resolvedOffSlide < slides.length && slides[resolvedOffSlide]?.kind === 'ad'
-    ? slides[resolvedOffSlide]
-    : null;
+  const atEnd = endPrompt && offSlide === slides.length;
+  const adSlide = offSlide !== null && offSlide < slides.length && slides[offSlide]?.kind === 'ad' ? slides[offSlide] : null;
 
   // The ad data arrived after the viewer opened: add sponsored slides, but only after the story
   // being read — the slides up to and including it keep their places, so the scroll position
@@ -701,23 +682,27 @@ export function StoryLightbox({
       forStories: current.forStories,
       slides: built,
       adsReady: true,
-      seedUnitId: seedAd?.unit.id ?? null,
+      seedKey,
     };
     setSlidesVersion((v) => v + 1);
-  }, [adInventory, adViewer, activeId, adsOnlyPreview, seedAd]);
+  }, [adInventory, adViewer, activeId, adsOnlyPreview, seedAd, seedKey]);
 
-  // Coverflow opened on a strip ad: land on that StoryAdSlide preview (not `/publicidade`).
-  const seedSnapDone = useRef<string | null>(null);
+  // Strip opened on an ad: land once on that StoryAdSlide. Do NOT re-snap on every offSlide
+  // change — that fought reverse scrolling and broke the original viewer feel.
+  const seedLanded = useRef<string | null>(null);
+  const needSeedSnap = useRef(false);
   useEffect(() => {
     if (!seedAd || activeId === null) {
-      seedSnapDone.current = null;
+      seedLanded.current = null;
+      needSeedSnap.current = false;
       return;
     }
     const token = `${activeId}:${seedAd.unit.id}`;
-    if (seedSnapDone.current === token) return;
+    if (seedLanded.current === token) return;
     const i = seedStoryAdIndex(slides, seedAd.unit.id);
     if (i < 0) return;
-    seedSnapDone.current = token;
+    seedLanded.current = token;
+    needSeedSnap.current = true;
     setOffSlide(i);
   }, [seedAd, activeId, slides]);
 
@@ -747,9 +732,10 @@ export function StoryLightbox({
   }, [storySlide, applyCube]);
 
   useEffect(() => {
-    if (!seedAd || resolvedOffSlide === null) return;
+    if (!needSeedSnap.current || offSlide === null) return;
+    needSeedSnap.current = false;
     snapToActive();
-  }, [seedAd, resolvedOffSlide, snapToActive]);
+  }, [offSlide, snapToActive]);
 
   // Whether the index change React is about to render came from the reader's own scrolling.
   // If it did, the effect below MUST leave the scroll alone: the browser is mid-gesture and
@@ -865,7 +851,7 @@ export function StoryLightbox({
   useEffect(() => {
     setAdVideoPlaying(false);
     setAdVideoProgress(0);
-  }, [resolvedOffSlide]);
+  }, [offSlide]);
 
   const timedProgress = useAutoAdvanceProgress({
     // A sponsored slide runs on the timer whatever the story behind it is — unless its video plays.
@@ -876,7 +862,7 @@ export function StoryLightbox({
     // zero instead of resuming from a full bar — which would complete instantly and carry
     // the reader straight back to the end slide they just left.
     resetKey: onAd
-      ? `ad:${resolvedOffSlide}`
+      ? `ad:${offSlide}`
       : story
         ? (atEnd ? `${story.id}:end` : story.id)
         : undefined,
@@ -1178,7 +1164,7 @@ export function StoryLightbox({
               {slides.map((slide, slideIndex) => {
                 // Preserve snap geometry; only the current slide and neighbours mount media/UI.
                 // Ad slots retain their exposure lifecycle: revisiting must not count twice.
-                if (slide.kind !== 'ad' && Math.abs(slideIndex - (resolvedOffSlide ?? storySlide)) > 1) return <div key={slide.key}
+                if (slide.kind !== 'ad' && Math.abs(slideIndex - (offSlide ?? storySlide)) > 1) return <div key={slide.key}
                   style={slideHeight ? { height: slideHeight } : undefined}
                   className="relative h-full w-full snap-start" aria-hidden="true" />;
                 if (slide.kind === 'ad') {
@@ -1188,7 +1174,7 @@ export function StoryLightbox({
                       choice={slide.choice}
                       viewerId={user?.id ?? null}
                       height={slideHeight}
-                      active={resolvedOffSlide === slideIndex}
+                      active={offSlide === slideIndex}
                       progress={activeProgress}
                       onClose={onClose}
                       onOpen={openAd}
@@ -1249,7 +1235,7 @@ export function StoryLightbox({
                         playLabel={t('playStoryVideo')}
                         onProgress={slideIsActive ? setVideoProgress : undefined}
                         onEnded={slideIsActive ? advanceOrClose : undefined}
-                        holdPaused={holding || resolvedOffSlide !== null}
+                        holdPaused={holding || offSlide !== null}
                       />
                     ) : (
                       <img
@@ -1433,7 +1419,7 @@ export function StoryLightbox({
               </button>
             )}
 
-            {(slides.length > 1 || (endPrompt && slides.length >= 1)) && (
+            {slides.length > 1 && (
               <>
                 <button
                   onClick={() => go(-1)}
