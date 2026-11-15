@@ -115,9 +115,9 @@ export async function uploadCreativeImage(accountId: string, file: File): Promis
   return send<UploadedAsset>('/api/ads/creatives/upload', form, false, 60000);
 }
 
-/** Why a video was not uploaded: this browser could not prepare it, or it is too long to fit. */
+/** Why a video was not uploaded: not prepared, too long, or no thumbnail could be captured. */
 export class VideoPreparationError extends Error {
-  constructor(public readonly code: 'notPrepared' | 'tooLong') {
+  constructor(public readonly code: 'notPrepared' | 'tooLong' | 'noThumbnail') {
     super(code);
     this.name = 'VideoPreparationError';
   }
@@ -125,9 +125,10 @@ export class VideoPreparationError extends Error {
 
 /**
  * A creative video: prepared on this device to the platform's delivery profile (H.264/AAC, ≤720p,
- * ≤30 fps, within `maxBytes`) by the same pipeline as Shorts and stories, then its poster (uploaded
- * first, as an image) and the video itself. The Worker judges the bytes by the same profile and
- * keeps nothing that fails it.
+ * ≤30 fps, within `maxBytes`) by the same pipeline as Shorts and stories (`prepareVideoForDelivery`),
+ * then a thumbnail is ALWAYS captured and uploaded first (`capturePosterFrame` — the same helper
+ * Shorts use), and only then the MP4. The Worker re-measures with `probeMp4` + `checkDeliveryProfile`
+ * and refuses anything without a poster image on this account. No video row without a thumbnail.
  */
 export async function uploadCreativeVideo(
   accountId: string,
@@ -135,8 +136,10 @@ export async function uploadCreativeVideo(
   options: { maxBytes: number; maxSeconds: number; onProgress?: (fraction: number) => void },
 ): Promise<UploadedAsset & { poster: UploadedAsset }> {
   // The same helpers the Shorts and story uploads use (framework-free, see shellIsolation.test.ts).
-  const [{ prepareVideoForDelivery }, { capturePosterFrame, readVideoMetadata }] = await Promise.all([
-    import('../lib/shortsCompression'), import('../lib/videoFile'),
+  const [{ prepareVideoForDelivery }, { capturePosterFrame, readVideoMetadata }, { SHORTS_UPLOAD }] = await Promise.all([
+    import('../lib/shortsCompression'),
+    import('../lib/videoFile'),
+    import('../lib/shortsConfig'),
   ]);
   // Too long is known from the metadata alone: say so now, not after minutes of encoding and an
   // upload the server would refuse. (A clip this browser cannot read goes on; the Worker measures it.)
@@ -148,14 +151,25 @@ export async function uploadCreativeVideo(
   });
   if (prepared.exceedsBudget) throw new VideoPreparationError('tooLong');
   if (prepared.notCompressed && prepared.file.size > options.maxBytes) throw new VideoPreparationError('notPrepared');
-  // The poster is the frame the ad opens on before it plays, and what Explore and the Manager show.
-  // Captured from the prepared file (what will actually be served), else from the original.
-  const frame = (await capturePosterFrame(prepared.file)) ?? (await capturePosterFrame(file));
-  if (!frame) throw new VideoPreparationError('notPrepared');
-  const poster = await uploadCreativeImage(accountId, new File([frame], frame.type === 'image/webp' ? 'poster.webp' : 'poster.jpg', { type: frame.type }));
+  // Thumbnail is mandatory: frame from the prepared file (what will be served), else the original.
+  // Same capture settings as Shorts posters — never upload a video without one.
+  const posterOpts = {
+    maxWidth: 720,
+    captureAtSeconds: SHORTS_UPLOAD.posterCaptureAtSeconds,
+    quality: SHORTS_UPLOAD.posterQuality,
+    maxBytes: SHORTS_UPLOAD.maxPosterBytes,
+  };
+  const frame = (await capturePosterFrame(prepared.file, posterOpts))
+    ?? (await capturePosterFrame(file, posterOpts));
+  if (!frame) throw new VideoPreparationError('noThumbnail');
+  const poster = await uploadCreativeImage(
+    accountId,
+    new File([frame], frame.type === 'image/webp' ? 'poster.webp' : 'poster.jpg', { type: frame.type }),
+  );
+  if (!poster?.id) throw new VideoPreparationError('noThumbnail');
   options.onProgress?.(0.85);
   // The MP4 itself is the body (the Worker reads it once, never as a form); the account and the
-  // poster travel in the query.
+  // thumbnail travel in the query — the Worker refuses the upload without a valid poster_asset_id.
   const query = new URLSearchParams({ account_id: accountId, poster_asset_id: poster.id });
   const body = new Blob([prepared.file], { type: 'video/mp4' });
   const video = await send<UploadedAsset>(`/api/ads/creatives/upload-video?${query}`, body, false, 180000);

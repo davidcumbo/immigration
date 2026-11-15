@@ -497,6 +497,7 @@ const sw: Record<string, string> = {
   'creatives.preparingVideo': 'Inatayarisha video… {percent}%',
   'creatives.videoTooLong': 'Video lazima iwe ya sekunde {seconds} au chini ya hapo.',
   'creatives.videoNotPrepared': 'Kivinjari hiki hakikuweza kutayarisha video. Jaribu kivinjari kingine, au uihamishe kama MP4 (H.264) ya hadi 720p.',
+  'creatives.videoNoThumbnail': 'Haikuwezekana kutengeneza kijipicha cha video hii. Jaribu klipu nyingine, au uihamishe kama MP4 (H.264).',
   'creatives.replaceMedia': 'Badilisha faili',
   'creatives.uploadMedia': 'Pakia picha au video',
   'creatives.headline': 'Kichwa',

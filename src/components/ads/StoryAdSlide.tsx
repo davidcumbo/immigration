@@ -12,6 +12,7 @@ import {
 import type { AdSlotChoice } from '../../lib/ads/types';
 import { StoryVideo } from '../StoryVideo';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './adCopy';
+import { AdShareButton } from './AdShareButton';
 import { mediaSrc } from '../../lib/platform';
 
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
@@ -175,6 +176,15 @@ export function StoryAdSlide({
               >
                 {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
               </button>
+            )}
+            {!hidden && (
+              <AdShareButton
+                unitId={unit.id}
+                title={unit.headline}
+                placement={choice.placement}
+                iconSize={18}
+                className="p-1 text-white transition-opacity hover:bg-transparent hover:text-white hover:opacity-70"
+              />
             )}
             {!hidden && (
               <button

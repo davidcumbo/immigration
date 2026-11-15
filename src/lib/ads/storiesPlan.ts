@@ -2,9 +2,10 @@
  * Sponsored slides in the Stories viewer (HIMMIH Ads delivery v2, placement STORIES), as a pure
  * function of what the viewer was opened with — no React, no network.
  *
- * One sponsored slide after every `stories_after_groups` people (4 by default), and only BETWEEN
- * people: never inside one person's stories, never after the last person (the end-of-tray prompt
- * comes there). The slot's context is the captions of the stories since the previous ad slot.
+ * One sponsored slide after every `stories_after_groups` people (2 by default), BETWEEN people and
+ * also after the last person (the end-of-tray prompt, when present, follows the ad). Short trays
+ * that never reach the cadence still get one ad after the last author — otherwise a single-author
+ * viewer (feed story card, DM open) would never show Stories ads at all.
  *
  * The viewer computes this ONCE per opening and freezes it with its story list: a slide that
  * appeared, moved or vanished under the reader would shift every scroll position after it.
@@ -55,6 +56,7 @@ export function buildStorySlides<S extends StoryLike>(
   // The k-th place an ad may go in this tray is always slot k, whether or not an earlier one was
   // filled or skipped — so the same tray asks the delivery session the same questions every time.
   let boundary = 0;
+  let filled = 0;
   for (let i = 0; i < stories.length; i++) {
     const story = stories[i];
     slides.push({ kind: 'story', key: story.id, story });
@@ -63,8 +65,14 @@ export function buildStorySlides<S extends StoryLike>(
     const groupEnds = !next || next.user_id !== story.user_id;
     if (!groupEnds) continue;
     groupsSinceAd += 1;
-    // Only between two people: after the last person the end-of-tray prompt follows instead.
-    if (!next || groupsSinceAd < every) continue;
+    const isLast = !next;
+    // Cadence between (and after) people, plus one guaranteed chance on short trays that never
+    // reached `every` authors — single-author feed cards included.
+    const dueByCadence = groupsSinceAd >= every;
+    // `filled` counts ads actually placed — a skipped chooseAdForSlot must not kill the
+    // short-tray guarantee (dueAsOnlyChance needs "no ad yet", not "no attempt yet").
+    const dueAsOnlyChance = isLast && filled === 0 && groupsSinceAd > 0;
+    if (!dueByCadence && !dueAsOnlyChance) continue;
     const slotIndex = boundary;
     boundary += 1;
     const context = detectAdContexts(captions.join(' '), allowedContexts);
@@ -84,6 +92,7 @@ export function buildStorySlides<S extends StoryLike>(
     });
     if (!choice) continue;
     slides.push({ kind: 'ad', key: `ad:${choice.slotKey}`, choice });
+    filled += 1;
   }
   return slides;
 }

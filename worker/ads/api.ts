@@ -558,16 +558,18 @@ async function handleCreativeUpload(request: Request, url: URL, env: AdsEnv, dep
 // ── Creative video upload ────────────────────────────────────────────────────────────────
 
 /**
- * An advertiser's video, with the poster image it opens on (uploaded first, through the image
- * route above, and named here by its asset id). The bytes are stored only once they pass, in this
- * order: an MP4 container by its own signature; the uploader's metadata taken out (location,
- * device); the platform's delivery profile, read from the stored object by `probeMp4` and judged
- * by `checkDeliveryProfile` exactly as for Shorts and stories (H.264/AAC, non-fragmented,
- * fast-start, ≤720p, ≤30 fps, ≤3.5 Mbps); and the ads rules (≤30 s, 9:16 to 16:9). Anything that
- * fails is deleted before a row can point at it. The Manager compresses to that profile before it
- * uploads (prepareVideoForDelivery); this is the control.
+ * An advertiser's video. A thumbnail (poster image asset) is REQUIRED — uploaded first through
+ * the image route and named here by `poster_asset_id`. No video is registered without one.
  *
- * The body is the MP4 itself (the account and the poster are in the query), not a form: a form
+ * The bytes are stored only once they pass, in this order: an MP4 container by its own signature;
+ * the uploader's metadata taken out (location, device); the platform's delivery profile, read
+ * from the stored object by `probeMp4` and judged by `checkDeliveryProfile` exactly as for Shorts
+ * and stories (H.264/AAC, non-fragmented, fast-start, ≤720p, ≤30 fps, ≤3.5 Mbps); and the ads
+ * rules (≤ AD_VIDEO_MAX_SECONDS, 9:16 to 16:9). Anything that fails is deleted before a row can
+ * point at it. The Manager compresses to that profile and always captures a thumbnail before it
+ * uploads (`prepareVideoForDelivery` + `capturePosterFrame`); this route is the control.
+ *
+ * The body is the MP4 itself (the account and the thumbnail are in the query), not a form: a form
  * would hold the video in memory three or four times over while it was parsed and copied, and a
  * 30 MB clip times four is most of the 128 MB a Worker has. Read once, cleaned in place, stored.
  */
@@ -576,7 +578,9 @@ async function handleCreativeVideoUpload(request: Request, url: URL, env: AdsEnv
   await rateLimit(deps, session.uid, "upload");
   const accountId = url.searchParams.get("account_id") || "";
   const posterId = url.searchParams.get("poster_asset_id") || "";
-  if (!UUID_RE.test(accountId) || !UUID_RE.test(posterId)) throw new AdsHttpError(400, "Invalid upload.");
+  // Thumbnail is mandatory: refuse before reading the body when the poster id is missing/invalid.
+  if (!UUID_RE.test(accountId)) throw new AdsHttpError(400, "Invalid upload.");
+  if (!UUID_RE.test(posterId)) throw new AdsHttpError(400, "A thumbnail is required for every video ad.");
   let bytes: Uint8Array;
   try {
     bytes = await deps.readBoundedBody(request, AD_VIDEO_MAX_BYTES);
@@ -594,7 +598,7 @@ async function handleCreativeVideoUpload(request: Request, url: URL, env: AdsEnv
     throw new AdsHttpError(415, message);
   };
 
-  // probeMp4 reads only `env.MEDIA`, which this env shares with the Worker's.
+  // Same security path as Shorts/stories: probe the stored bytes, then checkDeliveryProfile.
   const probed = await probeMp4(env as unknown as Env, key, bytes.byteLength, AD_VIDEO_MAX_SECONDS);
   if (!probed.ok || !probed.media.hasVideo) return refuse("The video could not be read. Upload an MP4 (H.264) video.");
   if (checkDeliveryProfile(probed.media, bytes.byteLength)) {
@@ -607,6 +611,7 @@ async function handleCreativeVideoUpload(request: Request, url: URL, env: AdsEnv
   }
 
   const durationMs = Math.round(probed.media.durationSeconds * 1000);
+  // ads_register_video_asset also refuses when poster_asset_id is not an image on this account.
   const registered = await adsServiceRpc(env, "ads_register_video_asset", {
     p_account_id: accountId,
     p_user_id: session.uid,
@@ -624,7 +629,14 @@ async function handleCreativeVideoUpload(request: Request, url: URL, env: AdsEnv
     throw new AdsHttpError(mapped.status, mapped.error);
   }
   return jsonResponse(deps, {
-    data: { id: registered.data.id, media_key: key, width: probed.media.width, height: probed.media.height, duration_ms: durationMs },
+    data: {
+      id: registered.data.id,
+      media_key: key,
+      width: probed.media.width,
+      height: probed.media.height,
+      duration_ms: durationMs,
+      poster_asset_id: posterId,
+    },
   });
 }
 

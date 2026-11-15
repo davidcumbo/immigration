@@ -902,10 +902,19 @@ describe('creative video upload route', () => {
     expect(env.puts).toHaveLength(0);
   });
 
-  it('refuses a video without a poster', async () => {
+  it('refuses a video without a thumbnail', async () => {
     const { env, response } = await uploadVideo(mp4(), mediaEnv(), { poster: null });
     expect(response?.status).toBe(400);
+    expect(await response!.json()).toMatchObject({ error: 'A thumbnail is required for every video ad.' });
     expect(env.puts).toHaveLength(0);
+  });
+
+  it('returns the thumbnail asset id with a successful video upload', async () => {
+    const { response } = await uploadVideo(mp4());
+    expect(response?.status).toBe(200);
+    expect(await response!.json()).toMatchObject({
+      data: { duration_ms: 15000, poster_asset_id: POSTER },
+    });
   });
 
   const refused: Array<[string, Uint8Array]> = [
@@ -913,7 +922,7 @@ describe('creative video upload route', () => {
     ['an index at the end (no fast start)', mp4({ moovAtEnd: true })],
     ['a codec phones cannot all play (HEVC)', mp4({ codec: 'hvc1' })],
     ['more than 720p', mp4({ width: 1080, height: 1920 })],
-    ['longer than the ads limit', mp4({ seconds: 45 })],
+    ['longer than the ads limit', mp4({ seconds: 181 })],
     ['a shape outside 9:16..16:9', mp4({ width: 720, height: 240 })],
   ];
   for (const [label, file] of refused) {

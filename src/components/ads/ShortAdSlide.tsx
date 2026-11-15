@@ -24,6 +24,7 @@ import { cn } from '../../lib/utils';
 import { Avatar } from '../Avatar';
 import { ShortPlayer } from '../shorts/ShortPlayer';
 import { adCtaLabel } from './adCopy';
+import { AdShareButton } from './AdShareButton';
 
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
 
@@ -187,6 +188,14 @@ export function ShortAdSlide({
                 {muted ? <VolumeX size={26} strokeWidth={2.2} /> : <Volume2 size={26} strokeWidth={2.2} />}
               </RailControl>
             )}
+            <AdShareButton
+              unitId={unit.id}
+              title={unit.headline}
+              placement={choice.placement}
+              iconSize={26}
+              strokeWidth={2.2}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-transparent text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)] transition-transform active:scale-90 hover:bg-transparent hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            />
             <RailControl label={t('adsMenuTitle')} onClick={openMenu}>
               <MoreVertical size={26} strokeWidth={2.2} />
             </RailControl>

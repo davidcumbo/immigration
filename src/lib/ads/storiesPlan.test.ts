@@ -22,17 +22,30 @@ beforeEach(() => {
 describe('buildStorySlides', () => {
   const storiesUnit = () => testUnit({ placements: ['STORIES'], frequencyCapPerDay: null });
 
-  it('puts one sponsored slide after every 4 people, only between people', () => {
-    const slides = buildStorySlides(tray(9), testInventory([storiesUnit(), storiesUnit()], { maxAdsPerSession: 100 }), testViewer(), NOW);
+  it('puts one sponsored slide after every 4 people, including after the last cadence hit', () => {
+    const slides = buildStorySlides(tray(9), testInventory([storiesUnit(), storiesUnit()], { maxAdsPerSession: 100, storiesAfterGroups: 4 }), testViewer(), NOW);
     const sequence = kinds(slides);
-    // 9 people → ads after the 4th and the 8th; none after the 9th (the end prompt goes there).
+    // 9 people → ads after the 4th and the 8th; the 9th alone is not a new cadence (already had ads).
     expect(sequence.filter((k) => k === 'AD')).toHaveLength(2);
     expect(sequence.indexOf('AD')).toBe(8); // after 4 people × 2 stories
     expect(sequence.at(-1)).toBe('user-8');
-    // Never inside one person's stories.
+    // Never inside one person's stories (an ad may sit after the last person with no next author).
     sequence.forEach((k, i) => {
-      if (k === 'AD') expect(sequence[i - 1]).not.toBe(sequence[i + 1]);
+      if (k === 'AD' && sequence[i + 1] !== undefined) expect(sequence[i - 1]).not.toBe(sequence[i + 1]);
     });
+  });
+
+  it('gives a single-author tray one sponsored slide after their stories', () => {
+    const slides = buildStorySlides(tray(1, 3), testInventory([storiesUnit()], { storiesAfterGroups: 4, maxAdsPerSession: 100 }), testViewer(), NOW);
+    const sequence = kinds(slides);
+    expect(sequence.filter((k) => k === 'AD')).toHaveLength(1);
+    expect(sequence.at(-1)).toBe('AD');
+    expect(sequence.slice(0, 3)).toEqual(['user-0', 'user-0', 'user-0']);
+  });
+
+  it('gives a short multi-author tray one ad when cadence never fires', () => {
+    const slides = buildStorySlides(tray(3, 1), testInventory([storiesUnit()], { storiesAfterGroups: 4, maxAdsPerSession: 100 }), testViewer(), NOW);
+    expect(kinds(slides)).toEqual(['user-0', 'user-1', 'user-2', 'AD']);
   });
 
   it('keeps every story, in order, around the ads', () => {
@@ -54,8 +67,9 @@ describe('buildStorySlides', () => {
   });
 
   it('can place ads only after the slide being read, so nothing shifts under the reader', () => {
-    const all = buildStorySlides(tray(9), testInventory([storiesUnit()], { maxAdsPerSession: 100 }), testViewer(), NOW);
-    const late = buildStorySlides(tray(9), testInventory([storiesUnit()], { maxAdsPerSession: 100 }), testViewer(), NOW, { onlyAfterStoryIndex: 10 });
+    const cfg = { maxAdsPerSession: 100, storiesAfterGroups: 4 } as const;
+    const all = buildStorySlides(tray(9), testInventory([storiesUnit()], cfg), testViewer(), NOW);
+    const late = buildStorySlides(tray(9), testInventory([storiesUnit()], cfg), testViewer(), NOW, { onlyAfterStoryIndex: 10 });
     // The first ad (after story index 7) is behind the reader at story 10: left out; the second stays.
     expect(kinds(all).filter((k) => k === 'AD')).toHaveLength(2);
     expect(kinds(late).filter((k) => k === 'AD')).toHaveLength(1);

@@ -309,8 +309,18 @@ requireText('worker/ads/api.ts', [
   'normalizeImage(env.IMAGES, original, IMAGE_PROFILES.standard)',
   'await probeMp4(', 'checkDeliveryProfile(probed.media, bytes.byteLength)', 'stripMp4Metadata(bytes)',
   'checkAdVideoShape(',
+  // Every video creative must name a thumbnail (poster) already uploaded as an image asset.
+  'poster_asset_id',
+  'A thumbnail is required for every video ad.',
 ]);
-requireText('src/ads/api.ts', ['prepareImageForUpload(', 'prepareVideoForDelivery(']);
+requireText('src/ads/api.ts', [
+  'prepareImageForUpload(',
+  'prepareVideoForDelivery(',
+  // Same Shorts helpers: compress to the delivery profile, then always capture a thumbnail.
+  'capturePosterFrame(',
+  "VideoPreparationError('noThumbnail')",
+  'poster_asset_id',
+]);
 
 // HIMMIH Business pictures — product photos, HIMMIH Partners offer images and an organization's logo
 // and cover — go through one measured store: profile judged on the bytes, re-encoded or refused, never
