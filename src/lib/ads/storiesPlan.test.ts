@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildStorySlides, seedStoryAdIndex, seedStoryAdSlide } from './storiesPlan';
+import { buildAdsOnlySeedTray, buildStorySlides, seedStoryAdIndex, seedStoryAdSlide } from './storiesPlan';
 import { deliverySession, resetDeliverySession } from './delivery';
 import { testInventory, testUnit, testViewer } from './testFixtures';
 import type { AdSlotChoice } from './types';
@@ -106,6 +106,21 @@ describe('seedStoryAdSlide', () => {
     const slides = seedStoryAdSlide([], seed(), null);
     expect(slides).toHaveLength(1);
     expect(seedStoryAdIndex(slides, 'seed-unit')).toBe(0);
+  });
+
+  it('builds an ads-only tray from the whole strip so the reader can page', () => {
+    const a = seed();
+    const b: AdSlotChoice = {
+      ...seed(),
+      unit: testUnit({ placements: ['STORIES'], id: 'seed-unit-b' }),
+      slotKey: 'STORIES:seed-b',
+    };
+    const slides = buildAdsOnlySeedTray([b, a, a]);
+    expect(slides.map((s) => (s.kind === 'ad' ? s.choice.unit.id : ''))).toEqual([
+      'seed-unit-b',
+      'seed-unit',
+    ]);
+    expect(seedStoryAdIndex(slides, 'seed-unit')).toBe(1);
   });
 
   it('inserts the seeded creative after the tapped story', () => {

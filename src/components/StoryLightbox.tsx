@@ -23,7 +23,13 @@ import { UserActionMenu } from './UserActionMenu';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { useAdInventory } from '../lib/ads/inventory';
 import { useAdViewer } from '../lib/ads/viewer';
-import { buildStorySlides, seedStoryAdIndex, seedStoryAdSlide, type StorySlide } from '../lib/ads/storiesPlan';
+import {
+  buildAdsOnlySeedTray,
+  buildStorySlides,
+  seedStoryAdIndex,
+  seedStoryAdSlide,
+  type StorySlide,
+} from '../lib/ads/storiesPlan';
 import { releaseUnseenSlots } from '../lib/ads/delivery';
 import { trackAdOpen } from '../lib/ads/exposure';
 import type { AdSlotChoice } from '../lib/ads/types';
@@ -141,6 +147,11 @@ interface StoryLightboxProps {
    * preview. The CTA (not the strip tap) opens `/publicidade`.
    */
   seedAd?: AdSlotChoice | null;
+  /**
+   * Every STORIES unit currently on the Home coverflow (strip order). Ads-only open builds the
+   * viewer tray from these so swipe/arrows can reach the next ad, not only the tapped one.
+   */
+  seedStripAds?: readonly AdSlotChoice[] | null;
 }
 
 /**
@@ -273,6 +284,7 @@ export function StoryLightbox({
   endPrompt = false,
   allowance,
   seedAd = null,
+  seedStripAds = null,
 }: StoryLightboxProps) {
   // The list is FROZEN for as long as a story stays open. Callers hand down a list that
   // is recomputed under the reader — a refetch on window focus, a personalised ranking
@@ -329,25 +341,36 @@ export function StoryLightbox({
     slides: StorySlide<LightboxStory>[];
     adsReady: boolean;
     seedUnitId: string | null;
+    seedStripKey: string;
   } | null>(null);
   const seedUnitId = seedAd?.unit.id ?? null;
+  const seedStripKey = seedStripAds && seedStripAds.length > 0
+    ? seedStripAds.map((c) => c.unit.id).join(',')
+    : seedUnitId ?? '';
   if (activeId === null) {
     slidesRef.current = null;
   } else if (
     !slidesRef.current
     || slidesRef.current.forStories !== stories
     || slidesRef.current.seedUnitId !== seedUnitId
+    || slidesRef.current.seedStripKey !== seedStripKey
   ) {
     const anchorId = adsOnlyPreview ? null : activeId;
-    let built = adsOnlyPreview && seedAd
-      ? seedStoryAdSlide([], seedAd, null)
-      : buildStorySlides(stories, adInventory, adViewer, Date.now());
-    if (seedAd && !adsOnlyPreview) built = seedStoryAdSlide(built, seedAd, anchorId);
+    let built: StorySlide<LightboxStory>[];
+    if (adsOnlyPreview && seedAd) {
+      // Full strip tray (coverflow order), falling back to the single tapped unit.
+      const tray = seedStripAds && seedStripAds.length > 0 ? seedStripAds : [seedAd];
+      built = buildAdsOnlySeedTray(tray);
+    } else {
+      built = buildStorySlides(stories, adInventory, adViewer, Date.now());
+      if (seedAd) built = seedStoryAdSlide(built, seedAd, anchorId);
+    }
     slidesRef.current = {
       forStories: stories,
       slides: built,
       adsReady: adsOnlyPreview || (!!adInventory && !!adViewer),
       seedUnitId,
+      seedStripKey,
     };
   }
   const [, setSlidesVersion] = useState(0);
@@ -1410,7 +1433,7 @@ export function StoryLightbox({
               </button>
             )}
 
-            {slides.length > 1 && (
+            {(slides.length > 1 || (endPrompt && slides.length >= 1)) && (
               <>
                 <button
                   onClick={() => go(-1)}

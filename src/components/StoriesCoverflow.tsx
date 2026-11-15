@@ -75,6 +75,8 @@ export function StoriesCoverflow() {
   const [openId, setOpenId] = useState<string | null>(null);
   /** Strip-tapped STORIES unit — opens as StoryAdSlide preview; CTA opens details. */
   const [seedAd, setSeedAd] = useState<AdSlotChoice | null>(null);
+  /** All strip STORIES units (order) so the lightbox can page between ads. */
+  const [seedStripAds, setSeedStripAds] = useState<AdSlotChoice[] | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   // Its own composer rather than the feed's: this button only ever appears when
   // the strip is empty, and reaching the feed's state from here would mean
@@ -449,12 +451,17 @@ export function StoriesCoverflow() {
           }
         }
       }
+      const stripAds = slides.flatMap((s) => (
+        isStripAdId(s.id) && 'choice' in s && s.choice ? [s.choice as AdSlotChoice] : []
+      ));
       setSeedAd(slide.choice);
+      setSeedStripAds(stripAds);
       setOriginRect(rect);
       setOpenId(anchor ?? STORIES_AD_PREVIEW_ID);
       return;
     }
     setSeedAd(null);
+    setSeedStripAds(null);
     setOriginRect(rect);
     setOpenId(slide.id);
   }, [slides]);
@@ -532,9 +539,11 @@ export function StoriesCoverflow() {
         onActiveIdChange={showStory}
         endPrompt
         seedAd={seedAd}
+        seedStripAds={seedStripAds}
         onClose={() => {
           setOpenId(null);
           setSeedAd(null);
+          setSeedStripAds(null);
         }}
       />
 
