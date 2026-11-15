@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.95** |
-| **Name** | Restore Canvas display quality (preview/full) |
+| **Version** | **1.0.96** |
+| **Name** | Stories ads use turismo paging + duration |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.96 contents
+
+- Strip ad preview freezes the coverflow tray (stories + ads) and pages with the same scroll-snap / activeId / offSlide system as Turismo stories
+- Ad auto-advance uses the same duration clocks (image timer / video playback) as organic stories; seed land once so paging is not yanked back
 
 ## 1.0.95 contents
 

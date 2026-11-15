@@ -140,6 +140,29 @@ export function buildAdsOnlySeedTray<S>(seeds: readonly AdSlotChoice[]): StorySl
   return out;
 }
 
+/**
+ * Home coverflow → lightbox tray in the SAME order (organic stories + strip ads).
+ * Paging then uses the same scroll-snap / activeId / offSlide system as Turismo stories.
+ */
+export function buildCoverflowStoryTray<S extends StoryLike>(
+  cards: readonly { id: string; choice?: AdSlotChoice | null }[],
+  storiesById: ReadonlyMap<string, S>,
+): StorySlide<S>[] {
+  const seenAds = new Set<string>();
+  const out: StorySlide<S>[] = [];
+  for (const card of cards) {
+    if (card.choice) {
+      if (seenAds.has(card.choice.unit.id)) continue;
+      seenAds.add(card.choice.unit.id);
+      out.push({ kind: 'ad', key: `ad:seed:${card.choice.unit.id}`, choice: card.choice });
+      continue;
+    }
+    const story = storiesById.get(card.id);
+    if (story) out.push({ kind: 'story', key: story.id, story });
+  }
+  return out;
+}
+
 /** Index of the strip-seeded ad, or -1. */
 export function seedStoryAdIndex<S>(slides: readonly StorySlide<S>[], unitId: string): number {
   return slides.findIndex(
