@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.93** |
-| **Name** | Stories ad preview can page to next ad |
+| **Version** | **1.0.94** |
+| **Name** | Restore Stories viewer; fix ad preview scroll |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.94 contents
+
+- Stories lightbox restored to the original viewer design/path (1.0.90 base)
+- Strip ad still opens as in-viewer StoryAdSlide preview; scroll forward/back works without the snap fight that broke paging
 
 ## 1.0.93 contents
 
