@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.97** |
-| **Name** | Canvas: instant paint from CF + browser cache (full quality) |
+| **Version** | **1.0.98** |
+| **Name** | Stories strip ads stay while campaigns are active |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.98 contents
+
+- Home Stories strip uses display-only delivery: live STORIES creatives keep appearing while the campaign/unit is active, without being blanked by Feed/lightbox session or daily frequency caps
+- Ad preview timer matches turismo stories and only starts once the ad is on screen
 
 ## 1.0.97 contents
 

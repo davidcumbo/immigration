@@ -58,6 +58,7 @@ export function deliverySession(userId: string, now: number, seed?: number): Del
 /** Tests only: forget the session. */
 export function resetDeliverySession(): void {
   current = null;
+  displaySlots.clear();
 }
 
 /** Marks a slot's ad as actually seen, so it moves from "handed out" to today's counts. */
@@ -136,11 +137,23 @@ export interface SlotRequest {
    * on this surface at all.
    */
   relevance?: (unit: AdUnit, reasons: AdMatchReason[]) => AdMatchReason[] | null;
+  /**
+   * Home Stories strip catalogue: show live STORIES creatives while the campaign is active,
+   * without burning the shared session/day/frequency caps that Feed and the Stories viewer use
+   * for billable delivery. Sticky per slot until the unit leaves inventory eligibility.
+   */
+  displayOnly?: boolean;
 }
+
+/** Sticky strip picks (displayOnly) — not billable session reservations. */
+const displaySlots = new Map<string, { unitId: string; advertiserId: string | null }>();
 
 /** The ad for one slot, or null when this slot stays empty. */
 export function chooseAdForSlot(session: DeliverySession, request: SlotRequest): AdSlotChoice | null {
-  const { inventory, viewer, placement, surfaceKey, slotIndex, surface, hidden, counts, now, relevance } = request;
+  const {
+    inventory, viewer, placement, surfaceKey, slotIndex, surface, hidden, counts, now, relevance,
+    displayOnly = false,
+  } = request;
   const config = inventory.config;
   const slotKey = `${surfaceKey}#${slotIndex}`;
 
@@ -153,6 +166,34 @@ export function chooseAdForSlot(session: DeliverySession, request: SlotRequest):
     const reasons = relevance ? relevance(unit, match.reasons) : match.reasons;
     return reasons ? [{ unit, reasons }] : [];
   });
+
+  if (displayOnly) {
+    const existing = displaySlots.get(slotKey);
+    if (existing) {
+      const kept = eligible.find((candidate) => candidate.unit.id === existing.unitId);
+      if (kept) return { ...kept, placement, slotKey, preview: inventory.preview };
+      displaySlots.delete(slotKey);
+    }
+    let candidates = eligible;
+    if (candidates.length === 0) return null;
+    const previous = displaySlots.get(`${surfaceKey}#${slotIndex - 1}`);
+    if (previous) {
+      const otherAd = candidates.filter(({ unit }) => unit.id !== previous.unitId);
+      if (otherAd.length > 0) candidates = otherAd;
+      const otherAdvertiser = candidates.filter(
+        ({ unit }) => !previous.advertiserId || unit.advertiser.id !== previous.advertiserId,
+      );
+      if (otherAdvertiser.length > 0) candidates = otherAdvertiser;
+    }
+    const rng = createRng(session.seed ^ hashString(slotKey));
+    const chosen = pickByAuction(candidates, now, rng());
+    if (!chosen) return null;
+    displaySlots.set(slotKey, {
+      unitId: chosen.unit.id,
+      advertiserId: chosen.unit.advertiser.id,
+    });
+    return { ...chosen, placement, slotKey, preview: inventory.preview };
+  }
 
   // A slot already decided keeps its ad while that ad is still allowed here.
   const existing = session.slots.get(slotKey);

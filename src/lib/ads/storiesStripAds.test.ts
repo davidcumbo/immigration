@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { interleaveStoriesStripAds } from "./storiesStripAds";
-import { deliverySession, resetDeliverySession } from "./delivery";
+import { chooseAdForSlot, deliverySession, resetDeliverySession } from "./delivery";
 import { testInventory, testUnit, testViewer } from "./testFixtures";
 
 const NOW = Date.parse("2026-10-05T12:00:00Z");
@@ -68,6 +68,28 @@ describe("interleaveStoriesStripAds", () => {
     );
     expect(slides.length).toBeGreaterThan(0);
     expect(slides.every((s) => s.sponsored)).toBe(true);
+  });
+
+  it("keeps strip ads while the unit is active even after the session cap is spent", () => {
+    const unit = testUnit({ placements: ["STORIES"], frequencyCapPerDay: 1 });
+    const inventory = testInventory([unit], { maxAdsPerSession: 1, storiesAfterGroups: 2 });
+    const viewer = testViewer();
+    // Spend the shared session on another surface first.
+    const session = deliverySession(viewer.userId, NOW, 7);
+    chooseAdForSlot(session, {
+      inventory,
+      viewer,
+      placement: "FEED",
+      surfaceKey: "FEED",
+      slotIndex: 0,
+      surface: { contexts: [] },
+      hidden: { units: [], advertisers: [] },
+      counts: { day: "2026-10-05", total: 0, bySet: {} },
+      now: NOW,
+    });
+    const slides = interleaveStoriesStripAds([], inventory, viewer, NOW, "Sponsored");
+    expect(slides.length).toBeGreaterThan(0);
+    expect(slides[0].sponsored).toBe(true);
   });
 
   it("keeps an empty strip empty when there is no viewer", () => {
