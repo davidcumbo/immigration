@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Search, MapPin, Bed, Bath, Home, Plus, Filter, Loader2, Heart, Share2, Info, CheckCircle2, Building2, Globe, DollarSign, ArrowRight, FileText, Camera, Trash2, MessageSquare, X, Send, AlertTriangle, Bookmark } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { MapPin, Bed, Bath, Home, Plus, Loader2, CheckCircle2, DollarSign, FileText, Camera, Trash2, MessageSquare, X, Send, AlertTriangle, Bookmark, Info } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { supabase } from '../lib/supabase';
 import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
@@ -15,8 +15,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { AccommodationCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
-import { UiField } from '../components/ui/Surface';
-import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { UiEmptyState, UiField } from '../components/ui/Surface';
+import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
+import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
+import { Switch } from '../components/ui/Switch';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
@@ -145,26 +147,29 @@ export function AccommodationsPage() {
   // not on the list tab with a dialog that never opens because the state driving it lives
   // on a page the visitor never loaded. Content is unchanged from that modal — every field
   // came from the listing form and nothing here was invented for this page.
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
+
   if (accId) {
     if (!selectedAccommodation) {
       return (
-        <div className="mx-auto min-h-screen max-w-5xl bg-background px-4 text-foreground sm:px-6 lg:px-8">
-          <PageHeader backTo="/accommodations" icon={<Home className="shrink-0 text-accent" size={28} />} title={t('accommodations')} />
-          {listing.isLoading ? (
-            <div className="space-y-4 py-8">
-              <Skeleton className="aspect-video w-full rounded-sm" />
-              <Skeleton className="h-6 w-2/3" />
-              <Skeleton className="h-4 w-1/3" />
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface-2">
-                <Home size={28} className="text-muted-foreground" />
+        <div className="ui-page min-h-screen bg-background text-foreground">
+          <div className="ui-shell">
+            <PageHeader backTo="/accommodations" title={t('accommodations')} />
+            {listing.isLoading ? (
+              <div className="space-y-4 py-8" aria-busy="true">
+                <Skeleton className="aspect-video w-full" />
+                <Skeleton className="h-6 w-2/3" />
+                <Skeleton className="h-4 w-1/3" />
               </div>
-              <h3 className="ui-section-label">{t('noAccommodationsFound')}</h3>
-              <p className="max-w-sm text-sm font-semibold text-muted-foreground">{t('tryDifferentSearchDesc')}</p>
-            </div>
-          )}
+            ) : (
+              <UiEmptyState
+                icon={<Home size={28} />}
+                title={t('noAccommodationsFound')}
+                desc={t('tryDifferentSearchDesc')}
+                action={<Link to="/accommodations" className="ui-pill">{t('accommodations')}</Link>}
+              />
+            )}
+          </div>
         </div>
       );
     }
@@ -172,175 +177,135 @@ export function AccommodationsPage() {
   }
 
   return (
-    <div className="ui-page min-h-screen bg-background pb-20 text-foreground">
-      <div className="ui-shell ui-shell--wide relative z-10">
-        {/* Header */}
+    <div className="ui-page min-h-screen bg-background text-foreground">
+      <div className="ui-shell ui-shell--wide">
         <PageHeader
           backTo="/"
-          icon={<Home className="text-accent shrink-0" size={28} />}
           title={t('accommodations')}
-          right={session && (
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="ui-pill ui-pill--primary"
-            >
-              <Plus size={18} />
+          right={session ? (
+            <button type="button" onClick={() => setShowCreateModal(true)} className="ui-pill ui-pill--primary">
+              <Plus size={18} aria-hidden="true" />
               {t('postRoom')}
             </button>
-          )}
+          ) : undefined}
         />
+        <div className="ui-list-page content-page">
+          <FilterDialog title={t('filters') || 'Filtros'} triggerLabel={t('filters') || 'Filtros'}>
+            <select
+              value={selectedType}
+              onChange={(e) => setSelectedType(e.target.value)}
+              className={`${filterSelectClassName} w-full`}
+              aria-label={t('filters') || 'Filtros'}
+            >
+              <option value="all">{t('all') || 'Todos'}</option>
+              <option value="apartment">{t('apartment') || 'Apartamento'}</option>
+              <option value="house">{t('house') || 'Casa'}</option>
+              <option value="studio">{t('studio') || 'Estúdio'}</option>
+              <option value="shared_room">{t('sharedRoom') || 'Quarto Partilhado'}</option>
+            </select>
+          </FilterDialog>
+          <DirectorySearchBar
+            value={searchTerm}
+            onChange={setSearchTerm}
+            onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
+            label={t('searchAccommodations') || 'Pesquisar alojamentos...'}
+          />
 
-        <PageFilterBar
-          label={t('filters') || 'Filtrar por:'}
-          searchValue={searchTerm}
-          onSearchChange={setSearchTerm}
-          searchPlaceholder={t('searchAccommodations') || 'Pesquisar alojamentos...'}
-          className="mb-6"
-        >
-          <select value={selectedType} onChange={(e) => setSelectedType(e.target.value)} className={filterSelectClassName}>
-            <option value="all">{t('all') || 'Todos'}</option>
-            <option value="apartment">{t('apartment') || 'Apartamento'}</option>
-            <option value="house">{t('house') || 'Casa'}</option>
-            <option value="studio">{t('studio') || 'Estúdio'}</option>
-            <option value="shared_room">{t('sharedRoom') || 'Quarto Partilhado'}</option>
-          </select>
-        </PageFilterBar>
-      </div>
-
-      <div className="ui-shell ui-shell--wide relative z-20">
-        {loading ? (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <AccommodationCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : filteredAccommodations.length === 0 && !directory.isError ? (
-          <div className="ui-card ui-card--flush py-24 text-center flex flex-col items-center justify-center border-dashed">
-            <div className="w-16 h-16 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-6 opacity-40">
-              <Home size={40} />
+          {loading ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <AccommodationCardSkeleton key={i} />
+              ))}
             </div>
-            <h3 className="ui-section-label">{t('noAccommodationsFound')}</h3>
-            <p className="text-muted-foreground text-sm font-semibold">{t('tryDifferentSearchDesc')}</p>
-          </div>
-        ) : (
-          // Dimmed while the answer for new text or a type is on its way; the cards stay put.
-          <div aria-busy={directory.isUpdating} className={cn('grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 transition-opacity', directory.isUpdating && 'opacity-60')}>
-            {filteredAccommodations.map((acc, index) => (
-              <motion.div 
-                key={acc.id}
-                layout
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(index, 6) * 0.05 }}
-                className="ui-card ui-card--flush group hover:border-accent/30 transition-all duration-300 flex flex-col"
+          ) : directory.isError ? (
+            <UiEmptyState icon={<Home size={28} />} title={t('tryDifferentSearchDesc')} />
+          ) : filteredAccommodations.length === 0 ? (
+            <UiEmptyState
+              icon={<Home size={28} />}
+              title={t('noAccommodationsFound')}
+              desc={t('tryDifferentSearchDesc')}
+            />
+          ) : (
+            <section>
+              <h2 ref={resultsHeading} tabIndex={-1} className="ui-list-heading content-count outline-none">
+                {t('accommodations')}
+              </h2>
+              <ul
+                aria-busy={directory.isUpdating}
+                className={cn(
+                  'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 transition-opacity',
+                  directory.isUpdating && 'opacity-60',
+                )}
               >
-                {/* Image Container */}
-                <div className="relative h-64 overflow-hidden">
-                  {acc.images?.[0] ? (
-                    <img
-                      src={mediaSrc(acc.images[0])}
-                      alt={acc.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-surface-2" aria-hidden="true">
-                      <Home size={40} className="text-muted-foreground" />
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent opacity-40" />
-                  
-                  <div className="absolute top-4 left-4">
-                    <span className="bg-accent text-accent-foreground text-xs font-semibold px-3 py-1.5 rounded-sm border border-accent/20">
-                      {t(acc.property_type)}
-                    </span>
-                  </div>
-                  
-                  <div className="absolute top-4 right-4 flex gap-2">
-                    <button 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleSaveAcc(acc.id);
-                      }}
-                      className={cn(
-                        "p-2.5 backdrop-blur-md rounded-sm transition-all active:scale-90 border",
-                        savedAccIds.has(acc.id) 
-                          ? "bg-cta border-cta text-cta-foreground" 
-                          : "bg-black/40 border-border text-white hover:bg-black/60"
-                      )}
-                    >
-                      <Bookmark size={18} className={cn(savedAccIds.has(acc.id) && "fill-current")} />
-                    </button>
-                    <button className="p-2.5 bg-black/40 backdrop-blur-md border border-border rounded-sm text-white hover:bg-black/60 transition-all active:scale-90">
-                      <Share2 size={18} />
-                    </button>
-                  </div>
-                  
-                  <div className="absolute bottom-4 left-4 right-4">
-                    <div className="flex items-baseline gap-2">
-                       <div className="bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-sm border border-border">
-                        <span className="text-xl font-semibold text-foreground">{acc.currency} {acc.price}</span>
-                        <span className="text-foreground/70 text-xs font-semibold ml-1">/ {t('month')}</span>
-                       </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Content */}
-                <div className="p-6 flex-grow flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center gap-2 text-accent text-xs font-semibold mb-3">
-                      <MapPin size={14} />
-                      <span>{acc.location_city}, {acc.location_country}</span>
-                    </div>
-                    <p className="ui-row-title">
-                      {acc.title}
-                    </p>
-                    
-                    <div className="ui-card ui-card--flush ui-card--padded flex items-center justify-between mb-6 text-muted-foreground">
-                      <div className="flex flex-col items-center gap-1.5">
-                        <Bed size={18} className="text-accent" />
-                        <span className="text-xs font-semibold">{acc.rooms} {t('rooms')}</span>
+                {filteredAccommodations.map((acc) => (
+                  <li key={acc.id}>
+                    <article className="ui-card ui-card--padded flex h-full flex-col gap-3 text-left transition-colors hover:border-accent/50">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/accommodations/${acc.id}`)}
+                        className="flex min-w-0 flex-1 flex-col gap-3 text-left"
+                      >
+                        <div className="aspect-[4/3] w-full overflow-hidden rounded-[var(--ui-radius)] bg-surface-2">
+                          {acc.images?.[0] ? (
+                            <img
+                              src={mediaSrc(acc.images[0])}
+                              alt=""
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
+                              <Home size={28} className="text-muted-foreground" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="ui-chip ui-chip--sm">{t(acc.property_type)}</span>
+                          <span className="text-xs font-semibold text-muted-foreground inline-flex items-center gap-1">
+                            <MapPin size={12} aria-hidden="true" />
+                            {acc.location_city}, {acc.location_country}
+                          </span>
+                        </div>
+                        <p className="ui-row-title line-clamp-2">{acc.title}</p>
+                        <p className="text-sm font-semibold text-foreground">
+                          {acc.currency} {acc.price}
+                          <span className="text-xs font-semibold text-muted-foreground"> / {t('month')}</span>
+                        </p>
+                        <p className="text-xs font-semibold text-muted-foreground">
+                          {acc.rooms} {t('rooms')} · {acc.bathrooms} {t('bathrooms')}
+                          {acc.profiles?.full_name ? ` · ${acc.profiles.full_name}` : ''}
+                        </p>
+                      </button>
+                      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
+                        <button
+                          type="button"
+                          className="ui-pill"
+                          aria-pressed={savedAccIds.has(acc.id)}
+                          onClick={() => void handleToggleSaveAcc(acc.id)}
+                        >
+                          <Bookmark size={14} aria-hidden="true" fill={savedAccIds.has(acc.id) ? 'currentColor' : 'none'} />
+                          {savedAccIds.has(acc.id) ? t('saved') || t('talentSaved') : t('save') || t('talentSave')}
+                        </button>
+                        <button type="button" className="ui-pill ui-pill--primary" onClick={() => navigate(`/accommodations/${acc.id}`)}>
+                          {t('viewDetails')}
+                        </button>
                       </div>
-                      <div className="h-6 w-[1px] bg-border" />
-                      <div className="flex flex-col items-center gap-1.5">
-                        <Bath size={18} className="text-accent" />
-                        <span className="text-xs font-semibold">{acc.bathrooms} {t('bathrooms')}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-sm bg-surface border border-border overflow-hidden">
-                        <Avatar src={acc.profiles?.avatar_url} className="w-full h-full" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-foreground/80 truncate">{acc.profiles?.full_name}</p>
-                        <p className="text-xs font-semibold text-muted-foreground">{t('advertiser')}</p>
-                      </div>
-                    </div>
-                    <button 
-                      className="ui-pill" 
-                      onClick={() => navigate(`/accommodations/${acc.id}`)}
-                    >
-                      {t('viewDetails')}
-                      <ArrowRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        )}
-        {!accId && <DirectoryFooter {...directory} />}
+                    </article>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <DirectoryFooter {...directory} />
+        </div>
       </div>
 
-      {/* Create Accommodation Modal */}
       <AnimatePresence>
         {showCreateModal && (
-          <CreateAccommodationModal 
-            onClose={() => setShowCreateModal(false)} 
+          <CreateAccommodationModal
+            onClose={() => setShowCreateModal(false)}
             onSuccess={() => {
               setShowCreateModal(false);
               void queryClient.invalidateQueries({ queryKey: queryKeys.catalog.accommodations() });
@@ -403,192 +368,148 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
   };
 
   return (
-    <div className="mx-auto min-h-screen max-w-5xl bg-background pb-20 text-foreground">
-      <div className="px-4 sm:px-6 lg:px-8">
-        <PageHeader backTo="/accommodations" icon={<Home className="shrink-0 text-accent" size={28} />} title={accommodation.title} />
-      </div>
-      <div className="ui-card ui-card--flush md:flex">
-        {/* Left Side: Photos — a fixed height here, not flex-1: in a modal, flex-1 could
-            expand into the dialog's own max-h-[90vh] viewport clamp, but a normal page
-            has no such ceiling to fill, so this needs its own explicit size. */}
-        <div className="flex h-72 w-full flex-col bg-black sm:h-96 md:h-auto md:min-h-[520px] md:w-3/5">
-          <div className="relative flex flex-1 items-center justify-center overflow-hidden">
-            {/* A listing without photos shows that it has none — not a stock photo of somewhere else. */}
+    <div className="ui-page min-h-screen bg-background text-foreground">
+      <div className="ui-shell">
+        <PageHeader backTo="/accommodations" title={accommodation.title} />
+
+        <section className="ui-card ui-card--padded space-y-4">
+          <div className="aspect-[4/3] w-full overflow-hidden rounded-[var(--ui-radius)] bg-surface-2">
             {accommodation.images?.[activeImage] ? (
-              <AnimatePresence mode="wait">
-                <motion.img
-                  key={activeImage}
-                  src={accommodation.images[activeImage]}
-                  initial={{ opacity: 0, scale: 1.05 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.3 }}
-                  className="max-w-full max-h-full object-contain"
-                />
-              </AnimatePresence>
+              <img
+                key={activeImage}
+                src={mediaSrc(accommodation.images[activeImage])}
+                alt=""
+                className="h-full w-full object-cover"
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
             ) : (
-              <Home size={56} className="text-white/50" aria-hidden="true" />
+              <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
+                <Home size={40} className="text-muted-foreground" />
+              </div>
             )}
           </div>
-          
           {accommodation.images && accommodation.images.length > 1 && (
-            <div className="p-4 bg-black/50 backdrop-blur-md flex gap-2 overflow-x-auto no-scrollbar">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar">
               {accommodation.images.map((img, idx) => (
-                <button 
-                  key={idx}
+                <button
+                  key={img}
+                  type="button"
                   onClick={() => setActiveImage(idx)}
+                  aria-pressed={activeImage === idx}
                   className={cn(
-                    "w-20 h-20 rounded-sm overflow-hidden flex-shrink-0 border transition-all",
-                    activeImage === idx ? "border-accent scale-105" : "border-transparent opacity-50 hover:opacity-100"
+                    'h-16 w-16 shrink-0 overflow-hidden rounded-[var(--ui-radius)] border',
+                    activeImage === idx ? 'border-accent' : 'border-border opacity-70 hover:opacity-100',
                   )}
                 >
-                  <img src={mediaSrc(img)} className="w-full h-full object-cover" />
+                  <img src={mediaSrc(img)} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
                 </button>
               ))}
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Right Side: Details */}
-        {/* No inner scroll here: that was the modal's own max-h-[90vh] clamp. A normal page
-            has one scroller — the page itself. */}
-        <div className="flex w-full flex-col bg-surface p-6 sm:p-8 md:w-2/5">
-          <div className="flex-1">
-            <div className="flex items-center gap-2 text-accent text-xs font-semibold mb-4">
-              <MapPin size={14} />
-              <span>{accommodation.location_city}, {accommodation.location_country}</span>
+        <section className="ui-card ui-card--padded mt-4 space-y-5">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">
+            <span className="ui-chip ui-chip--sm">{t(accommodation.property_type)}</span>
+            <span className="inline-flex items-center gap-1">
+              <MapPin size={12} aria-hidden="true" />
+              {accommodation.location_city}, {accommodation.location_country}
+            </span>
+          </div>
+          <p className="ui-row-title">{accommodation.title}</p>
+          <p className="text-lg font-semibold text-foreground">
+            {accommodation.currency} {accommodation.price}
+            <span className="text-xs font-semibold text-muted-foreground"> / {t('month')}</span>
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            <span className="ui-chip ui-chip--sm"><Bed size={12} aria-hidden="true" /> {accommodation.rooms} {t('rooms')}</span>
+            <span className="ui-chip ui-chip--sm"><Bath size={12} aria-hidden="true" /> {accommodation.bathrooms} {t('bathrooms')}</span>
+            <span className="ui-chip ui-chip--sm">
+              {t('expensesIncluded')}: {accommodation.expenses_included ? t('yes') : t('no')}
+            </span>
+            <span className="ui-chip ui-chip--sm">
+              {t('rentalContract')}: {accommodation.rental_contract ? t('yes') : t('no')}
+            </span>
+          </div>
+
+          {accommodation.security_deposit ? (
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                <DollarSign size={14} aria-hidden="true" />
+                {t('securityDeposit')}
+              </span>
+              <span className="text-sm font-semibold text-foreground">
+                {accommodation.currency} {accommodation.security_deposit}
+              </span>
             </div>
-            
-            <p className="ui-row-title">{accommodation.title}</p>
-            
-            <div className="flex items-baseline gap-2 mb-8">
-              <span className="text-2xl font-semibold text-foreground">{accommodation.currency} {accommodation.price}</span>
-              <span className="text-muted-foreground text-xs font-semibold ml-1">/ {t('month')}</span>
+          ) : null}
+
+          <div className="border-t border-border pt-4">
+            <h4 className="ui-section-label">{t('description')}</h4>
+            <p className="whitespace-pre-wrap text-sm font-semibold leading-relaxed text-muted-foreground">
+              {accommodation.description}
+            </p>
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <h4 className="ui-section-label">{t('amenities')}</h4>
+            <div className="flex flex-wrap gap-2">
+              {accommodation.amenities && accommodation.amenities.length > 0 ? (
+                accommodation.amenities.map((item) => (
+                  <span key={item} className="ui-chip ui-chip--sm">{item}</span>
+                ))
+              ) : (
+                <span className="text-xs font-semibold text-muted-foreground">{t('noAmenities')}</span>
+              )}
             </div>
+          </div>
+        </section>
 
-            <div className="grid grid-cols-2 gap-4 mb-8">
-              <div className="p-4 flex flex-col items-center text-center">
-                <Bed className="text-accent mb-2" size={20} />
-                <span className="text-xs font-semibold text-muted-foreground">{accommodation.rooms} {t('rooms')}</span>
-              </div>
-              <div className="p-4 flex flex-col items-center text-center">
-                <Bath className="text-accent mb-2" size={20} />
-                <span className="text-xs font-semibold text-muted-foreground">{accommodation.bathrooms} {t('bathrooms')}</span>
-              </div>
-              <div className="p-4 flex flex-col items-center text-center">
-                <CheckCircle2 className={cn("mb-2", accommodation.expenses_included ? "text-accent" : "text-muted-foreground")} size={20} />
-                <span className="text-xs font-semibold text-muted-foreground">{t('expensesIncluded')}</span>
-                <span className="text-xs font-semibold text-muted-foreground mt-0.5">{accommodation.expenses_included ? t('yes') : t('no')}</span>
-              </div>
-              <div className="p-4 flex flex-col items-center text-center">
-                <FileText className={cn("mb-2", accommodation.rental_contract ? "text-accent" : "text-muted-foreground")} size={20} />
-                <span className="text-xs font-semibold text-muted-foreground">{t('rentalContract')}</span>
-                <span className="text-xs font-semibold text-muted-foreground mt-0.5">{accommodation.rental_contract ? t('yes') : t('no')}</span>
-              </div>
+        <section className="ui-card ui-card--padded mt-4 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 overflow-hidden rounded-sm border border-border bg-surface-2">
+              <Avatar src={accommodation.profiles?.avatar_url} className="h-full w-full" />
             </div>
-
-            {accommodation.security_deposit && (
-              <div className="mb-8 p-4 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <DollarSign className="text-accent" size={18} />
-                  <span className="text-xs font-semibold text-accent">{t('securityDeposit')}</span>
-                </div>
-                <span className="font-semibold text-sm text-foreground">{accommodation.currency} {accommodation.security_deposit}</span>
-              </div>
-            )}
-
-            <div className="mb-8 border-t border-border pt-6">
-              <h4 className="ui-section-label">{t('description')}</h4>
-              <p className="text-muted-foreground text-sm font-semibold tracking-wide leading-relaxed whitespace-pre-wrap">
-                {accommodation.description}
-              </p>
-            </div>
-
-            <div className="mb-8 border-t border-border pt-6">
-              <h4 className="ui-section-label">{t('amenities')}</h4>
-              <div className="flex flex-wrap gap-2">
-                {accommodation.amenities && accommodation.amenities.length > 0 ? (
-                  accommodation.amenities.map((item, idx) => (
-                    <span key={idx} className="ui-chip ui-chip--sm">
-                      {item}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-xs font-semibold text-muted-foreground">{t('noAmenities')}</span>
-                )}
-              </div>
+            <div>
+              <p className="text-sm font-semibold text-foreground">{accommodation.profiles?.full_name}</p>
+              <p className="text-xs font-semibold text-muted-foreground">{t('owner')}</p>
             </div>
           </div>
 
-          {/* Contact Section */}
-          <div className="mt-auto pt-8 border-t border-border">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-sm bg-surface border border-border overflow-hidden">
-                  <Avatar src={accommodation.profiles?.avatar_url} className="w-full h-full" />
-                </div>
-                <div>
-                  <h5 className="text-sm font-semibold text-foreground">{accommodation.profiles?.full_name}</h5>
-                  <p className="text-xs text-muted-foreground font-semibold">{t('owner')}</p>
-                </div>
+          {isOwner ? (
+            <div className="ui-pill w-full cursor-not-allowed justify-center">{t('yourListing')}</div>
+          ) : showChat ? (
+            <form onSubmit={handleSendMessage} className="space-y-3">
+              <div className="flex gap-3 rounded-[var(--ui-radius)] border border-border bg-surface-2 p-3">
+                <AlertTriangle className="shrink-0 text-muted-foreground" size={16} aria-hidden="true" />
+                <p className="text-xs font-semibold leading-tight text-muted-foreground">{t('chatWarning')}</p>
               </div>
-            </div>
-
-            <AnimatePresence>
-              {isOwner ? (
-                <div className="ui-pill w-full cursor-not-allowed">
-                  {t('yourListing')}
-                </div>
-              ) : showChat ? (
-                <motion.form
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 10 }}
-                  onSubmit={handleSendMessage}
-                  className="space-y-4"
-                >
-                  <div className="p-3 bg-accent/10 border border-accent/20 rounded-sm flex gap-3">
-                    <AlertTriangle className="text-accent shrink-0" size={16} />
-                    <p className="text-xs text-accent/80 leading-tight font-semibold">
-                      {t('chatWarning')}
-                    </p>
-                  </div>
-                  <div className="relative">
-                    <textarea 
-                      required
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      placeholder={t('typeMessage')}
-                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none"
-                    />
-                    <button 
-                      type="submit"
-                      disabled={sending || !message.trim()}
-                      className="absolute bottom-4 right-4 p-2.5 bg-cta text-cta-foreground rounded-sm hover:opacity-90 disabled:opacity-50 transition-all font-semibold text-sm"
-                    >
-                      {sending ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}
-                    </button>
-                  </div>
-                  <button 
-                    type="button"
-                    onClick={() => setShowChat(false)}
-                    className="w-full py-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {t('cancel')}
-                  </button>
-                </motion.form>
-              ) : (
-                <button 
-                  onClick={() => setShowChat(true)}
-                  className="w-full py-3 bg-cta hover:opacity-90 text-cta-foreground rounded-sm font-semibold text-sm transition-all flex items-center justify-center gap-2"
-                >
-                  <MessageSquare size={18} />
+              <UiField label={t('typeMessage')}>
+                <textarea
+                  required
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder={t('typeMessage')}
+                  className="min-h-24 w-full resize-none rounded-md border border-transparent bg-input px-4 py-2.5 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/50"
+                />
+              </UiField>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="ui-pill" onClick={() => setShowChat(false)}>{t('cancel')}</button>
+                <button type="submit" className="ui-pill ui-pill--primary" disabled={sending || !message.trim()}>
+                  {sending ? <Loader2 className="animate-spin" size={16} aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
                   {t('contactOwner')}
                 </button>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
+              </div>
+            </form>
+          ) : (
+            <button type="button" onClick={() => setShowChat(true)} className="ui-pill ui-pill--primary w-full justify-center">
+              <MessageSquare size={18} aria-hidden="true" />
+              {t('contactOwner')}
+            </button>
+          )}
+        </section>
       </div>
     </div>
   );
@@ -731,7 +652,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+        className="absolute inset-0 bg-background/80 backdrop-blur-sm"
       />
       <motion.div 
         initial={{ opacity: 0, scale: 0.98, y: 10 }}
@@ -935,7 +856,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   <button 
                     type="button"
                     onClick={() => removeFile(index)}
-                    className="absolute top-2 right-2 p-1.5 bg-cta text-cta-foreground rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute top-2 right-2 rounded-md border border-border bg-surface p-1.5 text-error opacity-0 transition-opacity group-hover:opacity-100"
                   >
                     <Trash2 size={12} />
                   </button>
@@ -965,44 +886,28 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               {t('services')} & {t('rentalContract')}
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="flex items-center justify-between p-4 bg-surface-2 rounded-md border border-border">
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className={formData.expenses_included ? "text-accent" : "text-muted-foreground"} />
-                  <span className="text-sm font-semibold text-foreground">{t('expensesIncluded')}</span>
-                </div>
-                <button 
-                  type="button"
-                  onClick={() => setFormData({ ...formData, expenses_included: !formData.expenses_included })}
-                  className={cn(
-                    "w-10 h-5 rounded-full transition-all relative",
-                    formData.expenses_included ? "bg-accent" : "bg-foreground/10"
-                  )}
-                >
-                  <div className={cn(
-                    "absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all",
-                    formData.expenses_included ? "right-0.5" : "left-0.5"
-                  )} />
-                </button>
+              <div className="flex items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border bg-surface-2 p-4">
+                <span className="inline-flex items-center gap-3 text-sm font-semibold text-foreground">
+                  <CheckCircle2 size={16} className={formData.expenses_included ? 'text-accent' : 'text-muted-foreground'} aria-hidden="true" />
+                  {t('expensesIncluded')}
+                </span>
+                <Switch
+                  checked={formData.expenses_included}
+                  onChange={(checked) => setFormData({ ...formData, expenses_included: checked })}
+                  label={t('expensesIncluded')}
+                />
               </div>
 
-              <div className="flex items-center justify-between p-4 bg-surface-2 rounded-md border border-border">
-                <div className="flex items-center gap-3">
-                  <FileText size={16} className={formData.rental_contract ? "text-accent" : "text-muted-foreground"} />
-                  <span className="text-sm font-semibold text-foreground">{t('rentalContract')}</span>
-                </div>
-                <button 
-                  type="button"
-                  onClick={() => setFormData({ ...formData, rental_contract: !formData.rental_contract })}
-                  className={cn(
-                    "w-10 h-5 rounded-full transition-all relative",
-                    formData.rental_contract ? "bg-accent" : "bg-foreground/10"
-                  )}
-                >
-                  <div className={cn(
-                    "absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all",
-                    formData.rental_contract ? "right-0.5" : "left-0.5"
-                  )} />
-                </button>
+              <div className="flex items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border bg-surface-2 p-4">
+                <span className="inline-flex items-center gap-3 text-sm font-semibold text-foreground">
+                  <FileText size={16} className={formData.rental_contract ? 'text-accent' : 'text-muted-foreground'} aria-hidden="true" />
+                  {t('rentalContract')}
+                </span>
+                <Switch
+                  checked={formData.rental_contract}
+                  onChange={(checked) => setFormData({ ...formData, rental_contract: checked })}
+                  label={t('rentalContract')}
+                />
               </div>
             </div>
           </div>

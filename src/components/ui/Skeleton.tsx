@@ -257,23 +257,14 @@ export function SearchResultSkeleton() {
 
 export function AccommodationCardSkeleton() {
   return (
-    <article data-static-shell="accommodation-card" aria-busy="true" className="ui-card ui-card--flush space-y-[14px]">
-      <Skeleton className="h-64 w-full rounded-none" />
-      <div className="p-4 space-y-4">
-        <Skeleton className="h-3 w-1/3" />
-        <Skeleton className="h-5 w-3/4" />
-        <div className="flex justify-between items-center bg-surface-2 p-4 rounded-[14px]">
-          <Skeleton className="h-10 w-10 rounded-sm" />
-          <Skeleton className="h-10 w-10 rounded-sm" />
-          <Skeleton className="h-10 w-10 rounded-sm" />
-        </div>
-        <div className="flex justify-between items-center">
-            <div className="flex items-center gap-2">
-                <Skeleton className="h-8 w-8 rounded-sm" />
-                <Skeleton className="h-3 w-20" />
-            </div>
-            <Skeleton className="h-8 w-24 rounded-sm" />
-        </div>
+    <article data-static-shell="accommodation-card" aria-busy="true" className="ui-card ui-card--padded flex flex-col gap-3">
+      <Skeleton className="aspect-[4/3] w-full" />
+      <Skeleton className="h-3 w-1/3" />
+      <Skeleton className="h-5 w-3/4" />
+      <Skeleton className="h-4 w-1/2" />
+      <div className="mt-auto flex justify-between gap-2 border-t border-border pt-3">
+        <Skeleton className="h-8 w-20" />
+        <Skeleton className="h-8 w-24" />
       </div>
     </article>
   );
