@@ -261,6 +261,11 @@ describe('the platform menu is well formed', () => {
     expect(tile && 'label' in tile ? tile.label : '').not.toMatch(/minhas/i);
   });
 
+  it('labels the credits tile AI credits, not the long page title', () => {
+    const tile = buildMenuPages(ctx({ t: (k) => (k === 'menuAiCredits' ? 'AI credits' : k) }))[0].tiles.find((t) => t.id === 'credits');
+    expect(tile && 'label' in tile ? tile.label : null).toBe('AI credits');
+  });
+
   // Owner, 2026-11-15: one shared outline; half-pill faces in a 2×2 alone on top.
   it('opens page one with Peritos / Serviços / Estadia / Empregos in one cluster', () => {
     const lead = buildMenuPages(ctx())[0].tiles[0];

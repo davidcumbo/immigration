@@ -1163,6 +1163,7 @@ const pt: Record<string, string> = {
   "aiCreditOptionsLabel": "opções",
   "aiPlanEndingSoonWarning": "O teu plano de IA termina em breve, a",
   "aiCredits": "Créditos de IA",
+  "menuAiCredits": "AI credits",
   "creditsPageSubtitle": "Gere o teu saldo, compra créditos e acompanha o teu uso de IA.",
   "currentBalanceLabel": "Saldo atual",
   "creditsUnit": "Panfilos",

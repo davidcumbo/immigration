@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.84** |
-| **Name** | Platform menu: name never email; Reservas/Blog on page one; Guardados on page two |
+| **Version** | **1.0.85** |
+| **Name** | Platform menu: AI credits button label |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.85 contents
+
+- Menu credits tile label is "AI credits" (page title stays the translated aiCredits string)
 
 ## 1.0.84 contents
 

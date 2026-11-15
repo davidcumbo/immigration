@@ -1157,6 +1157,7 @@ const sw: Record<string, string> = {
   "aiCreditOptionsLabel": "chaguo",
   "aiPlanEndingSoonWarning": "Mpango wako wa AI unakaribia kuisha, tarehe",
   "aiCredits": "Krediti za AI",
+  "menuAiCredits": "AI credits",
   "creditsPageSubtitle": "Simamia salio lako, nunua krediti na ufuatilie matumizi yako ya AI.",
   "currentBalanceLabel": "Salio la sasa",
   "creditsUnit": "Panfilos",

@@ -156,7 +156,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   // Menu label is the short word only (owner, 2026-11-15: "Minhas reservas … resuma em Reservas").
   const reservations = go('reservations', Calendar, L('menuReservations', 'Reservas'), '/reservations');
   const saved = go('saved', Bookmark, L('savedPageTitle', 'Guardados'), '/saved', { short: word('menuWordSaved', 'Guardados') });
-  const credits = go('credits', Sparkles, L('aiCredits', 'Créditos de IA'), '/credits');
+  // Menu label is the English brand word (owner, 2026-11-15: "AI credits"); the page keeps aiCredits.
+  const credits = go('credits', Sparkles, L('menuAiCredits', 'AI credits'), '/credits');
   const settings = go('settings', Settings, L('accountSettings', 'Configurações'), '/settings', { short: word('menuWordSettings', 'Ajustes') });
   const support: CcItem = { id: 'support', icon: HelpCircle, label: L('support', 'Suporte'), onClick: ctx.onSupport, short: word('menuWordHelp', 'Ajuda') };
   const signIn = go('signin', LogIn, L('signIn', 'Entrar'), '/auth');
