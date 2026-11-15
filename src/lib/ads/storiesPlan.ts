@@ -56,6 +56,7 @@ export function buildStorySlides<S extends StoryLike>(
   // The k-th place an ad may go in this tray is always slot k, whether or not an earlier one was
   // filled or skipped — so the same tray asks the delivery session the same questions every time.
   let boundary = 0;
+  let filled = 0;
   for (let i = 0; i < stories.length; i++) {
     const story = stories[i];
     slides.push({ kind: 'story', key: story.id, story });
@@ -68,7 +69,9 @@ export function buildStorySlides<S extends StoryLike>(
     // Cadence between (and after) people, plus one guaranteed chance on short trays that never
     // reached `every` authors — single-author feed cards included.
     const dueByCadence = groupsSinceAd >= every;
-    const dueAsOnlyChance = isLast && boundary === 0 && groupsSinceAd > 0;
+    // `filled` counts ads actually placed — a skipped chooseAdForSlot must not kill the
+    // short-tray guarantee (dueAsOnlyChance needs "no ad yet", not "no attempt yet").
+    const dueAsOnlyChance = isLast && filled === 0 && groupsSinceAd > 0;
     if (!dueByCadence && !dueAsOnlyChance) continue;
     const slotIndex = boundary;
     boundary += 1;
@@ -89,6 +92,7 @@ export function buildStorySlides<S extends StoryLike>(
     });
     if (!choice) continue;
     slides.push({ kind: 'ad', key: `ad:${choice.slotKey}`, choice });
+    filled += 1;
   }
   return slides;
 }

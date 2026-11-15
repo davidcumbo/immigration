@@ -23,6 +23,10 @@ export interface CoverflowSlide {
   alt?: string;
   /** The name over the card's photo — the only words a card carries. */
   title: string;
+  /** Sponsored Stories ad card in the Home strip. */
+  sponsored?: boolean;
+  /** Present when `sponsored` — opens the ad page on tap. */
+  choice?: import('../../lib/ads/types').AdSlotChoice;
 }
 
 export interface CoverflowLabels {
@@ -298,6 +302,7 @@ const Card = React.memo(function Card({
         />
       )}
       <div className="cf-scrim" aria-hidden="true" />
+      {slide.sponsored ? <span className="cf-sponsored" aria-hidden="true" /> : null}
       <svg className={cn('cf-name', !showName && 'cf-name--far')} viewBox="0 0 100 100" role="img" aria-label={slide.title}>
         {/* The anchor on <text>, where every browser honours it (Safari ignores it on <textPath>). */}
         <text textAnchor="middle" style={name.fit < 1 ? { fontSize: `calc(var(--cf-name-em) * ${name.fit})` } : undefined}>
@@ -311,7 +316,7 @@ const Card = React.memo(function Card({
     <>
       <motion.div
         ref={cardRef}
-        className={cn('cf-card', isActive && 'cf-card--active')}
+        className={cn('cf-card', isActive && 'cf-card--active', slide.sponsored && 'cf-card--sponsored')}
         style={{ transform, opacity, visibility, pointerEvents, zIndex }}
         aria-hidden={!near}
         aria-current={isActive ? 'true' : undefined}

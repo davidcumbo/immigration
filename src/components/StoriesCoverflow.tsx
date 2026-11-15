@@ -25,6 +25,11 @@ import { useHomeStripsGate } from '../hooks/useHomeStripsGate';
 import { useSessionBlocks } from '../hooks/useSessionBlocks';
 import { pickHomeStory, seenStoryIds } from '../lib/storySeen';
 import { useStoriesIdleCollapse } from '../hooks/useStoriesIdleCollapse';
+import { useNavigate } from 'react-router-dom';
+import { useAdInventory } from '../lib/ads/inventory';
+import { useAdViewer } from '../lib/ads/viewer';
+import { trackAdOpen } from '../lib/ads/exposure';
+import { interleaveStoriesStripAds, isStripAdId } from '../lib/ads/storiesStripAds';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
 type TurismoStoryRow = LightboxStory;
@@ -49,8 +54,7 @@ const NO_ACCOUNTS: ReadonlySet<string> = new Set();
 
 /**
  * The stories gallery docked into the feed: the newest platform stories shown as a coverflow
- * (the owner's reference video, 2026-10-08) of photo cards that carry only the author's avatar
- * and name, flush under the header and spanning the full content width.
+ * (the owner's reference video, 2026-10-08) of photo cards that carry the author's name (and interleaved Stories ads), flush under the header and spanning the full content width.
  *
  * It reads the same `turismo_posts` story system as /turismo — no separate
  * feed-only story concept — and opens a tapped story in place, growing the
@@ -64,6 +68,10 @@ const NO_ACCOUNTS: ReadonlySet<string> = new Set();
 export function StoriesCoverflow() {
   const { t } = useLanguage();
   const { session } = useAuth();
+  const navigate = useNavigate();
+  // Prefetch Stories ads for the strip and the lightbox (same shared inventory as Feed).
+  const { inventory: stripAdInventory } = useAdInventory(!!session);
+  const stripAdViewer = useAdViewer(!!session);
   const [openId, setOpenId] = useState<string | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   // Its own composer rather than the feed's: this button only ever appears when
@@ -317,18 +325,24 @@ export function StoriesCoverflow() {
   const activeStories = draw.shown;
 
   // What each card says: only the author's name, inside the circle (the owner, 2026-11-06: no avatar).
-  const slides: CoverflowSlide[] = useMemo(
-    () =>
-      activeStories
-        .filter((story) => !!story.media_url)
-        .map((story) => ({
-          id: story.id,
-          src: story.media_url,
-          alt: t('storyAlt'),
-          title: story.full_name || t('user'),
-        })),
-    [activeStories, t]
-  );
+  // STORIES ads sit among the cards so the carousel itself shows sponsored units (not only the lightbox).
+  const slides: CoverflowSlide[] = useMemo(() => {
+    const organic = activeStories
+      .filter((story) => !!story.media_url)
+      .map((story) => ({
+        id: story.id,
+        src: story.media_url as string,
+        alt: t('storyAlt'),
+        title: story.full_name || t('user'),
+      }));
+    return interleaveStoriesStripAds(
+      organic,
+      stripAdInventory,
+      stripAdViewer,
+      Date.now(),
+      t('sponsored'),
+    );
+  }, [activeStories, t, stripAdInventory, stripAdViewer]);
 
   // Once the strip has been drawn, a re-check for a new author set that leaves nothing to show
   // empties the band for as long as it takes — it never puts the skeleton back over it.
@@ -410,9 +424,15 @@ export function StoriesCoverflow() {
   // Stable handlers: the gallery's cards are memoised, and a new function on every render
   // would re-render all of them on every midpoint the strip crosses.
   const openSlide = useCallback((slide: CoverflowSlide, _index: number, rect: DOMRect | null) => {
+    if (isStripAdId(slide.id) && 'choice' in slide && slide.choice) {
+      const choice = slide.choice;
+      trackAdOpen(choice, session?.user?.id ?? null);
+      navigate(`/publicidade/${choice.unit.id}?p=STORIES`, { state: { adReasons: choice.reasons } });
+      return;
+    }
     setOriginRect(rect);
     setOpenId(slide.id);
-  }, []);
+  }, [navigate, session?.user?.id]);
 
   // Owner, 2026-11-10: only at the top of the feed, after a few quiet seconds, the strip
   // shrinks like the empty band; cursor/finger/key wakes it. Scrolling the feed never collapses

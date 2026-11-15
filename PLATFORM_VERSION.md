@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.87** |
-| **Name** | Ads: Share on every unit + Stories ads on short trays |
+| **Version** | **1.0.88** |
+| **Name** | Stories ads visible in the Home coverflow carousel |
 | **Declared** | 2026-11-15 |
-| **Source of truth** | GitHub (\davidcumbo/immigration\) |
+| **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Owner rule (2026-11-14): **\PANFILO_RUNTIME\ never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.88 contents
+
+- Home Stories coverflow interleaves STORIES ad cards among organic stories (tap opens `/publicidade/:id`)
+- Lightbox short-tray guarantee counts filled ads only (failed auction no longer blocks the end-of-tray slot)
 
 ## 1.0.87 contents
 
