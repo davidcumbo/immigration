@@ -611,6 +611,7 @@ const GET_API_PATHS = new Set([
   "/api/public/accommodation",
   "/api/public/event",
   "/api/public/ads",
+  "/api/public/ads/pixel",
   "/api/public/ad-inventory",
   "/api/social/ad-context",
   "/api/social/ad-inventory-preview",
@@ -639,6 +640,7 @@ const PUBLIC_API_PATHS = new Set([
   "/api/public/accommodation",
   "/api/public/event",
   "/api/public/ads",
+  "/api/public/ads/pixel",
   "/api/public/ad-inventory",
 ]);
 
@@ -1584,6 +1586,74 @@ const allowAdsEventsRequest = (userId: string, env: Env) => allowRateLimit(userI
 const allowAdReportRequest = (userId: string, env: Env) => allowRateLimit(userId, "ads-report", 3600, 20, env);
 // Staff preview of the full inventory (`?adsPreview=1`) — uncached, so bounded per staff member.
 const allowAdPreviewRequest = (userId: string, env: Env) => allowRateLimit(userId, "ads-preview", 3600, 120, env);
+/** Site conversion pixel (anonymous): soft cap per IP; fail open — conversion is not billable. */
+async function allowAdsPixelRequest(ip: string, env: Env): Promise<boolean> {
+  try {
+    const id = env.RATE_LIMITER.idFromName(`ads-pixel:${ip || "anon"}`);
+    const response = await env.RATE_LIMITER.get(id).fetch("https://rate-limit/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ windowSeconds: 3600, max: 120, cost: 1 }),
+    });
+    if (!response.ok) return true;
+    return (await response.json() as { allowed?: boolean }).allowed !== false;
+  } catch (error) {
+    console.error("Ads pixel rate limiter unavailable:", error);
+    return true;
+  }
+}
+
+/** 1×1 transparent GIF — the only body `/api/public/ads/pixel` ever returns. */
+const ADS_PIXEL_GIF = Uint8Array.of(
+  0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0xff, 0xff, 0xff,
+  0x00, 0x00, 0x00, 0x21, 0xf9, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x00,
+  0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02, 0x44, 0x01, 0x00, 0x3b,
+);
+
+function adsPixelGifResponse(): Response {
+  return new Response(ADS_PIXEL_GIF, {
+    status: 200,
+    headers: {
+      "Content-Type": "image/gif",
+      "Cache-Control": "no-store",
+      "Content-Length": String(ADS_PIXEL_GIF.byteLength),
+    },
+  });
+}
+
+/**
+ * Advertiser site conversion pixel. Query: himmih_click (or click) + optional e/event.
+ * Always returns the same GIF so the response never reveals whether the token was known.
+ */
+async function handleAdsPixel(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const token = leftTrim(
+    url.searchParams.get("himmih_click") ?? url.searchParams.get("click") ?? "",
+    128,
+  );
+  const eventName = leftTrim(
+    (url.searchParams.get("e") ?? url.searchParams.get("event") ?? "conversion").toLowerCase(),
+    40,
+  );
+  if (token.length < 16) return adsPixelGifResponse();
+
+  const ip = request.headers.get("CF-Connecting-IP") ?? "anon";
+  if (!(await allowAdsPixelRequest(ip, env))) return adsPixelGifResponse();
+
+  try {
+    await adsServiceRpc(env, "ads_record_site_conversion", {
+      p_token: token,
+      p_event_name: eventName || "conversion",
+    });
+  } catch (error) {
+    console.error("ads pixel:", error instanceof Error ? error.message : "unknown");
+  }
+  return adsPixelGifResponse();
+}
+
+function leftTrim(value: string, max: number): string {
+  return value.trim().slice(0, max);
+}
 
 // =====================================================================================
 // Production hardening — social toggle writes (stamp/repost/save, Shorts and comment likes).
@@ -7992,6 +8062,9 @@ const handlers = {
       }
       if (pathname === "/api/public/sitemap-data" && request.method === "GET") {
         return await withEdgeCache(request, ctx, () => handlePublicSitemapData(env));
+      }
+      if (pathname === "/api/public/ads/pixel" && request.method === "GET") {
+        return await handleAdsPixel(request, env);
       }
       if (pathname === "/api/public/ads" && request.method === "GET") {
         return handlePublicFeedAds();

@@ -36,7 +36,7 @@ export function Audiences() {
             <div className="overflow-x-auto">
               <table className="ads-table">
                 <caption className="sr-only">{t('audiences.tableCaption')}</caption>
-                <thead><tr><th>{t('col.campaign')}</th><th>{t('targeting.destinations')}</th><th>{t('targeting.viewerLocation')}</th><th>{t('targeting.languages')}</th><th>{t('targeting.contexts')}</th></tr></thead>
+                <thead><tr><th>{t('col.campaign')}</th><th>{t('targeting.destinations')}</th><th>{t('targeting.viewerLocation')}</th><th>{t('targeting.languages')}</th><th>{t('targeting.contexts')}</th><th>{t('targeting.engagedPages')}</th></tr></thead>
                 <tbody>
                   {list.data.map((s) => {
                     // By code, not by label: indexing by the English label went blank once translated.
@@ -49,6 +49,7 @@ export function Audiences() {
                         <td className="max-w-[12rem] truncate">{values.viewerLocation ?? any}</td>
                         <td className="max-w-[10rem] truncate">{values.languages ?? any}</td>
                         <td className="max-w-[14rem] truncate">{values.contexts ?? any}</td>
+                        <td className="max-w-[10rem] truncate">{values.engagedPages ?? any}</td>
                       </tr>
                     );
                   })}

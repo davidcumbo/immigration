@@ -2,9 +2,9 @@ import { contextLabel, countryName, languageName } from './format';
 import { t } from './i18n/runtime';
 import type { Targeting } from './types';
 
-/** The four targeting dimensions, as stable codes. */
-export type TargetingKey = 'destinations' | 'viewerLocation' | 'languages' | 'contexts';
-const ORDER: readonly TargetingKey[] = ['destinations', 'viewerLocation', 'languages', 'contexts'];
+/** Targeting dimensions, as stable codes. */
+export type TargetingKey = 'destinations' | 'viewerLocation' | 'languages' | 'contexts' | 'engagedPages';
+const ORDER: readonly TargetingKey[] = ['destinations', 'viewerLocation', 'languages', 'contexts', 'engagedPages'];
 
 /**
  * Each dimension's display value, or null when it is unrestricted — keyed by a stable CODE, never
@@ -23,6 +23,9 @@ export function targetingValues(targeting: Targeting | null | undefined, context
     viewerLocation: list(targeting?.current_countries, countryName),
     languages: list(targeting?.languages, languageName),
     contexts: list(targeting?.contexts, (code) => contextLabel(code, contextLabels[code])),
+    engagedPages: targeting?.engaged_page_ids?.length
+      ? t('targeting.engagedPagesOn', { count: targeting.engaged_page_ids.length })
+      : null,
   };
 }
 

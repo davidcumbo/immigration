@@ -27,6 +27,7 @@ export function testUnit(overrides: Partial<AdUnit> = {}): AdUnit {
       messageUserId: null,
     },
     format: 'IMAGE',
+    objective: null,
     headline: 'Estude em Lisboa',
     body: null,
     cta: 'LEARN_MORE',
@@ -38,7 +39,7 @@ export function testUnit(overrides: Partial<AdUnit> = {}): AdUnit {
     billingEvent: 'CPM',
     bidCents: 500,
     frequencyCapPerDay: 3,
-    targeting: { destinations: [], viewerCountries: [], languages: [], contexts: [] },
+    targeting: { destinations: [], viewerCountries: [], languages: [], contexts: [], engagedPageIds: [] },
     highRisk: false,
     preview: false,
     stats: { impressions: 0, clicks: 0 },
@@ -56,6 +57,7 @@ export function testViewer(overrides: Partial<AdViewer> = {}): AdViewer {
     destination: 'PT',
     minor: false,
     accountCreatedAt: '2025-01-01T00:00:00Z',
+    engagedPageIds: [],
     ...overrides,
   };
 }

@@ -369,16 +369,30 @@ function verificationSummary(language: string, level: string): string {
   }
 }
 
+function uuidList(value: unknown, max = 20): string[] | null {
+  if (value === undefined || value === null) return null;
+  if (!Array.isArray(value)) throw new BusinessToolError("invalid", "Check the page id list");
+  const out: string[] = [];
+  for (const entry of value.slice(0, max)) {
+    if (typeof entry !== "string" || !isUuid(entry)) throw new BusinessToolError("invalid", "Page ids must be UUIDs");
+    const id = entry.toLowerCase();
+    if (!out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
 function buildCampaignDraft(args: Record<string, unknown>): Record<string, unknown> {
   const targeting: Record<string, string[]> = {};
   const destinations = iso2List(args.destination_countries);
   const current = iso2List(args.current_countries);
   const languages = langList(args.languages);
   const contexts = contextList(args.contexts);
+  const engagedPages = uuidList(args.engaged_page_ids);
   if (destinations?.length) targeting.destination_countries = destinations;
   if (current?.length) targeting.current_countries = current;
   if (languages?.length) targeting.languages = languages;
   if (contexts?.length) targeting.contexts = contexts;
+  if (engagedPages?.length) targeting.engaged_page_ids = engagedPages;
   return {
     name: String(args.name).trim(),
     objective: args.objective,
@@ -1241,7 +1255,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "save_campaign_draft",
-    description: "Proposes saving a HIMMIH Ads campaign as a DRAFT on a linked advertiser account. The member confirms on a card in THIS chat. Not published or charged yet — next steps also stay in chat: save_creative_draft (upload on card), attach_creatives_to_campaign, then submit_campaign_draft when they ask to go live. Call get_ads_overview first for account_id. Creatives are not created here.",
+    description: "Proposes saving a HIMMIH Ads campaign as a DRAFT on a linked advertiser account. The member confirms on a card in THIS chat. Not published or charged yet — next steps also stay in chat: save_creative_draft (upload on card), attach_creatives_to_campaign, then submit_campaign_draft when they ask to go live. Call get_ads_overview first for account_id. Creatives are not created here. Objectives: REACH/TRAFFIC/PROFILE_VISITS/POST_ENGAGEMENT (boost-style reach on posts), MESSAGES (chat with the linked HIMMIH page — creative CTA SEND_MESSAGE), LEADS (native lead form on HIMMIH — creative CTA SIGN_UP/CONTACT_US/GET_QUOTE), VIDEO_VIEWS. Retarget people who visited the org's HIMMIH page with engaged_page_ids (business page UUID). Website destination_url stays on every creative; site conversions use the himmih_click pixel.",
     input: {
       type: "object",
       properties: {
@@ -1260,6 +1274,11 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           items: { type: "string", enum: [...ADS_CONTEXTS] },
           description: "Travel/immigration interest categories for targeting.",
         },
+        engaged_page_ids: {
+          type: "array",
+          items: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+          description: "Retargeting: HIMMIH Business page ids the reader already visited (usually this org's linked page). Empty = no retargeting filter.",
+        },
       },
       required: ["account_id", "name", "objective", "budget_type", "budget_cents"],
     },
@@ -1275,6 +1294,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       iso2List(args.current_countries);
       langList(args.languages);
       contextList(args.contexts);
+      uuidList(args.engaged_page_ids);
       if (typeof args.start_at === "string" && typeof args.end_at === "string" && args.end_at <= args.start_at) {
         throw new BusinessToolError("invalid", "The end date must be after the start date");
       }
@@ -1359,13 +1379,14 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           current_countries: strings(targeting.current_countries, 20),
           languages: strings(targeting.languages, 20),
           contexts: strings(targeting.contexts, 20),
+          engaged_page_ids: strings(targeting.engaged_page_ids, 20),
         },
       };
     },
   },
   {
     name: "save_creative_draft",
-    description: "Proposes saving a new Ads creative. The member uploads the image and confirms on a card in THIS chat (media_asset_id is filled then). Does not publish; after this, attach_creatives_to_campaign then submit_campaign_draft stay in chat.",
+    description: "Proposes saving a new Ads creative. The member uploads the image and confirms on a card in THIS chat (media_asset_id is filled then). Does not publish; after this, attach_creatives_to_campaign then submit_campaign_draft stay in chat. CTA SEND_MESSAGE opens chat with the linked HIMMIH page owner (pair with objective MESSAGES). For LEADS use SIGN_UP/CONTACT_US/GET_QUOTE — the reader fills HIMMIH's native lead form (not advertiser HTML). destination_url (https website) is always required and stays available; outbound clicks mint himmih_click for the site conversion pixel.",
     input: {
       type: "object",
       properties: {
@@ -1519,8 +1540,39 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           current_countries: strings(targeting.current_countries, 20),
           languages: strings(targeting.languages, 20),
           contexts: strings(targeting.contexts, 20),
+          engaged_page_ids: strings(targeting.engaged_page_ids, 20),
         };
       }),
+    }),
+  },
+  {
+    name: "list_ads_leads",
+    description: "Lead form submissions on a linked Ads account (newest first): id, campaign_id, full_name, email, phone, created_at. Only for campaigns with objective LEADS (native HIMMIH form). Call get_ads_overview first for account_id. Use when the member asks for contacts / leads / formulários.",
+    input: {
+      type: "object",
+      properties: {
+        account_id: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+        limit: { type: "integer", minimum: 1, maximum: 100, description: "Default 50." },
+      },
+      required: ["account_id"],
+    },
+    kind: "read",
+    consequential: false,
+    product: "ads",
+    run: (args, deps) => call(deps, "business_ads_list_leads", {
+      p_account_id: args.account_id,
+      p_limit: typeof args.limit === "number" ? args.limit : 50,
+      p_offset: 0,
+    }),
+    forModel: (result) => ({
+      leads: rows(result).slice(0, MAX_ROWS).map((row) => ({
+        id: isUuid(row.id) ? row.id : null,
+        campaign_id: isUuid(row.campaign_id) ? row.campaign_id : null,
+        full_name: str(row.full_name, 120),
+        email: str(row.email, 254),
+        phone: str(row.phone, 40),
+        created_at: str(row.created_at, 40),
+      })),
     }),
   },
   {
@@ -1781,6 +1833,11 @@ const DEFINITIONS: BusinessToolDefinition[] = [
         current_countries: { type: "array", items: { type: "string", pattern: ISO2 } },
         languages: { type: "array", items: { type: "string", pattern: "[a-z]{2}" } },
         contexts: { type: "array", items: { type: "string", enum: [...ADS_CONTEXTS] } },
+        engaged_page_ids: {
+          type: "array",
+          items: { type: "string", pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" },
+          description: "Retargeting: HIMMIH Business page ids already visited.",
+        },
         creative_ids: {
           type: "array",
           maxItems: 5,
@@ -1798,6 +1855,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       iso2List(args.current_countries);
       langList(args.languages);
       contextList(args.contexts);
+      uuidList(args.engaged_page_ids);
       if (typeof args.start_at === "string" && typeof args.end_at === "string" && args.end_at && args.start_at && args.end_at <= args.start_at) {
         throw new BusinessToolError("invalid", "The end date must be after the start date");
       }

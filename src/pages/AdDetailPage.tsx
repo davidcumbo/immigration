@@ -16,6 +16,8 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
 import { mediaSrc } from '../lib/platform';
 import { openMessages } from '../lib/desktopMessages';
+import { LeadAdForm } from '../components/ads/LeadAdForm';
+import { mintClickId, withHimmihClickParam } from '../lib/ads/clickId';
 
 /**
  * The page a sponsored card opens (`/publicidade/:id`).
@@ -31,7 +33,7 @@ import { openMessages } from '../lib/desktopMessages';
  * billed. An id the inventory does not hold reads as no longer available.
  */
 
-const REASON_KINDS = new Set(['viewerCountry', 'destination', 'language', 'context', 'search', 'broad']);
+const REASON_KINDS = new Set(['viewerCountry', 'destination', 'language', 'context', 'search', 'broad', 'engagedPage']);
 
 /** A public ad clip has no token to renew: a failed load simply retries the same URL. */
 const noRetryToken = () => {};
@@ -47,6 +49,7 @@ function reasonsFromState(state: unknown): AdMatchReason[] {
     if (reason.kind === 'viewerCountry' || reason.kind === 'destination') return typeof reason.country === 'string' && /^[A-Z]{2}$/.test(reason.country);
     if (reason.kind === 'language') return typeof reason.language === 'string' && /^[a-z]{2,3}$/.test(reason.language);
     if (reason.kind === 'context') return typeof reason.context === 'string' && /^[A-Z_]{2,40}$/.test(reason.context);
+    if (reason.kind === 'engagedPage') return typeof reason.pageId === 'string' && /^[0-9a-f-]{36}$/i.test(reason.pageId);
     if (reason.kind === 'search') {
       return (reason.context === undefined || (typeof reason.context === 'string' && /^[A-Z_]{2,40}$/.test(reason.context)))
         && (reason.country === undefined || (typeof reason.country === 'string' && /^[A-Z]{2}$/.test(reason.country)));
@@ -83,17 +86,19 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
   };
   const messageUserId = unit.cta === 'SEND_MESSAGE' ? unit.advertiser.messageUserId : null;
   const websiteHref = safeExternalHref(unit.destinationUrl);
-  const trackLeave = () => {
+  const trackLeave = (clickId?: string) => {
     // Only a visit that started from a placement is a link click; the server additionally
     // requires that this reader was shown the ad there, and counts one a day.
     if (!placement || !viewerId) return;
+    const signals: Record<string, unknown> = matchSignals(choice.reasons);
+    if (clickId) signals.click_id = clickId;
     adEvents.track({
       viewerId,
       unitId: unit.id,
       type: 'LINK_CLICK',
       placement,
       preview,
-      signals: matchSignals(choice.reasons),
+      signals,
     });
     adEvents.flushNow();
   };
@@ -101,6 +106,12 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
     if (!messageUserId) return;
     trackLeave();
     openMessages(navigate, `/messages?type=user&id=${messageUserId}`);
+  };
+  const onWebsiteClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!websiteHref) return;
+    const clickId = mintClickId();
+    trackLeave(clickId);
+    event.currentTarget.href = withHimmihClickParam(websiteHref, clickId);
   };
 
   return (
@@ -195,6 +206,10 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
         </div>
 
         <div className="border-t border-border px-[14px] py-[14px] space-y-3">
+          {/* LEADS → native HIMMIH form (same ui-input / ui-pill language as the rest of social). */}
+          {unit.objective === 'LEADS' && placement ? (
+            <LeadAdForm unitId={unit.id} placement={placement} />
+          ) : null}
           {/* SEND_MESSAGE → linked HIMMIH page inbox. Website destination stays available on every ad. */}
           {messageUserId ? (
             <button
@@ -212,15 +227,15 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
                 {t('adsLeavesTo').replace('{host}', unit.destinationHost)}
               </p>
               <a
-                href={safeExternalHref(unit.destinationUrl)}
+                href={websiteHref}
                 target="_blank"
                 rel="noopener noreferrer nofollow sponsored"
-                onClick={trackLeave}
-                className={messageUserId
+                onClick={onWebsiteClick}
+                className={(messageUserId || unit.objective === 'LEADS')
                   ? 'ui-pill ui-pill--keep-label w-full'
                   : 'ui-pill ui-pill--primary ui-pill--keep-label w-full'}
               >
-                {messageUserId ? t('adsVisitWebsite') : adCtaLabel(t, unit.cta)}
+                {(messageUserId || unit.objective === 'LEADS') ? t('adsVisitWebsite') : adCtaLabel(t, unit.cta)}
                 <ExternalLink size={14} />
               </a>
             </>

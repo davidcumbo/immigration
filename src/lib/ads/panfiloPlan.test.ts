@@ -28,7 +28,7 @@ const CONTEXTS = [
   { code: 'MONEY_TRANSFER', highRisk: true, panfilo: true },
   { code: 'STUDY_ABROAD', highRisk: true, panfilo: false },
 ];
-const NO_TARGETING: AdTargeting = { destinations: [], viewerCountries: [], languages: [], contexts: [] };
+const NO_TARGETING: AdTargeting = { destinations: [], viewerCountries: [], languages: [], contexts: [], engagedPageIds: [] };
 const PORTUGAL: AdTargeting = { ...NO_TARGETING, destinations: ['PT'] };
 
 let advertiserSeq = 0;

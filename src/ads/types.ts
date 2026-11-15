@@ -30,7 +30,12 @@ export interface CreativeRow {
 }
 
 export interface Targeting {
-  destination_countries?: string[]; current_countries?: string[]; languages?: string[]; contexts?: string[];
+  destination_countries?: string[];
+  current_countries?: string[];
+  languages?: string[];
+  contexts?: string[];
+  /** People who opened this HIMMIH business page (retargeting). */
+  engaged_page_ids?: string[];
 }
 
 export interface CampaignDetailData {

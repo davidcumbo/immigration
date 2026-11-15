@@ -23,6 +23,7 @@ import { useLanguage } from '../LanguageContext';
 import { isKnownMinor, viewerLanguages } from './viewerSignals';
 import type { AdViewer } from './types';
 import { platformUrl } from '../platform';
+import { readEngagedPageIds } from './engagementAudience';
 
 async function fetchAdCountry(): Promise<string | null> {
   try {
@@ -98,6 +99,7 @@ export function useAdViewer(enabled: boolean): AdViewer | null {
       destination: minor ? null : destination.data ?? null,
       minor,
       accountCreatedAt: session?.user?.created_at ?? null,
+      engagedPageIds: readEngagedPageIds(),
     };
   }, [active, userId, countrySettled, destinationSettled, country.data, destination.data, language, profile, minor, session?.user?.created_at]);
 }

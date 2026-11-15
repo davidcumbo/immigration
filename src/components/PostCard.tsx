@@ -40,6 +40,7 @@ import type { Poll } from '../lib/pollDraft';
 import type { ReferencedArticle } from '../lib/postReference';
 import { VerifiedBadge } from './VerifiedBadge';
 import { mediaSrc, siteUrl } from '../lib/platform';
+import { fetchPromotePostTargets, openPromotePost } from '../lib/promotePost';
 
 // Interaction panels are sizeable and closed for almost every feed render.
 // Download each one only after its action is selected.
@@ -1176,6 +1177,25 @@ const PostCardImpl: React.FC<{
                           <span className="ui-row-title">{t('editPostAction')}</span>
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setShowAuthorMenu(false);
+                          try {
+                            const accounts = await fetchPromotePostTargets(post.id);
+                            if (accounts.length === 0) {
+                              addToast(t('promotePostUnavailable'), 'error');
+                              return;
+                            }
+                            openPromotePost(accounts[0].id, post.id);
+                          } catch {
+                            addToast(t('promotePostUnavailable'), 'error');
+                          }
+                        }}
+                        className="ui-row w-full text-left transition-colors hover:bg-surface-2"
+                      >
+                        <span className="ui-row-title">{t('promotePost')}</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => { setShowAuthorMenu(false); setShowDeleteConfirm(true); }}

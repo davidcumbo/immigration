@@ -1,5 +1,5 @@
 import {
-  BarChart3, Boxes, CircleHelp, Image as ImageIcon, LayoutDashboard, Megaphone, Settings, ShieldCheck, Target, Users, Wallet, BadgeCheck, UsersRound,
+  BarChart3, Boxes, CircleHelp, ClipboardList, Image as ImageIcon, LayoutDashboard, Megaphone, Settings, ShieldCheck, Target, Users, Wallet, BadgeCheck, UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import { t } from './i18n/runtime';
@@ -28,6 +28,7 @@ export const ADS_NAV: NavItem[] = [
   navItem('/ads', 'ads', Megaphone, 'primary', 'reports.read'),
   navItem('/creatives', 'creatives', ImageIcon, 'primary', 'reports.read'),
   navItem('/audiences', 'audiences', UsersRound, 'primary', 'reports.read'),
+  navItem('/leads', 'leads', ClipboardList, 'primary', 'reports.read'),
   navItem('/reports', 'reports', BarChart3, 'primary', 'reports.read'),
   navItem('/billing', 'billing', Wallet, 'business', 'billing.read'),
   navItem('/team', 'team', Users, 'business', 'members.manage'),

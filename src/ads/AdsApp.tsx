@@ -22,6 +22,7 @@ const AdSets = lazy(() => import('./pages/AdSets').then((m) => ({ default: m.AdS
 const AdsList = lazy(() => import('./pages/AdsList').then((m) => ({ default: m.AdsList })));
 const Creatives = lazy(() => import('./pages/Creatives').then((m) => ({ default: m.Creatives })));
 const Audiences = lazy(() => import('./pages/Audiences').then((m) => ({ default: m.Audiences })));
+const Leads = lazy(() => import('./pages/Leads').then((m) => ({ default: m.Leads })));
 const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })));
 const Billing = lazy(() => import('./pages/Billing').then((m) => ({ default: m.Billing })));
 const Team = lazy(() => import('./pages/Team').then((m) => ({ default: m.Team })));
@@ -73,6 +74,7 @@ function AdsRoutes() {
         <Route path="/ads" element={withAccount(<Page><AdsList /></Page>)} />
         <Route path="/creatives" element={withAccount(<Page><Creatives /></Page>)} />
         <Route path="/audiences" element={withAccount(<Page><Audiences /></Page>)} />
+        <Route path="/leads" element={withAccount(<Page><Leads /></Page>)} />
         <Route path="/reports" element={withAccount(<Page><Reports /></Page>)} />
         <Route path="/billing" element={withAccount(<Page><Billing /></Page>)} />
         <Route path="/team" element={withAccount(<Page><Team /></Page>)} />

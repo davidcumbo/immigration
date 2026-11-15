@@ -6,7 +6,7 @@ import { testInventory, testUnit, testViewer } from './testFixtures';
 import type { AdTargeting, AdUnit } from './types';
 
 const NOW = Date.parse('2026-10-05T12:00:00Z');
-const NO_TARGETING: AdTargeting = { destinations: [], viewerCountries: [], languages: [], contexts: [] };
+const NO_TARGETING: AdTargeting = { destinations: [], viewerCountries: [], languages: [], contexts: [], engagedPageIds: [] };
 
 const searchUnit = (overrides: Partial<AdUnit> = {}) =>
   testUnit({ placements: ['SEARCH'], frequencyCapPerDay: null, headline: 'Cursos de verão', targeting: NO_TARGETING, ...overrides });
