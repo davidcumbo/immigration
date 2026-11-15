@@ -60,6 +60,7 @@ const sw: Record<string, string> = {
   "adsReportDetailsTooLong": "Maelezo yanaweza kuwa na hadi herufi 500.",
   "adsReportFailed": "Ripoti haikuweza kutumwa. Tafadhali jaribu tena.",
   "adsLeavesTo": "Kitufe hiki kinafungua {host}, nje ya HIMMIH TRIP.",
+  "adsVisitWebsite": "Tembelea tovuti",
   "adsVideoFailed": "Video hii haikuweza kuchezwa.",
   "adsCta_LEARN_MORE": "Jifunze zaidi",
   "adsCta_BOOK_NOW": "Weka nafasi sasa",

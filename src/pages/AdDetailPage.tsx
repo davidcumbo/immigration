@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { BadgeCheck, ExternalLink, Megaphone, MoreHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BadgeCheck, ExternalLink, Megaphone, MessageCircle, MoreHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { safeExternalHref } from '../lib/safeUrl';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -15,6 +15,7 @@ import { StoryVideo } from '../components/StoryVideo';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
 import { mediaSrc } from '../lib/platform';
+import { openMessages } from '../lib/desktopMessages';
 
 /**
  * The page a sponsored card opens (`/publicidade/:id`).
@@ -65,6 +66,7 @@ function placementFromParam(value: string | null, unit: AdUnit): AdPlacement | n
 function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
   const { t } = useLanguage();
   const { session } = useAuth();
+  const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -79,7 +81,9 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
     slotKey: `detail#${unit.id}`,
     preview,
   };
-  const leave = () => {
+  const messageUserId = unit.cta === 'SEND_MESSAGE' ? unit.advertiser.messageUserId : null;
+  const websiteHref = safeExternalHref(unit.destinationUrl);
+  const trackLeave = () => {
     // Only a visit that started from a placement is a link click; the server additionally
     // requires that this reader was shown the ad there, and counts one a day.
     if (!placement || !viewerId) return;
@@ -92,6 +96,11 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
       signals: matchSignals(choice.reasons),
     });
     adEvents.flushNow();
+  };
+  const openPageInbox = () => {
+    if (!messageUserId) return;
+    trackLeave();
+    openMessages(navigate, `/messages?type=user&id=${messageUserId}`);
   };
 
   return (
@@ -185,26 +194,36 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
           {unit.body && <p className="ui-row-desc whitespace-pre-wrap">{unit.body}</p>}
         </div>
 
-        <div className="border-t border-border px-[14px] py-[14px]">
-          {/* Where the reader is about to go, before they go there. */}
-          <p className="ui-row-desc mb-3 break-words">
-            {t('adsLeavesTo').replace('{host}', unit.destinationHost)}
-          </p>
-          {/* The URL guard runs again here, at the render boundary; the inventory parser already
-              refused anything that is not https (safeHttpsHref in src/lib/ads/inventory.ts). */}
-          {safeExternalHref(unit.destinationUrl) ? (
-            <a
-              href={safeExternalHref(unit.destinationUrl)}
-              target="_blank"
-              // A paid placement never passes rank on (`nofollow sponsored`), and the advertiser's
-              // page gets neither this window nor where the reader came from.
-              rel="noopener noreferrer nofollow sponsored"
-              onClick={leave}
+        <div className="border-t border-border px-[14px] py-[14px] space-y-3">
+          {/* SEND_MESSAGE → linked HIMMIH page inbox. Website destination stays available on every ad. */}
+          {messageUserId ? (
+            <button
+              type="button"
+              onClick={openPageInbox}
               className="ui-pill ui-pill--primary ui-pill--keep-label w-full"
             >
+              <MessageCircle size={14} />
               {adCtaLabel(t, unit.cta)}
-              <ExternalLink size={14} />
-            </a>
+            </button>
+          ) : null}
+          {websiteHref ? (
+            <>
+              <p className="ui-row-desc break-words">
+                {t('adsLeavesTo').replace('{host}', unit.destinationHost)}
+              </p>
+              <a
+                href={websiteHref}
+                target="_blank"
+                rel="noopener noreferrer nofollow sponsored"
+                onClick={trackLeave}
+                className={messageUserId
+                  ? 'ui-pill ui-pill--keep-label w-full'
+                  : 'ui-pill ui-pill--primary ui-pill--keep-label w-full'}
+              >
+                {messageUserId ? t('adsVisitWebsite') : adCtaLabel(t, unit.cta)}
+                <ExternalLink size={14} />
+              </a>
+            </>
           ) : null}
         </div>
       </div>

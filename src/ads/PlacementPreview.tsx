@@ -6,7 +6,7 @@ import { shortFitMode } from '../lib/shortsConfig';
 import { creativeStillUrl, VideoBadge, type PreviewCreative } from './ui';
 
 /** Every placement a creative can be previewed on, in the Manager's order. */
-export const PREVIEW_PLACEMENTS = ['FEED', 'STORIES', 'SHORTS', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED'] as const;
+export const PREVIEW_PLACEMENTS = ['FEED', 'STORIES', 'SHORTS', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED', 'NOTIFICATIONS'] as const;
 export type PreviewPlacement = (typeof PREVIEW_PLACEMENTS)[number];
 
 /**
@@ -15,7 +15,7 @@ export type PreviewPlacement = (typeof PREVIEW_PLACEMENTS)[number];
  * fills the reel like a paused Short), and the compact cards of Search and Panfilo are image only.
  */
 const FORMAT_PLACEMENTS: Record<'IMAGE' | 'VIDEO', readonly PreviewPlacement[]> = {
-  IMAGE: ['FEED', 'STORIES', 'SHORTS', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED'],
+  IMAGE: ['FEED', 'STORIES', 'SHORTS', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED', 'NOTIFICATIONS'],
   VIDEO: ['FEED', 'STORIES', 'SHORTS', 'EXPLORE'],
 };
 
@@ -80,6 +80,7 @@ export function PlacementPreview({ creative, advertiser, placements = PREVIEW_PL
         {active === 'EXPLORE' && <ExplorePreview {...view} />}
         {active === 'SEARCH' && <CompactPreview {...view} label={view.sponsored} />}
         {active === 'PANFILO_SPONSORED' && <PanfiloPreview {...view} label={t('preview.sponsoredPartner')} />}
+        {active === 'NOTIFICATIONS' && <CompactPreview {...view} label={view.sponsored} />}
       </div>
       <p className="text-xs text-ads-muted">{video && active !== 'SHORTS' ? t(`preview.whereVideo.${active}`) : t(`preview.where.${active}`)}</p>
     </div>

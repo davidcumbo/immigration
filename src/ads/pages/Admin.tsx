@@ -37,15 +37,16 @@ const SECTIONS: Array<{ id: Section; icon: LucideIcon; disabled?: boolean }> = [
 ];
 
 /** Each placement's delivery switch. */
-const DELIVERY_FLAGS = new Set(['ads.feed', 'ads.shorts', 'ads.stories', 'ads.explore', 'ads.search', 'ads.panfilo']);
+const DELIVERY_FLAGS = new Set(['ads.feed', 'ads.shorts', 'ads.stories', 'ads.explore', 'ads.search', 'ads.panfilo', 'ads.notifications']);
 /**
  * The switches whose placement has shipped in the HIMMIH app (src/lib/ads + its surface). The others
  * stay locked: switching on a placement that cannot draw an ad would book and bill a slot nobody sees.
  * Each one is added here in the release that ships its surface, after it was verified in production.
  */
-const SHIPPED_DELIVERY_FLAGS = new Set(['ads.feed', 'ads.stories', 'ads.explore', 'ads.search', 'ads.panfilo', 'ads.shorts']);
+const SHIPPED_DELIVERY_FLAGS = new Set(['ads.feed', 'ads.stories', 'ads.explore', 'ads.search', 'ads.panfilo', 'ads.shorts', 'ads.notifications']);
 const FLAG_PLACEMENT: Record<string, string> = {
-  'ads.feed': 'FEED', 'ads.shorts': 'SHORTS', 'ads.stories': 'STORIES', 'ads.explore': 'EXPLORE', 'ads.search': 'SEARCH', 'ads.panfilo': 'PANFILO_SPONSORED',
+  'ads.feed': 'FEED', 'ads.shorts': 'SHORTS', 'ads.stories': 'STORIES', 'ads.explore': 'EXPLORE',
+  'ads.search': 'SEARCH', 'ads.panfilo': 'PANFILO_SPONSORED', 'ads.notifications': 'NOTIFICATIONS',
 };
 const REPORT_REASONS = ['MISLEADING', 'SCAM', 'INAPPROPRIATE', 'ILLEGAL', 'IRRELEVANT', 'OTHER'] as const;
 

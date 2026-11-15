@@ -24,6 +24,8 @@ import {
   olderThanFilter,
   type NotificationItem,
 } from '../lib/notificationsList';
+import { CompactAdCard } from '../components/ads/CompactAdCard';
+import { useNotificationAds } from '../lib/notificationAds';
 
 type Notification = NotificationItem;
 type Period = 'today' | 'recent' | 'older';
@@ -205,6 +207,10 @@ export function NotificationsPage() {
   }, [filter, notifications]);
   const visibleCount = Object.values(grouped).flat().length;
   const locale = { en: 'en-US', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES', sw: 'sw' }[language];
+  const notificationAd = useNotificationAds({
+    enabled: Boolean(userId) && !loading && visibleCount > 0,
+    itemCount: visibleCount,
+  });
 
   return (
     <main className="ui-page min-h-screen bg-background pb-24 md:pb-12">
@@ -232,6 +238,12 @@ export function NotificationsPage() {
           <h2 className="mb-2 text-lg font-bold text-foreground">{filter === 'unread' ? labels.emptyFiltered : (t('noNotifications') || 'Sem notificações')}</h2>
           <p className="mx-auto max-w-sm text-sm text-muted-foreground">{t('noNotificationsDesc')}</p>
         </div> : <div className="px-1 sm:px-4 md:px-0">
+          {/* Sponsored IMAGE card from the delivery engine (placement NOTIFICATIONS). */}
+          {notificationAd && (
+            <div className="pt-5">
+              <CompactAdCard choice={notificationAd} viewerId={userId ?? null} />
+            </div>
+          )}
           {/* Each period one list, like the platform's other lists (the owner, 2026-10-24). */}
           {(['today', 'recent', 'older'] as Period[]).map(period => grouped[period].length > 0 && <section key={period} className="pt-5" aria-labelledby={`notifications-${period}`}>
             <h2 id={`notifications-${period}`} className="ui-list-heading">{labels[period]}</h2>

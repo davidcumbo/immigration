@@ -116,6 +116,7 @@ const pt: Record<string, string> = {
   'preview.where.SEARCH': 'No topo dos resultados, só quando o anúncio responde à pesquisa.',
   'preview.where.PANFILO_SPONSORED': 'Depois de uma resposta concluída do Panfilo sobre o tema do anúncio, a quem vai para um destino que o conjunto visa — nunca dentro da resposta.',
   'preview.where.SHORTS': 'Em ecrã inteiro entre os Shorts, como mais um Short. O vídeo aparece sempre inteiro: um 9:16 ocupa a largura toda do telemóvel (nos mais altos, com faixas pretas em cima e em baixo); um mais largo aparece com faixas pretas.',
+  'preview.where.NOTIFICATIONS': 'Um cartão patrocinado compacto na lista de Notificações, entre os alertas do leitor.',
   'preview.whereVideo.FEED': 'Entre publicações do Feed, num cartão 4:5 — mostra a capa do vídeo, recortada ao centro, e o vídeo reproduz quando a pessoa toca.',
   'preview.whereVideo.STORIES': 'Em ecrã inteiro entre as histórias de pessoas — mostra a capa durante 5 segundos; se a pessoa tocar, o vídeo reproduz até ao fim, inteiro.',
   'preview.whereVideo.EXPLORE': 'Um mosaico 3:4 entre os Shorts do Explorar — mostra a capa do vídeo, recortada ao centro; ao tocar, abre o anúncio, onde o vídeo reproduz.',
@@ -742,6 +743,7 @@ const pt: Record<string, string> = {
   'placement.EXPLORE': 'Explorar',
   'placement.SEARCH': 'Pesquisa',
   'placement.PANFILO_SPONSORED': 'Parceiros patrocinados Panfilo',
+  'placement.NOTIFICATIONS': 'Notificações',
 
   'status.DRAFT': 'Rascunho',
   'status.PENDING_PAYMENT': 'À espera de fundos',
