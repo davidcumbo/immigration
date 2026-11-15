@@ -6,7 +6,7 @@
  * switching category never touches the database. See docs in the build script
  * (scripts/canvas-build.mjs) for how these files are produced.
  */
-import type { CanvasBackground, CanvasCategoryShard, CanvasManifest, CanvasVariant } from './types';
+import type { CanvasBackground, CanvasCategoryShard, CanvasManifest, CanvasVariant, CanvasVariantTier } from './types';
 import { CANVAS_ID_PATTERN } from './constants';
 import { mediaSrc, platformUrl } from '../platform';
 
@@ -111,6 +111,13 @@ avifProbe.then((supported) => {
   avifSupported = supported;
 });
 
+/**
+ * Feed covers use the thumb tier (~10 KB avg, 320 long-edge) so the list stays light on
+ * 2G and reuses the immutable Cloudflare cache. Preview (~70 KB, 960) is for composers,
+ * the full post and cartazes — never the scrolling feed (owner, 2026-11-15).
+ */
+export const FEED_CANVAS_TIER: CanvasVariantTier = 'thumb';
+
 /** Best-format URL for a given tier — AVIF where supported, WebP otherwise. Prefer
  *  <picture> with both sources when you control the markup (the picker does); this
  *  synchronous resolver exists only for call sites stuck with a plain `src` string —
@@ -120,6 +127,29 @@ avifProbe.then((supported) => {
 export function resolveCanvasUrl(entry: CanvasBackground, tier: 'thumb' | 'preview' | 'full'): string {
   const variant = entry[tier];
   return mediaSrc(`/${avifSupported ? variant.avif : variant.webp}`);
+}
+
+/** Warm the category shards for a set of background ids (feed first paint). One shard
+ *  per category, in parallel — never one request per post. Safe to call repeatedly. */
+export function warmCanvasEntries(ids: readonly (string | null | undefined)[]): void {
+  const wanted = new Set<string>();
+  for (const id of ids) {
+    if (!isValidCanvasId(id) || entryCache.has(id)) continue;
+    wanted.add(id);
+  }
+  if (wanted.size === 0) return;
+  void getCanvasManifest().then((manifest) => {
+    const categories = new Set<string>();
+    for (const id of wanted) {
+      for (const category of manifest.categories) {
+        if (id.startsWith(`${category.id}-`)) {
+          categories.add(category.id);
+          break;
+        }
+      }
+    }
+    for (const category of categories) void getCanvasCategory(category);
+  });
 }
 
 export function resolveCanvasUrls(entry: CanvasBackground, tier: 'thumb' | 'preview' | 'full') {

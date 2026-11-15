@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.86** |
-| **Name** | Platform menu: larger lead labels; Guardados half-pill; Sair where Ajustes was |
+| **Version** | **1.0.87** |
+| **Name** | Feed: light Canvas thumbs + warm catalog shards |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.87 contents
+
+- Feed Canvas covers use the thumb tier (~10 KB) instead of preview (~70 KB); `<picture>` for AVIF/WebP
+- Warm Canvas category shards once per visible feed (not per card) so cached Cloudflare bytes paint fast on 2G
 
 ## 1.0.86 contents
 
