@@ -140,6 +140,29 @@ describe('chooseAdForSlot', () => {
     expect(chooseAdForSlot(later, request(inventory, 0, { counts }))).toBeNull();
   });
 
+  it('displayOnly keeps showing an active unit even when session and frequency caps are full', () => {
+    const feedUnit = testUnit({ placements: ['FEED'], frequencyCapPerDay: null });
+    const storiesUnit = testUnit({ placements: ['STORIES'], frequencyCapPerDay: 1 });
+    const inventory = testInventory([feedUnit, storiesUnit], { maxAdsPerSession: 1, maxAdsPerDay: 1 });
+    const session = deliverySession('viewer-1', NOW, 11);
+    expect(chooseAdForSlot(session, request(inventory, 0, { placement: 'FEED', surfaceKey: 'FEED' }))).not.toBeNull();
+    expect(chooseAdForSlot(session, request(inventory, 1, { placement: 'FEED', surfaceKey: 'FEED' }))).toBeNull();
+    const counts = { day: '2026-10-04', total: 1, bySet: { [storiesUnit.adSetId]: 1 } };
+    const strip = chooseAdForSlot(session, request(inventory, 0, {
+      placement: 'STORIES',
+      surfaceKey: 'STORIES_STRIP',
+      counts,
+      displayOnly: true,
+    }));
+    expect(strip?.unit.id).toBe(storiesUnit.id);
+    expect(chooseAdForSlot(session, request(inventory, 0, {
+      placement: 'STORIES',
+      surfaceKey: 'STORIES_STRIP',
+      counts,
+      displayOnly: true,
+    }))?.unit.id).toBe(storiesUnit.id);
+  });
+
   it('moves an ad from "handed out" to "seen" once viewed', () => {
     const unit = testUnit({ frequencyCapPerDay: 1 });
     const inventory = testInventory([unit], { maxAdsPerSession: 100 });

@@ -861,8 +861,9 @@ export function StoryLightbox({
   }, [offSlide]);
 
   const timedProgress = useAutoAdvanceProgress({
-    // Identical gate to organic stories: timer runs only when the on-screen slide is not video.
-    active: (!!story || adsOnlyPreview) && !slideIsVideo,
+    // Same clocks as turismo stories. Ads-only waits until the seeded ad is on screen
+    // (`onAd`) so the bar does not burn before land and "disappear" the creative.
+    active: (adsOnlyPreview ? onAd : !!story) && !slideIsVideo,
     durationMs: autoAdvanceDurationMs,
     paused: advancePaused,
     // Different on the end slide, so stepping BACK to the last story restarts its timer at

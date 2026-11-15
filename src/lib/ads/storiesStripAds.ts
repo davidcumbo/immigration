@@ -75,6 +75,8 @@ export function interleaveStoriesStripAds(
   let slotIndex = 0;
 
   const trySlot = (): StripAdCard | null => {
+    // displayOnly: keep live STORIES creatives on the strip while the campaign is active —
+    // do not let Feed/lightbox session or daily frequency caps blank the Home strip.
     const choice = chooseAdForSlot(session, {
       inventory,
       viewer,
@@ -85,6 +87,7 @@ export function interleaveStoriesStripAds(
       hidden,
       counts,
       now,
+      displayOnly: true,
     });
     slotIndex += 1;
     if (!choice) return null;
