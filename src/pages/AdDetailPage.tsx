@@ -212,7 +212,7 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
                 {t('adsLeavesTo').replace('{host}', unit.destinationHost)}
               </p>
               <a
-                href={websiteHref}
+                href={safeExternalHref(unit.destinationUrl)}
                 target="_blank"
                 rel="noopener noreferrer nofollow sponsored"
                 onClick={trackLeave}
