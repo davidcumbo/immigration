@@ -147,8 +147,11 @@ interface StoryLightboxProps {
    * Organic story viewing is unchanged when this is null.
    */
   seedAd?: AdSlotChoice | null;
-  /** Strip STORIES units in coverflow order — ads-only tray so swipe can reach neighbours. */
-  seedStripAds?: readonly AdSlotChoice[] | null;
+  /**
+   * Coverflow order (stories + ads) frozen as the viewer tray — same paging model as
+   * TurismoStories (`activeId` for stories, `offSlide` for ads between them).
+   */
+  seedStripTray?: readonly StorySlide<LightboxStory>[] | null;
 }
 
 /**
@@ -173,7 +176,8 @@ function groupByAuthor(list: LightboxStory[]): LightboxStory[] {
 }
 
 /** Photo/text/poll auto-advance timing, in ms — a poll gets longer to leave room to vote. */
-const AUTO_ADVANCE_MS: Record<string, number> = { text: 5000, poll: 7000, image: 5000, ad: 5000 };
+/** Same clocks for turismo stories and Stories ads (image ads use `image`). */
+const AUTO_ADVANCE_MS: Record<string, number> = { text: 5000, poll: 7000, image: 5000 };
 
 /**
  * Drives one slide's progress-bar fill via `requestAnimationFrame`, advancing (or looping
@@ -281,7 +285,7 @@ export function StoryLightbox({
   endPrompt = false,
   allowance,
   seedAd = null,
-  seedStripAds = null,
+  seedStripTray = null,
 }: StoryLightboxProps) {
   // The list is FROZEN for as long as a story stays open. Callers hand down a list that
   // is recomputed under the reader — a refetch on window focus, a personalised ranking
@@ -340,9 +344,11 @@ export function StoryLightbox({
     adsReady: boolean;
     seedKey: string;
   } | null>(null);
-  const seedKey = seedAd
-    ? `${seedAd.unit.id}:${seedStripAds?.map((c) => c.unit.id).join(',') ?? ''}`
-    : '';
+  const seedKey = seedStripTray && seedStripTray.length > 0
+    ? `tray:${seedStripTray.map((s) => s.key).join(',')}`
+    : seedAd
+      ? `ad:${seedAd.unit.id}`
+      : '';
   if (activeId === null) {
     slidesRef.current = null;
   } else if (
@@ -351,9 +357,11 @@ export function StoryLightbox({
     || slidesRef.current.seedKey !== seedKey
   ) {
     let built: StorySlide<LightboxStory>[];
-    if (adsOnlyPreview && seedAd) {
-      const tray = seedStripAds && seedStripAds.length > 0 ? seedStripAds : [seedAd];
-      built = buildAdsOnlySeedTray(tray);
+    if (seedStripTray && seedStripTray.length > 0) {
+      // Same idea as TurismoStories: the caller's ordered list IS the tray.
+      built = [...seedStripTray];
+    } else if (adsOnlyPreview && seedAd) {
+      built = buildAdsOnlySeedTray([seedAd]);
     } else {
       built = buildStorySlides(stories, adInventory, adViewer, Date.now());
       if (seedAd) built = seedStoryAdSlide(built, seedAd, activeId);
@@ -361,7 +369,7 @@ export function StoryLightbox({
     slidesRef.current = {
       forStories: stories,
       slides: built,
-      adsReady: adsOnlyPreview || (!!adInventory && !!adViewer),
+      adsReady: !!seedStripTray?.length || adsOnlyPreview || (!!adInventory && !!adViewer),
       seedKey,
     };
   }
@@ -687,24 +695,24 @@ export function StoryLightbox({
     setSlidesVersion((v) => v + 1);
   }, [adInventory, adViewer, activeId, adsOnlyPreview, seedAd, seedKey]);
 
-  // Strip opened on an ad: land once on that StoryAdSlide. Do NOT re-snap on every offSlide
-  // change — that fought reverse scrolling and broke the original viewer feel.
+  // Strip opened on an ad: land once on that StoryAdSlide. Token is the unit only — if it
+  // included activeId, paging onto the next turismo story would re-land on the ad (yank back).
   const seedLanded = useRef<string | null>(null);
   const needSeedSnap = useRef(false);
   useEffect(() => {
-    if (!seedAd || activeId === null) {
+    if (!seedAd) {
       seedLanded.current = null;
       needSeedSnap.current = false;
       return;
     }
-    const token = `${activeId}:${seedAd.unit.id}`;
+    const token = seedAd.unit.id;
     if (seedLanded.current === token) return;
     const i = seedStoryAdIndex(slides, seedAd.unit.id);
     if (i < 0) return;
     seedLanded.current = token;
     needSeedSnap.current = true;
     setOffSlide(i);
-  }, [seedAd, activeId, slides]);
+  }, [seedAd, slides]);
 
   // The end prompt hands the composer a file the reader picked before it opened.
   const [composerOpen, setComposerOpen] = useState(false);
@@ -836,16 +844,15 @@ export function StoryLightbox({
   const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden || holding || commentsOpen || atEnd || composerOpen || adMenuOpen;
 
   const onAd = !!adSlide;
-  const autoAdvanceDurationMs = onAd
-    ? AUTO_ADVANCE_MS.ad
-    : isTextStory
+  const adIsVideo = !!(adSlide && adSlide.choice.unit.video);
+  // Same system as turismo stories: photo/text/poll on a fixed clock; video on real playback.
+  const slideIsVideo = onAd ? adIsVideo : isVideoStory;
+  const autoAdvanceDurationMs = !onAd && isTextStory
     ? AUTO_ADVANCE_MS.text
-    : story?.media_type === 'poll'
+    : !onAd && story?.media_type === 'poll'
       ? AUTO_ADVANCE_MS.poll
       : AUTO_ADVANCE_MS.image;
 
-  // A sponsored VIDEO slide runs on the timer like an image ad until the reader plays it; from
-  // then on its bar is the video's own playback, and its end turns the page (StoryAdSlide).
   const [adVideoPlaying, setAdVideoPlaying] = useState(false);
   const [adVideoProgress, setAdVideoProgress] = useState(0);
   useEffect(() => {
@@ -854,15 +861,16 @@ export function StoryLightbox({
   }, [offSlide]);
 
   const timedProgress = useAutoAdvanceProgress({
-    // A sponsored slide runs on the timer whatever the story behind it is — unless its video plays.
-    active: (!!story || adsOnlyPreview) && (onAd ? !adVideoPlaying : !isVideoStory),
+    // Identical gate to organic stories: timer runs only when the on-screen slide is not video.
+    active: (!!story || adsOnlyPreview) && !slideIsVideo,
     durationMs: autoAdvanceDurationMs,
     paused: advancePaused,
     // Different on the end slide, so stepping BACK to the last story restarts its timer at
     // zero instead of resuming from a full bar — which would complete instantly and carry
-    // the reader straight back to the end slide they just left.
-    resetKey: onAd
-      ? `ad:${offSlide}`
+    // the reader straight back to the end slide they just left. Ads reset by unit id the
+    // same way stories reset by story id.
+    resetKey: onAd && adSlide
+      ? `ad:${adSlide.choice.unit.id}`
       : story
         ? (atEnd ? `${story.id}:end` : story.id)
         : undefined,
@@ -875,9 +883,9 @@ export function StoryLightbox({
   const [videoProgress, setVideoProgress] = useState(0);
   useEffect(() => { setVideoProgress(0); }, [story?.id]);
 
-  const activeProgress = onAd
-    ? (adVideoPlaying ? adVideoProgress : timedProgress)
-    : isVideoStory ? videoProgress : timedProgress;
+  const activeProgress = slideIsVideo
+    ? (onAd ? adVideoProgress : videoProgress)
+    : timedProgress;
 
   /** The reader opened a sponsored slide's CTA: the ad's own page, out of the viewer. */
   const openAd = (choice: AdSlotChoice) => {

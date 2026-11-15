@@ -29,6 +29,7 @@ import { warmCanvasEntries } from '../lib/canvas/catalog';
 import { useAdInventory } from '../lib/ads/inventory';
 import { useAdViewer } from '../lib/ads/viewer';
 import type { AdSlotChoice } from '../lib/ads/types';
+import { buildCoverflowStoryTray, type StorySlide } from '../lib/ads/storiesPlan';
 import { interleaveStoriesStripAds, isStripAdId } from '../lib/ads/storiesStripAds';
 import { STORIES_AD_PREVIEW_ID } from './StoryLightbox';
 
@@ -75,8 +76,8 @@ export function StoriesCoverflow() {
   const [openId, setOpenId] = useState<string | null>(null);
   /** Strip-tapped STORIES unit — opens as StoryAdSlide preview; CTA opens details. */
   const [seedAd, setSeedAd] = useState<AdSlotChoice | null>(null);
-  /** All strip STORIES units (order) so the lightbox can page between ads. */
-  const [seedStripAds, setSeedStripAds] = useState<AdSlotChoice[] | null>(null);
+  /** Coverflow order frozen as the lightbox tray (stories + ads) — same paging as Turismo. */
+  const [seedStripTray, setSeedStripTray] = useState<StorySlide<LightboxStory>[] | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   // Its own composer rather than the feed's: this button only ever appears when
   // the strip is empty, and reaching the feed's state from here would mean
@@ -434,8 +435,8 @@ export function StoriesCoverflow() {
   // would re-render all of them on every midpoint the strip crosses.
   const openSlide = useCallback((slide: CoverflowSlide, index: number, rect: DOMRect | null) => {
     if (isStripAdId(slide.id) && 'choice' in slide && slide.choice) {
-      // Same StoryAdSlide preview the lightbox already uses between authors — details only
-      // when the reader taps the CTA on that preview (`openAd` → `/publicidade`).
+      // Open the same StoryLightbox tray Turismo uses — coverflow order — and land on the ad.
+      // Details only when the reader taps the preview CTA (`openAd` → `/publicidade`).
       let anchor: string | null = null;
       for (let i = index - 1; i >= 0; i--) {
         if (!isStripAdId(slides[i].id)) {
@@ -451,20 +452,17 @@ export function StoriesCoverflow() {
           }
         }
       }
-      const stripAds = slides.flatMap((s) => (
-        isStripAdId(s.id) && 'choice' in s && s.choice ? [s.choice as AdSlotChoice] : []
-      ));
       setSeedAd(slide.choice);
-      setSeedStripAds(stripAds);
+      setSeedStripTray(buildCoverflowStoryTray(slides, byId));
       setOriginRect(rect);
       setOpenId(anchor ?? STORIES_AD_PREVIEW_ID);
       return;
     }
     setSeedAd(null);
-    setSeedStripAds(null);
+    setSeedStripTray(null);
     setOriginRect(rect);
     setOpenId(slide.id);
-  }, [slides]);
+  }, [slides, byId]);
 
   // Owner, 2026-11-10: only at the top of the feed, after a few quiet seconds, the strip
   // shrinks like the empty band; cursor/finger/key wakes it. Scrolling the feed never collapses
@@ -539,11 +537,11 @@ export function StoriesCoverflow() {
         onActiveIdChange={showStory}
         endPrompt
         seedAd={seedAd}
-        seedStripAds={seedStripAds}
+        seedStripTray={seedStripTray}
         onClose={() => {
           setOpenId(null);
           setSeedAd(null);
-          setSeedStripAds(null);
+          setSeedStripTray(null);
         }}
       />
 

@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildAdsOnlySeedTray, buildStorySlides, seedStoryAdIndex, seedStoryAdSlide } from './storiesPlan';
+import {
+  buildAdsOnlySeedTray,
+  buildCoverflowStoryTray,
+  buildStorySlides,
+  seedStoryAdIndex,
+  seedStoryAdSlide,
+} from './storiesPlan';
 import { deliverySession, resetDeliverySession } from './delivery';
 import { testInventory, testUnit, testViewer } from './testFixtures';
 import type { AdSlotChoice } from './types';
@@ -120,6 +126,21 @@ describe('seedStoryAdSlide', () => {
       'seed-unit-b',
       'seed-unit',
     ]);
+    expect(seedStoryAdIndex(slides, 'seed-unit')).toBe(1);
+  });
+
+  it('builds a coverflow tray in strip order (story, ad, story) like Turismo paging', () => {
+    const stories = tray(2, 1);
+    const byId = new Map(stories.map((s) => [s.id, s]));
+    const slides = buildCoverflowStoryTray(
+      [
+        { id: 'p0s0' },
+        { id: 'ad:x', choice: seed() },
+        { id: 'p1s0' },
+      ],
+      byId,
+    );
+    expect(slides.map((s) => s.key)).toEqual(['p0s0', 'ad:seed:seed-unit', 'p1s0']);
     expect(seedStoryAdIndex(slides, 'seed-unit')).toBe(1);
   });
 
