@@ -329,9 +329,9 @@ export function StoriesCoverflow() {
   }, [draw.clearance, blockAskedAt, checkNeeded, viewerId]);
   const activeStories = draw.shown;
 
-  // Warm Canvas category shards for text stories before the lightbox opens (same light path as the feed).
+  // Warm catalog shards + prefetch full-tier bytes (CF immutable) before the lightbox opens.
   useEffect(() => {
-    warmCanvasEntries(activeStories.map((story) => story.background_id));
+    warmCanvasEntries(activeStories.map((story) => story.background_id), { tier: 'full' });
   }, [activeStories]);
 
   // What each card says: only the author's name, inside the circle (the owner, 2026-11-06: no avatar).

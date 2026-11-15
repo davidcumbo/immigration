@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.96** |
-| **Name** | Stories ads use turismo paging + duration |
+| **Version** | **1.0.97** |
+| **Name** | Canvas: instant paint from CF + browser cache (full quality) |
 | **Declared** | 2026-11-15 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.97 contents
+
+- Canvas stays at **preview/full** quality; speed comes from cache, not downsizing
+- Catalog shards use `force-cache` + sessionStorage hydrate; display-tier image bytes are prefetched into the browser HTTP cache (Cloudflare already holds them immutable at the edge)
+- Feed warms preview; Stories strip warms full before the lightbox
 
 ## 1.0.96 contents
 

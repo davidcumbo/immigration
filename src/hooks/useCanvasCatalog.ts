@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getCanvasCategory, getCanvasManifest, resolveCanvasEntry } from '../lib/canvas/catalog';
+import { getCachedCanvasEntry, getCanvasCategory, getCanvasManifest, resolveCanvasEntry } from '../lib/canvas/catalog';
 import { referenceQueryOptions } from '../lib/queryOptions';
 import type { CanvasBackground, CanvasManifest } from '../lib/canvas/types';
 
@@ -33,10 +33,13 @@ export function useCanvasCategory(category: string | null) {
  *  to the picker's own category browsing above. Returns undefined while loading, null
  *  for an id the catalog doesn't recognise (never throws into the render tree). */
 export function useCanvasEntry(id: string | null | undefined) {
+  const cached = id ? getCachedCanvasEntry(id) : null;
   return useQuery<CanvasBackground | null>({
     queryKey: ['canvas', 'entry', id],
     queryFn: () => resolveCanvasEntry(id as string),
     enabled: !!id,
+    // Warm/session hydrate fills entryCache before React Query — paint without a flicker.
+    placeholderData: cached ?? undefined,
     ...referenceQueryOptions(),
   });
 }
