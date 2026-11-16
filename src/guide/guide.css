@@ -54,9 +54,13 @@
   background: transparent;
 }
 .guide-dim {
-  /* The whole screen, blurred only — no tint, no darkening; the hole is cut by an even-odd mask, set
-     inline (shapes.ts). */
+  /* The whole platform, blurred only — no tint, no darkening; the hole is cut by an even-odd mask, set
+     inline (shapes.ts). `inset` is the floor. The host also sets the measured viewport, and a minimum
+     keeps a short measure from leaving the bar, the rail or the bottom edge sharp. */
   inset: 0;
+  min-width: 100vw;
+  min-height: 100vh;
+  min-height: 100dvh;
   -webkit-backdrop-filter: blur(var(--guide-backdrop-blur));
   backdrop-filter: blur(var(--guide-backdrop-blur));
   -webkit-mask-size: 100% 100%;
@@ -74,6 +78,10 @@
 }
 .guide-ring {
   border: 2px solid var(--guide-ring);
+  /* A second stroke, the same number of pixels on every side. A scale would grow a wide
+     target much more sideways than up and down, so the focus looked lopsided. */
+  outline: 2px solid transparent;
+  outline-offset: 0;
   transition: opacity 0.3s ease, left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease;
 }
 .guide-dim.is-on,
@@ -82,8 +90,8 @@
 .guide-dim:not(.is-on) { visibility: hidden; transition: opacity 0.3s ease, visibility 0s linear 0.3s; }
 .guide-ring.is-on { animation: guide-breathe 1.6s ease-in-out infinite; }
 @keyframes guide-breathe {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
+  0%, 100% { outline-color: transparent; outline-offset: 0; }
+  50% { outline-color: var(--guide-ring); outline-offset: 3px; }
 }
 
 /* ── The bubble ─────────────────────────────────────────────────────────────────────────────── */

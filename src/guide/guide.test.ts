@@ -9,8 +9,8 @@ import {
 import { ADS_CHAPTERS } from '../ads/guide/chapters';
 import { BUSINESS_CHAPTERS } from '../business/guide/chapters';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Found } from './engine';
-import { bringGuideTargetIntoView, comfortablyVisible, isViewportPinned, makeFinder, mostlyInFrame, nearFrameCenter } from './GuideHost';
-import { TAIL, bubblePath, placeBubble } from './shapes';
+import { bringGuideTargetIntoView, comfortablyVisible, guideViewport, isViewportPinned, makeFinder, mostlyInFrame, nearFrameCenter } from './GuideHost';
+import { TAIL, bubblePath, cutOutMask, placeBubble } from './shapes';
 import en from '../lib/i18n/locales/en';
 import pt from '../lib/i18n/locales/pt';
 import fr from '../lib/i18n/locales/fr';
@@ -389,5 +389,29 @@ describe('the screen under the blur', () => {
       expect(lit.blocks.some((p) => centre.x >= p.left && centre.x < p.left + p.width && centre.y >= p.top && centre.y < p.top + p.height)).toBe(false);
       expect(lit.blocks.every((p) => p.width >= 0 && p.height >= 0)).toBe(true);
     }
+  });
+
+  it('cuts the blur out of a white mask that stretches to the whole viewport', async () => {
+    const mask = cutOutMask({ width: 390, height: 844 }, { left: 10, top: 20, width: 40, height: 40, radius: 8 });
+    const svg = decodeURIComponent(mask);
+    expect(svg).toContain("fill='white'");
+    expect(svg).toContain("preserveAspectRatio='none'");
+    expect(svg).toContain('390');
+    expect(svg).toContain('844');
+    const { spotlight } = await import('./GuideHost');
+    const lit = spotlight(view(40, 80, 44, 44));
+    expect(lit.dim.width).toBe(390);
+    expect(lit.dim.height).toBe(844);
+    expect(lit.dim.maskSize).toBe('100% 100%');
+  });
+});
+
+describe('the blur covers the viewport', () => {
+  it('uses the larger of the layout window and the visual viewport', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 700 });
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 390 });
+    Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 844 });
+    expect(guideViewport()).toEqual({ width: 390, height: 844 });
   });
 });
