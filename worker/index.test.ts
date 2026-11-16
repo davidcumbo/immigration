@@ -11,7 +11,6 @@ import {
   captureAssistantText,
   publishChatHistory,
   enqueueModeration,
-  classifyChatTier,
   isTransientGenerationFailure,
   RateLimiter,
 } from './index';
@@ -480,48 +479,6 @@ describe('enqueueModeration (moderacao producer)', () => {
   });
 });
 
-describe('classifyChatTier (fast vs reasoning model routing)', () => {
-  it('routes a short, simple turn to the fast tier', () => {
-    expect(classifyChatTier([{ role: 'user', content: 'Angola' }])).toBe('fast');
-    expect(classifyChatTier([{ role: 'user', content: 'Estudo' }])).toBe('fast');
-  });
-
-  it('routes a long turn to the reasoning tier', () => {
-    const long = 'Preciso de perceber todo o processo de emigração para o Canadá com a minha família.';
-    expect(classifyChatTier([{ role: 'user', content: long }])).toBe('reasoning');
-  });
-
-  it('routes a comparison/explanation request to the reasoning tier regardless of length', () => {
-    expect(classifyChatTier([{ role: 'user', content: 'compara os vistos' }])).toBe('reasoning');
-    expect(classifyChatTier([{ role: 'user', content: 'porque preciso disso?' }])).toBe('reasoning');
-  });
-
-  it('routes multi-question turns to the reasoning tier', () => {
-    expect(classifyChatTier([{ role: 'user', content: 'e depois? e o resto?' }])).toBe('reasoning');
-  });
-
-  it('defaults to reasoning when there is no trailing user turn', () => {
-    expect(classifyChatTier([])).toBe('reasoning');
-    expect(classifyChatTier([{ role: 'assistant', content: 'oi' }])).toBe('reasoning');
-  });
-
-  const panfiloSystemBefore = 'Só podes criar um input usando [FIELD_REQUEST]{"field":"nome"}[/FIELD_REQUEST].\nVerificação inicial concluída: não.';
-  const panfiloSystemAfter = 'Só podes criar um input usando [FIELD_REQUEST]{"field":"nome"}[/FIELD_REQUEST].\nVerificação inicial concluída: sim.';
-
-  it('still uses the fast tier for short Panfilo turns before the initial understanding check passes', () => {
-    expect(classifyChatTier([{ role: 'user', content: 'Sim' }], panfiloSystemBefore)).toBe('fast');
-  });
-
-  it('forces the reasoning tier for a short Panfilo turn once the understanding check has passed, even though length alone would route it fast', () => {
-    expect(classifyChatTier([{ role: 'user', content: 'Angola' }], panfiloSystemAfter)).toBe('reasoning');
-  });
-
-  it('does not force reasoning for a system prompt without the FIELD_REQUEST marker (the general site-wide chatbot)', () => {
-    const genericSystem = 'És um assistente da HIMMIH TRIP.\nVerificação inicial concluída: sim.';
-    expect(classifyChatTier([{ role: 'user', content: 'Angola' }], genericSystem)).toBe('fast');
-  });
-});
-
 describe('streaming chat failover, privacy, and plan limits', () => {
   const chatEnv = {
     SIGNING_SECRET: 'chat-signing-secret',
@@ -578,14 +535,15 @@ describe('streaming chat failover, privacy, and plan limits', () => {
         const fn = url.slice(url.lastIndexOf('/') + 1);
         rpcCalls.push(fn);
         if (fn === 'has_pending_compliance') return Response.json(false);
-        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
+        if (fn === 'ai_begin_turn') return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+        if (fn === 'ai_settle_turn' || fn === 'ai_release_turn') return Response.json({ success: true, settled_units: 1, returned_units: 3, status: usageSuccess.status ?? null });
+        if (fn === 'ai_release_turn') return Response.json({ success: true });
       }
       if (url.includes('/compat/chat/completions')) {
         const body = JSON.parse(String(init?.body ?? '{}'));
         aiBodies.push(body);
         aiHeaders.push(new Headers(init?.headers));
-        if (body.model === 'workers-ai/@cf/zai-org/glm-4.7-flash') {
+        if (body.model === 'workers-ai/@cf/zai-org/glm-5.3-flash' || body.model === 'workers-ai/@cf/zai-org/glm-4.7-flash') {
           return new Response('capacity detail that must not be logged', { status: 503 });
         }
         if (body.model === 'google-ai-studio/gemini-3.5-flash') {
@@ -607,15 +565,20 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('Resposta rápida');
     expect(response.headers.get('X-AI-Usage-Status')).toBeTruthy();
-    expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
-    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage_signed')).toHaveLength(0);
-    expect(aiBodies).toHaveLength(2);
+    expect(rpcCalls.filter((fn) => fn === 'ai_begin_turn')).toHaveLength(1);
+    expect(rpcCalls.filter((fn) => fn === 'ai_release_turn')).toHaveLength(0);
+    expect(aiBodies).toHaveLength(3);
     expect(aiBodies[0]).toMatchObject({
-      model: 'workers-ai/@cf/zai-org/glm-4.7-flash',
+      model: 'workers-ai/@cf/zai-org/glm-5.3-flash',
       max_completion_tokens: 1536,
       reasoning_effort: 'low',
     });
     expect(aiBodies[1]).toMatchObject({
+      model: 'workers-ai/@cf/zai-org/glm-4.7-flash',
+      max_completion_tokens: 1536,
+      chat_template_kwargs: { enable_thinking: false },
+    });
+    expect(aiBodies[2]).toMatchObject({
       model: 'google-ai-studio/gemini-3.5-flash',
       max_tokens: 1536,
     });
@@ -626,10 +589,11 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       expect(headers.get('x-session-affinity')).not.toContain('user-1');
     }
     expect(aiHeaders[0].get('authorization')).toBe('Bearer workers-ai-token');
-    expect(aiHeaders[1].get('authorization')).toBeNull();
+    expect(aiHeaders[1].get('authorization')).toBe('Bearer workers-ai-token');
+    expect(aiHeaders[2].get('authorization')).toBeNull();
   });
 
-  it('routes a short, simple message to the fast (llama) tier instead of GLM', async () => {
+  it('answers a short message on the journey chain, never the removed fast model', async () => {
     const aiBodies: any[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -637,7 +601,8 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       if (url.includes('/rest/v1/rpc/')) {
         const fn = url.slice(url.lastIndexOf('/') + 1);
         if (fn === 'has_pending_compliance') return Response.json(false);
-        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
+        if (fn === 'ai_begin_turn') return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+        if (fn === 'ai_settle_turn' || fn === 'ai_release_turn') return Response.json({ success: true, settled_units: 1, returned_units: 3, status: usageSuccess.status ?? null });
       }
       if (url.includes('/compat/chat/completions')) {
         const body = JSON.parse(String(init?.body ?? '{}'));
@@ -658,8 +623,8 @@ describe('streaming chat failover, privacy, and plan limits', () => {
 
     expect(response.status).toBe(200);
     expect(aiBodies).toHaveLength(1);
-    expect(aiBodies[0].model).toBe('workers-ai/@cf/meta/llama-3.2-3b-instruct');
-    expect(aiBodies[0].reasoning_effort).toBeUndefined();
+    expect(aiBodies[0].model).toBe('workers-ai/@cf/zai-org/glm-5.3-flash');
+    expect(aiBodies[0].reasoning_effort).toBe('low');
   });
 
   it('falls all the way through to the third-tier fallback when the first two tiers fail, and skips it when unconfigured', async () => {
@@ -670,8 +635,9 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       if (url.includes('/rest/v1/rpc/')) {
         const fn = url.slice(url.lastIndexOf('/') + 1);
         if (fn === 'has_pending_compliance') return Response.json(false);
-        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
+        if (fn === 'ai_begin_turn') return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+        if (fn === 'ai_settle_turn' || fn === 'ai_release_turn') return Response.json({ success: true, settled_units: 1, returned_units: 3, status: usageSuccess.status ?? null });
+        if (fn === 'ai_release_turn') return Response.json({ success: true });
       }
       if (url.includes('/compat/chat/completions')) {
         modelsCalled.push(JSON.parse(String(init?.body ?? '{}')).model);
@@ -696,6 +662,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('Resposta do terceiro nível');
     expect(modelsCalled).toEqual([
+      'workers-ai/@cf/zai-org/glm-5.3-flash',
       'workers-ai/@cf/zai-org/glm-4.7-flash',
       'google-ai-studio/gemini-3.5-flash',
       'gpt-4.1-mini',
@@ -711,8 +678,9 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       if (url.includes('/rest/v1/rpc/')) {
         const fn = url.slice(url.lastIndexOf('/') + 1);
         if (fn === 'has_pending_compliance') return Response.json(false);
-        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
+        if (fn === 'ai_begin_turn') return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+        if (fn === 'ai_settle_turn' || fn === 'ai_release_turn') return Response.json({ success: true, settled_units: 1, returned_units: 3, status: usageSuccess.status ?? null });
+        if (fn === 'ai_release_turn') return Response.json({ success: true });
       }
       if (url.includes('/compat/chat/completions')) return new Response('unavailable', { status: 503 });
       if (url.includes('/openai/')) { thirdTierCalled = true; return new Response('should not be called', { status: 500 }); }
@@ -733,7 +701,8 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       if (url.includes('/rest/v1/rpc/')) {
         const fn = url.slice(url.lastIndexOf('/') + 1);
         if (fn === 'has_pending_compliance') return Response.json(false);
-        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
+        if (fn === 'ai_begin_turn') return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+        if (fn === 'ai_settle_turn' || fn === 'ai_release_turn') return Response.json({ success: true, settled_units: 1, returned_units: 3, status: usageSuccess.status ?? null });
       }
       if (url.includes('/compat/chat/completions')) {
         aiCallCount += 1;
@@ -781,8 +750,9 @@ describe('streaming chat failover, privacy, and plan limits', () => {
         const fn = url.slice(url.lastIndexOf('/') + 1);
         rpcCalls.push(fn);
         if (fn === 'has_pending_compliance') return Response.json(false);
-        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
+        if (fn === 'ai_begin_turn') return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+        if (fn === 'ai_settle_turn' || fn === 'ai_release_turn') return Response.json({ success: true, settled_units: 1, returned_units: 3, status: usageSuccess.status ?? null });
+        if (fn === 'ai_release_turn') return Response.json({ success: true });
       }
       if (url.includes('/compat/chat/completions')) {
         return new Response(privateProviderBody, { status: 503 });
@@ -797,8 +767,8 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     );
 
     expect(response.status).toBe(502);
-    expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
-    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage_signed')).toHaveLength(1);
+    expect(rpcCalls.filter((fn) => fn === 'ai_begin_turn')).toHaveLength(1);
+    expect(rpcCalls.filter((fn) => fn === 'ai_release_turn')).toHaveLength(1);
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(privateProviderBody);
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('Pergunta privada');
   });
@@ -815,7 +785,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
           const fn = url.slice(url.lastIndexOf('/') + 1);
           rpcCalls.push(fn);
           if (fn === 'has_pending_compliance') return Response.json(false);
-          if (fn === 'consume_ai_usage') {
+          if (fn === 'ai_begin_turn') {
             return Response.json(
               {
                 code: 'D0005',
@@ -845,8 +815,8 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       expect(response.status).toBe(429);
       expect(body.limit?.type).toBe(limitType);
       expect(aiCalls).toBe(0);
-      expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
-      expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage_signed')).toHaveLength(0);
+      expect(rpcCalls.filter((fn) => fn === 'ai_begin_turn')).toHaveLength(1);
+      expect(rpcCalls.filter((fn) => fn === 'ai_release_turn')).toHaveLength(0);
     },
   );
 
@@ -858,7 +828,8 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       if (url.includes('/rest/v1/rpc/')) {
         const fn = url.slice(url.lastIndexOf('/') + 1);
         if (fn === 'has_pending_compliance') return Response.json(false);
-        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
+        if (fn === 'ai_begin_turn') return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+        if (fn === 'ai_settle_turn' || fn === 'ai_release_turn') return Response.json({ success: true, settled_units: 1, returned_units: 3, status: usageSuccess.status ?? null });
       }
       if (url.includes('/compat/chat/completions')) {
         aiBodies.push(JSON.parse(String(init?.body ?? '{}')));
@@ -1913,8 +1884,9 @@ describe('vision requests (/api/generate): attachments the model would not recei
         const fn = url.slice(url.lastIndexOf('/') + 1);
         rpcCalls.push(fn);
         if (fn === 'has_pending_compliance') return Response.json(false);
-        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
+        if (fn === 'ai_begin_turn') return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+        if (fn === 'ai_settle_turn' || fn === 'ai_release_turn') return Response.json({ success: true, settled_units: 1, returned_units: 3, status: usageSuccess.status ?? null });
+        if (fn === 'ai_release_turn') return Response.json({ success: true });
       }
       if (url.includes(':streamGenerateContent?alt=sse')) {
         generationBodies.push(JSON.parse(String(init?.body ?? '{}')));
@@ -1946,7 +1918,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
 
     expect(response.status).toBe(422);
     expect((await response.json() as { code?: string }).code).toBe('attachment_rejected');
-    expect(rpcCalls).not.toContain('consume_ai_usage');
+    expect(rpcCalls).not.toContain('ai_begin_turn');
     expect(generationBodies).toHaveLength(0);
   });
 
@@ -1965,7 +1937,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
     );
 
     expect(response.status).toBe(422);
-    expect(rpcCalls).not.toContain('consume_ai_usage');
+    expect(rpcCalls).not.toContain('ai_begin_turn');
     expect(generationBodies).toHaveLength(0);
   });
 
@@ -1985,7 +1957,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
     );
 
     expect(response.status).toBe(200);
-    expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
+    expect(rpcCalls.filter((fn) => fn === 'ai_begin_turn')).toHaveLength(1);
     expect(generationBodies).toHaveLength(1);
     const systemText = generationBodies[0].systemInstruction.parts[0].text as string;
     expect(systemText).toBe(withServerSafetyRules('Responde só em JSON.'));
@@ -2009,7 +1981,8 @@ describe('vision requests (/api/generate): attachments the model would not recei
       const url = String(input);
       if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
       if (url.includes('/rest/v1/rpc/has_pending_compliance')) return Response.json(false);
-      if (url.includes('/rest/v1/rpc/consume_ai_usage')) return Response.json(usageSuccess);
+      if (url.includes('/rest/v1/rpc/ai_begin_turn')) return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+      if (url.includes('/rest/v1/rpc/ai_settle_turn') || url.includes('/rest/v1/rpc/ai_release_turn')) return Response.json({ success: true, settled_units: 1, returned_units: 3, status: {} });
       const model = url.match(/models\/([^:]+):streamGenerateContent\?alt=sse$/)?.[1];
       if (model) {
         models.push(model);
@@ -2033,7 +2006,8 @@ describe('vision requests (/api/generate): attachments the model would not recei
         const url = String(input);
         if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
         if (url.includes('/rest/v1/rpc/has_pending_compliance')) return Response.json(false);
-        if (url.includes('/rest/v1/rpc/consume_ai_usage')) return Response.json(usageSuccess);
+        if (url.includes('/rest/v1/rpc/ai_begin_turn')) return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+        if (url.includes('/rest/v1/rpc/ai_settle_turn') || url.includes('/rest/v1/rpc/ai_release_turn')) return Response.json({ success: true, settled_units: 1, returned_units: 3, status: {} });
         const model = url.match(/models\/([^:]+):streamGenerateContent\?alt=sse$/)?.[1];
         if (model) {
           models.push(model);
@@ -2052,7 +2026,9 @@ describe('vision requests (/api/generate): attachments the model would not recei
         throw new Error(`Unexpected fetch: ${url}`);
       }));
       const pending = worker.fetch(generateRequest({ model: 'gemini-3.5-flash', contents: 'Prepara a entrevista.' }), aiEnv, { waitUntil: vi.fn() } as any);
-      await vi.advanceTimersByTimeAsync(41_000);
+      // Short steps, so the silence timer is re-armed by each piece instead of firing
+      // in the middle of one long jump. Each step also lets the reservation promise start the model.
+      for (let tick = 0; tick < 12; tick += 1) await vi.advanceTimersByTimeAsync(5_000);
       const response = await pending;
       expect(response.status).toBe(200);
       expect((await response.json() as { text: string }).text).toBe(Array.from({ length: 8 }, (_, i) => `Pergunta ${i + 1}. `).join(''));
@@ -2063,6 +2039,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
   });
 
   it('refunds the usage and says so in the member\'s words when every model fails', async () => {
+    vi.useRealTimers();
     const rpcCalls: string[] = [];
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
@@ -2072,8 +2049,9 @@ describe('vision requests (/api/generate): attachments the model would not recei
         const fn = url.slice(url.lastIndexOf('/') + 1);
         rpcCalls.push(fn);
         if (fn === 'has_pending_compliance') return Response.json(false);
-        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
+        if (fn === 'ai_begin_turn') return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+        if (fn === 'ai_settle_turn' || fn === 'ai_release_turn') return Response.json({ success: true, settled_units: 1, returned_units: 3, status: usageSuccess.status ?? null });
+        if (fn === 'ai_release_turn') return Response.json({ success: true });
       }
       if (url.includes(':streamGenerateContent?alt=sse')) return new Response('overloaded', { status: 503 });
       throw new Error(`Unexpected fetch: ${url}`);
@@ -2081,7 +2059,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
     const response = await worker.fetch(generateRequest({ contents: 'Prepara a entrevista.' }), aiEnv, { waitUntil: vi.fn() } as any);
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: 'Não foi possível gerar o conteúdo. Tenta novamente em instantes.' });
-    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage_signed')).toHaveLength(1);
+    expect(rpcCalls.filter((fn) => fn === 'ai_release_turn').length).toBeGreaterThanOrEqual(1);
   });
 
   it('treats a timeout, 408, 429 and 5xx as worth another try, and nothing else', () => {

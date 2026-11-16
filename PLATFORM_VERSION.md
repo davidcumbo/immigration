@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.103** |
-| **Name** | Panfilo no longer refuses the work |
+| **Version** | **1.0.104** |
+| **Name** | AI usage follows the real answer |
 | **Declared** | 2026-11-16 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.104 contents
+
+- Chat and document generation are charged from the tokens actually used; an unused hold returns to the session and the week
+- A very long answer is priced at the long rate for the whole request, including the hold
+- Public page PANFILO.ai explains what Panfilo does and how usage is counted, without naming models or internal prices
 
 ## 1.0.103 contents
 

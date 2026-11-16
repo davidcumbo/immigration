@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { beginTurn, releaseTurn, settleTurn } from './usage';
+import { beginTurn, releaseTurn, reservedInputTokens, settleTurn } from './usage';
 
 const env = { SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon-key' };
 const noSleep = async () => undefined;
@@ -23,6 +23,15 @@ function stubRpc(queue: Record<string, Array<Response | Error>>) {
   }));
   return calls;
 }
+
+describe('reservedInputTokens', () => {
+  it('holds a near-threshold premium prompt at the long rate and leaves every other count alone', () => {
+    expect(reservedInputTokens('claude-haiku-5-5', 90_000)).toBe(100_001);
+    expect(reservedInputTokens('claude-haiku-5-5', 140_000)).toBe(140_000);
+    expect(reservedInputTokens('claude-haiku-5-5', 20_000)).toBe(20_000);
+    expect(reservedInputTokens('@cf/zai-org/glm-5.3-flash', 90_000)).toBe(90_000);
+  });
+});
 
 describe('beginTurn', () => {
   it('reserves as the user and returns the reservation', async () => {

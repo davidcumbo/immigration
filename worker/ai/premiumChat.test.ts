@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PREMIUM_CHAT_MODEL, premiumChatRequest, streamPremiumChat } from './premiumChat';
+import { askPremiumVision, PREMIUM_CHAT_MODEL, premiumChatRequest, streamPremiumChat } from './premiumChat';
 import { readToolStream } from './toolStream';
 import { readUpstream } from './turn';
 
@@ -92,6 +92,38 @@ describe('streamPremiumChat: the premium chat model answers in the stream shape 
     const response = await streamPremiumChat({ conversation, maxTokens: 900 }, { apiKey: 'k', fetch: fake.fetch });
     expect(response.status).toBe(429);
     expect(response.headers.get('Retry-After')).toBe('7');
+  });
+
+  it('reads a photo as one Haiku message, low effort, and counts cached input', async () => {
+    const fake = fakeFetch(JSON.stringify({
+      id: 'msg_v', type: 'message', role: 'assistant', model: PREMIUM_CHAT_MODEL,
+      content: [{ type: 'text', text: '{"status":"approved","feedback":"Válido.","suggestions":[]}' }],
+      stop_reason: 'end_turn', usage: { input_tokens: 400, output_tokens: 30, cache_read_input_tokens: 50 },
+    }), 200, { 'content-type': 'application/json' });
+    const answer = await askPremiumVision(
+      { system: 'Regras.', prompt: 'Analisa.', mimeType: 'image/jpeg', data: 'QUJD', maxTokens: 4096 },
+      { apiKey: 'k', fetch: fake.fetch },
+    );
+    expect(answer).toEqual({ text: '{"status":"approved","feedback":"Válido.","suggestions":[]}', usage: { inputTokens: 450, outputTokens: 30 } });
+    expect(fake.requests[0]).toMatchObject({
+      model: PREMIUM_CHAT_MODEL,
+      max_tokens: 4096,
+      output_config: { effort: 'low' },
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'Analisa.' }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'QUJD' } }] }],
+    });
+  });
+
+  it('sends a PDF as a document and skips a type Haiku cannot read without calling', async () => {
+    const fake = fakeFetch(JSON.stringify({ content: [{ type: 'text', text: 'lido' }], usage: { input_tokens: 10, output_tokens: 2 } }), 200, { 'content-type': 'application/json' });
+    await askPremiumVision({ system: '', prompt: 'Lê.', mimeType: 'application/pdf', data: 'JVBE', maxTokens: 100 }, { apiKey: 'k', fetch: fake.fetch });
+    expect(fake.requests[0].messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'Lê.' }, { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: 'JVBE' } }] }]);
+    expect(await askPremiumVision({ system: '', prompt: 'Lê.', mimeType: 'image/heic', data: 'aGVpYw', maxTokens: 100 }, { apiKey: 'k', fetch: fake.fetch })).toBeNull();
+    expect(fake.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns null on an API error so the review can fall through', async () => {
+    const fake = fakeFetch(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'credit balance is too low' } }), 400);
+    expect(await askPremiumVision({ system: '', prompt: 'Lê.', mimeType: 'image/png', data: 'eA', maxTokens: 100 }, { apiKey: 'k', fetch: fake.fetch })).toBeNull();
   });
 
   it('refuses locally, without a call, a conversation with nothing from the member', async () => {

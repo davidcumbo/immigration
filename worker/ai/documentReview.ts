@@ -56,6 +56,8 @@ export interface VisionCall {
   status: number;
   text: string;
   usage: { inputTokens: number; outputTokens: number } | null;
+  /** The model that wrote `text`. Absent means the reserved model. */
+  modelId?: string;
 }
 
 export interface ReviewDeps {
@@ -222,7 +224,8 @@ export async function runDocumentReview(input: ReviewInput, deps: ReviewDeps): P
     feedback: normalizeUserText(parsed.feedback, 6000).trim() || MESSAGES.invalidAnswer,
     suggestions: parsed.suggestions.map((s) => normalizeUserText(s, 500).trim()).filter(Boolean),
   };
-  const reviewText = JSON.stringify({ ...review, model_id: deps.modelId, prompt_version: DOCUMENT_REVIEW_PROMPT_VERSION, file_sha256: fileSha256 });
+  const modelId = call.modelId || deps.modelId;
+  const reviewText = JSON.stringify({ ...review, model_id: modelId, prompt_version: DOCUMENT_REVIEW_PROMPT_VERSION, file_sha256: fileSha256 });
   const issuedAtMs = deps.now();
   const signature = await signReview(deps.signingKey, { documentId: document.id, userId: deps.userId, storageKey, issuedAtMs, review: reviewText });
   // A record that never answered (a timeout, the network: status 0) did not record anything the
@@ -245,7 +248,7 @@ export async function runDocumentReview(input: ReviewInput, deps: ReviewDeps): P
     reservationId: reservation.reservationId,
     inputTokens: tokens.inputTokens,
     outputTokens: tokens.outputTokens,
-    modelId: deps.modelId,
+    modelId,
     tokensEstimated: !call.usage,
     promptVersion: DOCUMENT_REVIEW_PROMPT_VERSION,
   });

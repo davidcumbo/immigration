@@ -16,6 +16,53 @@ import type { ModelMessage } from "./turn";
  */
 
 export const PREMIUM_CHAT_MODEL = "claude-haiku-5-5";
+/** Above this many input tokens the whole request is priced at the long rate. */
+export const PREMIUM_LONG_CONTEXT_TOKENS = 100_000;
+
+const PREMIUM_VISION_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"]);
+
+export interface PremiumVisionRequest {
+  system: string;
+  prompt: string;
+  mimeType: string;
+  data: string;
+  maxTokens: number;
+}
+
+export interface PremiumVisionAnswer {
+  text: string;
+  usage: { inputTokens: number; outputTokens: number } | null;
+}
+
+/** One non-streamed read of a photo or PDF. Null when this model cannot take the file or the call failed. */
+export async function askPremiumVision(
+  input: PremiumVisionRequest,
+  deps: { apiKey: string; fetch?: typeof fetch; signal?: AbortSignal },
+): Promise<PremiumVisionAnswer | null> {
+  if (!PREMIUM_VISION_TYPES.has(input.mimeType) || !input.data) return null;
+  const client = new PremiumModelSdk({ apiKey: deps.apiKey, authToken: null, maxRetries: 0, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+  const file = input.mimeType === "application/pdf"
+    ? { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: input.data } }
+    : { type: "image" as const, source: { type: "base64" as const, media_type: input.mimeType as "image/jpeg" | "image/png" | "image/gif" | "image/webp", data: input.data } };
+  try {
+    const message = await client.messages.create({
+      model: PREMIUM_CHAT_MODEL,
+      max_tokens: input.maxTokens,
+      system: input.system,
+      messages: [{ role: "user", content: [{ type: "text", text: input.prompt }, file] }],
+      output_config: { effort: "low" },
+    }, { signal: deps.signal });
+    const blocks = Array.isArray(message.content) ? message.content : [];
+    const text = blocks.filter((block) => block.type === "text").map((block) => block.text).join("");
+    if (!text.trim()) return null;
+    const usage = message.usage;
+    const inputTokens = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
+    return { text, usage: { inputTokens, outputTokens: usage.output_tokens } };
+  } catch (error) {
+    if (error instanceof PremiumModelSdk.APIError) return null;
+    throw error;
+  }
+}
 
 interface ChainTool {
   function?: { name?: unknown; description?: unknown; parameters?: unknown };

@@ -50,7 +50,7 @@ describe('a generation answer read as it is written', () => {
     stream.push(all.slice(17, 140));
     stream.push(all.slice(140));
     stream.end();
-    expect(await answer).toBe('Pergunta 1: porque vai a Portugal?\n\nPergunta 2…');
+    expect((await answer).text).toBe('Pergunta 1: porque vai a Portugal?\n\nPergunta 2…');
     expect(fetchMock.mock.calls[0][0]).toBe('https://gateway.test/models/m:streamGenerateContent?alt=sse');
   });
 
@@ -65,7 +65,7 @@ describe('a generation answer read as it is written', () => {
     }
     stream.push(piece('fim', 'STOP'));
     stream.end();
-    expect(await answer).toBe('0 10 20 30 40 50 fim');
+    expect((await answer).text).toBe('0 10 20 30 40 50 fim');
   });
 
   it('gives up — as a timeout, so the next model may be tried — when the first words, or the next ones, do not come', async () => {

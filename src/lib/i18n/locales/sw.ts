@@ -6352,6 +6352,7 @@ const sw: Record<string, string> = {
   "productAdsName": "HIMMIH Ads",
   "productTalentName": "HIMMIH Talent",
   "productPanfiloName": "Panfilo.ai",
+  "panfiloGuideTitle": "PANFILO.ai",
   "productBusinessLead": "Akaunti ya shirika lako kwenye HIMMIH TRIP: kampuni, shule na mawakala wanaofanya kazi na watu wanaosafiri, kusoma na kuhamia ng’ambo.",
   "productBusinessCta": "Fungua HIMMIH Business",
   "productBusinessF1Title": "Shirika lililothibitishwa",

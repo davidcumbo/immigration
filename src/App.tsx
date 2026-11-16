@@ -42,6 +42,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m
 // staff console (src/console, its own build and Worker, behind Cloudflare Access). This bundle
 // carries no admin code and names no console address — the security gate checks both.
 const CreditsPage = lazy(() => import('./pages/CreditsPage').then(m => ({ default: m.CreditsPage })));
+const PanfiloGuidePage = lazy(() => import('./pages/PanfiloGuidePage').then(m => ({ default: m.PanfiloGuidePage })));
 const DiscoverCommunitiesPage = lazy(() => import('./pages/DiscoverCommunitiesPage').then(m => ({ default: m.DiscoverCommunitiesPage })));
 const PeoplePage = lazy(() => import('./pages/PeoplePage').then(m => ({ default: m.PeoplePage })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then(m => ({ default: m.SearchPage })));
@@ -621,6 +622,7 @@ function AppContent() {
               <Route path="/settings" element={session ? <SettingsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/profile-redirect/:publicId" element={<PublicProfileRedirect />} />
               <Route path="/credits" element={session ? <CreditsPage /> : <Navigate to="/auth" replace />} />
+              <Route path="/panfilo" element={<PanfiloGuidePage />} />
               <Route path="/ads-sso" element={<AdsHandoffPage />} />
               <Route path="/business-sso" element={<BusinessHandoffPage />} />
               <Route path="/terms" element={<TermsPage />} />

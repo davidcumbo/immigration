@@ -289,7 +289,7 @@ export function SettingsPage() {
               <SettingsLink icon={Building2} label="HIMMIH Business" desc={t('settingsHimmihBusinessDesc')} onClick={() => openView('business')} />
               <SettingsLink icon={Megaphone} label="HIMMIH Ads" desc={t('settingsHimmihAdsDesc')} onClick={() => openView('ads')} />
               <SettingsLink icon={Briefcase} label="HIMMIH Talent" desc={t('settingsHimmihTalentDesc')} onClick={() => openView('talent')} />
-              <SettingsLink icon={Sparkles} label="Panfilo.ai" desc={t('settingsPanfiloDesc')} onClick={() => openView('panfilo')} />
+              <SettingsLink icon={Sparkles} label="PANFILO.ai" desc={t('settingsPanfiloDesc')} onClick={() => navigate('/panfilo')} />
             </SettingsGroup>
 
             <SettingsGroup title={t('settingsGroupSession')}>

@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 import { TEXT_LIMITS } from './textSecurity';
 import { fetchWithin } from './timeoutSignal';
-import type { AiLimitType, AiUsageStatus } from './aiUsageClient';
+import { getMyUsageStatus, type AiLimitType, type AiUsageStatus } from './aiUsageClient';
 import { platformUrl } from './platform';
 
 // The map lives beside the Panfilo prompts, which the Worker shares.
@@ -16,8 +16,7 @@ export interface GenerateParams {
 export interface GenerateResult {
   text?: string;
   error?: string;
-  // Fresh session/week/advanced/credit snapshot from consume_ai_usage — lets the caller update
-  // its usage banner without a second round trip. Absent on error responses.
+  // Fresh session/week/advanced/credit snapshot after the answer was charged. Absent on errors.
   usage?: AiUsageStatus;
 }
 
@@ -131,9 +130,9 @@ export async function generateAI(params: GenerateParams): Promise<GenerateResult
   return await response.json();
 }
 
-// --- Cloudflare Workers AI (GLM-4.7-Flash) chat proxy (POST /api/chat) ---
-// Used for the high-volume conversational features: the site-wide support
-// chatbot and the Journey interview-simulation chat.
+// --- Journey chat proxy (POST /api/chat) ---
+// The older callers (discovery and interview when the v2 turn is off). The server
+// answers with the same chain as /api/ai/turn.
 
 export interface ChatMessage {
   /** Client-generated (crypto.randomUUID()) — absent on older cached/saved
@@ -319,6 +318,13 @@ export async function streamChat(
           // Ignore partial/malformed SSE chunks — they complete on the next read.
         }
       }
+    }
+
+    // The header is the hold. The stream has now closed, which is after the charge,
+    // so the banner can show what this answer actually used.
+    if (options.onUsage) {
+      const settled = await getMyUsageStatus().catch(() => null);
+      if (settled) options.onUsage(settled);
     }
 
     return full;

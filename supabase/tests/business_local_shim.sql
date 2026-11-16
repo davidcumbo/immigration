@@ -221,8 +221,12 @@ insert into public.ai_credit_costs (feature_key, credit_cost, is_advanced) value
 on conflict (feature_key) do nothing;
 create table if not exists public.ai_model_prices (
   model_id text primary key, label text not null, input_usd_per_mtok numeric(12, 6) not null, output_usd_per_mtok numeric(12, 6) not null,
-  is_active boolean not null default true
+  is_active boolean not null default true,
+  long_context_tokens integer, long_input_usd_per_mtok numeric(12, 6), long_output_usd_per_mtok numeric(12, 6)
 );
+alter table public.ai_model_prices add column if not exists long_context_tokens integer;
+alter table public.ai_model_prices add column if not exists long_input_usd_per_mtok numeric(12, 6);
+alter table public.ai_model_prices add column if not exists long_output_usd_per_mtok numeric(12, 6);
 insert into public.ai_model_prices (model_id, label, input_usd_per_mtok, output_usd_per_mtok) values
   ('@cf/zai-org/glm-5.3-flash', 'GLM-5.3-Flash', 0.15, 0.50), ('@cf/zai-org/glm-4.7-flash', 'GLM-4.7-Flash', 0.0605, 0.40)
 on conflict (model_id) do nothing;
@@ -251,6 +255,9 @@ begin
     raise exception 'Modelo de IA sem preço configurado: %', p_model_id using errcode = 'P0002';
   end if;
   select credit_value_usd into v_credit_value from public.ai_settings where id;
+  if v_price.long_context_tokens is not null and greatest(p_input_tokens, 0) > v_price.long_context_tokens then
+    return greatest(1, ceil(((greatest(p_input_tokens, 0) * v_price.long_input_usd_per_mtok + greatest(p_output_tokens, 0) * v_price.long_output_usd_per_mtok) / 1000000.0) / v_credit_value))::integer;
+  end if;
   return greatest(1, ceil(((greatest(p_input_tokens, 0) * v_price.input_usd_per_mtok + greatest(p_output_tokens, 0) * v_price.output_usd_per_mtok) / 1000000.0) / v_credit_value))::integer;
 end;
 $$;

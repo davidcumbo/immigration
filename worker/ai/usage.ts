@@ -1,3 +1,4 @@
+import { PREMIUM_CHAT_MODEL, PREMIUM_LONG_CONTEXT_TOKENS } from "./premiumChat";
 import { callUserRpc, type SupabaseRpcEnv } from "../supabaseRpc";
 
 /**
@@ -100,13 +101,25 @@ export function tokenCount(value: number): number {
   return Number.isFinite(value) && value > 0 ? Math.min(Math.trunc(value), 2_000_000) : 0;
 }
 
+/**
+ * Input tokens the hold is priced on. A prompt already near the long-context threshold is held at
+ * that rate, so a count that lands just over it is covered; the settlement still uses the real count.
+ */
+export function reservedInputTokens(modelId: string, estimated: number): number {
+  const count = tokenCount(estimated);
+  if (modelId === PREMIUM_CHAT_MODEL && count > PREMIUM_LONG_CONTEXT_TOKENS * 0.8) {
+    return Math.max(count, PREMIUM_LONG_CONTEXT_TOKENS + 1);
+  }
+  return count;
+}
+
 export async function beginTurn(token: string, input: BeginTurnInput, env: SupabaseRpcEnv): Promise<BeginTurnResult> {
   let result;
   try {
     result = await callUserRpc("ai_begin_turn", {
       p_feature: input.feature,
       p_model_id: input.modelId,
-      p_estimated_input_tokens: tokenCount(input.estimatedInputTokens),
+      p_estimated_input_tokens: reservedInputTokens(input.modelId, input.estimatedInputTokens),
       p_max_output_tokens: Math.max(1, tokenCount(input.maxOutputTokens)),
     }, token, env);
   } catch {
