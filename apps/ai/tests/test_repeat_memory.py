@@ -48,5 +48,5 @@ async def test_a_repeat_on_another_replica_comes_from_redis(monkeypatch: pytest.
     assert hit["text"] == "Ola."
     assert hit["from_memory"] is True
     before = len(box)
-    await memory.remember_shared(thread, "Qual e o visto?", "answer", {"text": "Nao."}, requires_human_review=False)
+    await memory.remember_shared(thread, "Qual e a lei do visto?", "answer", {"text": "Nao."}, requires_human_review=False)
     assert len(box) == before

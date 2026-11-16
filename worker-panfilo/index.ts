@@ -31,11 +31,16 @@ class RetryableError extends Error {}
 
 const RUNTIME_WAIT_MS = 120_000;
 
-/** Legacy apps/ai simple-path / canned answers that refuse the travel product. */
-function isLegacySimpleRefusal(text: unknown): boolean {
+/**
+ * Answers the member must not keep: legacy refusals, or the short canned Trip/Business
+ * intros apps/ai returns when the model path is skipped. Full curated capability lists
+ * (numbered platform tours) stay — those are intentional.
+ */
+function isCannedWrongAnswer(text: unknown): boolean {
   if (typeof text !== "string" || !text.trim()) return false;
-  const t = text.toLowerCase();
-  return (
+  const raw = text.trim();
+  const t = raw.toLowerCase();
+  if (
     t.includes("posso continuar por aqui")
     || t.includes("i can keep going")
     || t.includes("não posso ajudar com processos de visto")
@@ -44,7 +49,26 @@ function isLegacySimpleRefusal(text: unknown): boolean {
     || t.includes("do not give legal, visa")
     || (t.includes("infelizmente não posso") && t.includes("visto"))
     || (t.includes("infelizmente nao posso") && t.includes("visto"))
+  ) {
+    return true;
+  }
+  // Numbered capability tours are long and intentional.
+  if (/\n\s*1\.\s/.test(raw) && raw.length > 800) return false;
+  return (
+    t.includes("sou o **panfilo.ai**")
+    || t.includes("i am **panfilo.ai**")
+    || t.includes("sou o panfilo.ai")
+    || t.includes("i am panfilo.ai")
+    || t.includes("painel de viagem** já está neste caso")
+    || t.includes("travel dashboard** plan is already on this case")
+    || t.includes("pergunta «o que podes fazer» para a lista completa")
+    || t.includes("ask «what can you do» for the full list")
   );
+}
+
+/** @deprecated name kept for call sites — same as isCannedWrongAnswer. */
+function isLegacySimpleRefusal(text: unknown): boolean {
+  return isCannedWrongAnswer(text);
 }
 
 /**
@@ -57,13 +81,13 @@ async function repairLegacySimpleAnswer(
 ): Promise<string | null> {
   const secret = env.AI_RUNTIME_SHARED_SECRET?.trim() || "";
   if (!secret || !env.AI_RUNTIME) return null;
-  const message = String(event.payload?.message || "").trim().slice(0, 280);
+  const message = String(event.payload?.message || "").trim().slice(0, 800);
   if (!message) return null;
   const agent = event.agent === "business_agent" ? "business" : "trip";
   const system =
     agent === "business"
-      ? "You are Panfilo.ai for HIMMIH Business. Answer in the member's language. Help with organisation work. Never promise a visa outcome. Data changes need a confirmation card."
-      : "You are Panfilo.ai on HIMMIH TRIP. Answer in the member's language. You help with the FULL travel and emigration process: motivation, origin, destination, visa path, documents, checklist, tasks and logistics (general guidance, not a law firm). Never refuse visa or travel-process help. Never promise a visa will be approved. When creating or changing a process or task, say the confirmation card in the chat must be confirmed.";
+      ? "You are Panfilo.ai for HIMMIH Business (business.immitrip.com). Answer in the member's language. Help with organisation work: emigration/visa cases, shop, Talent, Ads, relocation, reports and the organization in this chat. Never promise a visa outcome. Data changes need a confirmation card. Answer the member's actual question — do not reply with a generic intro or a capability list unless they asked what you can do."
+      : "You are Panfilo.ai on HIMMIH TRIP (immitrip.com). Answer in the member's language. You help with the FULL travel and emigration process: motivation, origin, destination, visa path, documents, checklist, tasks and logistics (general guidance, not a law firm), plus community, jobs, housing, specialists, shop and bookings. Never refuse visa or travel-process help. Never promise a visa will be approved. When creating or changing a process or task, say the confirmation card in the chat must be confirmed. Answer the member's actual question — do not reply with a generic intro unless they only greeted you.";
   try {
     const res = await env.AI_RUNTIME.fetch(
       new Request("https://immigration-ai.internal/v1/internal/assistant-chat", {
@@ -112,8 +136,8 @@ async function repairLegacySimpleAnswer(
         }
       }
     }
-    const out = text.trim().slice(0, 2000);
-    return out && !isLegacySimpleRefusal(out) ? out : null;
+    const out = text.trim().slice(0, 4000);
+    return out && !isCannedWrongAnswer(out) ? out : null;
   } catch (error) {
     console.log(JSON.stringify({
       msg: "panfilo_legacy_repair_error",

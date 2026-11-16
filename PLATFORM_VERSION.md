@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.100** |
-| **Name** | Accommodations page uses platform directory design |
-| **Declared** | 2026-11-15 |
+| **Version** | **1.0.101** |
+| **Name** | Panfilo answers the question again (Trip + Business) |
+| **Declared** | 2026-11-16 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.101 contents
+
+- Panfilo Social and Business: canned intros / legacy refusals are replaced with the journey model so the chat answers the member's question
+- apps/ai: non-legal turns call the assistant model (Trip vs Business prompts); regulation search no longer steals visa/travel chat
+- Worker `immigration-panfilo` repairs canned wrong answers until the AI container image rebuilds
 
 ## 1.0.100 contents
 

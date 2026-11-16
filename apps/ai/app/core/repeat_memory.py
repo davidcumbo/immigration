@@ -20,11 +20,12 @@ _MAX_PER_THREAD = 8
 _MAX_CHARS = 280
 _SHARED_TTL_SECONDS = 6 * 60 * 60
 
-# Official / money / booking lookups only — not the whole travel conversation.
+# Official source / money / document lookups only — not the travel conversation itself.
+# Words like visto/visa/hotel stay on the model path (full process help), not regulation search.
 _SERIOUS = (
-    "visa", "visto", "law", "lei", "regulament", "passport", "passaporte",
+    "law", "lei", "regulament", "regulation", "passport", "passaporte",
     "document", "documento", "payment", "pagamento", "invoice", "fatura",
-    "booking", "reserva", "hotel", "flight", "voo",
+    "booking", "reserva",
 )
 
 _threads: OrderedDict[str, OrderedDict[str, dict[str, Any]]] = OrderedDict()
