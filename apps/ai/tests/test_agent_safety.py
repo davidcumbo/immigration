@@ -38,15 +38,21 @@ def test_validate_answer_envelope_fallback_on_bad_schema() -> None:
     assert answer.confidence == ConfidenceLevel.UNKNOWN
 
 
-def test_answer_uses_the_journey_snapshot_from_the_queue() -> None:
-    text = answer_from_member_context(
-        {"display_name": "Ana", "journey": {"destination": "PT"}},
+def test_ordinary_question_has_no_canned_intro() -> None:
+    """The canned Trip/Business intro was the generic wrong answer. It is gone."""
+    for question in (
         "How is my plan?",
-    )
-    assert text is not None
-    assert "Ana" in text
-    assert "Travel Dashboard" in text or "HIMMIH TRIP" in text
-    assert "visa" in text.casefold()
+        "ajuda-me com o visto",
+        "podes fazer o meu processo",
+        "acho que podes ajudar",
+        "o que pode acontecer com o prazo",
+    ):
+        text = answer_from_member_context(
+            {"display_name": "Ana", "journey": {"destination": "PT"}},
+            question,
+        )
+        assert text == ""
+        assert "Panfilo.ai" not in text
 
 
 def test_capability_ask_in_portuguese_lists_full_trip_platform() -> None:
@@ -98,9 +104,11 @@ async def test_intake_keeps_the_member_plan_without_a_law_lookup() -> None:
         },
         search_regulations=SearchRegulationsTool(EmptyRegulationSearch()),
     )
-    assert out["answer"]["from_member_context"] is True
-    assert "Ana" in out["answer"]["text"]
+    assert out["answer"].get("from_member_context") is not True
+    assert "Panfilo.ai" not in out["answer"]["text"]
+    assert "Ana" not in out["answer"]["text"]
     assert out["answer"]["visa_approval_claimed"] is False
+    assert "model_unavailable" in out["errors"]
 
 
 def test_thread_id_stable() -> None:
