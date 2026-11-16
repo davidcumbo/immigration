@@ -47,7 +47,8 @@ describe('the header keeps the name in the centre, with or without back', () => 
     const columns = Array.from(host.querySelector('.pf-header')!.children);
     expect(columns.map((column) => column.className.split(' ')[0])).toEqual(['pf-header-start', 'pf-header-title', 'pf-header-side']);
     expect(host.querySelector('[aria-label="minimize"]')).toBeNull();
-    expect(host.querySelector('[data-testid="panfilo-avatar"]')).not.toBeNull();
+    const guide = host.querySelector('a[href="/panfilo"]');
+    expect(guide?.querySelector('[data-testid="panfilo-avatar"]')).not.toBeNull();
     expect(readSource('src/panfiloChat/panfiloChat.css')).toContain('grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)');
   });
 });
