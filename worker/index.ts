@@ -8,10 +8,9 @@
  *                           rarer/high-value one-shot generations (document generation, interview
  *                           prep, situation analysis, auto-list-documents) where the stronger
  *                           model is worth the extra cost. Everything else stays on GLM below.
- *   - POST /api/chat      → authenticated Cloudflare Workers AI (GLM-4.7-Flash) proxy, via AI
- *                           Gateway when configured. Streams the chat-completions SSE shape back to the
- *                           client — casual/high-volume conversational use only (the site-wide
- *                           chat widget, the interview-simulation live chat).
+ *   - POST /api/chat      → the same journey model chain as /api/ai/turn (Claude first, when
+ *                           its key is set). Streams the chat-completions SSE shape the older
+ *                           callers still read. The separate Llama/GLM-only chain is gone.
  *   - POST /api/credits/checkout, POST /api/billing/{subscribe,confirm,cancel}, GET /api/billing/methods
  *                         → authenticated card payments through HandyPay (worker/billing/payments/api.ts,
  *                           the only router for these paths): the server looks up the item and its
@@ -97,7 +96,6 @@ import {
   isTurnAssistant,
   runAssistantTurn,
   type AssistantObjectCall,
-  type ChatTier,
   type TextModelDeps,
   type TurnModelCall,
   type TurnPlan,
@@ -122,7 +120,9 @@ import { translateRequestText } from './ai/panfiloTranslate';
 import { callGenerationStreamed } from './ai/generationStream';
 import { isPanfiloUpdateMessage } from '../src/lib/panfiloUpdates';
 import { readToolStream, type ContinueAfter } from './ai/toolStream';
-import { PREMIUM_CHAT_MODEL, streamPremiumChat } from './ai/premiumChat';
+import { meterChatBody } from './ai/chatUsage';
+import { askPremiumVision, PREMIUM_CHAT_MODEL, streamPremiumChat } from './ai/premiumChat';
+import { parseDocumentReview } from '../src/lib/panfiloDocumentReview';
 import { signRefund } from './ai/refundSignature';
 import { readUpstream } from './ai/turn';
 import { isProviderFault, providerHealth, providersInOrder, retryAfterMs } from './ai/providerHealth';
@@ -463,12 +463,11 @@ export interface ChatHistoryJobV1 {
 }
 
 const RATE_LIMIT_MAX = 15; // AI requests per user per minute (generation endpoint: vision + heavy generations)
-const CHAT_RATE_LIMIT_MAX = 100; // GLM-4.7-Flash streaming chat messages per user per hour
+const CHAT_RATE_LIMIT_MAX = 100; // streaming chat messages per user per hour
 const CHAT_MAX_MESSAGES = 12; // recent turns are enough for continuity and materially reduce TTFT
 const CHAT_MAX_CHARS = 2400; // per-message character cap (defense against abuse/cost)
 const CHAT_MAX_TOTAL_CHARS = 18_000; // total conversation budget, applied newest-first
-const GLM_MODEL = "@cf/zai-org/glm-4.7-flash"; // reasoning tier
-const LLAMA_FAST_MODEL = "@cf/meta/llama-3.2-3b-instruct"; // fast tier — no hidden reasoning tokens
+const GLM_MODEL = "@cf/zai-org/glm-4.7-flash"; // journey fallback, thinking off
 // The journey chats' model (discovery and interview, /api/ai/turn). Chosen 2026-10-05 against the
 // live prompt and brain: GLM-4.7-Flash ignored reasoning_effort "low" and spent 1,000–1,536 hidden
 // tokens (25 s) before answering, so half the answers were cut at the 1,536 cap; GLM-5.3-Flash
@@ -3126,21 +3125,6 @@ async function callWorkersAIModel(
   }, opts.timeoutMs);
 }
 
-// Fast tier for short, simple turns — no hidden reasoning tokens, so latency maps
-// directly to visible output length instead of an invisible "thinking" phase.
-const callWorkersAIFast = (
-  conversation: Array<{ role: string; content: string }>,
-  env: Env,
-  opts: ChatCallOptions = {}
-) => callWorkersAIModel(LLAMA_FAST_MODEL, conversation, env, opts);
-
-// Reasoning tier — the platform default for anything past a short factual turn.
-const callWorkersAI = (
-  conversation: Array<{ role: string; content: string }>,
-  env: Env,
-  opts: ChatCallOptions = {}
-) => callWorkersAIModel(GLM_MODEL, conversation, env, opts);
-
 const callWorkersAIFallback = (
   conversation: Array<{ role: string; content: string }>,
   env: Env,
@@ -3207,39 +3191,6 @@ const callThirdTierFallback = (
   }, opts.timeoutMs);
 };
 
-// Panfilo's discovery-chat system prompt (see discoveryFastSystemPrompt in
-// MyJourneyPage.tsx) is the only caller that ever emits [FIELD_REQUEST]/[DOCUMENT_REQUEST]/
-// [FINAL_PLAN] markers, and it needs the model to reproduce that exact JSON syntax
-// reliably — a structured-output task the fast tier is measurably worse at (confirmed live:
-// it silently skipped the marker on short replies during rollout testing). Almost every
-// substantive Panfilo turn is a candidate to emit one of these markers, and those turns are
-// overwhelmingly short user answers ("Angola", "Sim", "Estudo") that the length heuristic
-// below would otherwise send to the fast tier — exactly where reliability matters most. Only
-// the opening exchange (before "Verificação inicial concluída: sim" appears in ESTADO
-// ATUAL) is truly marker-free: that phase is a fixed Sim/Não button flow with no JSON output
-// at all, so it's the one part of Panfilo safe to fast-track.
-function isMarkerReliabilitySensitive(system: string): boolean {
-  return system.includes("[FIELD_REQUEST]") && system.includes("Verificação inicial concluída: sim");
-}
-
-// A zero-latency heuristic — not a model call — so classification never costs more time
-// than the routing decision saves. isMarkerReliabilitySensitive covers virtually all of
-// Panfilo (everything past its opening exchange); the length/keyword checks below mainly
-// end up governing the general site-wide chatbot, which never emits structured markers and
-// benefits fully from the fast tier on short, simple turns.
-export function classifyChatTier(messages: ChatTurn[], system?: string): "fast" | "reasoning" {
-  if (system && isMarkerReliabilitySensitive(system)) return "reasoning";
-  const last = messages[messages.length - 1];
-  if (!last || last.role !== "user") return "reasoning";
-  const text = last.content.trim();
-  if (text.length > 60) return "reasoning";
-  if ((text.match(/\?/g) || []).length > 1) return "reasoning";
-  if (/\b(compara|explica|explique|diferença|porque|por que|como funciona|vantagens|desvantagens|melhor opção)\b/i.test(text)) {
-    return "reasoning";
-  }
-  return "fast";
-}
-
 // Declarative attempt chain: each stage is tried in order, skipped if its provider isn't
 // configured, and the next stage runs whenever the previous one gave no usable answer — none in
 // time, a network error, or ANY status that is not a success: a model removed (404), a credential
@@ -3304,51 +3255,10 @@ async function chatSessionAffinity(userId: string, env: Env): Promise<string> {
   return `himmih-${pseudonym.slice(0, 32)}`;
 }
 
-// The provider chain shared by /api/chat and the v2 turn: the tier's Workers AI model, then
-// the second- and third-tier fallbacks when configured. Later hops use a shorter first-byte
-// budget so a full 3-provider chain can't compound into a worse worst case than the old
-// 2-stage chain's ~24s. `modelId` names the model that actually answered.
-async function runChatModelChain(
-  tier: ChatTier,
-  conversation: Array<{ role: string; content: string }>,
-  env: Env,
-  primaryOptions: ChatCallOptions,
-): Promise<TurnModelCall> {
-  const fallbackOptions: ChatCallOptions = { ...primaryOptions, timeoutMs: 8_000, includeUsage: false };
-  const { upstream, stage } = await runChatAttempts([
-    {
-      stage: tier === "fast" ? "primary:fast" : "primary:reasoning",
-      provider: tier === "fast" ? LLAMA_FAST_MODEL : GLM_MODEL,
-      configured: true,
-      call: () => tier === "fast"
-        ? callWorkersAIFast(conversation, env, primaryOptions)
-        : callWorkersAI(conversation, env, primaryOptions),
-    },
-    {
-      stage: "fallback:second-tier",
-      provider: CHAT_FALLBACK_MODEL,
-      configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
-      call: () => callWorkersAIFallback(conversation, env, fallbackOptions),
-    },
-    {
-      stage: "fallback:third-tier",
-      provider: THIRD_TIER_FALLBACK_MODEL,
-      configured: !!(env.OPENAI_API_KEY && env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
-      call: () => callThirdTierFallback(conversation, env, fallbackOptions),
-    },
-  ], primaryOptions.signal);
-  const modelId = stage === "fallback:second-tier" ? CHAT_FALLBACK_MODEL
-    : stage === "fallback:third-tier" ? THIRD_TIER_FALLBACK_MODEL
-    : tier === "fast" ? LLAMA_FAST_MODEL : GLM_MODEL;
-  return { upstream, stage, modelId };
-}
-
-// The journey chats' chain (v2 /api/ai/turn): the premium chat model when its key is set, then
-// GLM-5.3-Flash, then GLM-4.7-Flash with its thinking switched off (fast, and no hidden tokens to
-// eat the answer), then the shared external fallbacks, then — only when AI Gateway is in the path,
-// and everything through it failed — GLM-4.7 straight from Workers AI, willing to wait for
-// capacity: the gateway is never a single point of failure. No 3B "fast" tier: it answered short
-// turns and broke the conversation.
+// The one chat chain, for /api/ai/turn and for /api/chat. Haiku is first when its key is set.
+// Then GLM-5.3-Flash, then GLM-4.7-Flash with its thinking switched off, then the shared
+// external fallbacks, then — only when AI Gateway is in the path, and everything through it
+// failed — GLM-4.7 straight from Workers AI.
 async function runJourneyModelChain(
   conversation: Array<{ role: string; content: string }>,
   env: Env,
@@ -3507,11 +3417,6 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
   const messages = sanitizeChatMessages(body.messages);
   if (messages.length === 0) return json({ error: "No messages provided." }, 400);
 
-  // Consume usage BEFORE calling the model — plan allowance first, then credits, then refuse —
-  // so an exhausted user never reaches Workers AI.
-  const usage = await consumeUsage(token, AI_FEATURE.chat, env);
-  if (!usage.ok) return usageErrorResponse(usage);
-
   const clientSystem = typeof body.system === "string" && body.system.trim() ? body.system : null;
   const baseSystem = clientSystem ? normalizeUserText(clientSystem, TEXT_LIMITS.aiSystem) : DEFAULT_CHAT_SYSTEM_PROMPT;
   // The model's training data has no notion of "today" — without this, it can (and does) answer
@@ -3537,74 +3442,83 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
     ? Math.min(2, Math.max(0, body.temperature)) : undefined;
   const maxTokens = typeof body.max_tokens === "number" && Number.isFinite(body.max_tokens)
     ? Math.min(MAX_CHAT_TOKENS, Math.max(1, Math.trunc(body.max_tokens))) : undefined;
-  // The server owns the speed/cost policy. A modified client cannot opt into a slower,
-  // more expensive reasoning tier for the casual streaming chat route.
-  const reasoningEffort = "low" as const;
-  // Tier selection happens on the original messages (pre-dateContext), not `conversation` —
-  // the appended date/timezone suffix is routing noise, not a signal about complexity.
-  // baseSystem (not the dated/assembled conversation) is what carries Panfilo's own
-  // ESTADO ATUAL markers that isMarkerReliabilitySensitive looks for.
-  const tier = classifyChatTier(messages, baseSystem);
+  // Reserve before the model runs, at the first model's rate (the long rate when the prompt
+  // is already near that threshold). The charge is what the answer used; nothing answered, nothing kept.
+  const sizedChars = conversation.reduce((sum, message) => sum + message.content.length, 0);
+  const opened = await beginAiTurn(token, {
+    feature: AI_FEATURE.chat,
+    modelId: env.ANTHROPIC_API_KEY ? PREMIUM_CHAT_MODEL : JOURNEY_CHAT_MODEL,
+    estimatedInputTokens: Math.ceil(sizedChars / 3),
+    maxOutputTokens: maxTokens ?? MAX_CHAT_TOKENS,
+  }, env);
+  if (!opened.ok) {
+    if (opened.kind === "limit") return aiLimitResponse(opened.limit);
+    if (opened.kind === "compliance") return json({ error: COMPLIANCE_LOCK_MESSAGE }, 423);
+    return json({ error: "O assistente de IA está temporariamente indisponível." }, opened.status === 400 ? 400 : 503);
+  }
 
   try {
     const sessionAffinity = await chatSessionAffinity(userId, env);
-    const { upstream, stage: finalStage } = await runChatModelChain(tier, conversation, env, {
-      temperature, maxTokens, reasoningEffort, sessionAffinity,
+    // Same chain as the journey chats. The date, the caller's system prompt, the safety
+    // rules, the usage header and the history capture stay on this route; only the old
+    // Llama-or-GLM chain is gone.
+    const { upstream, stage: finalStage, modelId } = await runJourneyModelChain(conversation, env, {
+      temperature, maxTokens, sessionAffinity, includeUsage: true,
       timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
     });
 
-    if (!upstream || !upstream.ok) {
+    if (!upstream || !upstream.ok || !upstream.body) {
       const status = upstream?.status ?? 0;
       if (upstream) await discardUpstream(upstream);
       console.error("chat_upstream_unavailable", { stage: finalStage, status });
-      await refundUsage(token, usage.usageEventId, "Chat upstream unavailable", env);
+      await releaseAiTurn(token, opened.reservationId, "Chat upstream unavailable", env);
       return json(
         { error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." },
         502
       );
     }
-    // Sanitized: which stage answered, the routing tier, and whether the caller replaced the
-    // default system prompt (and had it cut at the limit) — never prompt/response content.
+    // Sanitized: which stage answered, and whether the caller replaced the default system
+    // prompt (and had it cut at the limit) — never prompt/response content.
     console.log("chat_upstream_served", {
       stage: finalStage,
-      tier,
       system: clientSystem ? "client" : "default",
       systemTruncated: !!clientSystem && clientSystem.length > TEXT_LIMITS.aiSystem,
     });
 
-    // Once the stream has started successfully, it's billable — a mid-stream cutoff after this
-    // point is a known, accepted v1 simplification (see the migration/plan notes) rather than a
-    // guarantee we can keep for a piped SSE response. The usage snapshot rides along as a header
-    // (never inside the SSE body, so the chat-completions stream shape stays untouched) — the
-    // client reads it to update the session/week/credit banner without a second round trip.
-    //
-    // History capture taps a tee'd branch of the same bytes already flowing to the client —
-    // it never waits for or blocks the response. The last user turn is the already-bounded
-    // (CHAT_MAX_CHARS) question from `messages`, not the dateContext-appended copy.
-    let responseBody = upstream.body;
-    if (responseBody && env.CHATBOT_HISTORICO) {
-      const [clientBody, captureBody] = responseBody.tee();
-      responseBody = clientBody;
-      const lastUserTurn = messages[messages.length - 1];
-      const question = lastUserTurn?.role === "user" ? lastUserTurn.content : "";
-      ctx.waitUntil(
-        captureAssistantText(captureBody).then((answer) => publishChatHistory(env, userId, question, answer))
-      );
-    }
+    // The stream stays in the chat-completions shape. The hold rides in the header; the
+    // charge is settled before the stream closes, from the provider's token count when it
+    // sent one and from the text when it did not. History uses the same read.
+    const lastUserTurn = messages[messages.length - 1];
+    const question = lastUserTurn?.role === "user" ? lastUserTurn.content : "";
+    const responseBody = meterChatBody(upstream.body, async (found) => {
+      const counted = found.usage ?? {
+        inputTokens: Math.ceil(sizedChars / 4),
+        outputTokens: Math.max(1, Math.ceil(found.answer.length / 4)),
+      };
+      await settleAiTurn(token, {
+        reservationId: opened.reservationId,
+        inputTokens: counted.inputTokens,
+        outputTokens: counted.outputTokens,
+        modelId,
+        tokensEstimated: !found.usage,
+        promptVersion: "chat@1",
+      }, env);
+      if (env.CHATBOT_HISTORICO) ctx.waitUntil(publishChatHistory(env, userId, question, found.answer));
+    });
 
     return new Response(responseBody, {
       headers: {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
         Connection: "keep-alive",
-        "X-AI-Usage-Status": encodeUsageStatusHeader(usage.status),
+        "X-AI-Usage-Status": encodeUsageStatusHeader(opened.usage),
         ...SECURITY_HEADERS,
       },
     });
   } catch {
     // Do not log exception messages: fetch errors may contain provider URLs or response detail.
     console.error("chat_handler_exception");
-    await refundUsage(token, usage.usageEventId, "Chat handler exception", env);
+    await releaseAiTurn(token, opened.reservationId, "Chat handler exception", env);
     return json(
       { error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." },
       502
@@ -4152,7 +4066,6 @@ const TOOL_ROUND_MODELS: ReadonlyArray<{ model: string; firstByteMs: number }> =
   { model: JOURNEY_CHAT_MODEL, firstByteMs: FETCH_TIMEOUT.JOURNEY_TOOL_FIRST_BYTE_MS },
   { model: GLM_MODEL, firstByteMs: FETCH_TIMEOUT.TOOL_ROUND_FIRST_BYTE_MS },
 ];
-
 /**
  * How a Workers AI tool model is asked to reason. GLM-5.3 honours "low" (a few dozen hidden tokens).
  * GLM-4.7 ignores it and reasons ~1,000 hidden tokens (10–25 s) before its first word (measured
@@ -4428,23 +4341,61 @@ async function readJourneyFile(key: string, env: Env): Promise<Uint8Array | null
   return new Uint8Array(await object.arrayBuffer());
 }
 
+function visionParts(body: unknown): { system: string; prompt: string; mimeType: string; data: string; maxTokens: number; json: boolean } | null {
+  if (!body || typeof body !== "object") return null;
+  const record = body as {
+    systemInstruction?: { parts?: Array<{ text?: unknown }> };
+    contents?: Array<{ parts?: Array<{ text?: unknown; inlineData?: { mimeType?: unknown; data?: unknown } }> }>;
+    generationConfig?: { maxOutputTokens?: unknown; responseMimeType?: unknown };
+  };
+  const system = record.systemInstruction?.parts?.map((part) => (typeof part?.text === "string" ? part.text : "")).join("\n") ?? "";
+  const parts = record.contents?.[0]?.parts ?? [];
+  const prompt = parts.map((part) => (typeof part?.text === "string" ? part.text : "")).join("\n");
+  const file = parts.find((part) => typeof part?.inlineData?.data === "string" && typeof part.inlineData.mimeType === "string");
+  if (!prompt.trim() || !file?.inlineData) return null;
+  const maxTokens = typeof record.generationConfig?.maxOutputTokens === "number" ? record.generationConfig.maxOutputTokens : REVIEW_MAX_OUTPUT_TOKENS;
+  return {
+    system,
+    prompt,
+    mimeType: file.inlineData.mimeType as string,
+    data: file.inlineData.data as string,
+    maxTokens,
+    json: record.generationConfig?.responseMimeType === "application/json",
+  };
+}
+
 /**
- * One vision call: the answer text (thoughts dropped) and the provider's token counts.
- * A transient failure (timeout, network, 429, 5xx) is retried once — the model answers in a few
- * seconds, so one retry still fits comfortably in the time a user waits.
+ * One vision call. Haiku reads the file first when its key is set and the type is one it accepts.
+ * A verdict the review cannot parse, or no answer at all, falls through to Gemini 3.1 Flash-Lite.
+ * A transient Gemini failure is retried once.
  */
 async function callJourneyVision(body: unknown, env: Env): Promise<VisionCall> {
+  const parts = visionParts(body);
+  if (parts && env.ANTHROPIC_API_KEY) {
+    try {
+      const claude = await askPremiumVision(
+        { system: parts.system, prompt: parts.prompt, mimeType: parts.mimeType, data: parts.data, maxTokens: parts.maxTokens },
+        { apiKey: env.ANTHROPIC_API_KEY },
+      );
+      if (claude && (!parts.json || parseDocumentReview(claude.text))) {
+        return { ok: true, status: 200, text: claude.text, usage: claude.usage, modelId: PREMIUM_CHAT_MODEL };
+      }
+    } catch {
+      console.warn(JSON.stringify({ event: "ai_review_premium_unavailable" }));
+    }
+  }
+
   let lastStatus = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const data = await callGenerationModel(REVIEW_MODEL, body, env);
-      const parts = data?.candidates?.[0]?.content?.parts ?? [];
-      const text = parts.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("");
+      const content = data?.candidates?.[0]?.content?.parts ?? [];
+      const text = content.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("");
       const meta = data?.usageMetadata;
       const input = Number(meta?.promptTokenCount);
       const output = Number(meta?.candidatesTokenCount ?? 0) + Number(meta?.thoughtsTokenCount ?? 0);
       const usage = Number.isFinite(input) && Number.isFinite(output) ? { inputTokens: input, outputTokens: output } : null;
-      return { ok: true, status: 200, text, usage };
+      return { ok: true, status: 200, text, usage, modelId: REVIEW_MODEL_ID };
     } catch (error) {
       lastStatus = Number((error as any)?.status) || 0;
       if (!isTransientGenerationFailure(lastStatus)) break;
@@ -4573,7 +4524,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       loadLegacy: legacyLoaderFor("interview", token, userId, env),
       loadDocument: (id) => loadReviewDocument(token, id, env),
       readFile: (key) => readJourneyFile(key, env),
-      visionModelId: REVIEW_MODEL_ID,
+      visionModelId: env.ANTHROPIC_API_KEY ? PREMIUM_CHAT_MODEL : REVIEW_MODEL_ID,
       callVision: (visionBody) => callJourneyVision(visionBody, env),
       findPlatform,
     });
@@ -4684,7 +4635,7 @@ async function handleAiDocumentReview(request: Request, env: Env): Promise<Respo
       settle: (input) => settleAiTurn(token, input, env),
       release: (reservationId, reason) => releaseAiTurn(token, reservationId, reason, env),
     },
-    modelId: REVIEW_MODEL_ID,
+    modelId: env.ANTHROPIC_API_KEY ? PREMIUM_CHAT_MODEL : REVIEW_MODEL_ID,
     callVision: (visionBody) => callJourneyVision(visionBody, env),
     signingKey: env.AI_REVIEW_SIGNING_KEY,
     record: async ({ documentId, storageKey, issuedAtMs, review, signature }) => {
@@ -4826,11 +4777,19 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   // The server's own rules go first, ahead of any instruction the caller supplied.
   body.systemInstruction = { parts: [{ text: withServerSafetyRules(body.systemInstruction?.parts?.[0]?.text) }] };
   const feature: AIFeature = isVisionRequest(body.contents) ? AI_FEATURE.vision : AI_FEATURE.generate;
-
-  // Consume usage BEFORE calling the generation model — plan allowance first, then credits, then refuse — so
-  // an exhausted user never reaches the model.
-  const usage = await consumeUsage(token, feature, env);
-  if (!usage.ok) return usageErrorResponse(usage);
+  const promptText = JSON.stringify(body.contents ?? "").replace(/"data"\s*:\s*"[^"]*"/g, "");
+  const opened = await beginAiTurn(token, {
+    feature,
+    // The hold uses the dearer model the cascade may fall through to. The charge uses the one that answered.
+    modelId: CHAT_FALLBACK_MODEL,
+    estimatedInputTokens: Math.ceil(promptText.length / 3) + (feature === AI_FEATURE.vision ? 4000 : 0),
+    maxOutputTokens: 4096,
+  }, env);
+  if (!opened.ok) {
+    if (opened.kind === "limit") return aiLimitResponse(opened.limit);
+    if (opened.kind === "compliance") return json({ error: COMPLIANCE_LOCK_MESSAGE }, 423);
+    return json({ error: "O assistente de IA está temporariamente indisponível." }, opened.status === 400 ? 400 : 503);
+  }
 
   // Model cascade to survive timeouts and 429/5xx. Flash-Lite goes first: measured 2026-10-05,
   // gemini-3.5-flash took 25–93 s through the gateway (past the 25 s timeout, so every
@@ -4846,10 +4805,21 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     const chosen = cascade[attempt];
     try {
       const { url, init } = generationRequest(chosen, "streamGenerateContent", body, env);
-      const text = await callGenerationStreamed(url, init, { firstByteMs: FETCH_TIMEOUT.GENERATE_FIRST_BYTE_MS, idleMs: FETCH_TIMEOUT.GENERATE_IDLE_MS, deadline });
-      // usage rides along in the JSON body here (unlike the streaming /api/chat route, which
-      // has to use a header) — the client updates its session/week/credit banner from this.
-      return json({ text, usage: usage.status });
+      const generated = await callGenerationStreamed(url, init, { firstByteMs: FETCH_TIMEOUT.GENERATE_FIRST_BYTE_MS, idleMs: FETCH_TIMEOUT.GENERATE_IDLE_MS, deadline });
+      const counted = generated.usage ?? {
+        inputTokens: Math.ceil(promptText.length / 4) + (feature === AI_FEATURE.vision ? 1000 : 0),
+        outputTokens: Math.max(1, Math.ceil(generated.text.length / 4)),
+      };
+      const settled = await settleAiTurn(token, {
+        reservationId: opened.reservationId,
+        inputTokens: counted.inputTokens,
+        outputTokens: counted.outputTokens,
+        modelId: chosen === "gemini-3.5-flash" ? CHAT_FALLBACK_MODEL : REVIEW_MODEL_ID,
+        tokensEstimated: !generated.usage,
+        promptVersion: "generate@1",
+      }, env);
+      // The settled snapshot rides in the JSON body — the client updates its session/week banner from it.
+      return json({ text: generated.text, usage: settled.ok ? settled.usage : opened.usage });
     } catch (error: any) {
       lastError = error;
       // A timeout or network failure is as transient as a 503: the next model may answer.
@@ -4857,8 +4827,8 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       await new Promise((res) => setTimeout(res, Math.min(2 ** attempt * 500, 4000)));
     }
   }
-  // Every cascade attempt failed — no content was ever delivered, so refund the deduction.
-  await refundUsage(token, usage.usageEventId, "Generation failed", env);
+  // Every cascade attempt failed — no content was ever delivered, so the hold goes back.
+  await releaseAiTurn(token, opened.reservationId, "Generation failed", env);
   // Preserve operational status without persisting prompts, document payloads, provider
   // response bodies, credential-bearing URLs, or exception messages.
   console.error("generation_cascade_exhausted", { status: Number(lastError?.status ?? 0) });

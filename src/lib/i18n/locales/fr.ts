@@ -6372,6 +6372,7 @@ const fr: Record<string, string> = {
   "productAdsName": "HIMMIH Ads",
   "productTalentName": "HIMMIH Talent",
   "productPanfiloName": "Panfilo.ai",
+  "panfiloGuideTitle": "PANFILO.ai",
   "productBusinessLead": "Le compte de votre organisation sur HIMMIH TRIP : entreprises, écoles et agences qui travaillent avec ceux qui voyagent, étudient et s'installent à l'étranger.",
   "productBusinessCta": "Ouvrir HIMMIH Business",
   "productBusinessF1Title": "Une organisation vérifiée",

@@ -13,6 +13,8 @@ export const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/pins', 'himmihPins'],
   ['/dashboard', 'dashboard'],
   ['/credits', 'aiCredits'],
+  ['/panfilo/case', 'panfiloGuideTitle'],
+  ['/panfilo', 'panfiloGuideTitle'],
   ['/settings', 'settings'],
   ['/messages', 'messages'],
   ['/notifications', 'notifications'],

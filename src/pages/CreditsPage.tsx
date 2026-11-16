@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AlertTriangle, Check, ChevronRight, Copy, Loader2, Zap, Wallet, TrendingUp, Activity, FileText, Clock } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { openMessages } from '../lib/desktopMessages';
@@ -520,6 +520,7 @@ export function CreditsPage() {
         {view === null && (
           <div className="ui-list-page">
             <p className="text-sm font-semibold text-muted-foreground">{t('creditsPageSubtitle')}</p>
+            <Link to="/panfilo" className="text-sm font-black text-accent">PANFILO.ai</Link>
 
             {(isLow || isPlanEndingSoon) && (
               <div className="ui-card" role="alert">

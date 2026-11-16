@@ -154,8 +154,6 @@ export function isTurnAssistant(value: unknown): value is TurnAssistantId {
   return value === "discovery" || value === "interview";
 }
 
-export type ChatTier = "fast" | "reasoning";
-
 export interface ModelMessage {
   role: string;
   content: string;
@@ -1158,8 +1156,8 @@ export function interviewPlan(
             contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType, data } }] }],
             generationConfig: { maxOutputTokens: VISION_MAX_OUTPUT_TOKENS },
           });
-          if (!vision.ok) return { upstream: null, stage: "vision", modelId: d.visionModelId };
-          return { upstream: syntheticUpstream(vision.text, vision.usage), stage: "vision", modelId: d.visionModelId };
+          if (!vision.ok) return { upstream: null, stage: "vision", modelId: vision.modelId || d.visionModelId };
+          return { upstream: syntheticUpstream(vision.text, vision.usage), stage: "vision", modelId: vision.modelId || d.visionModelId };
         },
       };
     },

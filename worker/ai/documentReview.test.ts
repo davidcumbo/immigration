@@ -154,6 +154,15 @@ describe('runDocumentReview', () => {
     expect(deps.usage.settle).not.toHaveBeenCalled();
   });
 
+  it('records and settles the model that read the file when that is not the one reserved', async () => {
+    const { deps, records } = setup({
+      callVision: vi.fn(async () => ({ ok: true, status: 200, text: '{"status":"approved","feedback":"Passaporte válido.","suggestions":[]}', usage: { inputTokens: 800, outputTokens: 90 }, modelId: 'claude-haiku-5-5' })),
+    });
+    expect((await runDocumentReview({ documentId: DOC, language: 'pt' }, deps)).status).toBe(200);
+    expect(deps.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ modelId: 'claude-haiku-5-5', inputTokens: 800, outputTokens: 90 }));
+    expect(JSON.parse(records[0].review).model_id).toBe('claude-haiku-5-5');
+  });
+
   it('returns the plan limit unchanged and calls no model', async () => {
     const limit = { type: 'advanced', resetsAt: null, planCode: null, planName: null, sessionLimit: 0, weeklyLimit: 0, weeklyAdvancedLimit: 100, cost: 12, balance: 0 } as const;
     const { deps } = setup({

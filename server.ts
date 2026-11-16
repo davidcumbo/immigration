@@ -45,12 +45,12 @@ function checkRateLimit(userId: string): { allowed: boolean; retryAfter: number 
   return { allowed: true, retryAfter: 0 };
 }
 
-// --- GLM-4.7-Flash chat (mirrors worker/index.ts's /api/chat for local `npm run dev`) ---
+// --- Journey chat (mirrors worker/index.ts's /api/chat for local `npm run dev`) ---
 const CHAT_RATE_LIMIT_MAX = 100; // streaming chat messages per user per hour
 const CHAT_RATE_LIMIT_WINDOW_MS = 3_600_000;
 const CHAT_MAX_MESSAGES = 40;
 const CHAT_MAX_CHARS = 6000;
-const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
+const JOURNEY_CHAT_MODEL = "@cf/zai-org/glm-5.3-flash";
 const MAX_JSON_BYTES = "5mb"; // accommodates compressed vision inputs; uploads stay on R2
 const MAX_CHAT_TOKENS = 4096;
 const MAX_GENERATION_TOKENS = 8192;
@@ -474,7 +474,7 @@ async function startServer() {
       const url = gatewayId
         ? `https://gateway.ai.cloudflare.com/v1/${accountId}/${gatewayId}/compat/chat/completions`
         : `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`;
-      const glmModel = gatewayId ? `workers-ai/${GLM_MODEL}` : GLM_MODEL;
+      const journeyModel = gatewayId ? `workers-ai/${JOURNEY_CHAT_MODEL}` : JOURNEY_CHAT_MODEL;
 
       const upstream = await fetch(url, {
         method: "POST",
@@ -485,18 +485,14 @@ async function startServer() {
           "x-session-affinity": `himmih-${userData.user.id}`,
         },
         body: JSON.stringify({
-          model: glmModel,
+          model: journeyModel,
           messages: [{ role: "system", content: withServerSafetyRules(baseSystem) }, ...datedMessages],
           stream: true,
-          // GLM-4.7-Flash bills its internal reasoning pass against max_tokens, so a low
-          // cap can exhaust the budget before any final content is emitted.
-          max_tokens: typeof req.body?.max_tokens === "number" && Number.isFinite(req.body.max_tokens)
-            ? Math.min(MAX_CHAT_TOKENS, Math.max(1, Math.trunc(req.body.max_tokens))) : 3072,
+          max_completion_tokens: typeof req.body?.max_tokens === "number" && Number.isFinite(req.body.max_tokens)
+            ? Math.min(MAX_CHAT_TOKENS, Math.max(1, Math.trunc(req.body.max_tokens))) : 1536,
           temperature: typeof req.body?.temperature === "number" && Number.isFinite(req.body.temperature)
             ? Math.min(2, Math.max(0, req.body.temperature)) : 0.7,
-          ...(req.body?.reasoning_effort === "low" || req.body?.reasoning_effort === "medium" || req.body?.reasoning_effort === "high"
-            ? { reasoning_effort: req.body.reasoning_effort }
-            : {}),
+          reasoning_effort: "low",
         }),
       });
 
