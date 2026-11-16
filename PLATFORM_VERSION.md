@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.105** |
-| **Name** | The chat avatar opens PANFILO.ai |
-| **Declared** | 2026-11-16 |
+| **Version** | **1.0.106** |
+| **Name** | The guide blur covers the whole platform |
+| **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.106 contents
+
+- The first-visit guide blurs the whole platform; only the step's target stays sharp
+- The focus ring pulses by the same number of pixels on every side
 
 ## 1.0.105 contents
 

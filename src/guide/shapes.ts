@@ -61,7 +61,10 @@ export function cutOutMask(screen: { width: number; height: number }, hole: { le
   const h = Math.ceil(screen.height);
   const outer: Cmd[] = [['M', 0, 0], ['L', w, 0], ['L', w, h], ['L', 0, h], ['Z']];
   const d = toPath([...outer, ...roundedRect(hole.left, hole.top, hole.width, hole.height, hole.radius)], null);
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><path fill-rule='evenodd' d='${d}'/></svg>`;
+  // White, stretched to the layer. A default black fill is invisible under a luminance mask
+  // (Firefox, Safari), so the blur never reached the rest of the platform. `none` stops a
+  // "meet" fit from letterboxing a sharp strip along the edges when the box and the window differ.
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}' preserveAspectRatio='none'><path fill='white' fill-rule='evenodd' d='${d}'/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 

@@ -89,6 +89,20 @@ function firstDrawn(selector: string): { el: HTMLElement; rect: DOMRect } | null
 
 const isDrawn = (selector: string) => firstDrawn(selector) !== null;
 
+/**
+ * The box the blur has to cover: every pixel the platform draws, not a short `innerHeight`
+ * (browser chrome, the safe area, a frozen first measure). The mask is stretched onto the
+ * fixed layer, so this and that layer stay the same size and the hole does not warp.
+ */
+export function guideViewport(): { width: number; height: number } {
+  if (typeof window === 'undefined') return { width: 0, height: 0 };
+  const root = document.documentElement;
+  const visual = window.visualViewport;
+  const width = Math.max(window.innerWidth, root?.clientWidth ?? 0, visual ? visual.offsetLeft + visual.width : 0);
+  const height = Math.max(window.innerHeight, root?.clientHeight ?? 0, visual ? visual.offsetTop + visual.height : 0);
+  return { width: Math.ceil(width), height: Math.ceil(height) };
+}
+
 /** The rectangle of the screen the member can actually see (visual viewport, not the layout window). */
 export function visibleFrame(): { top: number; left: number; right: number; bottom: number } {
   const band = visibleScreen();
@@ -287,6 +301,9 @@ export function spotlight(view: View) {
     borderRadius: hole.borderRadius + 2,
   };
   const mask = cutOutMask(view.screen, { ...hole, radius: hole.borderRadius });
+  // Same box as the mask, pinned to the viewport origin. `inset: 0` in the stylesheet is the
+  // floor; these pixels keep the hole lined up with the ring when the window is larger than
+  // `innerHeight` alone.
   // The four panels around the cut-out that take the taps meant for the rest of the screen (the owner, 2026-11-07:
   // "quando ofuscado outros botões não podem manusear"). A mask cuts the blur but not the hit-test, so the screen
   // under the blur is kept from the member's finger by these instead; the target and the bubble stay free.
@@ -300,7 +317,20 @@ export function spotlight(view: View) {
     panel(0, hole.top, hole.left, hole.height),
     panel(right, hole.top, width - right, hole.height),
   ];
-  return { dim: { maskImage: mask, WebkitMaskImage: mask }, ring, blocks };
+  return {
+    dim: {
+      maskImage: mask,
+      WebkitMaskImage: mask,
+      maskSize: '100% 100%',
+      WebkitMaskSize: '100% 100%',
+      maskRepeat: 'no-repeat',
+      WebkitMaskRepeat: 'no-repeat',
+      width: view.screen.width,
+      height: view.screen.height,
+    },
+    ring,
+    blocks,
+  };
 }
 
 export interface GuideHostProps {
@@ -481,6 +511,14 @@ export function GuideHost({
         && frozen.which === decision.found.which
       ) {
         targetRef.current = el;
+        // The ring stays put. The blur's box follows the window, or a short first measure
+        // leaves the navbar, the rail and the bottom bar sharp.
+        const screen = guideViewport();
+        if (screen.width !== frozen.screen.width || screen.height !== frozen.screen.height) {
+          const next = { ...frozen, screen };
+          viewRef.current = next;
+          setView(next);
+        }
         return;
       }
       const next: View = {
@@ -489,7 +527,7 @@ export function GuideHost({
         which: decision.found.which,
         box: boxOf(el.getBoundingClientRect()),
         radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12,
-        screen: { width: window.innerWidth, height: window.innerHeight },
+        screen: guideViewport(),
       };
       targetRef.current = el;
       viewRef.current = next;
