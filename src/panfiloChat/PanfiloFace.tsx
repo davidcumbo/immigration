@@ -15,6 +15,7 @@ export function PanfiloFace({ className, alt = 'Panfilo.ai' }: { className?: str
       height={256}
       decoding="async"
       draggable={false}
+      data-testid="panfilo-avatar"
       className={['pf-face', className].filter(Boolean).join(' ')}
     />
   );

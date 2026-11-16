@@ -11,7 +11,7 @@ import './panfiloChat.css';
  * immitrip.com and on HIMMIH Business (AGENTS.md, "Panfilo.ai chats"):
  *
  *  - a header of round glass controls — back on the left; the name exactly in the centre; on the
- *    right Panfilo.ai's avatar (a spinner while it writes) and "…" for the rest;
+ *    right Panfilo.ai's avatar (a spinner while it writes; a tap opens the PANFILO.ai page) and "…" for the rest;
  *  - each answer under Panfilo.ai's avatar and name, as plain text, large and readable, with copy /
  *    read aloud / star under it;
  *  - a blue status line while it writes;
@@ -141,6 +141,22 @@ function RoundMenu({ label, icon, items, className, align = 'end', placement = '
   );
 }
 
+/** On HIMMIH Business and Ads, /panfilo is that product's own screen, so the guide stays on immitrip.com. */
+function panfiloGuideHref(hostname: string): string {
+  if (hostname === 'business.localhost' || hostname.startsWith('business.') || hostname.startsWith('ads.')) {
+    return 'https://immitrip.com/panfilo';
+  }
+  return '/panfilo';
+}
+
+function GuideLink({ className, label, children }: { className: string; label: string; children: ReactNode }) {
+  const href = panfiloGuideHref(typeof window === 'undefined' ? '' : window.location.hostname);
+  if (href.startsWith('https://')) {
+    return <a href={href} className={className} aria-label={label} title={label}>{children}</a>;
+  }
+  return <Link to={href} className={className} aria-label={label} title={label}>{children}</Link>;
+}
+
 export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, menuItems, menuLabel, floating }: {
   title: string;
   subtitle?: string;
@@ -167,9 +183,9 @@ export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, me
         {subtitle && <span className="pf-header-subtitle">{subtitle}</span>}
       </div>
       <div className="pf-header-side">
-        <span className={join('pf-round pf-round--status', busy && 'pf-round--busy')} aria-hidden="true">
-          {busy ? <Loader2 size={24} className="pf-spin" /> : <PanfiloFace className="pf-face--32" />}
-        </span>
+        <GuideLink className={join('pf-round pf-round--status', busy && 'pf-round--busy')} label={title}>
+          {busy ? <Loader2 size={24} className="pf-spin" /> : <PanfiloFace className="pf-face--32" alt="" />}
+        </GuideLink>
         <RoundMenu label={menuLabel} icon={<MoreHorizontal size={22} aria-hidden="true" />} items={menuItems} className="pf-round" />
       </div>
     </div>
