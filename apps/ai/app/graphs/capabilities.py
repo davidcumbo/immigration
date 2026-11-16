@@ -22,23 +22,24 @@ def prefers_portuguese(question: str) -> bool:
 
 
 def is_capability_ask(question: str) -> bool:
-    """Member asking what Panfilo / the platform can do together."""
+    """Explicit "what can you do" only.
+
+    A needle must start the phrase (or follow a space). Substrings inside a real
+    question — "acho que podes", "o que pode acontecer" — are not a platform tour.
+    """
     q = " ".join(question.casefold().split())
     if not q:
         return False
     needles = (
         "o que podes",
         "oque podes",
-        "o que pode",
-        "oque pode",
         "o que fazes",
         "oque fazes",
         "o que fazemos",
         "oque fazemos",
         "o que consegues",
-        "podes fazer",
-        "pode fazer",
-        "por mim",
+        "o que pode fazer",
+        "oque pode fazer",
         "capacidades",
         "funcionalidades",
         "what can you",
@@ -46,13 +47,17 @@ def is_capability_ask(question: str) -> bool:
         "what we do",
         "what can we",
         "your capabilities",
-        "help me with",
-        "ajuda-me",
-        "ajudar-me",
-        "que fazes",
-        "que podes",
     )
-    return any(n in q for n in needles)
+    for needle in needles:
+        start = 0
+        while True:
+            found = q.find(needle, start)
+            if found < 0:
+                break
+            if found == 0 or q[found - 1] == " ":
+                return True
+            start = found + 1
+    return False
 
 
 def trip_capabilities(pt: bool, *, name: str | None = None) -> str:
@@ -231,57 +236,11 @@ def answer_for_agent(
     agent_key = agent.value if isinstance(agent, AgentName) else str(agent or "")
     is_business = agent_key in {AgentName.BUSINESS.value, "business", "business_agent"}
 
+    # Only an explicit "what can you do" gets a written tour. Every other question is
+    # answered by the model (case_intake). There is no canned intro to fall back to —
+    # that text was answering the wrong thing on Trip and Business.
     if is_capability_ask(question):
         if is_business:
             return business_capabilities(pt, name=name, org_name=org_name)
         return trip_capabilities(pt, name=name)
-
-    # Non-capability short answers stay agent-aware (never give travel copy to Business).
-    if is_business:
-        if pt:
-            org_bit = f" na «**{org_name}**»" if org_name else ""
-            return (
-                f"Olá{(', ' + name) if name else ''}. Sou o **Panfilo.ai** para negócio{org_bit}. "
-                "Trabalhamos **casos** de emigração/vistos, **loja**, **Talent**, **Ads**, relocação, "
-                "relatórios e a organização neste mesmo chat — com **cartões de confirmação**. "
-                "Pergunta «o que podes fazer» para a lista completa, ou diz o que precisas agora."
-            )
-        org_bit = f" at «**{org_name}**»" if org_name else ""
-        return (
-            f"Hi{(', ' + name) if name else ''}. I am **Panfilo.ai** for business{org_bit}. "
-            "We work emigration/visa **cases**, **shop**, **Talent**, **Ads**, relocation, reports and the "
-            "organization in this same chat — with **confirmation cards**. "
-            "Ask «what can you do» for the full list, or tell me what you need now."
-        )
-
-    who = f", {name}" if name else ""
-    has_plan = bool(journey)
-    if pt:
-        if has_plan:
-            return (
-                f"Olá{who}. O teu plano no **Painel de Viagem** já está neste caso — continuo a partir daí. "
-                "Ajudo com o processo completo e com tudo o que a **HIMMIH TRIP** tem (comunidade, empregos, "
-                "alojamento, especialistas, loja, marcações…). "
-                "Não prometo aprovação de visto. Alterações passam pelo **cartão de confirmação**. "
-                "Pergunta «o que podes fazer» para a lista completa, ou diz por onde queres seguir."
-            )
-        return (
-            f"Olá{who}. Sou o **Panfilo.ai** da **HIMMIH TRIP** — processo de viagem/emigração e toda a plataforma "
-            "(**Painel de Viagem**, comunidade, empregos, alojamento, especialistas, loja, marcações…). "
-            "Não sou um escritório de advogados e nunca garanto aprovação de visto. "
-            "Pergunta «o que podes fazer» para a lista completa, ou diz de que país partes e para onde queres ir."
-        )
-    if has_plan:
-        return (
-            f"Hi{who}. Your **Travel Dashboard** plan is already on this case — I will keep working from it. "
-            "I help with the full travel process and everything on **HIMMIH TRIP** (community, jobs, housing, "
-            "specialists, shop, bookings…). "
-            "I never promise a visa will be approved. Changes use the **confirmation card**. "
-            "Ask «what can you do» for the full list, or tell me where you want to go next."
-        )
-    return (
-        f"Hi{who}. I am **Panfilo.ai** on **HIMMIH TRIP** — full travel/emigration process and the whole platform "
-        "(**Travel Dashboard**, community, jobs, housing, specialists, shop, bookings…). "
-        "I am not a law firm and I never guarantee a visa outcome. "
-        "Ask «what can you do» for the full list, or tell me where you leave from and where you want to go."
-    )
+    return ""

@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.101** |
-| **Name** | Panfilo answers the question again (Trip + Business) |
+| **Version** | **1.0.102** |
+| **Name** | Panfilo no longer has a canned intro to fall back to |
 | **Declared** | 2026-11-16 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.102 contents
+
+- Removed the canned Trip/Business intro (`answer_for_agent` no longer answers ordinary questions)
+- Ordinary questions no longer fall back to that intro when the model is quiet
+- "What can you do" stays a curated list; "ajuda-me", "acho que podes" and "o que pode acontecer" stay on the model
 
 ## 1.0.101 contents
 
