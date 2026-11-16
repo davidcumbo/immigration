@@ -8,8 +8,9 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from app.core.assistant_model import stream_assistant_answer
 from app.core.repeat_memory import needs_regulation_lookup
-from app.graphs.capabilities import answer_for_agent
+from app.graphs.capabilities import answer_for_agent, is_capability_ask
 from app.schemas.agent import AgentAnswer, AgentName, ConfidenceLevel
 from app.tools.base import AtomicTool, ToolContext
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool
@@ -208,9 +209,27 @@ async def run_intake_turn(
         return state
 
     jurisdiction = state.get("jurisdiction") or ""
-    if not needs_regulation_lookup(state.get("user_message") or ""):
+    question = state.get("user_message") or ""
+    if not needs_regulation_lookup(question):
         context = state.get("member_context") if isinstance(state.get("member_context"), dict) else None
-        text = answer_from_member_context(context, state.get("user_message") or "", agent=agent)
+        # Curated platform tours stay fixed. Everything else uses the journey model
+        # (Trip vs Business prompts) so Social and Business stop getting canned intros.
+        if not is_capability_ask(question):
+            spoken = await stream_assistant_answer(question, agent=agent, context=context)
+            if spoken and isinstance(spoken.get("text"), str) and spoken["text"].strip():
+                state["answer"] = {
+                    "text": spoken["text"].strip(),
+                    "citations": [],
+                    "confidence": ConfidenceLevel.LOW.value,
+                    "jurisdiction": jurisdiction or None,
+                    "requires_human_review": False,
+                    "visa_approval_claimed": False,
+                    "from_model": True,
+                    "agent": agent.value,
+                }
+                state["errors"] = errors
+                return state
+        text = answer_from_member_context(context, question, agent=agent)
         state["answer"] = {
             "text": text,
             "citations": [],
@@ -218,7 +237,7 @@ async def run_intake_turn(
             "jurisdiction": jurisdiction or None,
             "requires_human_review": False,
             "visa_approval_claimed": False,
-            "from_member_context": bool(context),
+            "from_member_context": bool(context) or is_capability_ask(question),
             "agent": agent.value,
         }
         state["errors"] = errors
