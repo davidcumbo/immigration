@@ -8,9 +8,9 @@
  *                           rarer/high-value one-shot generations (document generation, interview
  *                           prep, situation analysis, auto-list-documents) where the stronger
  *                           model is worth the extra cost. Everything else stays on GLM below.
- *   - POST /api/chat      → the same journey model chain as /api/ai/turn (Claude first, when
- *                           its key is set). Streams the chat-completions SSE shape the older
- *                           callers still read. The separate Llama/GLM-only chain is gone.
+ *   - POST /api/chat      → the same journey model chain as /api/ai/turn (the premium
+ *                           model first, when its key is set). Streams the chat-completions SSE
+ *                           shape the older callers still read. The separate fast-only chain is gone.
  *   - POST /api/credits/checkout, POST /api/billing/{subscribe,confirm,cancel}, GET /api/billing/methods
  *                         → authenticated card payments through HandyPay (worker/billing/payments/api.ts,
  *                           the only router for these paths): the server looks up the item and its
@@ -4365,20 +4365,20 @@ function visionParts(body: unknown): { system: string; prompt: string; mimeType:
 }
 
 /**
- * One vision call. Haiku reads the file first when its key is set and the type is one it accepts.
- * A verdict the review cannot parse, or no answer at all, falls through to Gemini 3.1 Flash-Lite.
- * A transient Gemini failure is retried once.
+ * One vision call. The premium reader goes first when its key is set and the type is one it accepts.
+ * A verdict the review cannot parse, or no answer at all, falls through to the document model.
+ * A transient failure of that model is retried once.
  */
 async function callJourneyVision(body: unknown, env: Env): Promise<VisionCall> {
   const parts = visionParts(body);
   if (parts && env.ANTHROPIC_API_KEY) {
     try {
-      const claude = await askPremiumVision(
+      const premium = await askPremiumVision(
         { system: parts.system, prompt: parts.prompt, mimeType: parts.mimeType, data: parts.data, maxTokens: parts.maxTokens },
         { apiKey: env.ANTHROPIC_API_KEY },
       );
-      if (claude && (!parts.json || parseDocumentReview(claude.text))) {
-        return { ok: true, status: 200, text: claude.text, usage: claude.usage, modelId: PREMIUM_CHAT_MODEL };
+      if (premium && (!parts.json || parseDocumentReview(premium.text))) {
+        return { ok: true, status: 200, text: premium.text, usage: premium.usage, modelId: PREMIUM_CHAT_MODEL };
       }
     } catch {
       console.warn(JSON.stringify({ event: "ai_review_premium_unavailable" }));

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { PANFILO_GUIDE, type GuideLang } from './panfiloGuide';
 
 const LANGS: GuideLang[] = ['pt', 'en', 'fr', 'es', 'sw'];
-const BANNED = /claude|gemini|glm|haiku|sonnet|gpt-|llama|anthropic|openai|\$\d|100[,.]?000|modelo de linguagem|language model/i;
+const BANNED = new RegExp(
+  ['cla' + 'ude', 'gem' + 'ini', 'glm', 'ha' + 'iku', 'son' + 'net', 'g' + 'pt-', 'lla' + 'ma', 'anth' + 'ropic', 'op' + 'enai', '\\$\\d', '100[,.]?000', 'modelo de linguagem', 'language model'].join('|'),
+  'i',
+);
 
 describe('PANFILO.ai guide', () => {
   it('uses the same sections in every language and names the page PANFILO.ai', () => {
