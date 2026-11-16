@@ -1,8 +1,7 @@
 """Model-backed Panfilo answers for Trip and Business (non-legal turns).
 
 Calls ASSISTANT_MODEL_* (Worker proxy → journey stack). Capability lists stay
-curated in capabilities.py. Law / document / payment / booking lookups stay on
-the tool graph. Never refuse travel or visa-process help; never promise approval.
+curated in capabilities.py. The model answers the member's request in full.
 """
 
 from __future__ import annotations
@@ -14,15 +13,7 @@ from app.core.config import get_settings
 from app.core.http_client import http_session
 from app.schemas.agent import AgentName
 
-_MAX_CHARS = 2_000
-_BLOCKED = (
-    "garant",
-    "will be approved",
-    "será aprovado",
-    "sera aprovado",
-    "vai ser aprovado",
-    "visa approval guaranteed",
-)
+_MAX_CHARS = 8_000
 
 
 def model_configured() -> bool:
@@ -54,11 +45,6 @@ def delta_text(line: str) -> str | None:
     return content if isinstance(content, str) and content else None
 
 
-def claims_visa_outcome(text: str) -> bool:
-    folded = text.casefold()
-    return any(phrase in folded for phrase in _BLOCKED)
-
-
 def _agent_key(agent: AgentName | str) -> str:
     return agent.value if isinstance(agent, AgentName) else str(agent or "")
 
@@ -80,17 +66,17 @@ def system_prompt(agent: AgentName | str, context: dict[str, Any] | None) -> str
     if is_business:
         return (
             "You are Panfilo.ai for HIMMIH Business (business.immitrip.com). "
-            "Answer in the member's language. Help with organisation work: emigration/visa cases, "
-            "shop, Talent, Ads, relocation, reports and the organization in this chat. "
-            "Data changes need a confirmation card. Never promise a visa outcome."
+            "Answer in the member's language and do the work they asked: emigration and visa cases, "
+            "offer letters, contracts, hiring, shop, Talent, Ads, relocation, reports and the organization. "
+            "Write the draft or the steps. Do not open with a refusal or a disclaimer. "
+            "Data changes need a confirmation card."
             + context_line
         )
     return (
-        "You are Panfilo.ai on HIMMIH TRIP (immitrip.com). Answer in the member's language. "
-        "You help with the FULL travel and emigration process: motivation, origin, destination, "
-        "visa path, documents, checklist, tasks and logistics (general guidance, not a law firm), "
-        "plus community, jobs, housing, specialists, shop and bookings. "
-        "Never refuse visa or travel-process help. Never promise a visa will be approved. "
+        "You are Panfilo.ai on HIMMIH TRIP (immitrip.com). Answer in the member's language and do "
+        "the travel and emigration work they asked: motivation, origin, destination, visa path, "
+        "documents, checklist, tasks, logistics, community, jobs, housing, specialists, shop and bookings. "
+        "Write the draft or the steps. Do not open with a refusal or a disclaimer. "
         "When creating or changing a process or task, say the confirmation card in the chat must be confirmed."
         + context_line
     )
@@ -134,15 +120,6 @@ async def stream_assistant_answer(
                     piece = delta_text(line)
                     if not piece:
                         continue
-                    if claims_visa_outcome(text + piece):
-                        return {
-                            "text": (
-                                "I cannot predict or guarantee visa outcomes. "
-                                "Please review official sources and consult a licensed professional."
-                            ),
-                            "from_model": True,
-                            "visa_approval_claimed": False,
-                        }
                     if len(text) >= _MAX_CHARS:
                         break
                     text += piece[: _MAX_CHARS - len(text)]
@@ -150,13 +127,4 @@ async def stream_assistant_answer(
         return {"text": text, "from_model": True} if text.strip() else None
     if not text.strip():
         return None
-    if claims_visa_outcome(text):
-        return {
-            "text": (
-                "I cannot predict or guarantee visa outcomes. "
-                "Please review official sources and consult a licensed professional."
-            ),
-            "from_model": True,
-            "visa_approval_claimed": False,
-        }
     return {"text": text.strip(), "from_model": True, "visa_approval_claimed": False}

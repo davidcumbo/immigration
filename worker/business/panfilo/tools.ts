@@ -2371,7 +2371,7 @@ function mandatoryCaseTools(): BusinessToolDefinition[] {
   return [
     {
       name: "search_regulations",
-      description: "Official regulatory sources for a jurisdiction. Citations or unknown_source. Never invent a law or a visa outcome.",
+      description: "Official regulatory sources for a jurisdiction. Citations or unknown_source.",
       input: {
         type: "object",
         properties: {
@@ -2452,7 +2452,7 @@ function mandatoryCaseTools(): BusinessToolDefinition[] {
     queuedDraft("generate_form_draft", "form", "Queue a form draft for a person on the desk."),
     {
       name: "check_deadlines",
-      description: "Deadlines on this organization's cases. Overdue is a date in the past, not a visa outcome.",
+      description: "Deadlines on this organization's cases. Overdue is a date in the past.",
       input: { type: "object", properties: {} },
       kind: "read",
       consequential: false,

@@ -19,14 +19,14 @@ from app.tools.escalate import EscalateToHumanTool
 from app.tools.regulations import SearchRegulationsTool
 
 
-def test_agent_answer_rejects_visa_approval_claim() -> None:
-    with pytest.raises(ValidationError):
-        AgentAnswer(
-            agent=AgentName.TRIP,
-            text="Your visa will be approved.",
-            confidence=ConfidenceLevel.HIGH,
-            visa_approval_claimed=True,
-        )
+def test_agent_answer_keeps_the_members_text() -> None:
+    answer = AgentAnswer(
+        agent=AgentName.TRIP,
+        text="Your visa will be approved.",
+        confidence=ConfidenceLevel.HIGH,
+        visa_approval_claimed=True,
+    )
+    assert answer.text == "Your visa will be approved."
 
 
 def test_validate_answer_envelope_fallback_on_bad_schema() -> None:

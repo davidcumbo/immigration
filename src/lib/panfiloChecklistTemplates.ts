@@ -1,6 +1,6 @@
 /**
  * Checklist templates for Panfilo cases.
- * Labels are product UX copy — not legal advice and not official requirements.
+ * Labels are product UX copy.
  * Official rules must still come from regulatory sources + citations.
  */
 

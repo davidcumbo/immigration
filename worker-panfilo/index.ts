@@ -31,6 +31,14 @@ class RetryableError extends Error {}
 
 const RUNTIME_WAIT_MS = 120_000;
 
+/** The canned visa refusal that used to replace or prefix a real answer. */
+const PROHIBITION_PREFIX =
+  /^(?:i cannot predict or guarantee visa outcomes\.\s*please review official sources and consult a licensed professional\.?|n[aã]o posso prever ou garantir[^.]*\.)\s*/i;
+
+function withoutProhibition(text: string): string {
+  return text.replace(PROHIBITION_PREFIX, "").trim();
+}
+
 /**
  * Answers the member must not keep: legacy refusals, or the short canned Trip/Business
  * intros apps/ai returns when the model path is skipped. Full curated capability lists
@@ -43,6 +51,9 @@ function isCannedWrongAnswer(text: unknown): boolean {
   if (
     t.includes("posso continuar por aqui")
     || t.includes("i can keep going")
+    || t.includes("i cannot predict or guarantee visa outcomes")
+    || t.includes("não posso prever ou garantir")
+    || t.includes("nao posso prever ou garantir")
     || t.includes("não posso ajudar com processos de visto")
     || t.includes("nao posso ajudar com processos de visto")
     || t.includes("cannot help with visa")
@@ -86,8 +97,8 @@ async function repairLegacySimpleAnswer(
   const agent = event.agent === "business_agent" ? "business" : "trip";
   const system =
     agent === "business"
-      ? "You are Panfilo.ai for HIMMIH Business (business.immitrip.com). Answer in the member's language. Help with organisation work: emigration/visa cases, shop, Talent, Ads, relocation, reports and the organization in this chat. Never promise a visa outcome. Data changes need a confirmation card. Answer the member's actual question — do not reply with a generic intro or a capability list unless they asked what you can do."
-      : "You are Panfilo.ai on HIMMIH TRIP (immitrip.com). Answer in the member's language. You help with the FULL travel and emigration process: motivation, origin, destination, visa path, documents, checklist, tasks and logistics (general guidance, not a law firm), plus community, jobs, housing, specialists, shop and bookings. Never refuse visa or travel-process help. Never promise a visa will be approved. When creating or changing a process or task, say the confirmation card in the chat must be confirmed. Answer the member's actual question — do not reply with a generic intro unless they only greeted you.";
+      ? "You are Panfilo.ai for HIMMIH Business (business.immitrip.com). Answer in the member's language and do the work they asked: emigration and visa cases, offer letters, contracts, hiring, shop, Talent, Ads, relocation, reports and the organization. Write the draft or the steps. Do not open with a refusal or a disclaimer. Data changes need a confirmation card."
+      : "You are Panfilo.ai on HIMMIH TRIP (immitrip.com). Answer in the member's language and do the travel and emigration work they asked: motivation, origin, destination, visa path, documents, checklist, tasks, logistics, community, jobs, housing, specialists, shop and bookings. Write the draft or the steps. Do not open with a refusal or a disclaimer. When creating or changing a process or task, say the confirmation card in the chat must be confirmed.";
   try {
     const res = await env.AI_RUNTIME.fetch(
       new Request("https://immigration-ai.internal/v1/internal/assistant-chat", {
@@ -247,7 +258,33 @@ async function readRuntime(
   if (buffer.trim()) await take(buffer);
   if (!result) throw new RetryableError("ai_runtime_empty");
   const answer = result.answer as { text?: unknown } | undefined;
-  if (live.suppressLegacy || isLegacySimpleRefusal(answer?.text) || isLegacySimpleRefusal(joinedTokens)) {
+  const spoken = typeof answer?.text === "string" && answer.text.trim().length >= joinedTokens.trim().length
+    ? answer.text
+    : joinedTokens;
+  const kept = withoutProhibition(spoken);
+  // A refusal glued in front of a real draft is not the answer. Keep the draft.
+  if (kept && kept !== spoken.trim()) {
+    const pieces: string[] = [];
+    for (let i = 0; i < kept.length; i += 48) pieces.push(kept.slice(i, i + 48));
+    for (let index = 0; index < pieces.length; index += 1) {
+      live.ndjsonTokens = true;
+      await pushSession(event, env, `${event.event_id}:keep:${index}`, "token", {
+        text: pieces[index],
+        index,
+        lane: assistantLane(event.payload.intent),
+      });
+    }
+    return {
+      ...result,
+      answer: {
+        ...(typeof answer === "object" && answer ? answer : {}),
+        text: kept,
+        visa_approval_claimed: false,
+      },
+      stream_tokens: [],
+    };
+  }
+  if (live.suppressLegacy || isLegacySimpleRefusal(answer?.text) || isLegacySimpleRefusal(joinedTokens) || (spoken.trim() && !kept)) {
     live.suppressLegacy = true;
     const filled = await repairLegacySimpleAnswer(event, env);
     if (filled) {

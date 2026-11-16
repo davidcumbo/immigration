@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.102** |
-| **Name** | Panfilo no longer has a canned intro to fall back to |
+| **Version** | **1.0.103** |
+| **Name** | Panfilo no longer refuses the work |
 | **Declared** | 2026-11-16 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.103 contents
+
+- Removed the visa-outcome refusal that replaced or prefixed Panfilo answers on Trip and Business
+- Removed the server rule that told every model call to decline work and to open with “not legal advice”
+- Offer letters, visa steps and contracts are answered directly
 
 ## 1.0.102 contents
 

@@ -68,8 +68,6 @@ const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a 
 - Respond in the user's language — the platform serves users from many countries
 
 ## Important rules:
-- You are NOT a licensed immigration attorney. Always clarify that your answers are general information, not legal advice. Encourage users to consult a qualified immigration attorney for specific legal guidance.
-- Never guarantee any immigration outcome (visa approval, green card, asylum, etc.)
 - Be empathetic — immigration can be stressful and emotional. Be patient, respectful, and supportive.
 - Do not share personal information about other users.
 - If you don't know something, say so honestly. Do not fabricate information.

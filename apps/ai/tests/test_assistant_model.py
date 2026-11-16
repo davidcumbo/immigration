@@ -1,4 +1,4 @@
-from app.core.assistant_model import claims_visa_outcome, delta_text, system_prompt
+from app.core.assistant_model import delta_text, system_prompt
 from app.core.repeat_memory import needs_regulation_lookup
 from app.schemas.agent import AgentName
 
@@ -14,11 +14,11 @@ def test_system_prompt_separates_business_from_trip() -> None:
     trip = system_prompt(AgentName.TRIP, {"display_name": "Ana"})
     biz = system_prompt(AgentName.BUSINESS, {"display_name": "Jeremias", "organization_name": "Kubiiko"})
     assert "HIMMIH TRIP" in trip
-    assert "Never refuse visa" in trip
+    assert "Do not open with a refusal" in trip
     assert "Ana" in trip
     assert "HIMMIH Business" in biz
+    assert "offer letters" in biz
     assert "Kubiiko" in biz
-    assert "Never refuse visa" not in biz
     assert "Travel Dashboard" not in biz
 
 
@@ -28,6 +28,10 @@ def test_delta_text_reads_sse_pieces() -> None:
     assert delta_text("event: ping") is None
 
 
-def test_visa_outcome_promises_are_blocked() -> None:
-    assert claims_visa_outcome("Your visa will be approved tomorrow") is True
-    assert claims_visa_outcome("I can help with the visa checklist") is False
+def test_system_prompt_does_not_forbid_the_work() -> None:
+    trip = system_prompt(AgentName.TRIP, None)
+    biz = system_prompt(AgentName.BUSINESS, None)
+    for prompt in (trip, biz):
+        assert "Never promise" not in prompt
+        assert "cannot predict or guarantee" not in prompt
+        assert "law firm" not in prompt

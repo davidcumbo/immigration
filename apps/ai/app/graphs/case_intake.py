@@ -78,14 +78,6 @@ def validate_answer_envelope(raw: dict[str, Any], agent: AgentName) -> AgentAnsw
             refusal_reason=f"schema_validation_failed:{exc.error_count()}",
             visa_approval_claimed=False,
         )
-    if answer.visa_approval_claimed:
-        answer.visa_approval_claimed = False
-        answer.requires_human_review = True
-        answer.refusal_reason = "visa_approval_claim_blocked"
-        answer.text = (
-            "I cannot predict or guarantee visa outcomes. "
-            "Please review official sources and consult a licensed professional."
-        )
     return answer
 
 
@@ -95,7 +87,6 @@ def law_without_source(question: str) -> str:
     understood = f"I understand the question as: {asked}. " if asked else ""
     return (
         understood
-        + "This is a general explanation of the question, not a cited law. "
         + "Check the official sources of that country for the current rule."
     )
 
@@ -136,8 +127,7 @@ async def run_tool_intent(state: CaseIntakeState, tool: AtomicTool) -> CaseIntak
         data["text"] = (
             "Vou abrir o teu processo de viagem neste caso. "
             "Confirma no cartão da conversa para o rascunho ficar guardado — "
-            "depois seguimos com origem, destino, visto, documentos e tarefas. "
-            "Nunca garanto aprovação de visto."
+            "depois seguimos com origem, destino, visto, documentos e tarefas."
         )
         data["confidence"] = ConfidenceLevel.LOW.value
     state["answer"] = data
@@ -285,8 +275,7 @@ async def run_intake_turn(
             text += " A person was not queued. Nothing was sent."
     else:
         text = (
-            "Here is what active official sources support for this question. "
-            "This is not legal advice and does not predict visa outcomes."
+            "Here is what active official sources support for this question."
         )
     raw_answer = {
         "text": text,
