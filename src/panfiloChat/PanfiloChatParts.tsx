@@ -141,20 +141,13 @@ function RoundMenu({ label, icon, items, className, align = 'end', placement = '
   );
 }
 
-/** On HIMMIH Business and Ads, /panfilo is that product's own screen, so the guide stays on immitrip.com. */
-function panfiloGuideHref(hostname: string): string {
-  if (hostname === 'business.localhost' || hostname.startsWith('business.') || hostname.startsWith('ads.')) {
-    return 'https://immitrip.com/panfilo';
-  }
-  return '/panfilo';
-}
-
 function GuideLink({ className, label, children }: { className: string; label: string; children: ReactNode }) {
-  const href = panfiloGuideHref(typeof window === 'undefined' ? '' : window.location.hostname);
-  if (href.startsWith('https://')) {
-    return <a href={href} className={className} aria-label={label} title={label}>{children}</a>;
+  const host = typeof window === 'undefined' ? '' : window.location.hostname;
+  // HIMMIH Business and Ads already use /panfilo for their own screen. The guide stays on the social site.
+  if (host === 'business.localhost' || host.startsWith('business.') || host.startsWith('ads.')) {
+    return <a href="https://immitrip.com/panfilo" className={className} aria-label={label} title={label}>{children}</a>;
   }
-  return <Link to={href} className={className} aria-label={label} title={label}>{children}</Link>;
+  return <Link to="/panfilo" className={className} aria-label={label} title={label}>{children}</Link>;
 }
 
 export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, menuItems, menuLabel, floating }: {
