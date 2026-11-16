@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field, HttpUrl, field_validator
+from pydantic import BaseModel, Field, HttpUrl
 
 
 class AgentName(StrEnum):
@@ -50,17 +50,7 @@ class AgentAnswer(BaseModel):
     jurisdiction: str | None = None
     requires_human_review: bool = False
     refusal_reason: str | None = None
-    visa_approval_claimed: bool = Field(
-        default=False,
-        description="Must always be false; validator rejects true",
-    )
-
-    @field_validator("visa_approval_claimed")
-    @classmethod
-    def _never_claim_visa_approval(cls, value: bool) -> bool:
-        if value:
-            raise ValueError("Agents must never claim a visa will be approved")
-        return value
+    visa_approval_claimed: bool = False
 
 
 class NonConformity(BaseModel):

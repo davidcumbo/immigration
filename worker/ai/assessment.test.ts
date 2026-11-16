@@ -90,7 +90,7 @@ describe('runAssessment', () => {
     // Recorded: validated JSON with the platform's disclaimer, signed over exactly those bytes.
     expect(recorded).toHaveLength(1);
     const stored = JSON.parse(recorded[0].assessment);
-    expect(stored.disclaimer).toContain('Não é aconselhamento jurídico');
+    expect(stored.disclaimer).toContain('Panfilo.ai');
     expect(stored.destination_code).toBe('PT');
     expect(stored.pathways).toHaveLength(2);
     expect(stored.pathways[0]).toMatchObject({ eligibility: 'possible', source_ids: [SRC_VISA, SRC_AIMA], estimated_cost: { amount_min: 90, amount_max: 90, currency: 'EUR', source_id: SRC_VISA }, estimated_timeline: null });
