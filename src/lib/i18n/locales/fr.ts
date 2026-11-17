@@ -2425,6 +2425,7 @@ const fr: Record<string, string> = {
   "finishAndListen": "Terminer et écouter",
   "attachImage": "Joindre une image",
   "commentPlaceholder": "Commenter...",
+  "topicSayPlaceholder": "Qu'as-tu à dire ?",
   "commentAnonymously": "Commenter anonymement",
   "sendMessageTitle": "Envoyer le message",
   "migrantMarketTitle": "HIMMIH BUY",

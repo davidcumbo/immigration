@@ -2425,6 +2425,7 @@ const pt: Record<string, string> = {
   "finishAndListen": "Finalizar e ouvir",
   "attachImage": "Anexar imagem",
   "commentPlaceholder": "Comentar...",
+  "topicSayPlaceholder": "Oque tens a dizer?",
   "commentAnonymously": "Comentar anonimamente",
   "sendMessageTitle": "Enviar mensagem",
   "migrantMarketTitle": "HIMMIH BUY",

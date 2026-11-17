@@ -2512,7 +2512,7 @@ export function ChatGroupPage() {
 
                       <input 
                         type="text" 
-                        placeholder=""
+                        placeholder={t('topicSayPlaceholder')}
                         className="chat-message-input min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-sm outline-none focus:border-0 focus:outline-none focus:ring-0"
                         style={{ background: 'transparent', color: '#ffffff', boxShadow: 'none' }}
                         value={inputText}
