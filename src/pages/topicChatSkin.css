@@ -4,19 +4,49 @@
   background: var(--topic-bg);
   color: var(--topic-text);
 }
-/* The chat bar is the platform's bar (the same one an organization's page uses),
-   so the topic colour does not paint it. */
+/* The controls float on the messages. There is no bar under the header and no
+   strip under the field, including the white one a phone leaves at the bottom. */
+.topic-skin > .flex { position: relative; }
 .topic-skin header.ui-bar {
-  margin-right: 0;
-  margin-left: 0;
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 5;
+  margin: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   color: var(--color-foreground);
+  padding-top: max(10px, env(safe-area-inset-top));
 }
 .topic-skin header.ui-bar h1 {
   color: var(--color-foreground);
 }
+@media (max-width: 639px) {
+  body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child {
+    gap: 8px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(.ui-control, .ui-pill) {
+    border: 1px solid var(--ui-glass-border);
+    background: var(--ui-glass-bg);
+    box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
+    -webkit-backdrop-filter: blur(28px) saturate(1.8);
+    backdrop-filter: blur(28px) saturate(1.8);
+  }
+}
 .topic-skin .topic-messages {
+  position: absolute;
+  inset: 0;
   background: var(--topic-bg);
   color: var(--topic-text);
+  padding-top: calc(env(safe-area-inset-top) + 64px);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 56px);
 }
 .topic-skin .topic-muted {
   color: var(--topic-muted);
@@ -38,9 +68,17 @@
   color: var(--topic-muted);
 }
 .topic-skin .topic-composer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  margin: 0;
   background: transparent;
   color: var(--topic-text);
+  pointer-events: none;
 }
+.topic-skin .topic-composer > * { pointer-events: auto; }
 .topic-skin .topic-composer button {
   color: inherit;
 }

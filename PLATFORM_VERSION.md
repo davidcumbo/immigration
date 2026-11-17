@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.121** |
-| **Name** | The chat bar matches the platform |
+| **Version** | **1.0.122** |
+| **Name** | Chat controls sit on the messages |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.122 contents
+
+- The chat header has no bar under it. Its buttons sit on the messages
+- The writing field sits on the messages. The white strip under it on a phone is gone
 
 ## 1.0.121 contents
 
