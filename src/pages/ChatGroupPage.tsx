@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import { enterShortsImmersive, leaveShortsImmersive } from '../lib/shortsImmersive';
 import '../components/organization/organization.css';
 import './topicChatSkin.css';
-import { parseHex, TOPIC_COLORS, topicPalette, topicSkinStyle } from '../lib/topicPalette';
+import { parseHex, TOPIC_COLORS, topicListFill, topicPalette, topicSkinStyle } from '../lib/topicPalette';
 import { livePinnedTopic, topicIdFromSearch } from '../lib/pinnedTopic';
 import { saveOwnPreferences } from '../lib/ownPreferences';
 
@@ -1723,6 +1723,7 @@ export function ChatGroupPage() {
                       const count = topicMessageCounts[topic.id] || 0;
                       const isGeneral = topic.id === 'general';
                       const canDeleteTopic = !isGeneral && (isAdmin || (currentUserId && topic.created_by === currentUserId));
+                      const fill = topicListFill(topic.color || (isGeneral ? '#000000' : groupColor || '#1d9bf0'));
                       return (
                         <div
                           key={topic.id}
@@ -1730,9 +1731,9 @@ export function ChatGroupPage() {
                           tabIndex={0}
                           onClick={() => setCurrentTopicId(topic.id)}
                           onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setCurrentTopicId(topic.id); } }}
-                          className="ui-list-row cursor-pointer"
+                          className="topic-list-card ui-list-row cursor-pointer"
+                          style={{ backgroundColor: fill.background, color: fill.color, borderTopColor: fill.background }}
                         >
-                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: topic.color || groupColor || '#1d9bf0' }} aria-hidden="true" />
                           <span className="ui-list-main">
                             <span className="ui-list-title">{topic.name}</span>
                             {isGeneral && topic.description && (
@@ -1741,7 +1742,7 @@ export function ChatGroupPage() {
                             {/* One line — who opened it, when, how many messages — the name giving way
                                 first on a narrow screen, so no separator is ever left at a line's end. */}
                             <span className="ui-list-desc flex min-w-0 items-center gap-1.5">
-                              <span className="truncate text-foreground" title={`${t('createdBy')} ${isGeneral ? t('administrationLabel') : (topic.creator_name || t('groupMemberFallback'))}`}>
+                              <span className="truncate" title={`${t('createdBy')} ${isGeneral ? t('administrationLabel') : (topic.creator_name || t('groupMemberFallback'))}`}>
                                 {isGeneral ? t('administrationLabel') : (topic.creator_name || t('groupMemberFallback') || 'Membro')}
                               </span>
                               {!isGeneral && topic.created_at && (
@@ -1761,7 +1762,7 @@ export function ChatGroupPage() {
                                 e.stopPropagation();
                                 setPendingConfirm({ kind: 'deleteTopic', topic: { id: topic.id, name: topic.name } });
                               }}
-                              className="ui-control"
+                              className="topic-list-delete"
                               title={t('deleteTopic')}
                               aria-label={`${t('deleteTopic')}: ${topic.name}`}
                             >

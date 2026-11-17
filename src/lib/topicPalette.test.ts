@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOPIC_COLORS, contrast, parseHex, topicPalette } from './topicPalette';
+import { TOPIC_COLORS, contrast, parseHex, topicListFill, topicPalette } from './topicPalette';
 
 const samples = ['#1d9bf0', '#ffff00', '#ff0000', '#00ff00', '#000000', '#ffffff', '#7c3aed', '#f97316'];
 
@@ -25,6 +25,16 @@ describe('topic colours', () => {
       expect(contrast(bg, parseHex(skin.muted)!)).toBeGreaterThanOrEqual(4.5);
       expect(skin.bg).not.toBe(skin.card);
       expect(skin.bg).not.toBe(skin.bar);
+    }
+  });
+
+  it('fills a list card with the topic colour and an ink that reads on it', () => {
+    expect(topicListFill('#000000')).toEqual({ background: '#000000', color: '#ffffff' });
+    expect(topicListFill('#ffffff')).toEqual({ background: '#ffffff', color: '#0a0a0b' });
+    for (const color of TOPIC_COLORS) {
+      const fill = topicListFill(color);
+      expect(fill.background).toBe(color);
+      expect(contrast(parseHex(fill.background)!, parseHex(fill.color)!)).toBeGreaterThan(4.4);
     }
   });
 

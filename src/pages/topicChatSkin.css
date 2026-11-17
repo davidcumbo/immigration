@@ -66,3 +66,25 @@
   background: var(--topic-own);
   color: var(--topic-own-text);
 }
+
+/* A topic in the group list is the colour itself, edge to edge. The ink is the
+   one that still reads on that colour, in any app theme. */
+.topic-list-card,
+.topic-list-card .ui-list-title,
+.topic-list-card .ui-list-desc,
+.topic-list-card .ui-list-chevron {
+  color: inherit;
+}
+.topic-list-card .ui-list-title { font-weight: 700; }
+.topic-list-delete {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+}

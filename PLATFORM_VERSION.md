@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.118** |
-| **Name** | One topic pinned on a profile |
+| **Version** | **1.0.119** |
+| **Name** | Topic list cards wear the topic colour |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.119 contents
+
+- Each topic in the group list is filled, edge to edge, with that topic's colour
+- The colour dot on the row is gone
 
 ## 1.0.118 contents
 
