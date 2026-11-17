@@ -50,9 +50,10 @@ describe('the group page shows only real figures', () => {
 });
 
 describe('every action is one the database performs', () => {
-  it('has no reactions or mute switch that lived only in this browser', () => {
-    expect(PAGE).not.toContain('handleReaction');
-    expect(PAGE).not.toMatch(/\breactions\b/);
+  it('stores a message reaction in the database, and has no mute switch that lived only in this browser', () => {
+    expect(PAGE).toContain('handleReaction');
+    expect(PAGE).toContain('message_reactions');
+    expect(PAGE).toContain('.insert({ message_id: messageId, user_id: userId, emoji })');
     expect(PAGE).not.toContain('setIsMuted');
     expect(PAGE).not.toContain('Silenciar Notificações');
   });
