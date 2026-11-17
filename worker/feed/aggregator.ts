@@ -484,6 +484,41 @@ async function loadHomeLiteShell(
  * RPC, no Shorts playback mint, no Redis following/seen. Still authenticated; blocks are not
  * applied beyond an empty list (client may refresh for a personalized page).
  */
+/**
+ * The shared shell is the same posts for every account. When this viewer has already been
+ * shown some of them, the first page becomes the newest approved posts that are not in
+ * that seen list. A missing vector or a missing archive leaves the shell as it was.
+ */
+async function postsUnseenByViewer(env: AggregatorEnv, token: string, userId: string, payload: HomePagePayload): Promise<HomePagePayload> {
+  let seen: string[] = [];
+  try {
+    const vector = await loadViewerVector(env, token, userId);
+    seen = vector.seenPosts.filter((id) => typeof id === 'string').slice(0, ARCHIVE_SKIP_MAX);
+  } catch {
+    return payload;
+  }
+  if (seen.length === 0) return payload;
+  const onPage = new Set(payload.page.posts.map((post) => post.id));
+  if (!seen.some((id) => onPage.has(id))) return payload;
+  const rows = await loadArchive(env, token, seen, null, null);
+  if (!rows || rows.length === 0) return payload;
+  const pageIds = rows.map((row) => row.id);
+  const cards = await hydratePosts(env, token, pageIds);
+  const posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
+  if (posts.length === 0) return payload;
+  const last = rows.length === HOME_PAGE_SIZE ? rows[rows.length - 1] : null;
+  const cursor: HomeCursor | null = last
+    ? { v: 1, s: HOME_LITE_SESSION_ID, o: 0, p: 0, t: null, a: 1, bc: last.created_at, bi: last.id }
+    : null;
+  return {
+    ...payload,
+    cursor: cursor ? encodeCursor(cursor) : null,
+    page: { ...payload.page, posts },
+    overlay: { ...payload.overlay, stamped: [], reposted: [], saved: [], order: posts.map((post) => post.id) },
+    reasons: Object.fromEntries(posts.map((post) => [post.id, 'recent'])),
+  };
+}
+
 export async function assembleHomePageLite(input: AssembleInput): Promise<HomePagePayload> {
   const { env, token } = input;
   const now = input.now ?? Date.now;
@@ -494,7 +529,12 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
   if (decoded?.s === HOME_LITE_SESSION_ID) {
     const shell = await loadHomeLiteShell(env, token, nowMs, input.warmOnly === true);
     if (decoded.a === 1) {
-      const rows = (await loadArchive(env, token, shell.ranked.map((item) => item.id), decoded.bc ?? null, decoded.bi ?? null)) ?? [];
+      let seen: string[] = [];
+      try {
+        seen = (await loadViewerVector(env, token, input.userId)).seenPosts;
+      } catch { /* the shared head still bounds the page */ }
+      const exclude = cappedIds(shell.ranked.map((item) => item.id), seen);
+      const rows = (await loadArchive(env, token, exclude, decoded.bc ?? null, decoded.bi ?? null)) ?? [];
       const pageIds = rows.map((row) => row.id);
       const cards = await hydratePosts(env, token, pageIds);
       const posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
@@ -558,18 +598,15 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
   }
 
   const shell = await loadHomeLiteShell(env, token, nowMs, input.warmOnly === true);
-  if (input.excludeShorts.length === 0) {
-    return JSON.parse(shell.page0Json) as HomePagePayload;
-  }
-  const payload = page0PayloadFromShell(shell, nowMs);
+  const payload = input.excludeShorts.length === 0
+    ? JSON.parse(shell.page0Json) as HomePagePayload
+    : page0PayloadFromShell(shell, nowMs);
   const exclude = new Set(input.excludeShorts);
-  return {
+  const withShorts = exclude.size === 0 ? payload : {
     ...payload,
-    shorts: {
-      ...payload.shorts,
-      rows: payload.shorts.rows.filter((short) => !exclude.has(short.id)),
-    },
+    shorts: { ...payload.shorts, rows: payload.shorts.rows.filter((short) => !exclude.has(short.id)) },
   };
+  return postsUnseenByViewer(env, token, input.userId, withShorts);
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

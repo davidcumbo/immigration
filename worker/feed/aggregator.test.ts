@@ -724,8 +724,22 @@ describe('assembleHomePageLite', () => {
     expect(decodeCursor(payload.cursor)?.s).toBe(HOME_LITE_SESSION_ID);
     expect(calls).not.toContain('feed_page_overlay');
     expect(calls).not.toContain('feed_viewer_overlay');
-    expect(calls).not.toContain('feed_viewer_vector');
+    expect(calls).toContain('feed_viewer_vector');
     expect(HOME_LITE_SESSION_MAX_IDS).toBeLessThan(HOME_SESSION_MAX_IDS);
+  });
+
+  it('replaces the shared first page when the viewer has already seen those posts', async () => {
+    clearHomeLiteShellForTests();
+    const { fetchMock } = fakeSupabase({
+      feed_viewer_vector: () => ({ ...VECTOR, seenPosts: POOL_POSTS.map((post) => post.id) }),
+      feed_home_archive: () => Array.from({ length: HOME_PAGE_SIZE }, (_, i) => ({ id: uuid(9000 + i), created_at: hoursAgo(80 + i) })),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = await assembleHomePageLite({
+      env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(88),
+    });
+    expect(payload.page.posts.map((post) => post.id)).toEqual(Array.from({ length: HOME_PAGE_SIZE }, (_, i) => uuid(9000 + i)));
+    expect(decodeCursor(payload.cursor)?.a).toBe(1);
   });
 
   it('serves the next lite page from cards already on the shell', async () => {

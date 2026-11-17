@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.107** |
-| **Name** | Home walks past the posts already shown |
+| **Version** | **1.0.108** |
+| **Name** | Home's first page skips posts already seen |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.108 contents
+
+- Opening Home no longer returns the shared first page when those posts are already in the viewer's seen list
+- That first page is the newest approved posts outside that list, and scrolling continues from there
 
 ## 1.0.107 contents
 
