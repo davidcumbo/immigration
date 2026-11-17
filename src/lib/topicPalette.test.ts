@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { TOPIC_COLORS, contrast, parseHex, topicPalette } from './topicPalette';
+
+const samples = ['#1d9bf0', '#ffff00', '#ff0000', '#00ff00', '#000000', '#ffffff', '#7c3aed', '#f97316'];
+
+describe('topic colours', () => {
+  it('offers more than fifty standard colours and none of them repeat', () => {
+    expect(TOPIC_COLORS.length).toBeGreaterThan(50);
+    expect(new Set(TOPIC_COLORS).size).toBe(TOPIC_COLORS.length);
+    for (const color of TOPIC_COLORS) expect(parseHex(color)).not.toBeNull();
+  });
+
+  it('keeps words readable on the background, the card and the sent bubble, for any sample', () => {
+    for (const color of [...samples, ...TOPIC_COLORS]) {
+      const skin = topicPalette(color);
+      const bg = parseHex(skin.bg)!;
+      const card = parseHex(skin.card)!;
+      const own = parseHex(skin.own)!;
+      const bar = parseHex(skin.bar)!;
+      expect(contrast(bg, parseHex(skin.text)!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(card, parseHex(skin.cardText)!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(own, parseHex(skin.ownText)!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(bar, parseHex(skin.text)!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(bg, parseHex(skin.muted)!)).toBeGreaterThanOrEqual(4.5);
+      expect(skin.bg).not.toBe(skin.card);
+      expect(skin.bg).not.toBe(skin.bar);
+    }
+  });
+});

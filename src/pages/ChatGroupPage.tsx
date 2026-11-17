@@ -11,6 +11,8 @@ import { GroupAboutCard, GroupInfoScreen, GroupMembersScreen, GroupRow, GroupRul
 import { createPortal } from 'react-dom';
 import { enterShortsImmersive, leaveShortsImmersive } from '../lib/shortsImmersive';
 import '../components/organization/organization.css';
+import './topicChatSkin.css';
+import { parseHex, TOPIC_COLORS, topicPalette, topicSkinStyle } from '../lib/topicPalette';
 
 /** Expanded chat covers the screen, the way an open Short does, instead of sitting under the site header. */
 function FullChatFrame({ full, children }: { full: boolean; children: React.ReactNode }) {
@@ -43,7 +45,6 @@ import {
   Play,
   MessageSquare,
   Square,
-  UserMinus,
   AlertTriangle,
   ImageOff,
   Lock,
@@ -174,11 +175,6 @@ interface Topic {
   creator_name?: string;
   creator_avatar?: string;
 }
-
-const TOPIC_COLORS = [
-  '#1d9bf0', '#1a8cd8', '#1681c4', '#1274b0', '#0e679c',
-  '#4b5563', '#5f6874', '#737b86', '#818384', '#9a9ca3'
-];
 
 /**
  * Voice notes. The recorder is asked for a container the device can actually produce (iOS
@@ -1142,7 +1138,7 @@ export function ChatGroupPage() {
         name: newTopicName.trim(),
         created_by: userId,
         expires_at: expiresAt.toISOString(),
-        color: selectedColor
+        color: parseHex(selectedColor) ? selectedColor : TOPIC_COLORS[0]
       };
 
       const { data, error } = await supabase
@@ -1799,13 +1795,16 @@ export function ChatGroupPage() {
             ) : (
               /* Topic Chat View */
               <FullChatFrame full={screen === null}>
-              <div className="fixed inset-0 z-[120] flex overscroll-none bg-black">
-                <div className="bg-surface overflow-hidden flex flex-col relative w-full h-[100dvh] max-w-none rounded-none border-0">
+              <div
+                className="topic-skin fixed inset-0 z-[120] flex overscroll-none"
+                style={topicSkinStyle(currentTopicColor)}
+              >
+                <div className="overflow-hidden flex flex-col relative w-full h-[100dvh] max-w-none rounded-none border-0">
                 {/* Chat Header */}
                 {/* dark:border-transparent: header and body are both pure black in dark
                     mode now, so this divider is dropped there (see PageHeader.tsx for
                     the same reasoning); light mode keeps it. */}
-                <header className="border-b border-border dark:border-transparent bg-surface/95 dark:bg-background/95 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10 h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)]">
+                <header className="topic-bar border-b flex items-center px-4 gap-3 sticky top-0 z-10 h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)]">
                   <button 
                     onClick={() => {
                         setCurrentTopicId(null);
@@ -1979,17 +1978,6 @@ export function ChatGroupPage() {
                                         }}
                                       />
                                     )}
-
-                                    {isMember && !isCreator && (
-                                      <GroupRow
-                                        icon={UserMinus}
-                                        label={t('leaveGroupBtn')}
-                                        onClick={() => {
-                                          setShowChatHeaderMenu(false);
-                                          setPendingConfirm({ kind: 'leave' });
-                                        }}
-                                      />
-                                    )}
                                   </div>
                                 </motion.div>
                               </div>
@@ -2002,12 +1990,7 @@ export function ChatGroupPage() {
 
                 {/* Messages Area (Moved from below) */}
                 <div 
-                  className="flex-1 min-h-0 select-none overflow-y-auto px-3 py-4 sm:px-4 space-y-2.5 custom-scrollbar relative bg-background"
-                  style={{
-                    backgroundColor: currentTopicColor
-                      ? `color-mix(in srgb, ${currentTopicColor} 5%, var(--theme-background))`
-                      : 'var(--theme-background)'
-                  }}
+                  className="topic-messages flex-1 min-h-0 select-none overflow-y-auto px-3 py-4 sm:px-4 space-y-2.5 custom-scrollbar relative"
                   ref={scrollRef}
                 >
                   {/* A topic's conversation is for the group's members — the database shows its
@@ -2074,7 +2057,7 @@ export function ChatGroupPage() {
                           )}
                         >
                           {!msg.isMe && (
-                            <span className="mb-1 ml-2 flex items-center gap-1 text-xs leading-4 font-medium text-muted-foreground">
+                            <span className="topic-muted mb-1 ml-2 flex items-center gap-1 text-xs leading-4 font-medium">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -2123,8 +2106,8 @@ export function ChatGroupPage() {
                                 msg.mediaUrl && msg.type !== 'audio'
                                   ? "bg-transparent p-0"
                                   : msg.isMe
-                                    ? "rounded-[18px] rounded-br-md bg-cta px-3.5 py-2 text-cta-foreground font-bold"
-                                    : "rounded-[18px] rounded-bl-md border border-border bg-surface-2 px-3.5 py-2 text-foreground"
+                                    ? "topic-own rounded-[18px] rounded-br-md px-3.5 py-2 font-bold"
+                                    : "topic-card rounded-[18px] rounded-bl-md border px-3.5 py-2"
                               )}
                             >
                               {/* Quoted Replying Preview inside bubble */}
@@ -2133,7 +2116,7 @@ export function ChatGroupPage() {
                                 return (
                                   <div className={cn(
                                     "mb-2 p-1.5 px-2.5 rounded-lg border-l-2 text-sm",
-                                    msg.isMe ? "border-current/40 bg-current/10 text-current" : "border-accent bg-foreground/10 text-foreground"
+                                    "border-current/40 bg-current/10 text-current"
                                   )}>
                                     <p className="font-bold truncate">
                                       {parentMsg ? parentMsg.senderName : (t('groupMessageLabel') || 'Mensagem')}
@@ -2161,8 +2144,8 @@ export function ChatGroupPage() {
                                     <p className={cn(
                                       "w-fit max-w-full rounded-[18px] px-3.5 py-2",
                                       msg.isMe
-                                        ? "ml-auto rounded-br-md bg-cta text-cta-foreground font-bold"
-                                        : "rounded-bl-md border border-border bg-surface-2 text-foreground"
+                                        ? "topic-own ml-auto rounded-br-md font-bold"
+                                        : "topic-card rounded-bl-md border"
                                     )}>{msg.text}</p>
                                   )}
                                 </div>
@@ -2292,12 +2275,7 @@ export function ChatGroupPage() {
                 {/* Input Area (Integrated) — members only (see the messages area above). */}
                 {isMember !== false && (
                 <div
-                  className="bg-surface px-2 pt-1 pb-[env(safe-area-inset-bottom)]"
-                  style={{
-                    backgroundColor: currentTopicColor
-                      ? `color-mix(in srgb, ${currentTopicColor} 5%, var(--theme-surface))`
-                      : 'var(--theme-surface)'
-                  }}
+                  className="topic-composer px-2 pt-1 pb-[env(safe-area-inset-bottom)]"
                 >
                   {/* Replying-To preview banner */}
                   {replyingTo && (
@@ -2412,7 +2390,7 @@ export function ChatGroupPage() {
                   ) : (
                     /* Standard Input Bar with Mic button */
                     <div
-                      className="relative flex items-center gap-2 rounded-full bg-input px-3 py-1.5"
+                      className="topic-input relative flex items-center gap-2 rounded-full px-3 py-1.5"
                     >
                       <input 
                         type="file" 
@@ -2467,7 +2445,7 @@ export function ChatGroupPage() {
                       <button 
                         onClick={handleSendMessage}
                         disabled={!inputText.trim() && !selectedImage}
-                        className="p-1.5 bg-cta hover:bg-cta-hover disabled:opacity-50 disabled:bg-surface-2 text-cta-foreground rounded-full transition-all active:scale-90"
+                        className="topic-send p-1.5 hover:opacity-90 disabled:opacity-50 rounded-full transition-all active:scale-90"
                         title={t('sendMessageTitle')}
                       >
                         {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
@@ -2515,12 +2493,12 @@ export function ChatGroupPage() {
       {/* Dynamic Topic Selector Modal (Overlay) */}
       <AnimatePresence>
         {showTopicSelector && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="ui-liquid-dialog w-full max-w-md text-foreground flex flex-col max-h-[85vh]"
+              className="ui-liquid-dialog w-full max-w-md text-foreground flex flex-col max-h-[85vh] overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="ui-sheet-head">
@@ -2569,10 +2547,21 @@ export function ChatGroupPage() {
                 })}
               </div>
 
-              <div className="space-y-4 border-t border-border p-4">
+              <div className="shrink-0 space-y-4 border-t border-border p-4">
                 <div>
-                  <p className="ui-field-label ui-field-label--inline mb-2">{t('createNewTopic')}</p>
-                  <div className="flex flex-wrap gap-2 max-h-24 overflow-y-auto p-1 custom-scrollbar" role="group" aria-label={t('topicColor')}>
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <p className="ui-field-label ui-field-label--inline">{t('createNewTopic')}</p>
+                    <label className="inline-flex items-center gap-2 text-sm font-semibold">
+                      <input
+                        type="color"
+                        value={parseHex(selectedColor) ? selectedColor : TOPIC_COLORS[0]}
+                        onChange={(event) => setSelectedColor(event.target.value)}
+                        aria-label={t('createNewTopic')}
+                        className="h-8 w-8 cursor-pointer border-0 bg-transparent p-0"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-8 gap-2 max-h-44 overflow-y-auto p-1 custom-scrollbar" role="group" aria-label={t('createNewTopic')}>
                     {TOPIC_COLORS.map(color => (
                       <button
                         key={color}
@@ -2581,7 +2570,7 @@ export function ChatGroupPage() {
                         aria-pressed={selectedColor === color}
                         aria-label={color}
                         className={cn(
-                          "w-7 h-7 rounded-full border-2 transition-transform active:scale-90",
+                          "h-7 w-7 rounded-full border-2 transition-transform active:scale-90",
                           selectedColor === color ? "border-foreground scale-110" : "border-transparent"
                         )}
                         style={{ backgroundColor: color }}
@@ -2606,7 +2595,7 @@ export function ChatGroupPage() {
                     onClick={handleCreateTopic}
                     disabled={!newTopicName.trim() || isCreatingTopic}
                     className="ui-control disabled:opacity-50"
-                    style={{ backgroundColor: selectedColor, color: '#000000' }}
+                    style={{ backgroundColor: topicPalette(selectedColor).own, color: topicPalette(selectedColor).ownText }}
                     aria-label={t('createNewTopic')}
                   >
                     {isCreatingTopic ? <Loader2 size={18} className="animate-spin" /> : <Plus size={20} />}

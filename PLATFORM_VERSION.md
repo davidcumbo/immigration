@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.114** |
-| **Name** | Chat field sits at the bottom of the screen |
+| **Version** | **1.0.115** |
+| **Name** | A topic keeps its own colours |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.115 contents
+
+- Creating a topic shows more than fifty distinct colours, and a colour of one's own
+- The open chat is painted in tones of that colour: background, cards and bars. Light, dark and pink mode do not change it
+- Words stay readable on every one of those tones
+- The chat menu no longer offers leaving the group
 
 ## 1.0.114 contents
 
