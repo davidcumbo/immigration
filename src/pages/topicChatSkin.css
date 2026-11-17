@@ -1,0 +1,59 @@
+/* A topic paints its own chat. These tones come from the topic colour, not from
+   the light, dark or pink mode, so the room stays the same family either way. */
+.topic-skin {
+  background: var(--topic-bg);
+  color: var(--topic-text);
+}
+.topic-skin .topic-bar {
+  background: var(--topic-bar);
+  color: var(--topic-text);
+  border-color: var(--topic-border);
+}
+.topic-skin .topic-bar :is(button, h3, span, input) {
+  color: var(--topic-text);
+}
+.topic-skin .topic-messages {
+  background: var(--topic-bg);
+  color: var(--topic-text);
+}
+.topic-skin .topic-muted {
+  color: var(--topic-muted);
+}
+.topic-skin .topic-own {
+  background: var(--topic-own);
+  color: var(--topic-own-text);
+  border-color: transparent;
+}
+.topic-skin .topic-card {
+  background: var(--topic-card);
+  color: var(--topic-card-text);
+  border-color: var(--topic-border);
+}
+.topic-skin .topic-messages button {
+  color: var(--topic-text);
+}
+.topic-skin .topic-muted button {
+  color: var(--topic-muted);
+}
+.topic-skin .topic-composer {
+  background: var(--topic-bar);
+  color: var(--topic-text);
+}
+.topic-skin .topic-composer button {
+  color: var(--topic-text);
+}
+.topic-skin .topic-input {
+  background: var(--topic-input);
+  color: var(--topic-text);
+}
+.topic-skin .topic-input input,
+.topic-skin .topic-input input::placeholder {
+  color: var(--topic-text);
+}
+.topic-skin .topic-input input::placeholder {
+  color: var(--topic-muted);
+}
+.topic-skin .topic-composer button.topic-send {
+  background: var(--topic-own);
+  color: var(--topic-own-text);
+}
