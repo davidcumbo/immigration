@@ -14,7 +14,7 @@
  */
 
 import {
-  assembleHomePage, assembleHomePageLite, hasWarmHomeLiteShell, HOME_LITE_SESSION_ID, peekLitePage0Response, revalidateHomeLiteShell,
+  assembleHomePage, assembleHomePageLite, hasWarmHomeLiteShell, HOME_LITE_SESSION_ID,
   type AggregatorEnv, type HomePagePayload,
 } from './aggregator';
 import { LeafUnavailable } from './leaves';
@@ -221,37 +221,8 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
   };
 
   if (preferLite) {
-    // Fast path: warm pre-serialized page-0 (no exclude) — no assemble, no stringify.
-    if (!cursorRaw && excludeShorts.length === 0) {
-      const ready = peekLitePage0Response(nowMs);
-      if (ready) {
-        if (ready.stale) {
-          const refresh = revalidateHomeLiteShell(env, token, nowMs);
-          deps.waitUntil?.(refresh);
-        }
-        if (request.headers.get('If-None-Match') === ready.etag) {
-          return new Response(null, {
-            status: 304,
-            headers: {
-              ETag: ready.etag,
-              'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
-              Vary: 'Authorization',
-              'X-Home-Degraded': 'lite',
-            },
-          });
-        }
-        return new Response(ready.json, {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json',
-            'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
-            Vary: 'Authorization',
-            ETag: ready.etag,
-            'X-Home-Degraded': 'lite',
-          },
-        });
-      }
-    }
+    // Page-0 goes through the lite assemble so a viewer who already saw the shared
+    // posts gets a different first page. The shell itself stays cached.
     // Page-0 / shared-lite: never take a concurrency slot and never HOME_BUSY.
     // Shell build is coalesced per isolate; waiters share one promise (1.0.17+).
     const failed = await runLite(false);
