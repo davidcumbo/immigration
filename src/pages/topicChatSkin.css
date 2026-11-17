@@ -129,6 +129,11 @@
   border-radius: 999px;
   background: transparent;
   color: #ffffff;
+  /* The dark float veil was a black card over the glass. This one is thin,
+     so the messages show through. */
+  --lg-veil: rgba(255, 255, 255, 0.16);
+  --lg-veil-press: rgba(255, 255, 255, 0.24);
+  --lg-band: rgba(255, 255, 255, 0.2);
 }
 .topic-skin .topic-input button.bg-cta {
   color: #0a0a0b;

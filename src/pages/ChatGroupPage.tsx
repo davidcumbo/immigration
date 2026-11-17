@@ -2485,7 +2485,7 @@ export function ChatGroupPage() {
                   ) : (
                     /* Standard Input Bar with Mic button */
                     <div
-                      className="topic-input ui-liquid ui-liquid--float relative flex h-12 items-center gap-2 rounded-full px-3"
+                      className="topic-input ui-liquid relative flex h-12 items-center gap-2 rounded-full px-3"
                     >
                       <input 
                         type="file" 
@@ -2512,7 +2512,7 @@ export function ChatGroupPage() {
 
                       <input 
                         type="text" 
-                        placeholder={t('commentPlaceholder')}
+                        placeholder=""
                         className="chat-message-input min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-sm outline-none focus:border-0 focus:outline-none focus:ring-0"
                         style={{ background: 'transparent', color: '#ffffff', boxShadow: 'none' }}
                         value={inputText}
