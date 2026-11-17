@@ -525,6 +525,34 @@ export function ChatGroupPage() {
   // screen of this page is open, because that screen is a page to scroll.
   const topicChatOpen = currentTopicId !== null && screen === null;
   useScrollLock(topicChatOpen, 'ChatGroupFullChat');
+  // On a computer the open chat is exactly as wide as the group cover, and it
+  // stays with that cover if the page moves. On a phone the chat is the screen.
+  useLayoutEffect(() => {
+    if (!topicChatOpen || !chatFrame) return;
+    let frame = 0;
+    const apply = () => {
+      const cover = document.querySelector<HTMLElement>('.org-cover');
+      const phone = window.matchMedia('(max-width: 767px)').matches;
+      if (!cover || phone) {
+        chatFrame.style.left = '';
+        chatFrame.style.width = '';
+        chatFrame.style.right = '';
+      } else {
+        const rect = cover.getBoundingClientRect();
+        chatFrame.style.left = `${rect.left}px`;
+        chatFrame.style.width = `${rect.width}px`;
+        chatFrame.style.right = 'auto';
+      }
+      frame = requestAnimationFrame(apply);
+    };
+    frame = requestAnimationFrame(apply);
+    return () => {
+      cancelAnimationFrame(frame);
+      chatFrame.style.left = '';
+      chatFrame.style.width = '';
+      chatFrame.style.right = '';
+    };
+  }, [topicChatOpen, chatFrame]);
   useEffect(() => {
     if (!topicChatOpen) setModalImage(null);
   }, [topicChatOpen]);

@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.133** |
-| **Name** | Chat image and desktop width |
+| **Version** | **1.0.134** |
+| **Name** | Chat cover width and reactions |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.134 contents
+
+- On a computer the chat is the same width as the group cover
+- A reaction is stored again. The old rule refused every one
 
 ## 1.0.133 contents
 
