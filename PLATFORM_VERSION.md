@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.130** |
-| **Name** | The writing field follows the card edge |
+| **Version** | **1.0.131** |
+| **Name** | The writing field no longer paints the platform's black fill |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.131 contents
+
+- The writing field's black card was the platform fill. It is cleared in the same place Panfilo's field is cleared
 
 ## 1.0.130 contents
 
