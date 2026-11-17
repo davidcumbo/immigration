@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.106** |
-| **Name** | The guide blur covers the whole platform |
+| **Version** | **1.0.107** |
+| **Name** | Home walks past the posts already shown |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.107 contents
+
+- Home puts posts the viewer has not seen ahead of posts they already saw
+- Posts newer than the cached pool are merged in, so a new post does not wait for the pool refresh
+- After the ranked head, scrolling continues through older approved posts one page at a time
 
 ## 1.0.106 contents
 
