@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.125** |
-| **Name** | The writing field is floating glass |
+| **Version** | **1.0.126** |
+| **Name** | The writing field is clear glass |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.126 contents
+
+- The writing field has no "Comentar" placeholder. The black card over the glass is gone, so the messages show through it
 
 ## 1.0.125 contents
 
