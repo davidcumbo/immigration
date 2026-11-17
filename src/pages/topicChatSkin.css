@@ -178,13 +178,52 @@
   resize: none;
   overflow-y: auto;
 }
+.topic-skin .topic-reactions {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+.topic-skin .topic-reactions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.topic-skin .topic-reactions button.topic-reactions-mine {
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}
 .topic-skin .topic-message-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.topic-skin .topic-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.topic-skin .topic-input[data-audio='true'] {
+  min-height: 76px;
+}
+.topic-skin .topic-input[data-audio='true'] .topic-actions {
+  justify-content: flex-end;
+}
 .topic-skin .topic-composer button.topic-send {
   background: var(--topic-own);
   color: var(--topic-own-text);
+}
+.topic-skin .topic-composer button.topic-audio {
+  background: transparent;
+  color: #ffffff;
 }
 
 /* A topic in the group list is the colour itself, edge to edge. The ink is the

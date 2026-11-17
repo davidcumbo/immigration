@@ -40,6 +40,9 @@ describe('the group page opens its screens by ?section=', () => {
     expect(PAGE).toContain('enterKeyHint="enter"');
     expect(PAGE).not.toContain('void handleSendMessage()');
     expect(PAGE).toContain('className="topic-message-text"');
+    expect(PAGE).toContain('className="topic-actions"');
+    expect(PAGE).toContain('setAudioReady(true)');
+    expect(PAGE).toContain("data-audio={showAudio ? 'true' : undefined}");
     expect(PAGE).toContain('className="topic-input ');
   });
 

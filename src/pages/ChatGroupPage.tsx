@@ -82,6 +82,8 @@ import { mediaSrc, siteUrl } from '../lib/platform';
 import { useScreenBack } from '../hooks/useGoBack';
 import { requestUserMedia } from '../lib/permissionAsk';
 import { guideSignal } from '../guide/core';
+import { Avatar } from '../components/Avatar';
+import { MESSAGE_REACTIONS } from '../lib/quickReactions';
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let groupChannelSerial = 0;
@@ -101,6 +103,38 @@ interface Message {
   isAnonymous?: boolean;
   replyTo?: string;
   topic_id?: string | null;
+  senderAvatar?: string | null;
+  reactions?: { emoji: string; count: number; users: string[] }[];
+}
+
+function groupMessageReactions(rows: { emoji?: string; user_id?: string }[] | null | undefined) {
+  const grouped = new Map<string, string[]>();
+  for (const row of rows ?? []) {
+    if (!row?.emoji || !row.user_id) continue;
+    const users = grouped.get(row.emoji) ?? [];
+    users.push(row.user_id);
+    grouped.set(row.emoji, users);
+  }
+  return [...grouped.entries()].map(([emoji, users]) => ({ emoji, count: users.length, users }));
+}
+
+function withToggledReaction(reactions: Message['reactions'], emoji: string, userId: string) {
+  const mine = (reactions ?? []).filter((reaction) => reaction.users.includes(userId));
+  const drop = (list: NonNullable<Message['reactions']>, target: string) => list.flatMap((reaction) => {
+    if (reaction.emoji !== target) return [reaction];
+    const users = reaction.users.filter((id) => id !== userId);
+    return users.length ? [{ ...reaction, users, count: users.length }] : [];
+  });
+  let next = (reactions ?? []).map((reaction) => ({ ...reaction, users: [...reaction.users] }));
+  if (mine.some((reaction) => reaction.emoji === emoji)) return drop(next, emoji);
+  if (mine.length >= 2) next = drop(next, mine[0].emoji);
+  const existing = next.find((reaction) => reaction.emoji === emoji);
+  if (existing) {
+    existing.users.push(userId);
+    existing.count = existing.users.length;
+    return next;
+  }
+  return [...next, { emoji, count: 1, users: [userId] }];
 }
 
 /**
@@ -221,12 +255,19 @@ export function ChatGroupPage() {
   viewerIdRef.current = authUser?.id ?? null;
   // Display names of everyone whose messages this page has loaded. An arriving message
   // from any of them is drawn without a request — see appendGroupMessage.
+  const senderAvatars = useRef(new Map<string, string | null>());
   const [senderNames] = useState(() => createSenderNameCache(async (senderId) => {
-    const { data } = await supabase.from('profiles').select('full_name').eq('id', senderId).maybeSingle();
+    const { data } = await supabase.from('profiles').select('full_name, avatar_url').eq('id', senderId).maybeSingle();
+    senderAvatars.current.set(senderId, data?.avatar_url ?? null);
     return data?.full_name ?? null;
   }));
   const rememberSenderNames = (rows: any[]) => {
-    rows.forEach((row) => senderNames.remember(row?.sender_id, row?.sender?.full_name));
+    rows.forEach((row) => {
+      senderNames.remember(row?.sender_id, row?.sender?.full_name);
+      if (row?.sender_id && row?.sender && 'avatar_url' in row.sender) {
+        senderAvatars.current.set(row.sender_id, row.sender.avatar_url ?? null);
+      }
+    });
   };
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
@@ -389,6 +430,8 @@ export function ChatGroupPage() {
     }
   };
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  // An empty send becomes the audio button, under the send position. Text or a photo brings send back.
+  const [audioReady, setAudioReady] = useState(false);
   const { requestCrop, cropper } = useImageCropper();
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   // Phase 8 §17: the preview render used to call URL.createObjectURL(selectedImage)
@@ -406,6 +449,11 @@ export function ChatGroupPage() {
     setImagePreview(url);
     return () => URL.revokeObjectURL(url);
   }, [selectedImage]);
+  const composerHasPayload = inputText.trim().length > 0 || selectedImage !== null;
+  const showAudio = audioReady && !composerHasPayload;
+  useEffect(() => {
+    if (composerHasPayload) setAudioReady(false);
+  }, [composerHasPayload]);
   const [modalImage, setModalImage] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -704,7 +752,9 @@ export function ChatGroupPage() {
       ? openConversationChannel({ kind: 'group', groupId: id, viewerId }, {
           onMode: (mode) => { if (mode !== 'hub') openLegacy(); },
           onEvent: (event: ChatMessageEvent) => {
-            if (!('anon' in event.from)) senderNames.remember(event.from.id, event.from.name);
+            if (!('anon' in event.from) && senderAvatars.current.has(event.from.id)) {
+              senderNames.remember(event.from.id, event.from.name);
+            }
             const row = groupRowFromEvent(event);
             onArrival(row, row.__truncated === true);
           },
@@ -869,6 +919,7 @@ export function ChatGroupPage() {
         }
         await refreshProfile();
         setShowChatHeaderMenu(false);
+        if (!thisChatPinned) addToast('O Tema foi fixado no perfil.', 'success');
       })
       .finally(() => setPinBusy(false));
   };
@@ -982,7 +1033,9 @@ export function ChatGroupPage() {
     isMe: msg.sender_id === viewerId,
     isAnonymous: msg.is_anonymous,
     replyTo: msg.reply_to,
-    topic_id: msg.topic_id
+    topic_id: msg.topic_id,
+    senderAvatar: msg.is_anonymous ? null : (msg.sender?.avatar_url ?? null),
+    reactions: groupMessageReactions(msg.message_reactions),
   });
 
   /**
@@ -996,7 +1049,8 @@ export function ChatGroupPage() {
       .from('messages')
       .select(`
         id, sender_id, text, created_at, type, media_url, is_anonymous, reply_to, topic_id,
-        sender:profiles(full_name)
+        sender:profiles(full_name, avatar_url),
+        message_reactions(emoji, user_id)
       `)
       .eq('group_id', id!);
 
@@ -1123,7 +1177,8 @@ export function ChatGroupPage() {
           .from('messages')
           .select(`
             id, sender_id, text, created_at, type, media_url, is_anonymous, reply_to, topic_id,
-            sender:profiles(full_name)
+            sender:profiles(full_name, avatar_url),
+            message_reactions(emoji, user_id)
           `)
           .eq('id', row.id)
           .maybeSingle();
@@ -1134,7 +1189,13 @@ export function ChatGroupPage() {
       } else {
         // An anonymous message is drawn without a name, so there is nothing to look up.
         const fullName = row.is_anonymous ? null : await senderNames.resolve(row.sender_id);
-        source = { ...row, sender: { full_name: fullName } };
+        source = {
+          ...row,
+          sender: row.is_anonymous ? null : {
+            full_name: fullName,
+            avatar_url: senderAvatars.current.get(row.sender_id) ?? null,
+          },
+        };
       }
 
       const formatted = formatGroupMessage(source, viewerIdRef.current);
@@ -1416,6 +1477,50 @@ export function ChatGroupPage() {
       console.error('Error starting recording:', err);
       addToast(t('toastErrMicrophone'), 'error');
     }
+  };
+
+  const onComposerSend = () => {
+    if (composerHasPayload) {
+      handleSendMessage();
+      return;
+    }
+    if (!audioReady) {
+      setAudioReady(true);
+      return;
+    }
+    void startRecording();
+  };
+
+  const handleReaction = async (messageId: string, emoji: string) => {
+    const userId = currentUserId;
+    if (!userId || !MESSAGE_REACTIONS.includes(emoji as typeof MESSAGE_REACTIONS[number])) return;
+    const message = messages.find((item) => item.id === messageId);
+    if (!message) return;
+    const mine = (message.reactions ?? []).filter((reaction) => reaction.users.includes(userId));
+    const already = mine.some((reaction) => reaction.emoji === emoji);
+    if (already) {
+      const { error } = await supabase.from('message_reactions').delete().eq('message_id', messageId).eq('user_id', userId).eq('emoji', emoji);
+      if (error) {
+        addToast(t('groupReactionFailed') || 'Não foi possível reagir.', 'error');
+        return;
+      }
+    } else {
+      if (mine.length >= 2) {
+        const { error } = await supabase.from('message_reactions').delete().eq('message_id', messageId).eq('user_id', userId).eq('emoji', mine[0].emoji);
+        if (error) {
+          addToast(t('groupReactionFailed') || 'Não foi possível reagir.', 'error');
+          return;
+        }
+      }
+      const { error } = await supabase.from('message_reactions').insert({ message_id: messageId, user_id: userId, emoji });
+      if (error) {
+        addToast(t('groupReactionFailed') || 'Não foi possível reagir.', 'error');
+        return;
+      }
+    }
+    setMessages((current) => current.map((item) => (
+      item.id === messageId ? { ...item, reactions: withToggledReaction(item.reactions, emoji, userId) } : item
+    )));
   };
 
   const pauseRecording = () => {
@@ -2158,13 +2263,25 @@ export function ChatGroupPage() {
                       const isMenuOpen = activeMessageMenuId === msg.id;
 
                       return (
-                        <div 
-                          key={msg.id} 
+                        <div
+                          key={msg.id}
                           className={cn(
-                            "flex flex-col max-w-[82%] sm:max-w-[72%] transition-all group/msg relative",
-                            msg.isMe ? "ml-auto items-end" : "mr-auto items-start"
+                            'flex max-w-[82%] items-end gap-2 sm:max-w-[72%]',
+                            msg.isMe ? 'ml-auto flex-row-reverse' : 'mr-auto'
                           )}
                         >
+                          <button
+                            type="button"
+                            className="mb-1 h-8 w-8 shrink-0 overflow-hidden rounded-full"
+                            disabled={!msg.senderId || msg.isAnonymous}
+                            onClick={() => {
+                              if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
+                            }}
+                            aria-label={msg.senderName}
+                          >
+                            <Avatar src={msg.isAnonymous ? null : msg.senderAvatar} alt="" className="h-8 w-8 rounded-full" />
+                          </button>
+                          <div className={cn('group/msg relative flex min-w-0 flex-col', msg.isMe ? 'items-end' : 'items-start')}>
                           {!msg.isMe && (
                             <span className="topic-muted mb-1 ml-2 flex items-center gap-1 text-xs leading-4 font-medium">
                               <button
@@ -2313,6 +2430,21 @@ export function ChatGroupPage() {
                                   </div>
 
                                   <div className="p-2 text-sm">
+                                <div className="mb-2 flex items-center justify-around gap-1 rounded-sm bg-surface-2 p-2">
+                                  {MESSAGE_REACTIONS.map((emoji) => (
+                                    <button
+                                      key={emoji}
+                                      type="button"
+                                      onClick={() => {
+                                        void handleReaction(msg.id, emoji);
+                                        setActiveMessageMenuId(null);
+                                      }}
+                                      className="rounded-sm p-2 text-lg transition-transform hover:bg-foreground/20 active:scale-125"
+                                    >
+                                      {emoji}
+                                    </button>
+                                  ))}
+                                </div>
                                 {/* Responder / Reply */}
                                 <button
                                   onClick={() => {
@@ -2372,6 +2504,25 @@ export function ChatGroupPage() {
                               </div>,
                               document.body
                             )}
+                          </div>
+                          {msg.reactions && msg.reactions.length > 0 && (
+                            <div className={cn('topic-reactions', msg.isMe ? 'justify-end' : 'justify-start')}>
+                              {msg.reactions.map((reaction) => (
+                                <button
+                                  key={reaction.emoji}
+                                  type="button"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void handleReaction(msg.id, reaction.emoji);
+                                  }}
+                                  className={cn(currentUserId && reaction.users.includes(currentUserId) && 'topic-reactions-mine')}
+                                >
+                                  <span>{reaction.emoji}</span>
+                                  <span>{reaction.count}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
                           </div>
                         </div>
                       );
@@ -2500,6 +2651,7 @@ export function ChatGroupPage() {
                     /* Standard Input Bar with Mic button */
                     <div
                       className="topic-input ui-liquid relative flex items-end gap-2"
+                      data-audio={showAudio ? 'true' : undefined}
                     >
                       <input 
                         type="file" 
@@ -2536,30 +2688,31 @@ export function ChatGroupPage() {
                       />
 
                       <button 
-                        onClick={() => setIsAnonymous(!isAnonymous)}
+                        onClick={() => {
+                          if (!isAnonymous) addToast('O modo anonimo ativado.', 'success');
+                          setIsAnonymous(!isAnonymous);
+                        }}
                         className={cn("p-1.5 rounded-full transition-all", isAnonymous ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:bg-foreground/10")}
                         title={t('commentAnonymously')}
                       >
                         <Ghost size={18} />
                       </button>
 
-                      {/* Microphone Button to record voice message */}
-                      <button 
-                        onClick={startRecording}
-                        className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-foreground/10 rounded-full transition-colors"
-                        title={t('recordAudioMessage')}
-                      >
-                        <Mic size={18} />
-                      </button>
-
-                      <button 
-                        onClick={handleSendMessage}
-                        disabled={!inputText.trim() && !selectedImage}
-                        className="topic-send p-1.5 hover:opacity-90 disabled:opacity-50 rounded-full transition-all active:scale-90"
-                        title={t('sendMessageTitle')}
-                      >
-                        {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
-                      </button>
+                      <div className="topic-actions">
+                        <button
+                          type="button"
+                          onClick={onComposerSend}
+                          disabled={isUploading}
+                          className={cn(
+                            'p-1.5 rounded-full transition-all active:scale-90',
+                            showAudio ? 'topic-audio' : 'topic-send hover:opacity-90'
+                          )}
+                          title={showAudio ? t('recordAudioMessage') : t('sendMessageTitle')}
+                          aria-label={showAudio ? t('recordAudioMessage') : t('sendMessageTitle')}
+                        >
+                          {isUploading ? <Loader2 size={18} className="animate-spin" /> : showAudio ? <Mic size={18} /> : <Send size={18} />}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>

@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.131** |
-| **Name** | The writing field no longer paints the platform's black fill |
+| **Version** | **1.0.132** |
+| **Name** | Chat audio, pin, reactions and avatars |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.132 contents
+
+- The audio button sits under send. An empty send becomes that audio button. Text, an emoji or a photo still sends
+- Pinning says the theme was pinned to the profile. Turning anonymous mode on says so
+- A message reaction is stored and shown again. Each message shows its author's avatar
 
 ## 1.0.131 contents
 
