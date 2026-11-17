@@ -13,6 +13,11 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.core.config import Settings, get_settings
+from app.core.pool_budget import (
+    SQLALCHEMY_POOL_TIMEOUT_SECONDS,
+    connect_args_for,
+    sqlalchemy_pool,
+)
 
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
@@ -23,17 +28,15 @@ def build_engine(settings: Settings | None = None) -> AsyncEngine:
     if not cfg.database_url:
         raise RuntimeError("DATABASE_URL is required for the AI runtime")
 
+    pool_size, max_overflow = sqlalchemy_pool(cfg.pool_size, cfg.max_overflow)
     return create_async_engine(
         cfg.database_url,
-        pool_size=cfg.pool_size,
-        max_overflow=cfg.max_overflow,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
+        pool_timeout=SQLALCHEMY_POOL_TIMEOUT_SECONDS,
         pool_pre_ping=True,
         pool_recycle=300,
-        connect_args={
-            "server_settings": {
-                "application_name": cfg.application_name,
-            }
-        },
+        connect_args=connect_args_for(cfg.database_url, cfg.application_name),
     )
 
 
