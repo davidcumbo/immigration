@@ -45,6 +45,12 @@ describe('pin wiring', () => {
     expect(chat).not.toContain('allTopics.map');
   });
 
+  it('keeps the account quality column when the profile view gains the pin', () => {
+    const migration = readFileSync('supabase/migrations/20261117163000_profile_pinned_topic.sql', 'utf8');
+    expect(migration).toContain('case when g.full_record then p.content_quality end as content_quality');
+    expect(migration).toContain('p.pinned_topic');
+  });
+
   it('opens a pinned topic straight from the address, and the profile links there', () => {
     expect(chat).toContain('topicIdFromSearch');
     expect(profile).toContain('?topic=');
