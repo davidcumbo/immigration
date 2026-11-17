@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.117** |
-| **Name** | Geral is black, and black, grey and white are topic colours |
+| **Version** | **1.0.118** |
+| **Name** | One topic pinned on a profile |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.118 contents
+
+- Creating a topic no longer lists the group's topics in that card
+- A member pins one topic on their profile. Anyone who sees the profile can open it, and it opens straight into that chat
+- Someone who is not in the group is asked to join, and does not see the messages
+- Pinning another topic replaces the one already pinned
 
 ## 1.0.117 contents
 

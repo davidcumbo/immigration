@@ -4,6 +4,7 @@ import { User, Users, MapPin, Calendar, Pencil, Grid, Share, Shield, Loader2, Br
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { HOME_FEED_LAYOUT } from '../components/HomeFeedShell';
 import { ContactProfileHeader, ContactProfileAction, type AvatarAccompany } from '../components/ContactProfileHeader';
+import { livePinnedTopic } from '../lib/pinnedTopic';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
@@ -130,7 +131,7 @@ const PROFILE_PAGE_COLUMNS = [
   'continent', 'country', 'language', 'preferred_language', 'theme', 'gender', 'birth_date', 'bio',
   'origin_continent', 'origin_country', 'origin_city', 'current_city', 'destination_country', 'spoken_languages',
   'profession', 'interests', 'platform_role', 'leadership_country_id', 'leadership_city', 'appointed_at',
-  'appointed_by', 'community_visas',
+  'appointed_by', 'community_visas', 'pinned_topic',
 ] as const;
 
 function profilePageRow(row: Record<string, any>): Record<string, any> {
@@ -1591,6 +1592,22 @@ export function ProfilePage() {
                 </button>
               )}
             </ContactProfileHeader>
+            {(() => {
+              const pin = livePinnedTopic(profile.pinned_topic);
+              if (!pin) return null;
+              return (
+                <Link
+                  to={`/chat-group/${pin.group_id}?topic=${pin.id}`}
+                  className="contact-profile-card ui-liquid mt-3 flex items-center gap-3"
+                >
+                  <span className="h-8 w-8 shrink-0 rounded-full border border-border" style={{ backgroundColor: pin.color }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-foreground">{pin.name}</span>
+                    {pin.group_name && <span className="block truncate text-xs font-semibold text-muted-foreground">{pin.group_name}</span>}
+                  </span>
+                </Link>
+              );
+            })()}
             <AnimatePresence>
               {showProfileShare && <ShareMenu url={window.location.href} title={profile.full_name || 'Utilizador'} onClose={() => setShowProfileShare(false)} />}
             </AnimatePresence>
