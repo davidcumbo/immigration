@@ -25,6 +25,12 @@ describe('the group page opens its screens by ?section=', () => {
     expect(PAGE).not.toContain("isMember === true && activeTopic.id !== 'general'");
   });
 
+  it('paints a reply with the topic colour, not the app theme', () => {
+    expect(PAGE).toContain('className="topic-quote"');
+    expect(PAGE).toContain('className="topic-reply"');
+    expect(PAGE).not.toContain('bg-surface-2 rounded-xl border border-border');
+  });
+
   it('opens a topic under the same bar an organization page uses', () => {
     expect(PAGE).toContain('<header className="ui-bar market-bar org-bar">');
     expect(PAGE).not.toContain('topic-bar');
