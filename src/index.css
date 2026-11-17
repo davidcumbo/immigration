@@ -937,10 +937,10 @@ body::-webkit-scrollbar {
   text-wrap: wrap;
 }
 
-/* The group-chat composer provides the input surface itself. Keep the native
-   input transparent so the global form background does not draw a second box
-   inside the pill. The chat is portaled to <body>, so this cannot be limited
-   to #root — the layered input fill would win there. */
+/* The group-chat fields are portaled to <body>. A phone in the light theme
+   paints a native white control on top of any background we set, and the
+   computer does not. color-scheme and appearance stop that native paint, so
+   the topic colour is what shows on both. */
 :is(#root, body) input.chat-message-input,
 :is(#root, body) input.chat-message-input:hover,
 :is(#root, body) input.chat-message-input:focus,
@@ -951,11 +951,15 @@ body::-webkit-scrollbar {
 :is(#root, body) input.topic-search-input:focus,
 :is(#root, body) input.topic-search-input:active,
 :is(#root, body) input.topic-search-input:-webkit-autofill {
-  background: var(--topic-fill, transparent) !important;
-  background-color: var(--topic-fill, transparent) !important;
-  color: var(--topic-fill-ink, inherit) !important;
-  -webkit-text-fill-color: var(--topic-fill-ink, inherit) !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  color-scheme: dark;
+  background: var(--topic-fill, #000000) !important;
+  background-color: var(--topic-fill, #000000) !important;
+  color: var(--topic-fill-ink, #ffffff) !important;
+  -webkit-text-fill-color: var(--topic-fill-ink, #ffffff) !important;
   border: 0 !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
   -webkit-box-shadow: none !important;
   outline: 0 !important;

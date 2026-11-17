@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.122** |
-| **Name** | Chat controls sit on the messages |
+| **Version** | **1.0.123** |
+| **Name** | Phone chat keeps the topic colour |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.123 contents
+
+- On a phone, the writing field and the search field stay the topic colour. The light theme no longer paints them white
+- The strip under the chat on a phone is the topic colour
+- The writing field is taller and sits on the bottom edge of the chat
+- Opening a photo in the chat shows it immediately, above the chat. Close sits level with the chat header
 
 ## 1.0.122 contents
 

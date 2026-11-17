@@ -14,6 +14,11 @@ describe('the group page opens its screens by ?section=', () => {
     expect(PAGE).toContain('const screen = visibleGroupScreen(section, isCreator);');
   });
 
+  it('opens a sent image above the chat, which is itself portaled onto the page', () => {
+    expect(PAGE).toContain('modalImage && createPortal(');
+    expect(PAGE).toContain("style={{ top: 'max(10px, env(safe-area-inset-top))' }}");
+  });
+
   it('opens a topic under the same bar an organization page uses', () => {
     expect(PAGE).toContain('<header className="ui-bar market-bar org-bar">');
     expect(PAGE).not.toContain('topic-bar');
