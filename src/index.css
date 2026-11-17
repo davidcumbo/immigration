@@ -938,12 +938,14 @@ body::-webkit-scrollbar {
 }
 
 /* The group-chat composer provides the input surface itself. Keep the native
-   input transparent so the global form background does not create a dark bar. */
-#root input.chat-message-input,
-#root input.chat-message-input:hover,
-#root input.chat-message-input:focus,
-#root input.chat-message-input:active,
-#root input.chat-message-input:-webkit-autofill {
+   input transparent so the global form background does not draw a second box
+   inside the pill. The chat is portaled to <body>, so this cannot be limited
+   to #root — the layered input fill would win there. */
+:is(#root, body) input.chat-message-input,
+:is(#root, body) input.chat-message-input:hover,
+:is(#root, body) input.chat-message-input:focus,
+:is(#root, body) input.chat-message-input:active,
+:is(#root, body) input.chat-message-input:-webkit-autofill {
   background: transparent !important;
   background-color: transparent !important;
   border: 0 !important;

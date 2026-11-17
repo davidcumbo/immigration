@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.115** |
-| **Name** | A topic keeps its own colours |
+| **Version** | **1.0.116** |
+| **Name** | The chat field sits on the screen edge |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.116 contents
+
+- The group chat field has no second box inside it
+- The field sits at the bottom of the screen; the empty band under it is gone
 
 ## 1.0.115 contents
 

@@ -1796,10 +1796,10 @@ export function ChatGroupPage() {
               /* Topic Chat View */
               <FullChatFrame full={screen === null}>
               <div
-                className="topic-skin fixed inset-0 z-[120] flex overscroll-none"
+                className="topic-skin fixed inset-0 z-[120] flex h-[100dvh] min-h-[100lvh] w-full flex-col overscroll-none"
                 style={topicSkinStyle(currentTopicColor)}
               >
-                <div className="overflow-hidden flex flex-col relative w-full h-[100dvh] max-w-none rounded-none border-0">
+                <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
                 {/* Chat Header */}
                 {/* dark:border-transparent: header and body are both pure black in dark
                     mode now, so this divider is dropped there (see PageHeader.tsx for
@@ -2275,7 +2275,7 @@ export function ChatGroupPage() {
                 {/* Input Area (Integrated) — members only (see the messages area above). */}
                 {isMember !== false && (
                 <div
-                  className="topic-composer px-2 pt-1 pb-[env(safe-area-inset-bottom)]"
+                  className="topic-composer mt-auto shrink-0 px-2 pt-1 pb-[env(safe-area-inset-bottom)]"
                 >
                   {/* Replying-To preview banner */}
                   {replyingTo && (
