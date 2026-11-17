@@ -937,9 +937,10 @@ body::-webkit-scrollbar {
   text-wrap: wrap;
 }
 
-/* The writing field is dark glass (ui-liquid--float). A phone in the light
-   theme paints a native white control unless appearance and color-scheme
-   stop it, so the field stays clear and the glass is what shows. */
+/* The writing field sits on the glass. A phone in the dark color-scheme
+   paints a native black control wherever the background is transparent,
+   and that black card covers the glass. A transparent image is a real
+   background, so the phone does not substitute its own. */
 :is(#root, body) input.chat-message-input,
 :is(#root, body) input.chat-message-input:hover,
 :is(#root, body) input.chat-message-input:focus,
@@ -947,9 +948,9 @@ body::-webkit-scrollbar {
 :is(#root, body) input.chat-message-input:-webkit-autofill {
   -webkit-appearance: none !important;
   appearance: none !important;
-  color-scheme: dark;
-  background: transparent !important;
+  color-scheme: normal;
   background-color: transparent !important;
+  background-image: linear-gradient(transparent, transparent) !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
   border: 0 !important;

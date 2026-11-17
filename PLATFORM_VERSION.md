@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.127** |
-| **Name** | The writing field asks what you have to say |
+| **Version** | **1.0.128** |
+| **Name** | The writing field no longer paints a black card |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.128 contents
+
+- The phone no longer paints a black card over the writing field's glass
 
 ## 1.0.127 contents
 
