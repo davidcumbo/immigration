@@ -36,7 +36,7 @@
   color: var(--topic-muted);
 }
 .topic-skin .topic-composer {
-  background: var(--topic-bar);
+  background: var(--topic-bg);
   color: var(--topic-text);
 }
 .topic-skin .topic-composer button {
@@ -45,6 +45,15 @@
 .topic-skin .topic-input {
   background: var(--topic-input);
   color: var(--topic-text);
+}
+.topic-skin .topic-input input.chat-message-input,
+.topic-skin .topic-input input.chat-message-input:hover,
+.topic-skin .topic-input input.chat-message-input:focus,
+.topic-skin .topic-input input.chat-message-input:-webkit-autofill {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
 }
 .topic-skin .topic-input input,
 .topic-skin .topic-input input::placeholder {

@@ -361,7 +361,7 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           // Matches BottomNav's own fixed offset (bottom-[1.25rem+inset] + its 34px)
           // — grows past the plain 3.625rem only when a real safe-area inset is present
           // (installed iOS standalone with a home indicator), a no-op everywhere else.
-          !isShortsRoute && !isMessagesRoute && !isAuthPage && !isCallRoute && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
+          !isShortsRoute && !isMessagesRoute && !isChatOpenOnMobile && !isAuthPage && !isCallRoute && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative",
           // Not on Shorts: it is a fixed full-screen canvas, and easing its padding away
           // (the Navbar's 2rem, on the way in from another page) slid every control 32px
