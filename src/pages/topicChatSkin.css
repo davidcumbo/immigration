@@ -242,22 +242,6 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
 body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
   border-radius: var(--ui-radius) var(--ui-radius) 0 0;
 }
-/* On a computer the chat is the group page's column (`.platform-column`, the same
-   48rem plus gutters), centred beside the menu. On a phone it stays the screen. */
-@media (min-width: 768px) {
-  body .topic-skin {
-    --topic-rail: 296px;
-    --topic-page: calc(48rem + 2rem);
-    top: 0;
-    bottom: 0;
-    right: auto;
-    width: min(var(--topic-page), calc(100vw - var(--topic-rail)));
-    left: calc(var(--topic-rail) + (100vw - var(--topic-rail) - min(var(--topic-page), 100vw - var(--topic-rail))) / 2);
-  }
-}
-@media (min-width: 1024px) {
-  body .topic-skin { --topic-rail: 392px; }
-}
 
 /* A topic in the group list is the colour itself, edge to edge. The ink is the
    one that still reads on that colour, in any app theme. */
