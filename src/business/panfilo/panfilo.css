@@ -22,9 +22,7 @@
 @media (max-width: 639px) {
   .biz-panfilo { height: calc(100dvh - 8rem); border-radius: 16px; }
 }
-[data-theme="light"] .biz-panfilo .pf-round { border-color: rgba(15, 20, 25, 0.1); background: rgba(15, 20, 25, 0.05); }
-[data-theme="light"] .biz-panfilo button.pf-round:hover { background: rgba(15, 20, 25, 0.09); }
-.biz-panfilo .pf-header { border-bottom: 1px solid var(--biz-border); }
+.biz-panfilo .pf-header { border: 0; background: transparent; }
 /* The sides never narrower than the avatar and "…" (96px), so on a phone the subtitle shortens
    with an ellipsis instead of running under them; the name stays in the exact centre. */
 .biz-panfilo .pf-header { grid-template-columns: minmax(96px, 1fr) minmax(0, auto) minmax(96px, 1fr); }
