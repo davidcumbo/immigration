@@ -1815,7 +1815,7 @@ export function ChatGroupPage() {
               /* Topic Chat View */
               <FullChatFrame full={screen === null}>
               <div
-                className="topic-skin fixed inset-0 z-[120] flex h-[100dvh] min-h-[100lvh] w-full flex-col overscroll-none"
+                className="topic-skin fixed inset-0 z-[120] flex w-full flex-col overscroll-none"
                 style={topicSkinStyle(currentTopicColor)}
               >
                 <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
