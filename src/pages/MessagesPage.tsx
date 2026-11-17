@@ -69,12 +69,13 @@ import {
 import {
   applyIncomingToConversations,
   counterpartOf,
-  inboxRealtimeBindings,
+  inboxBroadcastTopics,
   markConversationRead,
   normalizeIncomingMessage,
   reconcileThread,
   type MessageTable,
 } from '../lib/messageInbox';
+import { openInsertChannel } from '../lib/chatBroadcast';
 import { patchSessionPulse, refreshSessionPulse } from '../lib/sessionPulse';
 import { openConversationChannel } from '../lib/chatHub/transport';
 import { pairRowFromEvent } from '../lib/chatHub/rows';
@@ -84,14 +85,6 @@ import { fetchInboxSummary } from '../lib/inboxSummaryClient';
 import { chatSessionOpen, SessionChatGate, SessionChatStrip, useChatSession } from '../components/mentoring/session/SessionChat';
 import { useSessionPhase } from '../components/mentoring/session/useSessionPhase';
 import { mediaSrc } from '../lib/platform';
-
-/**
- * Makes each inbox channel's name unique. supabase-js hands back the EXISTING channel when
- * asked for a topic it already holds — and `removeChannel` is asynchronous, so a remount
- * (the desktop dock re-keys this page; StrictMode re-runs effects) can ask for the name
- * again while the old channel is still closing, and then fail to attach listeners to it.
- */
-let inboxChannelSerial = 0;
 
 /**
  * Explicit column lists replace the previous `select('*')`.
@@ -803,20 +796,25 @@ export function MessagesPage({
       }
     };
 
-    // Today's four filtered subscriptions — opened when the chat hub does not serve this
-    // account, or beside it in the hub's compare stage (both feed onInsert; it dedupes by id).
-    let legacy: ReturnType<typeof supabase.channel> | null = null;
+    // Private Broadcast, one topic per table, both addressed only to this account.
+    // Opened when the chat hub does not serve this account, or beside it in the hub's
+    // compare stage (both feed onInsert; it dedupes by the persisted message id).
+    let cancelled = false;
+    let opening = false;
+    const legacy: Awaited<ReturnType<typeof openInsertChannel>>[] = [];
     const openLegacy = () => {
-      if (legacy) return;
-      legacy = supabase.channel(`inbox_${userId}_${(inboxChannelSerial += 1)}`);
-      for (const binding of inboxRealtimeBindings(userId)) {
-        legacy.on(
-          'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: binding.table, filter: binding.filter },
-          onInsert(binding.table),
-        );
-      }
-      legacy.subscribe();
+      if (opening) return;
+      opening = true;
+      void (async () => {
+        for (const binding of inboxBroadcastTopics(userId)) {
+          const channel = await openInsertChannel(binding.topic, (row) => onInsert(binding.table)({ new: row }));
+          if (cancelled) {
+            void supabase.removeChannel(channel);
+            continue;
+          }
+          legacy.push(channel);
+        }
+      })();
     };
 
     // The chat hub (lib/chatHub/transport.ts): the account's mailbox object receives both pair
@@ -830,13 +828,14 @@ export function MessagesPage({
     });
 
     return () => {
+      cancelled = true;
       if (listRefetchTimer) clearTimeout(listRefetchTimer);
       hub.close();
       // removeChannel, not unsubscribe: unsubscribe() closes the socket topic but leaves
       // the channel object registered on the Supabase client. removeChannel deregisters it
       // as well — and, with no channel left, closes the socket itself, so leaving the inbox
       // really does leave Realtime.
-      if (legacy) void supabase.removeChannel(legacy);
+      for (const channel of legacy) void supabase.removeChannel(channel);
     };
   }, [userId, queryClient]);
 

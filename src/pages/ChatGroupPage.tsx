@@ -62,6 +62,7 @@ import { useToast } from '../lib/ToastContext';
 import { useReconnectEffect } from '../lib/networkStatus';
 import { useAuth } from '../lib/AuthContext';
 import { useRefreshOnVisible } from '../hooks/useRefreshOnVisible';
+import { groupBroadcastTopic, openInsertChannel } from '../lib/chatBroadcast';
 import { appendInOrder, createSenderNameCache, isUsableRealtimeRow } from '../lib/groupChatRealtime';
 import { fetchTopicMessageCounts } from '../lib/groupTopicCountsClient';
 import { openConversationChannel } from '../lib/chatHub/transport';
@@ -619,23 +620,19 @@ export function ChatGroupPage() {
       }
     };
 
-    // One channel for the group. Both subscriptions are filtered to it, so the database
-    // only authorises this reader for changes that happen in this group. Opened when the
-    // chat hub does not serve this reader (today), or beside the hub in its compare stage.
-    let legacy: ReturnType<typeof supabase.channel> | null = null;
+    // Topics still arrive as postgres_changes: a topic is not a message, and the
+    // product already refreshes the list on any change. New messages are a private
+    // Broadcast of that one group. Opened when the chat hub does not serve this
+    // reader, or beside the hub in its compare stage.
+    let cancelled = false;
+    let opening = false;
+    let topicsChannel: ReturnType<typeof supabase.channel> | null = null;
+    let messageChannel: Awaited<ReturnType<typeof openInsertChannel>> | null = null;
     const openLegacy = () => {
-      if (legacy) return;
-      legacy = supabase
-        .channel(`group_${id}_${(groupChannelSerial += 1)}`)
-        .on('postgres_changes', {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `group_id=eq.${id}`
-        }, (payload) => {
-          const payloadWasTruncated = Boolean((payload as { errors?: unknown[] | null }).errors?.length);
-          onArrival(payload.new, payloadWasTruncated);
-        })
+      if (opening) return;
+      opening = true;
+      topicsChannel = supabase
+        .channel(`group_topics_${id}_${(groupChannelSerial += 1)}`)
         .on('postgres_changes', {
           event: '*',
           schema: 'public',
@@ -645,6 +642,15 @@ export function ChatGroupPage() {
           void groupLoadersRef.current?.fetchTopics();
         })
         .subscribe();
+      void openInsertChannel(groupBroadcastTopic(id), (row) => {
+        onArrival(row, !isUsableRealtimeRow(row));
+      }).then((channel) => {
+        if (cancelled) {
+          void supabase.removeChannel(channel);
+          return;
+        }
+        messageChannel = channel;
+      });
     };
 
     // The chat hub (lib/chatHub/transport.ts): a WebSocket to a Durable Object shard, fed by the
@@ -665,11 +671,13 @@ export function ChatGroupPage() {
     if (!hub) openLegacy();
 
     return () => {
+      cancelled = true;
       hub?.close();
       // removeChannel rather than unsubscribe(): unsubscribe closes the topic
       // but leaves the channel registered on the client, so re-entering a
       // group accumulated dead channel objects.
-      if (legacy) void supabase.removeChannel(legacy);
+      if (topicsChannel) void supabase.removeChannel(topicsChannel);
+      if (messageChannel) void supabase.removeChannel(messageChannel);
       document.removeEventListener('click', handleGlobalClick);
     };
   }, [id]);

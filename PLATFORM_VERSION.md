@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.109** |
-| **Name** | Shorts the viewer has not seen come first |
+| **Version** | **1.0.110** |
+| **Name** | Chat messages arrive by private Broadcast |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.110 contents
+
+- A new chat message is delivered by a private Broadcast for that conversation; the table remains the history
+- Opening a conversation still reads the history from the table, and a reconnect reads what arrived while the socket was down
 
 ## 1.0.109 contents
 
