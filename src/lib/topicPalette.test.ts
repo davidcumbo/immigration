@@ -55,6 +55,9 @@ describe('topic colours', () => {
     expect(css).toContain('max-height: 96px');
     expect(css).toContain('white-space: pre-wrap');
     const index = readFileSync('src/index.css', 'utf8');
+    const layered = index.indexOf(':is(input, textarea).chat-message-input');
+    expect(layered).toBeGreaterThan(index.indexOf("Panfilo.ai's composer"));
+    expect(layered).toBeLessThan(index.indexOf('/* List items */'));
     expect(index).toContain('color-scheme: dark');
     expect(index).toContain('-webkit-appearance: none !important');
     expect(css).toContain('background: transparent');

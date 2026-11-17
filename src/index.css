@@ -608,6 +608,20 @@
     transition: background-color 9999s ease-in-out 0s !important;
   }
 
+  /* The topic writing field is portaled onto <body>. The fill above is #0A0A0B, and an
+     important rule in this layer beats any override written outside it — that lost override
+     is why the field kept a black card while Panfilo's field, cleared here, does not. */
+  :is(#root, body) :is(input, textarea).chat-message-input,
+  :is(#root, body) :is(input, textarea).chat-message-input:hover,
+  :is(#root, body) :is(input, textarea).chat-message-input:focus,
+  :is(#root, body) :is(input, textarea).chat-message-input:active,
+  :is(#root, body) :is(input, textarea).chat-message-input:-webkit-autofill {
+    background-color: transparent !important;
+    -webkit-box-shadow: none !important;
+    box-shadow: none !important;
+    -webkit-text-fill-color: #ffffff !important;
+  }
+
   /* List items */
   li {
     @apply text-base;
@@ -937,10 +951,8 @@ body::-webkit-scrollbar {
   text-wrap: wrap;
 }
 
-/* The writing field sits on the glass. A phone in the dark color-scheme
-   paints a native black control wherever the background is transparent,
-   and that black card covers the glass. A transparent image is a real
-   background, so the phone does not substitute its own. */
+/* Text colour and control chrome for the writing field. The black fill is removed
+   up in @layer base: an override here cannot beat that layer's important fill. */
 :is(#root, body) :is(input, textarea).chat-message-input,
 :is(#root, body) :is(input, textarea).chat-message-input:hover,
 :is(#root, body) :is(input, textarea).chat-message-input:focus,
