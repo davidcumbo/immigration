@@ -242,6 +242,11 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
 body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
   border-radius: var(--ui-radius) var(--ui-radius) 0 0;
 }
+/* The phone shadow spreads so the strip under the screen stays the topic colour.
+   On a computer that spread paints past the cover. Downward only, same width as the chat. */
+@media (min-width: 768px) {
+  body .topic-skin { box-shadow: 0 120px 0 0 var(--topic-bg); }
+}
 
 /* A topic in the group list is the colour itself, edge to edge. The ink is the
    one that still reads on that colour, in any app theme. */

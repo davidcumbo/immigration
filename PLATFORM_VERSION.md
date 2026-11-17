@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.134** |
-| **Name** | Chat cover width and reactions |
+| **Version** | **1.0.135** |
+| **Name** | Chat width matches the cover |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.135 contents
+
+- On a computer the chat box is the group cover's width, and its colour no longer spills past that width
 
 ## 1.0.134 contents
 
