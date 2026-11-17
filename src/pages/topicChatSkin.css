@@ -61,7 +61,8 @@
   background: var(--topic-bg);
   color: var(--topic-text);
   padding-top: calc(env(safe-area-inset-top) + 64px);
-  padding-bottom: 48px;
+  /* Clears the floating glass, including the gap under it, so the last message can scroll into view. */
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
 }
 .topic-skin .topic-muted {
   color: var(--topic-muted);
@@ -112,7 +113,8 @@
   left: 0;
   z-index: 5;
   margin: 0;
-  padding: 0;
+  /* The glass floats. The gap under it is the messages, not a card. */
+  padding: 0 12px calc(10px + env(safe-area-inset-bottom));
   background: transparent;
   color: var(--topic-text);
   pointer-events: none;
@@ -124,10 +126,9 @@
 .topic-skin .topic-input {
   height: 48px;
   margin: 0;
-  border-radius: 0;
-  background: var(--topic-fill);
-  color: var(--topic-fill-ink);
-  overflow: hidden;
+  border-radius: 999px;
+  background: transparent;
+  color: #ffffff;
 }
 .topic-skin .topic-input button.bg-cta {
   color: #0a0a0b;
@@ -146,10 +147,12 @@
   line-height: 28px;
   appearance: none;
 }
-.topic-skin input.topic-search-input::placeholder,
+.topic-skin input.topic-search-input::placeholder {
+  color: var(--topic-fill-ink);
+}
 .topic-skin .topic-input input,
 .topic-skin .topic-input input::placeholder {
-  color: var(--topic-fill-ink);
+  color: #ffffff;
 }
 .topic-skin input.topic-search-input::placeholder,
 .topic-skin .topic-input input::placeholder {
