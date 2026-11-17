@@ -937,15 +937,27 @@ body::-webkit-scrollbar {
   text-wrap: wrap;
 }
 
-/* The group-chat fields are portaled to <body>. A phone in the light theme
-   paints a native white control on top of any background we set, and the
-   computer does not. color-scheme and appearance stop that native paint, so
-   the topic colour is what shows on both. */
+/* The writing field is dark glass (ui-liquid--float). A phone in the light
+   theme paints a native white control unless appearance and color-scheme
+   stop it, so the field stays clear and the glass is what shows. */
 :is(#root, body) input.chat-message-input,
 :is(#root, body) input.chat-message-input:hover,
 :is(#root, body) input.chat-message-input:focus,
 :is(#root, body) input.chat-message-input:active,
-:is(#root, body) input.chat-message-input:-webkit-autofill,
+:is(#root, body) input.chat-message-input:-webkit-autofill {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  color-scheme: dark;
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+  outline: 0 !important;
+  min-height: 0 !important;
+}
 :is(#root, body) input.topic-search-input,
 :is(#root, body) input.topic-search-input:hover,
 :is(#root, body) input.topic-search-input:focus,

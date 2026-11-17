@@ -31,6 +31,11 @@ describe('the group page opens its screens by ?section=', () => {
     expect(PAGE).not.toContain('bg-surface-2 rounded-xl border border-border');
   });
 
+  it('floats the writing field as dark glass, clear of the last message', () => {
+    expect(PAGE).toContain('ui-liquid ui-liquid--float');
+    expect(PAGE).toContain('className="topic-input ');
+  });
+
   it('opens a topic under the same bar an organization page uses', () => {
     expect(PAGE).toContain('<header className="ui-bar market-bar org-bar">');
     expect(PAGE).not.toContain('topic-bar');

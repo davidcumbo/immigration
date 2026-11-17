@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.124** |
-| **Name** | A reply stays visible on the topic colour |
+| **Version** | **1.0.125** |
+| **Name** | The writing field is floating glass |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.125 contents
+
+- The writing field is dark glass and floats over the messages, with a gap under it. Scrolling brings the last message clear of it
 
 ## 1.0.124 contents
 

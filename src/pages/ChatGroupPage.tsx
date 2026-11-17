@@ -2485,7 +2485,7 @@ export function ChatGroupPage() {
                   ) : (
                     /* Standard Input Bar with Mic button */
                     <div
-                      className="topic-input relative flex h-12 items-center gap-2 rounded-full px-3"
+                      className="topic-input ui-liquid ui-liquid--float relative flex h-12 items-center gap-2 rounded-full px-3"
                     >
                       <input 
                         type="file" 
@@ -2514,7 +2514,7 @@ export function ChatGroupPage() {
                         type="text" 
                         placeholder={t('commentPlaceholder')}
                         className="chat-message-input min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-sm outline-none focus:border-0 focus:outline-none focus:ring-0"
-                        style={{ background: 'var(--topic-fill)', color: 'var(--topic-fill-ink)', boxShadow: 'none' }}
+                        style={{ background: 'transparent', color: '#ffffff', boxShadow: 'none' }}
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSendMessage(); } }}
