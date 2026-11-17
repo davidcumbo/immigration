@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.120** |
-| **Name** | Topic fields wear the topic colour |
+| **Version** | **1.0.121** |
+| **Name** | The chat bar matches the platform |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.121 contents
+
+- A topic's chat uses the same bar as an organization's page: Back, the name centred, the actions on the right
 
 ## 1.0.120 contents
 

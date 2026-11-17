@@ -10,6 +10,7 @@ import { UiPage, UiShell, UiSegmented } from '../components/ui/Surface';
 import { GroupAboutCard, GroupInfoScreen, GroupMembersScreen, GroupRow, GroupRulesScreen } from '../components/chatgroup/GroupScreens';
 import { createPortal } from 'react-dom';
 import { enterShortsImmersive, leaveShortsImmersive } from '../lib/shortsImmersive';
+import '../components/market/market.css';
 import '../components/organization/organization.css';
 import './topicChatSkin.css';
 import { parseHex, TOPIC_COLORS, topicListFill, topicPalette, topicSkinStyle } from '../lib/topicPalette';
@@ -26,7 +27,6 @@ import { ShareMenu } from '../components/ShareMenu';
 import {
   Share2,
   Plus,
-  Hash,
   ArrowLeft,
   MoreHorizontal,
   MoreVertical,
@@ -1819,12 +1819,11 @@ export function ChatGroupPage() {
                 style={topicSkinStyle(currentTopicColor)}
               >
                 <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
-                {/* Chat Header */}
-                {/* dark:border-transparent: header and body are both pure black in dark
-                    mode now, so this divider is dropped there (see PageHeader.tsx for
-                    the same reasoning); light mode keeps it. */}
-                <header className="topic-bar border-b flex items-center px-4 gap-3 sticky top-0 z-10 h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)]">
-                  <button 
+                {/* The same bar as an organization's page: Back, the name centred, the actions on the right. */}
+                <header className="ui-bar market-bar org-bar">
+                  <div className="ui-bar-side">
+                  <button
+                    type="button"
                     onClick={() => {
                         setCurrentTopicId(null);
                         setShowSearch(false);
@@ -1836,11 +1835,13 @@ export function ChatGroupPage() {
                           navigate(next ? `/chat-group/${id}?${next}` : `/chat-group/${id}`, { replace: true });
                         }
                     }}
-                    className="p-1.5 hover:bg-foreground/10 rounded-full transition-all text-muted-foreground hover:text-foreground shrink-0"
+                    className="ui-control"
+                    aria-label={t('backToTopics')}
                     title={t('backToTopics')}
                   >
                     <ArrowLeft size={20} />
                   </button>
+                  </div>
 
                   {showSearch ? (
                     <div className="topic-search flex min-w-0 flex-1 items-center gap-1.5 rounded-full px-2">
@@ -1865,30 +1866,31 @@ export function ChatGroupPage() {
                           <X size={14} />
                         </button>
                       )}
-                      <button
-                        onClick={() => {
-                          setShowSearch(false);
-                          setSearchQuery('');
-                        }}
-                        className="shrink-0 px-1 text-xs font-bold"
-                      >
-                        {t('close')}
-                      </button>
                     </div>
                   ) : (
+                    <h1>{activeTopic.name || (t('topic') || 'Tema')}</h1>
+                  )}
+                  <div className="ui-bar-side">
+                  {showSearch ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSearch(false);
+                        setSearchQuery('');
+                      }}
+                      className="ui-control"
+                      aria-label={t('close')}
+                      title={t('close')}
+                    >
+                      <X size={18} />
+                    </button>
+                  ) : (
                     <>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 text-foreground">
-                          <Hash size={16} />
-                          <h3 className="font-semibold truncate text-sm md:text-xs">
-                            {activeTopic.name || (t('topic') || 'Tema')}
-                          </h3>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <button 
-                          onClick={() => setShowSearch(true)} 
-                          className="p-2 hover:bg-accent/15 rounded-full text-foreground transition-all active:scale-95"
+                        <button
+                          type="button"
+                          onClick={() => setShowSearch(true)}
+                          className="ui-control"
+                          aria-label={t('searchMessages')}
                           title={t('searchMessages')}
                         >
                           <Search size={20} />
@@ -1902,7 +1904,8 @@ export function ChatGroupPage() {
                               setActiveMessageMenuId(null);
                               setShowChatHeaderMenu((open) => !open);
                             }}
-                            className="relative z-10 p-2 hover:bg-foreground/10 rounded-full text-foreground transition-all active:scale-95"
+                            className="ui-control relative z-10"
+                            aria-label={t('moreOptions')}
                             title={t('moreOptions')}
                           >
                             <MoreVertical size={20} />
@@ -2034,9 +2037,9 @@ export function ChatGroupPage() {
                               </div>
                           ), document.body)}
                         </div>
-                      </div>
                     </>
                   )}
+                  </div>
                 </header>
 
                 {/* Messages Area (Moved from below) */}
