@@ -111,6 +111,7 @@ const PinRadarView = lazy(() => import('./components/spatial/PinRadarView').then
 // Lazy on purpose: maplibre-gl is a large dependency and must not land in the
 // main bundle for the majority of users who never open the map.
 const PinMapView = lazy(() => import('./components/spatial/PinMapView').then(m => ({ default: m.PinMapView })));
+import { openNotificationChannel } from './lib/notificationBroadcast';
 import { supabase } from './lib/supabase';
 import { SpecialistRedirect } from './components/SpecialistRedirect';
 import { Skeleton, StaticRouteShell } from './components/ui/Skeleton';
@@ -402,6 +403,25 @@ function AppContent() {
   // `mfaRequired` true once Supabase confirms this session can, and has not yet, reached aal2.
   // Fail-open on any error so a transient failure can never lock anyone out.
   const [mfaRequired, setMfaRequired] = useState(false);
+  // One private topic for this account's new notifications, for as long as the
+  // session is open. The payload is the row id. The list is the table.
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId) return;
+    let cancelled = false;
+    let channel: Awaited<ReturnType<typeof openNotificationChannel>> | null = null;
+    void openNotificationChannel(userId).then((opened) => {
+      if (cancelled) {
+        void supabase.removeChannel(opened);
+        return;
+      }
+      channel = opened;
+    });
+    return () => {
+      cancelled = true;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id]);
   useEffect(() => {
     if (!session) { setMfaRequired(false); return; }
     let cancelled = false;
