@@ -173,6 +173,7 @@ export function topicPalette(input: string): TopicPalette {
 
 export function topicSkinStyle(input: string): Record<string, string> {
   const skin = topicPalette(input);
+  const fill = topicListFill(input);
   return {
     '--topic-bg': skin.bg,
     '--topic-bar': skin.bar,
@@ -184,5 +185,7 @@ export function topicSkinStyle(input: string): Record<string, string> {
     '--topic-muted': skin.muted,
     '--topic-card-text': skin.cardText,
     '--topic-own-text': skin.ownText,
+    '--topic-fill': fill.background,
+    '--topic-fill-ink': fill.color,
   };
 }

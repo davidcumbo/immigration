@@ -945,13 +945,21 @@ body::-webkit-scrollbar {
 :is(#root, body) input.chat-message-input:hover,
 :is(#root, body) input.chat-message-input:focus,
 :is(#root, body) input.chat-message-input:active,
-:is(#root, body) input.chat-message-input:-webkit-autofill {
-  background: transparent !important;
-  background-color: transparent !important;
+:is(#root, body) input.chat-message-input:-webkit-autofill,
+:is(#root, body) input.topic-search-input,
+:is(#root, body) input.topic-search-input:hover,
+:is(#root, body) input.topic-search-input:focus,
+:is(#root, body) input.topic-search-input:active,
+:is(#root, body) input.topic-search-input:-webkit-autofill {
+  background: var(--topic-fill, transparent) !important;
+  background-color: var(--topic-fill, transparent) !important;
+  color: var(--topic-fill-ink, inherit) !important;
+  -webkit-text-fill-color: var(--topic-fill-ink, inherit) !important;
   border: 0 !important;
   box-shadow: none !important;
   -webkit-box-shadow: none !important;
   outline: 0 !important;
+  min-height: 0 !important;
 }
 
 #root button {

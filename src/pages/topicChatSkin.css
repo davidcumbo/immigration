@@ -36,31 +36,41 @@
   color: var(--topic-muted);
 }
 .topic-skin .topic-composer {
-  background: var(--topic-bg);
+  background: transparent;
   color: var(--topic-text);
 }
 .topic-skin .topic-composer button {
-  color: var(--topic-text);
+  color: inherit;
 }
 .topic-skin .topic-input {
-  background: var(--topic-input);
-  color: var(--topic-text);
+  background: var(--topic-fill);
+  color: var(--topic-fill-ink);
 }
-.topic-skin .topic-input input.chat-message-input,
-.topic-skin .topic-input input.chat-message-input:hover,
-.topic-skin .topic-input input.chat-message-input:focus,
-.topic-skin .topic-input input.chat-message-input:-webkit-autofill {
-  background: transparent !important;
-  background-color: transparent !important;
-  box-shadow: none !important;
-  -webkit-box-shadow: none !important;
+.topic-skin .topic-input button.bg-cta {
+  color: #0a0a0b;
 }
+.topic-skin .topic-search,
+.topic-skin .topic-search :is(button, span, input) {
+  color: var(--topic-fill-ink);
+}
+.topic-skin .topic-search {
+  height: 28px;
+  background: var(--topic-fill);
+}
+.topic-skin input.topic-search-input {
+  height: 28px;
+  padding: 0;
+  line-height: 28px;
+  appearance: none;
+}
+.topic-skin input.topic-search-input::placeholder,
 .topic-skin .topic-input input,
 .topic-skin .topic-input input::placeholder {
-  color: var(--topic-text);
+  color: var(--topic-fill-ink);
 }
+.topic-skin input.topic-search-input::placeholder,
 .topic-skin .topic-input input::placeholder {
-  color: var(--topic-muted);
+  opacity: 0.72;
 }
 .topic-skin .topic-composer button.topic-send {
   background: var(--topic-own);

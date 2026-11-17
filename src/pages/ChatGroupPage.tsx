@@ -1843,36 +1843,34 @@ export function ChatGroupPage() {
                   </button>
 
                   {showSearch ? (
-                    <div className="flex-1 flex items-center gap-2 bg-background border border-border rounded-xl px-3 py-1.5 transition-all">
-                      <Search size={16} className="text-accent shrink-0" />
+                    <div className="topic-search flex min-w-0 flex-1 items-center gap-1.5 rounded-full px-2">
+                      <Search size={14} className="shrink-0" />
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder={t('searchMessagesInTopicPlaceholder')}
-                        className="bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none w-full font-medium"
+                        className="topic-search-input min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-xs font-medium outline-none"
                         autoFocus
                       />
                       {searchQuery && (
-                        <span className="text-sm font-bold text-muted-foreground bg-surface-2 px-1.5 py-0.5 rounded shrink-0">
-                          {filteredMessages.length}
-                        </span>
+                        <span className="shrink-0 text-xs font-bold">{filteredMessages.length}</span>
                       )}
                       {searchQuery && (
-                        <button 
+                        <button
                           onClick={() => setSearchQuery('')}
-                          className="text-muted-foreground hover:text-foreground p-0.5 rounded-full hover:bg-foreground/10 transition-colors shrink-0"
+                          className="shrink-0 rounded-full p-0.5"
                           title={t('clearSearch')}
                         >
                           <X size={14} />
                         </button>
                       )}
-                      <button 
+                      <button
                         onClick={() => {
                           setShowSearch(false);
                           setSearchQuery('');
                         }}
-                        className="text-xs font-bold text-muted-foreground hover:text-foreground px-2 py-1 hover:bg-foreground/10 rounded-lg transition-colors shrink-0"
+                        className="shrink-0 px-1 text-xs font-bold"
                       >
                         {t('close')}
                       </button>
@@ -2328,7 +2326,7 @@ export function ChatGroupPage() {
                 {/* Input Area (Integrated) — members only (see the messages area above). */}
                 {isMember !== false && (
                 <div
-                  className="topic-composer mt-auto shrink-0 px-2 pt-1 pb-[env(safe-area-inset-bottom)]"
+                  className="topic-composer mt-auto shrink-0 px-2 pb-[env(safe-area-inset-bottom)]"
                 >
                   {/* Replying-To preview banner */}
                   {replyingTo && (
@@ -2443,7 +2441,7 @@ export function ChatGroupPage() {
                   ) : (
                     /* Standard Input Bar with Mic button */
                     <div
-                      className="topic-input relative flex items-center gap-2 rounded-full px-3 py-1.5"
+                      className="topic-input relative flex h-9 items-center gap-2 rounded-full px-3"
                     >
                       <input 
                         type="file" 
@@ -2471,8 +2469,8 @@ export function ChatGroupPage() {
                       <input 
                         type="text" 
                         placeholder={t('commentPlaceholder')}
-                        className="chat-message-input min-w-0 flex-1 appearance-none border-0 p-0 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-0 focus:outline-none focus:ring-0"
-                        style={{ background: 'transparent', boxShadow: 'none' }}
+                        className="chat-message-input min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-sm outline-none focus:border-0 focus:outline-none focus:ring-0"
+                        style={{ background: 'var(--topic-fill)', color: 'var(--topic-fill-ink)', boxShadow: 'none' }}
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSendMessage(); } }}
