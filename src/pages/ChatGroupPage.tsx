@@ -9,6 +9,14 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { UiPage, UiShell, UiSegmented } from '../components/ui/Surface';
 import { GroupAboutCard, GroupInfoScreen, GroupMembersScreen, GroupRow, GroupRulesScreen } from '../components/chatgroup/GroupScreens';
 import { createPortal } from 'react-dom';
+import { enterShortsImmersive, leaveShortsImmersive } from '../lib/shortsImmersive';
+import '../components/organization/organization.css';
+
+/** Expanded chat covers the screen, the way an open Short does, instead of sitting under the site header. */
+function FullChatFrame({ full, children }: { full: boolean; children: React.ReactNode }) {
+  if (full && typeof document !== 'undefined') return createPortal(children, document.body);
+  return children;
+}
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { ShareMenu } from '../components/ShareMenu';
 import {
@@ -235,6 +243,11 @@ export function ChatGroupPage() {
   // Full-chat mode holds the platform's counted scroll lock (lib/scrollLock.ts) — released while a screen is open,
   // because a screen is a page to scroll.
   useScrollLock(isFullChat && section === null, 'ChatGroupFullChat');
+  useEffect(() => {
+    if (!isFullChat || section !== null) return;
+    enterShortsImmersive();
+    return () => leaveShortsImmersive();
+  }, [isFullChat, section]);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -1578,34 +1591,26 @@ export function ChatGroupPage() {
 
     <div className={screen !== null ? 'hidden' : 'flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground overflow-y-auto overflow-x-hidden'}>
       <UiShell wide>
-      {/* The reference bar. The banner below keeps its own group identity (avatar, name,
-          share/join, tabs) as page content — this strip is only the back control and the
-          title, so the floating one that used to sit on the banner itself is gone; two
-          "back"s on one screen was the thing being fixed. */}
-      <PageHeader backTo="/community" title={groupName || t('discussionTopicsHeader') || 'Grupo'} />
-      {/* Group header */}
-      <div className="relative bg-transparent">
-        {/* Banner — close under the page bar (the owner, 2026-10-09): the bar's own 18px margin
-            less 8px, instead of that margin plus another 16px. */}
-        <div className="-mt-2">
+      {/* One bar, over the cover, as on an organization's page. The name below is the large one. */}
+      <PageHeader className="market-bar org-bar org-bar--quiet" backTo="/community" title={groupName || t('discussionTopicsHeader') || 'Grupo'} />
+      {/* The cover runs under the bar, the same way an organization's does: Back sits on the picture. */}
+      <div
+        className="org-cover"
+        style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#1d9bf0') }}
+      >
+        {groupBannerUrl ? (
+          <img src={mediaSrc(groupBannerUrl)} alt="" />
+        ) : (
           <div
-            className="h-32 md:h-48 w-full transition-colors duration-500 relative rounded-lg overflow-hidden"
-            style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#1d9bf0') }}
-          >
-            {groupBannerUrl ? (
-              <img src={mediaSrc(groupBannerUrl)} alt="" className="w-full h-full object-cover" />
-            ) : (
-              <div
-                className="w-full h-full opacity-40 md:opacity-60"
-                style={{ backgroundImage: 'linear-gradient(45deg, rgba(0,0,0,0.1) 25%, transparent 25%, transparent 50%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.1) 75%, transparent 75%, transparent)' , backgroundSize: '40px 40px' }}
-              />
-            )}
-          </div>
-        </div>
+            className="h-full w-full opacity-40"
+            style={{ backgroundImage: 'linear-gradient(45deg, rgba(0,0,0,0.1) 25%, transparent 25%, transparent 50%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.1) 75%, transparent 75%, transparent)', backgroundSize: '40px 40px' }}
+          />
+        )}
+      </div>
+      <div className="org-head">
 
-        {/* Community Info Section */}
         <div className="pb-4">
-          <div className="flex items-start gap-4 -mt-4 md:-mt-10">
+          <div className="flex items-start gap-4">
             <div className="relative group">
               <div
                 className="w-20 h-20 rounded-full border-4 border-surface flex items-center justify-center text-accent-foreground text-3xl font-bold overflow-hidden bg-accent shrink-0"
@@ -1619,9 +1624,9 @@ export function ChatGroupPage() {
             <div className="flex-1 min-w-0 pt-6 md:pt-12">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
                 <div className="min-w-0">
-                  <h1 className="text-base font-semibold tracking-tighter text-foreground">
+                  <p className="text-base font-semibold tracking-tighter text-foreground" aria-hidden="true">
                     {groupName}
-                  </h1>
+                  </p>
                   {/* The group's real figures: members (kept by a trigger), topics (the
                       general channel and the open ones). */}
                   <p className="mb-0 mt-0.5 text-xs font-semibold text-muted-foreground" data-testid="group-stats">
@@ -1797,19 +1802,14 @@ export function ChatGroupPage() {
               )
             ) : (
               /* Topic Chat View */
-              <div 
-                className={cn(
-                  isFullChat && "fixed inset-0 md:top-8 md:bottom-0 md:left-56 lg:left-64 md:right-0 z-[90] flex justify-center px-0 md:px-4 bg-black/60 backdrop-blur-xs transition-all duration-300"
-                )}
-                onClick={isFullChat ? () => setIsFullChat(false) : undefined}
+              <FullChatFrame full={isFullChat}>
+              <div
+                className={cn(isFullChat && "fixed inset-0 z-[120] flex overscroll-none bg-black")}
               >
-                <div 
-                  onClick={(e) => e.stopPropagation()}
+                <div
                   className={cn(
-                    "bg-surface border border-border overflow-hidden flex flex-col relative transition-all duration-300 w-full",
-                    isFullChat
-                      ? "max-w-5xl h-[100dvh] md:h-[calc(100vh-32px)] rounded-none md:rounded-t-xl border-b-0"
-                      : "rounded-xl h-[70vh]"
+                    "bg-surface border border-border overflow-hidden flex flex-col relative w-full",
+                    isFullChat ? "h-[100dvh] max-w-none rounded-none border-0" : "rounded-xl h-[70vh]"
                   )}
                 >
                 {/* Chat Header */}
@@ -1823,7 +1823,7 @@ export function ChatGroupPage() {
                 <header className={cn(
                   "border-b border-border dark:border-transparent bg-surface/95 dark:bg-background/95 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10",
                   isFullChat
-                    ? "h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] md:h-14 md:pt-0"
+                    ? "h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)]"
                     : "h-14"
                 )}>
                   <button 
@@ -2161,7 +2161,7 @@ export function ChatGroupPage() {
                                 return (
                                   <div className={cn(
                                     "mb-2 p-1.5 px-2.5 rounded-lg border-l-2 text-sm",
-                                    msg.isMe ? "bg-black/15 border-black/50 text-black/90 font-medium" : "bg-background border-accent text-foreground"
+                                    msg.isMe ? "border-current/40 bg-current/10 text-current" : "border-accent bg-foreground/10 text-foreground"
                                   )}>
                                     <p className="font-bold truncate">
                                       {parentMsg ? parentMsg.senderName : (t('groupMessageLabel') || 'Mensagem')}
@@ -2318,8 +2318,11 @@ export function ChatGroupPage() {
 
                 {/* Input Area (Integrated) — members only (see the messages area above). */}
                 {isMember !== false && (
-                <div 
-                  className="border-t border-border bg-surface p-2.5 sm:p-3"
+                <div
+                  className={cn(
+                    "border-t border-border bg-surface p-2.5 sm:p-3",
+                    isFullChat && "pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
+                  )}
                   style={{
                     backgroundColor: currentTopicColor
                       ? `color-mix(in srgb, ${currentTopicColor} 5%, var(--theme-surface))`
@@ -2505,6 +2508,7 @@ export function ChatGroupPage() {
                 )}
               </div>
             </div>
+              </FullChatFrame>
           )}
           </div>
 

@@ -242,7 +242,7 @@
 .imsg-bubble--media[data-tail='true']::before,
 .imsg-bubble--media[data-tail='true']::after { display: none; }
 
-.imsg-quote { margin: 0 4px 4px; max-width: 100%; padding: 6px 12px; border-radius: 16px; background: var(--imsg-field); color: var(--imsg-sub); font-size: calc(12.5px * var(--a11y-text, 1)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imsg-quote { margin: 0 4px 4px; max-width: 100%; padding: 6px 12px; border-radius: 16px; background: var(--imsg-in); color: var(--imsg-fg); font-size: calc(12.5px * var(--a11y-text, 1)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imsg-status { margin: 3px 4px 0; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--imsg-sub); display: flex; align-items: center; gap: 4px; }
 .imsg-status--failed { color: var(--imsg-danger); }
 .imsg-more { position: absolute; top: 50%; translate: 0 -50%; width: 28px; height: 28px; border-radius: 999px; display: none; align-items: center; justify-content: center; color: var(--imsg-sub); }
