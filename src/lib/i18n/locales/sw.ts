@@ -2419,6 +2419,7 @@ const sw: Record<string, string> = {
   "finishAndListen": "Maliza na usikilize",
   "attachImage": "Ambatisha picha",
   "commentPlaceholder": "Maoni...",
+  "topicSayPlaceholder": "Unataka kusema nini?",
   "commentAnonymously": "Toa maoni bila jina",
   "sendMessageTitle": "Tuma ujumbe",
   "migrantMarketTitle": "HIMMIH BUY",

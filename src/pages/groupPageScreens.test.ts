@@ -34,6 +34,7 @@ describe('the group page opens its screens by ?section=', () => {
   it('floats the writing field as dark glass, clear of the last message', () => {
     expect(PAGE).toContain('className="topic-input ui-liquid ');
     expect(PAGE).not.toContain('ui-liquid--float');
+    expect(PAGE).toContain("placeholder={t('topicSayPlaceholder')}");
     expect(PAGE).not.toContain('commentPlaceholder');
     expect(PAGE).toContain('className="topic-input ');
   });

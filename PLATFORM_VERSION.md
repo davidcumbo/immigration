@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.126** |
-| **Name** | The writing field is clear glass |
+| **Version** | **1.0.127** |
+| **Name** | The writing field asks what you have to say |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.127 contents
+
+- The writing field's example text is "Oque tens a dizer?"
 
 ## 1.0.126 contents
 
