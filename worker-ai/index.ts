@@ -6,6 +6,7 @@
  */
 
 import { Container, getContainer } from "@cloudflare/containers";
+import { databaseUrlShape } from "./databaseUrlShape";
 
 interface Env {
   PANFILO_AI_RUNTIME: DurableObjectNamespace;
@@ -29,37 +30,6 @@ interface Env {
 }
 
 const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
-
-/** Redacted DSN shape for /healthz — never host user/password/full URL. */
-function databaseUrlShape(raw: string | undefined): {
-  configured: boolean;
-  port: string | null;
-  sslmode: boolean;
-  host_kind: "missing" | "supabase_pooler" | "supabase_direct" | "other" | "unparseable";
-} {
-  const value = (raw || "").trim();
-  if (!value) return { configured: false, port: null, sslmode: false, host_kind: "missing" };
-  try {
-    const normalized = value.replace(/^postgres(ql)?(\+[a-z0-9]+)?:\/\//i, "https://");
-    const parsed = new URL(normalized);
-    const host = parsed.hostname.toLowerCase();
-    const host_kind = host.includes("pooler.supabase")
-      ? "supabase_pooler"
-      : host.includes("supabase.co")
-        ? "supabase_direct"
-        : host
-          ? "other"
-          : "missing";
-    return {
-      configured: true,
-      port: parsed.port || "5432",
-      sslmode: /[?&]sslmode=/i.test(value),
-      host_kind,
-    };
-  } catch {
-    return { configured: true, port: null, sslmode: /[?&]sslmode=/i.test(value), host_kind: "unparseable" };
-  }
-}
 
 function requireSharedSecret(request: Request, env: Env): Response | null {
   if (!env.AI_RUNTIME_SHARED_SECRET) return null;
