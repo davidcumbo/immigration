@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.116** |
-| **Name** | The chat field sits on the screen edge |
+| **Version** | **1.0.117** |
+| **Name** | Geral is black, and black, grey and white are topic colours |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.117 contents
+
+- Black, grey and white are among the colours offered when a topic is created
+- The Geral channel of every group is black
 
 ## 1.0.116 contents
 

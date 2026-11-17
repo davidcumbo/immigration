@@ -709,7 +709,7 @@ export function ChatGroupPage() {
   useEffect(() => {
     if (currentTopicId) {
       if (currentTopicId === 'general') {
-        setCurrentTopicColor(groupColor || '#1d9bf0');
+        setCurrentTopicColor('#000000');
       } else {
         const topic = topics.find(t => t.id === currentTopicId);
         setCurrentTopicColor(topic?.color || groupColor || '#1d9bf0');
@@ -778,9 +778,9 @@ export function ChatGroupPage() {
     created_by: 'system',
     created_at: '',
     expires_at: '',
-    color: groupColor || '#1d9bf0',
+    color: '#000000',
     description: t('generalTopicDescription') || 'O canal principal do grupo, para conversas de todos os temas.'
-  }), [id, groupColor, t]);
+  }), [id, t]);
 
   const allTopics = React.useMemo(() => {
     return [generalTopic, ...topics];

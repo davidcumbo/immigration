@@ -119,20 +119,24 @@ export function standardTopicColors(): string[] {
   return colors;
 }
 
-export const TOPIC_COLORS = standardTopicColors();
+/** Black, grey and white, then the sixty hues. None of these three is a hue. */
+export const TOPIC_COLORS = ['#000000', '#808080', '#ffffff', ...standardTopicColors()];
 
 const FALLBACK = '#1d9bf0';
 
 /** Tones of one family. The app theme is not consulted. */
 export function topicPalette(input: string): TopicPalette {
   const parsed = parseHex(input) ?? parseHex(FALLBACK)!;
-  const { h, s } = rgbToHsl(parsed.r, parsed.g, parsed.b);
-  const family = s < 0.08 ? 0.06 : clamp(s, 0.35, 0.78);
-  const bg = hslToHex(h, family * 0.72, 0.1);
-  const bar = hslToHex(h, family * 0.78, 0.16);
-  const card = hslToHex(h, family * 0.62, 0.24);
-  const inputBg = hslToHex(h, family * 0.55, 0.08);
-  const border = hslToHex(h, family * 0.4, 0.36);
+  const { h, s, l } = rgbToHsl(parsed.r, parsed.g, parsed.b);
+  const family = s < 0.08 ? 0.04 : clamp(s, 0.35, 0.78);
+  // A light colour (white, and a pale one a member picks) paints a light room.
+  // Black and the hues keep a dark room of that family. The app theme is not read.
+  const light = l >= 0.78;
+  const bg = hslToHex(h, family * (light ? 0.15 : 0.72), light ? 0.96 : 0.1);
+  const bar = hslToHex(h, family * (light ? 0.18 : 0.78), light ? 0.91 : 0.16);
+  const card = hslToHex(h, family * (light ? 0.22 : 0.62), light ? 0.84 : 0.24);
+  const inputBg = hslToHex(h, family * (light ? 0.1 : 0.55), light ? 0.98 : 0.08);
+  const border = hslToHex(h, family * (light ? 0.12 : 0.4), light ? 0.72 : 0.36);
   const own = bestTone(h, family);
   const bgRgb = parseHex(bg)!;
   const cardRgb = parseHex(card)!;

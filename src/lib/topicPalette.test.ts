@@ -5,6 +5,7 @@ const samples = ['#1d9bf0', '#ffff00', '#ff0000', '#00ff00', '#000000', '#ffffff
 
 describe('topic colours', () => {
   it('offers more than fifty standard colours and none of them repeat', () => {
+    expect(TOPIC_COLORS.slice(0, 3)).toEqual(['#000000', '#808080', '#ffffff']);
     expect(TOPIC_COLORS.length).toBeGreaterThan(50);
     expect(new Set(TOPIC_COLORS).size).toBe(TOPIC_COLORS.length);
     for (const color of TOPIC_COLORS) expect(parseHex(color)).not.toBeNull();
@@ -25,5 +26,13 @@ describe('topic colours', () => {
       expect(skin.bg).not.toBe(skin.card);
       expect(skin.bg).not.toBe(skin.bar);
     }
+  });
+
+  it('paints black as a dark room and white as a light room', () => {
+    const black = topicPalette('#000000');
+    const white = topicPalette('#ffffff');
+    expect(black.text).toBe('#ffffff');
+    expect(white.text).toBe('#0a0a0b');
+    expect(contrast(parseHex(black.bg)!, parseHex(white.bg)!)).toBeGreaterThan(4);
   });
 });
