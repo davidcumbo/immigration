@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TOPIC_COLORS, contrast, parseHex, topicListFill, topicPalette } from './topicPalette';
+import { readFileSync } from 'node:fs';
+import { TOPIC_COLORS, contrast, parseHex, topicListFill, topicPalette, topicSkinStyle } from './topicPalette';
 
 const samples = ['#1d9bf0', '#ffff00', '#ff0000', '#00ff00', '#000000', '#ffffff', '#7c3aed', '#f97316'];
 
@@ -36,6 +37,18 @@ describe('topic colours', () => {
       expect(fill.background).toBe(color);
       expect(contrast(parseHex(fill.background)!, parseHex(fill.color)!)).toBeGreaterThan(4.4);
     }
+  });
+
+  it('gives the chat fields the topic colour itself, and the search field is not a white box', () => {
+    const skin = topicSkinStyle('#e11d48');
+    expect(skin['--topic-fill']).toBe('#e11d48');
+    expect(skin['--topic-fill-ink']).toBe('#ffffff');
+    const page = readFileSync('src/pages/ChatGroupPage.tsx', 'utf8');
+    expect(page).toContain('className="topic-search ');
+    expect(page).not.toContain('bg-background border border-border rounded-xl px-3 py-1.5');
+    const css = readFileSync('src/pages/topicChatSkin.css', 'utf8');
+    expect(css).toContain('background: var(--topic-fill)');
+    expect(css).toMatch(/\.topic-composer \{\s*background: transparent/);
   });
 
   it('paints black as a dark room and white as a light room', () => {

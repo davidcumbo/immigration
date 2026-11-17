@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.119** |
-| **Name** | Topic list cards wear the topic colour |
+| **Version** | **1.0.120** |
+| **Name** | Topic fields wear the topic colour |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.120 contents
+
+- The message search field is shorter, and its interior is the topic colour
+- The white bar on the writing field is gone; that field's interior is the topic colour
 
 ## 1.0.119 contents
 
