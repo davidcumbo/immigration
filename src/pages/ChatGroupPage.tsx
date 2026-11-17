@@ -2252,7 +2252,9 @@ export function ChatGroupPage() {
                                       msg.isMe
                                         ? "topic-own ml-auto rounded-br-md font-bold"
                                         : "topic-card rounded-bl-md border"
-                                    )><span className="topic-message-text">{msg.text}</span></p>
+                                    )}>
+                                      <span className="topic-message-text">{msg.text}</span>
+                                    </p>
                                   )}
                                 </div>
                               ) : (
