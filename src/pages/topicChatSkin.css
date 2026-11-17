@@ -61,8 +61,8 @@
   background: var(--topic-bg);
   color: var(--topic-text);
   padding-top: calc(env(safe-area-inset-top) + 64px);
-  /* Clears the floating glass, including the gap under it, so the last message can scroll into view. */
-  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  /* Clears the floating glass at its tallest (a few lines), including the gap under it. */
+  padding-bottom: calc(140px + env(safe-area-inset-bottom));
 }
 .topic-skin .topic-muted {
   color: var(--topic-muted);
@@ -124,11 +124,13 @@
   color: inherit;
 }
 .topic-skin .topic-input {
-  height: 48px;
+  min-height: 48px;
+  height: auto;
   margin: 0;
   border-radius: 999px;
   background: transparent;
   color: #ffffff;
+  align-items: flex-end;
   /* The dark float veil was a black card over the glass. This one is thin,
      so the messages show through. */
   --lg-veil: rgba(255, 255, 255, 0.16);
@@ -155,13 +157,25 @@
 .topic-skin input.topic-search-input::placeholder {
   color: var(--topic-fill-ink);
 }
-.topic-skin .topic-input input,
-.topic-skin .topic-input input::placeholder {
+.topic-skin .topic-input :is(input, textarea),
+.topic-skin .topic-input :is(input, textarea)::placeholder {
   color: #ffffff;
 }
 .topic-skin input.topic-search-input::placeholder,
-.topic-skin .topic-input input::placeholder {
+.topic-skin .topic-input :is(input, textarea)::placeholder {
   opacity: 0.72;
+}
+.topic-skin .topic-input textarea.chat-message-input {
+  display: block;
+  width: 100%;
+  max-height: 96px;
+  margin: 0;
+  resize: none;
+  overflow-y: auto;
+}
+.topic-skin .topic-message-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .topic-skin .topic-composer button.topic-send {
   background: var(--topic-own);

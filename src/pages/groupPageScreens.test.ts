@@ -36,6 +36,10 @@ describe('the group page opens its screens by ?section=', () => {
     expect(PAGE).not.toContain('ui-liquid--float');
     expect(PAGE).toContain("placeholder={t('topicSayPlaceholder')}");
     expect(PAGE).not.toContain('commentPlaceholder');
+    expect(PAGE).toContain('<textarea');
+    expect(PAGE).toContain('enterKeyHint="enter"');
+    expect(PAGE).not.toContain('void handleSendMessage()');
+    expect(PAGE).toContain('className="topic-message-text"');
     expect(PAGE).toContain('className="topic-input ');
   });
 

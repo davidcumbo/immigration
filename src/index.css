@@ -941,11 +941,11 @@ body::-webkit-scrollbar {
    paints a native black control wherever the background is transparent,
    and that black card covers the glass. A transparent image is a real
    background, so the phone does not substitute its own. */
-:is(#root, body) input.chat-message-input,
-:is(#root, body) input.chat-message-input:hover,
-:is(#root, body) input.chat-message-input:focus,
-:is(#root, body) input.chat-message-input:active,
-:is(#root, body) input.chat-message-input:-webkit-autofill {
+:is(#root, body) :is(input, textarea).chat-message-input,
+:is(#root, body) :is(input, textarea).chat-message-input:hover,
+:is(#root, body) :is(input, textarea).chat-message-input:focus,
+:is(#root, body) :is(input, textarea).chat-message-input:active,
+:is(#root, body) :is(input, textarea).chat-message-input:-webkit-autofill {
   -webkit-appearance: none !important;
   appearance: none !important;
   color-scheme: normal;
@@ -958,6 +958,16 @@ body::-webkit-scrollbar {
   -webkit-box-shadow: none !important;
   outline: 0 !important;
   min-height: 0 !important;
+}
+:is(#root, body) textarea.chat-message-input {
+  display: block;
+  width: 100%;
+  max-height: 96px;
+  margin: 0;
+  padding: 14px 0 !important;
+  resize: none;
+  line-height: 1.35;
+  overflow-y: auto;
 }
 :is(#root, body) input.topic-search-input,
 :is(#root, body) input.topic-search-input:hover,

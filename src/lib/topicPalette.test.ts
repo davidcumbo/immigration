@@ -49,7 +49,9 @@ describe('topic colours', () => {
     const css = readFileSync('src/pages/topicChatSkin.css', 'utf8');
     expect(css).toContain('background: var(--topic-fill)');
     expect(css).toContain('box-shadow: 0 100px 0 100px var(--topic-bg)');
-    expect(css).toContain('height: 48px');
+    expect(css).toContain('min-height: 48px');
+    expect(css).toContain('max-height: 96px');
+    expect(css).toContain('white-space: pre-wrap');
     const index = readFileSync('src/index.css', 'utf8');
     expect(index).toContain('color-scheme: dark');
     expect(index).toContain('-webkit-appearance: none !important');

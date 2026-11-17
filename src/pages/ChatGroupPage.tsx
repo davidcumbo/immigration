@@ -436,6 +436,18 @@ export function ChatGroupPage() {
   const [groupCreatorId, setGroupCreatorId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const field = composerRef.current;
+    if (!field) return;
+    if (!inputText) {
+      field.style.height = '';
+      return;
+    }
+    field.style.height = '0px';
+    field.style.height = `${Math.min(field.scrollHeight, 96)}px`;
+  }, [inputText]);
 
   const [groupName, setGroupName] = useState<string>((location.state as { name?: string })?.name || t('community') || 'Comunidade');
   const [groupFlag, setGroupFlag] = useState<string>('');
@@ -2226,7 +2238,7 @@ export function ChatGroupPage() {
                               {msg.type === 'audio' && msg.mediaUrl ? (
                                 <div className="flex flex-col gap-1 min-w-[200px]">
                                   <audio src={mediaSrc(msg.mediaUrl)} controls className="w-full max-w-[260px] h-10 rounded-lg" />
-                                  {msg.text && <p className="mt-1">{msg.text}</p>}
+                                  {msg.text && <p className="topic-message-text mt-1">{msg.text}</p>}
                                 </div>
                               ) : msg.mediaUrl ? (
                                 <div className="space-y-1.5">
@@ -2240,11 +2252,11 @@ export function ChatGroupPage() {
                                       msg.isMe
                                         ? "topic-own ml-auto rounded-br-md font-bold"
                                         : "topic-card rounded-bl-md border"
-                                    )}>{msg.text}</p>
+                                    )><span className="topic-message-text">{msg.text}</span></p>
                                   )}
                                 </div>
                               ) : (
-                                msg.text
+                                <span className="topic-message-text">{msg.text}</span>
                               )}
 
                             </div>
@@ -2485,7 +2497,7 @@ export function ChatGroupPage() {
                   ) : (
                     /* Standard Input Bar with Mic button */
                     <div
-                      className="topic-input ui-liquid relative flex h-12 items-center gap-2 rounded-full px-3"
+                      className="topic-input ui-liquid relative flex items-end gap-2 rounded-full px-3"
                     >
                       <input 
                         type="file" 
@@ -2510,14 +2522,15 @@ export function ChatGroupPage() {
                         <Paperclip size={18} />
                       </button>
 
-                      <input 
-                        type="text" 
+                      <textarea
+                        ref={composerRef}
+                        rows={1}
+                        enterKeyHint="enter"
                         placeholder={t('topicSayPlaceholder')}
                         className="chat-message-input min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-sm outline-none focus:border-0 focus:outline-none focus:ring-0"
                         style={{ backgroundColor: 'transparent', backgroundImage: 'linear-gradient(transparent, transparent)', color: '#ffffff', boxShadow: 'none' }}
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSendMessage(); } }}
                       />
 
                       <button 
