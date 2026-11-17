@@ -2211,10 +2211,7 @@ export function ChatGroupPage() {
                               {msg.replyTo && (() => {
                                 const parentMsg = messages.find(m => m.id === msg.replyTo);
                                 return (
-                                  <div className={cn(
-                                    "mb-2 p-1.5 px-2.5 rounded-lg border-l-2 text-sm",
-                                    "border-current/40 bg-current/10 text-current"
-                                  )}>
+                                  <div className="topic-quote">
                                     <p className="font-bold truncate">
                                       {parentMsg ? parentMsg.senderName : (t('groupMessageLabel') || 'Mensagem')}
                                     </p>
@@ -2376,17 +2373,18 @@ export function ChatGroupPage() {
                 >
                   {/* Replying-To preview banner */}
                   {replyingTo && (
-                    <div className="mb-2 p-2 bg-surface-2 rounded-xl border border-border flex items-center justify-between text-xs text-foreground">
-                      <div className="flex items-center gap-2 min-w-0 pr-2">
-                        <Reply size={14} className="text-accent shrink-0" />
+                    <div className="topic-reply">
+                      <div className="flex min-w-0 items-center gap-2 pr-2">
+                        <Reply size={14} className="shrink-0" />
                         <div className="min-w-0">
-                          <span className="font-bold text-accent">{(t('groupReplyingTo') || 'A responder a {name}').replace('{name}', replyingTo.senderName)}</span>
-                          <p className="text-muted-foreground truncate text-sm">{replyingTo.text || (replyingTo.type === 'audio' ? t('catAudio') : t('groupImageLabel') || 'Imagem')}</p>
+                          <span className="font-bold">{(t('groupReplyingTo') || 'A responder a {name}').replace('{name}', replyingTo.senderName)}</span>
+                          <p className="truncate text-sm">{replyingTo.text || (replyingTo.type === 'audio' ? t('catAudio') : t('groupImageLabel') || 'Imagem')}</p>
                         </div>
                       </div>
-                      <button 
+                      <button
+                        type="button"
                         onClick={() => setReplyingTo(null)}
-                        className="p-1 hover:bg-foreground/10 rounded-full text-muted-foreground hover:text-foreground transition-colors"
+                        className="rounded-full p-1"
                         title={t('cancelReply')}
                       >
                         <X size={14} />

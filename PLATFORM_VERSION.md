@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.123** |
-| **Name** | Phone chat keeps the topic colour |
+| **Version** | **1.0.124** |
+| **Name** | A reply stays visible on the topic colour |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.124 contents
+
+- The message you are replying to stays readable on the topic colour, in the light theme and in the dark theme
 
 ## 1.0.123 contents
 
