@@ -14,6 +14,11 @@ describe('the group page opens its screens by ?section=', () => {
     expect(PAGE).toContain('const screen = visibleGroupScreen(section, isCreator);');
   });
 
+  it('opens a topic under the same bar an organization page uses', () => {
+    expect(PAGE).toContain('<header className="ui-bar market-bar org-bar">');
+    expect(PAGE).not.toContain('topic-bar');
+  });
+
   it('draws a screen under the platform\'s bar, with Back going to the group', () => {
     expect(PAGE).toContain('<PageHeader showOnMobile onBack={() => screenBack(() => openScreen(null))} title={t(GROUP_SCREENS[screen].labelKey)} />');
     expect(PAGE).toContain("<GroupInfoScreen");

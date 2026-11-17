@@ -4,13 +4,15 @@
   background: var(--topic-bg);
   color: var(--topic-text);
 }
-.topic-skin .topic-bar {
-  background: var(--topic-bar);
-  color: var(--topic-text);
-  border-color: var(--topic-border);
+/* The chat bar is the platform's bar (the same one an organization's page uses),
+   so the topic colour does not paint it. */
+.topic-skin header.ui-bar {
+  margin-right: 0;
+  margin-left: 0;
+  color: var(--color-foreground);
 }
-.topic-skin .topic-bar :is(button, h3, span, input) {
-  color: var(--topic-text);
+.topic-skin header.ui-bar h1 {
+  color: var(--color-foreground);
 }
 .topic-skin .topic-messages {
   background: var(--topic-bg);
