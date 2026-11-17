@@ -137,8 +137,10 @@ export const cacheKeys = {
    * the posts a page had signed. An entry written by the old SQL lives five minutes and lacks
    * those keys, which the new client would render as a specialist without a profession — the
    * segment is this resource's own rollback path, the namespace version above the platform's.
+   * 'v3' (2026-11-17): the profile object gained `pinned_topic`. A v2 entry has no card, so a
+   * pin would stay hidden for the five minutes that entry lives.
    */
-  profileView: (profileId: string): string => key('profile', 'view', 'v2', profileId),
+  profileView: (profileId: string): string => key('profile', 'view', 'v3', profileId),
 
   /**
    * The suggestions rail on one business/specialist page. Keyed by the subject business only:

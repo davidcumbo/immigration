@@ -13,6 +13,8 @@ import { enterShortsImmersive, leaveShortsImmersive } from '../lib/shortsImmersi
 import '../components/organization/organization.css';
 import './topicChatSkin.css';
 import { parseHex, TOPIC_COLORS, topicPalette, topicSkinStyle } from '../lib/topicPalette';
+import { livePinnedTopic, topicIdFromSearch } from '../lib/pinnedTopic';
+import { saveOwnPreferences } from '../lib/ownPreferences';
 
 /** Expanded chat covers the screen, the way an open Short does, instead of sitting under the site header. */
 function FullChatFrame({ full, children }: { full: boolean; children: React.ReactNode }) {
@@ -50,6 +52,7 @@ import {
   Lock,
   ChevronRight,
   UserPlus,
+  Pin,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, formatRelativeTime } from '../lib/utils';
@@ -213,7 +216,7 @@ export function ChatGroupPage() {
   // Auth server (`auth.getUser()`, a network round trip) and re-read the profile row every
   // time it loaded a page of messages, switched topic — and once per INCOMING message, for
   // every member with the group open. See appendGroupMessage below.
-  const { user: authUser, profile: authProfile } = useAuth();
+  const { user: authUser, profile: authProfile, refreshProfile } = useAuth();
   const viewerIdRef = useRef<string | null>(authUser?.id ?? null);
   viewerIdRef.current = authUser?.id ?? null;
   // Display names of everyone whose messages this page has loaded. An arriving message
@@ -407,12 +410,19 @@ export function ChatGroupPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [topicMessageCounts, setTopicMessageCounts] = useState<Record<string, number>>({});
-  const [currentTopicId, setCurrentTopicId] = useState<string | null>(null);
+  const openedTopic = topicIdFromSearch(new URLSearchParams(location.search).get('topic'));
+  const [currentTopicId, setCurrentTopicId] = useState<string | null>(openedTopic);
   const [currentTopicColor, setCurrentTopicColor] = useState('#1d9bf0');
   const [showTopicSelector, setShowTopicSelector] = useState(false);
   const [newTopicName, setNewTopicName] = useState('');
   const [selectedColor, setSelectedColor] = useState('#1d9bf0');
   const [isCreatingTopic, setIsCreatingTopic] = useState(false);
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinError, setPinError] = useState('');
+  // A profile pin opens this topic immediately. A later visit with another ?topic= does the same.
+  useEffect(() => {
+    if (openedTopic) setCurrentTopicId(openedTopic);
+  }, [openedTopic]);
   // The platform's admin, as every other screen reads it (profiles.role); the database decides
   // with is_admin() whatever the screen offers.
   const isAdmin = authProfile?.role === 'admin';
@@ -796,7 +806,15 @@ export function ChatGroupPage() {
 
   const activeTopic = React.useMemo(() => {
     if (!currentTopicId || currentTopicId === 'general') return generalTopic;
-    return topics.find(t => t.id === currentTopicId) || generalTopic;
+    return topics.find(t => t.id === currentTopicId) || {
+      id: currentTopicId,
+      name: '',
+      group_id: id || '',
+      created_by: '',
+      created_at: '',
+      expires_at: '',
+      color: '#000000',
+    };
   }, [currentTopicId, topics, generalTopic]);
 
   useEffect(() => {
@@ -1810,6 +1828,12 @@ export function ChatGroupPage() {
                         setCurrentTopicId(null);
                         setShowSearch(false);
                         setSearchQuery('');
+                        if (new URLSearchParams(location.search).has('topic')) {
+                          const params = new URLSearchParams(location.search);
+                          params.delete('topic');
+                          const next = params.toString();
+                          navigate(next ? `/chat-group/${id}?${next}` : `/chat-group/${id}`, { replace: true });
+                        }
                     }}
                     className="p-1.5 hover:bg-foreground/10 rounded-full transition-all text-muted-foreground hover:text-foreground shrink-0"
                     title={t('backToTopics')}
@@ -1858,7 +1882,7 @@ export function ChatGroupPage() {
                         <div className="flex items-center gap-2 text-foreground">
                           <Hash size={16} />
                           <h3 className="font-semibold truncate text-sm md:text-xs">
-                            {allTopics.find(t => t.id === currentTopicId)?.name}
+                            {activeTopic.name || (t('topic') || 'Tema')}
                           </h3>
                         </div>
                       </div>
@@ -1953,6 +1977,34 @@ export function ChatGroupPage() {
                                         setShowSearch(true);
                                       }}
                                     />
+                                    {isMember === true && activeTopic.id !== 'general' && (
+                                      <GroupRow
+                                        icon={Pin}
+                                        label={livePinnedTopic(authProfile?.pinned_topic)?.id === activeTopic.id
+                                          ? (t('unpinTopic') || 'Retirar do perfil')
+                                          : (t('pinTopic') || 'Fixar no perfil')}
+                                        disabled={pinBusy}
+                                        onClick={() => {
+                                          if (pinBusy || !currentUserId) return;
+                                          const pinnedHere = livePinnedTopic(authProfile?.pinned_topic)?.id === activeTopic.id;
+                                          setPinBusy(true);
+                                          setPinError('');
+                                          void saveOwnPreferences({ pinned_topic_id: pinnedHere ? null : activeTopic.id })
+                                            .then(async (error) => {
+                                              if (error) {
+                                                setPinError(t('pinTopicFailed') || 'Não foi possível fixar este tema.');
+                                                return;
+                                              }
+                                              await refreshProfile();
+                                              setShowChatHeaderMenu(false);
+                                            })
+                                            .finally(() => setPinBusy(false));
+                                        }}
+                                      />
+                                    )}
+                                    {pinError && (
+                                      <p className="text-error px-4 py-2 text-sm font-semibold">{pinError}</p>
+                                    )}
 
                                     {/* Topic Deletion ONLY for Topic Creator / Admin */}
                                     {activeTopic.id !== 'general' && (isAdmin || (currentUserId && activeTopic.created_by === currentUserId)) && (
@@ -2502,52 +2554,13 @@ export function ChatGroupPage() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="ui-sheet-head">
-                <h3 className="ui-section-label">{t('groupTopics')}</h3>
+                <h3 className="ui-section-label">{t('createNewTopic')}</h3>
                 <button type="button" onClick={() => setShowTopicSelector(false)} className="ui-control" aria-label={t('close')}>
                   <X size={18} />
                 </button>
               </div>
 
-              {/* The group's own channel, then its topics: one row each, the open one ticked. */}
-              <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
-                {allTopics.map((topic) => {
-                  const canDeleteTopic = topic.id !== 'general' && (topic.created_by === currentUserId || isAdmin);
-                  const openTopic = () => {
-                    setCurrentTopicId(topic.id);
-                    setShowTopicSelector(false);
-                  };
-                  return (
-                    <div
-                      key={topic.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={openTopic}
-                      onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openTopic(); } }}
-                      className="ui-list-row cursor-pointer"
-                    >
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: topic.color || groupColor || '#1d9bf0' }} aria-hidden="true" />
-                      <span className="ui-list-main ui-list-title">{topic.name}</span>
-                      {canDeleteTopic && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setPendingConfirm({ kind: 'deleteTopic', topic: { id: topic.id, name: topic.name } });
-                          }}
-                          className="ui-control"
-                          title={t('deleteTopic')}
-                          aria-label={`${t('deleteTopic')}: ${topic.name}`}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      )}
-                      {currentTopicId === topic.id && <Check className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="shrink-0 space-y-4 border-t border-border p-4">
+              <div className="shrink-0 space-y-4 p-4">
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-3">
                     <p className="ui-field-label ui-field-label--inline">{t('createNewTopic')}</p>

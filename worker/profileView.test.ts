@@ -257,9 +257,9 @@ describe('GET /api/profile/view — Redis behaviour', () => {
     const written = redis.set.mock.calls.map((call) => call[0]);
     expect(written).toContain(cacheKeys.profileView(otherId));
     expect(cacheKeys.profileView(otherId)).not.toBe(cacheKeys.profileView(PROFILE_ID));
-    // 'v2' (one profile per person): businessProfile became the specialist summary, so an entry
-    // the old SQL wrote — five minutes long, without categories — is never read by the new client.
-    expect(cacheKeys.profileView(otherId)).toBe(`${CACHE_NAMESPACE_PREFIX}profile:view:v2:${otherId}`);
+    // 'v3': the profile gained pinned_topic, so a v2 entry — five minutes long, without the card —
+    // is never read by the new client.
+    expect(cacheKeys.profileView(otherId)).toBe(`${CACHE_NAMESPACE_PREFIX}profile:view:v3:${otherId}`);
   });
 
   it('falls back to Postgres when Redis is down (fail-open)', async () => {
