@@ -4,7 +4,8 @@
 /* Header: round glass controls, the name in the middle. */
 /* Three columns, the outer two of equal width: the name sits in the exact centre whatever the
    controls on either side. */
-.pf-header { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 12px; background: var(--color-background); }
+/* The same bar as a topic chat: nothing under the controls, the name in the middle. */
+.pf-header { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 10px 4px; background: transparent; border: 0; box-shadow: none; }
 .pf-header-start { display: flex; justify-content: flex-start; }
 /* A chat in full screen: the whole phone. On a computer, the page's own column under the site's top bar —
    the composer's 48rem with its 24px sides — and never over the platform's sidebar: `left` is the main
@@ -28,20 +29,34 @@
 .pf-header-subtitle { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 500; color: var(--color-muted-foreground); }
 .pf-header-side { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 
+/* The topic chat's round controls (surface.css .ui-control). The values live on the button:
+   HIMMIH Business never loads that sheet, and this file is the one both chats share. */
 .pf-round {
-  display: inline-flex; flex: none; width: 44px; height: 44px; align-items: center; justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 999px; background: rgba(255, 255, 255, 0.06);
-  color: var(--color-foreground); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-  transition: background-color 150ms ease;
+  --ui-glass-bg: rgba(28, 28, 30, 0.72);
+  --ui-glass-border: rgba(255, 255, 255, 0.13);
+  --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.28), inset 0 -1px 0.5px rgba(255, 255, 255, 0.06);
+  --ui-glass-lift-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  display: inline-flex; flex: none; width: 38px; height: 38px; align-items: center; justify-content: center;
+  padding: 0; border: 1px solid var(--ui-glass-border); border-radius: 999px;
+  background: var(--ui-glass-bg); color: var(--color-foreground);
+  box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
+  transition: opacity 150ms, transform 150ms;
+}
+:root[data-theme="light"] .pf-round {
+  --ui-glass-bg: rgba(246, 246, 248, 0.78);
+  --ui-glass-border: rgba(0, 0, 0, 0.08);
+  --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.9), inset 0 -1px 0.5px rgba(0, 0, 0, 0.04);
+  --ui-glass-lift-sm: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 a.pf-round { text-decoration: none; }
-button.pf-round:hover, a.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
 .pf-round:focus-visible, .pf-send:focus-visible, .pf-action:focus-visible { outline: 2px solid var(--color-accent, #1d9bf0); outline-offset: 2px; }
 .pf-round:disabled { opacity: 0.4; }
+.pf-round:not(:disabled):active { transform: scale(0.94); }
 .pf-round--status { overflow: hidden; }
 .pf-round--busy { color: var(--color-accent-text, var(--color-accent, #1d9bf0)); }
-.pf-round--small { width: 40px; height: 40px; border: 0; background: var(--color-surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.pf-round--listening { background: var(--color-accent, #1d9bf0); color: #000000; }
+.pf-round--small { width: 34px; height: 34px; }
+.pf-round--listening { border-color: transparent; background: var(--color-accent, #1d9bf0); color: #000000; box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.3); }
 .pf-spin { animation: pf-spin 900ms linear infinite; }
 @keyframes pf-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pf-spin { animation-duration: 2.4s; } }
@@ -81,21 +96,99 @@ button.pf-round:hover, a.pf-round:hover { background: rgba(255, 255, 255, 0.1); 
 :is(#root, body) .pf-answer :is(p, ul, ol) + :is(p, ul, ol) { margin-top: 0.9em; }
 @media (min-width: 640px) { :is(#root, body) .pf-answer, :is(#root, body) .pf-answer :is(p, li) { font-size: calc(16px * var(--a11y-text, 1)); } }
 .pf-actions { display: flex; align-items: center; gap: 6px; margin-top: 14px; margin-left: -8px; }
-.pf-action { display: inline-flex; width: 38px; height: 38px; align-items: center; justify-content: center; border-radius: 10px; color: var(--color-muted-foreground); }
-.pf-action:hover { background: var(--color-surface-2); color: var(--color-foreground); }
+.pf-action {
+  --ui-glass-bg: rgba(28, 28, 30, 0.72);
+  --ui-glass-border: rgba(255, 255, 255, 0.13);
+  --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.28), inset 0 -1px 0.5px rgba(255, 255, 255, 0.06);
+  --ui-glass-lift-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  display: inline-flex; width: 38px; height: 38px; align-items: center; justify-content: center; padding: 0;
+  border: 1px solid var(--ui-glass-border); border-radius: 999px; color: var(--color-foreground);
+  background: var(--ui-glass-bg); box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
+}
+:root[data-theme="light"] .pf-action {
+  --ui-glass-bg: rgba(246, 246, 248, 0.78);
+  --ui-glass-border: rgba(0, 0, 0, 0.08);
+  --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.9), inset 0 -1px 0.5px rgba(0, 0, 0, 0.04);
+  --ui-glass-lift-sm: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+.pf-action:not(:disabled):active { transform: scale(0.94); }
 .pf-action--on { color: var(--color-accent-text, var(--color-accent, #1d9bf0)); }
 .pf-star--on { fill: currentColor; }
 
-/* The composer: the text on top, the controls under it, all in one rounded box. */
-.pf-composer-wrap { flex: none; padding: 8px 12px 12px; background: var(--color-background); }
-@media (min-width: 640px) { .pf-composer-wrap { padding: 8px 24px 16px; } }
+/* The composer floats on the messages, the same inset as a topic field. */
+.pf-composer-wrap { flex: none; padding: 0 4px 4px; background: transparent; }
 .pf-status { width: 100%; max-width: 48rem; margin: 0 auto 10px; padding: 0 8px; font-size: calc(16px * var(--a11y-text, 1)); font-weight: 600; color: var(--color-accent-text, var(--color-accent, #1d9bf0)); }
+/* The topic field: 18px corner, a thin veil, the buttons inside. The glass is drawn here,
+   not with .ui-liquid, because Business does not load surface.css. */
 .pf-composer {
-  width: 100%; max-width: 48rem; margin: 0 auto; padding: 14px 12px 10px 12px;
-  border: 1px solid var(--color-border); border-radius: 28px; background: var(--color-surface);
-  transition: border-color 150ms ease;
+  width: 100%; max-width: 48rem; margin: 0 auto;
+  --lg-veil: rgba(255, 255, 255, 0.16);
+  --lg-veil-press: rgba(255, 255, 255, 0.24);
+  --lg-blur: 7px;
+  --lg-bright: 1;
+  --lg-sat: 1.6;
+  --lg-band: rgba(255, 255, 255, 0.2);
+  --lg-rim-bright: 1.15;
+  --lg-rim-sat: 1.5;
+  --lg-spec-1: rgba(255, 255, 255, 0.68);
+  --lg-spec-2: rgba(255, 255, 255, 0.38);
+  --lg-spec-3: rgba(255, 255, 255, 0.32);
+  --lg-edge: rgba(255, 255, 255, 0.08);
+  --lg-contour:
+    inset 0.34px 0 0 0 var(--lg-spec-1), inset -0.34px 0 0 0 var(--lg-spec-1),
+    inset 0.67px 0 0 0 var(--lg-spec-2), inset -0.67px 0 0 0 var(--lg-spec-2),
+    inset 1px 0 0 0 var(--lg-spec-3), inset -1px 0 0 0 var(--lg-spec-3),
+    inset 0 0 0 0.34px var(--lg-edge);
+  position: relative; isolation: isolate;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  min-height: 48px; padding: 6px 8px; border: 0; border-radius: 18px; background: transparent; color: var(--color-foreground);
 }
-.pf-composer:focus-within { border-color: color-mix(in srgb, var(--color-accent, #1d9bf0) 60%, transparent); }
+:root[data-theme="light"] .pf-composer {
+  --lg-veil: rgba(255, 255, 255, 0.62);
+  --lg-veil-press: rgba(255, 255, 255, 0.74);
+  --lg-band: rgba(255, 255, 255, 0.3);
+  --lg-rim-bright: 1.04;
+  --lg-spec-1: rgba(255, 255, 255, 0.95);
+  --lg-spec-2: rgba(255, 255, 255, 0.7);
+  --lg-spec-3: rgba(255, 255, 255, 0.55);
+  --lg-edge: rgba(0, 0, 0, 0.1);
+}
+.pf-composer:not(.pf-composer--flush)::before,
+.pf-composer:not(.pf-composer--flush)::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+}
+.pf-composer:not(.pf-composer--flush)::before {
+  background: var(--lg-veil);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) brightness(var(--lg-bright)) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--lg-blur)) brightness(var(--lg-bright)) saturate(var(--lg-sat));
+  box-shadow: inset 9px 0 10px -7px var(--lg-band), inset -9px 0 10px -7px var(--lg-band);
+}
+.pf-composer:not(.pf-composer--flush)::after {
+  padding: 1px;
+  -webkit-backdrop-filter: brightness(var(--lg-rim-bright)) saturate(var(--lg-rim-sat));
+  backdrop-filter: brightness(var(--lg-rim-bright)) saturate(var(--lg-rim-sat));
+  box-shadow: var(--lg-contour);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.pf-composer:not(.pf-composer--flush) > * { position: relative; z-index: 1; }
+/* Text and the buttons share one row, the way a topic field does. The usage line
+   stays under the words and stops at the microphone. */
+.pf-composer:not(.pf-composer--flush) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  column-gap: 8px;
+  overflow: hidden;
+}
+.pf-composer:not(.pf-composer--flush) .pf-composer-row { display: contents; }
+.pf-composer:not(.pf-composer--flush) .pf-composer-field { grid-column: 1; grid-row: 1; align-self: end; padding: 4px 0; }
+.pf-composer:not(.pf-composer--flush) :is(.pf-usage, .pf-identity) { grid-column: 1; grid-row: 2; height: 18px; margin-top: 6px; margin-left: -8px; align-self: center; }
+.pf-composer:not(.pf-composer--flush) .pf-round { grid-column: 2; grid-row: 1; align-self: end; }
+.pf-composer:not(.pf-composer--flush) .pf-send { grid-column: 2; grid-row: 1; align-self: end; }
+.pf-composer:not(.pf-composer--flush) .pf-round ~ .pf-send { grid-column: 3; }
 /* Flush: the bottom of a bar with its own shape — edge to edge, a hairline above, no frame. */
 .pf-composer-wrap--flush { padding: 0; background: transparent; }
 .pf-composer--flush, .pf-composer--flush:focus-within {
@@ -108,7 +201,7 @@ button.pf-round:hover, a.pf-round:hover { background: rgba(255, 255, 255, 0.1); 
   background: transparent !important; border: 0 !important; box-shadow: none !important; outline: none !important; border-radius: 0;
 }
 .pf-composer-field {
-  display: block; width: 100%; min-height: 28px; max-height: 168px; resize: none; padding: 2px 8px 10px;
+  display: block; width: 100%; min-height: 28px; max-height: 96px; resize: none; padding: 4px 0;
   background: transparent; border: 0; outline: none; color: var(--color-foreground);
   font-size: calc(17px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.5;
 }
@@ -133,9 +226,9 @@ button.pf-round:hover, a.pf-round:hover { background: rgba(255, 255, 255, 0.1); 
 /* The session's usage line, from the box's left edge to the microphone. Its colour is set inline:
    the accent blue mixed towards the error red by how full it is (one colour, no gradient). */
 /* It starts at the box's own left border (the owner: "deve chegar até no lado esquerdo"): the
-   negative margin cancels the box's 12px inner padding, and the left end is square against the
-   border. The line sits 30px above the bottom, above where the box's 28px corner starts to curve. */
-.pf-usage { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; height: 40px; margin-left: -12px; padding: 0 8px 0 0; border-radius: 0 999px 999px 0; }
+   negative margin cancels the field's 8px inner padding, and the left end is square against the
+   border. */
+.pf-usage { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; height: 34px; margin-left: -8px; padding: 0 8px 0 0; border-radius: 0 999px 999px 0; }
 .pf-usage:focus-visible { outline: 2px solid var(--color-accent, #1d9bf0); outline-offset: 2px; }
 /* The track is on the input at 0 % too, so it must be seen there: the quiet text colour (about 3:1 against the box), not the hairline border colour (1.5:1). */
 .pf-usage-track { position: relative; display: block; width: 100%; height: 4px; overflow: hidden; border-radius: 0 999px 999px 0; background: color-mix(in srgb, var(--color-muted-foreground) 75%, transparent); }
@@ -146,8 +239,10 @@ button.pf-round:hover, a.pf-round:hover { background: rgba(255, 255, 255, 0.1); 
 .pf-identity--button:focus-visible { outline: 2px solid var(--color-accent, #1d9bf0); outline-offset: 2px; border-radius: 999px; }
 .pf-identity-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; color: var(--color-foreground); }
 .pf-send {
-  display: inline-flex; flex: none; width: 40px; height: 40px; align-items: center; justify-content: center;
-  border-radius: 999px; background: var(--color-accent, #1d9bf0); color: #000000; transition: background-color 150ms ease;
+  display: inline-flex; flex: none; width: 34px; height: 34px; align-items: center; justify-content: center;
+  border: 0; border-radius: 999px; background: var(--color-accent, #1d9bf0); color: #000000;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.3);
 }
-.pf-send:hover:not(:disabled) { background: var(--color-accent-hover, #1a8cd8); }
-.pf-send:disabled { background: var(--color-surface-2); color: var(--color-muted-foreground); }
+.pf-send:hover:not(:disabled) { opacity: 0.9; }
+.pf-send:disabled { background: var(--color-surface-2); color: var(--color-muted-foreground); box-shadow: none; }
+.pf-send:not(:disabled):active { transform: scale(0.94); }

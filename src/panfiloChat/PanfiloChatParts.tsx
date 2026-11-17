@@ -167,7 +167,7 @@ export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, me
       <div className="pf-header-start">
         {onBack && (
           <button type="button" className="pf-round" onClick={onBack} aria-label={backLabel} title={backLabel}>
-            <ChevronLeft size={24} aria-hidden="true" />
+            <ChevronLeft size={20} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -177,9 +177,9 @@ export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, me
       </div>
       <div className="pf-header-side">
         <GuideLink className={join('pf-round pf-round--status', busy && 'pf-round--busy')} label={title}>
-          {busy ? <Loader2 size={24} className="pf-spin" /> : <PanfiloFace className="pf-face--32" alt="" />}
+          {busy ? <Loader2 size={20} className="pf-spin" /> : <PanfiloFace className="pf-face--32" alt="" />}
         </GuideLink>
-        <RoundMenu label={menuLabel} icon={<MoreHorizontal size={22} aria-hidden="true" />} items={menuItems} className="pf-round" />
+        <RoundMenu label={menuLabel} icon={<MoreHorizontal size={20} aria-hidden="true" />} items={menuItems} className="pf-round" />
       </div>
     </div>
   );
@@ -424,11 +424,11 @@ export function PanfiloComposer({
     const element = field.current;
     if (!element) return;
     element.style.height = 'auto';
-    element.style.height = `${Math.min(element.scrollHeight, 168)}px`;
+    element.style.height = `${Math.min(element.scrollHeight, 96)}px`;
   }, [value]);
 
   return (
-    <div className={join('pf-composer-wrap', flush && 'pf-composer-wrap--flush')} style={safeAreaBottom ? { paddingBottom: 'max(12px, env(safe-area-inset-bottom))' } : undefined}>
+    <div className={join('pf-composer-wrap', flush && 'pf-composer-wrap--flush')} style={safeAreaBottom ? { paddingBottom: 'calc(4px + env(safe-area-inset-bottom))' } : undefined}>
       {status && <p className="pf-status" aria-live="polite">{status}</p>}
       <div className={join('pf-composer', flush && 'pf-composer--flush')}>
         <textarea
@@ -471,7 +471,7 @@ export function PanfiloComposer({
               aria-label={dictation.listening ? labels.stopDictation : labels.dictate}
               title={dictation.listening ? labels.stopDictation : labels.dictate}
             >
-              <Mic size={20} aria-hidden="true" />
+              <Mic size={18} aria-hidden="true" />
             </button>
           )}
           <button
@@ -482,7 +482,7 @@ export function PanfiloComposer({
             aria-label={labels.send}
             title={labels.send}
           >
-            {sending ? <Loader2 size={20} className="pf-spin" aria-hidden="true" /> : <ArrowUp size={22} strokeWidth={2.5} aria-hidden="true" />}
+            {sending ? <Loader2 size={18} className="pf-spin" aria-hidden="true" /> : <ArrowUp size={18} strokeWidth={2.5} aria-hidden="true" />}
           </button>
           {extra}
         </div>
