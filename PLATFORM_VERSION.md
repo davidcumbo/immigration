@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.132** |
-| **Name** | Chat audio, pin, reactions and avatars |
+| **Version** | **1.0.133** |
+| **Name** | Chat image and desktop width |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.133 contents
+
+- A sent image opens over the chat and closes from the close control, the dark area, or Escape
+- On a computer the chat is the phone chat, and it is as wide as the group page
 
 ## 1.0.132 contents
 

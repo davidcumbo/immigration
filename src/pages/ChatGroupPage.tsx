@@ -172,6 +172,7 @@ function ChatImage({ src, onOpen }: { src: string; onOpen: () => void }) {
       src={mediaSrc(src)}
       alt={t('mediaAlt')}
       onError={() => setExpired(true)}
+      onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
         onOpen();
@@ -455,6 +456,15 @@ export function ChatGroupPage() {
     if (composerHasPayload) setAudioReady(false);
   }, [composerHasPayload]);
   const [modalImage, setModalImage] = useState<string | null>(null);
+  const [chatFrame, setChatFrame] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!modalImage) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setModalImage(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modalImage]);
   const [isUploading, setIsUploading] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [topicMessageCounts, setTopicMessageCounts] = useState<Record<string, number>>({});
@@ -515,6 +525,9 @@ export function ChatGroupPage() {
   // screen of this page is open, because that screen is a page to scroll.
   const topicChatOpen = currentTopicId !== null && screen === null;
   useScrollLock(topicChatOpen, 'ChatGroupFullChat');
+  useEffect(() => {
+    if (!topicChatOpen) setModalImage(null);
+  }, [topicChatOpen]);
   useEffect(() => {
     if (!topicChatOpen) return;
     enterShortsImmersive();
@@ -1976,6 +1989,7 @@ export function ChatGroupPage() {
               /* Topic Chat View */
               <FullChatFrame full={screen === null}>
               <div
+                ref={setChatFrame}
                 className="topic-skin fixed inset-0 z-[120] flex w-full flex-col overscroll-none"
                 style={topicSkinStyle(currentTopicColor)}
               >
@@ -2084,9 +2098,9 @@ export function ChatGroupPage() {
                           >
                             <MoreVertical size={20} />
                           </button>
-                          {showChatHeaderMenu && createPortal((
+                          {showChatHeaderMenu && chatFrame && createPortal((
                               <div
-                                className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center"
+                                className="topic-sheet absolute inset-0 z-[40] flex flex-col justify-end"
                                 onClick={() => setShowChatHeaderMenu(false)}
                               >
                                 <motion.div
@@ -2104,7 +2118,7 @@ export function ChatGroupPage() {
                                   aria-modal="true"
                                   aria-label={t('moreOptions')}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[82vh] w-full flex-col overflow-hidden text-foreground sm:max-w-lg"
+                                  className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[82vh] w-full flex-col overflow-hidden text-foreground"
                                 >
                                   {/* The platform's sheet head. The topic's name is what a member wrote,
                                       so it keeps its own case. */}
@@ -2192,7 +2206,7 @@ export function ChatGroupPage() {
                                   </div>
                                 </motion.div>
                               </div>
-                          ), document.body)}
+                          ), chatFrame)}
                         </div>
                     </>
                   )}
@@ -2204,7 +2218,7 @@ export function ChatGroupPage() {
 
                 {/* Messages Area (Moved from below) */}
                 <div 
-                  className="topic-messages flex-1 min-h-0 select-none overflow-y-auto px-3 py-4 sm:px-4 space-y-2.5 custom-scrollbar relative"
+                  className="topic-messages flex-1 min-h-0 select-none overflow-y-auto px-3 py-4 space-y-2.5 custom-scrollbar relative"
                   ref={scrollRef}
                 >
                   {/* A topic's conversation is for the group's members — the database shows its
@@ -2266,7 +2280,7 @@ export function ChatGroupPage() {
                         <div
                           key={msg.id}
                           className={cn(
-                            'flex max-w-[82%] items-end gap-2 sm:max-w-[72%]',
+                            'flex max-w-[82%] items-end gap-2',
                             msg.isMe ? 'ml-auto flex-row-reverse' : 'mr-auto'
                           )}
                         >
@@ -2325,8 +2339,11 @@ export function ChatGroupPage() {
                             )}
 
                             {/* Message Bubble */}
-                            <div 
-                              onClick={() => setActiveMessageMenuId(isMenuOpen ? null : msg.id)}
+                            <div
+                              onClick={(event) => {
+                                if ((event.target as HTMLElement).closest('img')) return;
+                                setActiveMessageMenuId(isMenuOpen ? null : msg.id);
+                              }}
                               className={cn(
                                 "relative max-w-full cursor-pointer break-words text-sm leading-5 transition-colors",
                                 msg.mediaUrl && msg.type !== 'audio'
@@ -2361,7 +2378,10 @@ export function ChatGroupPage() {
                                 <div className="space-y-1.5">
                                   <ChatImage
                                     src={msg.mediaUrl}
-                                    onOpen={() => setModalImage(msg.mediaUrl || null)}
+                                    onOpen={() => {
+                                      setActiveMessageMenuId(null);
+                                      setModalImage(msg.mediaUrl || null);
+                                    }}
                                   />
                                   {msg.text && (
                                     <p className={cn(
@@ -2397,9 +2417,9 @@ export function ChatGroupPage() {
                             )}
 
                             {/* Message options use the same responsive sheet as post comments. */}
-                            {isMenuOpen && createPortal(
+                            {isMenuOpen && chatFrame && createPortal(
                               <div
-                                className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center"
+                                className="topic-sheet absolute inset-0 z-[40] flex flex-col justify-end"
                                 onClick={() => setActiveMessageMenuId(null)}
                               >
                                 <motion.div
@@ -2415,7 +2435,7 @@ export function ChatGroupPage() {
                                   aria-modal="true"
                                   aria-label={t('messageOptions')}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="message-bubble ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground sm:max-w-lg"
+                                  className="message-bubble ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground"
                                 >
                                   <div className="ui-sheet-head">
                                     <h3 className="ui-section-label">{t('messageOptions')}</h3>
@@ -2502,7 +2522,7 @@ export function ChatGroupPage() {
                                   </div>
                                 </motion.div>
                               </div>,
-                              document.body
+                              chatFrame
                             )}
                           </div>
                           {msg.reactions && msg.reactions.length > 0 && (
@@ -2718,6 +2738,34 @@ export function ChatGroupPage() {
                 </div>
                 )}
               </div>
+              {modalImage && (
+                <div
+                  className="topic-photo"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={t('fullSizeImage')}
+                  onClick={() => setModalImage(null)}
+                >
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setModalImage(null);
+                    }}
+                    className="ui-control"
+                    style={{ top: 'max(10px, env(safe-area-inset-top))' }}
+                    aria-label={t('close')}
+                    title={t('close')}
+                  >
+                    <X size={20} />
+                  </button>
+                  <img
+                    src={mediaSrc(modalImage)}
+                    alt={t('fullSizeImage')}
+                    onClick={(event) => event.stopPropagation()}
+                  />
+                </div>
+              )}
             </div>
               </FullChatFrame>
           )}
@@ -2942,42 +2990,6 @@ export function ChatGroupPage() {
               </div>
             </motion.div>
           </div>
-        )}
-      </AnimatePresence>
-
-      {/* The chat itself is portaled onto the page, so this viewer has to be too.
-          Left in the page, it opens underneath the chat and only shows once Back removes the chat. */}
-      <AnimatePresence>
-        {modalImage && createPortal(
-          <div
-            className="fixed inset-0 z-[400] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md"
-            onClick={() => setModalImage(null)}
-          >
-            <button
-              type="button"
-              onClick={() => setModalImage(null)}
-              className="ui-control fixed right-[var(--ui-gutter,4px)] z-[401]"
-              style={{ top: 'max(10px, env(safe-area-inset-top))' }}
-              aria-label={t('close')}
-              title={t('close')}
-            >
-              <X size={20} />
-            </button>
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="relative flex max-h-[90vh] max-w-5xl flex-col items-center justify-center"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <img
-                src={mediaSrc(modalImage)}
-                alt={t('fullSizeImage')}
-                className="max-w-full max-h-[85vh] object-contain rounded-xl border border-white/10"
-              />
-            </motion.div>
-          </div>,
-          document.body,
         )}
       </AnimatePresence>
 

@@ -15,8 +15,16 @@ describe('the group page opens its screens by ?section=', () => {
   });
 
   it('opens a sent image above the chat, which is itself portaled onto the page', () => {
-    expect(PAGE).toContain('modalImage && createPortal(');
+    expect(PAGE).toContain('className="topic-photo"');
     expect(PAGE).toContain("style={{ top: 'max(10px, env(safe-area-inset-top))' }}");
+    expect(PAGE).not.toContain('modalImage && createPortal(');
+  });
+
+  it('keeps the computer chat the same shape as the phone', () => {
+    expect(PAGE).toContain('ref={setChatFrame}');
+    expect(PAGE).not.toContain('sm:max-w-[72%]');
+    expect(PAGE).not.toContain('sm:items-center sm:justify-center');
+    expect(PAGE).not.toContain('sm:max-w-lg');
   });
 
   it('pins the open chat from the header, including Geral', () => {
