@@ -123,7 +123,7 @@ describe('Realtime is for chats only', () => {
     const channelOpeners = files
       .filter((file) => /supabase\s*\.channel\(/.test(readSource(file)))
       .map(relative)
-      .filter((file) => !CHAT_SCREENS.has(file) && file !== 'src/lib/chatBroadcast.ts');
+      .filter((file) => !CHAT_SCREENS.has(file) && file !== 'src/lib/chatBroadcast.ts' && file !== 'src/lib/notificationBroadcast.ts');
     expect(channelOpeners, 'supabase.channel() outside the chat screens').toEqual([]);
   });
 
@@ -134,6 +134,11 @@ describe('Realtime is for chats only', () => {
       .filter((file) => file !== 'src/lib/chatBroadcast.ts' && !CHAT_SCREENS.has(file));
     expect(callers, 'openInsertChannel outside the chat screens').toEqual([]);
     expect(readSource(path.join(process.cwd(), 'src/lib/chatBroadcast.ts'))).toMatch(/private:\s*true/);
+    const notices = readSource(path.join(process.cwd(), 'src/lib/notificationBroadcast.ts'));
+    expect(notices).toMatch(/private:\s*true/);
+    expect(notices).toMatch(/user:\$\{userId\.toLowerCase\(\)\}:notifications/);
+    expect(readSource(path.join(process.cwd(), 'src/App.tsx'))).toMatch(/openNotificationChannel\(/);
+    expect(readSource(path.join(process.cwd(), 'src/pages/NotificationsPage.tsx'))).not.toMatch(/supabase\.channel\(/);
   });
 
   it('every INSERT/UPDATE/* subscription carries a filter', () => {

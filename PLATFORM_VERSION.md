@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.110** |
-| **Name** | Chat messages arrive by private Broadcast |
+| **Version** | **1.0.111** |
+| **Name** | In-app notifications announce on a private channel |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.111 contents
+
+- A new in-app notification is announced on a private channel for that account; the event is the row id
+- The notifications table remains the history, including what arrived while the app was closed
 
 ## 1.0.110 contents
 

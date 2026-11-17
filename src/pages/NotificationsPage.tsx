@@ -14,6 +14,7 @@ import { cn } from '../lib/utils';
 import { queryKeys } from '../lib/queryKeys';
 import { useReconnectEffect } from '../lib/networkStatus';
 import { formatNotificationTime } from '../lib/notificationTime';
+import { subscribeNotificationArrivals } from '../lib/notificationBroadcast';
 import { patchSessionPulse, useSessionPulse } from '../lib/sessionPulse';
 import {
   NOTIFICATIONS_PAGE_SIZE,
@@ -139,14 +140,13 @@ export function NotificationsPage() {
   const fetchOlderRef = useRef(fetchOlder);
   fetchOlderRef.current = fetchOlder;
 
-  // No Realtime channel here — notifications are not a chat (owner's rule, 2026-10-05:
-  // Realtime is for chats only). Two things keep this list current instead:
-  //   - opening the page reads its newest page (a list kept from earlier paints first);
-  //   - while the page stays open, the session pulse (lib/sessionPulseStore.ts) notices a
-  //     new arrival within a minute and this effect reads the newest page again.
-  // The pulse is a request the tab makes anyway, so a page left open costs nothing extra
-  // until something actually arrives.
+  // This page does not open a channel. The shell listens on
+  // user:<id>:notifications and the event is only the row id. Opening, a
+  // reconnect, and that announcement all read the newest page from the table.
+  // The pulse still covers an arrival this socket missed.
   const loadedForRef = useRef<string | null>(null);
+  const fetchHeadRef = useRef(fetchHead);
+  fetchHeadRef.current = fetchHead;
   useEffect(() => {
     if (!userId) return;
     if (loadedForRef.current !== userId) {
@@ -157,6 +157,12 @@ export function NotificationsPage() {
     }
     if (unreadNotifications) void fetchHead();
   }, [queryClient, userId, unreadNotifications]);
+
+  // The shell's private topic said a row was inserted. Read it from the table.
+  useEffect(() => {
+    if (!userId) return;
+    return subscribeNotificationArrivals(() => { void fetchHeadRef.current(); });
+  }, [userId]);
 
   // Private viewer snapshot: memory-only, never on the persistence allowlist.
   useEffect(() => {
