@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.112** |
-| **Name** | Group chat opens on the newest page |
+| **Version** | **1.0.113** |
+| **Name** | Group cover and chat quotes follow the theme |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.113 contents
+
+- A replied-to message stays readable when the theme changes
+- The group cover runs under the bar, with Back on the picture, as on an organization's page
+- An expanded group chat covers the whole screen
 
 ## 1.0.112 contents
 
