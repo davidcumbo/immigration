@@ -108,7 +108,8 @@ export function isViewerVector(value: unknown): value is ViewerVector {
     && isNumberMap(value.topic) && isNumberMap(value.country)
     && isStringList(value.followedBusinesses) && isStringList(value.followedUsers) && isStringList(value.joinedGroups)
     && isStringList(value.excludedUsers) && isStringList(value.seenPosts) && isStringList(value.seenStories)
-    && isStringList(value.shortsHidden) && isStringList(value.likedShorts) && isStringList(value.savedShorts)
+    && isStringList(value.shortsHidden) && (value.seenShorts === undefined || isStringList(value.seenShorts))
+    && isStringList(value.likedShorts) && isStringList(value.savedShorts)
     && (value.repostedShorts === undefined || isStringList(value.repostedShorts))
     && isNumberMap(value.storyAuthorsEngaged);
 }

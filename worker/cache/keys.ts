@@ -224,7 +224,7 @@ export const cacheKeys = {
    * pages through. Nothing in either is about anyone else, and nothing reads them under
    * another viewer's id — the Worker builds the key from the token it verified.
    */
-  feedViewer: (userId: string): string => key('feed', 'viewer', userId),
+  feedViewer: (userId: string): string => key('feed', 'viewer', 's2', userId),
   feedSession: (userId: string, sessionId: string): string => key('feed', 'session', userId, sessionId),
 
   /**

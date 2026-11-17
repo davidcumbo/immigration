@@ -211,10 +211,9 @@ export async function fetchBrowseFeed(limit: number, before: string | null): Pro
 /**
  * The Home Feed's viral discovery row. Ranked like the for-you feed (quality_score,
  * the same freshness half-life, the same affinity weights, all read from the one
- * shorts_settings.ranking config) but without its impressions/completed exclusion, so a
- * clip the viewer has already seen can still be shown as something that is performing —
- * only an explicit "not interested"/report takes a Short out. `exclude` is session dedup,
- * not history: pass what this page load has already shown.
+ * shorts_settings.ranking config). A Short this viewer has already been shown waits
+ * behind the ones they have not; only an explicit "not interested"/report removes one.
+ * `exclude` is session dedup, not history: pass what this page load has already shown.
  */
 export async function fetchViralShorts(limit: number, exclude: string[]): Promise<ShortFeedItem[]> {
   const edge = await fetchViralShortsFromEdge(limit, exclude);

@@ -100,6 +100,8 @@ export interface ViewerVector {
   seenStories: string[];
   shortCategories: string[];
   shortsHidden: string[];
+  /** Shorts this viewer has already been shown or completed. Absent on a vector cached before that. */
+  seenShorts?: string[];
   likedShorts: string[];
   savedShorts: string[];
   /** The viewer's reposted Shorts (2026-10-24). Absent from a vector cached before then. */
@@ -199,6 +201,7 @@ export interface ViewerSets {
   seenStories: Set<string>;
   shortCategories: Set<string>;
   shortsHidden: Set<string>;
+  seenShorts: Set<string>;
   likedShorts: Set<string>;
   savedShorts: Set<string>;
   repostedShorts: Set<string>;
@@ -219,6 +222,7 @@ export function viewerSets(vector: ViewerVector): ViewerSets {
     seenStories: set(vector.seenStories),
     shortCategories: set(vector.shortCategories),
     shortsHidden: set(vector.shortsHidden),
+    seenShorts: set(vector.seenShorts),
     likedShorts: set(vector.likedShorts),
     savedShorts: set(vector.savedShorts),
     repostedShorts: set(vector.repostedShorts),
@@ -467,7 +471,13 @@ export function rankViralShorts(
     pageRank.set(item.short.business_page_id, rank);
     tier.set(item.short.id, rank <= maxPerPage ? 0 : 1);
   }
-  scored.sort((a, b) => (tier.get(a.short.id)! - tier.get(b.short.id)!) || b.score - a.score || b.publishedMs - a.publishedMs);
+  scored.sort((a, b) => {
+    const sa = sets.seenShorts.has(a.short.id) ? 1 : 0;
+    const sb = sets.seenShorts.has(b.short.id) ? 1 : 0;
+    // A Short the viewer has already been shown waits behind every one they have not.
+    // It is not removed: a catalogue they have finished still plays, after the new ones.
+    return sa - sb || (tier.get(a.short.id)! - tier.get(b.short.id)!) || b.score - a.score || b.publishedMs - a.publishedMs;
+  });
 
   return scored.slice(0, limit).map(({ short, score }) => ({
     ...short,

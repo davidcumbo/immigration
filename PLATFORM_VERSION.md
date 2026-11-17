@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.108** |
-| **Name** | Home's first page skips posts already seen |
+| **Version** | **1.0.109** |
+| **Name** | Shorts the viewer has not seen come first |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.109 contents
+
+- A Short this viewer has already been shown waits behind every Short they have not seen, on the Home row and in Para ti
+- The Short is not removed, so a catalogue they have finished still plays after the new ones
 
 ## 1.0.108 contents
 

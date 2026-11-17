@@ -490,33 +490,47 @@ async function loadHomeLiteShell(
  * that seen list. A missing vector or a missing archive leaves the shell as it was.
  */
 async function postsUnseenByViewer(env: AggregatorEnv, token: string, userId: string, payload: HomePagePayload): Promise<HomePagePayload> {
-  let seen: string[] = [];
+  let vector;
   try {
-    const vector = await loadViewerVector(env, token, userId);
-    seen = vector.seenPosts.filter((id) => typeof id === 'string').slice(0, ARCHIVE_SKIP_MAX);
+    vector = await loadViewerVector(env, token, userId);
   } catch {
     return payload;
   }
-  if (seen.length === 0) return payload;
-  const onPage = new Set(payload.page.posts.map((post) => post.id));
-  if (!seen.some((id) => onPage.has(id))) return payload;
-  const rows = await loadArchive(env, token, seen, null, null);
-  if (!rows || rows.length === 0) return payload;
-  const pageIds = rows.map((row) => row.id);
-  const cards = await hydratePosts(env, token, pageIds);
-  const posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
-  if (posts.length === 0) return payload;
-  const last = rows.length === HOME_PAGE_SIZE ? rows[rows.length - 1] : null;
-  const cursor: HomeCursor | null = last
-    ? { v: 1, s: HOME_LITE_SESSION_ID, o: 0, p: 0, t: null, a: 1, bc: last.created_at, bi: last.id }
-    : null;
-  return {
-    ...payload,
-    cursor: cursor ? encodeCursor(cursor) : null,
-    page: { ...payload.page, posts },
-    overlay: { ...payload.overlay, stamped: [], reposted: [], saved: [], order: posts.map((post) => post.id) },
-    reasons: Object.fromEntries(posts.map((post) => [post.id, 'recent'])),
-  };
+  let next = payload;
+  const seen = vector.seenPosts.filter((id) => typeof id === 'string').slice(0, ARCHIVE_SKIP_MAX);
+  const onPage = new Set(next.page.posts.map((post) => post.id));
+  if (seen.length > 0 && seen.some((id) => onPage.has(id))) {
+    const rows = await loadArchive(env, token, seen, null, null);
+    if (rows && rows.length > 0) {
+      const pageIds = rows.map((row) => row.id);
+      const cards = await hydratePosts(env, token, pageIds);
+      const posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
+      if (posts.length > 0) {
+        const last = rows.length === HOME_PAGE_SIZE ? rows[rows.length - 1] : null;
+        const cursor: HomeCursor | null = last
+          ? { v: 1, s: HOME_LITE_SESSION_ID, o: 0, p: 0, t: null, a: 1, bc: last.created_at, bi: last.id }
+          : null;
+        next = {
+          ...next,
+          cursor: cursor ? encodeCursor(cursor) : null,
+          page: { ...next.page, posts },
+          overlay: { ...next.overlay, stamped: [], reposted: [], saved: [], order: posts.map((post) => post.id) },
+          reasons: Object.fromEntries(posts.map((post) => [post.id, 'recent'])),
+        };
+      }
+    }
+  }
+  const seenShorts = new Set((vector.seenShorts ?? []).filter((id) => typeof id === 'string'));
+  if (seenShorts.size > 0 && next.shorts.rows.some((short) => seenShorts.has(short.id))) {
+    try {
+      const [pool, settings] = await Promise.all([loadShortPool(env, token), loadRankerSettings(env, token)]);
+      const ranked = rankViralShorts(pool, vector, settings, { nowMs: Date.now(), exclude: [], limit: HOME_SHORTS_LIMIT });
+      if (ranked.length > 0) next = { ...next, shorts: { ...next.shorts, rows: ranked } };
+    } catch {
+      // The shared row stays. A failed re-rank is not an empty Shorts strip.
+    }
+  }
+  return next;
 }
 
 export async function assembleHomePageLite(input: AssembleInput): Promise<HomePagePayload> {
