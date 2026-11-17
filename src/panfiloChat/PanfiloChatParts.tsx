@@ -417,6 +417,11 @@ export function PanfiloComposer({
   const field = useRef<HTMLTextAreaElement>(null);
   const locked = sending || disabled;
   const dictation = useDictation(language, (spoken) => onChange(value.trim() ? `${value.trimEnd()} ${spoken}` : spoken));
+  const empty = value.trim().length === 0;
+  // The group field's move: an empty send becomes the microphone and drops under where send sat.
+  const [audioReady, setAudioReady] = useState(false);
+  const showAudio = !flush && audioReady && empty && dictation.supported && !sending;
+  useEffect(() => { if (!empty) setAudioReady(false); }, [empty]);
   useEffect(() => { if (autoFocus) field.current?.focus(); }, [autoFocus]);
 
   // The field grows with what is written, up to six lines, then scrolls.
@@ -430,18 +435,13 @@ export function PanfiloComposer({
   return (
     <div className={join('pf-composer-wrap', flush && 'pf-composer-wrap--flush')} style={safeAreaBottom ? { paddingBottom: 'calc(4px + env(safe-area-inset-bottom))' } : undefined}>
       {status && <p className="pf-status" aria-live="polite">{status}</p>}
-      <div className={join('pf-composer', flush && 'pf-composer--flush')}>
+      <div className={join('pf-composer', flush && 'pf-composer--flush')} data-audio={showAudio ? 'true' : undefined}>
         <textarea
           ref={field}
           rows={1}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              if (!sendDisabled) onSend();
-            }
-          }}
+          enterKeyHint="enter"
           disabled={locked}
           placeholder={placeholder}
           aria-label={placeholder}
@@ -461,29 +461,32 @@ export function PanfiloComposer({
               </span>
             )
           )}
-          {dictation.supported && (
+          <div className="pf-composer-actions">
             <button
               type="button"
-              className={join('pf-round pf-round--small', dictation.listening && 'pf-round--listening')}
-              onClick={dictation.listening ? dictation.stop : dictation.start}
-              disabled={locked}
-              aria-pressed={dictation.listening}
-              aria-label={dictation.listening ? labels.stopDictation : labels.dictate}
-              title={dictation.listening ? labels.stopDictation : labels.dictate}
+              className={join('pf-send', showAudio && 'pf-audio', showAudio && dictation.listening && 'pf-round--listening')}
+              onClick={() => {
+                if (locked) return;
+                if (!empty) {
+                  if (!sendDisabled) onSend();
+                  return;
+                }
+                if (flush || !dictation.supported) return;
+                if (!showAudio) {
+                  setAudioReady(true);
+                  return;
+                }
+                if (dictation.listening) dictation.stop();
+                else dictation.start();
+              }}
+              disabled={locked || (!empty && sendDisabled) || (empty && (flush || !dictation.supported))}
+              aria-pressed={showAudio ? dictation.listening : undefined}
+              aria-label={showAudio ? (dictation.listening ? labels.stopDictation : labels.dictate) : labels.send}
+              title={showAudio ? (dictation.listening ? labels.stopDictation : labels.dictate) : labels.send}
             >
-              <Mic size={18} aria-hidden="true" />
+              {sending ? <Loader2 size={18} className="pf-spin" aria-hidden="true" /> : showAudio ? <Mic size={18} aria-hidden="true" /> : <ArrowUp size={18} strokeWidth={2.5} aria-hidden="true" />}
             </button>
-          )}
-          <button
-            type="button"
-            className="pf-send"
-            onClick={onSend}
-            disabled={sendDisabled}
-            aria-label={labels.send}
-            title={labels.send}
-          >
-            {sending ? <Loader2 size={18} className="pf-spin" aria-hidden="true" /> : <ArrowUp size={18} strokeWidth={2.5} aria-hidden="true" />}
-          </button>
+          </div>
           {extra}
         </div>
       </div>

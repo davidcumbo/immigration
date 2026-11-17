@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.136** |
-| **Name** | Panfilo chat matches the group chrome |
+| **Version** | **1.0.137** |
+| **Name** | Panfilo messages pass under the field |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.137 contents
+
+- In Panfilo.ai, Enter changes line. An empty send becomes the microphone and drops under where send sat
+- Messages scroll under the header buttons and under the writing field, on social and on business
 
 ## 1.0.136 contents
 

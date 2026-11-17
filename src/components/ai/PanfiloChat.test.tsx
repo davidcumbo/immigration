@@ -62,14 +62,14 @@ describe('each answer under Panfilo.ai\'s avatar and name', () => {
 });
 
 describe('the composer: the text on top, dictation and send under it — no "+", no AI-allowance figure', () => {
-  it('sends with the button or Enter, never when sending is not allowed, and shows the blue status line', () => {
+  it('sends with the button, Enter changes line, and it never sends when sending is not allowed', () => {
     const onSend = vi.fn();
     const props = { value: 'Olá', onChange: vi.fn(), onSend, sending: false, placeholder: 'Pergunta…', status: null, safeAreaBottom: false };
     render(<PanfiloComposer {...props} sendDisabled={false} />);
     act(() => (host.querySelector('.pf-send') as HTMLButtonElement).click());
     const field = host.querySelector('textarea')!;
     act(() => { field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
-    expect(onSend).toHaveBeenCalledTimes(2);
+    expect(onSend).toHaveBeenCalledTimes(1);
     expect(host.querySelector('.pf-composer [aria-label="moreOptions"]')).toBeNull();
     // The session line is ALWAYS on the input (owner: "a barra deve aparecer sempre"): empty while the usage is unknown, never a figure.
     expect(host.querySelector('.pf-composer a.pf-usage[href="/credits"] [role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0');
@@ -79,7 +79,7 @@ describe('the composer: the text on top, dictation and send under it — no "+",
     render(<PanfiloComposer {...props} sendDisabled sending status="panfiloWritingStatus" />);
     expect((host.querySelector('.pf-send') as HTMLButtonElement).disabled).toBe(true);
     act(() => { host.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
-    expect(onSend).toHaveBeenCalledTimes(2);
+    expect(onSend).toHaveBeenCalledTimes(1);
     expect(host.querySelector('.pf-status')?.textContent).toBe('panfiloWritingStatus');
   });
 
@@ -94,7 +94,11 @@ describe('the composer: the text on top, dictation and send under it — no "+",
     draw(usageAt(15, 90));
     // (The one-click credits sit in this row too, absolutely placed — their own test; the line, the microphone and send are what counts here.)
     const row = Array.from(host.querySelector('.pf-composer-row')!.children).filter((child) => child.getAttribute('data-testid') !== 'quick-add').map((child) => child.className.split(' ')[0]);
-    expect(row).toEqual(['pf-usage', 'pf-round', 'pf-send']);
+    expect(row[0]).toBe('pf-usage');
+    expect(host.querySelector('.pf-composer-actions .pf-send')).not.toBeNull();
+    act(() => (host.querySelector('.pf-send') as HTMLButtonElement).click());
+    expect(host.querySelector('.pf-composer')?.getAttribute('data-audio')).toBe('true');
+    expect(host.querySelector('.pf-audio')).not.toBeNull();
     expect(host.querySelector('.pf-usage [role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('15');
     const fill = host.querySelector('.pf-usage-fill') as HTMLElement;
     expect(fill.style.width).toBe('15%');

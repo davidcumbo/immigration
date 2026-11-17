@@ -43,6 +43,7 @@ body .ui-card > .journey-step + :where(.ui-row, .ui-field) { border-top: 1px sol
    Not `.ui-card` on purpose: the sponsored card and the map's steps inside it are cards of their own and must not be
    flattened as cards in a card. */
 .journey-panel {
+  position: relative;
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--ui-radius);

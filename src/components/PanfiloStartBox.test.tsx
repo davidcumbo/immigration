@@ -93,7 +93,7 @@ describe('Panfilo.ai\'s entry in the create menu', () => {
     // draws it between this and send; jsdom has none).
     const row = Array.from(host.querySelector('.pf-composer-row')!.children).map((child) => child.className.split(' ')[0]);
     expect(row[0]).toBe('pf-identity');
-    expect(row[row.length - 1]).toBe('pf-send');
+    expect(host.querySelector('.pf-composer-row .pf-send')).not.toBeNull();
     expect(host.querySelector('.pf-identity [data-testid="avatar"]')).not.toBeNull();
     expect(host.querySelector('.pf-identity-name')?.textContent).toBe('Panfilo.ai');
     expect(document.activeElement).toBe(host.querySelector('textarea'));
@@ -132,7 +132,7 @@ describe('Panfilo.ai\'s entry in the create menu', () => {
     expect(host.querySelector('[data-testid="landed"]')?.textContent).toBe('{"panfiloOpen":true}');
   });
 
-  it('Enter sends, Shift+Enter does not, and an empty box sends nothing', () => {
+  it('Enter changes line and does not send; the button sends', () => {
     act(() => (host.querySelector('button') as HTMLButtonElement).click());
     const key = (init: KeyboardEventInit) => act(() => { host.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })); });
     key({ key: 'Enter' });
@@ -141,6 +141,8 @@ describe('Panfilo.ai\'s entry in the create menu', () => {
     key({ key: 'Enter', shiftKey: true });
     expect(onLaunch).not.toHaveBeenCalled();
     key({ key: 'Enter' });
+    expect(onLaunch).not.toHaveBeenCalled();
+    act(() => (host.querySelector('button.pf-send') as HTMLButtonElement).click());
     expect(onLaunch).toHaveBeenCalledTimes(1);
   });
 });
