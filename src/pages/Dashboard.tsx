@@ -8,6 +8,7 @@ import { cn } from '../lib/utils';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
+import { openInsertChannel, supportBroadcastTopic } from '../lib/chatBroadcast';
 import { supabase } from '../lib/supabase';
 import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
@@ -37,9 +38,6 @@ interface UserStats {
 
 /** The screens a member's dashboard opens from its list (?section=). */
 const SCREENS = ['support'] as const;
-
-/** Unique channel names: a re-subscribe must never be handed the channel still closing. */
-let supportChannelSerial = 0;
 
 export function Dashboard() {
   const { t } = useLanguage();
@@ -102,30 +100,24 @@ export function Dashboard() {
     if (showChat && user && adminId) {
       fetchMessages();
 
-      // A chat, so it may hold a Realtime channel — while it is open, and filtered to this
-      // account. The filter used to be `or(sender_id.eq…,receiver_id.eq…)`, which Realtime
-      // does not support (a subscription takes ONE column comparison). Replies addressed to
-      // the user are what need to arrive live; what the user sends is appended by
-      // sendMessage below instead of waiting for its own echo.
-      const subscription = supabase
-        .channel(`support_chat_${user.id}_${(supportChannelSerial += 1)}`)
-        .on('postgres_changes', {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'admin_user_messages',
-          filter: `receiver_id=eq.${user.id}`
-        }, (payload) => {
-          // De-duped on id: this effect re-subscribes whenever `adminId`
-          // resolves or `showChat` toggles, and a realtime delivery landing in
-          // the gap around a re-subscribe could otherwise double-append the
-          // same row.
-          setMessages(prev => (prev.some((m) => m.id === payload.new.id) ? prev : [...prev, payload.new]));
-        })
-        .subscribe();
+      // A private Broadcast of this account's support thread, while the chat is open.
+      // The database emits the insert to both participants; the persisted id dedupes
+      // the echo of a message this tab just sent.
+      let cancelled = false;
+      let subscription: Awaited<ReturnType<typeof openInsertChannel>> | null = null;
+      void openInsertChannel(supportBroadcastTopic(user.id), (row) => {
+        setMessages(prev => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
+      }).then((channel) => {
+        if (cancelled) {
+          void supabase.removeChannel(channel);
+          return;
+        }
+        subscription = channel;
+      });
 
       return () => {
-        // Realtime channel — removeChannel deregisters as well as closing.
-        void supabase.removeChannel(subscription);
+        cancelled = true;
+        if (subscription) void supabase.removeChannel(subscription);
       };
     }
   }, [showChat, user?.id, adminId]);

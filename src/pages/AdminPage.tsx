@@ -41,6 +41,7 @@ import { fetchAdminDashboardOverview } from '../lib/adminDashboard';
 import { STAFF_REFUSAL_KEYS, reviewActivation, setBusinessStatus, type StaffActionRefusal } from '../lib/staffActions';
 import { queryKeys } from '../lib/queryKeys';
 import { Stories } from '../components/Stories';
+import { openInsertChannel, supportBroadcastTopic } from '../lib/chatBroadcast';
 import { supabase } from '../lib/supabase';
 import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
@@ -1010,37 +1011,24 @@ export function AdminPage() {
     if (selectedUser) {
       fetchMessages(selectedUser.id);
       
-      // De-duplicates on id: the two INSERT subscriptions below overlap on a message a
-      // person sends to themselves, and a reconnect can deliver a row twice.
-      const appendIncoming = (payload: { new: Record<string, any> }) => {
-        const newMsg = payload.new;
-        setMessages(prev => (prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg]));
-      };
-
-      // The open support conversation, live. Each INSERT subscription is filtered to the
-      // person whose conversation is open — one for what they send, one for what staff send
-      // them (Realtime's filter takes a single column comparison, so "either side" is two
-      // subscriptions, not one). It used to be a single subscription with NO filter, sorted
-      // out in the browser: every support message on the platform was authorised against
-      // every open admin inbox.
-      //
-      // DELETE is the one event Realtime cannot filter (a deleted row has no columns left to
-      // compare, only its key), so that listener stays table-wide. It is staff-only and
-      // carries nothing but an id.
-      const subscription = supabase
-        .channel(`admin_chat_${selectedUser.id}_${(adminChatChannelSerial += 1)}`)
-        .on('postgres_changes', {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'admin_user_messages',
-          filter: `sender_id=eq.${selectedUser.id}`,
-        }, appendIncoming)
-        .on('postgres_changes', {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'admin_user_messages',
-          filter: `receiver_id=eq.${selectedUser.id}`,
-        }, appendIncoming)
+      // The open support conversation. Inserts arrive on that member's private
+      // topic (staff with the messages permission may join it; a member may join
+      // only their own). DELETE stays postgres_changes: Realtime cannot filter a
+      // deleted row, the listener is staff-only, and it carries nothing but an id.
+      // A cleanup of old messages is not broadcast.
+      let cancelled = false;
+      let inserts: Awaited<ReturnType<typeof openInsertChannel>> | null = null;
+      void openInsertChannel(supportBroadcastTopic(selectedUser.id), (row) => {
+        setMessages(prev => (prev.some(m => m.id === row.id) ? prev : [...prev, row]));
+      }).then((channel) => {
+        if (cancelled) {
+          void supabase.removeChannel(channel);
+          return;
+        }
+        inserts = channel;
+      });
+      const deleted = supabase
+        .channel(`admin_chat_delete_${selectedUser.id}_${(adminChatChannelSerial += 1)}`)
         .on('postgres_changes', {
           event: 'DELETE',
           schema: 'public',
@@ -1051,10 +1039,9 @@ export function AdminPage() {
         .subscribe();
 
       return () => {
-        // Realtime channel (admin_chat) — removeChannel also deregisters it, so
-        // switching between users in the admin inbox no longer accumulates one
-        // dead channel per selection.
-        void supabase.removeChannel(subscription);
+        cancelled = true;
+        if (inserts) void supabase.removeChannel(inserts);
+        void supabase.removeChannel(deleted);
       };
     }
   }, [selectedUser]);

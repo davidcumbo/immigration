@@ -73,6 +73,7 @@ interface Binding {
   file: string;
   line: number;
   event: string;
+  table: string;
   hasFilter: boolean;
 }
 
@@ -85,10 +86,12 @@ function bindingsIn(file: string): Binding[] {
   while ((match = pattern.exec(source)) !== null) {
     const options = match[1];
     const event = /event:\s*['"]([^'"]+)['"]/.exec(options)?.[1] ?? '?';
+    const table = /table:\s*['"]([^'"]+)['"]/.exec(options)?.[1] ?? '?';
     bindings.push({
       file: relative(file),
       line: source.slice(0, match.index).split('\n').length,
       event,
+      table,
       hasFilter: /\bfilter\s*:/.test(options),
     });
   }
@@ -100,7 +103,15 @@ const allBindings = files.flatMap(bindingsIn);
 
 describe('Realtime is for chats only', () => {
   it('finds the subscriptions it is auditing (the regex is not silently matching nothing)', () => {
-    expect(allBindings.length).toBeGreaterThanOrEqual(8);
+    expect(allBindings.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('a new message is not a postgres_changes subscription', () => {
+    const messageTables = new Set(['messages', 'direct_messages', 'admin_user_messages']);
+    const live = allBindings
+      .filter((binding) => binding.event !== 'DELETE' && messageTables.has(binding.table))
+      .map((binding) => `${binding.file}:${binding.line} ${binding.table} ${binding.event}`);
+    expect(live, 'message inserts still on postgres_changes').toEqual([]);
   });
 
   it('only a conversation screen opens a postgres_changes subscription', () => {
@@ -112,8 +123,17 @@ describe('Realtime is for chats only', () => {
     const channelOpeners = files
       .filter((file) => /supabase\s*\.channel\(/.test(readSource(file)))
       .map(relative)
-      .filter((file) => !CHAT_SCREENS.has(file));
+      .filter((file) => !CHAT_SCREENS.has(file) && file !== 'src/lib/chatBroadcast.ts');
     expect(channelOpeners, 'supabase.channel() outside the chat screens').toEqual([]);
+  });
+
+  it('the private message channel is opened only by a conversation screen', () => {
+    const callers = files
+      .filter((file) => /openInsertChannel\(/.test(readSource(file)))
+      .map(relative)
+      .filter((file) => file !== 'src/lib/chatBroadcast.ts' && !CHAT_SCREENS.has(file));
+    expect(callers, 'openInsertChannel outside the chat screens').toEqual([]);
+    expect(readSource(path.join(process.cwd(), 'src/lib/chatBroadcast.ts'))).toMatch(/private:\s*true/);
   });
 
   it('every INSERT/UPDATE/* subscription carries a filter', () => {

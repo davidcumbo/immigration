@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyIncomingToConversations,
   counterpartOf,
-  inboxRealtimeBindings,
+  inboxBroadcastTopics,
   markConversationRead,
   normalizeIncomingMessage,
   reconcileThread,
@@ -13,19 +13,14 @@ const B = 'bbbbbbbb-0000-4000-8000-000000000002';
 const C = 'cccccccc-0000-4000-8000-000000000003';
 const SUPPORT = 'dddddddd-0000-4000-8000-000000000004';
 
-describe('inboxRealtimeBindings', () => {
-  it('is four subscriptions, every one filtered to the viewer, on the two message tables', () => {
-    const bindings = inboxRealtimeBindings(ME);
-    expect(bindings).toHaveLength(4);
-    for (const binding of bindings) {
-      expect(binding.filter).toMatch(new RegExp(`^(receiver_id|sender_id)=eq\\.${ME}$`));
-    }
-    expect(bindings.map((b) => `${b.table}:${b.filter.split('=')[0]}`).sort()).toEqual([
-      'admin_user_messages:receiver_id',
-      'admin_user_messages:sender_id',
-      'direct_messages:receiver_id',
-      'direct_messages:sender_id',
+describe('inboxBroadcastTopics', () => {
+  it('is this account\'s direct topic and its support topic, and nobody else\'s', () => {
+    const topics = inboxBroadcastTopics(ME);
+    expect(topics).toEqual([
+      { table: 'direct_messages', topic: `dm:${ME}` },
+      { table: 'admin_user_messages', topic: `support:${ME}` },
     ]);
+    expect(topics.some((topic) => topic.topic.includes(B))).toBe(false);
   });
 });
 

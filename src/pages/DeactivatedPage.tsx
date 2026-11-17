@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { openInsertChannel, supportBroadcastTopic } from '../lib/chatBroadcast';
 import { supabase } from '../lib/supabase';
 import { messageApi } from '../lib/socialApi';
 import { Shield, MessageSquare, Send, Loader2, LogOut } from 'lucide-react';
@@ -6,9 +7,6 @@ import { motion } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { queryClient } from '../lib/queryClient';
 import { fetchSupportContactId } from '../lib/supportContact';
-
-/** Unique channel names: a re-subscribe must never be handed the channel still closing. */
-let supportChannelSerial = 0;
 
 export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, onActivateRequest: () => void }) {
   const { t } = useLanguage();
@@ -22,28 +20,23 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
   useEffect(() => {
     fetchAdminId();
     fetchMessages();
-    // A chat with the support team, so it may hold a Realtime channel — filtered to this
-    // account. It used to have no filter at all and sort out relevance in the browser,
-    // which made the database authorise every support message sent anywhere on the
-    // platform against every deactivated account with this page open. Realtime's filter
-    // takes one column comparison, and the one that matters here is "addressed to me":
-    // what this account sends is re-read by handleSendMessage below, not echoed.
-    const subscription = supabase
-      .channel(`deactivated_support_${profile.id}_${(supportChannelSerial += 1)}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'admin_user_messages',
-        filter: `receiver_id=eq.${profile.id}`,
-      }, (payload) => {
-        const newMsg = payload.new;
-        setMessages((prev) => (prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]));
-      })
-      .subscribe();
+    // This account's support thread, as a private Broadcast. The persisted id
+    // dedupes a delivery of a message this page already appended itself.
+    let cancelled = false;
+    let subscription: Awaited<ReturnType<typeof openInsertChannel>> | null = null;
+    void openInsertChannel(supportBroadcastTopic(profile.id), (row) => {
+      setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
+    }).then((channel) => {
+      if (cancelled) {
+        void supabase.removeChannel(channel);
+        return;
+      }
+      subscription = channel;
+    });
 
     return () => {
-      // Realtime channel — removeChannel deregisters as well as closing.
-      void supabase.removeChannel(subscription);
+      cancelled = true;
+      if (subscription) void supabase.removeChannel(subscription);
     };
   }, []);
 

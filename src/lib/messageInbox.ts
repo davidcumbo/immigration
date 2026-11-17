@@ -8,35 +8,28 @@ import { compareNewestFirst, type MessageSource, type OrderableMessage } from '.
  * where the subtle bugs live, and a component cannot be mounted in this repo's test
  * environment. The page keeps the Supabase I/O; this module is pure.
  *
- * WHY THE SUBSCRIPTIONS LOOK LIKE THIS
- * -------------------------------------
- * Realtime's `postgres_changes` authorises every change against every subscriber. A
- * subscription WITHOUT a filter makes the database run the table's RLS policy for that
- * subscriber on every message anyone sends anywhere on the platform; with a filter, the
- * policy only runs for the handful of subscribers the row is actually for. The inbox used
- * to hold two unfiltered subscriptions per open conversation, re-created on every switch,
- * on top of six more that every signed-in user held on every page.
- *
- * It now holds four, all filtered to the viewer, for exactly as long as the inbox is open:
- * messages TO the viewer (new mail) and messages FROM the viewer (the same account typing
- * on another device), on each of the two message tables. Realtime's filter cannot express
- * "sender OR receiver" in one subscription — which is why there are two per table rather
- * than one, and why there used to be none at all.
+ * WHY THE TOPICS LOOK LIKE THIS
+ * -----------------------------
+ * A new message is a private Broadcast, emitted by the database after the insert.
+ * The inbox holds two topics for as long as it is open: this account's direct
+ * mail, and this account's support thread. Each topic carries only rows the
+ * trigger addressed to this account (the sender's topic and the receiver's),
+ * so another device of the same account is included and a third person is not.
+ * Realtime's old filter could not express "sender OR receiver" in one
+ * postgres_changes subscription; one topic per account can.
  */
 
 export type MessageTable = 'admin_user_messages' | 'direct_messages';
 
-export interface InboxRealtimeBinding {
+export interface InboxBroadcastTopic {
   table: MessageTable;
-  filter: string;
+  topic: string;
 }
 
-export function inboxRealtimeBindings(viewerId: string): InboxRealtimeBinding[] {
+export function inboxBroadcastTopics(viewerId: string): InboxBroadcastTopic[] {
   return [
-    { table: 'admin_user_messages', filter: `receiver_id=eq.${viewerId}` },
-    { table: 'admin_user_messages', filter: `sender_id=eq.${viewerId}` },
-    { table: 'direct_messages', filter: `receiver_id=eq.${viewerId}` },
-    { table: 'direct_messages', filter: `sender_id=eq.${viewerId}` },
+    { table: 'direct_messages', topic: `dm:${viewerId}` },
+    { table: 'admin_user_messages', topic: `support:${viewerId}` },
   ];
 }
 
