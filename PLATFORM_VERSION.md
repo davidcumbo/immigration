@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.111** |
-| **Name** | In-app notifications announce on a private channel |
+| **Version** | **1.0.112** |
+| **Name** | Group chat opens on the newest page |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.112 contents
+
+- Opening a chat draws the newest 30 messages. Older ones load a page at a time as the reader moves up.
+- A fresh socket no longer replays the room's history into the list.
 
 ## 1.0.111 contents
 

@@ -34,6 +34,11 @@ export interface TransportHandlers {
   onMode(mode: TransportMode): void;
   onEvent(event: ChatMessageEvent): void;
   onDelete?(conv: string, id: string): void;
+  /**
+   * The missed range is wider than one screen. The page re-reads its newest
+   * page from the table instead of painting every missed message.
+   */
+  onResync?(): void;
   onTopics?(): void;
 }
 
@@ -172,6 +177,9 @@ export function openConversationChannel(
     handlers.onEvent(event);
   };
 
+  /** A hole wider than this is a fresh screen, not a list to walk message by message. */
+  const REPAIR_MAX_SPAN = 30;
+
   /** Holes older than the tolerance: ask the shard; it answers `catchup` (replay) or `gap` (read). */
   const checkGaps = () => {
     for (const conv of gaps.due(deps.now())) {
@@ -185,6 +193,12 @@ export function openConversationChannel(
   const repair = async (conv: string, from: number, to: number) => {
     if (!ticket) return;
     const cursor = ledger.cursor(conv);
+    if (to - from > REPAIR_MAX_SPAN) {
+      cursor.caughtUpTo(to);
+      gaps.clear(conv);
+      handlers.onResync?.();
+      return;
+    }
     let after = Math.max(from, cursor.last);
     try {
       // Newest 50 at a time, until the range is covered; a page that is not complete means more.
@@ -210,7 +224,15 @@ export function openConversationChannel(
       case 'hello':
         attempt = 0;
         for (const [conv, head] of Object.entries(frame.heads ?? {})) {
-          if (ledger.cursor(conv).headIs(head)) { gaps.note(conv, deps.now() - GAP_TOLERANCE_MS); }
+          const cursor = ledger.cursor(conv);
+          // Nothing on this socket yet. The page already drew the newest page
+          // from the table, so the head is adopted instead of replaying every
+          // sequence back to the first message.
+          if (cursor.last === 0 && cursor.missing().length === 0) {
+            cursor.caughtUpTo(head);
+            continue;
+          }
+          if (cursor.headIs(head)) gaps.note(conv, deps.now() - GAP_TOLERANCE_MS);
         }
         // The shard replays or declares gaps itself for the `since` we sent; anything else it knows
         // about is repaired through the same path.

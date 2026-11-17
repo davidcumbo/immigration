@@ -581,6 +581,7 @@ export function ChatGroupPage() {
   const groupLoadersRef = useRef<{
     fetchTopics: () => void | Promise<void>;
     appendGroupMessage: (row: any, payloadWasTruncated: boolean) => void | Promise<void>;
+    reloadNewest: () => void | Promise<void>;
   } | null>(null);
 
   /**
@@ -666,6 +667,7 @@ export function ChatGroupPage() {
             onArrival(row, row.__truncated === true);
           },
           onTopics: () => { void groupLoadersRef.current?.fetchTopics(); },
+          onResync: () => { void groupLoadersRef.current?.reloadNewest(); },
         })
       : null;
     if (!hub) openLegacy();
@@ -1100,7 +1102,7 @@ export function ChatGroupPage() {
   };
 
   // Hands the Realtime handlers (subscribed once per group, above) this render's versions.
-  groupLoadersRef.current = { fetchTopics, appendGroupMessage };
+  groupLoadersRef.current = { fetchTopics, appendGroupMessage, reloadNewest: fetchMessages };
 
   const handleCreateTopic = async () => {
     if (!newTopicName.trim() || !id) return;
@@ -1235,6 +1237,28 @@ export function ChatGroupPage() {
     setImagePreview(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
+
+  // One older page when the reader reaches the top. A short thread that fits
+  // on screen never scrolls, so it does not keep asking. After a page arrives
+  // the view stays on the same messages, and the next page waits for another
+  // trip to the top.
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    let armed = true;
+    const onScroll = () => {
+      if (node.scrollTop > 120) {
+        armed = true;
+        return;
+      }
+      if (!armed || node.scrollTop > 48) return;
+      if (node.scrollHeight <= node.clientHeight + 8) return;
+      armed = false;
+      void loadOlderGroupMessages();
+    };
+    node.addEventListener('scroll', onScroll, { passive: true });
+    return () => node.removeEventListener('scroll', onScroll);
+  }, [id, currentTopicId, messages.length, hasMoreGroupMessages]);
 
   useEffect(() => {
     // Skipped for the one render caused by prepending older history —

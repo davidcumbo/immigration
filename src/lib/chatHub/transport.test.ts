@@ -58,9 +58,16 @@ function harness(answer: ChatTicketResponse | 'off' | Array<ChatTicketResponse |
     clearTimeout: (timer) => clearTimeout(timer),
     random: () => 0.5,
   };
-  const handlers: TransportHandlers = { onMode: (mode) => { modes.push(mode); }, onEvent: (e) => { events.push(e); }, onTopics: vi.fn(), onDelete: vi.fn() };
+  const resyncs: number[] = [];
+  const handlers: TransportHandlers = {
+    onMode: (mode) => { modes.push(mode); },
+    onEvent: (e) => { events.push(e); },
+    onTopics: vi.fn(),
+    onDelete: vi.fn(),
+    onResync: () => { resyncs.push(1); },
+  };
   const open = (since?: Record<string, number>) => openConversationChannel({ kind: 'group', groupId: GROUP, viewerId: VIEWER }, handlers, deps, { since });
-  return { sockets, modes, events, history, deps, handlers, open, setHistory: (list: ChatMessageEvent[]) => { historyEvents = list; } };
+  return { sockets, modes, events, history, resyncs, deps, handlers, open, setHistory: (list: ChatMessageEvent[]) => { historyEvents = list; } };
 }
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(T0); });
@@ -145,6 +152,33 @@ describe('openConversationChannel', () => {
     socket.sent.length = 0;
     socket.frame({ t: 'hello', v: 1, shard: [0, 1], heads: { [CHANNEL]: 12 }, ttl: 900, now: T0 });
     expect(socket.sent).toEqual([{ t: 'sync', conv: CHANNEL, after: 10 }]); // the shard will replay or declare a gap
+  });
+
+  it('a fresh socket adopts the room head and does not walk the history', async () => {
+    const h = harness(ticket());
+    const handle = h.open();
+    await vi.advanceTimersByTimeAsync(0);
+    const socket = h.sockets[0];
+    socket.openNow();
+    socket.frame({ t: 'hello', v: 1, shard: [0, 1], heads: { [CHANNEL]: 10_000 }, ttl: 900, now: T0 });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(socket.sent.filter((frame) => frame.t === 'sync')).toEqual([]);
+    expect(h.history).toEqual([]);
+    expect(h.events).toEqual([]);
+    expect(handle.since()).toEqual({ [CHANNEL]: 10_000 });
+  });
+
+  it('a hole wider than one screen asks the page to re-read the newest page', async () => {
+    const h = harness(ticket());
+    h.open({ [CHANNEL]: 10 });
+    await vi.advanceTimersByTimeAsync(0);
+    const socket = h.sockets[0];
+    socket.openNow();
+    socket.frame({ t: 'gap', conv: CHANNEL, from: 10, to: 10_000 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.history).toEqual([]);
+    expect(h.events).toEqual([]);
+    expect(h.resyncs).toEqual([1]);
   });
 
   it('renews the ticket three minutes before it expires and reconnects on the new one', async () => {
