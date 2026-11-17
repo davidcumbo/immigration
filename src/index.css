@@ -964,7 +964,7 @@ body::-webkit-scrollbar {
   width: 100%;
   max-height: 96px;
   margin: 0;
-  padding: 14px 0 !important;
+  padding: 8px 0 !important;
   resize: none;
   line-height: 1.35;
   overflow-y: auto;
