@@ -2499,7 +2499,7 @@ export function ChatGroupPage() {
                   ) : (
                     /* Standard Input Bar with Mic button */
                     <div
-                      className="topic-input ui-liquid relative flex items-end gap-2 rounded-full px-3"
+                      className="topic-input ui-liquid relative flex items-end gap-2"
                     >
                       <input 
                         type="file" 

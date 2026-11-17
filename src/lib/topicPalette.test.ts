@@ -50,6 +50,8 @@ describe('topic colours', () => {
     expect(css).toContain('background: var(--topic-fill)');
     expect(css).toContain('box-shadow: 0 100px 0 100px var(--topic-bg)');
     expect(css).toContain('min-height: 48px');
+    expect(css).toContain('border-radius: 18px');
+    expect(css).toContain('padding: 0 4px calc(4px + env(safe-area-inset-bottom))');
     expect(css).toContain('max-height: 96px');
     expect(css).toContain('white-space: pre-wrap');
     const index = readFileSync('src/index.css', 'utf8');

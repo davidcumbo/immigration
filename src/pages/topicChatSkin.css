@@ -113,8 +113,8 @@
   left: 0;
   z-index: 5;
   margin: 0;
-  /* The glass floats. The gap under it is the messages, not a card. */
-  padding: 0 12px calc(10px + env(safe-area-inset-bottom));
+  /* The glass floats close to the screen edge. The gap under it is the messages. */
+  padding: 0 4px calc(4px + env(safe-area-inset-bottom));
   background: transparent;
   color: var(--topic-text);
   pointer-events: none;
@@ -127,7 +127,9 @@
   min-height: 48px;
   height: auto;
   margin: 0;
-  border-radius: 999px;
+  /* The same corner as a message card, so the field follows that edge. */
+  border-radius: 18px;
+  padding: 6px 8px;
   background: transparent;
   color: #ffffff;
   align-items: flex-end;
@@ -136,6 +138,9 @@
   --lg-veil: rgba(255, 255, 255, 0.16);
   --lg-veil-press: rgba(255, 255, 255, 0.24);
   --lg-band: rgba(255, 255, 255, 0.2);
+}
+.topic-skin .topic-input > button {
+  flex: 0 0 auto;
 }
 .topic-skin .topic-input button.bg-cta {
   color: #0a0a0b;
