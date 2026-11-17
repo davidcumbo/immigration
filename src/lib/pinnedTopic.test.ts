@@ -29,6 +29,14 @@ describe('livePinnedTopic', () => {
     expect(livePinnedTopic(card)).toEqual(card);
   });
 
+  it('accepts the group chat, which has no topic of its own', () => {
+    expect(livePinnedTopic({ ...card, id: GROUP, general: true })).toMatchObject({
+      id: GROUP,
+      general: true,
+      group_id: GROUP,
+    });
+  });
+
   it('hides a card that has expired and refuses a card without a topic', () => {
     expect(livePinnedTopic({ ...card, expires_at: '2000-01-01T00:00:00.000Z' })).toBeNull();
     expect(livePinnedTopic(null)).toBeNull();

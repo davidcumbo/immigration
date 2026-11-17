@@ -3,6 +3,10 @@
 .topic-skin {
   background: var(--topic-bg);
   color: var(--topic-text);
+  /* A phone leaves a strip under the visual viewport. It shows the page
+     canvas, white in the light theme. This shadow is the topic colour, so
+     that strip is the room. */
+  box-shadow: 0 100px 0 100px var(--topic-bg);
 }
 /* The controls float on the messages. There is no bar under the header and no
    strip under the field, including the white one a phone leaves at the bottom. */
@@ -22,6 +26,17 @@
 }
 .topic-skin header.ui-bar h1 {
   color: var(--color-foreground);
+}
+/* Pin, search and more sit on the right. The title stays clear of those three. */
+:is(#root, body) .topic-skin header.ui-bar.market-bar.org-bar h1 {
+  left: 56px;
+  right: 150px;
+}
+@media (min-width: 640px) {
+  :is(#root, body) .topic-skin header.ui-bar.market-bar.org-bar h1 {
+    left: 240px;
+    right: 240px;
+  }
 }
 @media (max-width: 639px) {
   body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child {
@@ -46,7 +61,7 @@
   background: var(--topic-bg);
   color: var(--topic-text);
   padding-top: calc(env(safe-area-inset-top) + 64px);
-  padding-bottom: calc(env(safe-area-inset-bottom) + 56px);
+  padding-bottom: 48px;
 }
 .topic-skin .topic-muted {
   color: var(--topic-muted);
@@ -74,6 +89,7 @@
   left: 0;
   z-index: 5;
   margin: 0;
+  padding: 0;
   background: transparent;
   color: var(--topic-text);
   pointer-events: none;
@@ -83,8 +99,12 @@
   color: inherit;
 }
 .topic-skin .topic-input {
+  height: 48px;
+  margin: 0;
+  border-radius: 0;
   background: var(--topic-fill);
   color: var(--topic-fill-ink);
+  overflow: hidden;
 }
 .topic-skin .topic-input button.bg-cta {
   color: #0a0a0b;

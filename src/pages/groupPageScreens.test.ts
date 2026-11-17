@@ -14,6 +14,17 @@ describe('the group page opens its screens by ?section=', () => {
     expect(PAGE).toContain('const screen = visibleGroupScreen(section, isCreator);');
   });
 
+  it('opens a sent image above the chat, which is itself portaled onto the page', () => {
+    expect(PAGE).toContain('modalImage && createPortal(');
+    expect(PAGE).toContain("style={{ top: 'max(10px, env(safe-area-inset-top))' }}");
+  });
+
+  it('pins the open chat from the header, including Geral', () => {
+    expect(PAGE).toContain('aria-pressed={thisChatPinned}');
+    expect(PAGE).toContain('pinned_group_chat_id: id');
+    expect(PAGE).not.toContain("isMember === true && activeTopic.id !== 'general'");
+  });
+
   it('opens a topic under the same bar an organization page uses', () => {
     expect(PAGE).toContain('<header className="ui-bar market-bar org-bar">');
     expect(PAGE).not.toContain('topic-bar');

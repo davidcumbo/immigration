@@ -460,6 +460,21 @@ export function ChatGroupPage() {
     enterShortsImmersive();
     return () => leaveShortsImmersive();
   }, [topicChatOpen]);
+  // The strip under a phone's viewport is the page canvas, white in the light
+  // theme. Paint that canvas with the topic colour while the chat is open.
+  useEffect(() => {
+    if (!topicChatOpen) return;
+    const bg = topicSkinStyle(currentTopicColor)['--topic-bg'];
+    const root = document.documentElement;
+    const previousRoot = root.style.backgroundColor;
+    const previousBody = document.body.style.backgroundColor;
+    root.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+    return () => {
+      root.style.backgroundColor = previousRoot;
+      document.body.style.backgroundColor = previousBody;
+    };
+  }, [topicChatOpen, currentTopicColor]);
 
   // Opening a screen hides the page, topic and all (display: none). Chromium keeps a hidden scroller's offset; an
   // engine that forgets it gets the conversation's place back here, on Back.
@@ -816,6 +831,35 @@ export function ChatGroupPage() {
       color: '#000000',
     };
   }, [currentTopicId, topics, generalTopic]);
+
+  const pinnedCard = livePinnedTopic(authProfile?.pinned_topic);
+  const thisChatPinned = activeTopic.id === 'general'
+    ? Boolean(pinnedCard?.general && pinnedCard.group_id === id)
+    : pinnedCard?.id === activeTopic.id;
+  const pinLabel = thisChatPinned
+    ? (t('unpinTopic') || 'Retirar do perfil')
+    : (t('pinTopic') || 'Fixar no perfil');
+
+  const pinThisChat = () => {
+    if (pinBusy || !currentUserId || !id || isMember !== true) return;
+    setPinBusy(true);
+    setPinError('');
+    const patch = thisChatPinned
+      ? { pinned_topic_id: null, pinned_group_chat_id: null }
+      : activeTopic.id === 'general'
+        ? { pinned_topic_id: null, pinned_group_chat_id: id }
+        : { pinned_topic_id: activeTopic.id, pinned_group_chat_id: null };
+    void saveOwnPreferences(patch)
+      .then(async (error) => {
+        if (error) {
+          setPinError(t('pinTopicFailed') || 'Não foi possível fixar este tema.');
+          return;
+        }
+        await refreshProfile();
+        setShowChatHeaderMenu(false);
+      })
+      .finally(() => setPinBusy(false));
+  };
 
   useEffect(() => {
     if (!activeTopic) return;
@@ -1886,6 +1930,19 @@ export function ChatGroupPage() {
                     </button>
                   ) : (
                     <>
+                        {isMember === true && (
+                          <button
+                            type="button"
+                            onClick={pinThisChat}
+                            disabled={pinBusy}
+                            className="ui-control"
+                            aria-pressed={thisChatPinned}
+                            aria-label={pinLabel}
+                            title={pinLabel}
+                          >
+                            <Pin size={20} fill={thisChatPinned ? 'currentColor' : 'none'} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setShowSearch(true)}
@@ -1979,29 +2036,12 @@ export function ChatGroupPage() {
                                         setShowSearch(true);
                                       }}
                                     />
-                                    {isMember === true && activeTopic.id !== 'general' && (
+                                    {isMember === true && (
                                       <GroupRow
                                         icon={Pin}
-                                        label={livePinnedTopic(authProfile?.pinned_topic)?.id === activeTopic.id
-                                          ? (t('unpinTopic') || 'Retirar do perfil')
-                                          : (t('pinTopic') || 'Fixar no perfil')}
+                                        label={pinLabel}
                                         disabled={pinBusy}
-                                        onClick={() => {
-                                          if (pinBusy || !currentUserId) return;
-                                          const pinnedHere = livePinnedTopic(authProfile?.pinned_topic)?.id === activeTopic.id;
-                                          setPinBusy(true);
-                                          setPinError('');
-                                          void saveOwnPreferences({ pinned_topic_id: pinnedHere ? null : activeTopic.id })
-                                            .then(async (error) => {
-                                              if (error) {
-                                                setPinError(t('pinTopicFailed') || 'Não foi possível fixar este tema.');
-                                                return;
-                                              }
-                                              await refreshProfile();
-                                              setShowChatHeaderMenu(false);
-                                            })
-                                            .finally(() => setPinBusy(false));
-                                        }}
+                                        onClick={pinThisChat}
                                       />
                                     )}
                                     {pinError && (
@@ -2041,6 +2081,9 @@ export function ChatGroupPage() {
                   )}
                   </div>
                 </header>
+                {pinError && (
+                  <p className="text-error pointer-events-none absolute left-4 right-4 z-[6] text-sm font-semibold" style={{ top: 'calc(env(safe-area-inset-top) + 52px)' }}>{pinError}</p>
+                )}
 
                 {/* Messages Area (Moved from below) */}
                 <div 
@@ -2329,7 +2372,7 @@ export function ChatGroupPage() {
                 {/* Input Area (Integrated) — members only (see the messages area above). */}
                 {isMember !== false && (
                 <div
-                  className="topic-composer mt-auto shrink-0 px-2 pb-[env(safe-area-inset-bottom)]"
+                  className="topic-composer"
                 >
                   {/* Replying-To preview banner */}
                   {replyingTo && (
@@ -2444,7 +2487,7 @@ export function ChatGroupPage() {
                   ) : (
                     /* Standard Input Bar with Mic button */
                     <div
-                      className="topic-input relative flex h-9 items-center gap-2 rounded-full px-3"
+                      className="topic-input relative flex h-12 items-center gap-2 rounded-full px-3"
                     >
                       <input 
                         type="file" 
@@ -2736,34 +2779,39 @@ export function ChatGroupPage() {
         )}
       </AnimatePresence>
 
-      {/* Message Image Modal Lightbox */}
+      {/* The chat itself is portaled onto the page, so this viewer has to be too.
+          Left in the page, it opens underneath the chat and only shows once Back removes the chat. */}
       <AnimatePresence>
-        {modalImage && (
-          <div 
-            className="fixed inset-0 z-[300] bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
+        {modalImage && createPortal(
+          <div
+            className="fixed inset-0 z-[400] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md"
             onClick={() => setModalImage(null)}
           >
+            <button
+              type="button"
+              onClick={() => setModalImage(null)}
+              className="ui-control fixed right-[var(--ui-gutter,4px)] z-[401]"
+              style={{ top: 'max(10px, env(safe-area-inset-top))' }}
+              aria-label={t('close')}
+              title={t('close')}
+            >
+              <X size={20} />
+            </button>
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9 }}
-              className="relative max-w-5xl max-h-[90vh] flex flex-col items-center justify-center"
+              className="relative flex max-h-[90vh] max-w-5xl flex-col items-center justify-center"
               onClick={(e) => e.stopPropagation()}
             >
-              <button
-                onClick={() => setModalImage(null)}
-                className="absolute -top-12 right-0 p-2 bg-white/10 hover:bg-foreground/20 text-foreground rounded-full transition-all cursor-pointer"
-                title={t('close')}
-              >
-                <X size={20} />
-              </button>
               <img
                 src={mediaSrc(modalImage)}
                 alt={t('fullSizeImage')}
                 className="max-w-full max-h-[85vh] object-contain rounded-xl border border-white/10"
               />
             </motion.div>
-          </div>
+          </div>,
+          document.body,
         )}
       </AnimatePresence>
 

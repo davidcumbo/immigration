@@ -1597,12 +1597,12 @@ export function ProfilePage() {
               if (!pin) return null;
               return (
                 <Link
-                  to={`/chat-group/${pin.group_id}?topic=${pin.id}`}
+                  to={pin.general ? `/chat-group/${pin.group_id}` : `/chat-group/${pin.group_id}?topic=${pin.id}`}
                   className="contact-profile-card ui-liquid mt-3 flex items-center gap-3"
                 >
                   <span className="h-8 w-8 shrink-0 rounded-full border border-border" style={{ backgroundColor: pin.color }} aria-hidden="true" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-foreground">{pin.name}</span>
+                    <span className="block truncate text-sm font-bold text-foreground">{pin.general ? (t('generalLabel') || pin.name) : pin.name}</span>
                     {pin.group_name && <span className="block truncate text-xs font-semibold text-muted-foreground">{pin.group_name}</span>}
                   </span>
                 </Link>

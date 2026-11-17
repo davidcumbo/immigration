@@ -48,6 +48,11 @@ describe('topic colours', () => {
     expect(page).not.toContain('bg-background border border-border rounded-xl px-3 py-1.5');
     const css = readFileSync('src/pages/topicChatSkin.css', 'utf8');
     expect(css).toContain('background: var(--topic-fill)');
+    expect(css).toContain('box-shadow: 0 100px 0 100px var(--topic-bg)');
+    expect(css).toContain('height: 48px');
+    const index = readFileSync('src/index.css', 'utf8');
+    expect(index).toContain('color-scheme: dark');
+    expect(index).toContain('-webkit-appearance: none !important');
     expect(css).toContain('background: transparent');
     expect(css).toMatch(/\.topic-messages \{\s*position: absolute/);
     expect(css).toMatch(/\.topic-composer \{\s*position: absolute/);
