@@ -17,6 +17,7 @@ vi.mock('./db/hyperdrive', () => ({
   edgeDbCall: async () => { throw new Error('edgeDbCall reached on the request path'); },
 }));
 
+import { clearIsolateSharedLeavesForTests } from './feed/leaves';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral, shortsEdgeServes } from './shortsFeed';
 import { resetEdgeTransportForTests } from './db/transport';
 import { rolloutBucket } from './platform/rollout';
@@ -220,6 +221,7 @@ describe('the feed it serves', () => {
 
 describe('when something is unavailable', () => {
   it('404s rather than 500s when a leaf cannot be read, so the client falls back', async () => {
+    clearIsolateSharedLeavesForTests();
     const { fetchMock } = fakeSupabase({
       feed_pool_shorts_viral: () => new Response('boom', { status: 500 }),
     });

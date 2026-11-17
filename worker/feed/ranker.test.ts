@@ -208,6 +208,14 @@ describe('rankViralShorts (shorts_viral_feed)', () => {
     ], vector(), SETTINGS, { nowMs: NOW, exclude: [], limit: 6 });
     expect(ranked.map((r) => r.id)).toEqual([uuid(1), uuid(3), uuid(2)]);
   });
+
+  it('puts a Short the viewer has not seen ahead of one they have, whatever the score', () => {
+    const ranked = rankViralShorts([
+      short(1, { quality_score: 0.9 }),
+      short(2, { quality_score: 0.1 }),
+    ], vector({ seenShorts: [uuid(1)] }), SETTINGS, { nowMs: NOW, exclude: [], limit: 6 });
+    expect(ranked.map((r) => r.id)).toEqual([uuid(2), uuid(1)]);
+  });
 });
 
 describe('cursor', () => {

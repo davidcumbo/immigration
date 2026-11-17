@@ -742,6 +742,20 @@ describe('assembleHomePageLite', () => {
     expect(decodeCursor(payload.cursor)?.a).toBe(1);
   });
 
+  it('leads the Shorts row with one the viewer has not seen', async () => {
+    clearHomeLiteShellForTests();
+    const seen = POOL_SHORTS.slice(0, 6).map((short) => short.id);
+    const { fetchMock } = fakeSupabase({
+      // uuid(707)'s author is in VECTOR.excludedUsers; this page must be allowed to rank that Short.
+      feed_viewer_vector: () => ({ ...VECTOR, userId: uuid(4242), excludedUsers: [], seenShorts: seen }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = await assembleHomePageLite({
+      env: makeEnv(), token: 'jwt', userId: uuid(4242), cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(88),
+    });
+    expect(payload.shorts.rows[0]?.id).toBe(uuid(707));
+  });
+
   it('serves the next lite page from cards already on the shell', async () => {
     const { fetchMock, calls } = fakeSupabase();
     vi.stubGlobal('fetch', fetchMock);
@@ -962,8 +976,8 @@ describe('background refresh and invalidation', () => {
 
   it('forgets the viewer vector on demand', async () => {
     const kv = fakeKv();
-    kv.store.set(`himmi:v2:feed:viewer:${USER}`, JSON.stringify({ value: VECTOR, expiresAt: NOW + 1 }));
+    kv.store.set(`himmi:v2:feed:viewer:s2:${USER}`, JSON.stringify({ value: VECTOR, expiresAt: NOW + 1 }));
     await invalidateViewerVector(makeEnv(kv), USER);
-    expect(kv.store.has(`himmi:v2:feed:viewer:${USER}`)).toBe(false);
+    expect(kv.store.has(`himmi:v2:feed:viewer:s2:${USER}`)).toBe(false);
   });
 });
