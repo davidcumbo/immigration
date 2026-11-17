@@ -305,6 +305,7 @@ export function MessagesPage({
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>(() => initialThread?.messages || []);
   const messagesRef = useRef<any[]>(messages);
+  const reloadOpenThreadRef = useRef<() => void>(() => {});
   messagesRef.current = messages;
   const [newMessage, setNewMessage] = useState(() => {
     const draft = user && initialSelected
@@ -825,6 +826,7 @@ export function MessagesPage({
         const table: MessageTable = event.table === 'admin_user_messages' ? 'admin_user_messages' : 'direct_messages';
         onInsert(table)({ new: pairRowFromEvent(event) });
       },
+      onResync: () => { reloadOpenThreadRef.current(); },
     });
 
     return () => {
@@ -987,6 +989,8 @@ export function MessagesPage({
       if (stillOpen()) setLoadingMessages(false);
     }
   };
+
+  reloadOpenThreadRef.current = () => { void fetchMessages(); };
 
   /**
    * Loads the next older page and prepends it.
