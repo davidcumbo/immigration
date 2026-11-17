@@ -27,33 +27,26 @@
 .topic-skin header.ui-bar h1 {
   color: var(--color-foreground);
 }
-/* Pin, search and more sit on the right. The title stays clear of those three. */
+/* Pin, search and more sit on the right. The title stays clear of those three.
+   A computer uses this same header: the chat does not grow a wider title. */
 :is(#root, body) .topic-skin header.ui-bar.market-bar.org-bar h1 {
   left: 56px;
   right: 150px;
 }
-@media (min-width: 640px) {
-  :is(#root, body) .topic-skin header.ui-bar.market-bar.org-bar h1 {
-    left: 240px;
-    right: 240px;
-  }
+body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child {
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-@media (max-width: 639px) {
-  body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child {
-    gap: 8px;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(.ui-control, .ui-pill) {
-    border: 1px solid var(--ui-glass-border);
-    background: var(--ui-glass-bg);
-    box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
-    -webkit-backdrop-filter: blur(28px) saturate(1.8);
-    backdrop-filter: blur(28px) saturate(1.8);
-  }
+body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(.ui-control, .ui-pill) {
+  border: 1px solid var(--ui-glass-border);
+  background: var(--ui-glass-bg);
+  box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
 }
 .topic-skin .topic-messages {
   position: absolute;
@@ -224,6 +217,46 @@
 .topic-skin .topic-composer button.topic-audio {
   background: transparent;
   color: #ffffff;
+}
+/* The opened photo covers this chat, so closing it stays in the chat. */
+.topic-skin .topic-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000000;
+}
+.topic-skin .topic-photo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.topic-skin .topic-photo > .ui-control {
+  position: absolute;
+  right: var(--ui-gutter, 4px);
+  z-index: 1;
+}
+/* The option sheet meets the bottom edge, on a computer the same as on a phone. */
+body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
+  border-radius: var(--ui-radius) var(--ui-radius) 0 0;
+}
+/* On a computer the chat is the group page's column (`.platform-column`, the same
+   48rem plus gutters), centred beside the menu. On a phone it stays the screen. */
+@media (min-width: 768px) {
+  body .topic-skin {
+    --topic-rail: 296px;
+    --topic-page: calc(48rem + 2rem);
+    top: 0;
+    bottom: 0;
+    right: auto;
+    width: min(var(--topic-page), calc(100vw - var(--topic-rail)));
+    left: calc(var(--topic-rail) + (100vw - var(--topic-rail) - min(var(--topic-page), 100vw - var(--topic-rail))) / 2);
+  }
+}
+@media (min-width: 1024px) {
+  body .topic-skin { --topic-rail: 392px; }
 }
 
 /* A topic in the group list is the colour itself, edge to edge. The ink is the

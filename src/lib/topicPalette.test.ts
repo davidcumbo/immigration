@@ -63,6 +63,9 @@ describe('topic colours', () => {
     expect(css).toContain('background: transparent');
     expect(css).toMatch(/\.topic-messages \{\s*position: absolute/);
     expect(css).toMatch(/\.topic-composer \{\s*position: absolute/);
+    expect(css).toContain('--topic-page: calc(48rem + 2rem)');
+    expect(css).toContain('.topic-photo');
+    expect(css).not.toContain('left: 240px');
   });
 
   it('paints black as a dark room and white as a light room', () => {
