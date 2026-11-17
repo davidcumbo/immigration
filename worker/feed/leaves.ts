@@ -124,6 +124,8 @@ export interface FeedSession {
   reasons: Record<string, string>;
   personalized: boolean;
   createdAt: number;
+  /** Ids already shown or seen, so the archive walk does not repeat them. */
+  skip?: string[];
 }
 export function isFeedSession(value: unknown): value is FeedSession {
   return isRecord(value) && isStringList(value.ids) && isRecord(value.reasons)
@@ -252,7 +254,7 @@ export async function loadSession(env: LeavesEnv, userId: string, sessionId: str
   return cacheGet(env, cacheKeys.feedSession(userId, sessionId), isFeedSession, 'feed_session');
 }
 
-export async function storeSession(env: LeavesEnv, userId: string, sessionId: string, ranked: readonly RankedItem[], personalized: boolean, now: number): Promise<FeedSession> {
+export async function storeSession(env: LeavesEnv, userId: string, sessionId: string, ranked: readonly RankedItem[], personalized: boolean, now: number, skip?: readonly string[]): Promise<FeedSession> {
   // Reasons only for the first page worth — the response defaults missing keys to "recent".
   // Storing 2k–20k reason strings per session blew isolate memory under multi-k page-0 soaks.
   const reasonWindow = ranked.slice(0, 20);
@@ -261,6 +263,7 @@ export async function storeSession(env: LeavesEnv, userId: string, sessionId: st
     reasons: Object.fromEntries(reasonWindow.map((item) => [item.id, item.reason])),
     personalized,
     createdAt: now,
+    ...(skip && skip.length > 0 ? { skip: skip.slice(0, 500) } : {}),
   };
   await cacheSet(env, cacheKeys.feedSession(userId, sessionId), session, TTL.FEED_SESSION, 'feed_session');
   return session;

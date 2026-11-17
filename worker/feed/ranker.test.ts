@@ -114,6 +114,14 @@ describe('rankPosts (rec_feed_posts)', () => {
     expect(ranked.map((r) => r.id)).toEqual([uuid(6), uuid(5)]);
   });
 
+  it('puts an unseen post ahead of a seen post no matter how many likes the seen one has', () => {
+    const ranked = rankPosts([
+      post(1, { likes_count: 10_000 }),
+      post(2, { likes_count: 0 }),
+    ], vector({ seenPosts: [uuid(1)] }), SETTINGS, { nowMs: NOW });
+    expect(ranked.map((r) => r.id)).toEqual([uuid(2), uuid(1)]);
+  });
+
   it('keeps at most max_per_author posts of one author ahead of the rest', () => {
     const sameAuthor = [1, 2, 3, 4].map((n) => post(n, { author_id: uuid(300) }));
     const other = post(10, { author_id: uuid(301) });
@@ -222,5 +230,12 @@ describe('cursor', () => {
     for (const t of ['x', 'now()', '2026-13-45T00:00:00Z', "2026-10-01T00:00:00Z'); drop", '1'.repeat(64)]) {
       expect(decodeCursor(encodeCursor({ ...cursor, t }))).toBeNull();
     }
+  });
+
+  it('round-trips an archive cursor and refuses a bad keyset', () => {
+    const cursor = { v: 1 as const, s: uuid(42), o: 200, p: 20, t: null, a: 1 as const, bc: '2026-10-01T00:00:00.123456+00:00', bi: uuid(7) };
+    expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+    expect(decodeCursor(encodeCursor({ ...cursor, bc: null, bi: null }))).toEqual({ ...cursor, bc: null, bi: null });
+    expect(decodeCursor(encodeCursor({ ...cursor, bc: 'yesterday' }))).toBeNull();
   });
 });

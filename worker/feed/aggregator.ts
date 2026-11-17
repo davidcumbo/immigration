@@ -279,15 +279,101 @@ export function revalidateHomeLiteShell(env: AggregatorEnv, token: string, nowMs
   return startHomeLiteShellBuild(env, token, nowMs).then(() => undefined, () => undefined);
 }
 
+const ARCHIVE_SKIP_MAX = 500;
+const NEWER_THAN_POOL_MAX = 50;
+
+function cappedIds(first: readonly string[], rest: readonly string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const id of [...first, ...rest]) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= ARCHIVE_SKIP_MAX) break;
+  }
+  return out;
+}
+
+function newestCreatedAt(pool: readonly PoolPost[]): string | null {
+  let newest: string | null = null;
+  for (const post of pool) {
+    if (newest === null || post.created_at > newest) newest = post.created_at;
+  }
+  return newest;
+}
+
+/** Posts newer than the cached pool. Missing function or a bad answer → none (the pool still serves). */
+async function postsNewerThan(env: AggregatorEnv, token: string, after: string): Promise<PoolPost[]> {
+  try {
+    const result = await callUserRpc('feed_posts_since', { p_after: after }, token, env, { get: true });
+    if (!result.ok || !Array.isArray(result.data)) return [];
+    const rows: PoolPost[] = [];
+    for (const row of result.data) {
+      if (!row || typeof row !== 'object') continue;
+      const post = row as PoolPost;
+      if (typeof post.id === 'string' && typeof post.created_at === 'string') rows.push(post);
+      if (rows.length >= NEWER_THAN_POOL_MAX) break;
+    }
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * One page of approved posts older than the ranked head. Null when the function is not
+ * deployed or the call fails — the caller keeps the head instead of blanking Home.
+ */
+async function loadArchive(
+  env: AggregatorEnv,
+  token: string,
+  exclude: readonly string[],
+  before: string | null,
+  beforeId: string | null,
+): Promise<{ id: string; created_at: string }[] | null> {
+  try {
+    const result = await callUserRpc('feed_home_archive', {
+      p_before: before,
+      p_before_id: beforeId,
+      p_exclude: exclude.slice(0, ARCHIVE_SKIP_MAX),
+      p_limit: HOME_PAGE_SIZE,
+    }, token, env);
+    if (result.status === 404 || !result.ok || !Array.isArray(result.data)) return null;
+    const rows: { id: string; created_at: string }[] = [];
+    for (const row of result.data) {
+      if (!row || typeof row !== 'object') continue;
+      const id = (row as { id?: unknown }).id;
+      const created_at = (row as { created_at?: unknown }).created_at;
+      if (typeof id === 'string' && typeof created_at === 'string') rows.push({ id, created_at });
+    }
+    return rows;
+  } catch {
+    return null;
+  }
+}
+
+async function withPostsNewerThan(env: AggregatorEnv, token: string, pool: readonly PoolPost[]): Promise<PoolPost[]> {
+  const since = newestCreatedAt(pool) ?? '1970-01-01T00:00:00.000Z';
+  const newer = await postsNewerThan(env, token, since);
+  if (newer.length === 0) return pool as PoolPost[];
+  const known = new Set(pool.map((post) => post.id));
+  const fresh = newer.filter((post) => !known.has(post.id));
+  return fresh.length === 0 ? pool as PoolPost[] : [...fresh, ...pool];
+}
+
+/** Next ranked page, or the first archive page once the frozen head is finished. */
+function cursorAfterRanked(sessionId: string, nextOffset: number, rankedLength: number, page: number, turismo: string | null): HomeCursor {
+  if (nextOffset < rankedLength) return { v: 1, s: sessionId, o: nextOffset, p: page, t: turismo };
+  return { v: 1, s: sessionId, o: rankedLength, p: page, t: turismo, a: 1, bc: null, bi: null };
+}
+
 function page0PayloadFromShell(shell: Omit<HomeLiteShell, 'page0Json' | 'page0Etag' | 'postsById'>, nowMs: number): HomePagePayload {
   const posts = shell.page0Posts;
   const nextOffset = HOME_PAGE_SIZE;
   const nextTurismoCursor = shell.shared.turismo.length > 0
     ? String((shell.shared.turismo[shell.shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? '') || null
     : null;
-  const cursor: HomeCursor | null = nextOffset < shell.ranked.length
-    ? { v: 1, s: HOME_LITE_SESSION_ID, o: nextOffset, p: 1, t: nextTurismoCursor }
-    : null;
+  const cursor = cursorAfterRanked(HOME_LITE_SESSION_ID, nextOffset, shell.ranked.length, 1, nextTurismoCursor);
   const reasonWindow = Object.fromEntries(shell.ranked.slice(0, 20).map((item) => [item.id, item.reason]));
   return {
     cursor: cursor ? encodeCursor(cursor) : null,
@@ -314,7 +400,8 @@ async function buildHomeLiteShell(env: AggregatorEnv, token: string, nowMs: numb
     loadFeedPage(env, token, 0, null).catch(() => EMPTY_PAGE),
   ]);
   const vector = coldViewerVector('lite-shell');
-  const cut = selectPostCandidates(postPool, HOME_LITE_SESSION_MAX_IDS);
+  const pool = await withPostsNewerThan(env, token, postPool);
+  const cut = selectPostCandidates(pool, HOME_LITE_SESSION_MAX_IDS);
   const ranked = rankPosts(cut, vector, settings, { nowMs }, []).slice(0, HOME_LITE_SESSION_MAX_IDS);
   const cardIds = ranked.slice(0, 100).map((item) => item.id);
   const cards = new Map<string, FeedCard>();
@@ -406,6 +493,26 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
   // Shared lite cursor: page from the isolate shell — never a per-viewer KV session.
   if (decoded?.s === HOME_LITE_SESSION_ID) {
     const shell = await loadHomeLiteShell(env, token, nowMs, input.warmOnly === true);
+    if (decoded.a === 1) {
+      const rows = (await loadArchive(env, token, shell.ranked.map((item) => item.id), decoded.bc ?? null, decoded.bi ?? null)) ?? [];
+      const pageIds = rows.map((row) => row.id);
+      const cards = await hydratePosts(env, token, pageIds);
+      const posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
+      const last = rows.length === HOME_PAGE_SIZE ? rows[rows.length - 1] : null;
+      const archiveCursor: HomeCursor | null = last
+        ? { v: 1, s: HOME_LITE_SESSION_ID, o: shell.ranked.length, p: decoded.p, t: decoded.t, a: 1, bc: last.created_at, bi: last.id }
+        : null;
+      return {
+        cursor: archiveCursor ? encodeCursor(archiveCursor) : null,
+        page: { posts, turismo: [], journeys: [], events: [], help: [] },
+        overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: posts.map((card) => card.id), story_order: [] },
+        stories: [],
+        shorts: { rows: [], tokens: {}, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
+        reasons: Object.fromEntries(posts.map((card) => [card.id, 'recent'])),
+        personalized: false,
+        generatedAt: new Date(nowMs).toISOString(),
+      };
+    }
     const offset = decoded.o;
     const pageIds = shell.ranked.slice(offset, offset + HOME_PAGE_SIZE).map((item) => item.id);
     let posts: FeedCard[];
@@ -428,9 +535,7 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
     const nextTurismoCursor = shared.turismo.length > 0
       ? String((shared.turismo[shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? decoded.t ?? '') || null
       : decoded.t;
-    const cursor: HomeCursor | null = nextOffset < shell.ranked.length
-      ? { v: 1, s: HOME_LITE_SESSION_ID, o: nextOffset, p: decoded.p + 1, t: nextTurismoCursor }
-      : null;
+    const cursor = cursorAfterRanked(HOME_LITE_SESSION_ID, nextOffset, shell.ranked.length, decoded.p + 1, nextTurismoCursor);
     const reasonWindow = Object.fromEntries(shell.ranked.slice(0, 20).map((item) => [item.id, item.reason]));
     return {
       cursor: cursor ? encodeCursor(cursor) : null,
@@ -691,22 +796,39 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   let session: FeedSession | null = decoded ? await loadSession(env, userId, decoded.s) : null;
   let sessionId = decoded?.s ?? null;
   let offset = decoded?.o ?? 0;
+  let archiveRows: { id: string; created_at: string }[] | null = null;
+  let continuingArchive = false;
   if (!session) {
-    const extra = await followingCandidates(env, token, postPool, following);
+    const pool = await withPostsNewerThan(env, token, postPool);
+    const extra = await followingCandidates(env, token, pool, following);
     // Rank/seen only the recent+viral cut (HOME_SESSION_MAX_IDS), not the full 20k shared pool —
     // mapping 20k ids + Redis SISMEMBER + dual sorts was the isolate OOM path under soak.
-    const cut = selectPostCandidates(postPool, HOME_SESSION_MAX_IDS);
+    const cut = selectPostCandidates(pool, HOME_SESSION_MAX_IDS);
     const shown = withRedis
       ? await seenAmong(env, userId, [...cut.map((post) => post.id), ...extra.map((post) => post.id)])
       : new Set<string>();
     const rankingVector = shown.size > 0 ? { ...vector, seenPosts: Array.from(new Set([...vector.seenPosts, ...shown])) } : vector;
-    const ranked = rankPosts(cut, rankingVector, settings, { nowMs }, extra).slice(0, HOME_SESSION_MAX_IDS);
+    const ranked = rankPosts(cut, rankingVector, settings, { nowMs }, extra);
+    const seenIds = new Set(rankingVector.seenPosts);
+    const unseen = ranked.filter((item) => !seenIds.has(item.id));
+    const head = (unseen.length > 0 ? unseen : ranked).slice(0, HOME_SESSION_MAX_IDS);
+    const skip = cappedIds(head.map((item) => item.id), rankingVector.seenPosts);
     sessionId = newId();
     offset = 0;
-    session = await storeSession(env, userId, sessionId, ranked, vector.personalized === true, nowMs);
+    if (unseen.length === 0) {
+      archiveRows = await loadArchive(env, token, skip, null, null);
+      session = await storeSession(env, userId, sessionId, archiveRows === null ? head : [], vector.personalized === true, nowMs, skip);
+    } else {
+      session = await storeSession(env, userId, sessionId, head, vector.personalized === true, nowMs, skip);
+    }
+  } else if (decoded?.a === 1) {
+    continuingArchive = true;
+    archiveRows = (await loadArchive(env, token, session.skip ?? session.ids, decoded.bc ?? null, decoded.bi ?? null)) ?? [];
   }
 
-  const pageIds = session.ids.slice(offset, offset + HOME_PAGE_SIZE);
+  const pageIds = archiveRows
+    ? archiveRows.map((row) => row.id)
+    : session.ids.slice(offset, offset + HOME_PAGE_SIZE);
   const cards = await hydratePosts(env, token, pageIds);
   let posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
 
@@ -764,26 +886,32 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
     if (input.waitUntil) input.waitUntil(remember); else void remember;
   }
 
+  const pageShared = continuingArchive ? EMPTY_PAGE : shared;
+  const pageStories = continuingArchive ? [] : stories;
+  const pageShorts = continuingArchive ? [] : shorts;
   const nextOffset = offset + HOME_PAGE_SIZE;
-  const nextTurismoCursor = shared.turismo.length > 0
-    ? String((shared.turismo[shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? turismoCursor ?? '') || null
+  const nextTurismoCursor = pageShared.turismo.length > 0
+    ? String((pageShared.turismo[pageShared.turismo.length - 1] as { created_at?: unknown }).created_at ?? turismoCursor ?? '') || null
     : turismoCursor;
-  const cursor: HomeCursor | null = nextOffset < session.ids.length
-    ? { v: 1, s: sessionId!, o: nextOffset, p: sharedPage + 1, t: nextTurismoCursor }
-    : null;
+  const lastArchive = archiveRows && archiveRows.length > 0 ? archiveRows[archiveRows.length - 1] : null;
+  const cursor: HomeCursor | null = archiveRows
+    ? (archiveRows.length === HOME_PAGE_SIZE && lastArchive
+      ? { v: 1, s: sessionId!, o: session.ids.length, p: sharedPage, t: nextTurismoCursor, a: 1, bc: lastArchive.created_at, bi: lastArchive.id }
+      : null)
+    : cursorAfterRanked(sessionId!, nextOffset, session.ids.length, sharedPage + 1, nextTurismoCursor);
 
   return {
     cursor: cursor ? encodeCursor(cursor) : null,
-    page: { ...shared, posts, journeys },
+    page: { ...pageShared, posts, journeys: continuingArchive ? [] : journeys },
     overlay: {
       stamped: overlay.stamped, reposted: overlay.reposted, saved: overlay.saved, blocked: overlay.blocked,
-      order: posts.map((card) => card.id), story_order: stories.map((story) => story.id),
+      order: posts.map((card) => card.id), story_order: pageStories.map((story) => story.id),
       ...(overlay.journeys
         ? { journeys: { stamped: overlay.journeys.stamped, reposted: overlay.journeys.reposted, saved: overlay.journeys.saved } }
         : {}),
     },
-    stories,
-    shorts: { rows: shorts, tokens, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
+    stories: pageStories,
+    shorts: { rows: pageShorts, tokens: continuingArchive ? {} : tokens, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
     reasons: Object.fromEntries(posts.map((card) => [card.id, session!.reasons[card.id] ?? 'recent'])),
     personalized: session.personalized,
     generatedAt: new Date(nowMs).toISOString(),

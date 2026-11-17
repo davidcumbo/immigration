@@ -522,7 +522,13 @@ describe('assembleHomePage', () => {
     expect(fourth.page.posts).toHaveLength(HOME_PAGE_SIZE);
     const fifth = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: fourth.cursor, excludeShorts: [], now: () => NOW + 4000 });
     expect(fifth.page.posts).toHaveLength(5);
-    expect(fifth.cursor).toBeNull();
+    // The ranked head is finished; the next cursor walks older posts. The function is not
+    // in this fake, so that page is empty and the walk stops.
+    expect(fifth.cursor).not.toBeNull();
+    const sixth = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: fifth.cursor, excludeShorts: [], now: () => NOW + 5000 });
+    expect(sixth.page.posts).toHaveLength(0);
+    expect(sixth.cursor).toBeNull();
+    expect(calls).toContain('feed_home_archive');
   });
 
   it('starts a fresh session for a cursor it does not know (expired, forged, another account)', async () => {

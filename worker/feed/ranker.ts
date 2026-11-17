@@ -347,9 +347,13 @@ export function rankPosts(pool: readonly PoolPost[], vector: ViewerVector, setti
     diverse.set(item.post.id, a <= perAuthor && (!topics || topics.length === 0 || t <= perTopic));
   }
   scored.sort((a, b) => {
+    const sa = sets.seenPosts.has(a.post.id) ? 1 : 0;
+    const sb = sets.seenPosts.has(b.post.id) ? 1 : 0;
     const da = diverse.get(a.post.id) ? 1 : 0;
     const db = diverse.get(b.post.id) ? 1 : 0;
-    return db - da || b.score - a.score || byDate(a.post.created_at, b.post.created_at);
+    // Unseen posts take the head. A seen post keeps its score, but only after every
+    // unseen candidate: a penalty of 2.5 was not moving already-shown posts off page 1.
+    return sa - sb || db - da || b.score - a.score || byDate(a.post.created_at, b.post.created_at);
   });
 
   return scored.map((item) => ({
@@ -489,6 +493,12 @@ export interface HomeCursor {
   p: number;
   /** get_cached_feed_page's story cursor (oldest story returned so far), or null. */
   t: string | null;
+  /** 1: this page walks older approved posts past the ranked head. */
+  a?: 1;
+  /** Keyset created_at of the last archive row already returned. Null starts at the newest. */
+  bc?: string | null;
+  /** Keyset id of that row. */
+  bi?: string | null;
 }
 
 const CURSOR_MAX_CHARS = 512;
@@ -520,7 +530,17 @@ export function decodeCursor(raw: string | null | undefined): HomeCursor | null 
     if (!Number.isInteger(parsed.p) || (parsed.p as number) < 0 || (parsed.p as number) > 500) return null;
     const t = parsed.t === null || parsed.t === undefined ? null : typeof parsed.t === 'string' && isStoryCursor(parsed.t) ? parsed.t : null;
     if (parsed.t !== undefined && parsed.t !== null && t === null) return null;
-    return { v: 1, s: parsed.s.toLowerCase(), o: parsed.o as number, p: parsed.p as number, t };
+    const cursor: HomeCursor = { v: 1, s: parsed.s.toLowerCase(), o: parsed.o as number, p: parsed.p as number, t };
+    if (parsed.a === undefined) return cursor;
+    if (parsed.a !== 1) return null;
+    const bc = parsed.bc === null || parsed.bc === undefined ? null
+      : typeof parsed.bc === 'string' && isStoryCursor(parsed.bc) ? parsed.bc
+      : undefined;
+    const bi = parsed.bi === null || parsed.bi === undefined ? null
+      : typeof parsed.bi === 'string' && /^[0-9a-f-]{36}$/i.test(parsed.bi) ? parsed.bi.toLowerCase()
+      : undefined;
+    if (bc === undefined || bi === undefined) return null;
+    return { ...cursor, a: 1, bc, bi };
   } catch {
     return null;
   }
