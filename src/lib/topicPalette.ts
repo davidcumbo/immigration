@@ -124,6 +124,16 @@ export const TOPIC_COLORS = ['#000000', '#808080', '#ffffff', ...standardTopicCo
 
 const FALLBACK = '#1d9bf0';
 
+/** The topic's own colour, filling a list card, and the ink that still reads on it. */
+export function topicListFill(input: string): { background: string; color: string } {
+  const parsed = parseHex(input);
+  const rgb = parsed ?? parseHex(FALLBACK)!;
+  return {
+    background: parsed ? input : FALLBACK,
+    color: contrast(rgb, PAPER) >= contrast(rgb, INK) ? '#ffffff' : '#0a0a0b',
+  };
+}
+
 /** Tones of one family. The app theme is not consulted. */
 export function topicPalette(input: string): TopicPalette {
   const parsed = parseHex(input) ?? parseHex(FALLBACK)!;
