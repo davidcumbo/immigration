@@ -363,26 +363,28 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
             <div ref={end} />
           </div>
         </div>
-        {!onlyOpening && !sending && (
-          <SuggestionChips
-            label={t('panfilo.suggest.label')}
-            placement="composer"
-            onPick={(text) => void send(text)}
+        <div className="pf-dock">
+          {!onlyOpening && !sending && (
+            <SuggestionChips
+              label={t('panfilo.suggest.label')}
+              placement="composer"
+              onPick={(text) => void send(text)}
+            />
+          )}
+          <PanfiloComposer
+            value={draft}
+            onChange={setDraft}
+            onSend={() => void send(draft)}
+            sending={sending}
+            sendDisabled={sending || !draft.trim()}
+            placeholder={t('panfilo.placeholder')}
+            status={status}
+            usage={sessionUsage(usage)}
+            safeAreaBottom
+            onUsageClick={() => setCreditsOpen(true)}
           />
-        )}
-        <PanfiloComposer
-          value={draft}
-          onChange={setDraft}
-          onSend={() => void send(draft)}
-          sending={sending}
-          sendDisabled={sending || !draft.trim()}
-          placeholder={t('panfilo.placeholder')}
-          status={status}
-          usage={sessionUsage(usage)}
-          safeAreaBottom
-          onUsageClick={() => setCreditsOpen(true)}
-        />
-        <p className="biz-panfilo-disclaimer">{t('panfilo.disclaimer')}</p>
+          <p className="biz-panfilo-disclaimer">{t('panfilo.disclaimer')}</p>
+        </div>
       </div>
       <PanfiloCredits open={creditsOpen} onClose={() => setCreditsOpen(false)} status={{ ...data.status, usage: usage ?? data.status.usage }}
         orgId={orgId} verified={organization!.verification_status === 'VERIFIED'} onChanged={reload} />

@@ -186,9 +186,38 @@ a.pf-round { text-decoration: none; }
 .pf-composer:not(.pf-composer--flush) .pf-composer-row { display: contents; }
 .pf-composer:not(.pf-composer--flush) .pf-composer-field { grid-column: 1; grid-row: 1; align-self: end; padding: 4px 0; }
 .pf-composer:not(.pf-composer--flush) :is(.pf-usage, .pf-identity) { grid-column: 1; grid-row: 2; height: 18px; margin-top: 6px; margin-left: -8px; align-self: center; }
-.pf-composer:not(.pf-composer--flush) .pf-round { grid-column: 2; grid-row: 1; align-self: end; }
-.pf-composer:not(.pf-composer--flush) .pf-send { grid-column: 2; grid-row: 1; align-self: end; }
-.pf-composer:not(.pf-composer--flush) .pf-round ~ .pf-send { grid-column: 3; }
+.pf-composer:not(.pf-composer--flush) .pf-composer-actions { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; }
+/* The same column as a topic field: send in the middle, and the microphone at the bottom once it takes send's place. */
+.pf-composer-actions { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; justify-content: center; align-self: stretch; }
+.pf-composer[data-audio='true'] { min-height: 76px; }
+.pf-composer[data-audio='true'] .pf-composer-actions { justify-content: flex-end; }
+.pf-composer button.pf-audio { border: 0; background: transparent; color: var(--color-foreground); box-shadow: none; }
+.pf-composer button.pf-audio.pf-round--listening { border-color: transparent; background: var(--color-accent, #1d9bf0); color: #000000; box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.3); }
+/* The header and the field float, so a scroll carries the messages under the buttons and under the input. */
+.pf-fullscreen > .pf-header,
+.journey-panel > .pf-header,
+.biz-panfilo > .pf-header {
+  position: absolute; top: 0; right: 0; left: 0; z-index: 6; margin: 0; pointer-events: none; background: transparent;
+}
+.pf-header :is(.pf-header-start, .pf-header-side) { pointer-events: auto; }
+.pf-fullscreen > .pf-composer-wrap,
+.journey-panel > .pf-composer-wrap {
+  position: absolute; right: 0; bottom: 0; left: 0; z-index: 5; pointer-events: none; background: transparent;
+}
+.pf-composer-wrap > * { pointer-events: auto; }
+.pf-fullscreen > .panfilo-chat,
+.journey-panel > .panfilo-chat {
+  padding-top: calc(84px + env(safe-area-inset-top));
+  padding-bottom: calc(140px + env(safe-area-inset-bottom));
+}
+.pf-fullscreen > .pf-header + div:not(.panfilo-chat),
+.journey-panel > .pf-header + div:not(.panfilo-chat) { margin-top: calc(72px + env(safe-area-inset-top)); }
+.pf-fullscreen > .pf-header + div:not(.panfilo-chat) + .panfilo-chat,
+.journey-panel > .pf-header + div:not(.panfilo-chat) + .panfilo-chat { padding-top: 16px; }
+.pf-fullscreen > [role="alert"],
+.journey-panel > [role="alert"] {
+  position: relative; z-index: 6; margin-bottom: calc(128px + env(safe-area-inset-bottom));
+}
 /* Flush: the bottom of a bar with its own shape — edge to edge, a hairline above, no frame. */
 .pf-composer-wrap--flush { padding: 0; background: transparent; }
 .pf-composer--flush, .pf-composer--flush:focus-within {

@@ -11,6 +11,7 @@
   --color-error: var(--biz-danger);
   display: flex;
   flex-direction: column;
+  position: relative;
   /* The Business shell's top bar and paddings above; the chat takes the rest of the screen. */
   height: calc(100dvh - 9rem);
   min-height: 28rem;
@@ -27,7 +28,7 @@
    with an ellipsis instead of running under them; the name stays in the exact centre. */
 .biz-panfilo .pf-header { grid-template-columns: minmax(96px, 1fr) minmax(0, auto) minmax(96px, 1fr); }
 
-.biz-panfilo-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.biz-panfilo-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 84px; padding-bottom: 200px; }
 .biz-panfilo-column { width: 100%; max-width: 48rem; margin: 0 auto; padding: 20px 16px 8px; display: flex; flex-direction: column; gap: 22px; }
 @media (min-width: 640px) { .biz-panfilo-column { padding: 24px 24px 8px; } }
 
@@ -72,7 +73,7 @@
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  background: var(--biz-bg);
+  background: transparent;
 }
 .biz-panfilo-suggestions--composer .biz-panfilo-chip {
   flex: none;
@@ -88,7 +89,9 @@
 .biz-panfilo-chip:hover { border-color: var(--biz-accent); }
 .biz-panfilo-chip:focus-visible { outline: 2px solid var(--biz-accent); outline-offset: 2px; }
 .biz-panfilo-failure { padding: 12px 14px; border: 1px solid var(--biz-danger); border-radius: 14px; }
-.biz-panfilo-disclaimer { flex: none; padding: 0 16px 10px; text-align: center; font-size: calc(12px * var(--a11y-text, 1)); color: var(--biz-muted); background: var(--biz-bg); }
+.biz-panfilo-disclaimer { flex: none; padding: 0 16px 10px; text-align: center; font-size: calc(12px * var(--a11y-text, 1)); color: var(--biz-muted); background: transparent; }
+.pf-dock { position: absolute; right: 0; bottom: 0; left: 0; z-index: 5; pointer-events: none; background: transparent; }
+.pf-dock > * { pointer-events: auto; }
 
 /* Printing one answer (or saving it as PDF): that answer alone, black on white, with the
    organization's name and the draft notice. */
