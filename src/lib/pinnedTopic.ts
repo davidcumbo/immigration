@@ -13,6 +13,8 @@ export interface PinnedTopicCard {
   group_id: string;
   group_name: string;
   expires_at: string;
+  /** The group's own chat (Geral). It has no topic row; `id` is the group. */
+  general?: boolean;
 }
 
 /** A topic id from the address bar. Geral has no row, so it cannot be opened this way. */
@@ -40,5 +42,6 @@ export function livePinnedTopic(value: unknown, now = Date.now()): PinnedTopicCa
     group_id: row.group_id,
     group_name: typeof row.group_name === 'string' ? row.group_name : '',
     expires_at: typeof row.expires_at === 'string' ? row.expires_at : '',
+    ...(row.general === true ? { general: true as const } : {}),
   };
 }

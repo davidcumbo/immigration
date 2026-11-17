@@ -832,6 +832,35 @@ export function ChatGroupPage() {
     };
   }, [currentTopicId, topics, generalTopic]);
 
+  const pinnedCard = livePinnedTopic(authProfile?.pinned_topic);
+  const thisChatPinned = activeTopic.id === 'general'
+    ? Boolean(pinnedCard?.general && pinnedCard.group_id === id)
+    : pinnedCard?.id === activeTopic.id;
+  const pinLabel = thisChatPinned
+    ? (t('unpinTopic') || 'Retirar do perfil')
+    : (t('pinTopic') || 'Fixar no perfil');
+
+  const pinThisChat = () => {
+    if (pinBusy || !currentUserId || !id || isMember !== true) return;
+    setPinBusy(true);
+    setPinError('');
+    const patch = thisChatPinned
+      ? { pinned_topic_id: null, pinned_group_chat_id: null }
+      : activeTopic.id === 'general'
+        ? { pinned_topic_id: null, pinned_group_chat_id: id }
+        : { pinned_topic_id: activeTopic.id, pinned_group_chat_id: null };
+    void saveOwnPreferences(patch)
+      .then(async (error) => {
+        if (error) {
+          setPinError(t('pinTopicFailed') || 'Não foi possível fixar este tema.');
+          return;
+        }
+        await refreshProfile();
+        setShowChatHeaderMenu(false);
+      })
+      .finally(() => setPinBusy(false));
+  };
+
   useEffect(() => {
     if (!activeTopic) return;
     if (activeTopic.id === 'general') {
@@ -1901,6 +1930,19 @@ export function ChatGroupPage() {
                     </button>
                   ) : (
                     <>
+                        {isMember === true && (
+                          <button
+                            type="button"
+                            onClick={pinThisChat}
+                            disabled={pinBusy}
+                            className="ui-control"
+                            aria-pressed={thisChatPinned}
+                            aria-label={pinLabel}
+                            title={pinLabel}
+                          >
+                            <Pin size={20} fill={thisChatPinned ? 'currentColor' : 'none'} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setShowSearch(true)}
@@ -1994,29 +2036,12 @@ export function ChatGroupPage() {
                                         setShowSearch(true);
                                       }}
                                     />
-                                    {isMember === true && activeTopic.id !== 'general' && (
+                                    {isMember === true && (
                                       <GroupRow
                                         icon={Pin}
-                                        label={livePinnedTopic(authProfile?.pinned_topic)?.id === activeTopic.id
-                                          ? (t('unpinTopic') || 'Retirar do perfil')
-                                          : (t('pinTopic') || 'Fixar no perfil')}
+                                        label={pinLabel}
                                         disabled={pinBusy}
-                                        onClick={() => {
-                                          if (pinBusy || !currentUserId) return;
-                                          const pinnedHere = livePinnedTopic(authProfile?.pinned_topic)?.id === activeTopic.id;
-                                          setPinBusy(true);
-                                          setPinError('');
-                                          void saveOwnPreferences({ pinned_topic_id: pinnedHere ? null : activeTopic.id })
-                                            .then(async (error) => {
-                                              if (error) {
-                                                setPinError(t('pinTopicFailed') || 'Não foi possível fixar este tema.');
-                                                return;
-                                              }
-                                              await refreshProfile();
-                                              setShowChatHeaderMenu(false);
-                                            })
-                                            .finally(() => setPinBusy(false));
-                                        }}
+                                        onClick={pinThisChat}
                                       />
                                     )}
                                     {pinError && (
@@ -2056,6 +2081,9 @@ export function ChatGroupPage() {
                   )}
                   </div>
                 </header>
+                {pinError && (
+                  <p className="text-error pointer-events-none absolute left-4 right-4 z-[6] text-sm font-semibold" style={{ top: 'calc(env(safe-area-inset-top) + 52px)' }}>{pinError}</p>
+                )}
 
                 {/* Messages Area (Moved from below) */}
                 <div 

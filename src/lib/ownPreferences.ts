@@ -13,6 +13,8 @@ export function saveOwnPreferences(patch: {
   accessibility?: object;
   /** The one topic on the member's profile, or null to take it off. The trigger writes the card. */
   pinned_topic_id?: string | null;
+  /** The group's own chat (Geral), which has no topic row. One pin: this or a topic, never both. */
+  pinned_group_chat_id?: string | null;
 }): Promise<string | null> {
   // getSession() reads the stored session; getUser() is a round trip to the Auth server, and all this needs is the id.
   return supabase.auth.getSession().then(async ({ data: { session } }) => {

@@ -15,6 +15,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - The strip under the chat on a phone is the topic colour
 - The writing field is taller and sits on the bottom edge of the chat
 - Opening a photo in the chat shows it immediately, above the chat. Close sits level with the chat header
+- The chat header has the pin, including on Geral. One pin, on the profile
 
 ## 1.0.122 contents
 

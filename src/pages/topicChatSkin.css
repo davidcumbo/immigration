@@ -27,6 +27,17 @@
 .topic-skin header.ui-bar h1 {
   color: var(--color-foreground);
 }
+/* Pin, search and more sit on the right. The title stays clear of those three. */
+:is(#root, body) .topic-skin header.ui-bar.market-bar.org-bar h1 {
+  left: 56px;
+  right: 150px;
+}
+@media (min-width: 640px) {
+  :is(#root, body) .topic-skin header.ui-bar.market-bar.org-bar h1 {
+    left: 240px;
+    right: 240px;
+  }
+}
 @media (max-width: 639px) {
   body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child {
     gap: 8px;
