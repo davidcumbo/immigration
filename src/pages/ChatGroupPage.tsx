@@ -525,34 +525,32 @@ export function ChatGroupPage() {
   // screen of this page is open, because that screen is a page to scroll.
   const topicChatOpen = currentTopicId !== null && screen === null;
   useScrollLock(topicChatOpen, 'ChatGroupFullChat');
-  // On a computer the open chat is exactly as wide as the group cover, and it
-  // stays with that cover if the page moves. On a phone the chat is the screen.
+  // On a computer the open chat is the group cover: the same left edge and the
+  // same width. The values live in the element's style, so a later render cannot
+  // drop them. On a phone the chat is the screen.
+  const [coverBox, setCoverBox] = useState<{ left: number; width: number } | null>(null);
   useLayoutEffect(() => {
-    if (!topicChatOpen || !chatFrame) return;
+    if (!topicChatOpen) return;
     let frame = 0;
     const apply = () => {
       const cover = document.querySelector<HTMLElement>('.org-cover');
       const phone = window.matchMedia('(max-width: 767px)').matches;
-      if (!cover || phone) {
-        chatFrame.style.left = '';
-        chatFrame.style.width = '';
-        chatFrame.style.right = '';
+      const rect = cover?.getBoundingClientRect();
+      if (!rect || phone || rect.width < 1) {
+        setCoverBox((current) => (current === null ? current : null));
       } else {
-        const rect = cover.getBoundingClientRect();
-        chatFrame.style.left = `${rect.left}px`;
-        chatFrame.style.width = `${rect.width}px`;
-        chatFrame.style.right = 'auto';
+        const left = Math.round(rect.left);
+        const width = Math.round(rect.width);
+        setCoverBox((current) => (current && current.left === left && current.width === width ? current : { left, width }));
       }
       frame = requestAnimationFrame(apply);
     };
     frame = requestAnimationFrame(apply);
     return () => {
       cancelAnimationFrame(frame);
-      chatFrame.style.left = '';
-      chatFrame.style.width = '';
-      chatFrame.style.right = '';
+      setCoverBox(null);
     };
-  }, [topicChatOpen, chatFrame]);
+  }, [topicChatOpen]);
   useEffect(() => {
     if (!topicChatOpen) setModalImage(null);
   }, [topicChatOpen]);
@@ -2018,8 +2016,14 @@ export function ChatGroupPage() {
               <FullChatFrame full={screen === null}>
               <div
                 ref={setChatFrame}
-                className="topic-skin fixed inset-0 z-[120] flex w-full flex-col overscroll-none"
-                style={topicSkinStyle(currentTopicColor)}
+                className={cn(
+                  'topic-skin fixed z-[120] flex flex-col overscroll-none',
+                  coverBox ? 'top-0 bottom-0' : 'inset-0 w-full'
+                )}
+                style={{
+                  ...topicSkinStyle(currentTopicColor),
+                  ...(coverBox ? { left: coverBox.left, width: coverBox.width, right: 'auto', maxWidth: coverBox.width } : {}),
+                }}
               >
                 <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
                 {/* The same bar as an organization's page: Back, the name centred, the actions on the right. */}

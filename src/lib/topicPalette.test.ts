@@ -68,6 +68,8 @@ describe('topic colours', () => {
     expect(css).not.toContain('--topic-page');
     expect(page).toContain("querySelector<HTMLElement>('.org-cover')");
     expect(page).toContain('getBoundingClientRect');
+    expect(page).toContain('width: coverBox.width');
+    expect(css).toContain('box-shadow: 0 120px 0 0 var(--topic-bg)');
   });
 
   it('paints black as a dark room and white as a light room', () => {
