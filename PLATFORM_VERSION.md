@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.113** |
-| **Name** | Group cover and chat quotes follow the theme |
+| **Version** | **1.0.114** |
+| **Name** | Chat field sits at the bottom of the screen |
 | **Declared** | 2026-11-17 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.114 contents
+
+- The chat field has no outline and sits at the bottom of the screen, so the messages have the room above it
+- A message's options button stays visible in every theme
+- Message text cannot be selected
+- A topic opens already covering the screen; there is no minimize control
 
 ## 1.0.113 contents
 
