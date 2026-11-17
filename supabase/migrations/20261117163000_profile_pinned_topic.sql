@@ -177,6 +177,7 @@ select
   -- Added to the view by 20261107200000_account_accessibility: the member's own reading and display
   -- preferences, shown by no staff screen, so the owner and the administrator only.
   case when g.full_record then p.accessibility end as accessibility,
+  case when g.full_record then p.content_quality end as content_quality,
   -- The one topic pinned on this profile. Public: whoever can see the row can see the card.
   p.pinned_topic
 from public.profiles p
