@@ -42,8 +42,6 @@ import {
   Pause,
   Play,
   MessageSquare,
-  Maximize2,
-  Minimize2,
   Square,
   UserMinus,
   AlertTriangle,
@@ -233,21 +231,11 @@ export function ChatGroupPage() {
   };
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
-  const [isFullChat, setIsFullChat] = useState(false);
 
   // The group's information, members and rules are screens of this page (?section=): the topic's conversation stays
   // mounted under them, so what was typed, loaded and scrolled is still there on Back.
   const [section, openSection] = useSectionScreen(GROUP_SECTIONS);
   const screenBack = useScreenBack();
-
-  // Full-chat mode holds the platform's counted scroll lock (lib/scrollLock.ts) — released while a screen is open,
-  // because a screen is a page to scroll.
-  useScrollLock(isFullChat && section === null, 'ChatGroupFullChat');
-  useEffect(() => {
-    if (!isFullChat || section !== null) return;
-    enterShortsImmersive();
-    return () => leaveShortsImmersive();
-  }, [isFullChat, section]);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -391,7 +379,6 @@ export function ChatGroupPage() {
       setGroupMembersCount((count) => (count === null ? count : Math.max(0, count - 1)));
       // Back to the topic list: a topic's conversation is for members only.
       setCurrentTopicId(null);
-      setIsFullChat(false);
       recordRecEvent({ type: 'community_leave', kind: 'community', id }, 'communities');
       void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
       void queryClient.invalidateQueries({ queryKey: ['my-groups', currentUserId] });
@@ -458,6 +445,15 @@ export function ChatGroupPage() {
 
   const isCreator = isAdmin || Boolean(groupCreatorId && currentUserId && groupCreatorId === currentUserId);
   const screen = visibleGroupScreen(section, isCreator);
+  // A topic opens straight onto the whole screen. The lock and the status bar let go while a
+  // screen of this page is open, because that screen is a page to scroll.
+  const topicChatOpen = currentTopicId !== null && screen === null;
+  useScrollLock(topicChatOpen, 'ChatGroupFullChat');
+  useEffect(() => {
+    if (!topicChatOpen) return;
+    enterShortsImmersive();
+    return () => leaveShortsImmersive();
+  }, [topicChatOpen]);
 
   // Opening a screen hides the page, topic and all (display: none). Chromium keeps a hidden scroller's offset; an
   // engine that forgets it gets the conversation's place back here, on Back.
@@ -1802,34 +1798,17 @@ export function ChatGroupPage() {
               )
             ) : (
               /* Topic Chat View */
-              <FullChatFrame full={isFullChat}>
-              <div
-                className={cn(isFullChat && "fixed inset-0 z-[120] flex overscroll-none bg-black")}
-              >
-                <div
-                  className={cn(
-                    "bg-surface border border-border overflow-hidden flex flex-col relative w-full",
-                    isFullChat ? "h-[100dvh] max-w-none rounded-none border-0" : "rounded-xl h-[70vh]"
-                  )}
-                >
+              <FullChatFrame full={screen === null}>
+              <div className="fixed inset-0 z-[120] flex overscroll-none bg-black">
+                <div className="bg-surface overflow-hidden flex flex-col relative w-full h-[100dvh] max-w-none rounded-none border-0">
                 {/* Chat Header */}
                 {/* dark:border-transparent: header and body are both pure black in dark
                     mode now, so this divider is dropped there (see PageHeader.tsx for
                     the same reasoning); light mode keeps it. */}
-                {/* Only isFullChat needs the safe-area growth: that's the mode where the
-                    panel above is `fixed inset-0` on mobile and this header sits flush
-                    against the screen's physical top edge/notch. The compact modal
-                    variant isn't pinned to the screen edge, so it has nothing to clear. */}
-                <header className={cn(
-                  "border-b border-border dark:border-transparent bg-surface/95 dark:bg-background/95 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10",
-                  isFullChat
-                    ? "h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)]"
-                    : "h-14"
-                )}>
+                <header className="border-b border-border dark:border-transparent bg-surface/95 dark:bg-background/95 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10 h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)]">
                   <button 
                     onClick={() => {
                         setCurrentTopicId(null);
-                        setIsFullChat(false);
                         setShowSearch(false);
                         setSearchQuery('');
                     }}
@@ -1885,14 +1864,6 @@ export function ChatGroupPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
-                        <button 
-                          onClick={() => setIsFullChat(!isFullChat)}
-                          className="p-2 hover:bg-foreground/10 rounded-xl text-foreground transition-all active:scale-95"
-                          title={isFullChat ? (t('groupChatRestore') || 'Restaurar') : (t('groupChatExpand') || 'Expandir')}
-                          aria-label={isFullChat ? (t('groupChatRestore') || 'Restaurar') : (t('groupChatExpand') || 'Expandir')}
-                        >
-                          {isFullChat ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
-                        </button>
                         <button 
                           onClick={() => setShowSearch(true)} 
                           className="p-2 hover:bg-accent/15 rounded-full text-foreground transition-all active:scale-95"
@@ -2031,7 +2002,7 @@ export function ChatGroupPage() {
 
                 {/* Messages Area (Moved from below) */}
                 <div 
-                  className="flex-1 overflow-y-auto px-3 py-4 sm:px-4 space-y-2.5 custom-scrollbar relative bg-background"
+                  className="flex-1 min-h-0 select-none overflow-y-auto px-3 py-4 sm:px-4 space-y-2.5 custom-scrollbar relative bg-background"
                   style={{
                     backgroundColor: currentTopicColor
                       ? `color-mix(in srgb, ${currentTopicColor} 5%, var(--theme-background))`
@@ -2136,8 +2107,9 @@ export function ChatGroupPage() {
                                   e.stopPropagation();
                                   setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                                 }}
-                                className="opacity-0 group-hover/msg:opacity-100 focus:opacity-100 p-1.5 rounded-full hover:bg-foreground/10 text-muted-foreground hover:text-foreground transition-opacity shrink-0"
+                                className="p-1.5 rounded-full text-foreground hover:bg-foreground/10 shrink-0"
                                 title={t('messageOptions')}
+                                aria-label={t('messageOptions')}
                               >
                                 <MoreVertical size={14} />
                               </button>
@@ -2208,8 +2180,9 @@ export function ChatGroupPage() {
                                   e.stopPropagation();
                                   setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                                 }}
-                                className="opacity-0 group-hover/msg:opacity-100 focus:opacity-100 p-1.5 rounded-full hover:bg-foreground/10 text-muted-foreground hover:text-foreground transition-opacity shrink-0"
+                                className="p-1.5 rounded-full text-foreground hover:bg-foreground/10 shrink-0"
                                 title={t('messageOptions')}
+                                aria-label={t('messageOptions')}
                               >
                                 <MoreVertical size={14} />
                               </button>
@@ -2319,10 +2292,7 @@ export function ChatGroupPage() {
                 {/* Input Area (Integrated) — members only (see the messages area above). */}
                 {isMember !== false && (
                 <div
-                  className={cn(
-                    "border-t border-border bg-surface p-2.5 sm:p-3",
-                    isFullChat && "pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
-                  )}
+                  className="bg-surface px-2 pt-1 pb-[env(safe-area-inset-bottom)]"
                   style={{
                     backgroundColor: currentTopicColor
                       ? `color-mix(in srgb, ${currentTopicColor} 5%, var(--theme-surface))`
@@ -2442,7 +2412,7 @@ export function ChatGroupPage() {
                   ) : (
                     /* Standard Input Bar with Mic button */
                     <div
-                      className="relative flex items-center gap-2 rounded-full bg-input px-3 py-1.5 ring-1 ring-border transition-colors focus-within:ring-accent"
+                      className="relative flex items-center gap-2 rounded-full bg-input px-3 py-1.5"
                     >
                       <input 
                         type="file" 

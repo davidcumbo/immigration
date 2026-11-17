@@ -27,7 +27,7 @@ describe('the group page opens its screens by ?section=', () => {
   });
 
   it('releases the full-chat scroll lock while a screen is open, because a screen is a page to scroll', () => {
-    expect(PAGE).toContain("useScrollLock(isFullChat && section === null, 'ChatGroupFullChat');");
+    expect(PAGE).toContain("useScrollLock(topicChatOpen, 'ChatGroupFullChat');");
   });
 
   it('reads the member list as its screen opens, wherever the screen was opened from', () => {

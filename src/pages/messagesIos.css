@@ -204,7 +204,7 @@
 .imsg-headname svg { flex: none; width: 8px; height: 13px; color: var(--imsg-sub); }
 .imsg-headname[data-link='true'] { cursor: pointer; }
 
-.imsg-messages { flex: 1; min-height: 0; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 118px) 16px 16px; scrollbar-width: none; }
+.imsg-messages { flex: 1; min-height: 0; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 118px) 16px 16px; scrollbar-width: none; user-select: none; -webkit-user-select: none; }
 /* A session's chat carries its clock under the name (SessionChatStrip: 8px + 28px). */
 .imsg-chat[data-session='true'] .imsg-messages { padding-top: calc(env(safe-area-inset-top) + 154px); }
 .imsg-messages::-webkit-scrollbar { display: none; }
@@ -245,10 +245,9 @@
 .imsg-quote { margin: 0 4px 4px; max-width: 100%; padding: 6px 12px; border-radius: 16px; background: var(--imsg-in); color: var(--imsg-fg); font-size: calc(12.5px * var(--a11y-text, 1)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imsg-status { margin: 3px 4px 0; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--imsg-sub); display: flex; align-items: center; gap: 4px; }
 .imsg-status--failed { color: var(--imsg-danger); }
-.imsg-more { position: absolute; top: 50%; translate: 0 -50%; width: 28px; height: 28px; border-radius: 999px; display: none; align-items: center; justify-content: center; color: var(--imsg-sub); }
+.imsg-more { position: absolute; top: 50%; translate: 0 -50%; width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: var(--imsg-fg); }
 .imsg-line--out .imsg-more { left: -34px; }
 .imsg-line--in .imsg-more { right: -34px; }
-@media (hover: hover) and (min-width: 640px) { .imsg-stack:hover .imsg-more { display: flex; } }
 .imsg-actions {
   position: absolute; top: 50%; translate: 0 -50%; z-index: 6; display: flex; align-items: center; gap: 2px;
   padding: 3px 5px; border-radius: 999px;
@@ -256,13 +255,13 @@
 .imsg-line--out .imsg-actions { left: -84px; }
 .imsg-line--in .imsg-actions { right: -84px; }
 
-/* Composer: "+" circle, a bordered pill, and — only once there is text — the green send pill. */
-.imsg-composer { position: relative; z-index: 4; padding: 8px 16px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(to top, var(--imsg-bg) 60%, transparent); }
+/* Composer: "+" circle, the field, and — only once there is text — the send pill. */
+.imsg-composer { position: relative; z-index: 4; padding: 4px 8px env(safe-area-inset-bottom); background: var(--imsg-bg); }
 .imsg-composerrow { display: flex; align-items: flex-end; gap: 10px; }
 .imsg-plus { width: 40px; height: 40px; }
 .imsg-field {
   position: relative; flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; border-radius: 22px;
-  background: var(--imsg-field); border: 1px solid var(--imsg-field-border); padding: 0 6px 0 16px;
+  background: var(--imsg-in); border: 0; padding: 0 6px 0 16px;
 }
 .imsg-field textarea {
   flex: 1; min-width: 0; max-height: 120px; resize: none; border: 0; outline: 0;

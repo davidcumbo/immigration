@@ -1569,7 +1569,7 @@ export function MessagesPage({
                                       <img src={mediaSrc(msg.image_url)} alt={t('sentAlt')} className="block max-h-80 max-w-full cursor-pointer object-cover transition-opacity hover:opacity-90" onClick={(event) => { event.stopPropagation(); openSafeExternalUrl(msg.image_url); }} />
                                     </div>
                                   )}
-                                  {hasText && <p className="select-text whitespace-pre-wrap break-words">
+                                  {hasText && <p className="select-none whitespace-pre-wrap break-words">
                                     {msg.message?.split(/(EDXIMMIG-USR-[A-Z0-9]+)/g).map((part: string, i: number) => 
                                       part.match(/EDXIMMIG-USR-[A-Z0-9]+/) ? (
                                         <button
