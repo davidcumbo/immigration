@@ -1952,6 +1952,11 @@ export function ProfilePage() {
           kind={companionsSheet ?? 'companions'}
           open={companionsSheet !== null}
           onClose={() => setCompanionsSheet(null)}
+          totalCount={
+            companionsSheet === 'accompanying'
+              ? accompanyRel.accompanyingCount
+              : accompanyRel.companionCount
+          }
         />
       )}
     </motion.div>

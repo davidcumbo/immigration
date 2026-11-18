@@ -156,8 +156,10 @@ describe('AccompanyButton', () => {
 
 describe('CompanionsListSheet privacy', () => {
   it('reads through list_companions/list_accompanying, which already apply the viewer\'s block exclusion server-side', () => {
-    expect(SHEET_SOURCE).toContain('fetchCompanions(userId)');
-    expect(SHEET_SOURCE).toContain('fetchAccompanying(userId)');
+    expect(SHEET_SOURCE).toContain('fetchCompanions(userId, COMPANIONS_PAGE_SIZE, offset)');
+    expect(SHEET_SOURCE).toContain('fetchAccompanying(userId, COMPANIONS_PAGE_SIZE, offset)');
+    expect(SHEET_SOURCE).toContain('useInfiniteQuery');
+    expect(SHEET_SOURCE).toContain('totalCount');
   });
 
   it('the query key is viewer-scoped, so one viewer\'s filtered list is never served to another', () => {
@@ -176,5 +178,8 @@ describe('ProfilePage wiring', () => {
     expect(PROFILE_PAGE).toContain("setCompanionsSheet('companions')");
     expect(PROFILE_PAGE).toContain("setCompanionsSheet('accompanying')");
     expect(PROFILE_PAGE).toContain('<CompanionsListSheet');
+    expect(PROFILE_PAGE).toContain('totalCount={');
+    expect(PROFILE_PAGE).toContain('accompanyRel.companionCount');
+    expect(PROFILE_PAGE).toContain('accompanyRel.accompanyingCount');
   });
 });

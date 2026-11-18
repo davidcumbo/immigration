@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.159** |
-| **Name** | Comment sheet loads pages on scroll |
+| **Version** | **1.0.160** |
+| **Name** | Companions sheet full count + scroll pages |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.160 contents
+
+- Companheiros / Acompanhando sheet head shows the profile's full counter; list pages via `list_companions` / `list_accompanying` offset as the reader scrolls
 
 ## 1.0.159 contents
 
