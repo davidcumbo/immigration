@@ -30,13 +30,32 @@ const PAYLOAD: HomePagePayload = {
   generatedAt: '2026-10-07T12:00:00Z',
 };
 
-function transport(status: number | 'network', body: unknown = PAYLOAD, now = 1_000) {
+function transport(
+  status: number | 'network',
+  body: unknown = PAYLOAD,
+  now = 1_000,
+  headers: Record<string, string> = {},
+) {
   const fetch = vi.fn(async () => {
     if (status === 'network') throw new TypeError('Failed to fetch');
-    return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    return new Response(status === 204 ? null : JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json', ...headers },
+    });
   });
   return { fetch: fetch as unknown as typeof globalThis.fetch, now: () => now, calls: fetch };
 }
+
+const EMPTY_PAGE: HomePagePayload = {
+  cursor: null,
+  page: { posts: [], turismo: [], journeys: [], events: [], help: [] },
+  overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: [], story_order: [] },
+  stories: [],
+  shorts: { rows: [], tokens: {}, ttl: 60 },
+  reasons: {},
+  personalized: false,
+  generatedAt: '2026-11-18T09:00:00Z',
+};
 
 beforeEach(() => resetHomeAggregator());
 afterEach(() => resetHomeAggregator());
@@ -70,6 +89,15 @@ describe('fetchHomePage', () => {
       expect((await fetchHomePage('jwt', null, [], t)).kind).toBe('unavailable');
     }
     expect(homeAggregatorState(1_000)).toBe('unknown');
+  });
+
+  it('an empty degraded page-0 is unavailable, so the feed falls through to today\'s reads', async () => {
+    expect((await fetchHomePage('jwt', null, [], transport(200, EMPTY_PAGE, 1_000, { 'X-Home-Degraded': 'empty' }))).kind)
+      .toBe('unavailable');
+    expect((await fetchHomePage('jwt', null, [], transport(200, EMPTY_PAGE, 1_000))).kind).toBe('unavailable');
+    expect(homeAggregatorState(1_000)).toBe('unknown');
+    // A later page that is empty is still a real end of feed — only page-0 empty is refused.
+    expect((await fetchHomePage('jwt', 'cur', [], transport(200, EMPTY_PAGE, 1_000))).kind).toBe('served');
   });
 
   describe('a page that never answers', () => {
