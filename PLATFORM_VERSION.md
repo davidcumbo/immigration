@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.142** |
-| **Name** | A short swipe turns the story |
+| **Version** | **1.0.143** |
+| **Name** | A forward swipe turns once |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.143 contents
+
+- A swipe up turns the story once and stays. It no longer shakes against the snap
 
 ## 1.0.142 contents
 

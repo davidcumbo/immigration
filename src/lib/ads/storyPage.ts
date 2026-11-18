@@ -63,28 +63,41 @@ export interface PageResult {
   commands: PageCommand[];
 }
 
-/** Move to `index`. Snap is off for the move, so it cannot pull the other way. */
-export function turnTo(page: PageTurn, index: number, height: number, scrollTop: number): PageResult {
+/** Move to `index`. Snap is off for the move, so it cannot pull the other way. A finger uses `auto`: one jump, after the native scroll is stopped, so it cannot shake against the snap. */
+export function turnTo(
+  page: PageTurn,
+  index: number,
+  height: number,
+  scrollTop: number,
+  motion: ScrollMotion = 'smooth',
+): PageResult {
   if (!(height > 0) || !Number.isInteger(index) || index < 0) return { page, commands: [] };
   const top = index * height;
   if (Math.abs(scrollTop - top) <= 1) {
     return { page: { at: index, dest: null, seating: false }, commands: [{ type: 'snap', on: true }] };
   }
+  const commands: PageCommand[] = [{ type: 'snap', on: false }];
+  if (motion === 'auto') commands.push({ type: 'stop' });
+  commands.push({ type: 'scroll', top, behavior: motion === 'auto' ? 'auto' : 'smooth' });
   return {
     page: { at: page.dest ?? page.at, dest: index, seating: false },
-    commands: [
-      { type: 'snap', on: false },
-      { type: 'scroll', top, behavior: 'smooth' },
-    ],
+    commands,
   };
 }
 
 /** Next or previous. A press while a turn is in flight steps on from its destination. */
-export function beginPageTurn(page: PageTurn, dir: number, lastSlot: number, height: number, scrollTop: number): PageResult {
+export function beginPageTurn(
+  page: PageTurn,
+  dir: number,
+  lastSlot: number,
+  height: number,
+  scrollTop: number,
+  motion: ScrollMotion = 'smooth',
+): PageResult {
   const from = page.dest ?? page.at;
   const next = nextStoryPage(from, dir, lastSlot);
   if (next === null) return { page, commands: [] };
-  return turnTo(page, next, height, scrollTop);
+  return turnTo(page, next, height, scrollTop, motion);
 }
 
 /**
@@ -145,12 +158,13 @@ export function applyPageCommands(el: PageScrollElement, commands: readonly Page
 }
 
 /**
- * A short finger move finishes the page. Scroll-snap otherwise waits until the finger has
- * crossed about half the screen, so a swipe on the side of the photo springs back unless
- * it runs from the bottom to the top.
+ * A short finger move finishes the page. Finger up is the next slide, finger down the
+ * previous one. A tap or a sideways move returns 0.
  *
- * Finger up is the next slide. Returns 0 when the gesture is a tap, sideways, or the
- * browser has already carried the page past the snap line (that one must not be scrolled twice).
+ * The distance the scroller already drifted does not cancel the flick. Forward drifts
+ * past half the screen and, if ignored here, the snap pulls back while another scroll
+ * pulls forward — that is the shake on advance. Back rarely drifts that far, which is
+ * why only back felt reliable.
  */
 export function flickPageDir(input: {
   dx: number;
@@ -160,16 +174,13 @@ export function flickPageDir(input: {
   scrollTop: number;
   pageAt: number;
 }): -1 | 0 | 1 {
-  const { dx, dy, dt, height, scrollTop, pageAt } = input;
+  const { dx, dy, dt, height } = input;
   if (!(height > 0) || !Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(dt)) return 0;
   const adx = Math.abs(dx);
   const ady = Math.abs(dy);
-  if (ady <= adx) return 0;
-  if (Number.isFinite(scrollTop) && Number.isInteger(pageAt) && pageAt >= 0) {
-    if (Math.abs(scrollTop - pageAt * height) >= height * 0.45) return 0;
-  }
-  const quick = dt >= 0 && dt <= 280 && ady >= 16;
-  const clear = ady >= 32;
+  if (ady < 16 || ady <= adx) return 0;
+  const quick = dt >= 0 && dt <= 320 && ady >= 16;
+  const clear = ady >= 28;
   if (!quick && !clear) return 0;
   return dy < 0 ? 1 : -1;
 }
