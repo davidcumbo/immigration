@@ -194,8 +194,10 @@ describe('one page turn, shared by a story and the ad beside it', () => {
   it('an ad slides flat, the way the next story of the same person does', () => {
     expect(storySeamCubes('story', 'story', 'a', 'a')).toBe(false);
     expect(storySeamCubes('story', 'story', 'a', 'b')).toBe(true);
-    expect(storySeamCubes('story', 'ad', 'a', 'sponsored')).toBe(false);
-    expect(storySeamCubes('ad', 'story', 'sponsored', 'b')).toBe(false);
+    expect(storySeamCubes('story', 'ad', 'a', 'sponsored')).toBe(true);
+    expect(storySeamCubes('ad', 'story', 'sponsored', 'b')).toBe(true);
+    expect(storySeamCubes('ad', 'ad', 'taag', 'hotel')).toBe(true);
+    expect(storySeamCubes('ad', 'ad', 'same', 'same')).toBe(false);
     expect(storySeamCubes('story', 'end', 'a', 'end')).toBe(true);
     const lightbox = readSource('src/components/StoryLightbox.tsx');
     expect(lightbox).toContain('storySeamCubes(');

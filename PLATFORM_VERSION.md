@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.144** |
-| **Name** | A forward swipe stays |
+| **Version** | **1.0.145** |
+| **Name** | The cube separates authors again |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.145 contents
+
+- One person's story turns like a cube against the next person's, and a sponsored slide does the same
 
 ## 1.0.144 contents
 
