@@ -34,6 +34,7 @@ import {
   applyPageCommands,
   beginPageTurn,
   finishPageTurn,
+  flickPageDir,
   releasePageTurn,
   reportPageScroll,
   snapPage,
@@ -601,7 +602,7 @@ export function StoryLightbox({
   };
 
   const scrollElRef = useRef<HTMLDivElement | null>(null);
-  const tapRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const tapRef = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
 
   /**
    * The cube between one person's stories and the next person's — vertical, top to bottom,
@@ -1203,13 +1204,29 @@ export function StoryLightbox({
               }}
               onPointerDown={(e) => {
                 setHolding(true);
-                tapRef.current = { x: e.clientX, y: e.clientY, moved: false };
+                tapRef.current = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
                 if (pageRef.current.dest !== null) publish(releasePageTurn(pageRef.current));
+                const target = e.target as HTMLElement | null;
+                if (target?.closest('button, a, input, textarea, label')) return;
+                try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* already released */ }
               }}
               onPointerMove={(e) => {
                 const tap = tapRef.current;
                 if (!tap) return;
                 if (Math.abs(e.clientX - tap.x) > 12 || Math.abs(e.clientY - tap.y) > 12) tap.moved = true;
+              }}
+              onPointerUp={(e) => {
+                const tap = tapRef.current;
+                if (!tap) return;
+                const dir = flickPageDir({
+                  dx: e.clientX - tap.x,
+                  dy: e.clientY - tap.y,
+                  dt: performance.now() - tap.t,
+                  height: e.currentTarget.clientHeight,
+                  scrollTop: e.currentTarget.scrollTop,
+                  pageAt: pageRef.current.dest ?? pageRef.current.at,
+                });
+                if (dir !== 0) go(dir);
               }}
               // `absolute inset-0`, not `h-full w-full`: against the card's `relative` box
               // this is a definite size with no percentage chain to resolve, so the viewport

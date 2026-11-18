@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.141** |
-| **Name** | A story ad turns once, like a story |
+| **Version** | **1.0.142** |
+| **Name** | A short swipe turns the story |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.142 contents
+
+- A short, quick swipe on the photo turns the story. It no longer springs back unless the finger runs the full height
 
 ## 1.0.141 contents
 

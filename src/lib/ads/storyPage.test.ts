@@ -10,6 +10,7 @@ import {
   storyPageAt,
   storySeamCubes,
   turnTo,
+  flickPageDir,
   type PageCommand,
   type PageScrollElement,
   type PageTurn,
@@ -153,6 +154,18 @@ describe('one page turn, shared by a story and the ad beside it', () => {
     expect(landed.page.at).toBe(1);
   });
 
+  it('a short upward flick turns the page, and a tap does not', () => {
+    const base = { height: 800, scrollTop: 0, pageAt: 0, dx: 2 };
+    expect(flickPageDir({ ...base, dy: -22, dt: 140 })).toBe(1);
+    expect(flickPageDir({ ...base, dy: 22, dt: 140 })).toBe(-1);
+    expect(flickPageDir({ ...base, dy: -8, dt: 80 })).toBe(0);
+    expect(flickPageDir({ ...base, dy: -40, dx: 80, dt: 100 })).toBe(0);
+    expect(flickPageDir({ ...base, dy: -20, dt: 900 })).toBe(0);
+    expect(flickPageDir({ ...base, dy: -48, dt: 900 })).toBe(1);
+    // Already past the snap line: the browser finishes. A second turn would shake.
+    expect(flickPageDir({ ...base, dy: -30, dt: 100, scrollTop: 400 })).toBe(0);
+  });
+
   it('an ad slides flat, the way the next story of the same person does', () => {
     expect(storySeamCubes('story', 'story', 'a', 'a')).toBe(false);
     expect(storySeamCubes('story', 'story', 'a', 'b')).toBe(true);
@@ -167,6 +180,7 @@ describe('one page turn, shared by a story and the ad beside it', () => {
     const lightbox = readSource('src/components/StoryLightbox.tsx');
     const page = readSource('src/lib/ads/storyPage.ts');
     expect(lightbox).toContain('beginPageTurn(');
+    expect(lightbox).toContain('flickPageDir(');
     expect(lightbox).toContain('applyPageCommands(');
     expect(lightbox).not.toContain('scheduleSettle');
     expect(lightbox).not.toContain('.scrollTo(');
