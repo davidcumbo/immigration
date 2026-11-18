@@ -1,18 +1,9 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  decideApproval,
-  ensureBusinessTenant,
-  executeApprovedTool,
-  listMyCases,
-  listPendingApprovals,
-  listPendingDocuments,
-  type PanfiloApproval,
-  type PanfiloCase,
-  type PanfiloDocument,
-} from "../../lib/panfiloCases";
-import { panfiloPost } from "../api";
-import { useBusiness } from "../BusinessContext";
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { panfiloPost, rpc, BusinessApiError } from '../api';
+import { useBusiness } from '../BusinessContext';
+import { ErrorNote, Spinner } from '../ui';
+import { useBusinessT } from '../i18n';
 
 interface CaseDeskSnapshot {
   available?: boolean;
@@ -37,73 +28,118 @@ interface CaseDeskSnapshot {
   signed?: boolean;
 }
 
+interface DeskCase {
+  id: string;
+  case_type: string;
+  status: string;
+  title: string | null;
+  destination_country?: string | null;
+  updated_at?: string;
+  documents?: number;
+  checklist_pending?: number;
+  approvals_pending?: number;
+}
+
+interface DeskApproval {
+  id: string;
+  case_id: string;
+  tool_name: string;
+  summary: string;
+  status: string;
+  created_at?: string;
+}
+
 /**
  * Business Agent consultant desk — cases, pending docs, HITL approval queue.
- * Same agent as business.immitrip.com/panfilo chat; this page is the human gate for outbound actions.
- * Approve then execute: in-app request_document seeds a checklist item; external channels stay blocked.
+ * Same agent as /panfilo chat; this page is the human gate for outbound actions.
+ * All reads/writes go through /api/biz (cookie session). The social Supabase client
+ * is never used here — Business has no anon key in the bundle.
  */
 export function PanfiloCaseDesk() {
   const { organization } = useBusiness();
-  const [cases, setCases] = useState<PanfiloCase[]>([]);
-  const [approvals, setApprovals] = useState<PanfiloApproval[]>([]);
-  const [pendingDocs, setPendingDocs] = useState<PanfiloDocument[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const { t } = useBusinessT();
+  const orgId = organization?.id ?? null;
+
+  const [cases, setCases] = useState<DeskCase[]>([]);
+  const [approvals, setApprovals] = useState<DeskApproval[]>([]);
   const [desk, setDesk] = useState<CaseDeskSnapshot | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  async function refresh() {
-    setError(null);
-    if (organization?.id) {
-      await ensureBusinessTenant(organization.id);
-      try {
-        const snapshot = await panfiloPost<CaseDeskSnapshot>("desk", { org_id: organization.id });
-        setDesk(snapshot?.available ? snapshot : null);
-      } catch {
-        setDesk(null);
-      }
-    } else {
+  const refresh = useCallback(async () => {
+    if (!orgId) {
+      setCases([]);
+      setApprovals([]);
       setDesk(null);
+      setLoading(false);
+      return;
     }
-    const [c, a, d] = await Promise.all([
-      listMyCases(),
-      listPendingApprovals(),
-      listPendingDocuments(),
-    ]);
-    setCases(c);
-    setApprovals(a);
-    setPendingDocs(d);
-  }
+    setError(null);
+    setLoading(true);
+    try {
+      const [snapshot, caseRows, approvalRows] = await Promise.all([
+        panfiloPost<CaseDeskSnapshot>('desk', { org_id: orgId }).catch(() => null),
+        rpc<DeskCase[]>('business_panfilo_list_cases', { p_org_id: orgId }),
+        rpc<DeskApproval[]>('business_panfilo_list_approvals', { p_org_id: orgId }),
+      ]);
+      setDesk(snapshot?.available ? snapshot : null);
+      setCases(Array.isArray(caseRows) ? caseRows : []);
+      setApprovals(Array.isArray(approvalRows) ? approvalRows : []);
+    } catch (err) {
+      setCases([]);
+      setApprovals([]);
+      setDesk(null);
+      setError(err instanceof BusinessApiError || err instanceof Error ? err.message : t('error.loadFailed'));
+    } finally {
+      setLoading(false);
+    }
+  }, [orgId, t]);
 
   useEffect(() => {
-    void refresh().catch((err: Error) => setError(err.message || "Failed to load desk"));
-  }, [organization?.id]);
+    void refresh();
+  }, [refresh]);
 
-  async function onDecide(id: string, decision: "approved" | "rejected") {
+  async function onDecide(id: string, decision: 'approved' | 'rejected') {
+    if (!orgId) return;
     setBusyId(id);
     setError(null);
     try {
-      await decideApproval(id, decision);
-      if (decision === "approved") {
-        const executed = await executeApprovedTool(id);
-        if (!executed.executed && executed.reason === "external_channel_blocked") {
-          setError("Approved, but external send is blocked until a messaging adapter ships.");
+      await rpc('business_panfilo_decide_approval', {
+        p_org_id: orgId,
+        p_approval_id: id,
+        p_decision: decision,
+      });
+      if (decision === 'approved') {
+        const executed = await rpc<{ executed?: boolean; reason?: string }>('business_panfilo_execute_approved', {
+          p_org_id: orgId,
+          p_approval_id: id,
+        });
+        if (executed && executed.executed === false && executed.reason === 'external_channel_blocked') {
+          setError(t('panfilo.desk.externalBlocked'));
         }
       }
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Decision failed");
+      setError(err instanceof Error ? err.message : t('error.generic'));
     } finally {
       setBusyId(null);
     }
   }
 
+  if (!orgId) return <ErrorNote message={t('error.generic')} />;
+  if (loading && !desk && cases.length === 0 && approvals.length === 0) {
+    return <div className="flex justify-center py-16"><Spinner /></div>;
+  }
+
+  const documentIssues = desk?.documentIssues ?? [];
+
   return (
-    <div className="space-y-8 text-white">
+    <div className="space-y-8 text-biz-text">
       <header>
-        <h1 className="text-2xl font-black">Panfilo · Case desk</h1>
-        <p className="mt-2 text-sm text-[#818384]">
-          Review cases, pending documents and human approvals before any external communication.
-          Chat with the same Business Agent at{" "}
+        <h1 className="text-2xl font-black">{t('panfilo.desk.title')}</h1>
+        <p className="mt-2 text-sm text-biz-muted">
+          {t('panfilo.desk.lead')}{' '}
           <Link to="/panfilo" className="font-semibold text-biz-accent-text no-underline hover:opacity-80">
             /panfilo
           </Link>
@@ -112,24 +148,30 @@ export function PanfiloCaseDesk() {
       </header>
 
       {desk ? (
-        <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
-          <h2 className="font-bold">Inbox and productivity</h2>
-          <p className="mt-2 text-sm text-[#d7dadc]">
-            {desk.uploads ?? 0} uploads · {desk.forms ?? 0} forms waiting · {desk.openCases ?? 0} open cases · {desk.openTasks ?? 0} open tasks
-            {desk.tasksWithOwner != null ? ` · ${desk.tasksWithOwner} with an owner` : ""}
-            {desk.cycleTimeDays != null ? ` · ${desk.cycleTimeDays} days to close` : ""}
+        <section className="rounded-[var(--ui-radius)] border border-biz-border bg-biz-surface p-4">
+          <h2 className="font-bold">{t('panfilo.desk.inbox')}</h2>
+          <p className="mt-2 text-sm text-biz-text">
+            {t('panfilo.desk.inboxLine', {
+              uploads: desk.uploads ?? 0,
+              forms: desk.forms ?? 0,
+              openCases: desk.openCases ?? 0,
+              openTasks: desk.openTasks ?? 0,
+              owned: desk.tasksWithOwner != null ? t('panfilo.desk.ownedTasks', { n: desk.tasksWithOwner }) : '',
+              cycle: desk.cycleTimeDays != null ? t('panfilo.desk.cycleDays', { n: desk.cycleTimeDays }) : '',
+            })}
           </p>
-          <p className="mt-2 text-sm text-[#818384]">
-            Email and messaging apps are unavailable. Invoicing is unavailable. Revenue is not shown.
-            {desk.documentGapPercent != null ? ` Document gap ${desk.documentGapPercent}%.` : ""}
-            {" "}This is not a visa decision{desk.signed === false ? " and the report is not signed" : ""}.
+          <p className="mt-2 text-sm text-biz-muted">
+            {t('panfilo.desk.limits')}
+            {desk.documentGapPercent != null ? ` ${t('panfilo.desk.docGap', { n: desk.documentGapPercent })}` : ''}
+            {' '}{t('panfilo.desk.notVisa')}
+            {desk.signed === false ? ` ${t('panfilo.desk.notSigned')}` : ''}
           </p>
           {desk.deadlines && desk.deadlines.length > 0 ? (
             <ul className="mt-3 space-y-2">
               {desk.deadlines.map((item) => (
                 <li key={`${item.title}-${item.dueAt}`} className="flex items-center justify-between gap-3 text-sm">
                   <span className="font-bold">{item.title}</span>
-                  <span className={item.overdue ? "text-biz-danger" : "text-[#818384]"}>{item.dueAt}</span>
+                  <span className={item.overdue ? 'text-biz-danger' : 'text-biz-muted'}>{item.dueAt}</span>
                 </li>
               ))}
             </ul>
@@ -137,81 +179,78 @@ export function PanfiloCaseDesk() {
         </section>
       ) : null}
 
-      {error ? (
-        <p className="text-sm text-biz-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNote message={error} onRetry={() => { void refresh(); }} /> : null}
 
-      <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
-        <h2 className="font-bold">Pending approvals</h2>
+      <section className="rounded-[var(--ui-radius)] border border-biz-border bg-biz-surface p-4">
+        <h2 className="font-bold">{t('panfilo.desk.approvals')}</h2>
         <ul className="mt-3 space-y-3">
           {approvals.map((row) => (
-            <li key={row.id} className="border-b border-[#34353A] pb-3 last:border-0">
+            <li key={row.id} className="border-b border-biz-border pb-3 last:border-0">
               <p className="text-sm font-bold">{row.tool_name}</p>
-              <p className="text-sm text-[#d7dadc]">{row.summary}</p>
+              <p className="text-sm text-biz-text">{row.summary}</p>
               <div className="mt-2 flex gap-2">
                 <button
                   type="button"
                   disabled={busyId === row.id}
-                  className="rounded-lg bg-[#1d9bf0] px-3 py-1.5 text-sm font-bold text-black hover:bg-[#1a8cd8] disabled:opacity-60"
-                  onClick={() => void onDecide(row.id, "approved")}
+                  className="biz-btn-primary disabled:opacity-60"
+                  onClick={() => void onDecide(row.id, 'approved')}
                 >
-                  Approve
+                  {t('panfilo.desk.approve')}
                 </button>
                 <button
                   type="button"
                   disabled={busyId === row.id}
-                  className="rounded-lg border border-[#34353A] px-3 py-1.5 text-sm font-bold text-[#d7dadc] disabled:opacity-60"
-                  onClick={() => void onDecide(row.id, "rejected")}
+                  className="biz-btn disabled:opacity-60"
+                  onClick={() => void onDecide(row.id, 'rejected')}
                 >
-                  Reject
+                  {t('panfilo.desk.reject')}
                 </button>
               </div>
             </li>
           ))}
           {approvals.length === 0 ? (
-            <li className="text-sm text-[#818384]">No pending approvals.</li>
+            <li className="text-sm text-biz-muted">{t('panfilo.desk.noApprovals')}</li>
           ) : null}
         </ul>
       </section>
 
-      <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
-        <h2 className="font-bold">Documents needing review</h2>
+      <section className="rounded-[var(--ui-radius)] border border-biz-border bg-biz-surface p-4">
+        <h2 className="font-bold">{t('panfilo.desk.documents')}</h2>
         <ul className="mt-3 space-y-2">
-          {pendingDocs.map((doc) => (
+          {documentIssues.map((doc, index) => (
             <li
-              key={doc.id}
-              className="flex items-center justify-between gap-3 border-b border-[#34353A] pb-2 text-sm last:border-0"
+              key={`${doc.documentType}-${doc.status}-${index}`}
+              className="flex items-center justify-between gap-3 border-b border-biz-border pb-2 text-sm last:border-0"
             >
-              <span>
-                {doc.document_type || "document"} · case {doc.case_id.slice(0, 8)}…
-              </span>
-              <span className="text-[#818384]">{doc.status}</span>
+              <span>{doc.documentType || t('panfilo.desk.document')}</span>
+              <span className="text-biz-muted">{doc.status}{doc.issues.length ? ` · ${doc.issues.join(', ')}` : ''}</span>
             </li>
           ))}
-          {pendingDocs.length === 0 ? (
-            <li className="text-sm text-[#818384]">No documents awaiting review.</li>
+          {documentIssues.length === 0 ? (
+            <li className="text-sm text-biz-muted">{t('panfilo.desk.noDocuments')}</li>
           ) : null}
         </ul>
       </section>
 
-      <section className="rounded-xl border border-[#34353A] bg-[#131315] p-4">
-        <h2 className="font-bold">Cases</h2>
+      <section className="rounded-[var(--ui-radius)] border border-biz-border bg-biz-surface p-4">
+        <h2 className="font-bold">{t('panfilo.desk.cases')}</h2>
         <ul className="mt-3 space-y-2">
           {cases.map((c) => (
             <li
               key={c.id}
-              className="flex items-center justify-between gap-3 border-b border-[#34353A] pb-2 text-sm last:border-0"
+              className="flex items-center justify-between gap-3 border-b border-biz-border pb-2 text-sm last:border-0"
             >
               <span className="font-bold">{c.title || c.case_type}</span>
-              <span className="text-[#818384]">{c.status}</span>
+              <span className="text-biz-muted">
+                {c.status}
+                {typeof c.approvals_pending === 'number' && c.approvals_pending > 0
+                  ? ` · ${t('panfilo.desk.pendingCount', { n: c.approvals_pending })}`
+                  : ''}
+              </span>
             </li>
           ))}
           {cases.length === 0 ? (
-            <li className="text-sm text-[#818384]">
-              No cases visible. Join a Panfilo tenant as consultant, or open a personal case on Trip.
-            </li>
+            <li className="text-sm text-biz-muted">{t('panfilo.desk.noCases')}</li>
           ) : null}
         </ul>
       </section>
