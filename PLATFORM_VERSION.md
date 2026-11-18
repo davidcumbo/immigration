@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.139** |
-| **Name** | Story ads advance and go back |
+| **Version** | **1.0.140** |
+| **Name** | Story ads use the story page turn |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.140 contents
+
+- A story ad advances and goes back with the same page turn as a turismo story
+- The extra snap that shook the page and held it on the story beside the ad is gone
 
 ## 1.0.139 contents
 
