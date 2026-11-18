@@ -414,9 +414,9 @@ export function StoriesCoverflow() {
     if (i >= 0) setActiveIndex(i);
   };
 
-  // Swiping the centre card UP brings on the next story in the queue: the newest one not seen
-  // yet, skipping the one swiped away (the owner, 2026-10-09). Skipped cards are remembered for
-  // this visit only — skipping is not seeing.
+  // Swiping the centre circle UP tips it onto its back; the next story in the queue takes that
+  // centre spot (owner 2026-10-09 / 2026-11-18). Skipped cards are remembered for this visit
+  // only — skipping is not seeing.
   const skippedRef = useRef<Set<string>>(new Set());
   const nextUnseen = useCallback((slide: CoverflowSlide) => {
     skippedRef.current.add(slide.id);

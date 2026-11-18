@@ -50,8 +50,8 @@ export interface CoverflowGalleryProps {
    */
   onSelect?: (slide: CoverflowSlide, index: number, originRect: DOMRect | null) => void;
   /**
-   * The centre card swiped UP (the owner, 2026-10-09: "deslizar um card para cima para vir o
-   * seguinte"). The caller decides which slide comes next; the card lifts with the finger.
+   * The centre circle swiped UP (the owner, 2026-10-09 / 2026-11-18): it tips onto its back
+   * ("deitado") and leaves; the next story takes that centre spot. The caller picks which.
    */
   onSwipeUp?: (slide: CoverflowSlide, index: number) => void;
   className?: string;
@@ -84,6 +84,8 @@ const HOVER_TILT = 7;
 const TAP_SLOP = 6;
 /** How far up the centre card must be swiped to bring on the next story. */
 const SWIPE_UP_PX = 44;
+/** Degrees the centre circle tips onto its back at a full card-height lift. */
+const TIP_MAX_DEG = 88;
 /** The reference's move: a critically damped spring, ~0.3 s to 90 %, no visible overshoot. */
 const SPRING = { type: 'spring' as const, stiffness: 260, damping: 32, mass: 1, restDelta: 0.001, restSpeed: 0.01 };
 /** How far (in seconds of travel) a release projects the gesture's velocity. */
@@ -148,6 +150,21 @@ function clamp01(v: number): number {
 }
 
 /**
+ * Lift (px, ≤0) → how far the centre circle has tipped onto its back (deg).
+ * A full card-height drag lays it nearly flat ("deitado").
+ */
+export function tipFromLift(liftPx: number, cardH: number): number {
+  if (!(liftPx < 0) || !(cardH > 0)) return 0;
+  return Math.min(TIP_MAX_DEG, (-liftPx / cardH) * TIP_MAX_DEG);
+}
+
+/** Fade while the tipped circle leaves, so the next story can take its place cleanly. */
+export function liftFade(liftPx: number, cardH: number): number {
+  if (!(liftPx < 0) || !(cardH > 0)) return 1;
+  return Math.max(0, 1 + liftPx / (cardH * 0.95));
+}
+
+/**
  * How much of a card is drawn where `relOf` puts it, on a loop. A card crossing from one end of
  * the strip to the other must never be seen flying across it:
  * - odd length: no card rests at the crossing point (n/2 is a half step), so a card fades out
@@ -168,7 +185,7 @@ function ghostWeight(r: number, n: number): number {
   return r > -half && r < -half + CROSS ? 1 - (r + half) / CROSS : 0;
 }
 
-function transformFor(relRaw: number, w: number, hx: number, hy: number, lift = 0): string {
+function transformFor(relRaw: number, w: number, hx: number, hy: number, lift = 0, cardH = FALLBACK_SIZE.h): string {
   // Beyond FAR the card is hidden: the same string every frame, so nothing is written to it.
   const rel = Math.max(-FAR, Math.min(FAR, relRaw));
   const a = Math.abs(rel);
@@ -178,7 +195,9 @@ function transformFor(relRaw: number, w: number, hx: number, hy: number, lift = 
   const tilt = -s * (a < 1 ? TILT * a : TILT);
   const hover = a < 1 ? 1 - a : 0;
   const ry = hx * HOVER_TILT * hover;
-  const rx = -hy * HOVER_TILT * hover;
+  // Positive rotateX tips the top away — the circle lies down as the finger pulls it up.
+  const tip = a < 1 ? tipFromLift(lift, cardH) : 0;
+  const rx = -hy * HOVER_TILT * hover + tip;
   const y = a < 1 ? lift * (1 - a) : 0;
   return `translate(-50%, -50%) translateX(${x.toFixed(2)}px) translateY(${y.toFixed(1)}px) perspective(${PERSPECTIVE}px) rotateX(${rx.toFixed(2)}deg) rotateY(${(tilt + ry).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
 }
@@ -233,6 +252,8 @@ interface CardProps {
   hoverY: MotionValue<number>;
   /** How far the centre card is being swiped up, px (negative). */
   lift: MotionValue<number>;
+  /** Card height — tip and fade are measured against it. */
+  cardH: number;
   isActive: boolean;
   near: boolean;
   /** An even loop short enough for its opposite card to be on screen: draw the crossing copy. */
@@ -259,14 +280,16 @@ interface CardProps {
  * visibility and hit-testing at their thresholds, nothing at all for a card past FAR.
  */
 const Card = React.memo(function Card({
-  index, slide, n, loop, ghost, width, progress, hoverX, hoverY, lift, isActive, near, showName,
+  index, slide, n, loop, ghost, width, progress, hoverX, hoverY, lift, cardH, isActive, near, showName,
   counterLabel, arcId, onTap, cardRef,
 }: CardProps) {
   const inputs = [progress, hoverX, hoverY, lift] as MotionValue<number>[];
-  const transform = useTransform(inputs, ([p, hx, hy, l]: number[]) => transformFor(relOf(index, p, n, loop), width, hx, hy, l));
-  const opacity = useTransform(progress, (p) => {
+  const transform = useTransform(inputs, ([p, hx, hy, l]: number[]) => transformFor(relOf(index, p, n, loop), width, hx, hy, l, cardH));
+  const opacity = useTransform([progress, lift] as MotionValue<number>[], ([p, l]: number[]) => {
     const r = relOf(index, p, n, loop);
-    return at(OPACITY, Math.abs(r)) * primaryWeight(r, n, loop);
+    const a = Math.abs(r);
+    const fade = a < 1 ? liftFade(l, cardH) : 1;
+    return at(OPACITY, a) * primaryWeight(r, n, loop) * fade;
   });
   const zIndex = useTransform(progress, (p) => 50 - 10 * Math.min(FAR, Math.abs(Math.round(relOf(index, p, n, loop)))));
   const visibility = useTransform(opacity, (o) => (o > 0.02 ? 'visible' : 'hidden'));
@@ -275,7 +298,7 @@ const Card = React.memo(function Card({
   // The crossing copy, at the far right end (relOf + n) — only ever seen mid-move.
   const ghostTransform = useTransform(inputs, ([p, hx, hy]: number[]) => {
     const r = relOf(index, p, n, loop);
-    return ghost && ghostWeight(r, n) > 0 ? transformFor(r + n, width, hx, hy) : 'none';
+    return ghost && ghostWeight(r, n) > 0 ? transformFor(r + n, width, hx, hy, 0, cardH) : 'none';
   });
   const ghostOpacity = useTransform(progress, (p) => {
     if (!ghost) return 0;
@@ -391,6 +414,8 @@ export function CoverflowGallery({
   onSwipeUpRef.current = onSwipeUp;
   /** The centre card's lift while it is swiped up. */
   const lift = useMotionValue(0);
+  /** True while the centre circle is tipping out after a committed swipe-up. */
+  const tippingRef = useRef(false);
 
   // The strip's continuous position, in slides. Integers are rest positions.
   const progress = useMotionValue(controlledIndex ?? 0);
@@ -537,6 +562,7 @@ export function CoverflowGallery({
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (tippingRef.current) return;
     stopAnimation();
     swipedRef.current = false;
     gesture.current = {
@@ -617,11 +643,35 @@ export function CoverflowGallery({
       swipedRef.current = true;
       try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* already released */ }
       const done = lift.get() < -SWIPE_UP_PX;
-      if (reduceMotion) lift.set(0);
-      else animate(lift, 0, SPRING);
       const i = activeRef.current;
       const slide = slidesRef.current[i];
-      if (done && slide) onSwipeUpRef.current?.(slide, i);
+      if (!done) {
+        // Not far enough: the circle stands back up.
+        if (reduceMotion) lift.set(0);
+        else animate(lift, 0, SPRING);
+        return;
+      }
+      // Tip the circle onto its back and off; then the next story takes the centre spot.
+      const finish = () => {
+        tippingRef.current = false;
+        lift.set(0);
+        if (slide) onSwipeUpRef.current?.(slide, i);
+      };
+      if (reduceMotion) {
+        finish();
+        return;
+      }
+      tippingRef.current = true;
+      animationRef.current = animate(lift, -h * 1.2, {
+        type: 'spring',
+        stiffness: 280,
+        damping: 28,
+        restDelta: 0.5,
+        onComplete: () => {
+          animationRef.current = null;
+          finish();
+        },
+      });
       return;
     }
     if (g.intent !== 'x') return;
@@ -746,6 +796,7 @@ export function CoverflowGallery({
               hoverX={hoverX}
               hoverY={hoverY}
               lift={lift}
+              cardH={h}
               isActive={isActive}
               near={near.has(i)}
               ghost={ghost}
