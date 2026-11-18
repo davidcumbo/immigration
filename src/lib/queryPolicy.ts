@@ -63,6 +63,12 @@ export const INFINITE_QUERY_MAX_PAGES = Object.freeze({
    * hold at most 100 — "Ver mais" pages forward only and the list ends at the ceiling.
    */
   reviews: 10,
+  /**
+   * Companheiros / Acompanhando sheets (CompanionsListSheet): 40 rows per page, so 40 pages hold
+   * at most 1600 in memory. Further pages keep loading (offset is keyed off the last page, not
+   * the sum of held pages) while older ones drop — a 6k graph must not retain every row at once.
+   */
+  companions: 40,
 });
 
 /**

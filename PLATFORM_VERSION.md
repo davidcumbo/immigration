@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.160** |
-| **Name** | Companions sheet full count + scroll pages |
+| **Version** | **1.0.161** |
+| **Name** | Companions infinite query maxPages + stable offset |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.161 contents
+
+- Companions sheet sets `maxPages` (query audit) and advances offset from the last page so trimming never re-fetches the same window
 
 ## 1.0.160 contents
 

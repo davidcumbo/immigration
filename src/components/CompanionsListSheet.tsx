@@ -9,12 +9,16 @@ import { AccompanyButton } from './AccompanyButton';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { queryKeys } from '../lib/queryKeys';
+import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import {
   COMPANIONS_PAGE_SIZE,
   fetchAccompanying,
   fetchCompanions,
   seedAccompanyStatuses,
+  type Companion,
 } from '../lib/recommendations/accompany';
+
+type CompanionsPage = { rows: Companion[]; offset: number };
 
 /**
  * Companheiros / Acompanhando — the list a profile's counter row opens.
@@ -27,6 +31,8 @@ import {
  *
  * Pages of COMPANIONS_PAGE_SIZE arrive as the list scrolls — never the whole graph at once.
  * The head shows `totalCount` from the profile counters (the full number), not the loaded page.
+ * Next-page offset comes from the last page's own offset + length so maxPages trimming cannot
+ * ask the same window twice.
  */
 export function CompanionsListSheet({
   userId,
@@ -66,25 +72,26 @@ export function CompanionsListSheet({
       kind === 'companions'
         ? queryKeys.accompany.companions(viewerId, userId)
         : queryKeys.accompany.accompanying(viewerId, userId),
-    queryFn: async ({ pageParam }) => {
+    queryFn: async ({ pageParam }): Promise<CompanionsPage> => {
       const startedAt = Date.now();
       const offset = typeof pageParam === 'number' ? pageParam : 0;
-      const list = await (kind === 'companions'
+      const rows = await (kind === 'companions'
         ? fetchCompanions(userId, COMPANIONS_PAGE_SIZE, offset)
         : fetchAccompanying(userId, COMPANIONS_PAGE_SIZE, offset));
       // Each row already says whether the viewer accompanies it, so its button asks nothing.
-      seedAccompanyStatuses(queryClient, viewerId, list.map((row) => [row.id, { following: row.accompanying }]), startedAt);
-      return list;
+      seedAccompanyStatuses(queryClient, viewerId, rows.map((row) => [row.id, { following: row.accompanying }]), startedAt);
+      return { rows, offset };
     },
     initialPageParam: 0,
-    getNextPageParam: (lastPage, allPages) => {
-      if (lastPage.length < COMPANIONS_PAGE_SIZE) return undefined;
-      return allPages.reduce((sum, page) => sum + page.length, 0);
+    getNextPageParam: (lastPage) => {
+      if (lastPage.rows.length < COMPANIONS_PAGE_SIZE) return undefined;
+      return lastPage.offset + lastPage.rows.length;
     },
+    maxPages: INFINITE_QUERY_MAX_PAGES.companions,
     enabled: open && Boolean(viewerId) && Boolean(userId),
   });
 
-  const rows = data?.pages.flatMap((page) => page) ?? [];
+  const rows = data?.pages.flatMap((page) => page.rows) ?? [];
   const headCount = typeof totalCount === 'number' && Number.isFinite(totalCount)
     ? Math.max(0, Math.floor(totalCount))
     : rows.length;

@@ -47,6 +47,7 @@ const SITES: InfiniteQuerySite[] = [
   { file: 'src/hooks/useDirectoryList.ts', queryKeyContains: "queryKey: [...queryKey, 'directory'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.directory' },
   // An organization's page pages through its own products the same way.
   { file: 'src/pages/OrganizationPage.tsx', queryKeyContains: "'organization', organizationId", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.directory' },
+  { file: 'src/components/CompanionsListSheet.tsx', queryKeyContains: 'queryKeys.accompany.companions(viewerId, userId)', maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.companions' },
 ];
 
 /** Extracts the `useInfiniteQuery({ ... })` call block containing `marker`. */
@@ -104,5 +105,6 @@ describe('every useInfiniteQuery call bounds its retained pages', () => {
     expect(INFINITE_QUERY_MAX_PAGES.stories).toBeGreaterThan(0);
     expect(INFINITE_QUERY_MAX_PAGES.messages).toBeGreaterThan(0);
     expect(INFINITE_QUERY_MAX_PAGES.directory).toBeGreaterThan(0);
+    expect(INFINITE_QUERY_MAX_PAGES.companions).toBeGreaterThan(0);
   });
 });
