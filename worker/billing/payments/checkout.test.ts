@@ -9,13 +9,16 @@ const CHECKOUT = '11111111-2222-4333-8444-555555555555';
 const PACK = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const PLAN = 'a1d4f6b2-9c3e-4e57-b8a0-2f6d1c8e7b35';
 const ACCOUNT = 'e5b0c3a7-2d14-4f9a-a6c8-91b7d3f0e254';
+const BOOKING = 'fc361d42-f6d2-4f12-bfe2-2ac797fedfd0';
 
 const MAIN = returnTargetFor(new URL('https://immitrip.com/api/credits/checkout')) ?? ADS_RETURN_TARGET;
 const WWW = returnTargetFor(new URL('https://www.immitrip.com/api/credits/checkout')) ?? ADS_RETURN_TARGET;
+const BOOKING_RETURN = returnTargetFor(new URL('https://immitrip.com/api/bookings/checkout')) ?? ADS_RETURN_TARGET;
 
 const PACK_REQUEST: CheckoutRequest = { purpose: 'credit_pack', itemId: PACK };
 const PLAN_REQUEST: CheckoutRequest = { purpose: 'ai_plan', itemId: PLAN };
 const ADS_REQUEST: CheckoutRequest = { purpose: 'ad_deposit', accountId: ACCOUNT, amountMinor: 5000 };
+const BOOKING_REQUEST: CheckoutRequest = { purpose: 'service_booking', itemId: BOOKING };
 
 let h: PaymentsHarness;
 let logged: string[];
@@ -55,11 +58,23 @@ const BEGIN = {
     checkout_url: null,
   },
   ad_deposit: { checkout_id: CHECKOUT, purpose: 'ad_deposit', amount_minor: 5000, currency: 'usd', livemode: false, name_key: 'ads_balance', snapshot: {}, reused: false, checkout_url: null },
+  service_booking: {
+    checkout_id: CHECKOUT,
+    purpose: 'service_booking',
+    amount_minor: 5600,
+    currency: 'usd',
+    livemode: false,
+    name_key: 'service_booking',
+    snapshot: { booking_id: BOOKING },
+    reused: false,
+    checkout_url: null,
+  },
 } as const;
 
 /** The database: a fresh `creating` row, the attach that works, the failure marker, the health counter. Each test then changes the one answer it is about. */
 function database(begin: RpcScript = rpcOk(BEGIN.credit_pack)): void {
   h.rpc.script('payment_begin_checkout', begin);
+  h.rpc.script('payment_begin_service_booking_checkout', begin);
   h.rpc.script('payment_attach_session', rpcOk({ ok: true, status: 'open' }));
   h.rpc.script('payment_attach_payment_intent', rpcOk({ ok: true, status: 'open' }));
   h.rpc.script('payment_fail_checkout', rpcOk({ ok: true, status: 'failed' }));
@@ -161,6 +176,22 @@ describe('a card checkout, end to end', () => {
       line_items: [{ name: 'HIMMIH Ads prepaid balance', amount: 5000, currency: 'usd', quantity: 1 }],
       success_url: `https://ads.immitrip.com/billing?payment=return&checkout=${CHECKOUT}`,
       metadata: { order_id: CHECKOUT, purpose: 'ad_deposit' },
+    });
+  });
+
+  it('a service booking begins with its own RPC, opens HandyPay hosted checkout, and names the mentoring line item', async () => {
+    start({ injectHandyPayFetch: false });
+    database(rpcOk(BEGIN.service_booking));
+    const value = hosted(await createCardCheckout(h.env, h.deps, principal(), BOOKING_REQUEST, BOOKING_RETURN));
+    expect(value.checkout_id).toBe(CHECKOUT);
+    expect(h.rpc.callsOf('payment_begin_service_booking_checkout')[0].args).toEqual({
+      p_booking_id: BOOKING,
+      p_livemode: false,
+    });
+    expect(h.rpc.callsOf('payment_begin_checkout')).toHaveLength(0);
+    expect(posts()[0].body).toMatchObject({
+      line_items: [{ name: 'HIMMIH mentoring session', amount: 5600, currency: 'usd', quantity: 1 }],
+      metadata: { order_id: CHECKOUT, purpose: 'service_booking' },
     });
   });
 

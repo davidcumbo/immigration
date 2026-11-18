@@ -449,6 +449,7 @@ function wellFormed(request: CheckoutRequest): boolean {
       return isUuid(request.organizationId) && isBusinessItemCode(request.code);
     case 'credit_pack':
     case 'ai_plan':
+    case 'service_booking':
       return isUuid(request.itemId);
     default:
       return false;
