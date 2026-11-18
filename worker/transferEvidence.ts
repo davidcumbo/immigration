@@ -34,10 +34,10 @@ const RPC_TIMEOUT_MS = 10_000;
 /** Stored types a selfie may be served under (what the measured store writes). */
 const SERVED_TYPES = new Set(["image/jpeg", "image/webp"]);
 
-export type TransferEvidencePurpose = "HP" | "HK" | "HT" | "HA" | "HB" | "HC";
+export type TransferEvidencePurpose = "HP" | "HK" | "HT" | "HA" | "HB" | "HC" | "HS";
 /** Which purposes each gateway may record: a product records only its own. */
 export const TRANSFER_EVIDENCE_PURPOSES = {
-  social: ["HP", "HK", "HT"],
+  social: ["HP", "HK", "HT", "HS"],
   ads: ["HA"],
   business: ["HB", "HC"],
 } as const satisfies Record<string, readonly TransferEvidencePurpose[]>;

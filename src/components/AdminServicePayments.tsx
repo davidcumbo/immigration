@@ -1,6 +1,7 @@
 /**
  * Admin › Service Payment — Pedidos / Confirmados / Concluídos / Não Concluídos.
- * Manual bank/crypto approvals land in Pedidos; card settles straight into Confirmados.
+ * Manual bank/crypto approvals land in Pedidos with the same HS- transfer evidence
+ * (date/time, full name, location, selfie) as Créditos; card settles only after HandyPay.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -16,6 +17,7 @@ import {
 } from '../lib/serviceBookingPayments';
 import { DashCard, DashTabs } from '../dashboard/DashKit';
 import { BookingReasonDialog } from './booking/BookingReasonDialog';
+import { AdminTransferEvidenceLegend, AdminTransferEvidenceRow, useAdminTransferEvidence } from './TransferEvidence';
 
 type Tab = 'pedidos' | 'confirmados' | 'concluidos' | 'nao_concluidos';
 type PayFilter = 'all' | 'card' | 'bank' | 'crypto';
@@ -81,12 +83,21 @@ export function AdminServicePayments() {
         .limit(200);
       if (bErr) throw bErr;
 
-      const { data: pendingReqs } = await supabase
-        .from('service_booking_payment_requests')
-        .select('id, booking_id, crypto_hash, proof_note')
-        .eq('status', 'pending');
+      const bookingIds = (bookings ?? []).map((b) => (b as { id: string }).id);
+      const { data: payReqs } = bookingIds.length
+        ? await supabase
+          .from('service_booking_payment_requests')
+          .select('id, booking_id, crypto_hash, proof_note, reference, status')
+          .in('booking_id', bookingIds)
+        : { data: [] as Array<Record<string, unknown>> };
 
-      const reqByBooking = new Map((pendingReqs ?? []).map((r) => [r.booking_id as string, r]));
+      const reqByBooking = new Map<string, Record<string, unknown>>();
+      for (const r of payReqs ?? []) {
+        const bookingId = r.booking_id as string;
+        const prev = reqByBooking.get(bookingId);
+        // Prefer the open pending request; otherwise keep the newest row we saw.
+        if (!prev || r.status === 'pending') reqByBooking.set(bookingId, r);
+      }
 
       const mapped: BookingPayRow[] = (bookings ?? []).map((raw) => {
         const b = raw as Record<string, unknown>;
@@ -94,6 +105,9 @@ export function AdminServicePayments() {
         const user = b.user as { full_name?: string } | null;
         const business = b.business as { owner_id?: string; name?: string } | null;
         const req = reqByBooking.get(b.id as string);
+        const reference = (req?.reference as string | null)
+          ?? (b.payment_reference as string | null)
+          ?? null;
         return {
           id: b.id as string,
           status: b.status as string,
@@ -102,7 +116,7 @@ export function AdminServicePayments() {
           price: b.price as number | null,
           currency: b.currency as string | null,
           payment_method: b.payment_method as string | null,
-          payment_reference: b.payment_reference as string | null,
+          payment_reference: reference,
           not_completed_reason: b.not_completed_reason as string | null,
           refund_95_status: (b.refund_95_status as string) || 'none',
           user_id: b.user_id as string,
@@ -111,7 +125,7 @@ export function AdminServicePayments() {
           user_name: user?.full_name ?? null,
           specialist_name: business?.name ?? null,
           specialist_profile_id: business?.owner_id ?? null,
-          request_id: req?.id ?? null,
+          request_id: req?.status === 'pending' ? (req.id as string) : null,
           crypto_hash: (req?.crypto_hash as string | null) ?? null,
           proof_note: (req?.proof_note as string | null) ?? null,
         };
@@ -141,6 +155,8 @@ export function AdminServicePayments() {
       return matchesPaymentSearch(search, r.payment_reference, r.user_name, r.specialist_name, r.service_title);
     });
   }, [tab, pedidos, confirmados, concluidos, nao, filter, search]);
+
+  const transferEvidence = useAdminTransferEvidence(visible.map((r) => r.payment_reference));
 
   const approve = async (requestId: string, startsAt: string) => {
     const past = Date.parse(startsAt) <= Date.now();
@@ -216,8 +232,9 @@ export function AdminServicePayments() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('search') || 'Pesquisar'}
+            placeholder={t('finSearchByReference') || t('search') || 'Pesquisar'}
             className="ui-input max-w-xs"
+            aria-label={t('finSearchByReference') || 'Pesquisar por referência'}
           />
           {tab === 'confirmados' && (
             <select
@@ -240,83 +257,90 @@ export function AdminServicePayments() {
         ) : visible.length === 0 ? (
           <p className="dash-empty mt-4">Nenhum pedido nesta aba.</p>
         ) : (
-          <ul className="mt-4 space-y-3">
-            {visible.map((row) => (
-              <li key={row.id} className="rounded-sm border border-border bg-surface p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1 text-sm">
-                    {row.payment_reference && (
-                      <p className="font-bold text-foreground">ID: {row.payment_reference}</p>
-                    )}
-                    <p>
-                      Especialista:{' '}
-                      {row.specialist_profile_id ? (
-                        <Link className="text-accent underline" to={`/profile/${row.specialist_profile_id}`}>
-                          {row.specialist_name || '—'}
+          <>
+            <AdminTransferEvidenceLegend />
+            <ul className="dash-rows mt-4">
+              {visible.map((row) => (
+                <AdminTransferEvidenceRow
+                  key={row.id}
+                  reference={row.payment_reference}
+                  state={transferEvidence.stateOf(row.payment_reference)}
+                  onChanged={transferEvidence.reload}
+                  head={(
+                    <>
+                      <span className="dash-row-title">
+                        {row.service_title || 'Serviço'} · {new Date(row.starts_at).toLocaleString(locale)}
+                      </span>
+                      <span className="dash-row-desc">
+                        Especialista:{' '}
+                        {row.specialist_profile_id ? (
+                          <Link className="text-accent underline" to={`/profile/${row.specialist_profile_id}`}>
+                            {row.specialist_name || '—'}
+                          </Link>
+                        ) : (row.specialist_name || '—')}
+                        {' · '}
+                        Utilizador:{' '}
+                        <Link className="text-accent underline" to={`/profile/${row.user_id}`}>
+                          {row.user_name || '—'}
                         </Link>
-                      ) : (row.specialist_name || '—')}
-                    </p>
-                    <p>
-                      Utilizador:{' '}
-                      <Link className="text-accent underline" to={`/profile/${row.user_id}`}>
-                        {row.user_name || '—'}
-                      </Link>
-                    </p>
-                    <p className="text-muted-foreground">
-                      {row.service_title || 'Serviço'} · {new Date(row.starts_at).toLocaleString(locale)}
-                    </p>
-                    <p className="font-semibold">
-                      {row.price != null && row.currency
-                        ? formatReferenceAmount(Number(row.price), row.currency, locale)
-                        : '—'}
-                      {row.payment_method ? ` · ${row.payment_method}` : ''}
-                    </p>
-                    {tab === 'nao_concluidos' && row.not_completed_reason && (
-                      <p className="text-error font-semibold">
-                        {REASON_LABEL[row.not_completed_reason] || row.not_completed_reason}
-                      </p>
-                    )}
-                    {row.crypto_hash && <p className="text-xs text-muted-foreground break-all">Hash: {row.crypto_hash}</p>}
-                    {row.proof_note && <p className="text-xs text-muted-foreground">{row.proof_note}</p>}
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {tab === 'pedidos' && row.request_id && (
-                      <>
+                      </span>
+                      <span className="dash-row-value">
+                        {row.price != null && row.currency
+                          ? formatReferenceAmount(Number(row.price), row.currency, locale)
+                          : '—'}
+                        {row.payment_method ? ` · ${row.payment_method}` : ''}
+                      </span>
+                      {tab === 'nao_concluidos' && row.not_completed_reason && (
+                        <span className="dash-row-desc text-error font-semibold">
+                          {REASON_LABEL[row.not_completed_reason] || row.not_completed_reason}
+                        </span>
+                      )}
+                      {row.crypto_hash && (
+                        <span className="dash-row-desc break-all">Hash: {row.crypto_hash}</span>
+                      )}
+                      {row.proof_note && <span className="dash-row-desc">{row.proof_note}</span>}
+                    </>
+                  )}
+                  actions={(
+                    <>
+                      {tab === 'pedidos' && row.request_id && (
+                        <>
+                          <button
+                            type="button"
+                            className="dash-btn dash-btn--ink"
+                            disabled={busyId === row.request_id}
+                            onClick={() => void approve(row.request_id!, row.starts_at)}
+                          >
+                            Aprovar
+                          </button>
+                          <button
+                            type="button"
+                            className="dash-btn"
+                            disabled={busyId === row.request_id}
+                            onClick={() => setRefuseId(row.request_id)}
+                          >
+                            Recusar
+                          </button>
+                        </>
+                      )}
+                      {tab === 'nao_concluidos'
+                        && row.not_completed_reason === 'specialist_no_show'
+                        && row.refund_95_status === 'pending' && (
                         <button
                           type="button"
-                          className="ui-pill ui-pill--primary ui-pill--keep-label"
-                          disabled={busyId === row.request_id}
-                          onClick={() => void approve(row.request_id!, row.starts_at)}
+                          className="dash-btn dash-btn--ink"
+                          disabled={busyId === row.id}
+                          onClick={() => void markRefund(row.id)}
                         >
-                          Aprovar
+                          Reembolso 95% processado
                         </button>
-                        <button
-                          type="button"
-                          className="ui-pill ui-pill--keep-label"
-                          disabled={busyId === row.request_id}
-                          onClick={() => setRefuseId(row.request_id)}
-                        >
-                          Recusar
-                        </button>
-                      </>
-                    )}
-                    {tab === 'nao_concluidos'
-                      && row.not_completed_reason === 'specialist_no_show'
-                      && row.refund_95_status === 'pending' && (
-                      <button
-                        type="button"
-                        className="ui-pill ui-pill--primary ui-pill--keep-label"
-                        disabled={busyId === row.id}
-                        onClick={() => void markRefund(row.id)}
-                      >
-                        Reembolso 95% processado
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+                      )}
+                    </>
+                  )}
+                />
+              ))}
+            </ul>
+          </>
         )}
       </DashCard>
 

@@ -11,6 +11,7 @@ import { openMessages } from '../lib/desktopMessages';
 import {
   bookingErrorMessageKey,
   createBooking,
+  fetchBookingById,
   fetchBookingMenu,
   fetchSlots,
   invalidateScheduling,
@@ -18,6 +19,8 @@ import {
   type BookingMenu,
   type BookingMode,
 } from '../lib/bookings';
+import { captureTransferEvidence } from '../lib/transferEvidenceClient';
+import { requestManualBookingPayment, holdBookingForPayment } from '../lib/serviceBookingPayments';
 import {
   addMinutesToInstant,
   formatBookingWhen,
@@ -31,7 +34,6 @@ import { toBookingCalendarEvent } from '../lib/calendar';
 import { formatPrice } from '../lib/creditsClient';
 import { serverNow } from '../lib/mentoring';
 import type { ServicePublic } from '../lib/serviceCatalog';
-import { holdBookingForPayment, requestManualBookingPayment } from '../lib/serviceBookingPayments';
 import { rpcRefusal } from '../lib/rpcFallback';
 import { Modal } from './ui/Modal';
 import { LoginRequiredModal } from './LoginRequiredModal';
@@ -346,6 +348,8 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
       currency={(payBooking.currency || 'usd').toLowerCase()}
       userId={viewerId}
       onChooseManual={async () => {
+        // Same path as credit packs: capture location + selfie (HS) before minting the reference.
+        await captureTransferEvidence('HS');
         await requestManualBookingPayment({ bookingId: payBooking.id, method: 'bank' });
         await finishBooked({ ...payBooking, status: 'pending_approval' });
       }}
@@ -354,7 +358,17 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
         await finishBooked({ ...payBooking, status: 'pending_approval' });
       }}
       onCardPaid={() => {
-        void finishBooked({ ...payBooking, status: 'approved' });
+        // PaymentElementModal only reaches here after confirmCardCheckout completed/settled
+        // (HandyPay confirmed). Re-read the booking — never invent "approved" on the client.
+        void (async () => {
+          const fromServer = await fetchBookingById(payBooking.id);
+          if (fromServer?.status === 'approved') {
+            await finishBooked(fromServer);
+            return;
+          }
+          // Still pending_payment / processing: show sent, not confirmed.
+          await finishBooked(fromServer ?? { ...payBooking, status: 'pending_payment' });
+        })();
       }}
       onClose={() => setPayBooking(null)}
     />

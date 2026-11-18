@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.153** |
-| **Name** | Service booking card reaches HandyPay |
+| **Version** | **1.0.154** |
+| **Name** | Service booking HS transfer evidence + card only after HandyPay |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.154 contents
+
+- Service bank payments mint full HS- references (date/time, name, location) and capture transfer evidence like credits; Admin Service Payment shows the same coloured reference + selfie chips
+- Card still only marks the booking approved via `payment_fulfill_service_booking` after HandyPay confirm — client never invents approved
 
 ## 1.0.153 contents
 
