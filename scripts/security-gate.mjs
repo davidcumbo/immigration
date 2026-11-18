@@ -1448,7 +1448,7 @@ export const PAYMENT_RPC_NAMES = [
   'payment_sweep_candidates', 'payment_subscription_candidates', 'payment_task_due', 'payment_task_finish',
   'payment_record_provider_health', 'payment_record_provider_failure', 'payment_provider_subscription_for_user',
   'payment_reconcile_subscriptions', 'payment_purge_events',
-  'payment_card_catalog', 'payment_begin_checkout', 'payment_my_checkout', 'payment_my_card_subscription',
+  'payment_card_catalog', 'payment_begin_checkout', 'payment_begin_service_booking_checkout', 'payment_my_checkout', 'payment_my_card_subscription',
   'payment_card_catalog_business', 'payment_begin_business_checkout',
   'payment_attach_payment_intent', 'payment_apply_payment_intent',
   'payment_admin_state', 'payment_admin_set_card', 'payment_admin_set_card_items', 'payment_admin_list',
