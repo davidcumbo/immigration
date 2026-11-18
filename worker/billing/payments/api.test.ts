@@ -64,6 +64,7 @@ const asks = (kind?: string) => h.rateLimitAsks.filter((ask) => (kind === undefi
 const ROUTES: readonly (readonly [string, string])[] = [
   ['POST', '/api/credits/checkout'],
   ['POST', '/api/billing/subscribe'],
+  ['POST', '/api/bookings/checkout'],
   ['POST', '/api/billing/confirm'],
   ['GET', '/api/billing/methods'],
   ['POST', '/api/billing/cancel'],

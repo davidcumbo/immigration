@@ -12,10 +12,12 @@ import {
   type DeviceErrorKey,
 } from '../../../lib/mentoring';
 import { useGoBack } from '../../../hooks/useGoBack';
+import { closeBookingAfterSession, pingMentoringPresence } from '../../../lib/serviceBookingPayments';
 import { Avatar } from '../../Avatar';
 import { useStoryBox } from '../../story/useStoryBox';
 import { CallMini } from './CallMini';
 import { CallStage } from './CallStage';
+import { MentoringSessionCloseModal } from './MentoringSessionCloseModal';
 import { ParticipantVideo } from './CallVideo';
 import { formatClock, formatHours } from './callLayout';
 import type { Meeting } from './callTypes';
@@ -77,12 +79,14 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
   const [reconnecting, setReconnecting] = useState(false);
   const [deviceError, setDeviceError] = useState<DeviceErrorKey | null>(call.deviceError);
   const [endsSoon, setEndsSoon] = useState(false);
+  const [closeModal, setCloseModal] = useState<{ presenceOk: boolean } | null>(null);
   const meetingRef = useRef<Meeting | null>(null);
   const endedRef = useRef(false);
   const onCallPageRef = useRef(onCallPage);
   onCallPageRef.current = onCallPage;
   const goBackRef = useRef(goBack);
   goBackRef.current = goBack;
+  const isMentor = call.join.role === 'mentor';
 
   /**
    * The one way out: the room left once, a spent token forgotten, the call ended with its reason,
@@ -97,6 +101,19 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
     // Removed or out of time: the token is spent, the next open asks the Worker. End and a
     // failure keep it: coming back before leaveAt joins without a request.
     if (reason === 'removed' || reason === 'timeUp') forgetJoin(call.userId, call.bookingId);
+    if (reason === 'timeUp' && call.join.role === 'client') {
+      // Keep ActiveCallHost mounted so the close modal can render; endCall runs when it dismisses.
+      void closeBookingAfterSession(call.bookingId)
+        .then((outcome) => {
+          setCloseModal({
+            presenceOk: outcome.presence_ok === true
+              || outcome.path === 'await_client_confirm'
+              || outcome.path === 'free_completed',
+          });
+        })
+        .catch(() => setCloseModal({ presenceOk: false }));
+      return;
+    }
     if (reason === 'failed') {
       if (!onCallPageRef.current) addToast(t('mentoringCallDropped'), 'error');
     } else if (onCallPageRef.current) {
@@ -106,6 +123,31 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
   }, [call, addToast, t]);
   const finishRef = useRef(finish);
   finishRef.current = finish;
+
+  // Specialist heartbeat while the scheduled window is open (even if the call is minimised).
+  useEffect(() => {
+    if (!isMentor) return undefined;
+    const tick = () => {
+      const now = serverNow();
+      if (now < Date.parse(call.join.startsAt) || now > Date.parse(call.join.endsAt)) return;
+      void pingMentoringPresence(call.bookingId).catch(() => undefined);
+    };
+    tick();
+    const id = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(id);
+  }, [isMentor, call.bookingId, call.join.startsAt, call.join.endsAt]);
+
+  // Warn the specialist before closing the tab while the session window is still running.
+  useEffect(() => {
+    if (!isMentor) return undefined;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (serverNow() >= Date.parse(call.join.endsAt)) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isMentor, call.join.endsAt]);
 
   // The SDK starts at once with the ticket, so the camera is on and the room a step away. The SDK
   // asks for the devices the page's check allowed.
@@ -231,6 +273,20 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
     setRequestedView('mini');
     goBack();
   }, [goBack]);
+
+  if (closeModal) {
+    return (
+      <MentoringSessionCloseModal
+        bookingId={call.bookingId}
+        presenceOk={closeModal.presenceOk}
+        onDone={() => {
+          setCloseModal(null);
+          endCall(call.bookingId, 'timeUp');
+          goBack();
+        }}
+      />
+    );
+  }
 
   if (showStage) {
     return (

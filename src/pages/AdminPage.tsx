@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { matchesPaymentSearch } from '../lib/paymentReferences';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, Briefcase, Crown, Landmark, Wallet, CreditCard, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck, UserCog } from 'lucide-react';
+import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, Briefcase, Crown, Landmark, Wallet, CreditCard, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck, UserCog, CalendarCheck } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Modal } from '../components/ui/Modal';
 import { Avatar } from '../components/Avatar';
@@ -17,6 +17,7 @@ import { ModerationQueue } from '../components/console/ModerationQueue';
 import { ACCOMMODATION_QUEUE, BUSINESS_QUEUE, MENU_QUEUE, SERVICE_QUEUE } from '../components/console/moderationQueues';
 import { AdminMentoringVideoSwitch } from '../components/AdminMentoringVideoSwitch';
 import { AdminCardPayments } from '../components/AdminCardPayments';
+import { AdminServicePayments } from '../components/AdminServicePayments';
 import { AdminLeadershipTab } from '../components/AdminLeadershipTab';
 import { AdminWorkersPanel } from '../components/AdminWorkersPanel';
 import { AdminFinancialDashboard } from '../components/AdminFinancialDashboard';
@@ -282,6 +283,7 @@ const CONSOLE_TABS: readonly ConsoleTab[] = [
   { id: 'messages', group: 'content', icon: MessageSquare, label: 'tabMessages', fallback: 'Mensagens', desc: 'adminMessagesDesc' },
   { id: 'panfiloai', group: 'platform', icon: Zap, label: 'tabPanfiloAI', fallback: 'Panfilo.ai', desc: 'adminPanfiloDesc' },
   { id: 'credits', group: 'platform', icon: Sparkles, label: 'adminCreditsTab', fallback: 'Créditos', title: 'aiCredits', desc: 'adminCreditsSubtitle' },
+  { id: 'service_payment', group: 'platform', icon: CalendarCheck, label: 'adminServicePaymentTab', fallback: 'Service Payment', title: 'Service Payment', desc: 'adminServicePaymentDesc', descFallback: 'Pedidos, confirmados, concluídos e não concluídos de mentorias e serviços.' },
   { id: 'himmih_business', group: 'platform', icon: Briefcase, label: 'tabHimmihBusiness', fallback: 'HIMMIH Business', desc: 'himmihBusinessTabDesc' },
   { id: 'paths', group: 'platform', icon: Compass, label: 'pathsTab', fallback: 'Paths', desc: 'pathsTabDesc', descFallback: 'Saúde do motor de intenção, calibração de limiares e cobertura de conteúdo.' },
   { id: 'financial', group: 'platform', icon: Landmark, label: 'finTab', fallback: 'Financeiro', desc: 'finTabDesc', descFallback: 'Preços, receita, contas bancárias, colaboradores e definições financeiras.' },
@@ -2278,6 +2280,12 @@ export function AdminPage() {
           {activeTab === 'paths' && <PathsAdminPanel />}
           {activeTab === 'verifications' && <AdminSpecialistVerifications />}
           {activeTab === 'himmih_business' && <HimmihBusinessSection isAdministrator={access === 'admin'} />}
+
+          {activeTab === 'service_payment' && (
+            <div className="dash-grid">
+              <AdminServicePayments />
+            </div>
+          )}
 
           {activeTab === 'credits' && (
             <div className="dash-grid">

@@ -36,7 +36,7 @@ export const PAYMENTS_SERVICE_RPCS = new Set([
   'payment_reconcile_subscriptions', 'payment_purge_events',
 ]);
 export const PAYMENTS_MEMBER_RPCS = new Set([
-  'payment_card_catalog', 'payment_begin_checkout', 'payment_my_checkout', 'payment_my_card_subscription',
+  'payment_card_catalog', 'payment_begin_checkout', 'payment_begin_service_booking_checkout', 'payment_my_checkout', 'payment_my_card_subscription',
   'payment_card_catalog_business', 'payment_begin_business_checkout',
 ]);
 export const PAYMENTS_STAFF_RPCS = new Set([

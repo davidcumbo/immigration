@@ -259,12 +259,26 @@ export async function getCardMethods(purpose: 'credit_pack' | 'ai_plan', userId:
   }
 }
 
-/** Starts card checkout: embedded Payment Element for packs, hosted page for plans. */
-export function startCardCheckout(purpose: 'credit_pack' | 'ai_plan', itemId: string, userId: string | undefined): Promise<StartCheckoutResponse> {
+/** Starts card checkout: packs, plans, or a held service booking. */
+export function startCardCheckout(
+  purpose: 'credit_pack' | 'ai_plan' | 'service_booking',
+  itemId: string,
+  userId: string | undefined,
+): Promise<StartCheckoutResponse> {
+  const path = purpose === 'credit_pack'
+    ? '/api/credits/checkout'
+    : purpose === 'ai_plan'
+      ? '/api/billing/subscribe'
+      : '/api/bookings/checkout';
+  const body = purpose === 'credit_pack'
+    ? { package_id: itemId }
+    : purpose === 'ai_plan'
+      ? { plan_id: itemId }
+      : { booking_id: itemId };
   return callPayments({
     method: 'POST',
-    path: purpose === 'credit_pack' ? '/api/credits/checkout' : '/api/billing/subscribe',
-    body: purpose === 'credit_pack' ? { package_id: itemId } : { plan_id: itemId },
+    path,
+    body,
     userId,
     timeoutMs: START_TIMEOUT_MS,
     parse: parseStart,

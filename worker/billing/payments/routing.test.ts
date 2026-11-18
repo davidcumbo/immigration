@@ -19,6 +19,7 @@ const CHECKOUT = '11111111-2222-4333-8444-555555555555';
 const POST_ROUTES = [
   '/api/credits/checkout',
   '/api/billing/subscribe',
+  '/api/bookings/checkout',
   '/api/billing/confirm',
   '/api/billing/cancel',
   '/api/billing/admin/switch',

@@ -24,7 +24,7 @@ import {
 
 describe('payment purposes', () => {
   it('are exactly the five the server accepts, in this order (the last two are HIMMIH Business, 20261106170300)', () => {
-    expect([...PAYMENT_PURPOSES]).toEqual(['credit_pack', 'ai_plan', 'ad_deposit', 'business_plan', 'business_credits']);
+    expect([...PAYMENT_PURPOSES]).toEqual(['credit_pack', 'ai_plan', 'ad_deposit', 'business_plan', 'business_credits', 'service_booking']);
   });
 
   it('name the Business purposes and their item codes as the database does', () => {
@@ -40,7 +40,7 @@ describe('payment purposes', () => {
   });
 
   it.each([
-    ['another word', 'service_booking'],
+    ['another word', 'gift_card'],
     ['the wrong case', 'Credit_Pack'],
     ['padded with a space', 'ai_plan '],
     ['with a line break', 'ai_plan\n'],

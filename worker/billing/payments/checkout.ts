@@ -72,6 +72,7 @@ export interface CheckoutPrincipal {
 
 export type CheckoutRequest =
   | { readonly purpose: 'credit_pack' | 'ai_plan'; readonly itemId: string }
+  | { readonly purpose: 'service_booking'; readonly itemId: string }
   | { readonly purpose: 'ad_deposit'; readonly accountId: string; readonly amountMinor: number }
   | { readonly purpose: BusinessPaymentPurpose; readonly organizationId: string; readonly code: string };
 
@@ -139,7 +140,7 @@ interface NeedsVerify {
   readonly checkoutUrl: string | null;
 }
 
-const NAME_KEYS = ['ai_credits', 'ai_plus', 'ai_premium', 'ads_balance', 'business_plan', 'business_credits'] as const;
+const NAME_KEYS = ['ai_credits', 'ai_plus', 'ai_premium', 'ads_balance', 'business_plan', 'business_credits', 'service_booking'] as const;
 
 function parseBegin(answer: unknown): Begun | NeedsVerify | null {
   if (!isRecord(answer)) return null;
@@ -185,6 +186,8 @@ function beginCall(request: CheckoutRequest, livemode: boolean): { fn: string; a
     case 'credit_pack':
     case 'ai_plan':
       return { fn: 'payment_begin_checkout', args: { p_purpose: request.purpose, p_item_id: request.itemId, p_livemode: livemode } };
+    case 'service_booking':
+      return { fn: 'payment_begin_service_booking_checkout', args: { p_booking_id: request.itemId, p_livemode: livemode } };
   }
 }
 

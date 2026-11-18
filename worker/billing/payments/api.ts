@@ -133,8 +133,11 @@ async function readBody(call: Call): Promise<unknown> {
 // The member's routes
 // ---------------------------------------------------------------------------------------------
 
-/** `POST /api/credits/checkout` and `POST /api/billing/subscribe`: they differ in the id they carry and what it names. */
-function startCheckout(purpose: 'credit_pack' | 'ai_plan', field: 'package_id' | 'plan_id'): (call: Call) => Promise<Response> {
+/** `POST /api/credits/checkout`, `/api/billing/subscribe`, `/api/bookings/checkout`: same card start, different id field. */
+function startCheckout(
+  purpose: 'credit_pack' | 'ai_plan' | 'service_booking',
+  field: 'package_id' | 'plan_id' | 'booking_id',
+): (call: Call) => Promise<Response> {
   return async (call) => {
     const { deps, env, principal } = call;
     // Closed before anything is spent: no secrets, no card, and no database call to find that out.
@@ -219,6 +222,7 @@ interface Route {
 const ROUTES: ReadonlyMap<string, Route> = new Map<string, Route>([
   ['/api/credits/checkout', { method: 'POST', run: startCheckout('credit_pack', 'package_id') }],
   ['/api/billing/subscribe', { method: 'POST', run: startCheckout('ai_plan', 'plan_id') }],
+  ['/api/bookings/checkout', { method: 'POST', run: startCheckout('service_booking', 'booking_id') }],
   ['/api/billing/confirm', { method: 'POST', run: confirm }],
   ['/api/billing/methods', { method: 'GET', run: methods }],
   ['/api/billing/cancel', { method: 'POST', run: cancel }],

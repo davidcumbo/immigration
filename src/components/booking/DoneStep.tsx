@@ -19,7 +19,9 @@ export function DoneStep({ titleRef, item, when, calendarEvent, onDone }: {
   onDone: () => void;
 }) {
   const { t } = useLanguage();
-  const pending = item.status === 'pending';
+  const pending = item.status === 'pending'
+    || item.status === 'pending_payment'
+    || item.status === 'pending_approval';
   return (
     <section className="space-y-4 text-center">
       <StepTitle titleRef={titleRef}>{t(pending ? 'bookingSentTitle' : 'bookingConfirmedTitle')}</StepTitle>

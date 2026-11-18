@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.151** |
-| **Name** | Story tip-up keeps the coverflow spring |
+| **Version** | **1.0.152** |
+| **Name** | Service booking payments |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.152 contents
+
+- Paid mentoring/services reuse the "Como queres pagar" sheet as purpose `service_booking` (pending_payment hold, card auto-confirm, bank/crypto admin approval)
+- Admin → Service Payment (Pedidos / Confirmados / Concluídos / Não Concluídos) with 95% refund flag
+- Mentoring presence heartbeat (85%) and end-of-session confirm / no-show refund path
 
 ## 1.0.151 contents
 
