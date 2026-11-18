@@ -40,6 +40,9 @@ describe('parseTransferReference', () => {
       prefix: 'HK', name: 'MARIA-SANTOS', at: new Date('2026-11-06T15:30:45Z'), latitude: -8.8383, longitude: 13.2344, code: '7F3K2Q',
     });
     expect(parseTransferReference('HB-ABC123-ANA-20261231235959N387223W0091393')).toMatchObject({ code: 'ABC123', latitude: 38.7223, longitude: -9.1393 });
+    expect(parseTransferReference('HS-860374-DAMBO-G-20261118143000S088383E0132344')).toMatchObject({
+      prefix: 'HS', code: '860374', name: 'DAMBO-G', latitude: -8.8383, longitude: 13.2344,
+    });
   });
 
   it('reads the moment alone, a reference without a name, and one typed from a statement', () => {

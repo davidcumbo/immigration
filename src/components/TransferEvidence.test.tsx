@@ -105,6 +105,8 @@ describe('immitrip.com staff surfaces', () => {
     const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
     expect(read('src/pages/AdminPage.tsx').match(/<AdminTransferEvidenceRow key=\{req\.id\} reference=\{req\.reference\}/g)).toHaveLength(2);
     expect(read('src/components/AdminFinancialDashboard.tsx')).toContain('<AdminTransferEvidenceRow key={claim.id} reference={claim.reference}');
+    expect(read('src/components/AdminServicePayments.tsx')).toContain('<AdminTransferEvidenceRow');
+    expect(read('src/components/AdminServicePayments.tsx')).toContain('useAdminTransferEvidence');
     expect(read('src/components/AdminUserDetail.tsx')).toContain('<AdminMemberTransferEvidence userId={userId} />');
     expect(read('src/components/AdminUserDetail.tsx')).toContain('<EvidenceLocationPanel');
   });

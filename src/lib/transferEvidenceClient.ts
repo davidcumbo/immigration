@@ -15,8 +15,8 @@ async function authorized(): Promise<Record<string, string>> {
   return { Authorization: `Bearer ${token}` };
 }
 
-/** Before an HP/HK/HT request: location and selfie, each when the member allows it. Resolves whatever happens. */
-export function captureTransferEvidence(purpose: 'HP' | 'HK' | 'HT'): Promise<void> {
+/** Before an HP/HK/HT/HS request: location and selfie, each when the member allows it. Resolves whatever happens. */
+export function captureTransferEvidence(purpose: 'HP' | 'HK' | 'HT' | 'HS'): Promise<void> {
   return recordTransferEvidence(purpose, async (form) => {
     await fetch(platformUrl('/api/transfer-evidence'), {
       method: 'POST', headers: await authorized(), body: form, signal: AbortSignal.timeout(30_000),

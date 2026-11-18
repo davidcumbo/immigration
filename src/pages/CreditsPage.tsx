@@ -342,14 +342,36 @@ export function CreditsPage() {
       }
       forgetPendingCheckout();
       const { checkout } = answer;
-      const purpose = checkout.purpose === 'ai_plan' ? 'ai_plan' : 'credit_pack';
+      // Hosted returns always land on /credits; service_booking is settled only when HandyPay confirm completed.
+      const purpose = checkout.purpose === 'ai_plan'
+        ? 'ai_plan'
+        : checkout.purpose === 'service_booking'
+          ? 'service_booking'
+          : 'credit_pack';
       if (checkout.state !== 'completed') {
-        setPaymentReturn({ state: checkout.state, purpose, supersededRequest: false });
+        setPaymentReturn({
+          state: checkout.state,
+          purpose: purpose === 'service_booking' ? 'credit_pack' : purpose,
+          supersededRequest: false,
+        });
         return;
       }
-      latest.current.addToast(latest.current.t(purpose === 'ai_plan' ? 'aiSubscriptionCheckoutSuccess' : 'paySuccessPack'), 'success');
+      latest.current.addToast(
+        latest.current.t(
+          purpose === 'ai_plan'
+            ? 'aiSubscriptionCheckoutSuccess'
+            : purpose === 'service_booking'
+              ? 'bookingConfirmedTitle'
+              : 'paySuccessPack',
+        ),
+        'success',
+      );
       // The toast says it; the card stays only to tell a member that a bank-transfer request was cancelled.
-      setPaymentReturn(checkout.superseded_request ? { state: 'completed', purpose, supersededRequest: true } : null);
+      setPaymentReturn(
+        checkout.superseded_request
+          ? { state: 'completed', purpose: purpose === 'service_booking' ? 'credit_pack' : purpose, supersededRequest: true }
+          : null,
+      );
       latest.current.reloadPackMethods();
       latest.current.reloadPlanMethods();
       await latest.current.loadAll(true).catch(() => undefined);

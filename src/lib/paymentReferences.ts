@@ -1,9 +1,9 @@
 /**
  * Bank-transfer references on HIMMIH TRIP, with the member's name (20261106170000) and the moment and place of the request
  * (20261106170400): HP- for a plan, HK- for a credit pack, HT- for another payment HIMMIH TRIP asks for in the support
- * conversation, HA- for an HIMMIH Ads deposit, HB- / HC- for an HIMMIH Business plan / Panfilo.ai credits. Small helpers
- * shared by the member's screens (credits, "Pagar") and the staff queues that find a payment by its reference. Framework-
- * free: HIMMIH Ads and HIMMIH Business import it too.
+ * conversation, HA- for an HIMMIH Ads deposit, HB- / HC- for an HIMMIH Business plan / Panfilo.ai credits, HS- for a
+ * mentoring/service booking. Small helpers shared by the member's screens (credits, "Pagar", booking pay) and the staff
+ * queues that find a payment by its reference. Framework-free: HIMMIH Ads and HIMMIH Business import it too.
  */
 
 /**
@@ -57,8 +57,8 @@ export interface ParsedTransferReference {
  * PREFIX-NAME-CODE (20261106170000) and PREFIX-CODE (20261106160300). Spaces and lower case, as a reference is copied
  * from a statement, are fine.
  */
-const STAMPED = /^(H[ABCKPT])-([0-9A-Z]{6,8})((?:-[A-Z]+)*)-([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})(?:([NS])([0-9]{6})([EW])([0-9]{7}))?$/;
-const ISSUED_BEFORE = /^(H[ABCKPT])((?:-[A-Z]+)*)-([0-9A-Z]{6,8})$/;
+const STAMPED = /^(H[ABCKPST])-([0-9A-Z]{6,8})((?:-[A-Z]+)*)-([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})(?:([NS])([0-9]{6})([EW])([0-9]{7}))?$/;
+const ISSUED_BEFORE = /^(H[ABCKPST])((?:-[A-Z]+)*)-([0-9A-Z]{6,8})$/;
 
 /** The longest reference there is (a bank's remittance field; the database's own check is the same). */
 export const TRANSFER_REFERENCE_MAX_LENGTH = 140;

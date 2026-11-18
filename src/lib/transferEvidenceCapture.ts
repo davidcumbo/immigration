@@ -17,7 +17,7 @@ import { locateDevice, openFrontCamera, type DevicePosition } from './deviceCapt
  */
 
 /** The reference prefix the evidence is for: the request it will be stamped into. */
-export type TransferEvidencePurpose = 'HP' | 'HK' | 'HT' | 'HA' | 'HB' | 'HC';
+export type TransferEvidencePurpose = 'HP' | 'HK' | 'HT' | 'HA' | 'HB' | 'HC' | 'HS';
 
 /** A selfie in progress, handed to the app's host: it shows `stream` and calls `finish` once (null: no selfie). */
 export interface SelfieSession {

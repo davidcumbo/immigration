@@ -335,6 +335,29 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingI
   return parseBookingItem(result.data);
 }
 
+/**
+ * One booking as the server sees it for the signed-in viewer. Used after card confirm so the UI
+ * never invents "approved" — only HandyPay → payment_apply_session → payment_fulfill_service_booking does.
+ */
+export async function fetchBookingById(id: string): Promise<BookingItem | null> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const viewer = sessionData.session?.user?.id;
+  if (!viewer) return null;
+  const { data, error } = await supabase.rpc('booking_items', {
+    p_booking_ids: [id],
+    p_viewer: viewer,
+    p_viewer_role: 'customer',
+  });
+  if (error || !Array.isArray(data) || data.length === 0) return null;
+  try {
+    const row = data[0];
+    const item = row && typeof row === 'object' && 'item' in row ? (row as { item: unknown }).item : row;
+    return parseBookingItem(item);
+  } catch {
+    return null;
+  }
+}
+
 /** The specialist's answer to a request: approve it, or reject it with an optional reason. */
 export async function decideBooking(id: string, decision: 'approve' | 'reject', reason?: string | null): Promise<BookingItem> {
   const { data, error } = await supabase.rpc('booking_decide', { p_booking_id: id, p_decision: decision, p_reason: reason ?? null });
