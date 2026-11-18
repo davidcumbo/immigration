@@ -18,6 +18,12 @@ import { QUERY_TIMING } from '../lib/queryPolicy';
 import { useAuth } from '../lib/AuthContext';
 import { fetchSupportContactId } from '../lib/supportContact';
 import { hasSpecialistIdentity } from '../lib/specialistRegistration';
+import {
+  SPECIALIST_MIN_COMPANIONS,
+  hasCompanionsForSpecialist,
+} from '../lib/specialistCompanions';
+import { CompanionsGate } from '../components/CompanionsGate';
+import { useAccompanyRelationship } from '../hooks/useAccompanyRelationship';
 import { ProfessionalHub, useHubBusinessProfile } from './ProfessionalHub';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Avatar } from '../components/Avatar';
@@ -61,6 +67,7 @@ export function Dashboard() {
   // professional workspace used to be a tab in here (and a second panel inside
   // the public page); both are gone -- there is one workspace now.
   const { data: businessProfile, isLoading: loadingBusiness } = useHubBusinessProfile();
+  const accompanyRel = useAccompanyRelationship(user?.id, 'dashboard', { includeCounts: Boolean(user?.id) });
 
   async function fetchAdminId() {
     // Was a select on `profiles` by a hardcoded email, which stopped returning anything
@@ -212,6 +219,7 @@ export function Dashboard() {
   // person first (a specialist is never anonymous — the owner, 2026-10-22): without a name and a
   // photo the row leads to the editor instead of the registration.
   const identityComplete = hasSpecialistIdentity(profile);
+  const companionsEnough = hasCompanionsForSpecialist(accompanyRel.companionCount);
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
@@ -282,20 +290,31 @@ export function Dashboard() {
               <nav className="ui-card" aria-label={t('memberToolsGroup')}>
                 <DashboardLink icon={Compass} label={t('relocTab')} onClick={() => navigate('/my-journey?tab=relocation')} />
                 <DashboardLink icon={Settings} label={t('settings')} onClick={() => navigate('/settings')} />
-                {identityComplete ? (
-                  <DashboardLink
-                    icon={Briefcase}
-                    label={t('becomeSpecialist') || 'Tornar-me especialista'}
-                    desc={t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH TRIP analisa o pedido antes de a página ficar pública.'}
-                    onClick={() => navigate('/register-business')}
-                  />
-                ) : (
+                {!identityComplete ? (
                   <DashboardLink
                     icon={Pencil}
                     label={t('completeYourProfile') || 'Completa o teu perfil'}
                     desc={t('completeProfileToBecomeSpecialist') || 'Para te tornares especialista, o teu perfil precisa de um nome e de uma fotografia.'}
                     onClick={() => navigate('/profile/edit')}
                   />
+                ) : companionsEnough ? (
+                  <DashboardLink
+                    icon={Briefcase}
+                    label={t('becomeSpecialist') || 'Tornar-me especialista'}
+                    desc={t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH TRIP analisa o pedido antes de a página ficar pública.'}
+                    onClick={() => navigate('/register-business')}
+                  />
+                ) : null}
+                {identityComplete && !companionsEnough && user && (
+                  <div className="ui-list-row ui-list-notice">
+                    <CompanionsGate
+                      kind="specialist"
+                      companions={accompanyRel.companionCount}
+                      min={SPECIALIST_MIN_COMPANIONS}
+                      userId={user.id}
+                      className="ui-list-main space-y-3 py-2"
+                    />
+                  </div>
                 )}
                 <DashboardLink icon={LogOut} label={t('logout')} onClick={() => { void signOut(); }} />
               </nav>

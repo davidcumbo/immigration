@@ -15,7 +15,13 @@ import {
   CONFIRMATION_LABEL_KEYS, fetchMyServices, removeService, saveService, serviceErrorMessageKey, serviceStatusKey,
   type MyServices, type ServiceOwner,
 } from '../../lib/serviceCatalog';
+import {
+  SERVICE_CREATE_MIN_COMPANIONS,
+  hasCompanionsForServiceCreate,
+} from '../../lib/specialistCompanions';
+import { useAccompanyRelationship } from '../../hooks/useAccompanyRelationship';
 import { serviceFacts } from '../booking/ServiceCard';
+import { CompanionsGate } from '../CompanionsGate';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DashCard, DashCluster, DashFigure, DashGrid, DashPage } from '../../dashboard/DashKit';
 import { OfferFailure } from './OfferKit';
@@ -92,6 +98,8 @@ export function ServicesSection() {
   const viewerId = user?.id ?? '';
   const [editor, setEditor] = useState<{ service: ServiceOwner | null } | null>(null);
   const [removing, setRemoving] = useState<ServiceOwner | null>(null);
+  const accompanyRel = useAccompanyRelationship(viewerId || null, 'hub-services', { includeCounts: Boolean(viewerId) });
+  const canCreateService = hasCompanionsForServiceCreate(accompanyRel.companionCount);
 
   const { data, isError, refetch } = useQuery<MyServices>({
     queryKey: queryKeys.bookings.myServices(viewerId),
@@ -126,7 +134,10 @@ export function ServicesSection() {
 
   if (isError) return <OfferFailure onRetry={() => { void refetch(); }} />;
 
-  const create = () => setEditor({ service: null });
+  const create = () => {
+    if (!canCreateService) return;
+    setEditor({ service: null });
+  };
   const edit = (service: ServiceOwner) => setEditor({ service });
   const services = data?.services ?? [];
   const skeleton = <div className="dash-skeleton" style={{ height: 28 }} />;
@@ -145,6 +156,17 @@ export function ServicesSection() {
           </DashCard>
         )}
 
+        {!canCreateService && viewerId && (
+          <DashCard span={12} index={next()} title={t('serviceCompanionsGateTitle') || 'Ainda não podes criar serviços'}>
+            <CompanionsGate
+              kind="services"
+              companions={accompanyRel.companionCount}
+              min={SERVICE_CREATE_MIN_COMPANIONS}
+              userId={viewerId}
+            />
+          </DashCard>
+        )}
+
         <DashCluster span={12}>
           <DashCard index={next()} lift title={t('hubServicesActiveTitle')}>
             {data ? <DashFigure value={services.filter((service) => service.status === 'active' && !service.paused).length} small /> : skeleton}
@@ -156,7 +178,7 @@ export function ServicesSection() {
 
         <DashCard span={12} index={next()} className="hubd-offer-head" title={t('hubNavServices')} description={t('serviceListDesc')}
           action={(
-            <button type="button" className="dash-btn dash-btn--ink" onClick={create} disabled={!data}>
+            <button type="button" className="dash-btn dash-btn--ink" onClick={create} disabled={!data || !canCreateService}>
               <Plus size={14} aria-hidden="true" />
               {t('serviceCreate')}
             </button>
