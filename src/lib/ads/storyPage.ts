@@ -143,3 +143,33 @@ export function applyPageCommands(el: PageScrollElement, commands: readonly Page
     else el.scrollTo({ top: command.top, behavior: command.behavior });
   }
 }
+
+/**
+ * A short finger move finishes the page. Scroll-snap otherwise waits until the finger has
+ * crossed about half the screen, so a swipe on the side of the photo springs back unless
+ * it runs from the bottom to the top.
+ *
+ * Finger up is the next slide. Returns 0 when the gesture is a tap, sideways, or the
+ * browser has already carried the page past the snap line (that one must not be scrolled twice).
+ */
+export function flickPageDir(input: {
+  dx: number;
+  dy: number;
+  dt: number;
+  height: number;
+  scrollTop: number;
+  pageAt: number;
+}): -1 | 0 | 1 {
+  const { dx, dy, dt, height, scrollTop, pageAt } = input;
+  if (!(height > 0) || !Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(dt)) return 0;
+  const adx = Math.abs(dx);
+  const ady = Math.abs(dy);
+  if (ady <= adx) return 0;
+  if (Number.isFinite(scrollTop) && Number.isInteger(pageAt) && pageAt >= 0) {
+    if (Math.abs(scrollTop - pageAt * height) >= height * 0.45) return 0;
+  }
+  const quick = dt >= 0 && dt <= 280 && ady >= 16;
+  const clear = ady >= 32;
+  if (!quick && !clear) return 0;
+  return dy < 0 ? 1 : -1;
+}
