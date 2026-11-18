@@ -359,10 +359,8 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           // Clears the fixed Sidebar: its own left offset plus its width, so the
           // content starts flush against the rail instead of under it.
           (!isAuthPage && !isCallRoute) && "md:pl-[296px] lg:pl-[392px]",
-          // Matches BottomNav's own fixed offset (bottom-[1.25rem+inset] + its 34px)
-          // — grows past the plain 3.625rem only when a real safe-area inset is present
-          // (installed iOS standalone with a home indicator), a no-op everywhere else.
-          !isShortsRoute && !isMessagesRoute && !isChatOpenOnMobile && !isAuthPage && !isCallRoute && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
+          // Matches BottomNav (bottom 1.25rem + 44px pill + gap); grows with safe-area.
+          !isShortsRoute && !isMessagesRoute && !isChatOpenOnMobile && !isAuthPage && !isCallRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative",
           // Not on Shorts: it is a fixed full-screen canvas, and easing its padding away
           // (the Navbar's 2rem, on the way in from another page) slid every control 32px
