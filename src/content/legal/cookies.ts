@@ -75,7 +75,7 @@ const pt: SitePage = {
       id: 'third-party',
       heading: 'Conteúdos de terceiros',
       blocks: [
-        { type: 'p', text: 'Algumas páginas carregam conteúdos de terceiros: vídeos do YouTube, mapas (OpenStreetMap e MapTiler), bandeiras (FlagCDN), tipos de letra (Google Fonts) e a verificação anti-robô (Cloudflare Turnstile). Ao carregar um conteúdo, o fornecedor recebe o seu endereço IP e pode guardar os seus próprios cookies, segundo as suas políticas. Não controlamos esses cookies.' },
+        { type: 'p', text: 'Algumas páginas carregam conteúdos de terceiros: vídeos do YouTube, mapas (OpenStreetMap e MapTiler), bandeiras (FlagCDN), tipos de letra (Google Fonts) e a verificação anti-robô (Cloudflare Turnstile). Ao carregar um conteúdo, o fornecedor recebe o seu endereço IP e pode guardar os seus próprios cookies, segundo as suas políticas. Não controlamos esses cookies. Quando paga por cartão, sai da HIMMIH para a página de pagamento da HandyPay e da Stripe, que podem definir os seus próprios cookies segundo as suas políticas.' },
         { type: 'p', text: 'Veja a lista de prestadores na [Política de Privacidade](/privacy#sharing).' },
       ],
     },
@@ -190,7 +190,7 @@ const en: SitePage = {
       id: 'third-party',
       heading: 'Third-party content',
       blocks: [
-        { type: 'p', text: 'Some pages load third-party content: YouTube videos, maps (OpenStreetMap and MapTiler), flags (FlagCDN), fonts (Google Fonts) and the anti-bot check (Cloudflare Turnstile). When content loads, the provider receives your IP address and may store its own cookies, under its own policies. We do not control those cookies.' },
+        { type: 'p', text: 'Some pages load third-party content: YouTube videos, maps (OpenStreetMap and MapTiler), flags (FlagCDN), fonts (Google Fonts) and the anti-bot check (Cloudflare Turnstile). When content loads, the provider receives your IP address and may store its own cookies, under its own policies. We do not control those cookies. When you pay by card, you leave HIMMIH for the HandyPay and Stripe payment page, which may set its own cookies under its policies.' },
         { type: 'p', text: 'See the list of providers in the [Privacy Policy](/privacy#sharing).' },
       ],
     },
@@ -305,7 +305,7 @@ const fr: SitePage = {
       id: 'third-party',
       heading: 'Contenus de tiers',
       blocks: [
-        { type: 'p', text: "Certaines pages chargent des contenus de tiers : vidéos YouTube, cartes (OpenStreetMap et MapTiler), drapeaux (FlagCDN), polices (Google Fonts) et la vérification anti-robot (Cloudflare Turnstile). Au chargement d'un contenu, le fournisseur reçoit votre adresse IP et peut conserver ses propres cookies, selon ses politiques. Nous ne contrôlons pas ces cookies." },
+        { type: 'p', text: "Certaines pages chargent des contenus de tiers : vidéos YouTube, cartes (OpenStreetMap et MapTiler), drapeaux (FlagCDN), polices (Google Fonts) et la vérification anti-robot (Cloudflare Turnstile). Au chargement d'un contenu, le fournisseur reçoit votre adresse IP et peut conserver ses propres cookies, selon ses politiques. Nous ne contrôlons pas ces cookies. Lorsque vous payez par carte, vous quittez HIMMIH pour la page de paiement de HandyPay et de Stripe, qui peut définir ses propres cookies selon ses politiques." },
         { type: 'p', text: 'Consultez la liste des prestataires dans la [Politique de confidentialité](/privacy#sharing).' },
       ],
     },
@@ -420,7 +420,7 @@ const es: SitePage = {
       id: 'third-party',
       heading: 'Contenidos de terceros',
       blocks: [
-        { type: 'p', text: 'Algunas páginas cargan contenidos de terceros: vídeos de YouTube, mapas (OpenStreetMap y MapTiler), banderas (FlagCDN), tipos de letra (Google Fonts) y la verificación antirrobot (Cloudflare Turnstile). Al cargar un contenido, el proveedor recibe su dirección IP y puede guardar sus propias cookies, según sus políticas. No controlamos esas cookies.' },
+        { type: 'p', text: 'Algunas páginas cargan contenidos de terceros: vídeos de YouTube, mapas (OpenStreetMap y MapTiler), banderas (FlagCDN), tipos de letra (Google Fonts) y la verificación antirrobot (Cloudflare Turnstile). Al cargar un contenido, el proveedor recibe su dirección IP y puede guardar sus propias cookies, según sus políticas. No controlamos esas cookies. Cuando paga con tarjeta, sale de HIMMIH hacia la página de pago de HandyPay y de Stripe, que pueden definir sus propias cookies según sus políticas.' },
         { type: 'p', text: 'Consulte la lista de proveedores en la [Política de privacidad](/privacy#sharing).' },
       ],
     },
@@ -535,7 +535,7 @@ const sw: SitePage = {
       id: 'third-party',
       heading: 'Maudhui ya wahusika wengine',
       blocks: [
-        { type: 'p', text: 'Baadhi ya kurasa hupakia maudhui ya wahusika wengine: video za YouTube, ramani (OpenStreetMap na MapTiler), bendera (FlagCDN), fonti (Google Fonts) na ukaguzi dhidi ya roboti (Cloudflare Turnstile). Maudhui yanapopakiwa, mtoa huduma anapokea anwani yako ya IP na anaweza kuhifadhi vidakuzi vyake mwenyewe, chini ya sera zake. Hatudhibiti vidakuzi hivyo.' },
+        { type: 'p', text: 'Baadhi ya kurasa hupakia maudhui ya wahusika wengine: video za YouTube, ramani (OpenStreetMap na MapTiler), bendera (FlagCDN), fonti (Google Fonts) na ukaguzi dhidi ya roboti (Cloudflare Turnstile). Maudhui yanapopakiwa, mtoa huduma anapokea anwani yako ya IP na anaweza kuhifadhi vidakuzi vyake mwenyewe, chini ya sera zake. Hatudhibiti vidakuzi hivyo. Unapolipa kwa kadi, unaondoka HIMMIH kwenda ukurasa wa malipo wa HandyPay na Stripe, ambao unaweza kuweka vidakuzi vyake chini ya sera zake.' },
         { type: 'p', text: 'Tazama orodha ya watoa huduma katika [Sera ya Faragha](/privacy#sharing).' },
       ],
     },

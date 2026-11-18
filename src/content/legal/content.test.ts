@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LANGUAGES } from '../../lib/i18n/language';
 import { PAGE_UPDATED } from './dates';
-import { CONTACT_ADDRESSES } from './entity';
+import { CONTACT_ADDRESSES, LEGAL_ENTITY } from './entity';
 import { SITE_PAGES, SITE_PATHS, getSitePage, relatedSlugs, slugForPath, toLang } from './index';
 import { findInvalidInline } from './inline';
 import { blockTexts, pageTexts, wordCount } from './text';
@@ -275,6 +275,18 @@ describe('the institutional pages: honest claims (owner rules and what the code 
     };
     for (const lang of LANGS) {
       expect(pageTexts(SITE_PAGES.privacy[lang]).join(' '), lang).toMatch(namesIt[lang]);
+    }
+  });
+
+  it('names HandyPay on Terms, Privacy and Cookies, and still names no seller in the source', () => {
+    expect(LEGAL_ENTITY.companyName).toBeNull();
+    expect(LEGAL_ENTITY.registeredOffice).toBeNull();
+    expect(LEGAL_ENTITY.registrationNumber).toBeNull();
+    expect(LEGAL_ENTITY.governingLaw).toBeNull();
+    for (const lang of LANGS) {
+      for (const slug of ['terms', 'privacy', 'cookies'] as const) {
+        expect(pageTexts(SITE_PAGES[slug][lang]).join(' '), `${slug}/${lang}`).toMatch(/HandyPay/);
+      }
     }
   });
 

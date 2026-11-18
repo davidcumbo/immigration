@@ -150,9 +150,9 @@ const pt: SitePage = {
       id: 'payments',
       heading: 'Pagamentos, créditos de IA e subscrições',
       blocks: [
-        { type: 'p', text: 'Algumas funcionalidades podem ser pagas, como créditos ou planos de IA. Antes de confirmar, mostramos o preço, a moeda e o que está incluído. Os pagamentos por cartão são processados pela Stripe; a HIMMIH TRIP não recebe nem guarda os dados completos do seu cartão.' },
+        { type: 'p', text: 'Algumas funcionalidades podem ser pagas, como créditos ou planos de IA. Antes de confirmar, mostramos o preço, a moeda e o que está incluído: esse é o valor dessa operação, e o comprovativo do cartão é o que a página de pagamento envia. Pode pagar por cartão ou por transferência bancária. O cartão é processado pela HandyPay, que utiliza a Stripe; a HIMMIH TRIP não recebe nem guarda os dados completos do seu cartão. As transferências bancárias são confirmadas manualmente pela equipa.' },
         { type: 'p', text: 'Os créditos e os planos aplicam-se à sua conta, não são transmissíveis e não são convertíveis em dinheiro, salvo quando a lei exigir de outra forma. Podemos alterar preços e limites para o futuro, informando-o antes de a alteração o afetar.' },
-        { type: 'p', text: 'Os direitos que tem como consumidor, incluindo qualquer direito de livre resolução ou de reembolso que a lei do seu país preveja, mantêm-se. Para pedir um reembolso, ou se detetar uma cobrança que não reconhece, contacte o suporte.' },
+        { type: 'p', text: 'Os direitos que tem como consumidor, incluindo qualquer direito de livre resolução ou de reembolso que a lei do seu país preveja, mantêm-se e prevalecem sobre estas condições. Para cancelar uma renovação, pedir um reembolso ou se detetar uma cobrança que não reconhece, contacte o suporte. Tratamos o pedido com o prestador de pagamentos. Se não ficar resolvido, pode recorrer à autoridade de consumo do seu país.' },
         { type: 'p', text: 'As consultas com especialistas não são pagas através da HIMMIH TRIP (ver «Especialistas, organizações e outros terceiros»).' },
       ],
     },
@@ -162,7 +162,7 @@ const pt: SitePage = {
       blocks: [
         { type: 'p', text: 'Se criar uma organização no HIMMIH Business, declara ter autoridade para o fazer e que os dados da organização são verdadeiros. Podemos pedir documentos para a verificar e recusar, suspender ou retirar a verificação. Os dados fiscais que fornecer são guardados em separado, com acesso restrito.' },
         { type: 'p', text: 'Se anunciar no HIMMIH Ads, os anúncios têm de cumprir as políticas de publicidade, que incluem regras reforçadas para setores sensíveis (como imigração, educação, seguros, serviços financeiros e alojamento). Revemos os anúncios e podemos recusá-los ou retirá-los. Não segmentamos por categorias sensíveis e quem sabemos ter menos de 18 anos só vê anúncios contextuais.' },
-        { type: 'p', text: 'Os depósitos do HIMMIH Ads são pagos por cartão através da Stripe, nas condições mostradas antes do pagamento.' },
+        { type: 'p', text: 'Os depósitos do HIMMIH Ads são pagos por cartão através da HandyPay, que utiliza a Stripe, nas condições mostradas antes do pagamento. A HIMMIH TRIP não recebe nem guarda os dados completos do cartão.' },
       ],
     },
     {
@@ -355,9 +355,9 @@ const en: SitePage = {
       id: 'payments',
       heading: 'Payments, AI credits and subscriptions',
       blocks: [
-        { type: 'p', text: 'Some features may be paid, such as AI credits or plans. Before you confirm, we show the price, the currency and what is included. Card payments are processed by Stripe; HIMMIH TRIP does not receive or store your full card details.' },
+        { type: 'p', text: 'Some features may be paid, such as AI credits or plans. Before you confirm, we show the price, the currency and what is included: that is the amount of the operation, and the card receipt is the one the payment page sends. You can pay by card or by bank transfer. The card is processed by HandyPay, which uses Stripe; HIMMIH TRIP does not receive or store your full card details. Bank transfers are confirmed manually by the team.' },
         { type: 'p', text: 'Credits and plans apply to your account, are not transferable and cannot be converted into money, unless the law requires otherwise. We may change prices and limits for the future, telling you before the change affects you.' },
-        { type: 'p', text: 'The rights you have as a consumer, including any right of withdrawal or refund that the law of your country provides, remain. To ask for a refund, or if you see a charge you do not recognize, contact support.' },
+        { type: 'p', text: 'The rights you have as a consumer, including any right of withdrawal or refund that the law of your country provides, remain and prevail over these terms. To cancel a renewal, ask for a refund, or if you see a charge you do not recognize, contact support. We handle the request with the payment provider. If it is not resolved, you can turn to the consumer authority in your country.' },
         { type: 'p', text: 'Consultations with specialists are not paid through HIMMIH TRIP (see "Specialists, organizations and other third parties").' },
       ],
     },
@@ -367,7 +367,7 @@ const en: SitePage = {
       blocks: [
         { type: 'p', text: 'If you create an organization on HIMMIH Business, you state that you have the authority to do so and that the organization\'s details are true. We may ask for documents to verify it, and refuse, suspend or withdraw verification. Tax details you provide are stored separately, with restricted access.' },
         { type: 'p', text: 'If you advertise on HIMMIH Ads, your ads must comply with the advertising policies, which include stricter rules for sensitive sectors (such as immigration, education, insurance, financial services and housing). We review ads and may refuse or remove them. We do not target by sensitive categories, and people we know to be under 18 see only contextual ads.' },
-        { type: 'p', text: 'HIMMIH Ads deposits are paid by card through Stripe, on the terms shown before payment.' },
+        { type: 'p', text: 'HIMMIH Ads deposits are paid by card through HandyPay, which uses Stripe, on the terms shown before payment. HIMMIH TRIP does not receive or store the full card details.' },
       ],
     },
     {
@@ -560,9 +560,9 @@ const fr: SitePage = {
       id: 'payments',
       heading: "Paiements, crédits d'IA et abonnements",
       blocks: [
-        { type: 'p', text: "Certaines fonctionnalités peuvent être payantes, comme les crédits ou les forfaits d'IA. Avant de confirmer, nous affichons le prix, la devise et ce qui est inclus. Les paiements par carte sont traités par Stripe ; HIMMIH TRIP ne reçoit ni ne conserve les données complètes de votre carte." },
+        { type: 'p', text: "Certaines fonctionnalités peuvent être payantes, comme les crédits ou les forfaits d'IA. Avant de confirmer, nous affichons le prix, la devise et ce qui est inclus. C'est le montant de l'opération, et le reçu de la carte est celui qu'envoie la page de paiement. Vous pouvez payer par carte ou par virement. La carte est traitée par HandyPay, qui s'appuie sur Stripe ; HIMMIH TRIP ne reçoit ni ne conserve les données complètes de votre carte. Les virements sont confirmés manuellement par l'équipe." },
         { type: 'p', text: "Les crédits et les forfaits s'appliquent à votre compte, ne sont pas transmissibles et ne peuvent pas être convertis en argent, sauf si la loi en dispose autrement. Nous pouvons modifier les prix et les limites pour l'avenir, en vous prévenant avant que la modification ne vous concerne." },
-        { type: 'p', text: "Les droits dont vous disposez en tant que consommateur, y compris tout droit de rétractation ou de remboursement prévu par la loi de votre pays, sont maintenus. Pour demander un remboursement, ou si vous constatez un prélèvement que vous ne reconnaissez pas, contactez le support." },
+        { type: 'p', text: "Les droits dont vous disposez en tant que consommateur, y compris tout droit de rétractation ou de remboursement prévu par la loi de votre pays, sont maintenus et prévalent sur ces conditions. Pour annuler un renouvellement, demander un remboursement, ou si vous constatez un prélèvement que vous ne reconnaissez pas, contactez le support. Nous traitons la demande avec le prestataire de paiement. Si elle n'est pas résolue, vous pouvez vous adresser à l'autorité de consommation de votre pays." },
         { type: 'p', text: "Les consultations avec des spécialistes ne sont pas payées via HIMMIH TRIP (voir « Spécialistes, organisations et autres tiers »)." },
       ],
     },
@@ -572,7 +572,7 @@ const fr: SitePage = {
       blocks: [
         { type: 'p', text: "Si vous créez une organisation sur HIMMIH Business, vous déclarez avoir le pouvoir de le faire et que les informations de l'organisation sont exactes. Nous pouvons demander des documents pour la vérifier, et refuser, suspendre ou retirer la vérification. Les données fiscales que vous fournissez sont conservées séparément, avec un accès restreint." },
         { type: 'p', text: "Si vous faites de la publicité sur HIMMIH Ads, vos annonces doivent respecter les politiques publicitaires, qui comprennent des règles renforcées pour les secteurs sensibles (comme l'immigration, la formation, l'assurance, les services financiers et le logement). Nous examinons les annonces et pouvons les refuser ou les retirer. Nous ne ciblons pas selon des catégories sensibles et les personnes que nous savons mineures ne voient que des annonces contextuelles." },
-        { type: 'p', text: "Les dépôts HIMMIH Ads sont payés par carte via Stripe, aux conditions affichées avant le paiement." },
+        { type: 'p', text: "Les dépôts HIMMIH Ads sont payés par carte via HandyPay, qui s'appuie sur Stripe, aux conditions affichées avant le paiement. HIMMIH TRIP ne reçoit ni ne conserve les données complètes de la carte." },
       ],
     },
     {
@@ -765,9 +765,9 @@ const es: SitePage = {
       id: 'payments',
       heading: 'Pagos, créditos de IA y suscripciones',
       blocks: [
-        { type: 'p', text: 'Algunas funciones pueden ser de pago, como los créditos o planes de IA. Antes de confirmar, mostramos el precio, la moneda y lo que incluye. Los pagos con tarjeta los procesa Stripe; HIMMIH TRIP no recibe ni guarda los datos completos de su tarjeta.' },
+        { type: 'p', text: 'Algunas funciones pueden ser de pago, como los créditos o planes de IA. Antes de confirmar, mostramos el precio, la moneda y lo que incluye. Ese es el importe de la operación, y el comprobante de la tarjeta es el que envía la página de pago. Puede pagar con tarjeta o por transferencia bancaria. La tarjeta la procesa HandyPay, que utiliza Stripe; HIMMIH TRIP no recibe ni guarda los datos completos de su tarjeta. Las transferencias bancarias las confirma el equipo manualmente.' },
         { type: 'p', text: 'Los créditos y los planes se aplican a su cuenta, no son transferibles y no son convertibles en dinero, salvo que la ley exija otra cosa. Podemos cambiar precios y límites para el futuro, informándole antes de que el cambio le afecte.' },
-        { type: 'p', text: 'Se mantienen los derechos que tiene como consumidor, incluido cualquier derecho de desistimiento o de reembolso que prevea la ley de su país. Para pedir un reembolso, o si detecta un cargo que no reconoce, contacte con el soporte.' },
+        { type: 'p', text: 'Se mantienen los derechos que tiene como consumidor, incluido cualquier derecho de desistimiento o de reembolso que prevea la ley de su país, y prevalecen sobre estas condiciones. Para cancelar una renovación, pedir un reembolso o si detecta un cargo que no reconoce, contacte con el soporte. Tratamos la solicitud con el prestador de pagos. Si no queda resuelta, puede acudir a la autoridad de consumo de su país.' },
         { type: 'p', text: 'Las consultas con especialistas no se pagan a través de HIMMIH TRIP (véase «Especialistas, organizaciones y otros terceros»).' },
       ],
     },
@@ -777,7 +777,7 @@ const es: SitePage = {
       blocks: [
         { type: 'p', text: 'Si crea una organización en HIMMIH Business, declara tener autoridad para hacerlo y que los datos de la organización son veraces. Podemos pedir documentos para verificarla y rechazar, suspender o retirar la verificación. Los datos fiscales que facilite se guardan por separado, con acceso restringido.' },
         { type: 'p', text: 'Si anuncia en HIMMIH Ads, sus anuncios deben cumplir las políticas de publicidad, que incluyen reglas reforzadas para sectores sensibles (como inmigración, educación, seguros, servicios financieros y alojamiento). Revisamos los anuncios y podemos rechazarlos o retirarlos. No segmentamos por categorías sensibles y quienes sabemos que son menores de 18 años solo ven anuncios contextuales.' },
-        { type: 'p', text: 'Los depósitos de HIMMIH Ads se pagan con tarjeta a través de Stripe, en las condiciones mostradas antes del pago.' },
+        { type: 'p', text: 'Los depósitos de HIMMIH Ads se pagan con tarjeta a través de HandyPay, que utiliza Stripe, en las condiciones mostradas antes del pago. HIMMIH TRIP no recibe ni guarda los datos completos de la tarjeta.' },
       ],
     },
     {
@@ -970,9 +970,9 @@ const sw: SitePage = {
       id: 'payments',
       heading: 'Malipo, krediti za AI na usajili wa kulipia',
       blocks: [
-        { type: 'p', text: 'Baadhi ya vipengele vinaweza kuwa vya kulipia, kama krediti za AI au mipango. Kabla hujathibitisha, tunaonyesha bei, sarafu na kinachojumuishwa. Malipo kwa kadi yanashughulikiwa na Stripe; HIMMIH TRIP haipokei wala haihifadhi maelezo kamili ya kadi yako.' },
+        { type: 'p', text: 'Baadhi ya vipengele vinaweza kuwa vya kulipia, kama krediti za AI au mipango. Kabla hujathibitisha, tunaonyesha bei, sarafu na kinachojumuishwa. Hicho ndicho kiasi cha muamala, na risiti ya kadi ni ile ukurasa wa malipo hutuma. Unaweza kulipa kwa kadi au kwa uhamisho wa benki. Kadi inashughulikiwa na HandyPay, inayotumia Stripe; HIMMIH TRIP haipokei wala haihifadhi maelezo kamili ya kadi yako. Uhamisho wa benki unathibitishwa na timu kwa mkono.' },
         { type: 'p', text: 'Krediti na mipango vinatumika kwa akaunti yako, haviwezi kuhamishwa na haviwezi kubadilishwa kuwa pesa, isipokuwa pale sheria inapotaka vinginevyo. Tunaweza kubadilisha bei na vikomo kwa siku zijazo, tukikujulisha kabla mabadiliko hayajakuathiri.' },
-        { type: 'p', text: 'Haki ulizonazo kama mlaji, ikiwemo haki yoyote ya kujitoa au ya kurejeshewa pesa ambayo sheria ya nchi yako inatoa, zinabaki. Ili kuomba kurejeshewa pesa, au ukiona malipo usiyoyatambua, wasiliana na huduma kwa wateja.' },
+        { type: 'p', text: 'Haki ulizonazo kama mlaji, ikiwemo haki yoyote ya kujitoa au ya kurejeshewa pesa ambayo sheria ya nchi yako inatoa, zinabaki na zinashinda masharti haya. Ili kughairi upyaishaji, kuomba kurejeshewa pesa, au ukiona malipo usiyoyatambua, wasiliana na huduma kwa wateja. Tunashughulikia ombi hilo na mtoa huduma wa malipo. Lisipotatuliwa, unaweza kwenda kwa mamlaka ya mlaji katika nchi yako.' },
         { type: 'p', text: 'Mashauriano na wataalamu hayalipwi kupitia HIMMIH TRIP (tazama "Wataalamu, mashirika na wahusika wengine").' },
       ],
     },
@@ -982,7 +982,7 @@ const sw: SitePage = {
       blocks: [
         { type: 'p', text: 'Ukiunda shirika kwenye HIMMIH Business, unathibitisha kwamba una mamlaka ya kufanya hivyo na kwamba maelezo ya shirika ni ya kweli. Tunaweza kuomba nyaraka ili kulithibitisha, na kukataa, kusimamisha au kuondoa uthibitishaji. Maelezo ya kodi unayotoa yanahifadhiwa kando, kwa ufikiaji uliowekewa mipaka.' },
         { type: 'p', text: 'Ukitangaza kwenye HIMMIH Ads, matangazo yako lazima yatii sera za matangazo, zinazojumuisha kanuni kali zaidi kwa sekta nyeti (kama uhamiaji, elimu, bima, huduma za kifedha na makazi). Tunakagua matangazo na tunaweza kuyakataa au kuyaondoa. Hatulengi kwa makundi nyeti, na watu tunaowajua kuwa chini ya miaka 18 wanaona matangazo ya kimuktadha pekee.' },
-        { type: 'p', text: 'Amana za HIMMIH Ads zinalipwa kwa kadi kupitia Stripe, kwa masharti yanayoonyeshwa kabla ya malipo.' },
+        { type: 'p', text: 'Amana za HIMMIH Ads zinalipwa kwa kadi kupitia HandyPay, inayotumia Stripe, kwa masharti yanayoonyeshwa kabla ya malipo. HIMMIH TRIP haipokei wala haihifadhi maelezo kamili ya kadi.' },
       ],
     },
     {

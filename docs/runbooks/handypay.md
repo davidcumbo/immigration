@@ -181,6 +181,8 @@ Order, each step its own go:
 
 ## 3a. The first slice is built from release/hp-s1: the legal text stays out, and how it comes back
 
+**Published 2026-11-18, by the owner, while card stays closed.** Terms, Privacy and Cookies name HandyPay (which uses Stripe) in five languages. Do not strip that text to make `legal-release-check.mjs dark` pass: dark mode fails on this source on purpose. Card opening is still step 12. The seller's name, office, registration number and governing law are empty until they are typed in Admin → Geral → Vendedor. Until then the Terms name no company and keep the generic governing-law sentence.
+
 Why. `cf:deploy` and `pages:deploy` both run `vite build && build:seo`, and the Terms, Privacy and
 Cookies pages are built from `src/content/legal/**` (Portuguese prerendered into `dist/*.html`, the other
 three languages inside the JavaScript chunks; the Worker serves the same `dist`, and the sitemap reads the
@@ -239,8 +241,7 @@ To take the text down again: revert the step-10a commit and redeploy both, with 
    are as designed. A manual request, the support chat, the claim, the fulfil and the activate still
    work: run the manual live suite once more. The only differences staff see: the Credits overview title
    "Card sales", the "Card payments" tab in the console and the attention card on the admin home (hidden
-   until something needs attention). Run `node scripts/legal-release-check.mjs dark` on the build that
-   was uploaded (section 3a): the Terms, Privacy and Cookies pages must not name HandyPay yet.
+   until something needs attention). The Terms, Privacy and Cookies pages name HandyPay (published 2026-11-18). Do not run `legal-release-check.mjs dark` against this source, and do not remove that text to make the dark check pass. Card stays closed until step 12.
 1. **Register the webhook endpoint** with the live key (the owner or an engineer; the key is never
    typed into a shared log), only after the Worker with the webhook handler is live and the secret can
    be stored in the same sitting, or deliveries meet a 404. Preferred:
@@ -308,11 +309,7 @@ To take the text down again: revert the step-10a commit and redeploy both, with 
    (`SameSite=Strict`) is added when the Ads USD slice exists.
 10. **Disputes and matching** (gate G5). The sandbox probes P8 and P9 show that a refund and a dispute
     resolve to our checkout; if they do not, packs above a stated value and `ad_deposit` stay out.
-10a. **Legal text release** (gates G9 and G10 are yes). After the observations of steps 6 to 10 (the real
-    checkout host, the receipt, the refund timing, the dispute behaviour) and BEFORE the first opening
-    at step 12, so the text describes what was seen and goes out once, with its dates and its member
-    announcement: follow section 3a, "Bringing the text back". The Terms and Privacy then say that
-    members can pay by card; until step 12 only admins can.
+10a. **Legal text** — published 2026-11-18 while card stays closed (owner request). The Terms, Privacy and Cookies pages name HandyPay. Gates G9 and G10 (refund wording the owner approved as a timetable, and a named seller) are still open: the published refund text keeps statutory rights and support, and the seller fields in Admin → Geral stay empty until filled. Do not revert the pages to satisfy the dark check. Card opening remains step 12.
 11. **Ads** (only with prerequisite 1, G5 and the Ads USD slice): a USD Ads account, the minimum
     deposit, the same checks, then `ad_deposit` into `card_purposes`, and the Terms sentence that names
     HandyPay for Ads deposits as its own dated change (the text of 10a names no method for Ads). The Ads bank transfer is switched

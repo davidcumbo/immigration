@@ -260,9 +260,14 @@ export interface SitePageViewProps {
   interactive?: boolean;
   /** Create-account and sign-in buttons under the About hero: for visitors who are signed out. */
   showSignUp?: boolean;
+  /**
+   * Filled only in the browser, after the admin saves a seller. The prerender has none, so the
+   * static page keeps the generic clause until the next build.
+   */
+  seller?: { operator: string | null; law: string | null } | null;
 }
 
-export function SitePageView({ page, year, interactive = false, showSignUp = false }: SitePageViewProps) {
+export function SitePageView({ page, year, interactive = false, showSignUp = false, seller = null }: SitePageViewProps) {
   const ui = LEGAL_UI[page.lang];
   const isAbout = page.layout === 'about';
   const minutes = readingMinutes(page);
@@ -326,7 +331,16 @@ export function SitePageView({ page, year, interactive = false, showSignUp = fal
             {page.sections.map((section) => (
               <section key={section.id} id={section.id} className="lp-section" aria-labelledby={`${section.id}-heading`}>
                 <h2 id={`${section.id}-heading`} className="lp-h2">{section.heading}</h2>
-                {section.blocks.map((block, index) => <BlockView key={index} block={block} ui={ui} />)}
+                {section.blocks.map((block, index) => (
+                  <Fragment key={index}>
+                    {seller?.law && section.id === 'governing-law' && index === 0 && block.type === 'p'
+                      ? <p>{seller.law}</p>
+                      : <BlockView block={block} ui={ui} />}
+                    {seller?.operator && index === 0 && (section.id === 'service' || section.id === 'controller')
+                      ? <p>{seller.operator}</p>
+                      : null}
+                  </Fragment>
+                ))}
               </section>
             ))}
           </div>
