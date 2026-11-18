@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Avatar } from './Avatar';
@@ -9,7 +9,12 @@ import { AccompanyButton } from './AccompanyButton';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { queryKeys } from '../lib/queryKeys';
-import { fetchAccompanying, fetchCompanions, seedAccompanyStatuses } from '../lib/recommendations/accompany';
+import {
+  COMPANIONS_PAGE_SIZE,
+  fetchAccompanying,
+  fetchCompanions,
+  seedAccompanyStatuses,
+} from '../lib/recommendations/accompany';
 
 /**
  * Companheiros / Acompanhando — the list a profile's counter row opens.
@@ -19,50 +24,93 @@ import { fetchAccompanying, fetchCompanions, seedAccompanyStatuses } from '../li
  * the server (list_companions/list_accompanying) has already filtered out anything the
  * VIEWER should not see (blocked either direction, banned, inactive) before this ever
  * renders a row.
+ *
+ * Pages of COMPANIONS_PAGE_SIZE arrive as the list scrolls — never the whole graph at once.
+ * The head shows `totalCount` from the profile counters (the full number), not the loaded page.
  */
 export function CompanionsListSheet({
   userId,
   kind,
   open,
   onClose,
+  totalCount,
 }: {
   userId: string;
   kind: 'companions' | 'accompanying';
   open: boolean;
   onClose: () => void;
+  /** Authoritative profile counter — shown in the head even while only the first page is loaded. */
+  totalCount?: number | null;
 }) {
   const { t } = useLanguage();
   const { session } = useAuth();
   const viewerId = session?.user?.id;
 
   const queryClient = useQueryClient();
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   // The list outlives its rows' statuses: the sheet stays mounted on the profile while closed, so
   // the list is held, while a status leaves the cache five minutes after its row does. Reopened
   // later, the list refetches behind the rows it still draws — and the rows wait for it
   // (`awaitingList`) instead of each asking for its status: its answer seeds them all.
-  const { data, isLoading, isFetching } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+  } = useInfiniteQuery({
     queryKey:
       kind === 'companions'
         ? queryKeys.accompany.companions(viewerId, userId)
         : queryKeys.accompany.accompanying(viewerId, userId),
-    queryFn: async () => {
+    queryFn: async ({ pageParam }) => {
       const startedAt = Date.now();
-      const list = await (kind === 'companions' ? fetchCompanions(userId) : fetchAccompanying(userId));
+      const offset = typeof pageParam === 'number' ? pageParam : 0;
+      const list = await (kind === 'companions'
+        ? fetchCompanions(userId, COMPANIONS_PAGE_SIZE, offset)
+        : fetchAccompanying(userId, COMPANIONS_PAGE_SIZE, offset));
       // Each row already says whether the viewer accompanies it, so its button asks nothing.
       seedAccompanyStatuses(queryClient, viewerId, list.map((row) => [row.id, { following: row.accompanying }]), startedAt);
       return list;
     },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) => {
+      if (lastPage.length < COMPANIONS_PAGE_SIZE) return undefined;
+      return allPages.reduce((sum, page) => sum + page.length, 0);
+    },
     enabled: open && Boolean(viewerId) && Boolean(userId),
   });
 
-  const rows = data ?? [];
+  const rows = data?.pages.flatMap((page) => page) ?? [];
+  const headCount = typeof totalCount === 'number' && Number.isFinite(totalCount)
+    ? Math.max(0, Math.floor(totalCount))
+    : rows.length;
   const title =
     kind === 'companions' ? t('companions') || 'Companheiros' : t('accompanying') || 'Acompanhando';
   const emptyText =
     kind === 'companions'
       ? t('noCompanionsYet') || 'Ainda sem companheiros.'
       : t('noAccompanyingYet') || 'Ainda não acompanha ninguém.';
+
+  useEffect(() => {
+    if (!open || !hasNextPage || isFetchingNextPage) return;
+    const root = listRef.current;
+    const sentinel = sentinelRef.current;
+    if (!root || !sentinel || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        void fetchNextPage();
+      },
+      { root, rootMargin: '160px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [open, hasNextPage, isFetchingNextPage, fetchNextPage, rows.length]);
 
   return createPortal(
     <AnimatePresence>
@@ -91,14 +139,14 @@ export function CompanionsListSheet({
             {/* The platform's sheet head: title centred, round control right, the grip on a phone. */}
             <div className="ui-sheet-head">
               <h3 className="ui-section-label">
-                {title} · {rows.length}
+                {title} · {headCount}
               </h3>
               <button onClick={onClose} aria-label={t('close') || 'Fechar'} className="ui-control">
                 <X size={18} />
               </button>
             </div>
 
-            <div className="custom-scrollbar flex-1 overflow-y-auto px-2 pb-2 pt-1">
+            <div ref={listRef} className="custom-scrollbar flex-1 overflow-y-auto px-2 pb-2 pt-1">
               {isLoading ? (
                 <div className="flex items-center justify-center py-10 text-muted-foreground">
                   <Loader2 size={20} className="animate-spin" />
@@ -135,10 +183,16 @@ export function CompanionsListSheet({
                         </span>
                       </Link>
                       {row.id !== viewerId && (
-                        <AccompanyButton userId={row.id} userName={row.fullName} size="sm" surface="companions_list" awaitingList={isFetching} />
+                        <AccompanyButton userId={row.id} userName={row.fullName} size="sm" surface="companions_list" awaitingList={isFetching && !isFetchingNextPage} />
                       )}
                     </div>
                   ))}
+                  <div ref={sentinelRef} className="h-px w-full" aria-hidden="true" />
+                  {isFetchingNextPage && (
+                    <div className="flex justify-center py-3" role="status" aria-label={t('loading') || 'A carregar'}>
+                      <Loader2 size={16} className="animate-spin text-muted-foreground" />
+                    </div>
+                  )}
                 </div>
               )}
             </div>

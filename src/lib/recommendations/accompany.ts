@@ -104,10 +104,13 @@ export function seedAccompanyStatuses(
   }
 }
 
+/** Page size for Companheiros / Acompanhando sheets (matches RPC default; server caps at 100). */
+export const COMPANIONS_PAGE_SIZE = 40;
+
 /** Companheiros: who accompanies this profile. */
 export async function fetchCompanions(
   userId: string,
-  limit = 40,
+  limit = COMPANIONS_PAGE_SIZE,
   offset = 0
 ): Promise<Companion[]> {
   try {
@@ -126,7 +129,7 @@ export async function fetchCompanions(
 /** Acompanhando: who this profile accompanies. */
 export async function fetchAccompanying(
   userId: string,
-  limit = 40,
+  limit = COMPANIONS_PAGE_SIZE,
   offset = 0
 ): Promise<Companion[]> {
   try {
