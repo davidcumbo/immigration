@@ -254,7 +254,7 @@ body .ui-page .saved-tile:focus-visible {
    desktop sidebar instead of centring on the whole window. */
 .saved-selectbar {
   position: sticky;
-  bottom: calc(3.625rem + env(safe-area-inset-bottom) + 12px);
+  bottom: calc(1.25rem + 44px + 0.5rem + env(safe-area-inset-bottom) + 12px);
   z-index: 30;
   display: flex;
   align-items: center;
@@ -350,7 +350,7 @@ body .saved-cover-option[aria-pressed="true"] { border-color: var(--color-accent
 .saved-snackbar {
   position: fixed;
   left: 50%;
-  bottom: calc(3.625rem + env(safe-area-inset-bottom) + 12px);
+  bottom: calc(1.25rem + 44px + 0.5rem + env(safe-area-inset-bottom) + 12px);
   z-index: 160;
   display: flex;
   align-items: center;

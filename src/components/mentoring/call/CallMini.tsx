@@ -18,9 +18,9 @@ function readSafeInsets(): { top: number; bottom: number } {
 const PHONE = { width: 112, height: 160 };
 const DESKTOP = { width: 176, height: 248 };
 const MARGIN = 12;
-/** The top bar (2rem, App.tsx) and the phone's bottom bar (3.625rem with its float, BottomNav): the window stays clear of both. */
+/** The top bar (2rem, App.tsx) and the phone's bottom bar (1.25rem + 44px pill + gap, BottomNav): the window stays clear of both. */
 const NAVBAR_PX = 32;
-const BOTTOM_NAV_PX = 58;
+const BOTTOM_NAV_PX = 72; // 1.25rem + 44px pill + 0.5rem gap (matches App.tsx)
 
 interface Layout {
   size: { width: number; height: number };
