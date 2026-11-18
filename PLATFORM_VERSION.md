@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.152** |
-| **Name** | Service booking payments |
+| **Version** | **1.0.153** |
+| **Name** | Service booking card reaches HandyPay |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.153 contents
+
+- Card checkout for `service_booking` uses the same HandyPay hosted path as credit packs (wellFormed accepted the booking id; begin RPC + session attach unchanged)
 
 ## 1.0.152 contents
 
