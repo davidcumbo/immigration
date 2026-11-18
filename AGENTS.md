@@ -26,6 +26,13 @@ tree and production (Cloudflare Workers/Pages) must stay aligned with that tip.
   `npm run pages:deploy -- --project-name=immi7 --branch=main`. Full steps:
   `.cursor/rules/production-deploy-path.mdc` (alwaysApply).
 
+# Locked behaviours (never regress)
+
+Owner locks in `.cursor/rules/` (`alwaysApply`). Do not undo them in later commits or deploys:
+
+- **Stories swipe / cube / carousel** — `.cursor/rules/story-page-turn-cube.mdc` (1.0.144–1.0.147)
+- **Home feed never blanks on empty degraded aggregator** — `.cursor/rules/home-feed-empty-never-blank.mdc` (1.0.148): `X-Home-Degraded: empty` → unavailable → fall through; empty ready feed shows retry
+
 # Styling and Branding Guidelines
 
 Always respect the following design instructions to maintain a cohesive, professional visual identity:
