@@ -30,7 +30,18 @@ import {
   seedStoryAdSlide,
   type StorySlide,
 } from '../lib/ads/storiesPlan';
-import { nextStoryPage, storyPageIndex } from '../lib/ads/storyPage';
+import {
+  applyPageCommands,
+  beginPageTurn,
+  finishPageTurn,
+  releasePageTurn,
+  reportPageScroll,
+  snapPage,
+  storyPageAt,
+  storySeamCubes,
+  turnTo,
+  type PageResult,
+} from '../lib/ads/storyPage';
 import { releaseUnseenSlots } from '../lib/ads/delivery';
 import { trackAdOpen } from '../lib/ads/exposure';
 import type { AdSlotChoice } from '../lib/ads/types';
@@ -628,7 +639,13 @@ export function StoryLightbox({
       const shade = face.querySelector<HTMLElement>('[data-cube-shade]');
       const d = Math.max(-1, Math.min(1, offset));
       const seamNeighbour = d > 0 ? k - 1 : k + 1;
-      if (Math.abs(d) < 0.002 || authorAt(k) === authorAt(seamNeighbour)) {
+      const kindAt = (index: number): 'story' | 'ad' | 'end' => {
+        const item = index >= 0 ? slides[index] : undefined;
+        if (!item) return 'end';
+        return item.kind === 'ad' ? 'ad' : 'story';
+      };
+      const flat = Math.abs(d) < 0.002 || !storySeamCubes(kindAt(k), kindAt(seamNeighbour), authorAt(k), authorAt(seamNeighbour));
+      if (flat) {
         face.style.transform = '';
         face.style.transformOrigin = '';
         if (shade) shade.style.opacity = '0';
@@ -666,19 +683,13 @@ export function StoryLightbox({
   const [offSlide, setOffSlide] = useState<number | null>(null);
   const offSlideRef = useRef<number | null>(null);
   offSlideRef.current = offSlide;
-  // The slide on screen. A story and an ad are the same kind of page: this is the only index
-  // advance and back read. It is written when the scroll reports a slide, not while a turn
-  // is still crossing the one before it.
-  const pageRef = useRef(0);
+  // One page for a story and for an ad. `dest` is set only while that one scroll is moving.
+  const pageRef = useRef(storyPageAt(Math.max(0, storySlide)));
   const pageStoryId = useRef<string | null>(null);
-  // Destination of a smooth scroll still running. While it is set, nothing else writes
-  // scrollTop — that second write is what shook the page and glued it to the story beside an ad.
-  const turningTo = useRef<number | null>(null);
-  const scrollDrivenUntil = useRef(0);
-  if (turningTo.current === null && offSlide === null && activeId !== pageStoryId.current && storySlide >= 0) {
+  if (pageRef.current.dest === null && offSlide === null && activeId !== pageStoryId.current && storySlide >= 0) {
     pageStoryId.current = activeId;
-    pageRef.current = storySlide;
-  } else if (activeId !== pageStoryId.current && offSlide === null && turningTo.current === null) {
+    pageRef.current = storyPageAt(storySlide);
+  } else if (activeId !== pageStoryId.current && offSlide === null && pageRef.current.dest === null) {
     pageStoryId.current = activeId;
   }
   // Original viewer clears offSlide when there is no story — but ads-only preview has no story
@@ -728,8 +739,7 @@ export function StoryLightbox({
     if (i < 0) return;
     seedLanded.current = token;
     needSeedSnap.current = true;
-    pageRef.current = i;
-    turningTo.current = null;
+    pageRef.current = storyPageAt(i);
     setOffSlide(i);
   }, [seedAd, slides]);
 
@@ -750,17 +760,10 @@ export function StoryLightbox({
 
   const snapToActive = useCallback(() => {
     const el = scrollElRef.current;
-    const height = el?.clientHeight ?? 0;
-    // A turn in flight, or one the scroll itself just reported, keeps the position the
-    // browser already has. Assigning scrollTop here as well is the shake.
-    if (turningTo.current !== null || performance.now() < scrollDrivenUntil.current) {
-      applyCube();
-      return;
-    }
-    const anchor = pageRef.current;
-    if (!el || anchor < 0 || !height) return;
-    const target = anchor * height;
-    if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
+    if (!el) return;
+    // During a turn this is empty. A snap that assigns scrollTop while the page is
+    // already moving is the shake.
+    applyPageCommands(el, snapPage(pageRef.current, el.scrollTop, el.clientHeight));
     applyCube();
   }, [applyCube]);
 
@@ -807,34 +810,17 @@ export function StoryLightbox({
     snapToActiveRef.current();
   }, [slideHeight]);
 
-  // ...and the same repair once a gesture settles, for anything scroll-snap itself let
-  // through (an interrupted fling, a momentum scroll cut short). This one snaps to the
-  // NEAREST slide by position rather than to `index`, so it can only ever finish a page
-  // turn the reader started — never undo one.
-  const settleTimer = useRef<number | undefined>(undefined);
-  const scheduleSettle = useCallback(() => {
-    window.clearTimeout(settleTimer.current);
-    settleTimer.current = window.setTimeout(() => {
-      const el = scrollElRef.current;
-      if (!el || !el.clientHeight) return;
-      if (turningTo.current !== null) return;
-      const index = storyPageIndex(el.scrollTop, el.clientHeight);
-      if (index === null) return;
-      const target = index * el.clientHeight;
-      if (Math.abs(el.scrollTop - target) > 1) el.scrollTo({ top: target, behavior: 'smooth' });
-    }, 160);
-  }, []);
-  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
+  const snapToActiveRef = useRef(snapToActive);
+  snapToActiveRef.current = snapToActive;
+  useEffect(() => {
+    if (!slideHeight) return;
+    snapToActiveRef.current();
+  }, [slideHeight]);
 
-  /**
-   * Turns the page by scrolling the container — arrows, the keyboard, the timer and a tap
-   * on the side all go through this. An ad is a slide in the same list, so it gets this
-   * exact scroll and no other.
-   */
-  const commitPage = useCallback((at: number) => {
-    pageRef.current = at;
-    turningTo.current = null;
-    scrollDrivenUntil.current = performance.now() + 400;
+  // Whether the index change React is about to render came from the reader's own scrolling.
+  // If it did, the effect below MUST leave the scroll alone: the browser is mid-gesture and
+  // yanking `scrollTop` to the new slide's exact top is what made scrolling feel stuck.
+  const commitSlide = useCallback((at: number) => {
     const slide = slides[at];
     if (!slide) {
       if (endPrompt && at >= slides.length) setOffSlide(slides.length);
@@ -851,33 +837,46 @@ export function StoryLightbox({
     }
   }, [slides, endPrompt, activeId, onActiveIdChange]);
 
+  const publish = useCallback((result: PageResult) => {
+    const previous = pageRef.current.at;
+    pageRef.current = result.page;
+    const el = scrollElRef.current;
+    if (el && result.commands.length > 0) applyPageCommands(el, result.commands);
+    if (result.page.dest === null && result.page.at !== previous) commitSlide(result.page.at);
+  }, [commitSlide]);
+
   const go = useCallback(
     (dir: number) => {
       const el = scrollElRef.current;
       const height = el?.clientHeight ?? 0;
       if (!el || height <= 0) return;
       const lastSlot = endPrompt ? slides.length : slides.length - 1;
-      const from = pageRef.current;
-      // From the end page, "next" carries on to the first story again (the owner, 2026-10-09).
-      if (endPrompt && dir > 0 && from >= lastSlot) {
-        turningTo.current = 0;
-        el.scrollTo({ top: 0, behavior: 'auto' });
-        return;
-      }
-      const next = nextStoryPage(from, dir, lastSlot);
-      if (next === null) return;
-      if (Math.abs(el.scrollTop - next * height) <= 1) {
-        commitPage(next);
-        return;
-      }
-      turningTo.current = next;
-      el.scrollTo({ top: next * height, behavior: 'smooth' });
+      const from = pageRef.current.dest ?? pageRef.current.at;
+      // From the end page, "next" carries on to the first slide again (the owner, 2026-10-09).
+      const result = endPrompt && dir > 0 && from >= lastSlot
+        ? turnTo(pageRef.current, 0, height, el.scrollTop)
+        : beginPageTurn(pageRef.current, dir, lastSlot, height, el.scrollTop);
+      publish(result);
+      const dest = result.page.dest;
+      if (dest === null) return;
       window.setTimeout(() => {
-        if (turningTo.current === next) turningTo.current = null;
-      }, 700);
+        const node = scrollElRef.current;
+        if (!node || pageRef.current.dest !== dest) return;
+        publish(finishPageTurn(pageRef.current, node.scrollTop, node.clientHeight));
+      }, 600);
     },
-    [slides.length, endPrompt, commitPage]
+    [slides.length, endPrompt, publish]
   );
+
+  useEffect(() => {
+    const el = scrollElRef.current;
+    if (!el) return;
+    const onEnd = () => {
+      publish(finishPageTurn(pageRef.current, el.scrollTop, el.clientHeight));
+    };
+    el.addEventListener('scrollend', onEnd);
+    return () => el.removeEventListener('scrollend', onEnd);
+  }, [publish, !!story || adsOnlyPreview]);
 
   /** What auto-advance calls when a slide's timer (or video) runs out: turn the page. Past
    *  the LAST story it goes on to the end-of-tray prompt when there is one, and otherwise
@@ -1195,15 +1194,7 @@ export function StoryLightbox({
               onScroll={(e) => {
                 const el = e.currentTarget;
                 applyCube();
-                const reported = storyPageIndex(el.scrollTop, el.clientHeight);
-                if (reported === null) return;
-                // Until the smooth scroll lands, the positions in between are not a page.
-                // Recording them, then snapping, is what shook the ad and stuck it.
-                const dest = turningTo.current;
-                if (dest !== null && reported !== dest) return;
-                if (reported !== pageRef.current) commitPage(reported);
-                else turningTo.current = null;
-                scheduleSettle();
+                publish(reportPageScroll(pageRef.current, el.scrollTop, el.clientHeight));
               }}
               onClick={(e) => {
                 const moved = tapRef.current?.moved ?? false;
@@ -1220,12 +1211,7 @@ export function StoryLightbox({
               onPointerDown={(e) => {
                 setHolding(true);
                 tapRef.current = { x: e.clientX, y: e.clientY, moved: false };
-                // A finger takes the page away from a turn that was still scrolling.
-                const el = scrollElRef.current;
-                if (el && turningTo.current !== null) {
-                  turningTo.current = null;
-                  el.scrollTop = el.scrollTop;
-                }
+                if (pageRef.current.dest !== null) publish(releasePageTurn(pageRef.current));
               }}
               onPointerMove={(e) => {
                 const tap = tapRef.current;

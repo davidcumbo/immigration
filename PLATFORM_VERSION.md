@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.140** |
-| **Name** | Story ads use the story page turn |
+| **Version** | **1.0.141** |
+| **Name** | A story ad turns once, like a story |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.141 contents
+
+- A story ad moves with one page turn, the same one a turismo story uses
+- That turn is the only thing that moves the scroll, so the page does not shake
+- Crossing an ad slides flat, like the next story of the same person
 
 ## 1.0.140 contents
 
