@@ -871,9 +871,10 @@ export function StoryLightbox({
     [slides.length, endPrompt, publish]
   );
 
-  // The finger owns the scroll. Mandatory snap forces a short forward move back onto the
-  // current slide in the same instant, so snap stays off until the finger has landed on
-  // one line. One assignment, then snap may return.
+  // The finger owns the scroll (1.0.144 / 1.0.145). Mandatory snap forces a short forward
+  // move back onto the current slide in the same instant, so snap stays off until the
+  // finger has landed on one line for two frames — turning snap on one pixel early is the
+  // shake that came back after the cube.
   const releaseFinger = useCallback((dir: -1 | 0 | 1) => {
     const el = scrollElRef.current;
     dragRef.current = null;
@@ -888,15 +889,20 @@ export function StoryLightbox({
     pageRef.current = storyPageAt(index);
     if (index !== from) commitSlide(index);
     fingerRef.current = false;
-    requestAnimationFrame(() => {
+    const seat = () => {
       const node = scrollElRef.current;
       if (!node || fingerRef.current || pageRef.current.dest !== null) return;
       const h = node.clientHeight;
+      if (!(h > 0)) return;
       const top = pageRef.current.at * h;
-      if (h > 0 && Math.abs(node.scrollTop - top) > 1) node.scrollTop = top;
-      if (h > 0 && Math.abs(node.scrollTop - top) <= 1) node.style.scrollSnapType = '';
-    });
-  }, [slides.length, endPrompt, commitSlide]);
+      if (Math.abs(node.scrollTop - top) > 1) node.scrollTop = top;
+      if (Math.abs(node.scrollTop - top) <= 1) {
+        applyCube();
+        node.style.scrollSnapType = '';
+      }
+    };
+    requestAnimationFrame(() => requestAnimationFrame(seat));
+  }, [slides.length, endPrompt, commitSlide, applyCube]);
 
   useEffect(() => {
     const el = scrollElRef.current;

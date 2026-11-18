@@ -64,6 +64,16 @@ describe('the Home stories strip: what it may draw', () => {
     expect(draw({ ranking: ['s9', 'sX'], rankingFresh: false })).toEqual({ shown: [], allowed: [] });
   });
 
+  it('the member\'s own stories stay on the strip after viewing, even when a ranking left them out', () => {
+    // No standing answer and a stale ranking: only the member's own card stays (fail closed for others).
+    expect(draw({ ranking: ['s9'], rankingFresh: false, viewerId: 'u1' })).toEqual({
+      shown: ['s1'],
+      allowed: ['s1'],
+    });
+    // With an answer, a ranking that left them out still keeps theirs first, next to the ads.
+    expect(draw({ answer: new Set(), ranking: ['s9'], viewerId: 'u1' }).shown).toEqual(['s1', 's9']);
+  });
+
   it('with no answer: the authors the last answer cleared — but only what a ranking that arrived since still ranks (fail closed)', () => {
     // Without a ranking, the clearance by author stands while the re-check is on its way.
     expect(draw({ cleared: byAuthor(['u1', 'u9']) })).toEqual({ shown: ['s1', 's9'], allowed: ['s1', 's9'] });

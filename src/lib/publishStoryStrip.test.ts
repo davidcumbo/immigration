@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  keepViewerStoriesInStrip,
+  keepViewerStoryIdsInRanking,
   prependStoryToRanking,
   prependStoryToStrip,
   publishedStoryRow,
@@ -51,5 +53,17 @@ describe('publishStoryStrip', () => {
     const next = replaceStoryInStrip([blob], durable);
     expect(next?.[0].media_url).toBe('https://cdn.example/real.jpg');
     expect(replaceStoryInStrip([blob], publishedStoryRow({ id: 'other', userId: 'x', mediaUrl: 'https://x' }))).toEqual([blob]);
+  });
+
+  it('keeps the member\'s own stories when a late Home page would wipe them', () => {
+    const mine = publishedStoryRow({ id: 'mine', userId: 'me', mediaUrl: 'https://cdn.example/mine.jpg' });
+    const page = publishedStoryRow({ id: 'page', userId: 'other', mediaUrl: 'https://cdn.example/page.jpg' });
+    expect(keepViewerStoriesInStrip([page], [mine, page], 'me', 12).map((row) => row.id)).toEqual(['mine', 'page']);
+    const ranked = keepViewerStoryIdsInRanking(
+      { surface: 'stories', personalized: false, items: [{ id: 'page', score: 0, reason: 'popular' }] },
+      ['mine'],
+      12,
+    );
+    expect(ranked.items.map((item) => item.id)).toEqual(['mine', 'page']);
   });
 });

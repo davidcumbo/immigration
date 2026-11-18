@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.146** |
-| **Name** | A new story is on the carousel at once |
+| **Version** | **1.0.147** |
+| **Name** | Own stories stay on the carousel |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.147 contents
+
+- The member's own stories stay on the Home carousel after viewing, with the ads
+- The story swipe seats for two frames before snap returns, as in 1.0.145
 
 ## 1.0.146 contents
 

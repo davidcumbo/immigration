@@ -85,3 +85,33 @@ export function replaceStoryInStrip(
   });
   return found ? next : held;
 }
+
+/**
+ * A late Home page must not wipe the member's own stories off the carousel. Keeps every
+ * row of theirs that the new list does not already carry, newest first, under the strip cap.
+ */
+export function keepViewerStoriesInStrip(
+  incoming: readonly LightboxStory[],
+  previous: readonly LightboxStory[] | undefined,
+  viewerId: string,
+  limit = HOME_STRIP_LIMIT,
+): LightboxStory[] {
+  if (!viewerId) return [...incoming];
+  const have = new Set(incoming.map((row) => row.id));
+  const missing = (previous ?? []).filter((row) => row.user_id === viewerId && !have.has(row.id));
+  if (missing.length === 0) return [...incoming];
+  return [...missing, ...incoming].slice(0, Math.max(1, limit));
+}
+
+/** Same for the ranking ids: own story ids stay first so the draw cannot drop them. */
+export function keepViewerStoryIdsInRanking(
+  incoming: StoryRankingCache | undefined,
+  ownIds: readonly string[],
+  limit = HOME_STRIP_LIMIT,
+): StoryRankingCache {
+  let ranked = incoming ?? { surface: 'stories', personalized: false, items: [] };
+  for (let i = ownIds.length - 1; i >= 0; i--) {
+    ranked = prependStoryToRanking(ranked, ownIds[i], limit);
+  }
+  return ranked;
+}
