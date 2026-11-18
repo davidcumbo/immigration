@@ -22,6 +22,7 @@ const PAGE_FALLBACK = <StaticRouteShell />;
 // same ones Navigation.tsx calls on hover/focus/idle — so there is exactly one import('./pages/X')
 // call site per route (see that file for why).
 import { importFeed, importMyJourneyPage, routeImporters } from './lib/routePrefetch';
+import { importAdDetailPage } from './lib/ads/adDetailNav';
 // Feed used to be a static import — every visitor downloaded it as part of the
 // entry chunk even on a route with nothing to do with Home (a shared blog
 // link, a business page). It is Home's own content, not app-shell code, so
@@ -93,7 +94,7 @@ const MyGroups = lazy(() => import('./pages/MyGroups'));
 const BlogPage = lazy(routeImporters['/blog']);
 const ShortsPage = lazy(routeImporters['/shorts']);
 const VideosPage = lazy(() => import('./pages/VideosPage').then(m => ({ default: m.VideosPage })));
-const AdDetailPage = lazy(() => import('./pages/AdDetailPage').then(m => ({ default: m.AdDetailPage })));
+const AdDetailPage = lazy(importAdDetailPage);
 const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
 const OrganizationPage = lazy(() => import('./pages/OrganizationPage').then(m => ({ default: m.OrganizationPage })));
 const WalletPage = lazy(() => import('./pages/WalletPage').then(m => ({ default: m.WalletPage })));

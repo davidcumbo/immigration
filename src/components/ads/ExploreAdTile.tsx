@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MoreHorizontal, Play } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
+import { adDetailPath, adDetailState, prefetchAdDetail } from '../../lib/ads/adDetailNav';
 import { trackAdOpen, useAdExposure } from '../../lib/ads/exposure';
 import {
   isAdHidden,
@@ -52,8 +53,9 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
   return (
     <div ref={exposureRef} data-ad-unit={unit.id} className="group relative block aspect-[3/4] overflow-hidden bg-surface-2">
       <Link
-        to={`/publicidade/${unit.id}?p=${choice.placement}`}
-        state={{ adReasons: choice.reasons }}
+        to={adDetailPath(unit.id, choice.placement)}
+        state={adDetailState(choice)}
+        onPointerDown={() => prefetchAdDetail()}
         onClick={() => trackAdOpen(choice, viewerId)}
         aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
         className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"

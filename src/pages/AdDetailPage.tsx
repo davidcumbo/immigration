@@ -19,6 +19,8 @@ import { mediaSrc } from '../lib/platform';
 import { openMessages } from '../lib/desktopMessages';
 import { LeadAdForm } from '../components/ads/LeadAdForm';
 import { mintClickId, withHimmihClickParam } from '../lib/ads/clickId';
+import { unitFromAdDetailState } from '../lib/ads/adDetailNav';
+import { shouldShowInitialSkeleton } from '../lib/initialLoading';
 
 /**
  * The page a sponsored card opens (`/publicidade/:id`).
@@ -283,8 +285,13 @@ export function AdDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useLanguage();
   const { session } = useAuth();
+  const location = useLocation();
   const { inventory, loading } = useAdInventory(!!session);
-  const unit = id ? inventory?.units.find((candidate) => candidate.id === id) ?? null : null;
+  // From the card/slide that opened this page — draw immediately, no wait skeleton.
+  const seeded = unitFromAdDetailState(location.state, id);
+  const fromInventory = id ? inventory?.units.find((candidate) => candidate.id === id) ?? null : null;
+  const unit = fromInventory ?? seeded;
+  const preview = inventory?.preview ?? false;
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
@@ -297,15 +304,15 @@ export function AdDetailPage() {
         />
         <p className="text-sm font-semibold text-muted-foreground mb-6">{t('adDetailSubtitle')}</p>
 
-        {loading ? (
+        {shouldShowInitialSkeleton(unit, loading) ? (
           <div className="mx-auto w-full max-w-[560px] space-y-3">
             <Skeleton className="h-14 w-full" />
             <Skeleton className="h-72 w-full" />
             <Skeleton className="h-24 w-full" />
           </div>
-        ) : unit && inventory ? (
+        ) : unit ? (
           // In the staff preview every event is a non-billable preview, live ad or not.
-          <HimmihAdDetail unit={unit} preview={inventory.preview} />
+          <HimmihAdDetail unit={unit} preview={preview} />
         ) : (
           <AdNotAvailable />
         )}

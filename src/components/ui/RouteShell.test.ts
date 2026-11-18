@@ -37,6 +37,8 @@ describe('RouteShell', () => {
     expect(routeShellKind('/jobs', true)).toBe('page');
     // The video session: a black full-screen wait, never the page shell's bar and cards.
     expect(routeShellKind('/session/0b8c3a52-1111-4c4c-9a9a-123456789abc', true)).toBe('call');
+    // Ad detail never flashes StaticRouteShell — the unit is already on the card/slide.
+    expect(routeShellKind('/publicidade/0b8c3a52-1111-4c4c-9a9a-123456789abc', true)).toBe('blank');
   });
 
   it('draws the video session as a black screen with a muted ring', () => {

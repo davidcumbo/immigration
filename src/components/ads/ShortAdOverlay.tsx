@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom';
 import { BadgeCheck, MoreHorizontal, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
+import { adDetailPath, adDetailState, prefetchAdDetail } from '../../lib/ads/adDetailNav';
 import { trackAdOpen, useAdExposure } from '../../lib/ads/exposure';
 import type { AdSlotChoice } from '../../lib/ads/types';
 import { mediaSrc } from '../../lib/platform';
@@ -59,8 +60,9 @@ export function ShortAdOverlay({
     >
       <div className="relative overflow-hidden rounded-2xl bg-black/75 shadow-[0_8px_28px_rgba(0,0,0,0.45)] backdrop-blur-md">
         <Link
-          to={`/publicidade/${unit.id}?p=${choice.placement}`}
-          state={{ adReasons: choice.reasons }}
+          to={adDetailPath(unit.id, choice.placement)}
+          state={adDetailState(choice)}
+          onPointerDown={() => prefetchAdDetail()}
           onClick={() => trackAdOpen(choice, viewerId)}
           aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
           className="flex items-stretch gap-3 p-3 pr-16"

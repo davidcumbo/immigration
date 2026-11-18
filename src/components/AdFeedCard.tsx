@@ -9,6 +9,7 @@ import { cn } from '../lib/utils';
 import { preloadOpeningImages } from '../lib/openingMedia';
 import { useLanguage } from '../lib/LanguageContext';
 import { useDataSaver } from './media/HeldPhoto';
+import { adDetailPath, adDetailState, prefetchAdDetail } from '../lib/ads/adDetailNav';
 import { trackAdOpen, trackAdVideoComplete, useAdExposure } from '../lib/ads/exposure';
 import {
   isAdHidden,
@@ -207,8 +208,9 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
           {/* The same page as the strip below; one tab stop for the card is enough. */}
           {unit.body && (
             <Link
-              to={`/publicidade/${unit.id}?p=${ad.placement}`}
-              state={{ adReasons: ad.reasons }}
+              to={adDetailPath(unit.id, ad.placement)}
+              state={adDetailState(ad)}
+              onPointerDown={() => prefetchAdDetail()}
               onClick={() => trackAdOpen(ad, viewerId)}
               tabIndex={-1}
               aria-hidden="true"
@@ -221,8 +223,9 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
           <FeedAdVideo ad={ad} viewerId={viewerId} />
 
           <Link
-            to={`/publicidade/${unit.id}?p=${ad.placement}`}
-            state={{ adReasons: ad.reasons }}
+            to={adDetailPath(unit.id, ad.placement)}
+            state={adDetailState(ad)}
+            onPointerDown={() => prefetchAdDetail()}
             onClick={() => trackAdOpen(ad, viewerId)}
             aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
             className="flex items-center gap-3 border-t border-border px-[14px] py-3"
@@ -239,9 +242,10 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
       ) : (
       <Link
         ref={measure}
-        to={`/publicidade/${unit.id}?p=${ad.placement}`}
+        to={adDetailPath(unit.id, ad.placement)}
         // The page explains "why this ad" with the reasons this slot was chosen for, when it has them.
-        state={{ adReasons: ad.reasons }}
+        state={adDetailState(ad)}
+        onPointerDown={() => prefetchAdDetail()}
         onClick={() => trackAdOpen(ad, viewerId)}
         aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
         className="ui-card ui-card--flush flex aspect-[4/5] flex-col overflow-hidden"

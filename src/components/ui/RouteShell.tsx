@@ -20,6 +20,8 @@ export function routeShellKind(pathname: string, signedIn: boolean): RouteShellK
   if (/^\/specialists\/[^/]+$/.test(pathname)) return 'member';
   // The video session is a full-screen black canvas with no bars; its wait is a spinner on black.
   if (/^\/session\/[^/]+$/.test(pathname)) return 'call';
+  // Ad detail: the unit is already on the card/slide — never a StaticRouteShell flash before it.
+  if (/^\/publicidade(\/|$)/.test(pathname)) return 'blank';
   return 'page';
 }
 
