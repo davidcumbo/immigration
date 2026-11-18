@@ -220,10 +220,10 @@ export function StoryVideo({
    * frame, so dragging across it never reached the viewer's own handlers and the story would
    * not turn until you had started the video. Blocking the gesture was the wrong tool.
    *
-   * Nothing is stopped now. The pointer events reach the viewer exactly as they do over a
-   * photo, and playback is triggered only when the gesture was actually a TAP — a click that
-   * followed a drag is ignored here and left to the viewer, which turns the page on it.
-   * A keyboard activation records no pointer at all and counts as a tap.
+   * Pointer events still reach the viewer, the same as over a photo. A click that followed
+   * a drag is ignored. A tap on either side is left to the viewer, which turns the page.
+   * A tap in the centre plays or pauses and does not also turn the page. A keyboard
+   * activation records no pointer at all and counts as a tap.
    */
   const gesture = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
 
@@ -241,10 +241,15 @@ export function StoryVideo({
     }
   }, []);
 
-  const activate = useCallback(() => {
+  const activate = useCallback((event: React.MouseEvent<HTMLElement>) => {
     const dragged = gesture.current?.dragged ?? false;
     gesture.current = null;
     if (dragged) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    // The side bands turn the page (the viewer's own click). The centre plays or pauses.
+    if (rect.width > 0 && (x < rect.width * 0.28 || x > rect.width * 0.72)) return;
+    event.stopPropagation();
     toggle();
   }, [toggle]);
 

@@ -146,7 +146,7 @@ describe('the story viewer: its frozen list honours a block, and a fresh answer,
   it('is what the viewer draws from, and the viewer leaves a story withdrawn while it is read', () => {
     const lightbox = readSource('src/components/StoryLightbox.tsx');
     expect(lightbox).toContain('() => lightboxStoriesAllowed(frozen, sessionBlocked, allowance),');
-    expect(lightbox).toMatch(/const activeWithdrawn = activeId !== null && frozen\.some\(\(s\) => s\.id === activeId\) && !stories\.some\(\(s\) => s\.id === activeId\);\s*useEffect\(\(\) => \{\s*if \(activeWithdrawn\) onClose\(\);/);
+    expect(lightbox).toMatch(/const activeWithdrawn = activeId !== null && !adsOnlyPreview\s*&& frozen\.some\(\(s\) => s\.id === activeId\) && !stories\.some\(\(s\) => s\.id === activeId\);\s*useEffect\(\(\) => \{\s*if \(activeWithdrawn\) onClose\(\);/);
     // The strip hands it what its own block rule allows, always — a first check on its way included.
     expect(readSource('src/components/StoriesCoverflow.tsx')).toContain('allowance={draw.allowance}');
   });
