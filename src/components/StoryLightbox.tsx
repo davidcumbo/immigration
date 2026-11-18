@@ -810,13 +810,6 @@ export function StoryLightbox({
     snapToActiveRef.current();
   }, [slideHeight]);
 
-  const snapToActiveRef = useRef(snapToActive);
-  snapToActiveRef.current = snapToActive;
-  useEffect(() => {
-    if (!slideHeight) return;
-    snapToActiveRef.current();
-  }, [slideHeight]);
-
   // Whether the index change React is about to render came from the reader's own scrolling.
   // If it did, the effect below MUST leave the scroll alone: the browser is mid-gesture and
   // yanking `scrollTop` to the new slide's exact top is what made scrolling feel stuck.
