@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { supabase } from '../lib/supabase';
 import { commentApi, socialApi, describeSocialError } from '../lib/socialApi';
 import { fetchStoryComments } from '../lib/storyCommentsClient';
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { Session } from '@supabase/supabase-js';
-import { Send, Heart, X } from 'lucide-react';
+import { Send, Heart, X, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from './Avatar';
 import { CommentSkeleton } from './ui/Skeleton';
@@ -13,29 +13,21 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { QUICK_REACTIONS } from '../lib/quickReactions';
+import {
+  COMMENT_PAGE_SIZE,
+  commentFromRow,
+  mergeCommentPage,
+  type CommentNode,
+  type CommentRowInput,
+} from '../lib/commentThread';
 
-interface Comment {
-  id: string;
-  post_id: string;
-  author_id: string;
-  parent_id: string | null;
-  content: string;
-  created_at: string;
-  likes_count: number;
-  isLiked: boolean;
-  author: {
-    full_name: string;
-    avatar_url: string;
-  };
-  replies?: Comment[];
-  /**
-   * Set only on a comment this tab itself just submitted, before the server
-   * has confirmed it. Never written by fetchComments — a row read back from
-   * the database is by definition no longer pending. Never persisted: this is
-   * local render-only state on an in-memory tree, not a query result.
-   */
-  pending?: boolean;
-}
+/**
+ * Set only on a comment this tab itself just submitted, before the server
+ * has confirmed it. Never written by a page fetch — a row read back from
+ * the database is by definition no longer pending. Never persisted: this is
+ * local render-only state on an in-memory tree, not a query result.
+ */
+type Comment = CommentNode;
 
 interface CommentSectionProps {
   postId: string;
@@ -295,9 +287,17 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [expandedReplies, setExpandedReplies] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
   const { t, language } = useLanguage();
   const { addToast } = useToast();
   const fetchRequestRef = useRef(0);
+  const offsetRef = useRef(0);
+  const hasMoreRef = useRef(true);
+  const storyBufferRef = useRef<CommentRowInput[] | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadingMoreRef = useRef(false);
   const isJourney = resourceType === 'journey';
   // Shorts reuse this table outright: public.comments gained a nullable short_id
   // alongside post_id (the same polymorphic shape reports/saved_items already use), so
@@ -313,39 +313,42 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         ? 'story_id'
         : 'post_id';
 
-  useEffect(() => {
-    const requestId = ++fetchRequestRef.current;
-    setComments([]);
-    setLoading(true);
-    void fetchComments(requestId);
-    return () => {
-      if (fetchRequestRef.current === requestId) fetchRequestRef.current += 1;
-    };
-  }, [postId, resourceType]);
-
-  const fetchComments = async (requestId: number) => {
-    try {
+  const loadPage = useCallback(async (requestId: number, mode: 'reset' | 'more') => {
+    if (mode === 'more') {
+      if (loadingMoreRef.current || !hasMoreRef.current) return;
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+    } else {
+      offsetRef.current = 0;
+      storyBufferRef.current = null;
+      hasMoreRef.current = true;
+      setHasMore(true);
       setLoading(true);
-      let commentRows: any[];
+    }
+
+    try {
+      const offset = offsetRef.current;
+      let pageRows: CommentRowInput[] = [];
 
       if (resourceType === 'story') {
-        // The one thread read through the cached Worker route instead of a direct
-        // Supabase select — see storyCommentsClient.ts's header for why a story's
-        // comments specifically are worth fronting with a cache. No session, no
-        // comments: story reads have never had an anonymous grant. The token is the one
-        // supabase-js holds now (lib/freshAccessToken.ts), not React state's expired copy.
-        const token = session ? await freshAccessToken(session.user.id) : null;
-        const rows = token ? await fetchStoryComments(postId, token) : null;
-        commentRows = (rows ?? []).map((r) => ({
-          id: r.id,
-          post_id: postId,
-          author_id: r.author_id,
-          parent_id: r.parent_id,
-          content: r.content,
-          created_at: r.created_at,
-          likes_count: r.likes_count,
-          author: { full_name: r.full_name ?? '', avatar_url: r.avatar_url ?? '' },
-        }));
+        // Cached Worker returns the full thread; we still page the sheet so the
+        // UI only nests/renders COMMENT_PAGE_SIZE rows at a time as the reader scrolls.
+        if (!storyBufferRef.current) {
+          const token = session ? await freshAccessToken(session.user.id) : null;
+          const rows = token ? await fetchStoryComments(postId, token) : null;
+          storyBufferRef.current = (rows ?? []).map((r) => ({
+            id: r.id,
+            post_id: postId,
+            author_id: r.author_id,
+            parent_id: r.parent_id,
+            content: r.content,
+            created_at: r.created_at,
+            likes_count: r.likes_count,
+            full_name: r.full_name,
+            avatar_url: r.avatar_url,
+          }));
+        }
+        pageRows = storyBufferRef.current.slice(offset, offset + COMMENT_PAGE_SIZE);
       } else {
         const { data, error } = await (supabase as any)
           .from(commentsTable)
@@ -354,49 +357,79 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             author:profiles(full_name, avatar_url)
           `)
           .eq(resourceColumn, postId)
-          .order('created_at', { ascending: true });
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(offset, offset + COMMENT_PAGE_SIZE - 1);
 
         if (error) throw error;
-        commentRows = data || [];
+        pageRows = (data || []) as CommentRowInput[];
       }
 
-      // Batched "did I like this comment?" — one query for the whole thread
-      // instead of one per comment, same pattern the feed uses for post likes.
+      if (fetchRequestRef.current !== requestId) return;
+
       let likedIds = new Set<string>();
-      if (session && commentRows.length > 0) {
+      if (session && pageRows.length > 0) {
         const { data: myLikes } = await (supabase as any)
           .from(commentLikesTable)
           .select('comment_id')
           .eq('author_id', session.user.id)
-          .in('comment_id', commentRows.map((c: any) => c.id));
-        likedIds = new Set((myLikes || []).map((l: any) => l.comment_id));
+          .in('comment_id', pageRows.map((c) => c.id));
+        if (fetchRequestRef.current !== requestId) return;
+        likedIds = new Set((myLikes || []).map((l: { comment_id: string }) => l.comment_id));
       }
 
-      // Organizar comentários em árvore (aninhados)
-      const commentMap = new Map<string, Comment>();
-      const rootComments: Comment[] = [];
-
-      commentRows.forEach((comment: any) => {
-        const c: Comment = { ...comment, likes_count: comment.likes_count || 0, isLiked: likedIds.has(comment.id), replies: [] };
-        commentMap.set(c.id, c);
-      });
-
-      commentRows.forEach((comment: any) => {
-        const c = commentMap.get(comment.id)!;
-        if (c.parent_id && commentMap.has(c.parent_id)) {
-          commentMap.get(c.parent_id)!.replies!.push(c);
-        } else {
-          rootComments.push(c);
-        }
-      });
-
-      if (fetchRequestRef.current === requestId) setComments(rootComments);
+      const pageNodes = pageRows.map((row) => commentFromRow(row, postId, likedIds));
+      offsetRef.current = offset + pageRows.length;
+      const more = pageRows.length === COMMENT_PAGE_SIZE;
+      hasMoreRef.current = more;
+      setHasMore(more);
+      setComments((prev) => (mode === 'reset' ? mergeCommentPage([], pageNodes) : mergeCommentPage(prev, pageNodes)));
     } catch (err) {
       console.error('Error fetching comments:', err);
+      if (mode === 'reset' && fetchRequestRef.current === requestId) setComments([]);
     } finally {
-      if (fetchRequestRef.current === requestId) setLoading(false);
+      if (fetchRequestRef.current === requestId) {
+        if (mode === 'more') {
+          loadingMoreRef.current = false;
+          setLoadingMore(false);
+        } else {
+          setLoading(false);
+          loadingMoreRef.current = false;
+          setLoadingMore(false);
+        }
+      }
     }
-  };
+  }, [commentLikesTable, commentsTable, postId, resourceColumn, resourceType, session]);
+
+  useEffect(() => {
+    const requestId = ++fetchRequestRef.current;
+    setComments([]);
+    void loadPage(requestId, 'reset');
+    return () => {
+      if (fetchRequestRef.current === requestId) fetchRequestRef.current += 1;
+    };
+    // Only re-fetch when the thread identity changes — not when session object identity shifts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadPage tracks session for likes; remount on post/type is enough
+  }, [postId, resourceType]);
+
+  // Next page when the list sentinel enters the sheet's scrollport — same pattern as the feed.
+  useEffect(() => {
+    const root = listRef.current;
+    const sentinel = sentinelRef.current;
+    if (!root || !sentinel || loading || !hasMore) return;
+    if (typeof IntersectionObserver === 'undefined') return;
+
+    const requestId = fetchRequestRef.current;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        void loadPage(requestId, 'more');
+      },
+      { root, rootMargin: '160px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [comments.length, hasMore, loading, loadingMore, loadPage]);
 
   /**
    * Hybrid create: the comment appears the instant it's submitted, and the
@@ -619,8 +652,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             </div>
           )}
 
-          {/* The list's own 14px is the sheet's inset: the card owns its padding once. */}
-          <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-[14px]">
+          {/* The list's own 14px is the sheet's inset: the card owns its padding once.
+              Pages of comments arrive as this scroller nears the sentinel — never the whole thread at once. */}
+          <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-[14px]">
             {loading ? (
               <CommentSkeleton />
             ) : comments.length > 0 ? (
@@ -628,6 +662,12 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                 {comments.map((comment) => (
                   <CommentItem key={comment.id} comment={comment} />
                 ))}
+                <div ref={sentinelRef} className="h-px w-full" aria-hidden="true" />
+                {loadingMore && (
+                  <div className="flex justify-center py-3" role="status" aria-label={t('loading') || 'A carregar'}>
+                    <Loader2 size={16} className="animate-spin text-muted-foreground" />
+                  </div>
+                )}
               </div>
             ) : (
               <p className="ui-row-desc py-10 text-center">

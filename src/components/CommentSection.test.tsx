@@ -19,7 +19,7 @@ const rows = [
 vi.mock('../lib/supabase', () => {
   const query = (data: unknown) => {
     const builder: Record<string, unknown> = {};
-    for (const step of ['select', 'eq', 'order', 'in']) builder[step] = () => builder;
+    for (const step of ['select', 'eq', 'order', 'in', 'range', 'is', 'limit']) builder[step] = () => builder;
     builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data, error: null }).then(resolve);
     return builder;
   };
