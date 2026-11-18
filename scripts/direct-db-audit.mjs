@@ -140,9 +140,11 @@ import path from 'node:path';
 // 2026-11-15: 682 — Ads money path (+2): ads_promote_post_targets (Promote Post account picker on social)
 // and ads_submit_lead (native LeadAdForm). Both are SECURITY DEFINER, viewer-scoped writes/reads;
 // no Worker cache for one-shot form submits or the rare promote picker.
+// 2026-11-18: 697 — service_booking payments (+12): admin Service Payment table reads +
+// hold/manual/admin/presence/completion RPCs (admin console + mentoring session closeout).
 // 2026-11-17: 685 — group message reactions (+3): two deletes and one insert on
 // message_reactions, the viewer's own row, behind RLS. The read rides the message page query.
-const BASELINE = 685;
+const BASELINE = 697;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
