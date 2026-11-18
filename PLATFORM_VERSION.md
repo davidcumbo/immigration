@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.163** |
-| **Name** | Business Case desk via /api/biz only |
+| **Version** | **1.0.164** |
+| **Name** | Case desk lists via Panfilo tools |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.164 contents
+
+- Case desk case/approval lists use `/api/biz/panfilo/tool` (same executor as chat) so the page works without a Worker redeploy while R2/Analytics Engine block `wrangler deploy`
 
 ## 1.0.163 contents
 
