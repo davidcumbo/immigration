@@ -12,6 +12,7 @@ describe('lineItemName', () => {
     ['ai_plus', { tier: 'plus', interval: 'month', interval_count: 1, included_credits: 0 }, 'HIMMIH AI Plus'],
     ['ai_premium', { tier: 'premium', interval: 'year', interval_count: 1 }, 'HIMMIH AI Premium'],
     ['ads_balance', {}, 'HIMMIH Ads prepaid balance'],
+    ['service_booking', { booking_id: '11111111-2222-4333-8444-555555555555' }, 'HIMMIH mentoring session'],
   ] as const)('%s with %j is "%s"', (key, snapshot, expected) => {
     expect(lineItemName(key, snapshot)).toBe(expected);
   });

@@ -43,8 +43,9 @@ const INSET_CLASS = 'm-0 rounded-sm border bg-input px-3 py-2 text-xs font-semib
 const OPTION_CLASS = 'flex min-h-11 w-full items-start gap-3 rounded-sm border px-4 py-3 text-left transition-all motion-safe:active:scale-95 disabled:opacity-50';
 
 export interface PaymentMethodSheetProps {
-  purpose: 'credit_pack' | 'ai_plan';
-  /** The pack or plan the member is about to pay for: the server prices it, this only names it. */
+  /** credit_pack / ai_plan today; service_booking reuses the same sheet for mentoring. */
+  purpose: 'credit_pack' | 'ai_plan' | 'service_booking';
+  /** The pack, plan, or booking the member is about to pay for: the server prices it, this only names it. */
   itemId: string;
   itemLabel: string;
   priceLabel: string;
@@ -59,6 +60,11 @@ export interface PaymentMethodSheetProps {
   replaceNote?: boolean;
   /** Today's manual flow, unchanged: the page's own handler (it reports its own failures). */
   onChooseManual: () => Promise<void>;
+  /**
+   * Optional: when the member opens crypto, record the pending request first (service bookings).
+   * Credits leave crypto informational-only; omitting this keeps that behaviour.
+   */
+  onChooseCrypto?: () => Promise<void>;
   onClose: () => void;
   /** Called after an embedded card payment settles (credits/plans refresh). */
   onCardPaid?: () => void;
@@ -76,7 +82,7 @@ export interface PaymentMethodSheetProps {
  * sentence for its code inside the sheet; the bank transfer stays available beside it.
  */
 export function PaymentMethodSheet({
-  purpose, itemId, itemLabel, priceLabel, currency, recurringPriceLabel, userId, pendingRequestNote, replaceNote, onChooseManual, onClose, onCardPaid, layer,
+  purpose, itemId, itemLabel, priceLabel, currency, recurringPriceLabel, userId, pendingRequestNote, replaceNote, onChooseManual, onChooseCrypto, onClose, onCardPaid, layer,
 }: PaymentMethodSheetProps) {
   const { t, language } = useLanguage();
   const ids = useId();
@@ -162,7 +168,30 @@ export function PaymentMethodSheet({
 
   const openCrypto = () => {
     if (inFlight.current) return;
-    void import('./CryptoPayPanel').then((mod) => setCryptoPanel(() => mod.CryptoPayPanel));
+    void (async () => {
+      // Service bookings record pending_approval first, then show addresses (or close if the
+      // handler already finished the flow). Credits keep crypto informational-only.
+      if (onChooseCrypto) {
+        inFlight.current = true;
+        setBusy('manual');
+        setFailureKey(null);
+        forgetPendingCheckout();
+        try {
+          await onChooseCrypto();
+        } catch {
+          setFailureKey('payCryptoFailed');
+          inFlight.current = false;
+          setBusy(null);
+          return;
+        }
+        inFlight.current = false;
+        setBusy(null);
+        onCloseRef.current();
+        return;
+      }
+      const mod = await import('./CryptoPayPanel');
+      setCryptoPanel(() => mod.CryptoPayPanel);
+    })();
   };
 
   const currencyName = pluralCurrencyName(currency, localeTag(language));

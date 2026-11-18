@@ -32,7 +32,15 @@ import {
 const BOOKING_SLOTS_PATH = '/api/bookings/slots';
 
 export type BookingMode = 'standard' | 'video';
-export type BookingStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'completed';
+export type BookingStatus =
+  | 'pending'
+  | 'pending_payment'
+  | 'pending_approval'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled'
+  | 'completed'
+  | 'not_completed';
 export type BookingViewerRole = 'customer' | 'specialist';
 export type BookingCancelledBy = 'customer' | 'specialist' | 'system';
 
@@ -118,7 +126,10 @@ export interface CreateBookingInput {
 // missing key is a contract bug and throws, naming the parser.
 
 const MODES = ['standard', 'video'] as const;
-const STATUSES = ['pending', 'approved', 'rejected', 'cancelled', 'completed'] as const;
+const STATUSES = [
+  'pending', 'pending_payment', 'pending_approval',
+  'approved', 'rejected', 'cancelled', 'completed', 'not_completed',
+] as const;
 const CANCELLED_BY = ['customer', 'specialist', 'system'] as const;
 const VIEWER_ROLES = ['customer', 'specialist'] as const;
 const MENU_REASONS = ['own_service', 'unavailable', 'no_schedule'] as const;

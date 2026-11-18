@@ -12,7 +12,7 @@
  * needs, means no checkout is created. It never falls back to some other text.
  */
 
-export type NameKey = 'ai_credits' | 'ai_plus' | 'ai_premium' | 'ads_balance' | 'business_plan' | 'business_credits';
+export type NameKey = 'ai_credits' | 'ai_plus' | 'ai_premium' | 'ads_balance' | 'business_plan' | 'business_credits' | 'service_booking';
 
 /** More credits than any pack holds; a larger number is a corrupted snapshot, not a product. */
 const MAX_CREDITS = 1_000_000;
@@ -52,6 +52,8 @@ export function lineItemName(nameKey: NameKey, snapshot: Readonly<Record<string,
       const credits = countOf(snapshot, 'credits', MAX_BUSINESS_CREDITS);
       return credits === null ? null : `HIMMIH Business Panfilo.ai credits - ${credits}`;
     }
+    case 'service_booking':
+      return 'HIMMIH mentoring session';
     default:
       // A key the type does not know can still arrive at run time, from a database newer than this Worker.
       return null;

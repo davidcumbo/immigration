@@ -1,6 +1,6 @@
 // No DOM, no Worker global, no React, no Supabase, no i18n. Wire JSON is snake_case.
 
-export const PAYMENT_PURPOSES = ['credit_pack', 'ai_plan', 'ad_deposit', 'business_plan', 'business_credits'] as const;
+export const PAYMENT_PURPOSES = ['credit_pack', 'ai_plan', 'ad_deposit', 'business_plan', 'business_credits', 'service_booking'] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
 const PURPOSES: ReadonlySet<string> = new Set<string>(PAYMENT_PURPOSES);
 export function isPaymentPurpose(value: unknown): value is PaymentPurpose {

@@ -28,11 +28,14 @@ import {
   weekRange,
 } from '../lib/bookingTime';
 import { toBookingCalendarEvent } from '../lib/calendar';
+import { formatPrice } from '../lib/creditsClient';
 import { serverNow } from '../lib/mentoring';
 import type { ServicePublic } from '../lib/serviceCatalog';
+import { holdBookingForPayment, requestManualBookingPayment } from '../lib/serviceBookingPayments';
 import { rpcRefusal } from '../lib/rpcFallback';
 import { Modal } from './ui/Modal';
 import { LoginRequiredModal } from './LoginRequiredModal';
+import { PaymentMethodSheet } from './payments/PaymentMethodSheet';
 import { DoneStep } from './booking/DoneStep';
 import { ModeStep } from './booking/ModeStep';
 import { ReviewStep } from './booking/ReviewStep';
@@ -103,6 +106,7 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
   const [note, setNote] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [result, setResult] = useState<BookingItem | null>(null);
+  const [payBooking, setPayBooking] = useState<BookingItem | null>(null);
 
   const service: ServicePublic | null = bookable.find((candidate) => candidate.id === (chosenId ?? preselected?.id)) ?? null;
   const step: BookingStep = result ? 'done' : (stepChoice ?? openingStep(preselected));
@@ -136,27 +140,44 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
   // Set and read synchronously: TanStack's isPending reaches React a render late, and a second
   // click inside that gap would send a second request.
   const creating = useRef(false);
+  const finishBooked = async (item: BookingItem) => {
+    setNotice(null);
+    setPayBooking(null);
+    setResult(item);
+    await invalidateScheduling(queryClient, viewerId);
+  };
+  const onSlotConflict = (error: unknown, startsAt: string) => {
+    setNotice(t(bookingErrorMessageKey(error)));
+    const hint = rpcRefusal(error)?.hint;
+    if (hint === 'booking_slot_taken' || hint === 'booking_slot_invalid') {
+      setRefused((current) => new Set(current).add(Date.parse(startsAt)));
+      setInstant(null);
+      setStepChoice('slot');
+      void queryClient.invalidateQueries({ queryKey: slotsKey });
+    }
+  };
   const create = useMutation({
     mutationFn: createBooking,
     onSettled: () => {
       creating.current = false;
     },
-    onSuccess: async (item) => {
+    onSuccess: (item) => { void finishBooked(item); },
+    onError: (error, variables) => onSlotConflict(error, variables.startsAt),
+  });
+  const holdPay = useMutation({
+    mutationFn: holdBookingForPayment,
+    onSettled: () => {
+      creating.current = false;
+    },
+    onSuccess: (item) => {
       setNotice(null);
-      setResult(item);
-      await invalidateScheduling(queryClient, viewerId);
-    },
-    onError: (error, variables) => {
-      setNotice(t(bookingErrorMessageKey(error)));
-      const hint = rpcRefusal(error)?.hint;
-      if (hint === 'booking_slot_taken' || hint === 'booking_slot_invalid') {
-        // The hour is gone: keep the customer on the day and time, forget the choice, read the week again.
-        setRefused((current) => new Set(current).add(Date.parse(variables.startsAt)));
-        setInstant(null);
-        setStepChoice('slot');
-        void queryClient.invalidateQueries({ queryKey: slotsKey });
+      if (item.status === 'pending_payment' && (item.price ?? 0) > 0) {
+        setPayBooking(item);
+        return;
       }
+      void finishBooked(item);
     },
+    onError: (error, variables) => onSlotConflict(error, variables.startsAt),
   });
 
   const chooseService = (picked: ServicePublic) => {
@@ -188,8 +209,26 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
   const confirm = () => {
     if (!service || !instant || creating.current) return;
     creating.current = true;
-    create.mutate({ serviceId: service.id, startsAt: instant, mode: modalityOf(service, mode), note: note.trim() || null });
+    const payload = {
+      serviceId: service.id,
+      startsAt: instant,
+      mode: modalityOf(service, mode),
+      note: note.trim() || undefined,
+      customerTimeZone: viewerZone,
+    };
+    if ((service.price ?? 0) > 0) {
+      holdPay.mutate(payload);
+      return;
+    }
+    create.mutate({
+      serviceId: service.id,
+      startsAt: instant,
+      mode: modalityOf(service, mode),
+      note: note.trim() || null,
+    });
   };
+
+  const payBusy = create.isPending || holdPay.isPending;
 
   const footer = step === 'done' ? (
     <button type="button" onClick={onClose} className="ui-pill ui-pill--keep-label">{t('close')}</button>
@@ -213,7 +252,7 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
         <button
           type="button"
           onClick={confirm}
-          disabled={create.isPending || !instant}
+          disabled={payBusy || !instant}
           className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-40"
         >
           {t('bookingConfirmAction')}
@@ -298,13 +337,39 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
     return null;
   };
 
+  const paySheet = payBooking && (payBooking.price ?? 0) > 0 ? (
+    <PaymentMethodSheet
+      purpose="service_booking"
+      itemId={payBooking.id}
+      itemLabel={payBooking.service?.title || service?.title || t('bookConsultation')}
+      priceLabel={formatPrice(Math.round((payBooking.price ?? 0) * 100), (payBooking.currency || 'usd').toLowerCase())}
+      currency={(payBooking.currency || 'usd').toLowerCase()}
+      userId={viewerId}
+      onChooseManual={async () => {
+        await requestManualBookingPayment({ bookingId: payBooking.id, method: 'bank' });
+        await finishBooked({ ...payBooking, status: 'pending_approval' });
+      }}
+      onChooseCrypto={async () => {
+        await requestManualBookingPayment({ bookingId: payBooking.id, method: 'crypto' });
+        await finishBooked({ ...payBooking, status: 'pending_approval' });
+      }}
+      onCardPaid={() => {
+        void finishBooked({ ...payBooking, status: 'approved' });
+      }}
+      onClose={() => setPayBooking(null)}
+    />
+  ) : null;
+
   return (
-    <Modal title={t('bookConsultation')} onClose={onClose} footer={footer}>
-      <div aria-live="polite">
-        {notice && <p role="alert" className="text-error mb-4 text-sm">{notice}</p>}
-      </div>
-      {renderBody()}
-    </Modal>
+    <>
+      <Modal title={t('bookConsultation')} onClose={onClose} footer={footer}>
+        <div aria-live="polite">
+          {notice && <p role="alert" className="text-error mb-4 text-sm">{notice}</p>}
+        </div>
+        {renderBody()}
+      </Modal>
+      {paySheet}
+    </>
   );
 }
 

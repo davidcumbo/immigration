@@ -52,6 +52,7 @@ export const PAYMENT_RPC_SIGNATURES: Readonly<Record<string, RpcSignature>> = Ob
   // M: the member's own JWT
   payment_card_catalog: rpc('member', 1, 'p_purpose', 'p_ad_account_id'),
   payment_begin_checkout: rpc('member', 1, 'p_purpose', 'p_item_id', 'p_ad_account_id', 'p_amount_minor', 'p_livemode'),
+  payment_begin_service_booking_checkout: rpc('member', 1, 'p_booking_id', 'p_livemode'),
   payment_my_checkout: rpc('member', 1, 'p_checkout_id'),
   payment_my_card_subscription: rpc('member', 0),
   // M: HIMMIH Business plans and credits (20261106170300)
