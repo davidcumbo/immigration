@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.158** |
-| **Name** | Stories idle: button action before strip expand |
+| **Version** | **1.0.159** |
+| **Name** | Comment sheet loads pages on scroll |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.159 contents
+
+- Post/short/journey comment sheets fetch and nest `COMMENT_PAGE_SIZE` rows at a time; more pages load as the list scrolls (stories buffer then page the same way)
 
 ## 1.0.158 contents
 
