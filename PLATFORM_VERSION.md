@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.162** |
-| **Name** | Business Plano in top nav + overview |
+| **Version** | **1.0.163** |
+| **Name** | Business Case desk via /api/biz only |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.163 contents
+
+- HIMMIH Business Case desk loads cases/approvals and HITL decide/execute only through `/api/biz` (`business_panfilo_*`); no social Supabase client (fixes `permission denied for function panfilo_ensure_business_tenant`)
+- Allowlist + org-scoped decide/execute RPCs; desk copy in en/pt/fr/es/sw
 
 ## 1.0.162 contents
 

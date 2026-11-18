@@ -918,6 +918,10 @@ describe('Panfilo.ai for business: the routes', () => {
       expect((await call(rpcRequest(name, {}, { Cookie: cookie, 'X-CSRF-Token': csrf })))?.status, name).toBe(404);
     }
     expect(BUSINESS_RPC_ALLOWLIST.business_panfilo_status).toBe('read');
+    expect(BUSINESS_RPC_ALLOWLIST.business_panfilo_list_cases).toBe('read');
+    expect(BUSINESS_RPC_ALLOWLIST.business_panfilo_list_approvals).toBe('read');
+    expect(BUSINESS_RPC_ALLOWLIST.business_panfilo_decide_approval).toBe('write');
+    expect(BUSINESS_RPC_ALLOWLIST.business_panfilo_execute_approved).toBe('write');
     expect(BUSINESS_RPC_ALLOWLIST.business_credit_request_transfer).toBe('billing');
     expect(BUSINESS_RPC_ALLOWLIST.business_credit_cancel_request).toBe('billing');
     for (const name of ['business_admin_panfilo', 'business_admin_save_credit_pack', 'business_admin_set_plan_ai', 'business_admin_review_credit_request', 'business_admin_grant_credits',

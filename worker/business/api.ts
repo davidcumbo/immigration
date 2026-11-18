@@ -265,6 +265,11 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   // credits by transfer. Turns and what the assistant reads have routes of their own (/api/biz/panfilo/*)
   // and are never reachable through this gateway.
   business_panfilo_status: "read",
+  // Case desk (/panfilo/cases): org-scoped lists and HITL — never the social Supabase client.
+  business_panfilo_list_cases: "read",
+  business_panfilo_list_approvals: "read",
+  business_panfilo_decide_approval: "write",
+  business_panfilo_execute_approved: "write",
   business_credit_request_transfer: "billing",
   business_credit_cancel_request: "billing",
   business_admin_panfilo: "admin",
