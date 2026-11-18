@@ -32,14 +32,17 @@ export function storyPageAt(at: number): PageTurn {
   return { at, dest: null, seating: false };
 }
 
-/** An ad slides flat, like the next story of the same person. A new author still turns the cube. */
+/**
+ * Two faces of the cube meet when the author changes — one person's story against the next
+ * person's, a sponsored slide against a turismo story, or one sponsor against another.
+ * The same author keeps an ordinary slide.
+ */
 export function storySeamCubes(
-  kind: 'story' | 'ad' | 'end',
-  neighbour: 'story' | 'ad' | 'end',
+  _kind: 'story' | 'ad' | 'end',
+  _neighbour: 'story' | 'ad' | 'end',
   author: string,
   neighbourAuthor: string,
 ): boolean {
-  if (kind === 'ad' || neighbour === 'ad') return false;
   return author !== neighbourAuthor;
 }
 export function storyPageIndex(scrollTop: number, height: number): number | null {
