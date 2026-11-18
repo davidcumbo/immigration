@@ -49,6 +49,25 @@ export function storyPageIndex(scrollTop: number, height: number): number | null
   return index;
 }
 
+/**
+ * Where the finger is, in pixels. Mandatory scroll-snap cannot hold this value: anything
+ * short of the next snap line is forced back to the current slide, which is the shake
+ * on the way forward. The caller turns snap off before applying it.
+ */
+export function fingerTravelTop(originTop: number, dy: number, maxTop: number): number {
+  const next = originTop - dy;
+  if (!Number.isFinite(next)) return originTop;
+  return Math.min(Math.max(0, next), Math.max(0, maxTop));
+}
+
+/** The one snap line a finger lands on. `dir` 0 stays. A forward step off the end wraps when asked. */
+export function fingerLanding(from: number, dir: number, lastSlot: number, wrapForward: boolean): number {
+  if (!Number.isInteger(from) || from < 0) return 0;
+  if (dir === 0) return from;
+  if (wrapForward && dir > 0 && from >= lastSlot) return 0;
+  return nextStoryPage(from, dir, lastSlot) ?? from;
+}
+
 /** One step. Null at either end. The end-of-tray wrap is `turnTo` back to 0. */
 export function nextStoryPage(from: number, dir: number, lastSlot: number): number | null {
   if (!Number.isInteger(from) || !Number.isInteger(dir) || !Number.isInteger(lastSlot)) return null;

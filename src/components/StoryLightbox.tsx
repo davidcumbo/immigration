@@ -34,11 +34,13 @@ import {
   applyPageCommands,
   beginPageTurn,
   finishPageTurn,
+  fingerLanding,
+  fingerTravelTop,
   flickPageDir,
-  releasePageTurn,
   reportPageScroll,
   snapPage,
   storyPageAt,
+  storyPageIndex,
   storySeamCubes,
   turnTo,
   type PageResult,
@@ -602,6 +604,8 @@ export function StoryLightbox({
   };
 
   const fingerRef = useRef(false);
+  const dragRef = useRef<{ y: number; top: number } | null>(null);
+  const controlRef = useRef(false);
   const scrollElRef = useRef<HTMLDivElement | null>(null);
   const tapRef = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
 
@@ -866,6 +870,33 @@ export function StoryLightbox({
     },
     [slides.length, endPrompt, publish]
   );
+
+  // The finger owns the scroll. Mandatory snap forces a short forward move back onto the
+  // current slide in the same instant, so snap stays off until the finger has landed on
+  // one line. One assignment, then snap may return.
+  const releaseFinger = useCallback((dir: -1 | 0 | 1) => {
+    const el = scrollElRef.current;
+    dragRef.current = null;
+    const height = el?.clientHeight ?? 0;
+    const lastSlot = endPrompt ? slides.length : slides.length - 1;
+    const from = pageRef.current.dest ?? pageRef.current.at;
+    const index = height > 0 ? fingerLanding(from, dir, lastSlot, endPrompt) : from;
+    if (el && height > 0) {
+      el.style.scrollSnapType = 'none';
+      el.scrollTop = index * height;
+    }
+    pageRef.current = storyPageAt(index);
+    if (index !== from) commitSlide(index);
+    fingerRef.current = false;
+    requestAnimationFrame(() => {
+      const node = scrollElRef.current;
+      if (!node || fingerRef.current || pageRef.current.dest !== null) return;
+      const h = node.clientHeight;
+      const top = pageRef.current.at * h;
+      if (h > 0 && Math.abs(node.scrollTop - top) > 1) node.scrollTop = top;
+      if (h > 0 && Math.abs(node.scrollTop - top) <= 1) node.style.scrollSnapType = '';
+    });
+  }, [slides.length, endPrompt, commitSlide]);
 
   useEffect(() => {
     const el = scrollElRef.current;
@@ -1212,20 +1243,46 @@ export function StoryLightbox({
                 setHolding(true);
                 fingerRef.current = true;
                 tapRef.current = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
-                if (pageRef.current.dest !== null) publish(releasePageTurn(pageRef.current));
+                const el = e.currentTarget;
+                // Before the first pixel. A partial forward position cannot exist while this is on.
+                el.style.scrollSnapType = 'none';
                 const target = e.target as HTMLElement | null;
-                if (target?.closest('button, a, input, textarea, label')) return;
-                try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* already released */ }
+                controlRef.current = !!target?.closest('button, a, input, textarea, label');
+                if (pageRef.current.dest !== null) {
+                  const nearest = storyPageIndex(el.scrollTop, el.clientHeight);
+                  pageRef.current = storyPageAt(nearest ?? pageRef.current.at);
+                }
+                dragRef.current = controlRef.current ? null : { y: e.clientY, top: el.scrollTop };
+                if (controlRef.current) return;
+                try { el.setPointerCapture(e.pointerId); } catch { /* already released */ }
               }}
               onPointerMove={(e) => {
                 const tap = tapRef.current;
-                if (!tap) return;
+                const drag = dragRef.current;
+                if (!tap || !drag) return;
                 if (Math.abs(e.clientX - tap.x) > 12 || Math.abs(e.clientY - tap.y) > 12) tap.moved = true;
+                const el = e.currentTarget;
+                const height = el.clientHeight;
+                if (!(height > 0)) return;
+                const lastSlot = endPrompt ? slides.length : slides.length - 1;
+                const maxTop = Math.max(0, lastSlot) * height;
+                el.scrollTop = fingerTravelTop(drag.top, e.clientY - drag.y, maxTop);
+                applyCube();
               }}
               onPointerUp={(e) => {
-                fingerRef.current = false;
+                if (controlRef.current) {
+                  controlRef.current = false;
+                  fingerRef.current = false;
+                  dragRef.current = null;
+                  const node = scrollElRef.current;
+                  if (node) node.style.scrollSnapType = '';
+                  return;
+                }
                 const tap = tapRef.current;
-                if (!tap) return;
+                if (!tap) {
+                  fingerRef.current = false;
+                  return;
+                }
                 const dir = flickPageDir({
                   dx: e.clientX - tap.x,
                   dy: e.clientY - tap.y,
@@ -1234,9 +1291,12 @@ export function StoryLightbox({
                   scrollTop: e.currentTarget.scrollTop,
                   pageAt: pageRef.current.dest ?? pageRef.current.at,
                 });
-                if (dir !== 0) go(dir, 'auto');
+                releaseFinger(dir);
               }}
-              onPointerCancel={() => { fingerRef.current = false; }}
+              onPointerCancel={() => {
+                controlRef.current = false;
+                releaseFinger(0);
+              }}
               // `absolute inset-0`, not `h-full w-full`: against the card's `relative` box
               // this is a definite size with no percentage chain to resolve, so the viewport
               // the slides are measured against can never come out wrong. `select-none`
@@ -1248,7 +1308,7 @@ export function StoryLightbox({
               // desktop the page underneath it) — a scroll that leaks past this element is
               // exactly the kind of thing a browser can mistake for a dismiss/back gesture.
               className={
-                'absolute inset-0 overflow-y-scroll overscroll-contain snap-y snap-mandatory scrollbar-hide' +
+                'absolute inset-0 overflow-y-scroll overscroll-contain snap-y snap-mandatory scrollbar-hide touch-none [overflow-anchor:none]' +
                 (holding ? ' select-none' : '')
               }
             >
