@@ -49,6 +49,29 @@ interface DeskApproval {
   created_at?: string;
 }
 
+/** Outcome of POST /api/biz/panfilo/tool for a non-consequential read. */
+interface DeskToolOutcome<T> {
+  status: string;
+  result?: T;
+  message?: string;
+}
+
+/**
+ * Lists go through the Panfilo tool executor (same path as chat), which already
+ * calls business_panfilo_list_* with the Business session — not the RPC
+ * allowlist. Writes still use /api/biz/rpc once that tip is live on the Worker.
+ * The social Supabase client is never used here.
+ */
+async function deskToolRows<T>(orgId: string, tool: string): Promise<T[]> {
+  const outcome = await panfiloPost<DeskToolOutcome<T[]>>('tool', {
+    org_id: orgId,
+    tool,
+    args: {},
+  });
+  if (outcome?.status === 'ok' && Array.isArray(outcome.result)) return outcome.result;
+  throw new BusinessApiError(502, outcome?.message || 'Not found.');
+}
+
 /**
  * Business Agent consultant desk — cases, pending docs, HITL approval queue.
  * Same agent as /panfilo chat; this page is the human gate for outbound actions.
@@ -80,12 +103,12 @@ export function PanfiloCaseDesk() {
     try {
       const [snapshot, caseRows, approvalRows] = await Promise.all([
         panfiloPost<CaseDeskSnapshot>('desk', { org_id: orgId }).catch(() => null),
-        rpc<DeskCase[]>('business_panfilo_list_cases', { p_org_id: orgId }),
-        rpc<DeskApproval[]>('business_panfilo_list_approvals', { p_org_id: orgId }),
+        deskToolRows<DeskCase>(orgId, 'list_emigration_cases'),
+        deskToolRows<DeskApproval>(orgId, 'list_pending_case_approvals'),
       ]);
       setDesk(snapshot?.available ? snapshot : null);
-      setCases(Array.isArray(caseRows) ? caseRows : []);
-      setApprovals(Array.isArray(approvalRows) ? approvalRows : []);
+      setCases(caseRows);
+      setApprovals(approvalRows);
     } catch (err) {
       setCases([]);
       setApprovals([]);
