@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BadgeCheck, MoreHorizontal } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
+import { adDetailPath, adDetailState, prefetchAdDetail } from '../../lib/ads/adDetailNav';
 import { trackAdOpen, useAdExposure } from '../../lib/ads/exposure';
 import {
   isAdHidden,
@@ -66,8 +67,9 @@ export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
   return (
     <div ref={exposureRef} data-ad-unit={unit.id} className="relative">
       <Link
-        to={`/publicidade/${unit.id}?p=${choice.placement}`}
-        state={{ adReasons: choice.reasons }}
+        to={adDetailPath(unit.id, choice.placement)}
+        state={adDetailState(choice)}
+        onPointerDown={() => prefetchAdDetail()}
         onClick={() => trackAdOpen(choice, viewerId)}
         aria-label={`${label ?? t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
         className="group block rounded-sm border border-border bg-surface p-4 transition-colors hover:border-accent/40 sm:p-5"

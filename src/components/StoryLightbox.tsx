@@ -47,6 +47,7 @@ import {
 } from '../lib/ads/storyPage';
 import { releaseUnseenSlots } from '../lib/ads/delivery';
 import { trackAdOpen } from '../lib/ads/exposure';
+import { adDetailPath, adDetailState, prefetchAdDetail } from '../lib/ads/adDetailNav';
 import type { AdSlotChoice } from '../lib/ads/types';
 import { StoryAdSlide } from './ads/StoryAdSlide';
 import { markStorySeen } from '../lib/storySeen';
@@ -986,7 +987,8 @@ export function StoryLightbox({
   const openAd = (choice: AdSlotChoice) => {
     trackAdOpen(choice, user?.id ?? null);
     onClose();
-    navigate(`/publicidade/${choice.unit.id}?p=${choice.placement}`, { state: { adReasons: choice.reasons } });
+    prefetchAdDetail();
+    navigate(adDetailPath(choice.unit.id, choice.placement), { state: adDetailState(choice) });
   };
 
   // Deliberately does NOT toggle `no-nav` — same as StoryComposer, which this

@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.148** |
-| **Name** | An empty Home page never blanks the feed |
+| **Version** | **1.0.149** |
+| **Name** | Ad detail opens with no intermediate skeleton |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.149 contents
+
+- Opening an ad (story, feed, Shorts, explore, search) goes straight to the ad page — no RouteShell flash and no wait skeleton when the unit was already on the card
 
 ## 1.0.148 contents
 

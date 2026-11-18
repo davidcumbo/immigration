@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BadgeCheck, MoreVertical, Volume2, VolumeX } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
+import { adDetailPath, adDetailState, prefetchAdDetail } from '../../lib/ads/adDetailNav';
 import {
   trackAdOpen,
   trackAdVideoComplete,
@@ -163,8 +164,9 @@ export function ShortAdSlide({
           )}>
             <div className="relative mb-2">
               <Link
-                to={`/publicidade/${unit.id}?p=${choice.placement}`}
-                state={{ adReasons: choice.reasons }}
+                to={adDetailPath(unit.id, choice.placement)}
+                state={adDetailState(choice)}
+                onPointerDown={() => prefetchAdDetail()}
                 onClick={() => trackAdOpen(choice, viewerId)}
                 aria-label={unit.advertiser.name}
                 className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
@@ -229,8 +231,9 @@ export function ShortAdSlide({
           </div>
 
           <Link
-            to={`/publicidade/${unit.id}?p=${choice.placement}`}
-            state={{ adReasons: choice.reasons }}
+            to={adDetailPath(unit.id, choice.placement)}
+            state={adDetailState(choice)}
+            onPointerDown={() => prefetchAdDetail()}
             onClick={() => trackAdOpen(choice, viewerId)}
             aria-label={`${adCtaLabel(t, unit.cta)} · ${unit.destinationHost}`}
             className={cn(
