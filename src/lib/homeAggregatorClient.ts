@@ -317,6 +317,19 @@ function isPayload(value: unknown): value is HomePagePayload {
 }
 
 /**
+ * The Worker sometimes answers page-0 leaf failure with HTTP 200 and every list empty
+ * (`X-Home-Degraded: empty`) so a busy Home does not become HOME_BUSY. That body is not a
+ * feed: taking it as "served" left the centre column blank with no skeleton and no retry
+ * (status became ready on an empty page). Treat it as unavailable so today's direct reads run.
+ */
+export function isEmptyDegradedHomePage(payload: HomePagePayload): boolean {
+  const { posts, turismo, journeys, events, help } = payload.page;
+  return posts.length === 0 && turismo.length === 0 && journeys.length === 0
+    && events.length === 0 && help.length === 0
+    && payload.stories.length === 0;
+}
+
+/**
  * One page. `cursor` is the opaque cursor the previous page returned (null for the first page);
  * `excludeShorts` are Shorts already shown this session, so the row rotates.
  */
@@ -356,6 +369,11 @@ export async function fetchHomePage(
       return { kind: 'unavailable' };
     }
     if (!isPayload(body)) return { kind: 'unavailable' };
+    const degraded = response.headers.get('X-Home-Degraded');
+    // Empty 200 from a failed lite assemble, or a first page with nothing in it at all.
+    if (degraded === 'empty' || (!cursor && isEmptyDegradedHomePage(body))) {
+      return { kind: 'unavailable' };
+    }
     remember('serving', AGGREGATOR_MEMORY_MS, now);
     return { kind: 'served', payload: body };
   } finally {

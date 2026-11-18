@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.147** |
-| **Name** | Own stories stay on the carousel |
+| **Version** | **1.0.148** |
+| **Name** | An empty Home page never blanks the feed |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.148 contents
+
+- A failed Home aggregator page (empty 200) no longer blanks the centre feed. Today's reads take over, and an empty feed shows retry instead of a black column
 
 ## 1.0.147 contents
 

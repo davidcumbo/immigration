@@ -711,13 +711,17 @@ export function Feed() {
               <div className={HOME_FEED_LAYOUT.listInner}>
                 {showFeedSkeleton ? (
                   <FeedListSkeleton />
-                ) : feed.status === 'error' ? (
+                ) : feed.status === 'error' || (feed.status === 'ready' && lappedItems.length === 0 && !feed.isFetchingMore) ? (
                   <div role="alert" className="ui-card ui-card--padded flex flex-col items-center gap-3 text-center">
                     <AlertCircle size={22} className="text-error" />
                     <p className="text-sm font-semibold text-error">
                       {t('feedLoadError') || 'Não foi possível carregar o feed.'}
                     </p>
-                    <button type="button" onClick={feed.retry} className="ui-pill ui-pill--keep-label">
+                    <button
+                      type="button"
+                      onClick={() => { void feed.refresh(); }}
+                      className="ui-pill ui-pill--keep-label"
+                    >
                       <RotateCw size={14} className="shrink-0" />
                       {t('retry') || 'Tentar novamente'}
                     </button>
