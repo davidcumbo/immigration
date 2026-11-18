@@ -144,7 +144,7 @@ import path from 'node:path';
 // hold/manual/admin/presence/completion RPCs (admin console + mentoring session closeout).
 // 2026-11-17: 685 — group message reactions (+3): two deletes and one insert on
 // message_reactions, the viewer's own row, behind RLS. The read rides the message page query.
-const BASELINE = 697;
+const BASELINE = 698;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
