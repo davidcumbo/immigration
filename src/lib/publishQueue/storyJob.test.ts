@@ -90,7 +90,11 @@ describe('publishing a picture story in the background', () => {
       userId: USER, mediaUrl: 'https://media.example/stories/a.webp', description: 'Luanda à noite',
       mediaType: 'image', position: { latitude: -8.83, longitude: 13.24 },
     });
-    expect(job.result).toEqual({ id: row.id, status: 'published' });
+    expect(job.result).toEqual(expect.objectContaining({
+      id: row.id,
+      status: 'published',
+      mediaUrl: expect.any(String),
+    }));
     expect(deps.createStoryPoll).not.toHaveBeenCalled();
     expect(published).toHaveBeenCalledWith(expect.objectContaining({ kind: 'story' }));
     await vi.waitFor(() => expect(records.size).toBe(0));
@@ -192,7 +196,12 @@ describe('publishing a video story in the background', () => {
     const job = await settled(enqueueStoryPublish({ userId: USER, type: 'video', description: 'Na praia', prepare }));
 
     expect(job.status).toBe('succeeded');
-    expect(job.result).toEqual({ id: 'story-1', status: 'published' });
+    expect(job.result).toEqual(expect.objectContaining({
+      id: 'story-1',
+      status: 'published',
+      mediaType: 'video',
+      description: 'Na praia',
+    }));
     expect(prepare).toHaveBeenCalledTimes(1);
     expect(vi.mocked(deps.uploadStoryVideo).mock.calls[0][0].file).toBe(video);
     expect(deps.uploadStoryPoster).toHaveBeenCalledWith('story-1', poster);

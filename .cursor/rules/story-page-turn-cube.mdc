@@ -1,0 +1,26 @@
+---
+description: Story viewer page-turn, author cube, and instant strip seed — do not regress
+alwaysApply: true
+---
+
+# Stories: page turn, cube, instant carousel (locked 2026-11-18)
+
+## Finger swipe (1.0.144)
+
+- Finger down → snap OFF; finger writes `scrollTop`; no mid-drag `reportPageScroll` / `snapPage`.
+- Finger up → one landing; snap returns only when seated. Mandatory snap on a short forward move yanks back = tremor.
+- One controller: `src/lib/ads/storyPage.ts`. No `storyNav`, no `scheduleSettle`, no separate ad nav.
+
+## Author cube (1.0.145)
+
+- `storySeamCubes` = `author !== neighbourAuthor`. Never flatten because a side is an ad.
+- Cube on the inner face only, never the snap element.
+
+## New story on the carousel (1.0.146)
+
+- On publish success, **cache-write** the row into `['turismo-stories-strip']` and prepend its id in the stories ranking. Invalidation alone does nothing while the strip is aggregator-seeded (`mayFetch: false`).
+- Do not kick the home aggregator or `get_paginated_turismo_posts` just so the poster sees their own card. Helper: `src/lib/publishStoryStrip.ts` from `PublishSlot`.
+
+## Ship from
+
+`C:\tmp\immi-feed-archive` (clean `origin/main`), never the dirty IDE `Immigration project` worktree.
