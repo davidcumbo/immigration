@@ -14,10 +14,16 @@ import {
   REGISTRATION_STEPS, SPECIALIST_EMAIL_RE, SPECIALIST_PHONE_RE, hasSpecialistIdentity, registrationInput, registrationStepComplete,
   specialistFormProblem, withCategoryToggled, type RegistrationStep,
 } from '../lib/specialistRegistration';
+import {
+  SPECIALIST_MIN_COMPANIONS,
+  hasCompanionsForSpecialist,
+} from '../lib/specialistCompanions';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { useSectionScreen } from '../hooks/useSectionScreen';
+import { useAccompanyRelationship } from '../hooks/useAccompanyRelationship';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { Avatar } from '../components/Avatar';
+import { CompanionsGate } from '../components/CompanionsGate';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { UiChips } from '../components/ui/Surface';
@@ -68,6 +74,8 @@ export function RegisterBusinessPage() {
     review: t('reviewAndSubmit') || 'Revisão e envio',
   };
   const identityComplete = hasSpecialistIdentity(profile);
+  const accompanyRel = useAccompanyRelationship(user?.id, 'register-business', { includeCounts: Boolean(user?.id) });
+  const companionsEnough = hasCompanionsForSpecialist(accompanyRel.companionCount);
   const stepComplete = (which: RegistrationStep) => registrationStepComplete(which, { identity: profile, form });
   /** Something was typed or chosen here — leaving the page would lose it. */
   const dirty = form.categories.length > 0 || Boolean(form.address.trim() || form.email.trim() || form.phone.trim());
@@ -140,6 +148,10 @@ export function RegisterBusinessPage() {
 
   const submit = async () => {
     if (!user || submitting || !stepComplete('review')) return;
+    if (!hasCompanionsForSpecialist(accompanyRel.companionCount)) {
+      setError(t('specialistErrCompanionsInsufficient') || 'Precisas de pelo menos 15 companheiros para te tornares especialista.');
+      return;
+    }
     const problem = specialistFormProblem(form);
     if (problem) {
       setError(t(problem) || 'Verifica os dados antes de enviar.');
@@ -231,7 +243,7 @@ export function RegisterBusinessPage() {
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-20">
       <div className="ui-shell settings-shell screen-list">
-        {screen === null || page.isError || !identityComplete
+        {screen === null || page.isError || !identityComplete || !companionsEnough
           ? <PageHeader showOnMobile onBack={leavePage} title={title} />
           : <PageHeader showOnMobile onBack={() => screenBack(() => open(null))} title={stepLabels[screen]} />}
 
@@ -260,6 +272,20 @@ export function RegisterBusinessPage() {
                 <ChevronRight className="ui-list-chevron" aria-hidden="true" />
               </button>
             </nav>
+          </div>
+        ) : !companionsEnough && user ? (
+          <div className="ui-list-page">
+            <section>
+              <h2 className="ui-list-heading">{t('specialistCompanionsGateTitle') || 'Precisas de mais companheiros'}</h2>
+              <div className="ui-card ui-card--padded">
+                <CompanionsGate
+                  kind="specialist"
+                  companions={accompanyRel.companionCount}
+                  min={SPECIALIST_MIN_COMPANIONS}
+                  userId={user.id}
+                />
+              </div>
+            </section>
           </div>
         ) : screen === null ? (
           <div className="ui-list-page">

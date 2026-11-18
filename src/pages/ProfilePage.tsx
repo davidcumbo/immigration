@@ -65,6 +65,11 @@ import {
 } from '../lib/specialistProfile';
 import { parseViewedSpecialist } from '../lib/specialistWire';
 import { hasSpecialistIdentity } from '../lib/specialistRegistration';
+import {
+  SPECIALIST_MIN_COMPANIONS,
+  hasCompanionsForSpecialist,
+} from '../lib/specialistCompanions';
+import { CompanionsGate } from '../components/CompanionsGate';
 import { mediaSrc } from '../lib/platform';
 import { useGoBack } from '../hooks/useGoBack';
 
@@ -859,6 +864,7 @@ export function ProfilePage() {
   // photo on the profile, so the call to action says which first — the one rule the
   // registration, the editor and the dashboard apply (lib/specialistRegistration.ts).
   const identityComplete = hasSpecialistIdentity(profile);
+  const companionsEnough = hasCompanionsForSpecialist(accompanyRel.companionCount);
   // The owner's notice on an unlisted page: drawn once, above whatever the tab shows, at every
   // width (in the computer's "Sobre" card it sat below the fold of an 800px window).
   const ownNotice = isOwnProfile && sessionUser && ownPage ? <SpecialistNotice specialist={ownPage} ownerId={sessionUser.id} /> : null;
@@ -921,17 +927,7 @@ export function ProfilePage() {
           {t('hubOpenHub') || 'Hub Profissional'}
         </button>
       </div>
-    ) : identityComplete ? (
-      <div className="pt-4 border-t border-border">
-        <button
-          type="button"
-          onClick={() => navigate('/register-business')}
-          className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
-        >
-          {t('becomeSpecialist') || 'Tornar-me especialista'}
-        </button>
-      </div>
-    ) : (
+    ) : !identityComplete ? (
       <div className="pt-4 border-t border-border space-y-2">
         <p className="text-xs font-semibold text-muted-foreground">
           {t('completeProfileToBecomeSpecialist') || 'Para te tornares especialista, o teu perfil precisa de um nome e de uma fotografia.'}
@@ -942,6 +938,25 @@ export function ProfilePage() {
           className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
         >
           {t('completeYourProfile') || 'Completa o teu perfil'}
+        </button>
+      </div>
+    ) : !companionsEnough && sessionUser ? (
+      <div className="pt-4 border-t border-border">
+        <CompanionsGate
+          kind="specialist"
+          companions={accompanyRel.companionCount}
+          min={SPECIALIST_MIN_COMPANIONS}
+          userId={sessionUser.id}
+        />
+      </div>
+    ) : (
+      <div className="pt-4 border-t border-border">
+        <button
+          type="button"
+          onClick={() => navigate('/register-business')}
+          className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
+        >
+          {t('becomeSpecialist') || 'Tornar-me especialista'}
         </button>
       </div>
     )
@@ -1242,11 +1257,7 @@ export function ProfilePage() {
                 {t('hubOpenHub') || 'Hub Profissional'}
               </button>
             </>
-          ) : identityComplete ? (
-            <button type="button" onClick={() => navigate('/register-business')} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
-              {t('becomeSpecialist') || 'Tornar-me especialista'}
-            </button>
-          ) : (
+          ) : !identityComplete ? (
             <>
               <p className="ui-row-desc">
                 {t('completeProfileToBecomeSpecialist') || 'Para te tornares especialista, o teu perfil precisa de um nome e de uma fotografia.'}
@@ -1255,6 +1266,18 @@ export function ProfilePage() {
                 {t('completeYourProfile') || 'Completa o teu perfil'}
               </button>
             </>
+          ) : !companionsEnough && sessionUser ? (
+            <CompanionsGate
+              kind="specialist"
+              companions={accompanyRel.companionCount}
+              min={SPECIALIST_MIN_COMPANIONS}
+              userId={sessionUser.id}
+              className="w-full space-y-3"
+            />
+          ) : (
+            <button type="button" onClick={() => navigate('/register-business')} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
+              {t('becomeSpecialist') || 'Tornar-me especialista'}
+            </button>
           )}
         </div>
       )}

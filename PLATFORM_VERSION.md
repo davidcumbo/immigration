@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.154** |
-| **Name** | Service booking HS transfer evidence + card only after HandyPay |
+| **Version** | **1.0.155** |
+| **Name** | Specialist & services companion gates (15 / 100) |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.155 contents
+
+- Become specialist requires ≥ 15 real companions (`user_follows` via `member_companions_count`) in addition to name + photo; UI offers copy/share profile link
+- Creating a service requires ≥ 100 companions (create path of `service_save` only; edits stay open)
+- Enforcement is database fail-closed; client counts are UI preflight only
 
 ## 1.0.154 contents
 

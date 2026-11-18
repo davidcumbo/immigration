@@ -405,6 +405,7 @@ const SERVICE_HINT_KEYS: Record<string, string> = {
   business_required: 'serviceErrorBusinessRequired',
   service_unavailable: 'serviceErrorUnavailable',
   service_has_upcoming_bookings: 'serviceErrorHasUpcoming',
+  companions_insufficient_services: 'serviceErrorCompanionsInsufficient',
 };
 
 /** The database names a field by its payload key; the editor by its camelCase name. */

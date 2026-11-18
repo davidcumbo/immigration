@@ -222,6 +222,8 @@ export async function updateSpecialist(patch: SpecialistPatch): Promise<Speciali
 export const SPECIALIST_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   /** No name or no photo on the profile: a specialist is never anonymous. */
   profile_incomplete: 'specialistErrProfileIncomplete',
+  /** Fewer than 15 companions (server counts user_follows edges). */
+  companions_insufficient: 'specialistErrCompanionsInsufficient',
   already_registered: 'specialistErrAlreadyRegistered',
   invalid_categories: 'specialistErrCategories',
   invalid_location: 'specialistErrLocation',
