@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.138** |
-| **Name** | Legal pages name HandyPay; the seller is filled in Admin |
+| **Version** | **1.0.139** |
+| **Name** | Story ads advance and go back |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.139 contents
+
+- Next and previous on a story ad land on that ad, and leave it for the story on either side
+- A video ad that has not been played advances on the same clock as an image ad
 
 ## 1.0.138 contents
 

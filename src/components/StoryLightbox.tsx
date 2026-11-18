@@ -30,6 +30,7 @@ import {
   seedStoryAdSlide,
   type StorySlide,
 } from '../lib/ads/storiesPlan';
+import { beginStoryNav, reportStoryScroll, storyNavAnchor, storyNavAt, type StoryNav } from '../lib/ads/storyNav';
 import { releaseUnseenSlots } from '../lib/ads/delivery';
 import { trackAdOpen } from '../lib/ads/exposure';
 import type { AdSlotChoice } from '../lib/ads/types';
@@ -589,6 +590,7 @@ export function StoryLightbox({
   };
 
   const scrollElRef = useRef<HTMLDivElement | null>(null);
+  const tapRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   /**
    * The cube between one person's stories and the next person's — vertical, top to bottom,
@@ -664,6 +666,16 @@ export function StoryLightbox({
   const [offSlide, setOffSlide] = useState<number | null>(null);
   const offSlideRef = useRef<number | null>(null);
   offSlideRef.current = offSlide;
+  // Committed slide, and the destination while next/previous is still moving. Snaps read this
+  // instead of the story behind an ad, or the turn is pulled back (storyNav.ts).
+  const navRef = useRef<StoryNav>(storyNavAt(Math.max(0, storySlide)));
+  const navStoryId = useRef<string | null>(activeId);
+  if (navRef.current.target === null && offSlide === null && activeId !== navStoryId.current && storySlide >= 0) {
+    navStoryId.current = activeId;
+    navRef.current = storyNavAt(storySlide);
+  } else if (activeId !== navStoryId.current && navRef.current.target === null) {
+    navStoryId.current = activeId;
+  }
   // Original viewer clears offSlide when there is no story — but ads-only preview has no story
   // for the whole session, so clearing here would wipe every page turn on the ad tray.
   useEffect(() => {
@@ -711,6 +723,7 @@ export function StoryLightbox({
     if (i < 0) return;
     seedLanded.current = token;
     needSeedSnap.current = true;
+    navRef.current = storyNavAt(i);
     setOffSlide(i);
   }, [seedAd, slides]);
 
@@ -732,12 +745,12 @@ export function StoryLightbox({
   const snapToActive = useCallback(() => {
     const el = scrollElRef.current;
     const height = el?.clientHeight ?? 0;
-    const anchor = offSlideRef.current ?? storySlide;
+    const anchor = storyNavAnchor(navRef.current);
     if (!el || anchor < 0 || !height) return;
     const target = anchor * height;
     if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
     applyCube();
-  }, [storySlide, applyCube]);
+  }, [applyCube]);
 
   useEffect(() => {
     if (!needSeedSnap.current || offSlide === null) return;
@@ -792,8 +805,15 @@ export function StoryLightbox({
     settleTimer.current = window.setTimeout(() => {
       const el = scrollElRef.current;
       if (!el || !el.clientHeight) return;
-      const target = Math.round(el.scrollTop / el.clientHeight) * el.clientHeight;
-      if (Math.abs(el.scrollTop - target) > 1) el.scrollTo({ top: target, behavior: 'smooth' });
+      // A next/previous that is still in flight finishes on its destination. Snapping to
+      // whichever slide is nearest while the turn crosses an ad is what pulled the page
+      // back onto the story beside it.
+      const pending = navRef.current.target;
+      const slot = pending ?? Math.round(el.scrollTop / el.clientHeight);
+      const target = slot * el.clientHeight;
+      if (Math.abs(el.scrollTop - target) > 1) {
+        el.scrollTo({ top: target, behavior: pending !== null ? 'auto' : 'smooth' });
+      }
     }, 160);
   }, []);
   useEffect(() => () => window.clearTimeout(settleTimer.current), []);
@@ -806,24 +826,61 @@ export function StoryLightbox({
    * No wraparound: a scroll-snap list has a natural start and end, so "next" past the last
    * story does nothing rather than jumping back to the first.
    */
+  const commitReached = useCallback((at: number) => {
+    navRef.current = storyNavAt(at);
+    const slide = slides[at];
+    if (!slide) {
+      if (endPrompt && at >= slides.length) setOffSlide(slides.length);
+      return;
+    }
+    if (slide.kind === 'ad') {
+      setOffSlide(at);
+      return;
+    }
+    setOffSlide(null);
+    if (slide.story.id !== activeId) {
+      indexFromScroll.current = true;
+      onActiveIdChange(slide.story.id);
+    }
+  }, [slides, endPrompt, activeId, onActiveIdChange]);
+
   const go = useCallback(
     (dir: number) => {
       const el = scrollElRef.current;
-      const from = offSlideRef.current ?? storySlide;
-      if (!el || from < 0) return;
-      // Counted in SLIDES (stories and sponsored slides); the end-of-tray slide is one more slot
-      // past the last one, when there is one.
+      const height = el?.clientHeight ?? 0;
+      if (!el || height <= 0) return;
       const lastSlot = endPrompt ? slides.length : slides.length - 1;
-      const next = from + dir;
+      const from = storyNavAnchor(navRef.current);
       // From the end page, "next" carries on to the first story again (the owner, 2026-10-09).
-      if (endPrompt && dir > 0 && next > lastSlot) {
+      if (endPrompt && dir > 0 && from >= lastSlot) {
+        if (Math.abs(el.scrollTop) <= 1) {
+          commitReached(0);
+          return;
+        }
+        navRef.current = { at: from, target: 0 };
         el.scrollTo({ top: 0, behavior: 'auto' });
+        scheduleSettle();
         return;
       }
-      if (next < 0 || next > lastSlot) return;
-      el.scrollTo({ top: next * el.clientHeight, behavior: 'smooth' });
+      const turning = beginStoryNav(navRef.current, dir, lastSlot);
+      if (!turning || turning.target === null) return;
+      navRef.current = turning;
+      const next = turning.target;
+      const top = next * height;
+      const crossesAd = slides[from]?.kind === 'ad' || slides[next]?.kind === 'ad';
+      // Already on that slide: the scroll event will not fire, so the page has to commit here
+      // or next/previous on an ad looks like it did nothing.
+      if (Math.abs(el.scrollTop - top) <= 1) {
+        commitReached(next);
+        return;
+      }
+      if (slides[next]?.kind === 'ad') setOffSlide(next);
+      // An ad turn is instant. A smooth scroll reports the story on either side first, and the
+      // snap that follows a height change was pulling the page back off the ad.
+      el.scrollTo({ top, behavior: crossesAd ? 'auto' : 'smooth' });
+      scheduleSettle();
     },
-    [storySlide, slides.length, endPrompt]
+    [slides, endPrompt, commitReached, scheduleSettle]
   );
 
   /** What auto-advance calls when a slide's timer (or video) runs out: turn the page. Past
@@ -845,8 +902,6 @@ export function StoryLightbox({
 
   const onAd = !!adSlide;
   const adIsVideo = !!(adSlide && adSlide.choice.unit.video);
-  // Same system as turismo stories: photo/text/poll on a fixed clock; video on real playback.
-  const slideIsVideo = onAd ? adIsVideo : isVideoStory;
   const autoAdvanceDurationMs = !onAd && isTextStory
     ? AUTO_ADVANCE_MS.text
     : !onAd && story?.media_type === 'poll'
@@ -860,10 +915,16 @@ export function StoryLightbox({
     setAdVideoProgress(0);
   }, [offSlide]);
 
+  // A video ad keeps the image-ad clock until the reader plays it (StoryAdSlide). From then
+  // on the bar is the video. Treating every video ad as already playing left the bar at 0
+  // and the page never turned on its own.
+  const adFollowsVideo = onAd && adIsVideo && adVideoPlaying;
+
   const timedProgress = useAutoAdvanceProgress({
     // Same clocks as turismo stories. Ads-only waits until the seeded ad is on screen
     // (`onAd`) so the bar does not burn before land and "disappear" the creative.
-    active: (adsOnlyPreview ? onAd : !!story) && !slideIsVideo,
+    // A story video follows playback. An unplayed video ad stays on the clock.
+    active: (adsOnlyPreview ? onAd : !!story) && !adFollowsVideo && (onAd || !isVideoStory),
     durationMs: autoAdvanceDurationMs,
     paused: advancePaused,
     // Different on the end slide, so stepping BACK to the last story restarts its timer at
@@ -884,9 +945,11 @@ export function StoryLightbox({
   const [videoProgress, setVideoProgress] = useState(0);
   useEffect(() => { setVideoProgress(0); }, [story?.id]);
 
-  const activeProgress = slideIsVideo
-    ? (onAd ? adVideoProgress : videoProgress)
-    : timedProgress;
+  const activeProgress = adFollowsVideo
+    ? adVideoProgress
+    : !onAd && isVideoStory
+      ? videoProgress
+      : timedProgress;
 
   /** The reader opened a sponsored slide's CTA: the ad's own page, out of the viewer. */
   const openAd = (choice: AdSlotChoice) => {
@@ -1136,25 +1199,37 @@ export function StoryLightbox({
               onScroll={(e) => {
                 const el = e.currentTarget;
                 applyCube();
-                const i = Math.round(el.scrollTop / el.clientHeight);
-                const slide = slides[i];
-                if (!slide) {
-                  if (endPrompt && i >= slides.length) setOffSlide(slides.length);
-                } else if (slide.kind === 'ad') {
-                  // A sponsored slide: the story list's active id stays where it was.
-                  setOffSlide(i);
-                } else {
-                  setOffSlide(null);
-                  if (slide.story.id !== activeId) {
-                    // Flagged so the index effect knows this change came from the reader's
-                    // own scrolling and must not snap the position out from under them.
-                    indexFromScroll.current = true;
-                    onActiveIdChange(slide.story.id);
-                  }
-                }
+                if (!el.clientHeight) return;
+                const reported = Math.round(el.scrollTop / el.clientHeight);
+                const decision = reportStoryScroll(navRef.current, reported);
+                navRef.current = decision.nav;
+                // Intermediates of a next/previous are ignored until the destination is the
+                // one on screen. Committing the story beside an ad, then snapping back to it,
+                // is what made advance and back look stuck.
+                if (decision.commit) commitReached(decision.nav.at);
                 scheduleSettle();
               }}
-              onPointerDown={() => setHolding(true)}
+              onClick={(e) => {
+                const moved = tapRef.current?.moved ?? false;
+                tapRef.current = null;
+                if (moved) return;
+                const target = e.target as HTMLElement | null;
+                if (!target || target.closest('button, a, input, textarea, label')) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                if (rect.width <= 0) return;
+                const x = e.clientX - rect.left;
+                if (x < rect.width * 0.28) go(-1);
+                else if (x > rect.width * 0.72) go(1);
+              }}
+              onPointerDown={(e) => {
+                setHolding(true);
+                tapRef.current = { x: e.clientX, y: e.clientY, moved: false };
+              }}
+              onPointerMove={(e) => {
+                const tap = tapRef.current;
+                if (!tap) return;
+                if (Math.abs(e.clientX - tap.x) > 12 || Math.abs(e.clientY - tap.y) > 12) tap.moved = true;
+              }}
               // `absolute inset-0`, not `h-full w-full`: against the card's `relative` box
               // this is a definite size with no percentage chain to resolve, so the viewport
               // the slides are measured against can never come out wrong. `select-none`
@@ -1433,14 +1508,14 @@ export function StoryLightbox({
                 <button
                   onClick={() => go(-1)}
                   aria-label={t('previous')}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-full text-white transition-colors hover:bg-black/60"
+                  className="absolute left-2 top-1/2 z-50 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-full text-white transition-colors hover:bg-black/60"
                 >
                   <ChevronLeft size={18} />
                 </button>
                 <button
                   onClick={() => go(1)}
                   aria-label={t('next')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-full text-white transition-colors hover:bg-black/60"
+                  className="absolute right-2 top-1/2 z-50 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-full text-white transition-colors hover:bg-black/60"
                 >
                   <ChevronRight size={18} />
                 </button>
