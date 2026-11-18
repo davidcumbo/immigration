@@ -84,4 +84,8 @@ export interface JobContext {
 export interface JobResult {
   id: string;
   status: string;
+  /** Durable R2 URL for the stories strip thumbnail. Picture jobs always set this. */
+  mediaUrl?: string | null;
+  description?: string | null;
+  mediaType?: string | null;
 }

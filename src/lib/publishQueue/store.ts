@@ -41,7 +41,13 @@ export interface PublishJob {
   /** Whether "try again" can work — what is being published is still on this device. */
   canRetry: boolean;
   /** The published Short or story, and its status ('published', or in review). */
-  result: { id: string; status: string } | null;
+  result: {
+    id: string;
+    status: string;
+    mediaUrl?: string | null;
+    description?: string | null;
+    mediaType?: string | null;
+  } | null;
   /** Object URL of the frame or picture, for the tray's thumbnail. */
   thumbnailUrl: string | null;
   createdAt: number;

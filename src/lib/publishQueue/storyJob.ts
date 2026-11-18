@@ -74,7 +74,12 @@ async function runVideo(ctx: JobContext, draft: StoryPublishDraft): Promise<JobR
     latitude: draft.position?.latitude ?? null,
     longitude: draft.position?.longitude ?? null,
   }), { status: 'publishing' });
-  return { id: storyId, status: 'published' };
+  return {
+    id: storyId,
+    status: 'published',
+    description: draft.description,
+    mediaType: 'video',
+  };
 }
 
 async function runPicture(ctx: JobContext, draft: StoryPublishDraft): Promise<JobResult> {
@@ -109,7 +114,13 @@ async function runPicture(ctx: JobContext, draft: StoryPublishDraft): Promise<Jo
     ctx.persist();
   }
 
-  return { id: draft.rowId, status: 'published' };
+  return {
+    id: draft.rowId,
+    status: 'published',
+    mediaUrl,
+    description: draft.description,
+    mediaType: draft.type === 'poll' ? 'poll' : 'image',
+  };
 }
 
 export async function runStory(ctx: JobContext): Promise<JobResult> {
