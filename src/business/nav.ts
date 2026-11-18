@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, Briefcase, Building2, ClipboardList, Handshake, LayoutDashboard, Megaphone, ShieldCheck, Store, UserSearch, Users } from 'lucide-react';
+import { Activity, BadgeCheck, Briefcase, Building2, ClipboardList, Gem, Handshake, LayoutDashboard, Megaphone, ShieldCheck, Store, UserSearch, Users } from 'lucide-react';
 import type { BusinessPermission } from './permissions';
 
 export interface NavItem {
@@ -9,12 +9,16 @@ export interface NavItem {
   section: 'primary' | 'products' | 'staff';
   /** Shown only to roles that hold this permission (the database re-checks regardless). */
   permission?: BusinessPermission;
+  /** When set, shown only while this bootstrap flag is on (staff still see it for testing). */
+  flag?: string;
 }
 
 export const BUSINESS_NAV: readonly NavItem[] = [
   { to: '/', label: 'nav.overview', icon: LayoutDashboard, section: 'primary' },
   { to: '/members', label: 'nav.members', icon: Users, section: 'primary' },
   { to: '/organization', label: 'nav.organization', icon: Building2, section: 'primary' },
+  // Plans: every member can open /plan; billing roles pay. Hidden while business.plans.enabled is off.
+  { to: '/plan', label: 'nav.plan', icon: Gem, section: 'primary', flag: 'business.plans.enabled' },
   { to: '/verification', label: 'nav.verification', icon: BadgeCheck, section: 'primary', permission: 'verification.manage' },
   { to: '/activity', label: 'nav.activity', icon: Activity, section: 'primary', permission: 'audit.read' },
   // HIMMIH Talent, in two places: Jobs (your openings and their applicants) and Talents (find people).

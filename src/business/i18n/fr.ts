@@ -1385,6 +1385,7 @@ const fr: Record<string, string> = {
   'plan.gate.see': 'Voir les abonnements',
   'plan.banner.trial': 'Mois gratuit : encore {days} jours (jusqu’au {date}).',
   'plan.banner.ending': 'L’abonnement {name} se termine le {date}.',
+  'plan.banner.active': 'Abonnement en cours : {name} (jusqu’au {date}).',
   'plan.banner.trialAtVerification': 'Votre mois gratuit ({days} jours) commence quand HIMMIH TRIP vérifie l’organisation.',
   'plan.banner.none': 'Aucun abonnement en cours : inviter des membres, publier des offres, Talents et Panfilo.ai sont à l’arrêt. Rien n’a été supprimé.',
   'admin.plans.on': 'Les abonnements sont activés (depuis le {date}).',
