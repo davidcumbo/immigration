@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.161** |
-| **Name** | Companions infinite query maxPages + stable offset |
+| **Version** | **1.0.162** |
+| **Name** | Business Plano in top nav + overview |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.162 contents
+
+- HIMMIH Business: Plano appears in the primary top nav (flag `business.plans.enabled`); overview links to `/plan`; active-plan banner no longer hides the way into plans
 
 ## 1.0.161 contents
 

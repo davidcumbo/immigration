@@ -67,7 +67,16 @@ export function PlanBanner() {
     );
   }
   if (plan.status === 'active') {
-    if (days > 14) return null;
+    if (days > 14) {
+      // Still point at /plan — without this (and before Plano was in the top nav) an active
+      // organization with more than two weeks left never saw a way into the plans page.
+      return (
+        <Notice tone="info" icon={<Gem className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}>
+          {t('plan.banner.active', { name: plan.plan_name ?? '', date: formatDate(plan.active_until) })}{' '}
+          <Link to="/plan" className="font-bold underline">{t('plan.gate.see')}</Link>
+        </Notice>
+      );
+    }
     return (
       <Notice tone="info" icon={<Gem className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}>
         {t('plan.banner.ending', { name: plan.plan_name ?? '', date: formatDate(plan.active_until) })}{' '}

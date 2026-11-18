@@ -1394,6 +1394,7 @@ const sw: Record<string, string> = {
   'plan.gate.see': 'Tazama mipango',
   'plan.banner.trial': 'Mwezi wa bure: zimebaki siku {days} (hadi {date}).',
   'plan.banner.ending': 'Mpango wa {name} unaisha tarehe {date}.',
+  'plan.banner.active': 'Mpango wa sasa: {name} (hadi {date}).',
   'plan.banner.trialAtVerification': 'Mwezi wako wa bure (siku {days}) unaanza HIMMIH TRIP inapothibitisha shirika.',
   'plan.banner.none': 'Hakuna mpango unaoendelea: kualika wanachama, kuchapisha nafasi za kazi, Vipaji na Panfilo.ai vimesimamishwa. Hakuna kilichofutwa.',
   'admin.plans.on': 'Mipango imewashwa (tangu {date}).',

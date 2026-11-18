@@ -1385,6 +1385,7 @@ const es: Record<string, string> = {
   'plan.gate.see': 'Ver los planes',
   'plan.banner.trial': 'Mes gratis: quedan {days} días (hasta el {date}).',
   'plan.banner.ending': 'El plan {name} termina el {date}.',
+  'plan.banner.active': 'Plan actual: {name} (hasta el {date}).',
   'plan.banner.trialAtVerification': 'Su mes gratis ({days} días) empieza cuando HIMMIH TRIP verifique la organización.',
   'plan.banner.none': 'Sin plan activo: invitar a miembros, publicar empleos, Talentos y Panfilo.ai están detenidos. No se ha borrado nada.',
   'admin.plans.on': 'Los planes están activados (desde el {date}).',

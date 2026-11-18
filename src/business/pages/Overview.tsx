@@ -262,6 +262,9 @@ export function Overview() {
           <div className="dash-actions">
             <Link to="/members" className="dash-btn dash-btn--ink">{t('overview.manageTeam')}</Link>
             <Link to="/organization" className="dash-btn">{t('overview.organizationProfile')}</Link>
+            {live('business.plans.enabled') && (
+              <Link to="/plan" className="dash-btn">{t('nav.plan')}</Link>
+            )}
           </div>
           <p className="dash-tile-label">{t('overview.products')}</p>
           <div className="dash-tiles">
