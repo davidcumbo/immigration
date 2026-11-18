@@ -71,6 +71,24 @@ describe('useStoriesIdleCollapse', () => {
     expect(now()).toBe(true);
   });
 
+  it('does not expand on pointerdown while collapsed — click bubble wakes after the control', () => {
+    render(true);
+    advance(STORIES_IDLE_MS);
+    expect(now()).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    });
+    flushFrame();
+    // Still collapsed so the forthcoming click reaches the feed/menu button first.
+    expect(now()).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new Event('click', { bubbles: true }));
+    });
+    expect(now()).toBe(false);
+  });
+
   it('opens again on pointer move at the top and restarts the quiet window', () => {
     render(true);
     advance(STORIES_IDLE_MS);
@@ -84,6 +102,24 @@ describe('useStoriesIdleCollapse', () => {
 
     advance(STORIES_IDLE_MS);
     expect(now()).toBe(true);
+  });
+
+  it('keeps deferring expand while a press is in flight even if the pointer moves', () => {
+    render(true);
+    advance(STORIES_IDLE_MS);
+    expect(now()).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      window.dispatchEvent(new Event('pointermove'));
+    });
+    flushFrame();
+    expect(now()).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new Event('click', { bubbles: true }));
+    });
+    expect(now()).toBe(false);
   });
 
   it('never collapses while the feed is scrolled away from the top', () => {
