@@ -30,7 +30,7 @@ import {
   seedStoryAdSlide,
   type StorySlide,
 } from '../lib/ads/storiesPlan';
-import { beginStoryNav, reportStoryScroll, storyNavAnchor, storyNavAt, type StoryNav } from '../lib/ads/storyNav';
+import { nextStoryPage, storyPageIndex } from '../lib/ads/storyPage';
 import { releaseUnseenSlots } from '../lib/ads/delivery';
 import { trackAdOpen } from '../lib/ads/exposure';
 import type { AdSlotChoice } from '../lib/ads/types';
@@ -666,15 +666,20 @@ export function StoryLightbox({
   const [offSlide, setOffSlide] = useState<number | null>(null);
   const offSlideRef = useRef<number | null>(null);
   offSlideRef.current = offSlide;
-  // Committed slide, and the destination while next/previous is still moving. Snaps read this
-  // instead of the story behind an ad, or the turn is pulled back (storyNav.ts).
-  const navRef = useRef<StoryNav>(storyNavAt(Math.max(0, storySlide)));
-  const navStoryId = useRef<string | null>(activeId);
-  if (navRef.current.target === null && offSlide === null && activeId !== navStoryId.current && storySlide >= 0) {
-    navStoryId.current = activeId;
-    navRef.current = storyNavAt(storySlide);
-  } else if (activeId !== navStoryId.current && navRef.current.target === null) {
-    navStoryId.current = activeId;
+  // The slide on screen. A story and an ad are the same kind of page: this is the only index
+  // advance and back read. It is written when the scroll reports a slide, not while a turn
+  // is still crossing the one before it.
+  const pageRef = useRef(0);
+  const pageStoryId = useRef<string | null>(null);
+  // Destination of a smooth scroll still running. While it is set, nothing else writes
+  // scrollTop — that second write is what shook the page and glued it to the story beside an ad.
+  const turningTo = useRef<number | null>(null);
+  const scrollDrivenUntil = useRef(0);
+  if (turningTo.current === null && offSlide === null && activeId !== pageStoryId.current && storySlide >= 0) {
+    pageStoryId.current = activeId;
+    pageRef.current = storySlide;
+  } else if (activeId !== pageStoryId.current && offSlide === null && turningTo.current === null) {
+    pageStoryId.current = activeId;
   }
   // Original viewer clears offSlide when there is no story — but ads-only preview has no story
   // for the whole session, so clearing here would wipe every page turn on the ad tray.
@@ -723,7 +728,8 @@ export function StoryLightbox({
     if (i < 0) return;
     seedLanded.current = token;
     needSeedSnap.current = true;
-    navRef.current = storyNavAt(i);
+    pageRef.current = i;
+    turningTo.current = null;
     setOffSlide(i);
   }, [seedAd, slides]);
 
@@ -745,7 +751,13 @@ export function StoryLightbox({
   const snapToActive = useCallback(() => {
     const el = scrollElRef.current;
     const height = el?.clientHeight ?? 0;
-    const anchor = storyNavAnchor(navRef.current);
+    // A turn in flight, or one the scroll itself just reported, keeps the position the
+    // browser already has. Assigning scrollTop here as well is the shake.
+    if (turningTo.current !== null || performance.now() < scrollDrivenUntil.current) {
+      applyCube();
+      return;
+    }
+    const anchor = pageRef.current;
     if (!el || anchor < 0 || !height) return;
     const target = anchor * height;
     if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
@@ -805,29 +817,24 @@ export function StoryLightbox({
     settleTimer.current = window.setTimeout(() => {
       const el = scrollElRef.current;
       if (!el || !el.clientHeight) return;
-      // A next/previous that is still in flight finishes on its destination. Snapping to
-      // whichever slide is nearest while the turn crosses an ad is what pulled the page
-      // back onto the story beside it.
-      const pending = navRef.current.target;
-      const slot = pending ?? Math.round(el.scrollTop / el.clientHeight);
-      const target = slot * el.clientHeight;
-      if (Math.abs(el.scrollTop - target) > 1) {
-        el.scrollTo({ top: target, behavior: pending !== null ? 'auto' : 'smooth' });
-      }
+      if (turningTo.current !== null) return;
+      const index = storyPageIndex(el.scrollTop, el.clientHeight);
+      if (index === null) return;
+      const target = index * el.clientHeight;
+      if (Math.abs(el.scrollTop - target) > 1) el.scrollTo({ top: target, behavior: 'smooth' });
     }, 160);
   }, []);
   useEffect(() => () => window.clearTimeout(settleTimer.current), []);
 
   /**
-   * Turns the page by scrolling the container — arrows and the keyboard both go through
-   * this rather than jumping straight to a different activeId, so a click settles exactly
-   * like a real swipe would.
-   *
-   * No wraparound: a scroll-snap list has a natural start and end, so "next" past the last
-   * story does nothing rather than jumping back to the first.
+   * Turns the page by scrolling the container — arrows, the keyboard, the timer and a tap
+   * on the side all go through this. An ad is a slide in the same list, so it gets this
+   * exact scroll and no other.
    */
-  const commitReached = useCallback((at: number) => {
-    navRef.current = storyNavAt(at);
+  const commitPage = useCallback((at: number) => {
+    pageRef.current = at;
+    turningTo.current = null;
+    scrollDrivenUntil.current = performance.now() + 400;
     const slide = slides[at];
     if (!slide) {
       if (endPrompt && at >= slides.length) setOffSlide(slides.length);
@@ -850,37 +857,26 @@ export function StoryLightbox({
       const height = el?.clientHeight ?? 0;
       if (!el || height <= 0) return;
       const lastSlot = endPrompt ? slides.length : slides.length - 1;
-      const from = storyNavAnchor(navRef.current);
+      const from = pageRef.current;
       // From the end page, "next" carries on to the first story again (the owner, 2026-10-09).
       if (endPrompt && dir > 0 && from >= lastSlot) {
-        if (Math.abs(el.scrollTop) <= 1) {
-          commitReached(0);
-          return;
-        }
-        navRef.current = { at: from, target: 0 };
+        turningTo.current = 0;
         el.scrollTo({ top: 0, behavior: 'auto' });
-        scheduleSettle();
         return;
       }
-      const turning = beginStoryNav(navRef.current, dir, lastSlot);
-      if (!turning || turning.target === null) return;
-      navRef.current = turning;
-      const next = turning.target;
-      const top = next * height;
-      const crossesAd = slides[from]?.kind === 'ad' || slides[next]?.kind === 'ad';
-      // Already on that slide: the scroll event will not fire, so the page has to commit here
-      // or next/previous on an ad looks like it did nothing.
-      if (Math.abs(el.scrollTop - top) <= 1) {
-        commitReached(next);
+      const next = nextStoryPage(from, dir, lastSlot);
+      if (next === null) return;
+      if (Math.abs(el.scrollTop - next * height) <= 1) {
+        commitPage(next);
         return;
       }
-      if (slides[next]?.kind === 'ad') setOffSlide(next);
-      // An ad turn is instant. A smooth scroll reports the story on either side first, and the
-      // snap that follows a height change was pulling the page back off the ad.
-      el.scrollTo({ top, behavior: crossesAd ? 'auto' : 'smooth' });
-      scheduleSettle();
+      turningTo.current = next;
+      el.scrollTo({ top: next * height, behavior: 'smooth' });
+      window.setTimeout(() => {
+        if (turningTo.current === next) turningTo.current = null;
+      }, 700);
     },
-    [slides, endPrompt, commitReached, scheduleSettle]
+    [slides.length, endPrompt, commitPage]
   );
 
   /** What auto-advance calls when a slide's timer (or video) runs out: turn the page. Past
@@ -1199,14 +1195,14 @@ export function StoryLightbox({
               onScroll={(e) => {
                 const el = e.currentTarget;
                 applyCube();
-                if (!el.clientHeight) return;
-                const reported = Math.round(el.scrollTop / el.clientHeight);
-                const decision = reportStoryScroll(navRef.current, reported);
-                navRef.current = decision.nav;
-                // Intermediates of a next/previous are ignored until the destination is the
-                // one on screen. Committing the story beside an ad, then snapping back to it,
-                // is what made advance and back look stuck.
-                if (decision.commit) commitReached(decision.nav.at);
+                const reported = storyPageIndex(el.scrollTop, el.clientHeight);
+                if (reported === null) return;
+                // Until the smooth scroll lands, the positions in between are not a page.
+                // Recording them, then snapping, is what shook the ad and stuck it.
+                const dest = turningTo.current;
+                if (dest !== null && reported !== dest) return;
+                if (reported !== pageRef.current) commitPage(reported);
+                else turningTo.current = null;
                 scheduleSettle();
               }}
               onClick={(e) => {
@@ -1224,6 +1220,12 @@ export function StoryLightbox({
               onPointerDown={(e) => {
                 setHolding(true);
                 tapRef.current = { x: e.clientX, y: e.clientY, moved: false };
+                // A finger takes the page away from a turn that was still scrolling.
+                const el = scrollElRef.current;
+                if (el && turningTo.current !== null) {
+                  turningTo.current = null;
+                  el.scrollTop = el.scrollTop;
+                }
               }}
               onPointerMove={(e) => {
                 const tap = tapRef.current;
