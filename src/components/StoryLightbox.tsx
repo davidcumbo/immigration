@@ -601,6 +601,7 @@ export function StoryLightbox({
     }
   };
 
+  const fingerRef = useRef(false);
   const scrollElRef = useRef<HTMLDivElement | null>(null);
   const tapRef = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
 
@@ -762,8 +763,12 @@ export function StoryLightbox({
   const snapToActive = useCallback(() => {
     const el = scrollElRef.current;
     if (!el) return;
-    // During a turn this is empty. A snap that assigns scrollTop while the page is
-    // already moving is the shake.
+    // The finger owns the scroll until it lifts. Snapping then is what shook advance:
+    // the page had moved forward, and this pulled it back.
+    if (fingerRef.current) {
+      applyCube();
+      return;
+    }
     applyPageCommands(el, snapPage(pageRef.current, el.scrollTop, el.clientHeight));
     applyCube();
   }, [applyCube]);
@@ -840,7 +845,7 @@ export function StoryLightbox({
   }, [commitSlide]);
 
   const go = useCallback(
-    (dir: number) => {
+    (dir: number, motion: 'smooth' | 'auto' = 'smooth') => {
       const el = scrollElRef.current;
       const height = el?.clientHeight ?? 0;
       if (!el || height <= 0) return;
@@ -848,8 +853,8 @@ export function StoryLightbox({
       const from = pageRef.current.dest ?? pageRef.current.at;
       // From the end page, "next" carries on to the first slide again (the owner, 2026-10-09).
       const result = endPrompt && dir > 0 && from >= lastSlot
-        ? turnTo(pageRef.current, 0, height, el.scrollTop)
-        : beginPageTurn(pageRef.current, dir, lastSlot, height, el.scrollTop);
+        ? turnTo(pageRef.current, 0, height, el.scrollTop, motion)
+        : beginPageTurn(pageRef.current, dir, lastSlot, height, el.scrollTop, motion);
       publish(result);
       const dest = result.page.dest;
       if (dest === null) return;
@@ -1188,6 +1193,7 @@ export function StoryLightbox({
               onScroll={(e) => {
                 const el = e.currentTarget;
                 applyCube();
+                if (fingerRef.current) return;
                 publish(reportPageScroll(pageRef.current, el.scrollTop, el.clientHeight));
               }}
               onClick={(e) => {
@@ -1204,6 +1210,7 @@ export function StoryLightbox({
               }}
               onPointerDown={(e) => {
                 setHolding(true);
+                fingerRef.current = true;
                 tapRef.current = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
                 if (pageRef.current.dest !== null) publish(releasePageTurn(pageRef.current));
                 const target = e.target as HTMLElement | null;
@@ -1216,6 +1223,7 @@ export function StoryLightbox({
                 if (Math.abs(e.clientX - tap.x) > 12 || Math.abs(e.clientY - tap.y) > 12) tap.moved = true;
               }}
               onPointerUp={(e) => {
+                fingerRef.current = false;
                 const tap = tapRef.current;
                 if (!tap) return;
                 const dir = flickPageDir({
@@ -1226,8 +1234,9 @@ export function StoryLightbox({
                   scrollTop: e.currentTarget.scrollTop,
                   pageAt: pageRef.current.dest ?? pageRef.current.at,
                 });
-                if (dir !== 0) go(dir);
+                if (dir !== 0) go(dir, 'auto');
               }}
+              onPointerCancel={() => { fingerRef.current = false; }}
               // `absolute inset-0`, not `h-full w-full`: against the card's `relative` box
               // this is a definite size with no percentage chain to resolve, so the viewport
               // the slides are measured against can never come out wrong. `select-none`

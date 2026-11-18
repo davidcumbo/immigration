@@ -162,8 +162,21 @@ describe('one page turn, shared by a story and the ad beside it', () => {
     expect(flickPageDir({ ...base, dy: -40, dx: 80, dt: 100 })).toBe(0);
     expect(flickPageDir({ ...base, dy: -20, dt: 900 })).toBe(0);
     expect(flickPageDir({ ...base, dy: -48, dt: 900 })).toBe(1);
-    // Already past the snap line: the browser finishes. A second turn would shake.
-    expect(flickPageDir({ ...base, dy: -30, dt: 100, scrollTop: 400 })).toBe(0);
+    // The scroller already drifted forward. The flick still advances, in one jump.
+    expect(flickPageDir({ ...base, dy: -30, dt: 100, scrollTop: 400 })).toBe(1);
+  });
+
+  it('a finger advance is one instant scroll, even if the page already drifted', () => {
+    const started = beginPageTurn(storyPageAt(0), 1, 2, HEIGHT, 400, 'auto');
+    expect(started.page.dest).toBe(1);
+    expect(started.commands).toEqual([
+      { type: 'snap', on: false },
+      { type: 'stop' },
+      { type: 'scroll', top: HEIGHT, behavior: 'auto' },
+    ]);
+    const mid = reportPageScroll(started.page, 500, HEIGHT);
+    expect(mid.commands).toEqual([]);
+    expect(mid.page.dest).toBe(1);
   });
 
   it('an ad slides flat, the way the next story of the same person does', () => {
@@ -181,11 +194,13 @@ describe('one page turn, shared by a story and the ad beside it', () => {
     const page = readSource('src/lib/ads/storyPage.ts');
     expect(lightbox).toContain('beginPageTurn(');
     expect(lightbox).toContain('flickPageDir(');
+    expect(lightbox).toContain("go(dir, 'auto')");
+    expect(lightbox).toContain('fingerRef.current');
     expect(lightbox).toContain('applyPageCommands(');
     expect(lightbox).not.toContain('scheduleSettle');
     expect(lightbox).not.toContain('.scrollTo(');
     expect(lightbox).not.toContain('beginStoryNav');
-    expect(page.match(/behavior: 'smooth'/g)).toHaveLength(1);
+    expect(page).toContain("behavior: motion === 'auto' ? 'auto' : 'smooth'");
     expect(lightbox).toContain('const adFollowsVideo = onAd && adIsVideo && adVideoPlaying');
   });
 });
