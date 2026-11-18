@@ -1,0 +1,26 @@
+---
+description: Home feed must never go blank on an empty degraded aggregator page — locked
+alwaysApply: true
+---
+
+# Home feed — empty aggregator must never blank the column (locked 2026-11-18, 1.0.148)
+
+## What broke
+
+The Worker can answer page-0 with **HTTP 200**, `X-Home-Degraded: empty`, and every list empty when the lite assemble fails (avoids HOME_BUSY). Treating that as a served first page made `view.shown` hold one empty page → status `ready` → **black centre column**, no skeleton, no error. Stories/sidebars still loaded.
+
+## Hard stops (never undo)
+
+1. In `fetchHomePage` (`src/lib/homeAggregatorClient.ts`): `X-Home-Degraded: empty` **or** a page-0 with all content lists empty → `{ kind: 'unavailable' }`. Do **not** `remember('serving')`. Do **not** seed strips from it.
+2. Unavailable → `useHomeFeed` falls through to `/api/feed/page` and direct Supabase reads (existing path). Do not short-circuit that.
+3. In `Feed.tsx`: `ready` + zero drawn items + not fetching → show **retry** (`feed.refresh`), never a blank column.
+4. Keep `isEmptyDegradedHomePage` and the client tests that refuse empty degraded page-0. A later empty page (with cursor) may still be a real end of feed.
+5. Do **not** “fix” blank Home by only invalidating queries, by skipping the fallback, or by treating empty 200 as success again.
+
+## Tests that must stay green
+
+`npx vitest run src/lib/homeAggregatorClient.test.ts` — includes empty degraded → unavailable.
+
+## Ship from
+
+`C:\tmp\immi-feed-archive` (clean `origin/main`).
