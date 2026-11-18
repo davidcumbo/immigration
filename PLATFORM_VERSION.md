@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.149** |
-| **Name** | Ad detail opens with no intermediate skeleton |
+| **Version** | **1.0.150** |
+| **Name** | Story circle tips up; next takes its place |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.150 contents
+
+- Swiping the centre story circle up tips it onto its back; the next story takes that centre spot (no spring-back flash)
 
 ## 1.0.149 contents
 
