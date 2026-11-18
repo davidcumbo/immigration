@@ -662,11 +662,9 @@ export function CoverflowGallery({
         return;
       }
       tippingRef.current = true;
+      // Same spring the strip already uses for every move (SPRING) — tip out, then next lands.
       animationRef.current = animate(lift, -h * 1.2, {
-        type: 'spring',
-        stiffness: 280,
-        damping: 28,
-        restDelta: 0.5,
+        ...SPRING,
         onComplete: () => {
           animationRef.current = null;
           finish();

@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.150** |
-| **Name** | Story circle tips up; next takes its place |
+| **Version** | **1.0.151** |
+| **Name** | Story tip-up keeps the coverflow spring |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.151 contents
+
+- The tip-up of the centre story circle uses the same spring as the rest of the coverflow
 
 ## 1.0.150 contents
 
