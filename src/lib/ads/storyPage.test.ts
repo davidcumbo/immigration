@@ -11,6 +11,8 @@ import {
   storySeamCubes,
   turnTo,
   flickPageDir,
+  fingerLanding,
+  fingerTravelTop,
   type PageCommand,
   type PageScrollElement,
   type PageTurn,
@@ -179,6 +181,16 @@ describe('one page turn, shared by a story and the ad beside it', () => {
     expect(mid.page.dest).toBe(1);
   });
 
+  it('a short finger lands on one line', () => {
+    expect(fingerTravelTop(0, -80, HEIGHT * 2)).toBe(80);
+    expect(fingerTravelTop(HEIGHT, 70, HEIGHT * 2)).toBe(HEIGHT - 70);
+    expect(fingerLanding(0, 1, 2, false)).toBe(1);
+    expect(fingerLanding(1, -1, 2, false)).toBe(0);
+    expect(fingerLanding(1, 0, 2, false)).toBe(1);
+    expect(fingerLanding(2, 1, 2, true)).toBe(0);
+    expect(fingerLanding(0, -1, 2, false)).toBe(0);
+  });
+
   it('an ad slides flat, the way the next story of the same person does', () => {
     expect(storySeamCubes('story', 'story', 'a', 'a')).toBe(false);
     expect(storySeamCubes('story', 'story', 'a', 'b')).toBe(true);
@@ -194,8 +206,10 @@ describe('one page turn, shared by a story and the ad beside it', () => {
     const page = readSource('src/lib/ads/storyPage.ts');
     expect(lightbox).toContain('beginPageTurn(');
     expect(lightbox).toContain('flickPageDir(');
-    expect(lightbox).toContain("go(dir, 'auto')");
-    expect(lightbox).toContain('fingerRef.current');
+    expect(lightbox).toContain('fingerLanding(');
+    expect(lightbox).toContain('fingerTravelTop(');
+    expect(lightbox).toContain("el.style.scrollSnapType = 'none'");
+    expect(lightbox).not.toContain("go(dir, 'auto')");
     expect(lightbox).toContain('applyPageCommands(');
     expect(lightbox).not.toContain('scheduleSettle');
     expect(lightbox).not.toContain('.scrollTo(');
