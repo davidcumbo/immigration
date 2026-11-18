@@ -1,9 +1,47 @@
 /**
- * The story viewer's page. A sponsored slide is a slide in the same tray, so advance and
- * back are this and nothing else — the same step a turismo story uses.
+ * The only page turn in the story viewer.
+ *
+ * A sponsored slide is a slide in the same tray as a turismo story, so it has no turn of
+ * its own. One call moves the scroller once. While that move is running, scroll reports,
+ * snaps and a second finish do not move it again — a second move is what shook the page.
  */
 
-/** The slide a scroller is on. `height` is the viewport, which is also one slide. */
+export interface PageTurn {
+  /** Slide the viewer has committed. */
+  at: number;
+  /** Slide a turn is moving to. Null when nothing is moving. */
+  dest: number | null;
+  /** The one correction that seats a turn has already been issued. */
+  seating: boolean;
+}
+
+type ScrollMotion = 'smooth' | 'auto';
+
+export type PageCommand =
+  | { type: 'snap'; on: boolean }
+  | { type: 'scroll'; top: number; behavior: ScrollMotion }
+  | { type: 'stop' };
+
+export interface PageScrollElement {
+  scrollTop: number;
+  style: { scrollSnapType: string };
+  scrollTo(options: { top: number; behavior?: ScrollMotion }): void;
+}
+
+export function storyPageAt(at: number): PageTurn {
+  return { at, dest: null, seating: false };
+}
+
+/** An ad slides flat, like the next story of the same person. A new author still turns the cube. */
+export function storySeamCubes(
+  kind: 'story' | 'ad' | 'end',
+  neighbour: 'story' | 'ad' | 'end',
+  author: string,
+  neighbourAuthor: string,
+): boolean {
+  if (kind === 'ad' || neighbour === 'ad') return false;
+  return author !== neighbourAuthor;
+}
 export function storyPageIndex(scrollTop: number, height: number): number | null {
   if (!(height > 0) || !Number.isFinite(scrollTop)) return null;
   const index = Math.round(scrollTop / height);
@@ -11,14 +49,97 @@ export function storyPageIndex(scrollTop: number, height: number): number | null
   return index;
 }
 
-/**
- * One step along the tray. `lastSlot` is the last legal index. Null at either end.
- * The end-of-tray wrap is the caller's, the same place it always was.
- */
+/** One step. Null at either end. The end-of-tray wrap is `turnTo` back to 0. */
 export function nextStoryPage(from: number, dir: number, lastSlot: number): number | null {
   if (!Number.isInteger(from) || !Number.isInteger(dir) || !Number.isInteger(lastSlot)) return null;
   if (dir === 0 || from < 0 || lastSlot < 0) return null;
   const next = from + dir;
   if (next < 0 || next > lastSlot) return null;
   return next;
+}
+
+export interface PageResult {
+  page: PageTurn;
+  commands: PageCommand[];
+}
+
+/** Move to `index`. Snap is off for the move, so it cannot pull the other way. */
+export function turnTo(page: PageTurn, index: number, height: number, scrollTop: number): PageResult {
+  if (!(height > 0) || !Number.isInteger(index) || index < 0) return { page, commands: [] };
+  const top = index * height;
+  if (Math.abs(scrollTop - top) <= 1) {
+    return { page: { at: index, dest: null, seating: false }, commands: [{ type: 'snap', on: true }] };
+  }
+  return {
+    page: { at: page.dest ?? page.at, dest: index, seating: false },
+    commands: [
+      { type: 'snap', on: false },
+      { type: 'scroll', top, behavior: 'smooth' },
+    ],
+  };
+}
+
+/** Next or previous. A press while a turn is in flight steps on from its destination. */
+export function beginPageTurn(page: PageTurn, dir: number, lastSlot: number, height: number, scrollTop: number): PageResult {
+  const from = page.dest ?? page.at;
+  const next = nextStoryPage(from, dir, lastSlot);
+  if (next === null) return { page, commands: [] };
+  return turnTo(page, next, height, scrollTop);
+}
+
+/**
+ * A scroll report. Positions crossed on the way to `dest` produce nothing: no commit and
+ * no second scroll. The destination commits only once the scroller is actually on it.
+ */
+export function reportPageScroll(page: PageTurn, scrollTop: number, height: number): PageResult {
+  if (!(height > 0) || !Number.isFinite(scrollTop)) return { page, commands: [] };
+  if (page.dest !== null) {
+    if (Math.abs(scrollTop - page.dest * height) > 1) return { page, commands: [] };
+    return { page: { at: page.dest, dest: null, seating: false }, commands: [{ type: 'snap', on: true }] };
+  }
+  const reported = storyPageIndex(scrollTop, height);
+  if (reported === null || reported === page.at) return { page, commands: [] };
+  return { page: { at: reported, dest: null, seating: false }, commands: [] };
+}
+
+/**
+ * The scroll stopped short of its destination. One instant seat, and only the first time.
+ * A second call does not move anything.
+ */
+export function finishPageTurn(page: PageTurn, scrollTop: number, height: number): PageResult {
+  if (page.dest === null || !(height > 0)) return { page, commands: [] };
+  const top = page.dest * height;
+  if (Math.abs(scrollTop - top) <= 1) {
+    return { page: { at: page.dest, dest: null, seating: false }, commands: [{ type: 'snap', on: true }] };
+  }
+  if (page.seating) return { page, commands: [] };
+  return {
+    page: { ...page, seating: true },
+    commands: [{ type: 'scroll', top, behavior: 'auto' }],
+  };
+}
+
+/** A finger takes over. The turn stops where it is; the scroll position is not sent elsewhere. */
+export function releasePageTurn(page: PageTurn): PageResult {
+  if (page.dest === null) return { page, commands: [] };
+  return {
+    page: { at: page.at, dest: null, seating: false },
+    commands: [{ type: 'stop' }, { type: 'snap', on: true }],
+  };
+}
+
+/** Open, resize, or the end of a gesture. Never runs during a turn, and never animates. */
+export function snapPage(page: PageTurn, scrollTop: number, height: number): PageCommand[] {
+  if (page.dest !== null || !(height > 0)) return [];
+  const top = page.at * height;
+  if (Math.abs(scrollTop - top) <= 1) return [];
+  return [{ type: 'scroll', top, behavior: 'auto' }];
+}
+
+export function applyPageCommands(el: PageScrollElement, commands: readonly PageCommand[]): void {
+  for (const command of commands) {
+    if (command.type === 'snap') el.style.scrollSnapType = command.on ? '' : 'none';
+    else if (command.type === 'stop') el.scrollTop = el.scrollTop;
+    else el.scrollTo({ top: command.top, behavior: command.behavior });
+  }
 }
