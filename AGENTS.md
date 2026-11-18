@@ -25,6 +25,11 @@ tree and production (Cloudflare Workers/Pages) must stay aligned with that tip.
   `origin/main`; on Windows set `NODE_OPTIONS=--max-old-space-size=8192` before
   `npm run pages:deploy -- --project-name=immi7 --branch=main`. Full steps:
   `.cursor/rules/production-deploy-path.mdc` (alwaysApply).
+- **Admin console is a separate deploy:** Painel de Administração is **not** on Pages.
+  After any `AdminPage` / `Admin*.tsx` / console-build change: from the same GitHub tip run
+  `npm run console:deploy` (needs gitignored `.env.console-secrets`). Never treat
+  `pages:deploy` as the admin dashboard. Rule: `.cursor/rules/admin-console-deploy-path.mdc`
+  (alwaysApply).
 
 # Locked behaviours (never regress)
 

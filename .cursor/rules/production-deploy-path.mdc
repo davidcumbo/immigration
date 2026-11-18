@@ -33,7 +33,8 @@ If behind: `git reset --hard origin/main` only when this worktree has **no** unp
 1. Sync worktree to **`origin/main` tip**.
 2. Deploy **Workers** that changed (from that tip).
 3. Deploy **Pages** project **`immi7`** (not `immitrip` — that name does not exist).
-4. Confirm live behaviour / healthz.
+4. If **admin console** UI changed (`AdminPage`, `Admin*.tsx`, console build): **`npm run console:deploy`** — see `admin-console-deploy-path.mdc`. Pages does **not** update the Painel de Administração.
+5. Confirm live behaviour / healthz.
 
 ### Workers (from repo root)
 
@@ -93,5 +94,6 @@ npm run pages:deploy -- --project-name=immi7 --branch=main
 | Env | `.env` has `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
 | Memory | `NODE_OPTIONS=--max-old-space-size=8192` on Windows if Vite OOM |
 | Pages | `--project-name=immi7 --branch=main` |
+| Admin console | `npm run console:deploy` (+ `.env.console-secrets`) when admin UI changed |
 | Workers | `wrangler.worker.jsonc` (+ ai/panfilo if touched) |
-| Done | Live site / Worker version matches the git tip |
+| Done | Live site / Worker / console version matches the git tip |

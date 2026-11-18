@@ -1,0 +1,62 @@
+---
+description: Admin console (Painel de Administração) has its own deploy path — never pages:deploy
+alwaysApply: true
+---
+
+# Admin console deploy path — every session
+
+Owner rule (2026-11-18): the **Painel de Administração** (`AdminPage`, staff console) is **not** part of Pages `immi7`. It is a separate Vite build (`dist-console`) and a separate Cloudflare Worker (`himmih-console`) on a secret Access-protected hostname.
+
+Shipping admin UI via `npm run pages:deploy` does **nothing** for the live console. Sessions that only run Pages leave Service Payment, credits admin, and every other console tab stuck on the previous Worker build.
+
+## When this path is required
+
+Any shippable change under:
+
+- `src/pages/AdminPage.tsx`
+- `src/components/Admin*.tsx` (e.g. `AdminServicePayments.tsx`)
+- `src/console/**`, `vite.console.config.ts`, `wrangler.console.*`
+- Console-only i18n keys used only in the staff panel
+
+…must end with **`npm run console:deploy`** from the GitHub tip in the same session (after merge/push), in addition to Workers/Pages when those also changed.
+
+## Canonical command (from repo root on `origin/main`)
+
+```powershell
+# Prerequisites (same tip rules as production-deploy-path.mdc)
+git fetch origin main
+# HEAD must equal origin/main
+
+# Secrets file (gitignored) — copy if missing in a temp worktree
+# Source that already works: Immigration project\.env.console-secrets
+# Never commit .env.console-secrets
+Copy-Item "<checkout-with-secrets>\.env.console-secrets" ".\.env.console-secrets"
+
+$env:NODE_OPTIONS = '--max-old-space-size=8192'
+npm run console:deploy
+# = security:check → vite build --config vite.console.config.ts → node scripts/console-setup.mjs deploy
+```
+
+Success line from the script: `deploy: himmih-console is live on its route`.
+
+Optional after first-time / DNS issues: `node scripts/console-setup.mjs apply` then `verify`. Copy the URL with `node scripts/console-setup.mjs copy-url` (host is never printed in logs).
+
+## Hard stops
+
+- Do **not** treat `pages:deploy` / `immi7` as the admin dashboard deploy.
+- Do **not** invent a Pages project for the console.
+- Do **not** deploy console from a dirty tree whose admin changes are not on GitHub.
+- Do **not** skip `.env.console-secrets` (needs `CONSOLE_HOST`, `ACCESS_AUD`, `CONSOLE_LINK_SECRET`, etc.).
+- Secrets stay out of Git; the console hostname stays secret (Access + obscure DNS).
+
+## Checklist
+
+| Step | Check |
+|---|---|
+| Tip | `HEAD` == `origin/main` |
+| Secrets | `.env.console-secrets` present in worktree |
+| Memory | `NODE_OPTIONS=--max-old-space-size=8192` on Windows |
+| Deploy | `npm run console:deploy` |
+| Done | Live console shows the new tab/UI (hard refresh behind Access) |
+
+Works with `production-deploy-path.mdc` (Pages `immi7` + API Workers) and `version-sync-three-sites.mdc` (GitHub → deploy). Admin is a **fourth** surface: GitHub tip → **console Worker**, every time admin UI ships.
