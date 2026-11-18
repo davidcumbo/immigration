@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.155** |
-| **Name** | Specialist & services companion gates (15 / 100) |
+| **Version** | **1.0.156** |
+| **Name** | Profile display name fallback + storage-unavailable upload message |
 | **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.156 contents
+
+- Profile header shows a real username, else the registration full name (never an email-as-username as the title)
+- Avatar upload failures from R2 entitlement (10042) surface as storage unavailable (503) instead of a generic 500
 
 ## 1.0.155 contents
 

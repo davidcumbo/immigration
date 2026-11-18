@@ -406,6 +406,7 @@ const en: Record<string, string> = {
   "secureAuth": "Secure Auth",
   "globalAccess": "Global Access",
   "errorUploadingAvatar": "Error uploading avatar",
+  "errorUploadingAvatarStorage": "Could not save the photo (storage unavailable). Try again later.",
   "uploadAvatar": "Upload Avatar",
   "community": "Community",
   "scholarships": "Scholarships",

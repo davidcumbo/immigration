@@ -5010,7 +5010,17 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   const name = `${crypto.randomUUID()}.${extension}`;
   const key = isPrivate ? `${PRIVATE_PREFIX}${bucket}/${userId}/${name}` : `${bucket}/${userId}/${name}`;
 
-  await env.MEDIA.put(key, body, { httpMetadata: { contentType: storedType } });
+  try {
+    await env.MEDIA.put(key, body, { httpMetadata: { contentType: storedType } });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    // Cloudflare R2 10042: the account has no R2 entitlement (dashboard must enable the product).
+    if (/10042|enable R2|NotEntitled/i.test(message)) {
+      console.error("R2 unavailable for upload:", message);
+      return json({ error: "Media storage is temporarily unavailable.", code: "storage_unavailable" }, 503);
+    }
+    throw error;
+  }
 
   // VIDEO through this route gets the same delivery profile as a Short or a story — it used
   // to be a way around it. Measured on the object that actually landed, and removed again
