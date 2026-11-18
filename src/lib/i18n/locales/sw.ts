@@ -400,6 +400,7 @@ const sw: Record<string, string> = {
   "secureAuth": "Kuingia Salama",
   "globalAccess": "Ufikiaji wa Kimataifa",
   "errorUploadingAvatar": "Hitilafu wakati wa kupakia picha ya wasifu",
+  "errorUploadingAvatarStorage": "Imeshindikana kuhifadhi picha (hifadhi haipatikani). Jaribu tena baadaye.",
   "uploadAvatar": "Pakia Picha ya Wasifu",
   "community": "Jumuiya",
   "scholarships": "Ufadhili wa masomo",

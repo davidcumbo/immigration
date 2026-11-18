@@ -406,6 +406,7 @@ const pt: Record<string, string> = {
   "secureAuth": "Autenticação Segura",
   "globalAccess": "Acesso Global",
   "errorUploadingAvatar": "Erro ao carregar avatar",
+  "errorUploadingAvatarStorage": "Não foi possível guardar a fotografia (armazenamento indisponível). Tenta mais tarde.",
   "uploadAvatar": "Carregar Avatar",
   "community": "Comunidade",
   "scholarships": "Bolsas de Estudo",

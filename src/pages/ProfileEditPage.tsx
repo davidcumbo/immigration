@@ -342,7 +342,13 @@ export function ProfileEditPage() {
       if (unsaved.current.delete(replaced)) void discardObject(replaced);
     } catch (err) {
       console.error('Error uploading image:', err);
-      addToast(t('errorUploadingAvatar'), 'error');
+      const detail = err instanceof Error ? err.message : '';
+      // R2 entitlement (Cloudflare 10042) — storage is down, not a bad photo.
+      if (/storage_unavailable|server error|r2|storage/i.test(detail)) {
+        addToast(t('errorUploadingAvatarStorage') || 'Não foi possível guardar a fotografia (armazenamento indisponível). Tenta mais tarde.', 'error');
+      } else {
+        addToast(t('errorUploadingAvatar'), 'error');
+      }
     } finally {
       setUploading(null);
     }

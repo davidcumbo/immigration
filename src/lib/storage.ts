@@ -179,8 +179,13 @@ export async function uploadToR2(
   });
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || 'Upload failed.');
+    const err = await res.json().catch(() => ({})) as { error?: string; code?: string };
+    const message = err.error || 'Upload failed.';
+    // Preserve storage entitlement failures so the UI can say storage is down, not the photo.
+    if (err.code === 'storage_unavailable' || /storage|R2|10042/i.test(message)) {
+      throw new Error(`storage_unavailable: ${message}`);
+    }
+    throw new Error(message);
   }
   const result = (await res.json()) as UploadResult;
   return options.private ? result : { ...result, url: stablePublicMediaUrl(result.url) };

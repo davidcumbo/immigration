@@ -71,6 +71,7 @@ import {
 } from '../lib/specialistCompanions';
 import { CompanionsGate } from '../components/CompanionsGate';
 import { mediaSrc } from '../lib/platform';
+import { profileDisplayName } from '../lib/profileDisplayName';
 import { useGoBack } from '../hooks/useGoBack';
 
 /** A reposted Short opens on its own in the viewer: there is no page of further Shorts to swipe on to. */
@@ -1486,7 +1487,7 @@ export function ProfilePage() {
                 button never appears in both. Own-only sections sit in the menu
                 to keep the tab bar identical for visitors. */}
             <ContactProfileHeader
-              name={profile.full_name || 'Utilizador'}
+              name={profileDisplayName(profile)}
               avatar={profile.avatar_url}
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || null}
               seal={profileSeal}
@@ -1632,7 +1633,7 @@ export function ProfilePage() {
               );
             })()}
             <AnimatePresence>
-              {showProfileShare && <ShareMenu url={window.location.href} title={profile.full_name || 'Utilizador'} onClose={() => setShowProfileShare(false)} />}
+              {showProfileShare && <ShareMenu url={window.location.href} title={profileDisplayName(profile)} onClose={() => setShowProfileShare(false)} />}
             </AnimatePresence>
             {coverEvents.length > 0 && (
             <section
@@ -1836,7 +1837,7 @@ export function ProfilePage() {
                   <SpecialistReviews
                     businessId={specialist.id}
                     isOwner={isOwnProfile}
-                    specialistName={profile.full_name || 'Utilizador'}
+                    specialistName={profileDisplayName(profile)}
                     viewerId={sessionUser?.id ?? null}
                     onSignIn={signIn}
                     onBrowseServices={() => setActiveTab('services')}
@@ -1940,7 +1941,7 @@ export function ProfilePage() {
       {sessionUser && !isOwnProfile && profile && (
         <UserActionMenu
           userId={profile.id}
-          userName={profile.full_name || 'Utilizador'}
+          userName={profileDisplayName(profile)}
           open={showUserActions}
           onClose={() => setShowUserActions(false)}
         />
