@@ -142,6 +142,7 @@ import { buildRpcRequest, callUserRpc, callUserSelect, shouldUseReplicaGet } fro
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
+import { handleLegalSeller, LEGAL_SELLER_ROUTE } from './legalSeller';
 import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushRegister } from './push/routes';
 import { ACCOUNT_DELETE_ROUTE, handleAccountDelete, purgePrefixes, userObjectPrefixes } from './account/delete';
 import { ACCOUNT_EXIT_HOLD_ROUTE, handleAccountExitHold } from './account/exitHold';
@@ -7613,6 +7614,17 @@ const handlers = {
       // After the Ads/Business host isolation on purpose: those hosts never reach these routes.
       const authResponse = await handleAuthRequest(request, url, env, authGatewayDeps(env));
       if (authResponse) return authResponse;
+
+      // The seller named on the Terms. Public read; only an admin can write. Card payments stay closed.
+      if (pathname === LEGAL_SELLER_ROUTE && (request.method === 'GET' || request.method === 'PUT')) {
+        return await handleLegalSeller(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+          allowRateLimit: (subject, bucket, windowSeconds, max) => allowRateLimit(subject, bucket, windowSeconds, max, env),
+          json,
+        });
+      }
 
       // --- Shorts ---------------------------------------------------------------
       if (pathname === "/api/shorts/upload/init" && request.method === "POST") {

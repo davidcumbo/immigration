@@ -8,13 +8,14 @@
 import { FEATURES_UPDATED } from './featureDates';
 import type { SiteSlug } from './types';
 
-/** 2026-11-07: the first-visit guide's progress (kept with the account, copied on the device). */
-export const PRIVACY_UPDATED = '2026-11-07';
-/** Cookies moved on 2026-11-07 with Privacy: the guide's copy on the device is listed. */
-export const COOKIES_UPDATED = '2026-11-07';
+/** 2026-11-18: card payments name HandyPay (which uses Stripe); the seller stays unnamed until the admin form is filled. */
+export const PRIVACY_UPDATED = '2026-11-18';
+/** Cookies moved on 2026-11-18 with Privacy: the card payment page may set its own cookies. */
+export const COOKIES_UPDATED = '2026-11-18';
 /** About moved on 2026-11-06 (HIMMIH TRIP; Kiswahili joins the languages it is available in). */
 export const ABOUT_UPDATED = '2026-11-06';
-export const TERMS_UPDATED = '2026-11-06';
+/** 2026-11-18: payments, refunds and the card processor. The seller and the governing law stay generic until filled in Admin. */
+export const TERMS_UPDATED = '2026-11-18';
 /** The platform page's last editorial change; the page is dated by the newer of this and its feature registry. */
 export const PLATFORM_TEXT_UPDATED = '2026-11-06';
 /** The platform page follows its feature registry (featureDates.ts): a new feature moves it. */

@@ -22,6 +22,7 @@ import { AdminWorkersPanel } from '../components/AdminWorkersPanel';
 import { AdminFinancialDashboard } from '../components/AdminFinancialDashboard';
 import { StaffHome } from '../components/StaffHome';
 import { AdminOverview } from '../components/AdminOverview';
+import { AdminSellerSection } from '../components/AdminSellerSection';
 import { PeopleList } from '../components/console/PeopleList';
 import { BusinessList } from '../components/console/BusinessList';
 import { ConversationPanel } from '../components/console/ConversationPanel';
@@ -1534,7 +1535,12 @@ export function AdminPage() {
             <>
           {activeTab === 'home' && <StaffHome approvalsHref="/?tab=postapprovals" />}
 
-          {activeTab === 'geral' && <AdminOverview onOpenTab={setActiveTab} />}
+          {activeTab === 'geral' && (
+            <>
+              <AdminOverview onOpenTab={setActiveTab} />
+              <AdminSellerSection />
+            </>
+          )}
 
           {activeTab === 'users' && detailUserId && (
             <AdminUserDetail

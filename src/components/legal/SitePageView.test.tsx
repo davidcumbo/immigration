@@ -196,6 +196,26 @@ describe('legal.css', () => {
   });
 });
 
+describe('SitePageView: the seller the admin saved', () => {
+  it('shows the company as plain text and replaces only the governing-law sentence', () => {
+    const document = render(<SitePageView
+      page={SITE_PAGES.terms.pt}
+      year={2026}
+      seller={{ operator: 'O serviço é operado por Empresa Por Preencher.', law: 'Estes Termos regem-se pela lei de Por Preencher.' }}
+    />);
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('O serviço é operado por Empresa Por Preencher.');
+    expect(text).toContain('Estes Termos regem-se pela lei de Por Preencher.');
+    expect(text).not.toContain('regem-se pela lei aplicável ao contrato');
+  });
+
+  it('keeps the generic clause when no seller was saved', () => {
+    const text = render(<SitePageView page={SITE_PAGES.terms.pt} year={2026} />).body.textContent ?? '';
+    expect(text).toContain('regem-se pela lei aplicável ao contrato');
+    expect(text).not.toContain('é operado por');
+  });
+});
+
 describe('PageHeader titleAs', () => {
   it('draws the bar title as an H1 by default and as a paragraph when the page carries its own H1', () => {
     const asHeading = render(<PageHeader title="Terms" onBack={() => undefined} />);

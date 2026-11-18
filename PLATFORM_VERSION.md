@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.137** |
-| **Name** | Panfilo messages pass under the field |
-| **Declared** | 2026-11-17 |
+| **Version** | **1.0.138** |
+| **Name** | Legal pages name HandyPay; the seller is filled in Admin |
+| **Declared** | 2026-11-18 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.138 contents
+
+- Terms, Privacy and Cookies name HandyPay, which uses Stripe. Card payments stay closed
+- Admin → Geral has an empty Vendedor section. The Terms name a company only after those fields are saved
 
 ## 1.0.137 contents
 
