@@ -41,6 +41,11 @@ import { primePlaybackTokens } from '../lib/shortsClient';
 import { datedAnswer, knownBlockedAt, knownBlocks, noteBlocked, sessionBlocks } from '../lib/recommendations/blocking';
 import { HOME_STRIP_LIMIT, homeStripAuthorIds } from '../lib/homeStrips';
 import {
+  keepViewerStoriesInStrip,
+  keepViewerStoryIdsInRanking,
+} from '../lib/publishStoryStrip';
+import type { LightboxStory } from '../components/StoryLightbox';
+import {
   EMPTY_FEED_VIEW,
   MAX_SHOWN_PAGES,
   adoptPendingFeed,
@@ -186,15 +191,25 @@ function seedHomeStrips(
   ]);
   const stories = payload.stories.filter((story) => !blocked.has(story.user_id));
   const leftOut = new Set(payload.stories.filter((story) => blocked.has(story.user_id)).map((story) => story.id));
-  queryClient.setQueryData(['turismo-stories-strip'], stories);
+  // A cached first page can be older than a story this member just posted. Keep theirs on the
+  // carousel (with the ads) instead of wiping the strip back to that stale page.
+  const previousStrip = queryClient.getQueryData<LightboxStory[]>(['turismo-stories-strip']);
+  const strip = keepViewerStoriesInStrip(stories as LightboxStory[], previousStrip, viewerId, HOME_STRIP_LIMIT);
+  const ownIds = strip.filter((row) => row.user_id === viewerId).map((row) => row.id);
+  queryClient.setQueryData(['turismo-stories-strip'], strip);
   // Dated as old as the page may be, not as the moment it landed: the order vouches for a story only
   // while it is fresh (lib/storiesStrip.ts), and a page the Worker's cache served was decided on the
   // server up to HOME_PAGE_MAX_AGE_MS earlier — its vouch must not outlive that decision.
-  queryClient.setQueryData(queryKeys.recommendations.surface(viewerId, 'stories', HOME_STRIP_LIMIT), {
-    surface: 'stories',
-    personalized: payload.personalized,
-    items: payload.overlay.story_order.filter((id) => !leftOut.has(id)).map((id) => ({ id, score: 0, reason: 'popular' })),
-  }, { updatedAt: now - HOME_PAGE_MAX_AGE_MS });
+  const rankingKey = queryKeys.recommendations.surface(viewerId, 'stories', HOME_STRIP_LIMIT);
+  queryClient.setQueryData(rankingKey, keepViewerStoryIdsInRanking(
+    {
+      surface: 'stories',
+      personalized: payload.personalized,
+      items: payload.overlay.story_order.filter((id) => !leftOut.has(id)).map((id) => ({ id, score: 0, reason: 'popular' })),
+    },
+    ownIds,
+    HOME_STRIP_LIMIT,
+  ), { updatedAt: now - HOME_PAGE_MAX_AGE_MS });
   // The block answer and the Shorts are dated as asked when the page may have been assembled (the
   // oldest it can be, lib/recommendations/blocking.ts datedAnswer): they know nothing named since.
   const askedAt = now - HOME_PAGE_MAX_AGE_MS;

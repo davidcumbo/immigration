@@ -16,10 +16,11 @@ alwaysApply: true
 - `storySeamCubes` = `author !== neighbourAuthor`. Never flatten because a side is an ad.
 - Cube on the inner face only, never the snap element.
 
-## New story on the carousel (1.0.146)
+## New story on the carousel (1.0.146 / 1.0.147)
 
 - On publish success, **cache-write** the row into `['turismo-stories-strip']` and prepend its id in the stories ranking. Invalidation alone does nothing while the strip is aggregator-seeded (`mayFetch: false`).
 - Do not kick the home aggregator or `get_paginated_turismo_posts` just so the poster sees their own card. Helper: `src/lib/publishStoryStrip.ts` from `PublishSlot`.
+- The viewer's own stories **always** stay on the strip after viewing (and survive a late Home seed). `storiesStripDraw({ viewerId })` + `keepViewerStoriesInStrip`. Never let ranking hide them.
 
 ## Ship from
 

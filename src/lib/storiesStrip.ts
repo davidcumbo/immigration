@@ -57,6 +57,11 @@ export interface StoriesStripInput<T extends StripStory> {
    * is in flight, and only for an answer recent enough to rely on (the component decides both).
    */
   cleared: StoryClearance | undefined;
+  /**
+   * The signed-in member. Their own stories always stay on the strip (with the ads), even after
+   * they have opened them and even when a ranking or a late seed left them out.
+   */
+  viewerId?: string | null;
 }
 
 /**
@@ -96,37 +101,64 @@ const byRank = (rank: ReadonlyMap<string, number>) => (a: StripStory, b: StripSt
 const union = (a: ReadonlySet<string>, b: ReadonlySet<string>): ReadonlySet<string> =>
   (b.size === 0 ? a : a.size === 0 ? b : new Set([...a, ...b]));
 
+/** The member's own stories first (held order), then the rest without duplicating. */
+function withOwnStoriesFirst<T extends StripStory>(
+  shown: readonly T[],
+  held: readonly T[],
+  viewerId: string | null | undefined,
+): T[] {
+  if (!viewerId) return [...shown];
+  const own = held.filter((story) => story.user_id === viewerId);
+  if (own.length === 0) return [...shown];
+  const ownIds = new Set(own.map((story) => story.id));
+  return [...own, ...shown.filter((story) => !ownIds.has(story.id))];
+}
+
 export function storiesStripDraw<T extends StripStory>(input: StoriesStripInput<T>): StoriesStripDraw<T> {
-  const { stories, answer, sessionBlocks, knownBlocked, ranking, rankingFresh, cleared } = input;
+  const { stories, answer, sessionBlocks, knownBlocked, ranking, rankingFresh, cleared, viewerId } = input;
   const rank = new Map(ranking.map((id, index) => [id, index]));
   const vouched: ReadonlySet<string> = rankingFresh ? new Set(ranking) : NOBODY;
   const blocked = withSessionBlocks(answer === undefined ? knownBlocked : union(answer, knownBlocked), sessionBlocks);
+  const ownIds: ReadonlySet<string> = viewerId
+    ? new Set(stories.filter((story) => story.user_id === viewerId).map((story) => story.id))
+    : NOBODY;
 
   if (answer === undefined) {
     // FAIL CLOSED. Shown are only the stories a fresh ranking vouched for, and — while their
     // re-check is on its way — what the last standing answer let the strip draw: by author, or by
-    // story when a ranking applied to it. Never an account `blocked` names.
+    // story when a ranking applied to it. Never an account `blocked` names. The viewer's own
+    // stories stay regardless (they sit with the ads after viewing, as before).
     const byClearance: StoryAllowance = {
       blocked,
       authors: cleared?.authors ?? NOBODY,
-      stories: union(cleared?.stories ?? NOBODY, vouched),
+      stories: union(union(cleared?.stories ?? NOBODY, vouched), ownIds),
     };
     if (rank.size === 0) {
-      return { shown: stories.filter((story) => mayShow(byClearance, story)), allowance: byClearance, clearance: undefined };
+      const shown = withOwnStoriesFirst(
+        stories.filter((story) => mayShow(byClearance, story) || ownIds.has(story.id)),
+        stories,
+        viewerId,
+      );
+      return { shown, allowance: byClearance, clearance: undefined };
     }
     // A ranking applies here as it does to a standing answer: what it leaves out is not drawn, nor
     // allowed — even a story whose author the clearance named (that clearance came from an answer no
     // ranking applied to; a ranking that has arrived since and leaves the story out knows better).
-    const shown = stories.filter((story) => rank.has(story.id) && mayShow(byClearance, story)).sort(byRank(rank));
+    // Own stories are the exception: they stay on the strip after the member has opened them.
+    const shown = withOwnStoriesFirst(
+      stories.filter((story) => (rank.has(story.id) || ownIds.has(story.id)) && (mayShow(byClearance, story) || ownIds.has(story.id))).sort(byRank(rank)),
+      stories,
+      viewerId,
+    );
     return {
       shown,
-      allowance: { blocked, authors: NOBODY, stories: union(new Set(shown.map((story) => story.id)), vouched) },
+      allowance: { blocked, authors: NOBODY, stories: union(union(new Set(shown.map((story) => story.id)), vouched), ownIds) },
       clearance: undefined,
     };
   }
 
   const notBlocked = blocked.size > 0 ? stories.filter((story) => !blocked.has(story.user_id)) : [...stories];
-  const ranked = notBlocked.filter((story) => rank.has(story.id));
+  const ranked = notBlocked.filter((story) => rank.has(story.id) || ownIds.has(story.id));
   // A ranking applies whenever it ranks anything, fresh or not: one that matches none of the held
   // stories left every one of them out (on this surface its exclusions are blocks and mutes), so
   // none is drawn, nor allowed by author — exactly as one that matches some leaves the rest out.
@@ -136,23 +168,23 @@ export function storiesStripDraw<T extends StripStory>(input: StoriesStripInput<
   // the ranker knows of since that answer is not honoured until an answer names it.
   if (rank.size === 0) {
     const authors = new Set(notBlocked.map((story) => story.user_id));
+    const shown = withOwnStoriesFirst(notBlocked, stories, viewerId);
     return {
-      shown: notBlocked,
-      allowance: { blocked, authors, stories: vouched },
+      shown,
+      allowance: { blocked, authors, stories: union(vouched, ownIds) },
       clearance: { authors, stories: NOBODY },
     };
   }
 
   // Anything the ranker excluded is REMOVED, not just demoted: a blocked account's story must not
-  // appear at the end of the strip — it must not appear. The viewer is allowed exactly what the strip
-  // draws (and whatever a fresh ranking vouched for), never by author, which would keep a story the
-  // ranking left out — a block made since the answer, by the author — open in a viewer that froze it
-  // before; and so is a re-check of the next author set (`clearance`).
-  const shown = ranked.sort(byRank(rank));
+  // appear at the end of the strip — it must not appear. The viewer's own stories stay. The viewer
+  // is allowed exactly what the strip draws (and whatever a fresh ranking vouched for), never by
+  // author for others — which would keep a story the ranking left out open after a block.
+  const shown = withOwnStoriesFirst(ranked.sort(byRank(rank)), stories, viewerId);
   const drawnIds: ReadonlySet<string> = new Set(shown.map((story) => story.id));
   return {
     shown,
-    allowance: { blocked, authors: NOBODY, stories: union(drawnIds, vouched) },
+    allowance: { blocked, authors: NOBODY, stories: union(union(drawnIds, vouched), ownIds) },
     clearance: { authors: NOBODY, stories: drawnIds },
   };
 }

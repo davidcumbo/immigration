@@ -322,7 +322,8 @@ export function StoriesCoverflow() {
     ranking: (storyRanking?.items ?? []).map((item) => item.id),
     rankingFresh,
     cleared: clearedWhileChecking,
-  }), [expiredFiltered, blockAnswer, sessionBlocked, knownBlocked, storyRanking, rankingFresh, clearedWhileChecking]);
+    viewerId,
+  }), [expiredFiltered, blockAnswer, sessionBlocked, knownBlocked, storyRanking, rankingFresh, clearedWhileChecking, viewerId]);
   useEffect(() => {
     if (draw.clearance === undefined || !checkNeeded) return;
     lastCheckRef.current = { viewerId, clearance: draw.clearance, at: blockAskedAt };
