@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.172** |
-| **Name** | Media frost a bit denser |
+| **Version** | **1.0.173** |
+| **Name** | Media frost iOS folder corners |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.173 contents
+
+- Paths + comments media frost match iOS Home folder: 38px corners, thin bright rim (`--lg-contour` + hairline), milky `#2c2c2e` 52% veil, `blur(28px) saturate(1.8)`
 
 ## 1.0.172 contents
 

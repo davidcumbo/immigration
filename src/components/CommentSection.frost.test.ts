@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 
 describe('Comment sheet — media frost', () => {
-  it('uses the same Paths / chat-header frost, not a 70% black plate', () => {
+  it('uses the same iOS folder frost as Paths, not a 70% black plate', () => {
     const source = readSource('src/components/CommentSection.tsx');
     expect(source).toContain('media-frost-scrim');
     expect(source).toContain('media-frost-panel');
@@ -11,6 +11,8 @@ describe('Comment sheet — media frost', () => {
     const surface = readSource('src/components/ui/surface.css');
     expect(surface).toContain(':is(.short-path-panel, .media-frost-panel).ui-liquid-dialog');
     expect(surface).toContain(':is(.short-path-scrim, .media-frost-scrim)');
+    expect(surface).toContain('--media-frost-radius: 38px');
+    expect(surface).toContain('var(--lg-contour)');
     expect(surface).toContain('--color-surface-2: #3a3a3c');
   });
 });

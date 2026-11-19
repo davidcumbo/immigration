@@ -1036,17 +1036,25 @@ body :is(.absolute, .fixed).inset-0:has(~ .ui-liquid-dialog) {
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
   backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
 }
-/* Media frost panel — Paths drawer + comments sheet: chat-header family glass,
-   a step denser (45% black veil + blur(6px)) so the sheet reads more frosted
-   while content behind still shows (owner 2026-11-19: "um pouco mais fusco").
+/* Media frost panel — Paths drawer + comments sheet: iOS Home folder glass
+   (owner reference 2026-11-19: Utilitários). Large continuous corners (~38px),
+   thin bright rim contour, heavy milky blur — not the light chat-header bar.
    Ink, controls and avatar chips stay the dark-glass set in EVERY look.
    Classes: .short-path-panel / .media-frost-panel and .short-path-scrim /
    .media-frost-scrim. */
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
-  background: color-mix(in srgb, #000000 45%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  box-shadow: none;
+  --media-frost-radius: 38px;
+  border-radius: var(--media-frost-radius);
+  /* Milky dark folder fill: colour behind still bleeds through the heavy blur. */
+  background: color-mix(in srgb, #2c2c2e 52%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  /* Platform liquid rim + a hairline outer stroke (folder contour). */
+  border: 0.5px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    var(--lg-contour),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
   color: #ffffff;
   --color-foreground: #ffffff;
   --color-muted-foreground: #d7dadc;
@@ -1060,11 +1068,23 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
   --text-color-accent: var(--theme-accent-on-dark, #1d9bf0);
   --text-color-accent-hover: var(--theme-accent-on-dark, #1d9bf0);
   --color-error: var(--theme-error-on-dark, #ff5a5f);
-  /* Stronger than the menu's 20% disc so close / pills stay crisp on 3px glass. */
+  /* Stronger discs so close / pills stay crisp on heavy frost. */
   --lg-disc: rgba(255, 255, 255, 0.28);
   --lg-disc-press: rgba(255, 255, 255, 0.4);
   --ui-glass-bg: rgba(255, 255, 255, 0.22);
   --ui-glass-border: rgba(255, 255, 255, 0.32);
+}
+/* Folder radius wins over the generic dialog sheet / drawer 14px rules. */
+body .media-frost-panel.ui-liquid-dialog.ui-liquid-dialog--sheet {
+  border-radius: var(--media-frost-radius, 38px);
+}
+@media (max-width: 639px) {
+  body .media-frost-panel.ui-liquid-dialog.ui-liquid-dialog--sheet {
+    border-radius: var(--media-frost-radius, 38px) var(--media-frost-radius, 38px) 0 0;
+  }
+}
+body .short-path-panel.ui-liquid-dialog.ui-liquid-dialog--drawer {
+  border-radius: var(--media-frost-radius, 38px) 0 0 var(--media-frost-radius, 38px);
 }
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-control--primary):not(.ui-pill--primary) {
   color: #ffffff;
@@ -1106,15 +1126,16 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.text-accen
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .text-error {
   color: var(--color-error);
 }
+/* Scrim softens the page into blobs the folder glass then frosts further. */
 body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
-  background-color: color-mix(in srgb, #000000 45%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background-color: color-mix(in srgb, #000000 38%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
 }
 @media (prefers-reduced-transparency: reduce) {
   body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog,
   body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
-    background: color-mix(in srgb, #000000 88%, transparent);
+    background: color-mix(in srgb, #2c2c2e 92%, transparent);
     background-color: color-mix(in srgb, #000000 88%, transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -1123,7 +1144,7 @@ body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liqui
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog,
   body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
-    background: color-mix(in srgb, #000000 88%, transparent);
+    background: color-mix(in srgb, #2c2c2e 92%, transparent);
     background-color: color-mix(in srgb, #000000 88%, transparent);
   }
 }

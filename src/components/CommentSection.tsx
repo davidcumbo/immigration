@@ -598,8 +598,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           exit={{ opacity: 0 }}
           className="media-frost-scrim absolute inset-0"
         />
-        {/* Sheet: chat-header glass + always-dark ink/avatars (media-frost-panel), same as
-            Paths — readable in Claro / Escuro / Mono / Pink over the feed or Short. */}
+        {/* Sheet: iOS folder glass (media-frost-panel) — same as Paths; white ink in every look. */}
         <motion.div
           initial={{ y: "100%" }}
           animate={{ y: 0 }}
@@ -609,7 +608,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           role="dialog"
           aria-modal="true"
           aria-label={t('comments')}
-          className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet ui-liquid--dark media-frost-panel relative flex w-full flex-col sm:max-w-lg"
+          className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet ui-liquid--dark media-frost-panel relative flex w-full flex-col sm:mx-4 sm:max-w-lg"
           style={{ height: 'min(82vh, 720px)' }}
         >
           <div className="ui-sheet-head">
