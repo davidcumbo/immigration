@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.182** |
-| **Name** | Mention handles for email/empty usernames |
+| **Version** | **1.0.183** |
+| **Name** | Comments newest + own on top |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.183 contents
+
+- Comments sheet: newest first; the viewer's own comments always stay on top (roots and replies)
 
 ## 1.0.182 contents
 
