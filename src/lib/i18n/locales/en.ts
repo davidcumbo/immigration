@@ -495,6 +495,7 @@ const en: Record<string, string> = {
   "contactInfo": "Contact Information",
   "like": "Like",
   "dislike": "Dislike",
+  "mentionSomeone": "Mention a companion",
   "comment": "Comment",
   "share": "Share",
   "post": "Post",
