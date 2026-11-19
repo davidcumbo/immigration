@@ -157,7 +157,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
         <Link
           to={`/profile/${comment.author_id}`}
           onClick={onClose}
-          className="ui-row-title min-w-0 flex-1 truncate font-bold hover:underline"
+          className="comment-author-name min-w-0 flex-1 truncate hover:underline"
         >
           {comment.author.full_name}
         </Link>

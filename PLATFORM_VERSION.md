@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.178** |
-| **Name** | Comment name beside avatar |
+| **Version** | **1.0.179** |
+| **Name** | Comment author name truly bold |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.179 contents
+
+- Comment author name uses unlayered `font-weight: 700` (`.comment-author-name`) so it is actually bold — `.ui-row-title` was forcing 500 over Tailwind `font-bold`
 
 ## 1.0.178 contents
 
