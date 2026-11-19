@@ -14,6 +14,11 @@ export type CommentAuthor = {
   avatar_url: string;
 };
 
+export type CommentMention = {
+  userId: string;
+  username: string;
+};
+
 export type CommentNode = {
   id: string;
   post_id: string;
@@ -26,6 +31,7 @@ export type CommentNode = {
   isLiked: boolean;
   isDisliked: boolean;
   author: CommentAuthor;
+  mentions?: CommentMention[];
   replies?: CommentNode[];
   pending?: boolean;
 };
@@ -138,6 +144,7 @@ export function mergeCommentPage(existing: CommentNode[], page: CommentNode[]): 
       isDisliked: prev.isDisliked,
       likes_count: prev.likes_count,
       dislikes_count: prev.dislikes_count,
+      mentions: prev.mentions ?? node.mentions,
       replies: [],
     });
   }

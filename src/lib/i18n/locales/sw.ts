@@ -489,6 +489,7 @@ const sw: Record<string, string> = {
   "contactInfo": "Maelezo ya Mawasiliano",
   "like": "Penda",
   "dislike": "Sipendi",
+  "mentionSomeone": "Taja mwenzako",
   "comment": "Toa maoni",
   "share": "Shiriki",
   "post": "Chapisha",

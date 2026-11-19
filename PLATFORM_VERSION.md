@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.179** |
-| **Name** | Comment author name truly bold |
+| **Version** | **1.0.180** |
+| **Name** | Cheap @mentions in comments |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.180 contents
+
+- Comments: `@` mentions people you accompany only (local cache, no global search); persist by `user_id` via `register_comment_mentions` (cap 5, graph re-check); notify once with dedupe
 
 ## 1.0.179 contents
 

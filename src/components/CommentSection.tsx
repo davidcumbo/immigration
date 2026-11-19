@@ -9,18 +9,68 @@ import { Link } from 'react-router-dom';
 import { Send, Heart, HeartCrack, X, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from './Avatar';
+import { MentionSuggest } from './MentionSuggest';
 import { CommentSkeleton } from './ui/Skeleton';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { QUICK_REACTIONS } from '../lib/quickReactions';
 import {
+  applyMentionAtCaret,
+  filterMentionCandidates,
+  mentionQueryAtCaret,
+  mentionSegments,
+  resolveMentionIds,
+  type MentionCandidate,
+} from '../lib/commentMentions';
+import { loadMentionCandidates, mentionCandidateMap } from '../lib/mentionCandidates';
+import {
   COMMENT_PAGE_SIZE,
   commentFromRow,
   mergeCommentPage,
+  type CommentMention,
   type CommentNode,
   type CommentRowInput,
 } from '../lib/commentThread';
+
+function mentionLinkPath(
+  resourceType: 'post' | 'journey' | 'short' | 'story',
+  id: string,
+): string | null {
+  if (resourceType === 'post') return `/post/${id}`;
+  if (resourceType === 'short') return `/shorts/${id}`;
+  return null;
+}
+
+function CommentBody({
+  content,
+  mentions,
+  onClose,
+}: {
+  content: string;
+  mentions?: CommentMention[];
+  onClose: () => void;
+}) {
+  const segments = mentionSegments(content, mentions ?? []);
+  return (
+    <p className="ui-row-title break-words whitespace-pre-wrap font-normal">
+      {segments.map((seg, i) =>
+        seg.kind === 'mention' ? (
+          <Link
+            key={`m-${i}`}
+            to={`/profile/${seg.userId}`}
+            onClick={onClose}
+            className="comment-author-name hover:underline"
+          >
+            {seg.value}
+          </Link>
+        ) : (
+          <React.Fragment key={`t-${i}`}>{seg.value}</React.Fragment>
+        ),
+      )}
+    </p>
+  );
+}
 
 /**
  * Set only on a comment this tab itself just submitted, before the server
@@ -127,6 +177,14 @@ interface CommentRowContext {
   onToggleDislike: (comment: Comment) => unknown;
   onTranslate: (text: string) => void;
   onClose: () => void;
+  mentionSuggest: MentionCandidate[];
+  mentionActive: number;
+  mentionField: 'compose' | 'reply' | null;
+  pickMention: (item: MentionCandidate) => void;
+  refreshMentionSuggest: (text: string, caret: number, field: 'compose' | 'reply') => void;
+  setReplyCaret: (n: number) => void;
+  setMentionActive: React.Dispatch<React.SetStateAction<number>>;
+  clearMentionSuggest: () => void;
 }
 
 const CommentRowsContext = React.createContext<CommentRowContext | null>(null);
@@ -137,6 +195,8 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
   const {
     session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
     replyText, setReplyText, onSubmit, onDelete, onToggleLike, onToggleDislike, onTranslate, onClose,
+    mentionSuggest, mentionActive, mentionField, pickMention, refreshMentionSuggest,
+    setReplyCaret, setMentionActive, clearMentionSuggest,
   } = row;
   const flattenedReplies = isReply ? [] : flattenCommentTree(comment.replies || []);
   const replyCount = flattenedReplies.length;
@@ -209,9 +269,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
             intrinsic width — a long unbroken string (or just deep nesting)
             was pushing the sheet wider than its column and getting clipped. */}
         <div className="min-w-0 flex-1">
-          <p className="ui-row-title break-words whitespace-pre-wrap font-normal">
-            {comment.content}
-          </p>
+          <CommentBody content={comment.content} mentions={comment.mentions} onClose={onClose} />
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-xs font-medium text-muted-foreground">
               {comment.pending
@@ -249,31 +307,77 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
 
           {/* Same compose row as the sheet foot — input + send — without the avatar. */}
           {replyingTo === comment.id && (
-            <div className="mt-2.5 flex items-center gap-2">
-              <input
-                type="text"
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                placeholder={t('writeReply')}
-                className="ui-input min-w-0 flex-1"
-                onKeyDown={(e) => e.key === 'Enter' && onSubmit(comment.id, replyText)}
-                autoFocus
-              />
-              <button
-                onClick={() => onSubmit(comment.id, replyText)}
-                disabled={!replyText.trim()}
-                aria-label={t('send')}
-                className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Send size={18} />
-              </button>
-              <button
-                onClick={() => { setReplyingTo(null); setReplyText(''); }}
-                aria-label={t('cancel')}
-                className="ui-control"
-              >
-                <X size={18} />
-              </button>
+            <div className="relative mt-2.5">
+              {mentionField === 'reply' && (
+                <MentionSuggest
+                  items={mentionSuggest}
+                  activeIndex={mentionActive}
+                  onPick={pickMention}
+                  label={t('mentionSomeone') || 'Mencionar'}
+                />
+              )}
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={replyText}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    const caret = e.target.selectionStart ?? value.length;
+                    setReplyText(value);
+                    setReplyCaret(caret);
+                    refreshMentionSuggest(value, caret, 'reply');
+                  }}
+                  onSelect={(e) => {
+                    const caret = e.currentTarget.selectionStart ?? 0;
+                    setReplyCaret(caret);
+                    refreshMentionSuggest(replyText, caret, 'reply');
+                  }}
+                  onBlur={() => clearMentionSuggest()}
+                  placeholder={t('writeReply')}
+                  className="ui-input min-w-0 flex-1"
+                  onKeyDown={(e) => {
+                    if (mentionField === 'reply' && mentionSuggest.length > 0) {
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setMentionActive((i) => Math.min(i + 1, mentionSuggest.length - 1));
+                        return;
+                      }
+                      if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setMentionActive((i) => Math.max(i - 1, 0));
+                        return;
+                      }
+                      if (e.key === 'Enter' || e.key === 'Tab') {
+                        e.preventDefault();
+                        pickMention(mentionSuggest[mentionActive] ?? mentionSuggest[0]);
+                        return;
+                      }
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        clearMentionSuggest();
+                        return;
+                      }
+                    }
+                    if (e.key === 'Enter') onSubmit(comment.id, replyText);
+                  }}
+                  autoFocus
+                />
+                <button
+                  onClick={() => onSubmit(comment.id, replyText)}
+                  disabled={!replyText.trim()}
+                  aria-label={t('send')}
+                  className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Send size={18} />
+                </button>
+                <button
+                  onClick={() => { setReplyingTo(null); setReplyText(''); clearMentionSuggest(); }}
+                  aria-label={t('cancel')}
+                  className="ui-control"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -338,6 +442,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const commentsTable = isJourney ? 'turismo_journey_comments' : 'comments';
   const commentLikesTable = isJourney ? 'turismo_journey_comment_likes' : 'comment_likes';
   const commentDislikesTable = isJourney ? 'turismo_journey_comment_dislikes' : 'comment_dislikes';
+  const commentMentionsTable = isJourney ? 'turismo_journey_comment_mentions' : 'comment_mentions';
   const resourceColumn = isJourney
     ? 'journey_id'
     : resourceType === 'short'
@@ -345,6 +450,63 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       : resourceType === 'story'
         ? 'story_id'
         : 'post_id';
+
+  const [mentionCandidates, setMentionCandidates] = useState<MentionCandidate[]>([]);
+  const [mentionSuggest, setMentionSuggest] = useState<MentionCandidate[]>([]);
+  const [mentionActive, setMentionActive] = useState(0);
+  const [mentionField, setMentionField] = useState<'compose' | 'reply' | null>(null);
+  const [composeCaret, setComposeCaret] = useState(0);
+  const [replyCaret, setReplyCaret] = useState(0);
+  const mentionByUsername = React.useMemo(
+    () => mentionCandidateMap(mentionCandidates),
+    [mentionCandidates],
+  );
+
+  useEffect(() => {
+    const viewerId = session?.user?.id;
+    if (!viewerId) {
+      setMentionCandidates([]);
+      return;
+    }
+    let cancelled = false;
+    loadMentionCandidates(viewerId).then((rows) => {
+      if (!cancelled) setMentionCandidates(rows);
+    });
+    return () => { cancelled = true; };
+  }, [session?.user?.id]);
+
+  const refreshMentionSuggest = useCallback(
+    (text: string, caret: number, field: 'compose' | 'reply') => {
+      const active = mentionQueryAtCaret(text, caret);
+      if (!active) {
+        setMentionField(null);
+        setMentionSuggest([]);
+        return;
+      }
+      setMentionField(field);
+      setMentionSuggest(filterMentionCandidates(mentionCandidates, active.query));
+      setMentionActive(0);
+    },
+    [mentionCandidates],
+  );
+
+  const pickMention = useCallback((item: MentionCandidate) => {
+    if (mentionField === 'compose') {
+      const next = applyMentionAtCaret(newComment, composeCaret, item.username);
+      setNewComment(next.text);
+      setComposeCaret(next.caret);
+      setMentionField(null);
+      setMentionSuggest([]);
+      return;
+    }
+    if (mentionField === 'reply') {
+      const next = applyMentionAtCaret(replyText, replyCaret, item.username);
+      setReplyText(next.text);
+      setReplyCaret(next.caret);
+      setMentionField(null);
+      setMentionSuggest([]);
+    }
+  }, [mentionField, newComment, composeCaret, replyText, replyCaret]);
 
   const loadPage = useCallback(async (requestId: number, mode: 'reset' | 'more') => {
     if (mode === 'more') {
@@ -422,7 +584,27 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         dislikedIds = new Set((myDislikes || []).map((l: { comment_id: string }) => l.comment_id));
       }
 
-      const pageNodes = pageRows.map((row) => commentFromRow(row, postId, likedIds, dislikedIds));
+      const mentionsByComment = new Map<string, CommentMention[]>();
+      if (pageRows.length > 0) {
+        const { data: mentionRows } = await (supabase as any)
+          .from(commentMentionsTable)
+          .select('comment_id, mentioned_user_id, profile:profiles!mentioned_user_id(username)')
+          .in('comment_id', pageRows.map((c) => c.id));
+        if (fetchRequestRef.current !== requestId) return;
+        for (const row of mentionRows || []) {
+          const username = String(row?.profile?.username || '').trim();
+          if (!username) continue;
+          const list = mentionsByComment.get(row.comment_id) || [];
+          list.push({ userId: row.mentioned_user_id, username });
+          mentionsByComment.set(row.comment_id, list);
+        }
+      }
+
+      const pageNodes = pageRows.map((row) => {
+        const node = commentFromRow(row, postId, likedIds, dislikedIds);
+        node.mentions = mentionsByComment.get(row.id) || [];
+        return node;
+      });
       offsetRef.current = offset + pageRows.length;
       const more = pageRows.length === COMMENT_PAGE_SIZE;
       hasMoreRef.current = more;
@@ -443,7 +625,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         }
       }
     }
-  }, [commentLikesTable, commentsTable, postId, resourceColumn, resourceType, session]);
+  }, [commentDislikesTable, commentLikesTable, commentMentionsTable, commentsTable, postId, resourceColumn, resourceType, session]);
 
   useEffect(() => {
     const requestId = ++fetchRequestRef.current;
@@ -500,6 +682,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     if (!session || !content.trim()) return;
 
     const tempId = crypto.randomUUID();
+    const mentionIds = resolveMentionIds(content, mentionByUsername);
+    const optimisticMentions: CommentMention[] = mentionIds
+      .map((id) => {
+        const hit = mentionCandidates.find((c) => c.id === id);
+        return hit ? { userId: hit.id, username: hit.username } : null;
+      })
+      .filter((m): m is CommentMention => Boolean(m));
+
     const optimisticComment: Comment = {
       id: tempId,
       post_id: postId,
@@ -511,6 +701,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       dislikes_count: 0,
       isLiked: false,
       isDisliked: false,
+      mentions: optimisticMentions,
       author: {
         full_name: session.user.user_metadata?.full_name || t('userSingular') || '',
         avatar_url: session.user.user_metadata?.avatar_url || '',
@@ -526,6 +717,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     );
     onCommentCountChange?.(1);
 
+    setMentionField(null);
+    setMentionSuggest([]);
     if (parentId) {
       setReplyText('');
       setReplyingTo(null);
@@ -550,6 +743,18 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           created_at: data?.created_at ?? c.created_at,
         }))
       );
+
+      // Mentions are a cheap follow-up: graph-capped RPC, never blocks the comment body.
+      if (mentionIds.length > 0) {
+        void (supabase as any).rpc('register_comment_mentions', {
+          p_comment_id: tempId,
+          p_mentioned_ids: mentionIds,
+          p_link_path: mentionLinkPath(resourceType, postId),
+          p_journey: isJourney,
+        }).then(({ error }: { error: unknown }) => {
+          if (error) console.error('Error registering comment mentions:', error);
+        });
+      }
     } catch (err) {
       console.error('Error posting comment:', err);
       setComments((prev) => {
@@ -698,11 +903,18 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     else setNewComment((prev) => prev + emoji);
   };
 
+  const clearMentionSuggest = useCallback(() => {
+    setMentionField(null);
+    setMentionSuggest([]);
+  }, []);
+
   const rowContext: CommentRowContext = {
     session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
     replyText, setReplyText, onSubmit: handleSubmit, onDelete: handleDelete,
     onToggleLike: handleToggleLike, onToggleDislike: handleToggleDislike,
     onTranslate: handleTranslateComment, onClose,
+    mentionSuggest, mentionActive, mentionField, pickMention, refreshMentionSuggest,
+    setReplyCaret, setMentionActive, clearMentionSuggest,
   };
 
   return (
@@ -801,26 +1013,72 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2 px-[14px] pb-[max(14px,env(safe-area-inset-bottom))] pt-[10px]">
-              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
-                <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
+            <div className="relative px-[14px] pb-[max(14px,env(safe-area-inset-bottom))] pt-[10px]">
+              {mentionField === 'compose' && (
+                <MentionSuggest
+                  items={mentionSuggest}
+                  activeIndex={mentionActive}
+                  onPick={pickMention}
+                  label={t('mentionSomeone') || 'Mencionar'}
+                />
+              )}
+              <div className="flex items-center gap-2">
+                <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
+                  <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
+                </div>
+                <input
+                  type="text"
+                  value={newComment}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    const caret = e.target.selectionStart ?? value.length;
+                    setNewComment(value);
+                    setComposeCaret(caret);
+                    refreshMentionSuggest(value, caret, 'compose');
+                  }}
+                  onSelect={(e) => {
+                    const caret = e.currentTarget.selectionStart ?? 0;
+                    setComposeCaret(caret);
+                    refreshMentionSuggest(newComment, caret, 'compose');
+                  }}
+                  onBlur={() => clearMentionSuggest()}
+                  placeholder={t('writeComment')}
+                  className="ui-input min-w-0 flex-1"
+                  onKeyDown={(e) => {
+                    if (mentionField === 'compose' && mentionSuggest.length > 0) {
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setMentionActive((i) => Math.min(i + 1, mentionSuggest.length - 1));
+                        return;
+                      }
+                      if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setMentionActive((i) => Math.max(i - 1, 0));
+                        return;
+                      }
+                      if (e.key === 'Enter' || e.key === 'Tab') {
+                        e.preventDefault();
+                        pickMention(mentionSuggest[mentionActive] ?? mentionSuggest[0]);
+                        return;
+                      }
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        clearMentionSuggest();
+                        return;
+                      }
+                    }
+                    if (e.key === 'Enter') handleSubmit(null, newComment);
+                  }}
+                />
+                <button
+                  onClick={() => handleSubmit(null, newComment)}
+                  disabled={!newComment.trim()}
+                  aria-label={t('send')}
+                  className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Send size={18} />
+                </button>
               </div>
-              <input
-                type="text"
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                placeholder={t('writeComment')}
-                className="ui-input min-w-0 flex-1"
-                onKeyDown={(e) => e.key === 'Enter' && handleSubmit(null, newComment)}
-              />
-              <button
-                onClick={() => handleSubmit(null, newComment)}
-                disabled={!newComment.trim()}
-                aria-label={t('send')}
-                className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Send size={18} />
-              </button>
             </div>
           </div>
         </motion.div>
