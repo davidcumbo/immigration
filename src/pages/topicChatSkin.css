@@ -9,9 +9,9 @@
   box-shadow: 0 100px 0 100px var(--topic-bg);
 }
 /* Header floats over the messages; the composer floats over the bottom.
-   Under the header controls: the same frost as the first-visit guide bubble
-   (guide.css --guide-blur 18px + veil), so scrolling messages soften behind
-   Back / title / search / menu — owner 2026-11-19: "fusco como o fusco de guia". */
+   Light frost under the controls — guide backdrop strength (guide.css
+   --guide-backdrop-blur 3px), no brightness dim, thin veil — so messages
+   behind the bar stay readable (owner 2026-11-19: "reduza o fusco"). */
 .topic-skin > .flex { position: relative; }
 .topic-skin header.ui-bar {
   position: absolute;
@@ -20,22 +20,22 @@
   left: 0;
   z-index: 5;
   margin: 0;
-  background: var(--lg-veil, rgba(255, 255, 255, 0.2));
-  -webkit-backdrop-filter: blur(18px) brightness(var(--lg-bright, 0.6)) saturate(var(--lg-sat, 1.6));
-  backdrop-filter: blur(18px) brightness(var(--lg-bright, 0.6)) saturate(var(--lg-sat, 1.6));
+  background: color-mix(in srgb, var(--topic-bg) 35%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
   color: var(--color-foreground);
   padding-top: max(10px, env(safe-area-inset-top));
 }
 @media (prefers-reduced-transparency: reduce) {
   .topic-skin header.ui-bar {
-    background: var(--lg-solid, rgba(44, 44, 46, 0.96));
+    background: color-mix(in srgb, var(--topic-bg) 88%, transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .topic-skin header.ui-bar {
-    background: var(--lg-solid, rgba(44, 44, 46, 0.96));
+    background: color-mix(in srgb, var(--topic-bg) 88%, transparent);
   }
 }
 .topic-skin header.ui-bar h1 {
