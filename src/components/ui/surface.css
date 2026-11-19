@@ -1036,16 +1036,16 @@ body :is(.absolute, .fixed).inset-0:has(~ .ui-liquid-dialog) {
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
   backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
 }
-/* Media frost panel — Paths drawer + comments sheet: same glass as the group
-   topic chat header (topicChatSkin.css) — 35% black veil + blur(3px). Ink,
-   controls and avatar chips stay the dark-glass set in EVERY look (Claro /
-   Escuro / Mono / Pink); theme ink would vanish on this glass over a Short or
-   feed (owner 2026-11-19). Classes: .short-path-panel / .media-frost-panel
-   and .short-path-scrim / .media-frost-scrim. */
+/* Media frost panel — Paths drawer + comments sheet: chat-header family glass,
+   a step denser (45% black veil + blur(6px)) so the sheet reads more frosted
+   while content behind still shows (owner 2026-11-19: "um pouco mais fusco").
+   Ink, controls and avatar chips stay the dark-glass set in EVERY look.
+   Classes: .short-path-panel / .media-frost-panel and .short-path-scrim /
+   .media-frost-scrim. */
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
-  background: color-mix(in srgb, #000000 35%, transparent);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+  background: color-mix(in srgb, #000000 45%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   box-shadow: none;
   color: #ffffff;
   --color-foreground: #ffffff;
@@ -1107,9 +1107,9 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .text-error {
   color: var(--color-error);
 }
 body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
-  background-color: color-mix(in srgb, #000000 35%, transparent);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+  background-color: color-mix(in srgb, #000000 45%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 @media (prefers-reduced-transparency: reduce) {
   body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog,

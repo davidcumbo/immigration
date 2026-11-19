@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.171** |
-| **Name** | Comments sheet = media frost glass |
+| **Version** | **1.0.172** |
+| **Name** | Media frost a bit denser |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.172 contents
+
+- Paths + comments media frost: veil 35%→45%, blur 3px→6px (still see-through)
 
 ## 1.0.171 contents
 

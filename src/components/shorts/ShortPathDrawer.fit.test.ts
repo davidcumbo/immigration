@@ -27,8 +27,8 @@ describe('Short Path drawer — phone flush', () => {
     expect(source).not.toContain('className="absolute inset-0 bg-black/70"');
     const surface = readSource('src/components/ui/surface.css');
     expect(surface).toContain(':is(.short-path-panel, .media-frost-panel).ui-liquid-dialog');
-    expect(surface).toContain('color-mix(in srgb, #000000 35%, transparent)');
-    expect(surface).toMatch(/:is\(\.short-path-panel, \.media-frost-panel\)\.ui-liquid-dialog \{[^}]*blur\(3px\)/);
+    expect(surface).toContain('color-mix(in srgb, #000000 45%, transparent)');
+    expect(surface).toMatch(/:is\(\.short-path-panel, \.media-frost-panel\)\.ui-liquid-dialog \{[^}]*blur\(6px\)/);
     expect(surface).toContain('--color-foreground: #ffffff');
     expect(surface).toContain('--color-surface-2: #3a3a3c');
     expect(surface).toContain('--lg-disc: rgba(255, 255, 255, 0.28)');
