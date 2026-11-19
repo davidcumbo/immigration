@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.183** |
-| **Name** | Comments newest + own on top |
+| **Version** | **1.0.184** |
+| **Name** | Mention notification opens exact comment |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.184 contents
+
+- Mention notifications deep-link to `/post|shorts/:id?comment=:commentId`; sheet seeds, scrolls and highlights that comment
 
 ## 1.0.183 contents
 

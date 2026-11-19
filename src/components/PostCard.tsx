@@ -20,13 +20,14 @@ import { recordDiscoveryDismissal } from '../lib/discovery/sessionState';
 import { supabase } from '../lib/supabase';
 import { sanitizeHtmlWithPublicIds } from '../lib/sanitize';
 import { Session } from '@supabase/supabase-js';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { useToggleRepost, useToggleSave, useToggleStamp } from '../lib/feedInteractionMutations';
 import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { describeSocialError } from '../lib/socialApi';
 import { useDoubleTap } from '../lib/doubleTap';
+import { commentIdFromSearch } from '../lib/commentMentions';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { PostCarousel } from './PostCarousel';
@@ -119,6 +120,12 @@ const PostCardImpl: React.FC<{
 }> = ({ post, session, className, onDeleted, priority = false, suggested = false, variant = 'feed' }) => {
   const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Only the dedicated post route may auto-open from `?comment=` — never every feed card.
+  const focusCommentId = location.pathname === `/post/${post.id}`
+    ? commentIdFromSearch(searchParams.get('comment'))
+    : null;
   const { t, language } = useLanguage();
   const { addToast } = useToast();
   // Shared optimistic toggles. They own the query-cache write and its
@@ -128,7 +135,11 @@ const PostCardImpl: React.FC<{
   const toggleStamp = useToggleStamp(session?.user?.id);
   const toggleRepost = useToggleRepost(session?.user?.id);
   const toggleSave = useToggleSave(session?.user?.id);
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(() => Boolean(focusCommentId));
+
+  useEffect(() => {
+    if (focusCommentId) setShowComments(true);
+  }, [focusCommentId]);
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [isReporting, setIsReporting] = useState(false);
   const [showReportConfirm, setShowReportConfirm] = useState(false);
@@ -1286,7 +1297,15 @@ const PostCardImpl: React.FC<{
             <CommentSection
               postId={post.id}
               session={session}
-              onClose={() => setShowComments(false)}
+              focusCommentId={focusCommentId}
+              onClose={() => {
+                setShowComments(false);
+                if (focusCommentId) {
+                  const next = new URLSearchParams(searchParams);
+                  next.delete('comment');
+                  setSearchParams(next, { replace: true });
+                }
+              }}
               onCommentCountChange={(delta) => setCommentsCount((c) => Math.max(0, c + delta))}
             />
           )}
