@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.168** |
-| **Name** | Paths panel = chat header glass |
+| **Version** | **1.0.169** |
+| **Name** | Paths glass crisp text + buttons |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.169 contents
+
+- Paths drawer keeps chat-header glass but forces white ink + stronger white discs in Claro / Escuro / Mono / Pink so titles and close/pills stay sharp over the Short
 
 ## 1.0.168 contents
 
