@@ -23,7 +23,13 @@ vi.mock('../lib/supabase', () => {
     builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data, error: null }).then(resolve);
     return builder;
   };
-  return { supabase: { from: (table: string) => query(table === 'comment_likes' ? [] : rows) } };
+  return {
+    supabase: {
+      from: (table: string) => query(
+        table === 'comment_likes' || table === 'comment_dislikes' ? [] : rows,
+      ),
+    },
+  };
 });
 vi.mock('../lib/socialApi', () => ({ commentApi: {}, socialApi: {}, describeSocialError: () => 'erro' }));
 vi.mock('../lib/storyCommentsClient', () => ({ fetchStoryComments: vi.fn() }));
@@ -33,6 +39,7 @@ vi.mock('./ui/Skeleton', () => ({ CommentSkeleton: () => <div data-skeleton /> }
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../lib/ToastContext', () => ({ useToast: () => ({ addToast: vi.fn() }) }));
 
+import { MemoryRouter } from 'react-router-dom';
 import { CommentSection } from './CommentSection';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -43,7 +50,11 @@ let root: Root;
 
 async function render(onClose: () => void) {
   await act(async () => {
-    root.render(<CommentSection postId="s1" resourceType="short" session={session} glass onClose={onClose} />);
+    root.render(
+      <MemoryRouter>
+        <CommentSection postId="s1" resourceType="short" session={session} glass onClose={onClose} />
+      </MemoryRouter>,
+    );
   });
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 }

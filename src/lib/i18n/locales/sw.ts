@@ -488,6 +488,7 @@ const sw: Record<string, string> = {
   "closeDetails": "Funga Maelezo",
   "contactInfo": "Maelezo ya Mawasiliano",
   "like": "Penda",
+  "dislike": "Sipendi",
   "comment": "Toa maoni",
   "share": "Shiriki",
   "post": "Chapisha",

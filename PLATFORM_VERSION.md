@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.176** |
-| **Name** | Paths/comments profile liquid glass |
+| **Version** | **1.0.177** |
+| **Name** | Comment row layout + dislike |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.177 contents
+
+- Comments: name above text (clickable to profile); like/dislike under avatar with counts below; liked/disliked hearts red; reply compose matches foot input without avatar; `comment_dislikes` table
 
 ## 1.0.176 contents
 

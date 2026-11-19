@@ -22,7 +22,9 @@ export type CommentNode = {
   content: string;
   created_at: string;
   likes_count: number;
+  dislikes_count: number;
   isLiked: boolean;
+  isDisliked: boolean;
   author: CommentAuthor;
   replies?: CommentNode[];
   pending?: boolean;
@@ -37,6 +39,7 @@ export type CommentRowInput = {
   content: string;
   created_at: string;
   likes_count?: number | null;
+  dislikes_count?: number | null;
   author?: { full_name?: string | null; avatar_url?: string | null } | null;
   full_name?: string | null;
   avatar_url?: string | null;
@@ -46,6 +49,7 @@ export function commentFromRow(
   row: CommentRowInput,
   resourceId: string,
   likedIds: Set<string>,
+  dislikedIds: Set<string> = new Set(),
 ): CommentNode {
   const author = row.author
     ? {
@@ -64,7 +68,9 @@ export function commentFromRow(
     content: row.content,
     created_at: row.created_at,
     likes_count: row.likes_count || 0,
+    dislikes_count: row.dislikes_count || 0,
     isLiked: likedIds.has(row.id),
+    isDisliked: dislikedIds.has(row.id),
     author,
     replies: [],
   };
@@ -111,7 +117,7 @@ export function flattenCommentNodes(nodes: CommentNode[]): CommentNode[] {
 
 /**
  * Union existing tree with a newly fetched page. Newer page rows win on
- * content/counts; existing pending / isLiked win when the id was already shown.
+ * content/counts; existing pending / isLiked / isDisliked win when the id was already shown.
  */
 export function mergeCommentPage(existing: CommentNode[], page: CommentNode[]): CommentNode[] {
   const map = new Map<string, CommentNode>();
@@ -129,7 +135,9 @@ export function mergeCommentPage(existing: CommentNode[], page: CommentNode[]): 
       // Keep in-sheet state the server page would not know about yet.
       pending: prev.pending,
       isLiked: prev.isLiked,
+      isDisliked: prev.isDisliked,
       likes_count: prev.likes_count,
+      dislikes_count: prev.dislikes_count,
       replies: [],
     });
   }
