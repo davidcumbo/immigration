@@ -150,7 +150,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
     // inset, so the first and last thread add none.
     <div className={cn(isReply ? "py-2" : "py-[14px] first:pt-0 last:pb-0", comment.pending && "opacity-60")}>
       <div className={cn("flex", isReply ? "gap-2.5" : "gap-3")}>
-        {/* Avatar rail: reactions sit under the avatar (Instagram-style). */}
+        {/* Avatar rail: reactions sit under the avatar. */}
         <div className={cn('flex shrink-0 flex-col items-center gap-1', railWidth)}>
           <div className={cn('overflow-hidden rounded-full border border-border bg-surface-2', avatarSize)}>
             <Avatar src={comment.author.avatar_url} className="h-full w-full" />
