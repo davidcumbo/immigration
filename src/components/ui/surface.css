@@ -1036,18 +1036,35 @@ body :is(.absolute, .fixed).inset-0:has(~ .ui-liquid-dialog) {
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
   backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
 }
-/* Paths drawer scrim (ShortPathDrawer): lighter than --lg-scrim — guide backdrop
-   strength (3px) so the Short behind stays readable (owner 2026-11-19). */
+/* Paths drawer (ShortPathDrawer): EXACT same glass as the group topic chat header
+   (topicChatSkin.css `.topic-skin header.ui-bar`) — 35% black veil + blur(3px), no
+   brightness/saturate. On phone the panel is full-bleed so this is what you see;
+   on desktop the scrim beside the 420px drawer uses the same recipe (owner 2026-11-19). */
+body .short-path-panel.ui-liquid-dialog {
+  background: color-mix(in srgb, #000000 35%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  box-shadow: none;
+}
 body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog) {
-  background-color: rgba(0, 0, 0, 0.22);
+  background-color: color-mix(in srgb, #000000 35%, transparent);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
 @media (prefers-reduced-transparency: reduce) {
+  body .short-path-panel.ui-liquid-dialog,
   body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog) {
-    background-color: rgba(0, 0, 0, 0.55);
+    background: color-mix(in srgb, #000000 88%, transparent);
+    background-color: color-mix(in srgb, #000000 88%, transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body .short-path-panel.ui-liquid-dialog,
+  body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog) {
+    background: color-mix(in srgb, #000000 88%, transparent);
+    background-color: color-mix(in srgb, #000000 88%, transparent);
   }
 }
 /* The overlay around such a scrim paints nothing itself: one dim, not two. */

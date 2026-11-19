@@ -19,13 +19,17 @@ describe('Short Path drawer — phone flush', () => {
     expect(source).not.toMatch(/className="[^"]*custom-scrollbar/);
   });
 
-  it('frosts the Short behind with the light guide backdrop, not a 70% black plate', () => {
+  it('uses the exact group-chat header glass (35% black + blur 3px), not liquid-dialog defaults', () => {
     const source = readSource('src/components/shorts/ShortPathDrawer.tsx');
     expect(source).toContain('short-path-scrim');
-    expect(source).not.toMatch(/short-path-scrim[^"]*bg-black\/70|bg-black\/70[^"]*short-path-scrim/);
+    expect(source).toContain('short-path-panel');
     expect(source).not.toContain('className="absolute inset-0 bg-black/70"');
     const surface = readSource('src/components/ui/surface.css');
-    expect(surface).toContain('body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog)');
-    expect(surface).toContain('blur(3px)');
+    expect(surface).toContain('body .short-path-panel.ui-liquid-dialog');
+    expect(surface).toContain('color-mix(in srgb, #000000 35%, transparent)');
+    expect(surface).toMatch(/body \.short-path-panel\.ui-liquid-dialog \{[^}]*blur\(3px\)/);
+    const chat = readSource('src/pages/topicChatSkin.css');
+    expect(chat).toContain('color-mix(in srgb, var(--topic-bg) 35%, transparent)');
+    expect(chat).toMatch(/\.topic-skin header\.ui-bar \{[^}]*blur\(3px\)/);
   });
 });

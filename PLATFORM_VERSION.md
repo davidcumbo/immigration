@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.167** |
-| **Name** | Paths drawer light frost scrim |
+| **Version** | **1.0.168** |
+| **Name** | Paths panel = chat header glass |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.168 contents
+
+- Paths drawer panel and scrim use the exact group-chat header glass recipe (35% black veil + `blur(3px)`), not the default liquid-dialog 7px/brightness glass
 
 ## 1.0.167 contents
 
