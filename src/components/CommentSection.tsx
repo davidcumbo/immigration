@@ -596,13 +596,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+          className="media-frost-scrim absolute inset-0"
         />
-        {/* The sheet is the platform's liquid card (`ui-liquid-dialog`, surface.css) for every
-            caller now — the owner asked for all modals in liquid, the comments first: the
-            card's 14px radius, the liquid material, the contour on the true edge, top corners
-            only on a phone where it meets the screen edge (`--sheet`). The dimmed page behind
-            is the sibling above, so the glass sees it. */}
+        {/* Sheet: chat-header glass + always-dark ink/avatars (media-frost-panel), same as
+            Paths — readable in Claro / Escuro / Mono / Pink over the feed or Short. */}
         <motion.div
           initial={{ y: "100%" }}
           animate={{ y: 0 }}
@@ -612,7 +609,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           role="dialog"
           aria-modal="true"
           aria-label={t('comments')}
-          className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col sm:max-w-lg"
+          className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet ui-liquid--dark media-frost-panel relative flex w-full flex-col sm:max-w-lg"
           style={{ height: 'min(82vh, 720px)' }}
         >
           <div className="ui-sheet-head">

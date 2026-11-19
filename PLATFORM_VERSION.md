@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.170** |
-| **Name** | Paths thumbs visible in Claro/Pink |
+| **Version** | **1.0.171** |
+| **Name** | Comments sheet = media frost glass |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.171 contents
+
+- Comments modal uses the same media-frost glass as Paths (chat-header 3px veil, white ink, dark avatar chips) — shared `.media-frost-panel` / `.media-frost-scrim`
 
 ## 1.0.170 contents
 
