@@ -149,12 +149,23 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
     // (`divide-y` on the list) separates threads. The list's own 14px padding is the
     // inset, so the first and last thread add none.
     <div className={cn(isReply ? "py-2" : "py-[14px] first:pt-0 last:pb-0", comment.pending && "opacity-60")}>
-      <div className={cn("flex", isReply ? "gap-2.5" : "gap-3")}>
-        {/* Avatar rail: reactions sit under the avatar. */}
+      {/* Name sits on the same row as the avatar (bold + clickable). */}
+      <div className={cn('flex items-center', isReply ? 'gap-2.5' : 'gap-3')}>
+        <div className={cn('shrink-0 overflow-hidden rounded-full border border-border bg-surface-2', avatarSize)}>
+          <Avatar src={comment.author.avatar_url} className="h-full w-full" />
+        </div>
+        <Link
+          to={`/profile/${comment.author_id}`}
+          onClick={onClose}
+          className="ui-row-title min-w-0 flex-1 truncate font-bold hover:underline"
+        >
+          {comment.author.full_name}
+        </Link>
+      </div>
+
+      <div className={cn('mt-1 flex', isReply ? 'gap-2.5' : 'gap-3')}>
+        {/* Reactions under the avatar column. */}
         <div className={cn('flex shrink-0 flex-col items-center gap-1', railWidth)}>
-          <div className={cn('overflow-hidden rounded-full border border-border bg-surface-2', avatarSize)}>
-            <Avatar src={comment.author.avatar_url} className="h-full w-full" />
-          </div>
           {!comment.pending && (
             <>
               <button
@@ -198,14 +209,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
             intrinsic width — a long unbroken string (or just deep nesting)
             was pushing the sheet wider than its column and getting clipped. */}
         <div className="min-w-0 flex-1">
-          <Link
-            to={`/profile/${comment.author_id}`}
-            onClick={onClose}
-            className="ui-row-title block truncate font-semibold hover:underline"
-          >
-            {comment.author.full_name}
-          </Link>
-          <p className="ui-row-title mt-0.5 break-words whitespace-pre-wrap font-normal">
+          <p className="ui-row-title break-words whitespace-pre-wrap font-normal">
             {comment.content}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
