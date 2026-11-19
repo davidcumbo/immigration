@@ -1045,16 +1045,17 @@ body :is(.absolute, .fixed).inset-0:has(~ .ui-liquid-dialog) {
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
   --media-frost-radius: 38px;
   border-radius: var(--media-frost-radius);
-  /* Milky dark folder fill: colour behind still bleeds through the heavy blur. */
-  background: color-mix(in srgb, #2c2c2e 52%, transparent);
+  /* iOS folder milk: light veil; scrim behind keeps white ink readable. */
+  background: color-mix(in srgb, #ffffff 22%, transparent);
   -webkit-backdrop-filter: blur(28px) saturate(1.8);
   backdrop-filter: blur(28px) saturate(1.8);
-  /* Platform liquid rim + a hairline outer stroke (folder contour). */
-  border: 0.5px solid rgba(255, 255, 255, 0.32);
+  /* Hairline rim + liquid contour + soft lift (folder elevation). */
+  border: 0.5px solid rgba(255, 255, 255, 0.38);
   box-shadow:
     var(--lg-contour),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 40px rgba(0, 0, 0, 0.45);
   color: #ffffff;
   --color-foreground: #ffffff;
   --color-muted-foreground: #d7dadc;
@@ -1074,14 +1075,9 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
   --ui-glass-bg: rgba(255, 255, 255, 0.22);
   --ui-glass-border: rgba(255, 255, 255, 0.32);
 }
-/* Folder radius wins over the generic dialog sheet / drawer 14px rules. */
+/* Floating folder: all four corners stay round (never square against the screen edge). */
 body .media-frost-panel.ui-liquid-dialog.ui-liquid-dialog--sheet {
   border-radius: var(--media-frost-radius, 38px);
-}
-@media (max-width: 639px) {
-  body .media-frost-panel.ui-liquid-dialog.ui-liquid-dialog--sheet {
-    border-radius: var(--media-frost-radius, 38px) var(--media-frost-radius, 38px) 0 0;
-  }
 }
 body .short-path-panel.ui-liquid-dialog.ui-liquid-dialog--drawer {
   border-radius: var(--media-frost-radius, 38px) 0 0 var(--media-frost-radius, 38px);
@@ -1126,16 +1122,16 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.text-accen
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .text-error {
   color: var(--color-error);
 }
-/* Scrim softens the page into blobs the folder glass then frosts further. */
+/* Scrim dims + softens the page so the milky folder glass still carries white ink. */
 body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
-  background-color: color-mix(in srgb, #000000 38%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  backdrop-filter: blur(14px) saturate(1.5);
+  background-color: color-mix(in srgb, #000000 48%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
 }
 @media (prefers-reduced-transparency: reduce) {
   body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog,
   body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
-    background: color-mix(in srgb, #2c2c2e 92%, transparent);
+    background: color-mix(in srgb, #3a3a3c 94%, transparent);
     background-color: color-mix(in srgb, #000000 88%, transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -1144,7 +1140,7 @@ body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liqui
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog,
   body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
-    background: color-mix(in srgb, #2c2c2e 92%, transparent);
+    background: color-mix(in srgb, #3a3a3c 94%, transparent);
     background-color: color-mix(in srgb, #000000 88%, transparent);
   }
 }
