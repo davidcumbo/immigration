@@ -44,6 +44,18 @@ describe('commentThread', () => {
     expect(rooted[0].replies?.map((r) => r.id)).toEqual(['r1']);
   });
 
+  it('orders roots newest-first and keeps the viewer on top', () => {
+    const rooted = nestCommentRows(
+      [
+        node({ id: 'c1', parent_id: null, created_at: '2026-01-01T00:00:00Z', author_id: 'other' }),
+        node({ id: 'c2', parent_id: null, created_at: '2026-01-01T00:02:00Z', author_id: 'other' }),
+        node({ id: 'mine', parent_id: null, created_at: '2026-01-01T00:01:00Z', author_id: 'me' }),
+      ],
+      'me',
+    );
+    expect(rooted.map((c) => c.id)).toEqual(['mine', 'c2', 'c1']);
+  });
+
   it('merges a later page so a reply attaches to a root from the earlier page', () => {
     const first = nestCommentRows([
       node({ id: 'c1', parent_id: null, created_at: '2026-01-01T00:00:00Z' }),
@@ -52,8 +64,9 @@ describe('commentThread', () => {
     const merged = mergeCommentPage(first, [
       node({ id: 'r1', parent_id: 'c1', created_at: '2026-01-01T00:03:00Z' }),
     ]);
-    expect(merged.map((c) => c.id)).toEqual(['c1', 'c2']);
-    expect(merged[0].replies?.map((r) => r.id)).toEqual(['r1']);
+    // Newest root first (c2), reply hangs under c1.
+    expect(merged.map((c) => c.id)).toEqual(['c2', 'c1']);
+    expect(merged.find((c) => c.id === 'c1')?.replies?.map((r) => r.id)).toEqual(['r1']);
     expect(flattenCommentNodes(merged)).toHaveLength(3);
   });
 

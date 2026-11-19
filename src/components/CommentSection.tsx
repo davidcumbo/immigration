@@ -29,6 +29,7 @@ import {
   COMMENT_PAGE_SIZE,
   commentFromRow,
   mergeCommentPage,
+  sortCommentNodes,
   type CommentMention,
   type CommentNode,
   type CommentRowInput,
@@ -543,7 +544,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         if (!storyBufferRef.current) {
           const token = session ? await freshAccessToken(session.user.id) : null;
           const rows = token ? await fetchStoryComments(postId, token) : null;
-          storyBufferRef.current = (rows ?? []).map((r) => ({
+          const mapped = (rows ?? []).map((r) => ({
             id: r.id,
             post_id: postId,
             author_id: r.author_id,
@@ -555,6 +556,12 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             full_name: r.full_name,
             avatar_url: r.avatar_url,
           }));
+          // Newest first so page-0 is the top of the sheet (own-on-top applied at nest time).
+          mapped.sort((a, b) => {
+            const byTime = b.created_at.localeCompare(a.created_at);
+            return byTime !== 0 ? byTime : b.id.localeCompare(a.id);
+          });
+          storyBufferRef.current = mapped;
         }
         pageRows = storyBufferRef.current.slice(offset, offset + COMMENT_PAGE_SIZE);
       } else {
@@ -568,8 +575,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           .from(commentsTable)
           .select(`*, ${authorEmbed}`)
           .eq(resourceColumn, postId)
-          .order('created_at', { ascending: true })
-          .order('id', { ascending: true })
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
           .range(offset, offset + COMMENT_PAGE_SIZE - 1);
 
         if (error) throw error;
@@ -640,7 +647,12 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       const more = pageRows.length === COMMENT_PAGE_SIZE;
       hasMoreRef.current = more;
       setHasMore(more);
-      setComments((prev) => (mode === 'reset' ? mergeCommentPage([], pageNodes) : mergeCommentPage(prev, pageNodes)));
+      const viewerId = session?.user?.id ?? null;
+      setComments((prev) => (
+        mode === 'reset'
+          ? mergeCommentPage([], pageNodes, viewerId)
+          : mergeCommentPage(prev, pageNodes, viewerId)
+      ));
     } catch (err) {
       console.error('Error fetching comments:', err);
       if (mode === 'reset' && fetchRequestRef.current === requestId) setComments([]);
@@ -741,10 +753,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       pending: true,
     };
 
+    const viewerId = session.user.id;
     setComments((prev) =>
       parentId
-        ? updateCommentInTree(prev, parentId, (c) => ({ ...c, replies: [...(c.replies || []), optimisticComment] }))
-        : [...prev, optimisticComment]
+        ? updateCommentInTree(prev, parentId, (c) => ({
+            ...c,
+            replies: sortCommentNodes([optimisticComment, ...(c.replies || [])], viewerId),
+          }))
+        : sortCommentNodes([optimisticComment, ...prev], viewerId)
     );
     onCommentCountChange?.(1);
 

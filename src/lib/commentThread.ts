@@ -5,6 +5,8 @@
  * threads froze the sheet. Pages of flat rows are merged into the tree as the
  * reader scrolls; nesting is rebuilt from the union so a reply can attach to a
  * parent that arrived on an earlier page.
+ *
+ * Display order (1.0.183): viewer's own comments first, then newest → oldest.
  */
 
 export const COMMENT_PAGE_SIZE = 24;
@@ -82,22 +84,47 @@ export function commentFromRow(
   };
 }
 
-function byCreatedThenId(a: CommentNode, b: CommentNode): number {
-  const byTime = a.created_at.localeCompare(b.created_at);
-  return byTime !== 0 ? byTime : a.id.localeCompare(b.id);
+/** Own first, then newest → oldest (stable on id). */
+export function compareComments(
+  a: CommentNode,
+  b: CommentNode,
+  viewerId?: string | null,
+): number {
+  if (viewerId) {
+    const aOwn = a.author_id === viewerId ? 1 : 0;
+    const bOwn = b.author_id === viewerId ? 1 : 0;
+    if (aOwn !== bOwn) return bOwn - aOwn;
+  }
+  const byTime = b.created_at.localeCompare(a.created_at);
+  return byTime !== 0 ? byTime : b.id.localeCompare(a.id);
+}
+
+export function sortCommentNodes(
+  nodes: CommentNode[],
+  viewerId?: string | null,
+): CommentNode[] {
+  return [...nodes].sort((a, b) => compareComments(a, b, viewerId));
 }
 
 /**
  * Nest a flat list into a root → replies tree. Orphans (parent not in the set)
  * sit at the root until a later page brings the parent; a rebuild then nests them.
+ * Roots and each reply list: viewer first, then newest → oldest.
  */
-export function nestCommentRows(flat: CommentNode[]): CommentNode[] {
+export function nestCommentRows(
+  flat: CommentNode[],
+  viewerId?: string | null,
+): CommentNode[] {
   const map = new Map<string, CommentNode>();
   for (const node of flat) {
     map.set(node.id, { ...node, replies: [] });
   }
   const roots: CommentNode[] = [];
-  const ordered = [...map.values()].sort(byCreatedThenId);
+  // Oldest→newest walk so pushing into replies yields newest-last, then we re-sort.
+  const ordered = [...map.values()].sort((a, b) => {
+    const byTime = a.created_at.localeCompare(b.created_at);
+    return byTime !== 0 ? byTime : a.id.localeCompare(b.id);
+  });
   for (const node of ordered) {
     if (node.parent_id && map.has(node.parent_id)) {
       map.get(node.parent_id)!.replies!.push(node);
@@ -105,7 +132,12 @@ export function nestCommentRows(flat: CommentNode[]): CommentNode[] {
       roots.push(node);
     }
   }
-  return roots;
+  for (const node of map.values()) {
+    if (node.replies && node.replies.length > 1) {
+      node.replies = sortCommentNodes(node.replies, viewerId);
+    }
+  }
+  return sortCommentNodes(roots, viewerId);
 }
 
 /** Flatten a tree back to nodes (for merge / rebuild). Preserves pending + like state. */
@@ -125,7 +157,11 @@ export function flattenCommentNodes(nodes: CommentNode[]): CommentNode[] {
  * Union existing tree with a newly fetched page. Newer page rows win on
  * content/counts; existing pending / isLiked / isDisliked win when the id was already shown.
  */
-export function mergeCommentPage(existing: CommentNode[], page: CommentNode[]): CommentNode[] {
+export function mergeCommentPage(
+  existing: CommentNode[],
+  page: CommentNode[],
+  viewerId?: string | null,
+): CommentNode[] {
   const map = new Map<string, CommentNode>();
   for (const node of flattenCommentNodes(existing)) {
     map.set(node.id, node);
@@ -148,5 +184,5 @@ export function mergeCommentPage(existing: CommentNode[], page: CommentNode[]): 
       replies: [],
     });
   }
-  return nestCommentRows([...map.values()]);
+  return nestCommentRows([...map.values()], viewerId);
 }
