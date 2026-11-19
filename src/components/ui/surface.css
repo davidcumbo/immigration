@@ -1036,6 +1036,20 @@ body :is(.absolute, .fixed).inset-0:has(~ .ui-liquid-dialog) {
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
   backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
 }
+/* Paths drawer scrim (ShortPathDrawer): lighter than --lg-scrim — guide backdrop
+   strength (3px) so the Short behind stays readable (owner 2026-11-19). */
+body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog) {
+  background-color: rgba(0, 0, 0, 0.22);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog) {
+    background-color: rgba(0, 0, 0, 0.55);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
 /* The overlay around such a scrim paints nothing itself: one dim, not two. */
 body .fixed.inset-0:has(> :is(.absolute, .fixed).inset-0 ~ .ui-liquid-dialog) {
   background-color: transparent;
