@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.177** |
-| **Name** | Comment row layout + dislike |
+| **Version** | **1.0.178** |
+| **Name** | Comment name beside avatar |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.178 contents
+
+- Comment author name sits on the same row as the avatar and is bold (`font-bold`)
 
 ## 1.0.177 contents
 
