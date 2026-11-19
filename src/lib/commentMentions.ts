@@ -11,6 +11,30 @@ export const MENTION_SUGGEST_LIMIT = 8;
 /** One page from list_accompanying — enough for autocomplete, no paging cost. */
 export const MENTION_CANDIDATE_FETCH = 80;
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Fail-closed parse of `?comment=` from a notification deep link. */
+export function commentIdFromSearch(value: string | null | undefined): string | null {
+  if (!value || !UUID_RE.test(value)) return null;
+  return value;
+}
+
+/**
+ * In-app path stored on the mention notification. Opens the resource and the
+ * exact comment (`?comment=`). Journey/story stay null until those surfaces
+ * grow a stable deep link.
+ */
+export function mentionNotificationPath(
+  resourceType: 'post' | 'journey' | 'short' | 'story',
+  resourceId: string,
+  commentId: string,
+): string | null {
+  if (!UUID_RE.test(resourceId) || !UUID_RE.test(commentId)) return null;
+  if (resourceType === 'post') return `/post/${resourceId}?comment=${commentId}`;
+  if (resourceType === 'short') return `/shorts/${resourceId}?comment=${commentId}`;
+  return null;
+}
+
 export type MentionCandidate = {
   id: string;
   username: string;

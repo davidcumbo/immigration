@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyMentionAtCaret,
+  commentIdFromSearch,
   filterMentionCandidates,
   mentionHandle,
+  mentionNotificationPath,
   mentionQueryAtCaret,
   mentionSegments,
   resolveMentionIds,
@@ -67,5 +69,15 @@ describe('commentMentions', () => {
     expect(rows[0].username).toBe('ana');
     expect(rows[1].username).not.toBe('ana');
     expect(rows[1].username.startsWith('ana_')).toBe(true);
+  });
+
+  it('builds a notification path that pins the exact comment', () => {
+    const post = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const comment = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    expect(mentionNotificationPath('post', post, comment)).toBe(`/post/${post}?comment=${comment}`);
+    expect(mentionNotificationPath('short', post, comment)).toBe(`/shorts/${post}?comment=${comment}`);
+    expect(mentionNotificationPath('story', post, comment)).toBeNull();
+    expect(commentIdFromSearch(comment)).toBe(comment);
+    expect(commentIdFromSearch('nope')).toBeNull();
   });
 });

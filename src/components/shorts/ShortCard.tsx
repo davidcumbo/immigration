@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { animate, useMotionValue } from 'motion/react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
   Bookmark, Compass, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Plus, Repeat2, Send,
   UserPlus, Volume2, VolumeX, X,
@@ -26,6 +26,7 @@ import {
   toggleShortSave,
 } from '../../lib/shortsClient';
 import { Avatar } from '../Avatar';
+import { commentIdFromSearch } from '../../lib/commentMentions';
 import { CommentSection } from '../CommentSection';
 import { ShortPlayer } from './ShortPlayer';
 import { ShortPathDrawer, shortPathPanelWidth } from './ShortPathDrawer';
@@ -176,7 +177,16 @@ export function ShortCard({
   const { t } = useLanguage();
   const { addToast } = useToast();
 
-  const [comments, setComments] = useState(false);
+  const { id: routeShortId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusCommentId = commentIdFromSearch(searchParams.get('comment'));
+  const [comments, setComments] = useState(
+    () => Boolean(focusCommentId && routeShortId === short.id),
+  );
+
+  useEffect(() => {
+    if (focusCommentId && routeShortId === short.id) setComments(true);
+  }, [focusCommentId, routeShortId, short.id]);
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -1032,7 +1042,15 @@ export function ShortCard({
             resourceType="short"
             session={session}
             glass
-            onClose={() => setComments(false)}
+            focusCommentId={routeShortId === short.id ? focusCommentId : null}
+            onClose={() => {
+              setComments(false);
+              if (focusCommentId && routeShortId === short.id) {
+                const next = new URLSearchParams(searchParams);
+                next.delete('comment');
+                setSearchParams(next, { replace: true });
+              }
+            }}
             onCommentCountChange={(delta) =>
               onCountsChange(short.id, { comments_count: Math.max(0, short.comments_count + delta) })
             }

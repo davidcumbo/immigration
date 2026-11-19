@@ -19,6 +19,7 @@ import {
   applyMentionAtCaret,
   filterMentionCandidates,
   mentionHandle,
+  mentionNotificationPath,
   mentionQueryAtCaret,
   mentionSegments,
   resolveMentionIds,
@@ -28,21 +29,13 @@ import { loadMentionCandidates, mentionCandidateMap } from '../lib/mentionCandid
 import {
   COMMENT_PAGE_SIZE,
   commentFromRow,
+  flattenCommentNodes,
   mergeCommentPage,
   sortCommentNodes,
   type CommentMention,
   type CommentNode,
   type CommentRowInput,
 } from '../lib/commentThread';
-
-function mentionLinkPath(
-  resourceType: 'post' | 'journey' | 'short' | 'story',
-  id: string,
-): string | null {
-  if (resourceType === 'post') return `/post/${id}`;
-  if (resourceType === 'short') return `/shorts/${id}`;
-  return null;
-}
 
 function CommentBody({
   content,
@@ -105,6 +98,8 @@ interface CommentSectionProps {
    * the frame. Off everywhere else, so no existing caller changes.
    */
   glass?: boolean;
+  /** From a mention notification (`?comment=`). Seed + scroll + brief highlight. */
+  focusCommentId?: string | null;
 }
 
 
@@ -188,6 +183,7 @@ interface CommentRowContext {
   setReplyCaret: (n: number) => void;
   setMentionActive: React.Dispatch<React.SetStateAction<number>>;
   clearMentionSuggest: () => void;
+  highlightedCommentId: string | null;
 }
 
 const CommentRowsContext = React.createContext<CommentRowContext | null>(null);
@@ -199,7 +195,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
     session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
     replyText, setReplyText, onSubmit, onDelete, onToggleLike, onToggleDislike, onTranslate, onClose,
     mentionSuggest, mentionActive, mentionField, mentionEmptyLabel, pickMention, refreshMentionSuggest,
-    setReplyCaret, setMentionActive, clearMentionSuggest,
+    setReplyCaret, setMentionActive, clearMentionSuggest, highlightedCommentId,
   } = row;
   const flattenedReplies = isReply ? [] : flattenCommentTree(comment.replies || []);
   const replyCount = flattenedReplies.length;
@@ -211,7 +207,14 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
     // A list inside a card is rows: the sheet is the only frame and a hairline
     // (`divide-y` on the list) separates threads. The list's own 14px padding is the
     // inset, so the first and last thread add none.
-    <div className={cn(isReply ? "py-2" : "py-[14px] first:pt-0 last:pb-0", comment.pending && "opacity-60")}>
+    <div
+      data-comment-id={comment.id}
+      className={cn(
+        isReply ? 'py-2' : 'py-[14px] first:pt-0 last:pb-0',
+        comment.pending && 'opacity-60',
+        highlightedCommentId === comment.id && 'rounded-[var(--ui-radius)] ring-2 ring-accent ring-offset-2 ring-offset-background',
+      )}
+    >
       {/* Name sits on the same row as the avatar (bold + clickable). */}
       <div className={cn('flex items-center', isReply ? 'gap-2.5' : 'gap-3')}>
         <div className={cn('shrink-0 overflow-hidden rounded-full border border-border bg-surface-2', avatarSize)}>
@@ -419,7 +422,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
   );
 };
 
-export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session, onClose, resourceType = 'post', onCommentCountChange, threadOptions, activeThreadId, onThreadSelect, glass = false }) => {
+export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session, onClose, resourceType = 'post', onCommentCountChange, threadOptions, activeThreadId, onThreadSelect, glass = false, focusCommentId = null }) => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
   const [replyText, setReplyText] = useState('');
@@ -428,6 +431,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null);
+  const focusDoneRef = useRef<string | null>(null);
+  const focusInFlightRef = useRef(false);
   const { t, language } = useLanguage();
   const { addToast } = useToast();
   const fetchRequestRef = useRef(0);
@@ -672,14 +678,113 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
 
   useEffect(() => {
     const requestId = ++fetchRequestRef.current;
+    focusDoneRef.current = null;
+    focusInFlightRef.current = false;
+    setHighlightedCommentId(null);
     setComments([]);
     void loadPage(requestId, 'reset');
     return () => {
       if (fetchRequestRef.current === requestId) fetchRequestRef.current += 1;
     };
     // Only re-fetch when the thread identity changes — not when session object identity shifts.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadPage tracks session for likes; remount on post/type is enough
-  }, [postId, resourceType]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadPage tracks session for likes; remount on post/type/focus is enough
+  }, [postId, resourceType, focusCommentId]);
+
+  // Mention notification deep link: seed the target comment (and its parent) then highlight.
+  useEffect(() => {
+    if (loading || !focusCommentId || focusDoneRef.current === focusCommentId || focusInFlightRef.current) return;
+    const requestId = fetchRequestRef.current;
+    const viewerId = session?.user?.id ?? null;
+    const flat = flattenCommentNodes(comments);
+    const existing = flat.find((n) => n.id === focusCommentId);
+
+    const finish = (parentId: string | null) => {
+      focusInFlightRef.current = false;
+      if (parentId) setExpandedReplies((prev) => new Set(prev).add(parentId));
+      focusDoneRef.current = focusCommentId;
+      setHighlightedCommentId(focusCommentId);
+    };
+
+    if (existing) {
+      finish(existing.parent_id);
+      return;
+    }
+
+    if (resourceType === 'story') {
+      // Full thread is buffered; keep paging until the id appears, or give up quietly.
+      if (!hasMore) finish(null);
+      return;
+    }
+
+    const authorEmbed = isJourney
+      ? 'author:profiles!turismo_journey_comments_author_id_fkey(full_name, avatar_url)'
+      : 'author:profiles!comments_author_id_fkey(full_name, avatar_url)';
+
+    focusInFlightRef.current = true;
+    void (async () => {
+      try {
+        const { data, error } = await (supabase as any)
+          .from(commentsTable)
+          .select(`*, ${authorEmbed}`)
+          .eq('id', focusCommentId)
+          .eq(resourceColumn, postId)
+          .maybeSingle();
+        if (fetchRequestRef.current !== requestId || error || !data) {
+          focusInFlightRef.current = false;
+          return;
+        }
+        const rows: CommentRowInput[] = [data as CommentRowInput];
+        if (data.parent_id) {
+          const { data: parent } = await (supabase as any)
+            .from(commentsTable)
+            .select(`*, ${authorEmbed}`)
+            .eq('id', data.parent_id)
+            .eq(resourceColumn, postId)
+            .maybeSingle();
+          if (fetchRequestRef.current !== requestId) {
+            focusInFlightRef.current = false;
+            return;
+          }
+          if (parent) rows.unshift(parent as CommentRowInput);
+        }
+        let likedIds = new Set<string>();
+        let dislikedIds = new Set<string>();
+        if (session) {
+          const ids = rows.map((r) => r.id);
+          const [{ data: myLikes }, { data: myDislikes }] = await Promise.all([
+            (supabase as any).from(commentLikesTable).select('comment_id').eq('author_id', session.user.id).in('comment_id', ids),
+            (supabase as any).from(commentDislikesTable).select('comment_id').eq('author_id', session.user.id).in('comment_id', ids),
+          ]);
+          if (fetchRequestRef.current !== requestId) {
+            focusInFlightRef.current = false;
+            return;
+          }
+          likedIds = new Set((myLikes || []).map((l: { comment_id: string }) => l.comment_id));
+          dislikedIds = new Set((myDislikes || []).map((l: { comment_id: string }) => l.comment_id));
+        }
+        const seed = rows.map((row) => commentFromRow(row, postId, likedIds, dislikedIds));
+        setComments((prev) => mergeCommentPage(prev, seed, viewerId));
+        finish((data as CommentRowInput).parent_id);
+      } catch {
+        focusInFlightRef.current = false;
+      }
+    })();
+  }, [
+    loading, focusCommentId, comments, hasMore, session, isJourney, commentsTable,
+    commentLikesTable, commentDislikesTable, resourceColumn, resourceType, postId,
+  ]);
+
+  // Scroll the mentioned comment into view once it is in the DOM.
+  useEffect(() => {
+    if (!highlightedCommentId || loading) return;
+    const root = listRef.current;
+    if (!root) return;
+    const node = root.querySelector(`[data-comment-id="${highlightedCommentId}"]`);
+    if (!(node instanceof HTMLElement)) return;
+    node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const clear = window.setTimeout(() => setHighlightedCommentId(null), 3200);
+    return () => window.clearTimeout(clear);
+  }, [highlightedCommentId, loading, comments]);
 
   // Next page when the list sentinel enters the sheet's scrollport — same pattern as the feed.
   useEffect(() => {
@@ -796,7 +901,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         void (supabase as any).rpc('register_comment_mentions', {
           p_comment_id: tempId,
           p_mentioned_ids: mentionIds,
-          p_link_path: mentionLinkPath(resourceType, postId),
+          p_link_path: mentionNotificationPath(resourceType, postId, tempId),
           p_journey: isJourney,
         }).then(({ error }: { error: unknown }) => {
           if (error) console.error('Error registering comment mentions:', error);
@@ -965,7 +1070,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     onToggleLike: handleToggleLike, onToggleDislike: handleToggleDislike,
     onTranslate: handleTranslateComment, onClose,
     mentionSuggest, mentionActive, mentionField, mentionEmptyLabel, pickMention, refreshMentionSuggest,
-    setReplyCaret, setMentionActive, clearMentionSuggest,
+    setReplyCaret, setMentionActive, clearMentionSuggest, highlightedCommentId,
   };
 
   return (
