@@ -18,6 +18,7 @@ import { QUICK_REACTIONS } from '../lib/quickReactions';
 import {
   applyMentionAtCaret,
   filterMentionCandidates,
+  mentionHandle,
   mentionQueryAtCaret,
   mentionSegments,
   resolveMentionIds,
@@ -180,6 +181,7 @@ interface CommentRowContext {
   mentionSuggest: MentionCandidate[];
   mentionActive: number;
   mentionField: 'compose' | 'reply' | null;
+  mentionEmptyLabel: string;
   pickMention: (item: MentionCandidate) => void;
   refreshMentionSuggest: (text: string, caret: number, field: 'compose' | 'reply') => void;
   setReplyCaret: (n: number) => void;
@@ -195,7 +197,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
   const {
     session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
     replyText, setReplyText, onSubmit, onDelete, onToggleLike, onToggleDislike, onTranslate, onClose,
-    mentionSuggest, mentionActive, mentionField, pickMention, refreshMentionSuggest,
+    mentionSuggest, mentionActive, mentionField, mentionEmptyLabel, pickMention, refreshMentionSuggest,
     setReplyCaret, setMentionActive, clearMentionSuggest,
   } = row;
   const flattenedReplies = isReply ? [] : flattenCommentTree(comment.replies || []);
@@ -308,14 +310,14 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
           {/* Same compose row as the sheet foot — input + send — without the avatar. */}
           {replyingTo === comment.id && (
             <div className="relative mt-2.5">
-              {mentionField === 'reply' && (
-                <MentionSuggest
-                  items={mentionSuggest}
-                  activeIndex={mentionActive}
-                  onPick={pickMention}
-                  label={t('mentionSomeone') || 'Mencionar'}
-                />
-              )}
+              <MentionSuggest
+                open={mentionField === 'reply'}
+                items={mentionSuggest}
+                activeIndex={mentionActive}
+                onPick={pickMention}
+                label={t('mentionSomeone') || 'Mencionar'}
+                emptyLabel={mentionEmptyLabel}
+              />
               <div className="flex items-center gap-2">
                 <input
                   type="text"
@@ -490,6 +492,16 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     [mentionCandidates],
   );
 
+  // Candidates often arrive after the reader already typed `@` — re-filter so the picker appears.
+  useEffect(() => {
+    if (mentionField === 'compose') {
+      refreshMentionSuggest(newComment, composeCaret, 'compose');
+    } else if (mentionField === 'reply') {
+      refreshMentionSuggest(replyText, replyCaret, 'reply');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the graph cache lands
+  }, [mentionCandidates, refreshMentionSuggest]);
+
   const pickMention = useCallback((item: MentionCandidate) => {
     if (mentionField === 'compose') {
       const next = applyMentionAtCaret(newComment, composeCaret, item.username);
@@ -591,8 +603,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       if (pageRows.length > 0) {
         try {
           const mentionProfileEmbed = isJourney
-            ? 'profile:profiles!turismo_journey_comment_mentions_mentioned_user_id_fkey(username)'
-            : 'profile:profiles!comment_mentions_mentioned_user_id_fkey(username)';
+            ? 'profile:profiles!turismo_journey_comment_mentions_mentioned_user_id_fkey(username, full_name)'
+            : 'profile:profiles!comment_mentions_mentioned_user_id_fkey(username, full_name)';
           const { data: mentionRows, error: mentionError } = await (supabase as any)
             .from(commentMentionsTable)
             .select(`comment_id, mentioned_user_id, ${mentionProfileEmbed}`)
@@ -602,10 +614,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             console.error('Error fetching comment mentions:', mentionError);
           } else {
             for (const row of mentionRows || []) {
-              const username = String(row?.profile?.username || '').trim();
-              if (!username) continue;
+              const handle = mentionHandle({
+                id: String(row.mentioned_user_id || ''),
+                username: row?.profile?.username,
+                fullName: row?.profile?.full_name,
+              });
+              if (!handle) continue;
               const list = mentionsByComment.get(row.comment_id) || [];
-              list.push({ userId: row.mentioned_user_id, username });
+              list.push({ userId: row.mentioned_user_id, username: handle });
               mentionsByComment.set(row.comment_id, list);
             }
           }
@@ -923,12 +939,16 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     setMentionSuggest([]);
   }, []);
 
+  const mentionEmptyLabel = mentionCandidates.length === 0
+    ? (t('mentionNoCompanions') || 'Acompanhe alguém para o poder mencionar')
+    : (t('mentionNoMatch') || 'Nenhum companheiro com este nome');
+
   const rowContext: CommentRowContext = {
     session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
     replyText, setReplyText, onSubmit: handleSubmit, onDelete: handleDelete,
     onToggleLike: handleToggleLike, onToggleDislike: handleToggleDislike,
     onTranslate: handleTranslateComment, onClose,
-    mentionSuggest, mentionActive, mentionField, pickMention, refreshMentionSuggest,
+    mentionSuggest, mentionActive, mentionField, mentionEmptyLabel, pickMention, refreshMentionSuggest,
     setReplyCaret, setMentionActive, clearMentionSuggest,
   };
 
@@ -1029,14 +1049,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               ))}
             </div>
             <div className="relative px-[14px] pb-[max(14px,env(safe-area-inset-bottom))] pt-[10px]">
-              {mentionField === 'compose' && (
-                <MentionSuggest
-                  items={mentionSuggest}
-                  activeIndex={mentionActive}
-                  onPick={pickMention}
-                  label={t('mentionSomeone') || 'Mencionar'}
-                />
-              )}
+              <MentionSuggest
+                open={mentionField === 'compose'}
+                items={mentionSuggest}
+                activeIndex={mentionActive}
+                onPick={pickMention}
+                label={t('mentionSomeone') || 'Mencionar'}
+                emptyLabel={mentionEmptyLabel}
+              />
               <div className="flex items-center gap-2">
                 <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
                   <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />

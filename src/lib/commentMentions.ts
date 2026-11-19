@@ -30,6 +30,64 @@ export function isMentionUsername(value: string): boolean {
   return USERNAME_RE.test(value);
 }
 
+/** Turn a name / email-ish username into a handle that fits @tokens. */
+function slugifyHandle(value: string): string | null {
+  const slug = value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32);
+  return slug.length >= 2 ? slug : null;
+}
+
+/**
+ * Cheap display handle for @mentions. Many profiles still store an email or a
+ * spaced name as `username` — those cannot be typed after `@`, so we derive a
+ * stable handle locally. Persistence stays by user_id.
+ */
+export function mentionHandle(input: {
+  id: string;
+  username?: string | null;
+  fullName?: string | null;
+}): string | null {
+  const rawUser = (input.username || '').trim();
+  if (USERNAME_RE.test(rawUser)) return rawUser;
+
+  const emailLocal = rawUser.match(/^([A-Za-z0-9._+-]+)@/i)?.[1];
+  if (emailLocal) {
+    const cleaned = slugifyHandle(emailLocal);
+    if (cleaned) return cleaned;
+  }
+
+  const fromUser = slugifyHandle(rawUser);
+  if (fromUser) return fromUser;
+
+  const fromName = slugifyHandle(input.fullName || '');
+  if (fromName) return fromName;
+
+  const short = input.id.replace(/-/g, '').slice(0, 8);
+  return USERNAME_RE.test(short) ? short : null;
+}
+
+/** Ensure each handle appears once in a candidate list (first id wins the bare name). */
+export function uniquifyMentionHandles(candidates: MentionCandidate[]): MentionCandidate[] {
+  const used = new Set<string>();
+  const out: MentionCandidate[] = [];
+  for (const c of candidates) {
+    let handle = c.username;
+    const key = handle.toLowerCase();
+    if (used.has(key)) {
+      const suffix = c.id.replace(/-/g, '').slice(0, 4);
+      handle = `${handle.slice(0, Math.max(2, 32 - suffix.length - 1))}_${suffix}`;
+    }
+    used.add(handle.toLowerCase());
+    out.push(handle === c.username ? c : { ...c, username: handle });
+  }
+  return out;
+}
+
 /** Active @query at the caret, if any (e.g. "oi @ma|" → "ma"). */
 export function mentionQueryAtCaret(
   text: string,

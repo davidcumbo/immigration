@@ -496,6 +496,8 @@ const fr: Record<string, string> = {
   "like": "J'aime",
   "dislike": "Je n'aime pas",
   "mentionSomeone": "Mentionner un compagnon",
+  "mentionNoCompanions": "Accompagnez quelqu'un pour le mentionner",
+  "mentionNoMatch": "Aucun compagnon avec ce nom",
   "comment": "Commenter",
   "share": "Partager",
   "post": "Publier",
