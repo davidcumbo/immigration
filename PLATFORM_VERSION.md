@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.169** |
-| **Name** | Paths glass crisp text + buttons |
+| **Version** | **1.0.170** |
+| **Name** | Paths thumbs visible in Claro/Pink |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.170 contents
+
+- Paths drawer locks dark `surface-2` chips so avatar photos and Lucide thumb icons stay visible in Claro and Pink (light chips + light icons had cancelled each other)
 
 ## 1.0.169 contents
 

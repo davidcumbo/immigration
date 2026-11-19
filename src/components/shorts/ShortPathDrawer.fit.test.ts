@@ -30,8 +30,11 @@ describe('Short Path drawer — phone flush', () => {
     expect(surface).toContain('color-mix(in srgb, #000000 35%, transparent)');
     expect(surface).toMatch(/body \.short-path-panel\.ui-liquid-dialog \{[^}]*blur\(3px\)/);
     expect(surface).toContain('--color-foreground: #ffffff');
+    expect(surface).toContain('--color-surface-2: #3a3a3c');
     expect(surface).toContain('--lg-disc: rgba(255, 255, 255, 0.28)');
     expect(surface).toContain('body .short-path-panel.ui-liquid-dialog :is(.ui-control, .ui-pill)');
+    expect(surface).toContain('body .short-path-panel.ui-liquid-dialog .ui-row-thumb');
+    expect(surface).toContain('.ui-row-thumb > img');
     const chat = readSource('src/pages/topicChatSkin.css');
     expect(chat).toContain('color-mix(in srgb, var(--topic-bg) 35%, transparent)');
     expect(chat).toMatch(/\.topic-skin header\.ui-bar \{[^}]*blur\(3px\)/);

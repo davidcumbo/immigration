@@ -1049,6 +1049,10 @@ body .short-path-panel.ui-liquid-dialog {
   color: #ffffff;
   --color-foreground: #ffffff;
   --color-muted-foreground: #d7dadc;
+  /* Thumbs read --color-surface-2: Claro/Pink set a light rose/paper here, so Lucide
+     icons (#d7dadc) and empty avatar discs vanished. Keep the dark-glass chip. */
+  --color-surface: #131315;
+  --color-surface-2: #3a3a3c;
   --color-border: rgba(255, 255, 255, 0.22);
   --color-accent-text: var(--theme-accent-on-dark, #1d9bf0);
   --color-accent-text-hover: var(--theme-accent-on-dark, #1d9bf0);
@@ -1071,6 +1075,21 @@ body .short-path-panel.ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-contr
 }
 body .short-path-panel.ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-control--primary):not(.ui-pill--primary):active {
   background: var(--lg-disc-press);
+}
+body .short-path-panel.ui-liquid-dialog .ui-row-thumb {
+  background: var(--color-surface-2);
+  color: var(--color-muted-foreground);
+}
+body .short-path-panel.ui-liquid-dialog .ui-row-thumb > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 1;
+}
+body .short-path-panel.ui-liquid-dialog .ui-row-thumb > svg {
+  color: var(--color-muted-foreground);
+  opacity: 1;
 }
 body .short-path-panel.ui-liquid-dialog :is(.ui-section-label, .ui-row-title, .ui-list-title, h2, h3) {
   color: var(--color-foreground);
