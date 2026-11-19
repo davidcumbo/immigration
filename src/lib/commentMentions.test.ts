@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   applyMentionAtCaret,
   filterMentionCandidates,
+  mentionHandle,
   mentionQueryAtCaret,
   mentionSegments,
   resolveMentionIds,
+  uniquifyMentionHandles,
   type MentionCandidate,
 } from './commentMentions';
 
@@ -48,5 +50,22 @@ describe('commentMentions', () => {
       { kind: 'mention', value: '@maria', userId: '1', username: 'maria' },
       { kind: 'text', value: '!' },
     ]);
+  });
+
+  it('derives @handles from email / spaced / empty usernames', () => {
+    expect(mentionHandle({ id: 'a', username: 'maria', fullName: 'Maria' })).toBe('maria');
+    expect(mentionHandle({ id: 'b', username: 'kianzambiv@gmail.com', fullName: 'Valdino' })).toBe('kianzambiv');
+    expect(mentionHandle({ id: 'c', username: 'Janeth CUMBO', fullName: 'Janeth Bekombe' })).toBe('janeth_cumbo');
+    expect(mentionHandle({ id: 'd', username: null, fullName: 'Jeremias Jr' })).toBe('jeremias_jr');
+  });
+
+  it('uniquifies colliding handles', () => {
+    const rows = uniquifyMentionHandles([
+      { id: '11111111-1111-1111-1111-111111111111', username: 'ana', fullName: 'A', avatarUrl: '' },
+      { id: '22222222-2222-2222-2222-222222222222', username: 'ana', fullName: 'B', avatarUrl: '' },
+    ]);
+    expect(rows[0].username).toBe('ana');
+    expect(rows[1].username).not.toBe('ana');
+    expect(rows[1].username.startsWith('ana_')).toBe(true);
   });
 });

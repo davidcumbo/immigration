@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.181** |
-| **Name** | Fix comments embed after mentions |
+| **Version** | **1.0.182** |
+| **Name** | Mention handles for email/empty usernames |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.182 contents
+
+- `@` picker: derive mentionable handles from email / spaced / empty usernames; load accompany graph both ways; show empty hint; keep picker in normal flow (not clipped)
 
 ## 1.0.181 contents
 

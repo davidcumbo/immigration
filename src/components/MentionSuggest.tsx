@@ -5,24 +5,39 @@ import { cn } from '../lib/utils';
 
 /**
  * Compact @mention picker. Parent owns the candidate list (local graph only).
+ * Renders in normal flow (not absolute) so the sheet's overflow clip cannot hide it.
  */
 export function MentionSuggest({
+  open,
   items,
   activeIndex,
   onPick,
   label,
+  emptyLabel,
 }: {
+  open: boolean;
   items: MentionCandidate[];
   activeIndex: number;
   onPick: (item: MentionCandidate) => void;
   label: string;
+  emptyLabel: string;
 }) {
-  if (items.length === 0) return null;
+  if (!open) return null;
+  if (items.length === 0) {
+    return (
+      <div
+        role="status"
+        className="mb-2 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3 py-2 text-xs text-muted-foreground"
+      >
+        {emptyLabel}
+      </div>
+    );
+  }
   return (
     <ul
       role="listbox"
       aria-label={label}
-      className="absolute bottom-full left-0 right-0 z-20 mb-1 max-h-48 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-surface-2 py-1 shadow-lg"
+      className="mb-2 max-h-48 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-surface-2 py-1 shadow-lg"
     >
       {items.map((item, index) => (
         <li key={item.id} role="option" aria-selected={index === activeIndex}>

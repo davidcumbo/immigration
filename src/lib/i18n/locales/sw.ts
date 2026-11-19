@@ -490,6 +490,8 @@ const sw: Record<string, string> = {
   "like": "Penda",
   "dislike": "Sipendi",
   "mentionSomeone": "Taja mwenzako",
+  "mentionNoCompanions": "Fuata mtu ili uweze kumtaja",
+  "mentionNoMatch": "Hakuna mwenzako wenye jina hili",
   "comment": "Toa maoni",
   "share": "Shiriki",
   "post": "Chapisha",
