@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.165** |
-| **Name** | Topic chat header guide frost |
+| **Version** | **1.0.166** |
+| **Name** | Lighter topic chat header frost |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.166 contents
+
+- Topic chat header frost reduced to guide backdrop (3px, thin topic veil) so messages behind the bar stay readable
 
 ## 1.0.165 contents
 
