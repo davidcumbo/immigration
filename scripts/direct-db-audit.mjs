@@ -146,7 +146,9 @@ import path from 'node:path';
 // message_reactions, the viewer's own row, behind RLS. The read rides the message page query.
 // 2026-11-19: 699 — register_comment_mentions after comment create (+1). SECURITY DEFINER,
 // author-only, accompany-graph capped at 5; no Worker cache needed for a one-shot write.
-const BASELINE = 699;
+// 2026-11-19: 702 — group-chat mentions: register_message_mentions RPC (+1) and
+// message_mentions select when painting a page (+1). Sender-only, member-capped at 5.
+const BASELINE = 702;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

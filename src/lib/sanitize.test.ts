@@ -242,8 +242,23 @@ describe('sanitizeHtmlWithPublicIds — public ID chips', () => {
     expect(parse(out).querySelectorAll('.public-id-link')).toHaveLength(1);
   });
 
-  it('is a plain sanitize when no public ID is present', () => {
+  it('is a plain sanitize when no public ID or hashtag is present', () => {
     const input = '<p>hello <strong>world</strong></p>';
     expect(sanitizeHtmlWithPublicIds(input)).toBe(sanitizeHtml(input));
+  });
+
+  it('paints #hashtags pink after sanitize (text nodes only)', () => {
+    const out = sanitizeHtmlWithPublicIds('<p>Vamos a #Portugal em #2026</p>');
+    const tags = parse(out).querySelectorAll('a.text-hashtag');
+    expect(tags).toHaveLength(2);
+    expect(tags[0].textContent).toBe('#Portugal');
+    expect(tags[0].getAttribute('href')).toBe(`/search?q=${encodeURIComponent('#Portugal')}`);
+  });
+
+  it('does not rewrite a # inside an existing anchor href or label', () => {
+    const out = sanitizeHtmlWithPublicIds('<a href="https://x.test/#frag">see #frag</a>');
+    const anchor = parse(out).querySelector('a');
+    expect(anchor?.getAttribute('href')).toBe('https://x.test/#frag');
+    expect(anchor?.querySelector('.text-hashtag')).toBeNull();
   });
 });

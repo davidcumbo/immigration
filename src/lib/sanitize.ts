@@ -168,20 +168,17 @@ const PUBLIC_ID_CLASS = 'public-id-link text-accent hover:underline cursor-point
  * unreachable; building the chip with createElement/setAttribute/textContent means the
  * serializer escapes the content for us. Nothing here can widen the sanitizer's output.
  */
-export function sanitizeHtmlWithPublicIds(html: string): string {
-  const safe = sanitizeHtml(html);
-  if (!safe.includes(PUBLIC_ID_MARKER)) return safe;
+/** #tag body: 2–30 letters/digits/_ with optional inner - (same as Paths / textHighlights). */
+const HASHTAG_IN_TEXT = /(^|[^\p{L}\p{N}_#])#([\p{L}\p{N}_][\p{L}\p{N}_-]{0,29})/gu;
+const HASHTAG_BODY = /^[\p{L}\p{N}_](?:[\p{L}\p{N}_-]{0,28}[\p{L}\p{N}_])?$/u;
 
-  const doc = new DOMParser().parseFromString(safe, 'text/html');
+function linkPublicIdsInDoc(doc: Document): void {
+  if (!doc.body.textContent?.includes(PUBLIC_ID_MARKER)) return;
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
-
-  // Collect first: replacing nodes while the walker is mid-traversal is undefined.
   const targets: Text[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node as Text;
     if (!text.data.includes(PUBLIC_ID_MARKER)) continue;
-    // Content that already carries a chip (e.g. re-saved from the editor) is left as-is
-    // rather than nested inside a second one.
     if (text.parentElement?.closest('.public-id-link')) continue;
     targets.push(text);
   }
@@ -209,6 +206,62 @@ export function sanitizeHtmlWithPublicIds(html: string): string {
     }
     text.parentNode?.replaceChild(fragment, text);
   }
+}
 
+/** Pink #hashtags in post HTML — text nodes only, after sanitize (never string mXSS). */
+function linkHashtagsInDoc(doc: Document): void {
+  if (!doc.body.textContent?.includes('#')) return;
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  const targets: Text[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node as Text;
+    if (!text.data.includes('#')) continue;
+    if (text.parentElement?.closest('a, .text-hashtag, .public-id-link')) continue;
+    targets.push(text);
+  }
+
+  for (const text of targets) {
+    const source = text.data;
+    HASHTAG_IN_TEXT.lastIndex = 0;
+    const fragment = doc.createDocumentFragment();
+    let cursor = 0;
+    let match: RegExpExecArray | null;
+    let any = false;
+
+    while ((match = HASHTAG_IN_TEXT.exec(source)) !== null) {
+      const tag = match[2];
+      const tokenStart = match.index + match[1].length;
+      if (tag.length < 2 || tag.length > 30 || !HASHTAG_BODY.test(tag)) {
+        HASHTAG_IN_TEXT.lastIndex = tokenStart + 1;
+        continue;
+      }
+      any = true;
+      if (tokenStart > cursor) {
+        fragment.appendChild(doc.createTextNode(source.slice(cursor, tokenStart)));
+      }
+      const link = doc.createElement('a');
+      link.className = 'text-hashtag';
+      link.setAttribute('href', `/search?q=${encodeURIComponent(`#${tag}`)}`);
+      link.textContent = `#${tag}`;
+      fragment.appendChild(link);
+      cursor = tokenStart + tag.length + 1;
+    }
+
+    if (!any) continue;
+    if (cursor < source.length) {
+      fragment.appendChild(doc.createTextNode(source.slice(cursor)));
+    }
+    text.parentNode?.replaceChild(fragment, text);
+  }
+}
+
+export function sanitizeHtmlWithPublicIds(html: string): string {
+  const safe = sanitizeHtml(html);
+  if (!safe) return '';
+
+  const doc = new DOMParser().parseFromString(safe, 'text/html');
+  // Collect/replace on the parsed DOM only — attribute values stay unreachable.
+  linkPublicIdsInDoc(doc);
+  linkHashtagsInDoc(doc);
   return doc.body.innerHTML;
 }

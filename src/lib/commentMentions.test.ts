@@ -5,6 +5,8 @@ import {
   filterMentionCandidates,
   mentionHandle,
   mentionNotificationPath,
+  messageIdFromSearch,
+  messageMentionNotificationPath,
   mentionQueryAtCaret,
   mentionSegments,
   resolveMentionIds,
@@ -79,5 +81,15 @@ describe('commentMentions', () => {
     expect(mentionNotificationPath('story', post, comment)).toBeNull();
     expect(commentIdFromSearch(comment)).toBe(comment);
     expect(commentIdFromSearch('nope')).toBeNull();
+  });
+
+  it('builds a group-chat mention path that pins the message', () => {
+    const group = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const message = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    expect(messageMentionNotificationPath(group, message)).toBe(
+      `/chat-group/${group}?message=${message}`,
+    );
+    expect(messageIdFromSearch(message)).toBe(message);
+    expect(messageIdFromSearch('nope')).toBeNull();
   });
 });

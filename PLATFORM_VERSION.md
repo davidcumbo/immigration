@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.184** |
-| **Name** | Mention notification opens exact comment |
+| **Version** | **1.0.185** |
+| **Name** | Group-chat @mentions + pink #hashtags |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.185 contents
+
+- Group chat: `@` mentions current members (same picker/format as comments); persist via `register_message_mentions`; notify with `/chat-group/:id?message=`
+- Platform-wide `#hashtags` paint in pink/raspberry and open search; comments, group messages, Short captions, and post HTML
 
 ## 1.0.184 contents
 

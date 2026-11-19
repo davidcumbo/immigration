@@ -97,6 +97,8 @@
   --color-accent-text-hover: var(--theme-accent-text-hover);
   --text-color-accent: var(--theme-accent-text);
   --text-color-accent-hover: var(--theme-accent-text-hover);
+  /* #hashtags stay raspberry/pink in every look (owner: destaque em rosa) — not the blue accent. */
+  --color-hashtag: #F06AA8;
 
   /* Solid CTA buttons only — see the theme blocks below for why this is split from
      --color-accent (which stays blue for links/icons/borders/badges). */
@@ -207,6 +209,7 @@
   --theme-border: var(--paper-border);
   --theme-foreground: var(--paper-ink);
   --theme-muted-foreground: var(--paper-muted);
+  --color-hashtag: #D6337F;
 
   --theme-accent: #1d9bf0;
   --theme-accent-hover: #1a8cd8;
@@ -250,6 +253,7 @@
   --theme-border: #F3C6DA;
   --theme-foreground: #4A1030;
   --theme-muted-foreground: #7A2F57;
+  --color-hashtag: #B0125F;
 
   --theme-accent: #D6337F;
   --theme-accent-hover: #E04A8C;
@@ -869,6 +873,16 @@ body::-webkit-scrollbar {
 .scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* #hashtags — raspberry/pink in every look (not the blue accent). */
+a.text-hashtag,
+.text-hashtag {
+  color: var(--color-hashtag);
+  font-weight: 700;
+}
+a.text-hashtag:hover {
+  text-decoration: underline;
 }
 
 /* Platform card contour: every card edge is the same. It used to be a hard 0.125rem,

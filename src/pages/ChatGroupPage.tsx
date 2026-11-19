@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
 import { useSectionScreen } from '../hooks/useSectionScreen';
 import { GROUP_SCREENS, GROUP_SECTIONS, visibleGroupScreen, type GroupScreen } from '../lib/groupScreens';
@@ -83,7 +83,22 @@ import { useScreenBack } from '../hooks/useGoBack';
 import { requestUserMedia } from '../lib/permissionAsk';
 import { guideSignal } from '../guide/core';
 import { Avatar } from '../components/Avatar';
+import { MentionSuggest } from '../components/MentionSuggest';
+import { RichTextBody } from '../components/RichTextBody';
 import { MESSAGE_REACTIONS } from '../lib/quickReactions';
+import {
+  applyMentionAtCaret,
+  filterMentionCandidates,
+  mentionHandle,
+  messageIdFromSearch,
+  messageMentionNotificationPath,
+  mentionQueryAtCaret,
+  resolveMentionIds,
+  type CommentMentionRef,
+  type MentionCandidate,
+} from '../lib/commentMentions';
+import { loadGroupMentionCandidates } from '../lib/groupMentionCandidates';
+import { mentionCandidateMap } from '../lib/mentionCandidates';
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let groupChannelSerial = 0;
@@ -105,6 +120,7 @@ interface Message {
   topic_id?: string | null;
   senderAvatar?: string | null;
   reactions?: { emoji: string; count: number; users: string[] }[];
+  mentions?: CommentMentionRef[];
 }
 
 function groupMessageReactions(rows: { emoji?: string; user_id?: string }[] | null | undefined) {
@@ -272,6 +288,19 @@ export function ChatGroupPage() {
   };
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
+  const [mentionCandidates, setMentionCandidates] = useState<MentionCandidate[]>([]);
+  const [mentionSuggest, setMentionSuggest] = useState<MentionCandidate[]>([]);
+  const [mentionActive, setMentionActive] = useState(false);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const [composerCaret, setComposerCaret] = useState(0);
+  const focusMessageId = messageIdFromSearch(
+    new URLSearchParams(location.search).get('message'),
+  );
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(focusMessageId);
+  const mentionByUsername = useMemo(
+    () => mentionCandidateMap(mentionCandidates),
+    [mentionCandidates],
+  );
 
   // The group's information, members and rules are screens of this page (?section=): the topic's conversation stays
   // mounted under them, so what was typed, loaded and scrolled is still there on Back.
@@ -1075,7 +1104,41 @@ export function ChatGroupPage() {
     topic_id: msg.topic_id,
     senderAvatar: msg.is_anonymous ? null : (msg.sender?.avatar_url ?? null),
     reactions: groupMessageReactions(msg.message_reactions),
+    mentions: msg.mentions,
   });
+
+  const attachMessageMentions = async (rows: Message[]): Promise<Message[]> => {
+    const ids = rows.map((m) => m.id).filter(Boolean);
+    if (!ids.length) return rows;
+    try {
+      const { data, error } = await (supabase as any)
+        .from('message_mentions')
+        .select(
+          'message_id, mentioned_user_id, profile:profiles!message_mentions_mentioned_user_id_fkey(username, full_name)',
+        )
+        .in('message_id', ids);
+      if (error) {
+        console.error('Error fetching message mentions:', error);
+        return rows;
+      }
+      const byMessage = new Map<string, CommentMentionRef[]>();
+      for (const row of data || []) {
+        const handle = mentionHandle({
+          id: String(row.mentioned_user_id || ''),
+          username: row?.profile?.username,
+          fullName: row?.profile?.full_name,
+        });
+        if (!handle) continue;
+        const list = byMessage.get(row.message_id) || [];
+        list.push({ userId: row.mentioned_user_id, username: handle });
+        byMessage.set(row.message_id, list);
+      }
+      return rows.map((m) => ({ ...m, mentions: byMessage.get(m.id) || m.mentions || [] }));
+    } catch (err) {
+      console.error('Error attaching message mentions:', err);
+      return rows;
+    }
+  };
 
   /**
    * Builds the topic-scoped query. Columns are listed explicitly instead of
@@ -1088,7 +1151,7 @@ export function ChatGroupPage() {
       .from('messages')
       .select(`
         id, sender_id, text, created_at, type, media_url, is_anonymous, reply_to, topic_id,
-        sender:profiles(full_name, avatar_url),
+        sender:profiles!messages_sender_id_fkey(full_name, avatar_url),
         message_reactions(emoji, user_id)
       `)
       .eq('group_id', id!);
@@ -1132,10 +1195,12 @@ export function ChatGroupPage() {
       rememberSenderNames(rows);
 
       // Reverse the newest-first page into the chronological order rendered.
-      const formattedMessages = rows
-        .slice()
-        .reverse()
-        .map((msg: any) => formatGroupMessage(msg, viewerIdRef.current));
+      const formattedMessages = await attachMessageMentions(
+        rows
+          .slice()
+          .reverse()
+          .map((msg: any) => formatGroupMessage(msg, viewerIdRef.current)),
+      );
 
       setMessages(formattedMessages);
       const oldest = rows[rows.length - 1] as any;
@@ -1165,7 +1230,9 @@ export function ChatGroupPage() {
 
       const rows = data || [];
       rememberSenderNames(rows);
-      const older = rows.slice().reverse().map((msg: any) => formatGroupMessage(msg, viewerIdRef.current));
+      const older = await attachMessageMentions(
+        rows.slice().reverse().map((msg: any) => formatGroupMessage(msg, viewerIdRef.current)),
+      );
 
       suppressGroupAutoScrollRef.current = true;
       setMessages((previous) => {
@@ -1216,7 +1283,7 @@ export function ChatGroupPage() {
           .from('messages')
           .select(`
             id, sender_id, text, created_at, type, media_url, is_anonymous, reply_to, topic_id,
-            sender:profiles(full_name, avatar_url),
+            sender:profiles!messages_sender_id_fkey(full_name, avatar_url),
             message_reactions(emoji, user_id)
           `)
           .eq('id', row.id)
@@ -1237,7 +1304,9 @@ export function ChatGroupPage() {
         };
       }
 
-      const formatted = formatGroupMessage(source, viewerIdRef.current);
+      const [formatted] = await attachMessageMentions([
+        formatGroupMessage(source, viewerIdRef.current),
+      ]);
       setMessages((previous) => appendInOrder(previous, formatted));
     } catch (err) {
       console.error('Error appending realtime group message:', err);
@@ -1273,7 +1342,9 @@ export function ChatGroupPage() {
         return;
       }
       rememberSenderNames(rows);
-      const arrived = rows.map((msg: any) => formatGroupMessage(msg, viewerIdRef.current));
+      const arrived = await attachMessageMentions(
+        rows.map((msg: any) => formatGroupMessage(msg, viewerIdRef.current)),
+      );
       setMessages((previous) => arrived.reduce((list, message) => appendInOrder(list, message), previous));
     } catch (err) {
       console.error('Error catching up group messages:', err);
@@ -1362,6 +1433,66 @@ export function ChatGroupPage() {
     }
   };
 
+  const refreshMentionSuggest = useCallback(
+    (text: string, caret: number) => {
+      const active = mentionQueryAtCaret(text, caret);
+      if (!active) {
+        setMentionActive(false);
+        setMentionSuggest([]);
+        return;
+      }
+      setMentionActive(true);
+      setMentionIndex(0);
+      setMentionSuggest(filterMentionCandidates(mentionCandidates, active.query));
+    },
+    [mentionCandidates],
+  );
+
+  const clearMentionSuggest = useCallback(() => {
+    setMentionActive(false);
+    setMentionSuggest([]);
+  }, []);
+
+  const pickMention = useCallback(
+    (item: MentionCandidate) => {
+      const next = applyMentionAtCaret(inputText, composerCaret, item.username);
+      setInputText(next.text);
+      setComposerCaret(next.caret);
+      clearMentionSuggest();
+      requestAnimationFrame(() => {
+        const field = composerRef.current;
+        if (!field) return;
+        field.focus();
+        field.setSelectionRange(next.caret, next.caret);
+      });
+    },
+    [clearMentionSuggest, composerCaret, inputText],
+  );
+
+  useEffect(() => {
+    if (!id || !currentUserId || isMember !== true) {
+      setMentionCandidates([]);
+      return;
+    }
+    let cancelled = false;
+    void loadGroupMentionCandidates(id, currentUserId).then((rows) => {
+      if (!cancelled) setMentionCandidates(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, currentUserId, isMember]);
+
+  useEffect(() => {
+    if (!highlightedMessageId || !messages.some((m) => m.id === highlightedMessageId)) return;
+    const node = document.querySelector(`[data-message-id="${highlightedMessageId}"]`);
+    if (node instanceof HTMLElement) {
+      node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    const timer = window.setTimeout(() => setHighlightedMessageId(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [highlightedMessageId, messages]);
+
   const handleSendMessage = async () => {
     if ((!inputText.trim() && !selectedImage) || !id) return;
 
@@ -1377,6 +1508,15 @@ export function ChatGroupPage() {
       return;
     }
 
+    const text = inputText.trim();
+    const mentionIds = !isAnonymous ? resolveMentionIds(text, mentionByUsername) : [];
+    const optimisticMentions: CommentMentionRef[] = mentionIds
+      .map((mid) => {
+        const hit = mentionCandidates.find((c) => c.id === mid);
+        return hit ? { userId: hit.id, username: hit.username } : null;
+      })
+      .filter((m): m is CommentMentionRef => Boolean(m));
+
     setIsUploading(true);
     try {
       let mediaUrl = undefined;
@@ -1390,19 +1530,37 @@ export function ChatGroupPage() {
         mediaUrl = publicUrl;
       }
 
-      await groupMessageApi.send({
+      const result = await groupMessageApi.send({
         groupId: id!,
         topicId: (currentTopicId && currentTopicId !== 'general') ? currentTopicId : null,
         type: mediaUrl ? 'image' : 'text',
-        text: inputText.trim(),
+        text,
         mediaUrl,
         isAnonymous,
         replyTo: replyingTo?.id,
       });
 
+      if (mentionIds.length > 0 && result?.id) {
+        void (supabase as any).rpc('register_message_mentions', {
+          p_message_id: result.id,
+          p_mentioned_ids: mentionIds,
+          p_link_path: messageMentionNotificationPath(id!, result.id),
+        }).then(({ error }: { error: unknown }) => {
+          if (error) console.error('Error registering message mentions:', error);
+        });
+      }
+
+      // Realtime usually appends the row; if the id is known, seed mentions for the pink/#/@ paint.
+      if (result?.id && optimisticMentions.length > 0) {
+        setMessages((previous) =>
+          previous.map((m) => (m.id === result.id ? { ...m, mentions: optimisticMentions } : m)),
+        );
+      }
+
       setInputText('');
       setReplyingTo(null);
       clearSelectedImage();
+      clearMentionSuggest();
     } catch (err) {
       console.error('Error sending message:', err);
       addToast(t('groupMessageSendFailed') || 'Não foi possível enviar a mensagem. Tente de novo.', 'error');
@@ -2311,9 +2469,11 @@ export function ChatGroupPage() {
                       return (
                         <div
                           key={msg.id}
+                          data-message-id={msg.id}
                           className={cn(
                             'flex max-w-[82%] items-end gap-2',
-                            msg.isMe ? 'ml-auto flex-row-reverse' : 'mr-auto'
+                            msg.isMe ? 'ml-auto flex-row-reverse' : 'mr-auto',
+                            highlightedMessageId === msg.id && 'ring-2 ring-[var(--color-hashtag)] rounded-2xl',
                           )}
                         >
                           <button
@@ -2400,11 +2560,15 @@ export function ChatGroupPage() {
                                 );
                               })()}
 
-                              {/* Body Content */}
+                              {/* Body Content — @mentions + pink #hashtags */}
                               {msg.type === 'audio' && msg.mediaUrl ? (
                                 <div className="flex flex-col gap-1 min-w-[200px]">
                                   <audio src={mediaSrc(msg.mediaUrl)} controls className="w-full max-w-[260px] h-10 rounded-lg" />
-                                  {msg.text && <p className="topic-message-text mt-1">{msg.text}</p>}
+                                  {msg.text && (
+                                    <p className="topic-message-text mt-1">
+                                      <RichTextBody text={msg.text} mentions={msg.mentions} />
+                                    </p>
+                                  )}
                                 </div>
                               ) : msg.mediaUrl ? (
                                 <div className="space-y-1.5">
@@ -2422,12 +2586,16 @@ export function ChatGroupPage() {
                                         ? "topic-own ml-auto rounded-br-md font-bold"
                                         : "topic-card rounded-bl-md border"
                                     )}>
-                                      <span className="topic-message-text">{msg.text}</span>
+                                      <span className="topic-message-text">
+                                        <RichTextBody text={msg.text} mentions={msg.mentions} />
+                                      </span>
                                     </p>
                                   )}
                                 </div>
                               ) : (
-                                <span className="topic-message-text">{msg.text}</span>
+                                <span className="topic-message-text">
+                                  <RichTextBody text={msg.text} mentions={msg.mentions} />
+                                </span>
                               )}
 
                             </div>
@@ -2728,16 +2896,63 @@ export function ChatGroupPage() {
                         <Paperclip size={18} />
                       </button>
 
-                      <textarea
-                        ref={composerRef}
-                        rows={1}
-                        enterKeyHint="enter"
-                        placeholder={t('topicSayPlaceholder')}
-                        className="chat-message-input min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-sm outline-none focus:border-0 focus:outline-none focus:ring-0"
-                        style={{ backgroundColor: 'transparent', backgroundImage: 'linear-gradient(transparent, transparent)', color: '#ffffff', boxShadow: 'none' }}
-                        value={inputText}
-                        onChange={(e) => setInputText(e.target.value)}
-                      />
+                      <div className="min-w-0 flex-1">
+                        <MentionSuggest
+                          open={mentionActive}
+                          items={mentionSuggest}
+                          activeIndex={mentionIndex}
+                          onPick={pickMention}
+                          label={t('mentionSuggestLabel') || 'Membros'}
+                          emptyLabel={
+                            mentionCandidates.length === 0
+                              ? (t('mentionNoGroupMembers') || 'Ainda não há membros para mencionar')
+                              : (t('mentionNoMatch') || 'Nenhum membro com este nome')
+                          }
+                        />
+                        <textarea
+                          ref={composerRef}
+                          rows={1}
+                          enterKeyHint="enter"
+                          placeholder={t('topicSayPlaceholder')}
+                          className="chat-message-input min-w-0 w-full appearance-none border-0 bg-transparent p-0 text-sm outline-none focus:border-0 focus:outline-none focus:ring-0"
+                          style={{ backgroundColor: 'transparent', backgroundImage: 'linear-gradient(transparent, transparent)', color: '#ffffff', boxShadow: 'none' }}
+                          value={inputText}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            const caret = e.target.selectionStart ?? value.length;
+                            setInputText(value);
+                            setComposerCaret(caret);
+                            refreshMentionSuggest(value, caret);
+                          }}
+                          onClick={(e) => {
+                            const caret = (e.target as HTMLTextAreaElement).selectionStart ?? 0;
+                            setComposerCaret(caret);
+                            refreshMentionSuggest(inputText, caret);
+                          }}
+                          onKeyUp={(e) => {
+                            const caret = (e.target as HTMLTextAreaElement).selectionStart ?? 0;
+                            setComposerCaret(caret);
+                            refreshMentionSuggest(inputText, caret);
+                          }}
+                          onKeyDown={(e) => {
+                            if (!mentionActive || mentionSuggest.length === 0) return;
+                            if (e.key === 'ArrowDown') {
+                              e.preventDefault();
+                              setMentionIndex((i) => (i + 1) % mentionSuggest.length);
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              setMentionIndex((i) => (i - 1 + mentionSuggest.length) % mentionSuggest.length);
+                            } else if (e.key === 'Enter' || e.key === 'Tab') {
+                              e.preventDefault();
+                              pickMention(mentionSuggest[mentionIndex] ?? mentionSuggest[0]);
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault();
+                              clearMentionSuggest();
+                            }
+                          }}
+                          onBlur={() => clearMentionSuggest()}
+                        />
+                      </div>
 
                       <button 
                         onClick={() => {

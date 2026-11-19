@@ -1102,6 +1102,10 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog a.comment-autho
   font-weight: 700;
   line-height: 1.35;
 }
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog a.text-hashtag {
+  color: var(--color-hashtag);
+  font-weight: 700;
+}
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.text-muted-foreground, .ui-row-desc, .ui-list-desc) {
   color: var(--color-muted-foreground);
 }
