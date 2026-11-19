@@ -1036,12 +1036,13 @@ body :is(.absolute, .fixed).inset-0:has(~ .ui-liquid-dialog) {
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
   backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
 }
-/* Paths drawer (ShortPathDrawer): same glass as the group topic chat header
-   (topicChatSkin.css) — 35% black veil + blur(3px). Ink and controls stay the
-   dark-glass set in EVERY look (Claro / Escuro / Mono / Pink): white words,
-   light slate muted, white discs — theme ink would vanish on this glass over a
-   Short (owner 2026-11-19). */
-body .short-path-panel.ui-liquid-dialog {
+/* Media frost panel — Paths drawer + comments sheet: same glass as the group
+   topic chat header (topicChatSkin.css) — 35% black veil + blur(3px). Ink,
+   controls and avatar chips stay the dark-glass set in EVERY look (Claro /
+   Escuro / Mono / Pink); theme ink would vanish on this glass over a Short or
+   feed (owner 2026-11-19). Classes: .short-path-panel / .media-frost-panel
+   and .short-path-scrim / .media-frost-scrim. */
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
   background: color-mix(in srgb, #000000 35%, transparent);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
@@ -1049,8 +1050,8 @@ body .short-path-panel.ui-liquid-dialog {
   color: #ffffff;
   --color-foreground: #ffffff;
   --color-muted-foreground: #d7dadc;
-  /* Thumbs read --color-surface-2: Claro/Pink set a light rose/paper here, so Lucide
-     icons (#d7dadc) and empty avatar discs vanished. Keep the dark-glass chip. */
+  /* Thumbs / avatars read --color-surface-2: Claro/Pink set a light rose/paper
+     here, so Lucide icons (#d7dadc) and empty discs vanished. Dark-glass chip. */
   --color-surface: #131315;
   --color-surface-2: #3a3a3c;
   --color-border: rgba(255, 255, 255, 0.22);
@@ -1065,7 +1066,7 @@ body .short-path-panel.ui-liquid-dialog {
   --ui-glass-bg: rgba(255, 255, 255, 0.22);
   --ui-glass-border: rgba(255, 255, 255, 0.32);
 }
-body .short-path-panel.ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-control--primary):not(.ui-pill--primary) {
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-control--primary):not(.ui-pill--primary) {
   color: #ffffff;
   background: var(--lg-disc);
   border: 1px solid var(--ui-glass-border);
@@ -1073,44 +1074,46 @@ body .short-path-panel.ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-contr
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-body .short-path-panel.ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-control--primary):not(.ui-pill--primary):active {
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-control--primary):not(.ui-pill--primary):active {
   background: var(--lg-disc-press);
 }
-body .short-path-panel.ui-liquid-dialog .ui-row-thumb {
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.ui-row-thumb, .rounded-full.bg-surface-2, .overflow-hidden.rounded-full.border) {
   background: var(--color-surface-2);
   color: var(--color-muted-foreground);
+  border-color: var(--color-border);
 }
-body .short-path-panel.ui-liquid-dialog .ui-row-thumb > img {
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.ui-row-thumb, .rounded-full) > img,
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.ui-row-thumb, .rounded-full) img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   opacity: 1;
 }
-body .short-path-panel.ui-liquid-dialog .ui-row-thumb > svg {
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .ui-row-thumb > svg {
   color: var(--color-muted-foreground);
   opacity: 1;
 }
-body .short-path-panel.ui-liquid-dialog :is(.ui-section-label, .ui-row-title, .ui-list-title, h2, h3) {
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.ui-section-label, .ui-row-title, .ui-list-title, h2, h3) {
   color: var(--color-foreground);
 }
-body .short-path-panel.ui-liquid-dialog :is(.text-muted-foreground, .ui-row-desc, .ui-list-desc) {
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.text-muted-foreground, .ui-row-desc, .ui-list-desc) {
   color: var(--color-muted-foreground);
 }
-body .short-path-panel.ui-liquid-dialog :is(.text-accent, .text-accent-text) {
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.text-accent, .text-accent-text) {
   color: var(--color-accent-text);
 }
-body .short-path-panel.ui-liquid-dialog .text-error {
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .text-error {
   color: var(--color-error);
 }
-body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog) {
+body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
   background-color: color-mix(in srgb, #000000 35%, transparent);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
 @media (prefers-reduced-transparency: reduce) {
-  body .short-path-panel.ui-liquid-dialog,
-  body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog) {
+  body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog,
+  body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
     background: color-mix(in srgb, #000000 88%, transparent);
     background-color: color-mix(in srgb, #000000 88%, transparent);
     -webkit-backdrop-filter: none;
@@ -1118,8 +1121,8 @@ body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog) {
   }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  body .short-path-panel.ui-liquid-dialog,
-  body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog) {
+  body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog,
+  body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
     background: color-mix(in srgb, #000000 88%, transparent);
     background-color: color-mix(in srgb, #000000 88%, transparent);
   }
