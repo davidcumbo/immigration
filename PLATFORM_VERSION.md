@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.164** |
-| **Name** | Case desk lists via Panfilo tools |
-| **Declared** | 2026-11-18 |
+| **Version** | **1.0.165** |
+| **Name** | Topic chat header guide frost |
+| **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.165 contents
+
+- Group topic chat header uses the guide bubble frost (18px blur + veil) under Back / title / actions so messages soft-blur behind the bar
 
 ## 1.0.164 contents
 

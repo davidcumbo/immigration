@@ -8,8 +8,10 @@
      that strip is the room. */
   box-shadow: 0 100px 0 100px var(--topic-bg);
 }
-/* The controls float on the messages. There is no bar under the header and no
-   strip under the field, including the white one a phone leaves at the bottom. */
+/* Header floats over the messages; the composer floats over the bottom.
+   Under the header controls: the same frost as the first-visit guide bubble
+   (guide.css --guide-blur 18px + veil), so scrolling messages soften behind
+   Back / title / search / menu — owner 2026-11-19: "fusco como o fusco de guia". */
 .topic-skin > .flex { position: relative; }
 .topic-skin header.ui-bar {
   position: absolute;
@@ -18,11 +20,23 @@
   left: 0;
   z-index: 5;
   margin: 0;
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  background: var(--lg-veil, rgba(255, 255, 255, 0.2));
+  -webkit-backdrop-filter: blur(18px) brightness(var(--lg-bright, 0.6)) saturate(var(--lg-sat, 1.6));
+  backdrop-filter: blur(18px) brightness(var(--lg-bright, 0.6)) saturate(var(--lg-sat, 1.6));
   color: var(--color-foreground);
   padding-top: max(10px, env(safe-area-inset-top));
+}
+@media (prefers-reduced-transparency: reduce) {
+  .topic-skin header.ui-bar {
+    background: var(--lg-solid, rgba(44, 44, 46, 0.96));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topic-skin header.ui-bar {
+    background: var(--lg-solid, rgba(44, 44, 46, 0.96));
+  }
 }
 .topic-skin header.ui-bar h1 {
   color: var(--color-foreground);
