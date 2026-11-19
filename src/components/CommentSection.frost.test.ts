@@ -15,5 +15,8 @@ describe('Comment sheet — media frost', () => {
     expect(surface).toContain('background-color: var(--lg-scrim)');
     expect(surface).toContain('--color-surface-2: #3a3a3c');
     expect(surface).toContain('--color-foreground: #ffffff');
+    expect(surface).toContain('a.comment-author-name');
+    expect(surface).toMatch(/a\.comment-author-name \{[^}]*font-weight: 700/);
+    expect(source).toContain('comment-author-name');
   });
 });
