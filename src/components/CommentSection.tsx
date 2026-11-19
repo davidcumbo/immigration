@@ -598,7 +598,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           exit={{ opacity: 0 }}
           className="media-frost-scrim absolute inset-0"
         />
-        {/* Sheet: chat-header glass + always-dark ink/avatars (media-frost-panel), same as
+        {/* Sheet: profile liquid glass + always-dark ink/avatars (media-frost-panel), same as
             Paths — readable in Claro / Escuro / Mono / Pink over the feed or Short. */}
         <motion.div
           initial={{ y: "100%" }}

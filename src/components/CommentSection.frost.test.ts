@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 
 describe('Comment sheet — media frost', () => {
-  it('uses the same Paths / chat-header frost, not a 70% black plate', () => {
+  it('uses the same Paths profile liquid glass, not a 70% black plate', () => {
     const source = readSource('src/components/CommentSection.tsx');
     expect(source).toContain('media-frost-scrim');
     expect(source).toContain('media-frost-panel');
     expect(source).toContain('ui-liquid--dark');
+    expect(source).toContain('ui-liquid-dialog');
     expect(source).not.toMatch(/className="[^"]*bg-black\/70/);
     const surface = readSource('src/components/ui/surface.css');
     expect(surface).toContain(':is(.short-path-panel, .media-frost-panel).ui-liquid-dialog');
     expect(surface).toContain(':is(.short-path-scrim, .media-frost-scrim)');
+    expect(surface).toContain('background-color: var(--lg-scrim)');
     expect(surface).toContain('--color-surface-2: #3a3a3c');
+    expect(surface).toContain('--color-foreground: #ffffff');
   });
 });

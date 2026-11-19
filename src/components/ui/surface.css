@@ -1036,17 +1036,15 @@ body :is(.absolute, .fixed).inset-0:has(~ .ui-liquid-dialog) {
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
   backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
 }
-/* Media frost panel — Paths drawer + comments sheet: chat-header family glass,
-   a step denser (45% black veil + blur(6px)) so the sheet reads more frosted
-   while content behind still shows (owner 2026-11-19: "um pouco mais fusco").
-   Ink, controls and avatar chips stay the dark-glass set in EVERY look.
+/* Media panels (Paths + comments): same liquid glass as profile `ui-card.ui-liquid`
+   / `ui-liquid-dialog` (veil + blur(var(--lg-blur)) + contour). Markup carries
+   `ui-liquid--dark` so the dark recipe holds in Claro/Pink too (like profile over
+   cartaz). Ink, discs and avatar chips stay the dark-glass set in EVERY look
+   (owner 2026-11-19: letters and buttons must read in Claro / Escuro / Mono / Pink).
    Classes: .short-path-panel / .media-frost-panel and .short-path-scrim /
    .media-frost-scrim. */
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
-  background: color-mix(in srgb, #000000 45%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  box-shadow: none;
+  /* Glass fill / blur / contour: leave the default .ui-liquid-dialog rules. */
   color: #ffffff;
   --color-foreground: #ffffff;
   --color-muted-foreground: #d7dadc;
@@ -1060,7 +1058,7 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
   --text-color-accent: var(--theme-accent-on-dark, #1d9bf0);
   --text-color-accent-hover: var(--theme-accent-on-dark, #1d9bf0);
   --color-error: var(--theme-error-on-dark, #ff5a5f);
-  /* Stronger than the menu's 20% disc so close / pills stay crisp on 3px glass. */
+  /* Stronger discs so close / pills stay crisp on the liquid veil. */
   --lg-disc: rgba(255, 255, 255, 0.28);
   --lg-disc-press: rgba(255, 255, 255, 0.4);
   --ui-glass-bg: rgba(255, 255, 255, 0.22);
@@ -1106,24 +1104,29 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.text-accen
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .text-error {
   color: var(--color-error);
 }
+/* Same dialog scrim as every other liquid modal (profile-family), not chat-header frost. */
 body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
-  background-color: color-mix(in srgb, #000000 45%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background-color: var(--lg-scrim);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
+  backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
 }
 @media (prefers-reduced-transparency: reduce) {
-  body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog,
+  body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
+    background: var(--lg-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
   body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
-    background: color-mix(in srgb, #000000 88%, transparent);
     background-color: color-mix(in srgb, #000000 88%, transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog,
+  body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
+    background: var(--lg-solid);
+  }
   body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {
-    background: color-mix(in srgb, #000000 88%, transparent);
     background-color: color-mix(in srgb, #000000 88%, transparent);
   }
 }

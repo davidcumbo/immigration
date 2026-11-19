@@ -19,24 +19,24 @@ describe('Short Path drawer — phone flush', () => {
     expect(source).not.toMatch(/className="[^"]*custom-scrollbar/);
   });
 
-  it('uses the exact group-chat header glass with always-dark crisp ink and discs', () => {
+  it('uses profile liquid glass with always-dark crisp ink and discs', () => {
     const source = readSource('src/components/shorts/ShortPathDrawer.tsx');
     expect(source).toContain('short-path-scrim');
     expect(source).toContain('short-path-panel');
     expect(source).toContain('ui-liquid--dark');
+    expect(source).toContain('ui-liquid-dialog');
     expect(source).not.toContain('className="absolute inset-0 bg-black/70"');
     const surface = readSource('src/components/ui/surface.css');
     expect(surface).toContain(':is(.short-path-panel, .media-frost-panel).ui-liquid-dialog');
-    expect(surface).toContain('color-mix(in srgb, #000000 45%, transparent)');
-    expect(surface).toMatch(/:is\(\.short-path-panel, \.media-frost-panel\)\.ui-liquid-dialog \{[^}]*blur\(6px\)/);
+    // Glass fill comes from default .ui-liquid-dialog — no chat-header black/6px override.
+    expect(surface).not.toContain('color-mix(in srgb, #000000 45%, transparent)');
+    expect(surface).not.toMatch(/:is\(\.short-path-panel, \.media-frost-panel\)\.ui-liquid-dialog \{[^}]*blur\(6px\)/);
+    expect(surface).toContain('background-color: var(--lg-scrim)');
     expect(surface).toContain('--color-foreground: #ffffff');
     expect(surface).toContain('--color-surface-2: #3a3a3c');
     expect(surface).toContain('--lg-disc: rgba(255, 255, 255, 0.28)');
     expect(surface).toContain(':is(.ui-control, .ui-pill)');
     expect(surface).toContain('.ui-row-thumb');
     expect(surface).toContain('img');
-    const chat = readSource('src/pages/topicChatSkin.css');
-    expect(chat).toContain('color-mix(in srgb, var(--topic-bg) 35%, transparent)');
-    expect(chat).toMatch(/\.topic-skin header\.ui-bar \{[^}]*blur\(3px\)/);
   });
 });
