@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.174** |
-| **Name** | Comments float as iOS folder |
+| **Version** | **1.0.175** |
+| **Name** | Revert iOS folder frost |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.175 contents
+
+- Revert Paths/comments media frost to exact 1.0.172 (45% black veil + `blur(6px)`, no folder rim/corners/float) — owner rejected the iOS folder look
 
 ## 1.0.174 contents
 
