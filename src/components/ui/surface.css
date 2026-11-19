@@ -1036,15 +1036,53 @@ body :is(.absolute, .fixed).inset-0:has(~ .ui-liquid-dialog) {
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
   backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
 }
-/* Paths drawer (ShortPathDrawer): EXACT same glass as the group topic chat header
-   (topicChatSkin.css `.topic-skin header.ui-bar`) — 35% black veil + blur(3px), no
-   brightness/saturate. On phone the panel is full-bleed so this is what you see;
-   on desktop the scrim beside the 420px drawer uses the same recipe (owner 2026-11-19). */
+/* Paths drawer (ShortPathDrawer): same glass as the group topic chat header
+   (topicChatSkin.css) — 35% black veil + blur(3px). Ink and controls stay the
+   dark-glass set in EVERY look (Claro / Escuro / Mono / Pink): white words,
+   light slate muted, white discs — theme ink would vanish on this glass over a
+   Short (owner 2026-11-19). */
 body .short-path-panel.ui-liquid-dialog {
   background: color-mix(in srgb, #000000 35%, transparent);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
   box-shadow: none;
+  color: #ffffff;
+  --color-foreground: #ffffff;
+  --color-muted-foreground: #d7dadc;
+  --color-border: rgba(255, 255, 255, 0.22);
+  --color-accent-text: var(--theme-accent-on-dark, #1d9bf0);
+  --color-accent-text-hover: var(--theme-accent-on-dark, #1d9bf0);
+  --text-color-accent: var(--theme-accent-on-dark, #1d9bf0);
+  --text-color-accent-hover: var(--theme-accent-on-dark, #1d9bf0);
+  --color-error: var(--theme-error-on-dark, #ff5a5f);
+  /* Stronger than the menu's 20% disc so close / pills stay crisp on 3px glass. */
+  --lg-disc: rgba(255, 255, 255, 0.28);
+  --lg-disc-press: rgba(255, 255, 255, 0.4);
+  --ui-glass-bg: rgba(255, 255, 255, 0.22);
+  --ui-glass-border: rgba(255, 255, 255, 0.32);
+}
+body .short-path-panel.ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-control--primary):not(.ui-pill--primary) {
+  color: #ffffff;
+  background: var(--lg-disc);
+  border: 1px solid var(--ui-glass-border);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body .short-path-panel.ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-control--primary):not(.ui-pill--primary):active {
+  background: var(--lg-disc-press);
+}
+body .short-path-panel.ui-liquid-dialog :is(.ui-section-label, .ui-row-title, .ui-list-title, h2, h3) {
+  color: var(--color-foreground);
+}
+body .short-path-panel.ui-liquid-dialog :is(.text-muted-foreground, .ui-row-desc, .ui-list-desc) {
+  color: var(--color-muted-foreground);
+}
+body .short-path-panel.ui-liquid-dialog :is(.text-accent, .text-accent-text) {
+  color: var(--color-accent-text);
+}
+body .short-path-panel.ui-liquid-dialog .text-error {
+  color: var(--color-error);
 }
 body .short-path-scrim.absolute.inset-0:has(~ .ui-liquid-dialog) {
   background-color: color-mix(in srgb, #000000 35%, transparent);

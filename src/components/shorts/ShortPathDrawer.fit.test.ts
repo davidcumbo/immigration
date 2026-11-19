@@ -19,15 +19,19 @@ describe('Short Path drawer — phone flush', () => {
     expect(source).not.toMatch(/className="[^"]*custom-scrollbar/);
   });
 
-  it('uses the exact group-chat header glass (35% black + blur 3px), not liquid-dialog defaults', () => {
+  it('uses the exact group-chat header glass with always-dark crisp ink and discs', () => {
     const source = readSource('src/components/shorts/ShortPathDrawer.tsx');
     expect(source).toContain('short-path-scrim');
     expect(source).toContain('short-path-panel');
+    expect(source).toContain('ui-liquid--dark');
     expect(source).not.toContain('className="absolute inset-0 bg-black/70"');
     const surface = readSource('src/components/ui/surface.css');
     expect(surface).toContain('body .short-path-panel.ui-liquid-dialog');
     expect(surface).toContain('color-mix(in srgb, #000000 35%, transparent)');
     expect(surface).toMatch(/body \.short-path-panel\.ui-liquid-dialog \{[^}]*blur\(3px\)/);
+    expect(surface).toContain('--color-foreground: #ffffff');
+    expect(surface).toContain('--lg-disc: rgba(255, 255, 255, 0.28)');
+    expect(surface).toContain('body .short-path-panel.ui-liquid-dialog :is(.ui-control, .ui-pill)');
     const chat = readSource('src/pages/topicChatSkin.css');
     expect(chat).toContain('color-mix(in srgb, var(--topic-bg) 35%, transparent)');
     expect(chat).toMatch(/\.topic-skin header\.ui-bar \{[^}]*blur\(3px\)/);

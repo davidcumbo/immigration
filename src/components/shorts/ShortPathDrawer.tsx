@@ -289,9 +289,10 @@ export function ShortPathDrawer({
           // Phone: stretch to the fixed overlay (inset-0). `h-full` opts out of surface.css
           // `max-height: calc(100dvh - 24px)` on .ui-liquid-dialog — that 24px was the black
           // strip under the Path glass (owner, 2026-11-15). Desktop: 420px right drawer.
-          // `short-path-panel`: same glass as the group topic chat header (topicChatSkin.css),
-          // not the heavier default ui-liquid-dialog recipe (owner 2026-11-19).
-          'ui-liquid-dialog ui-liquid-dialog--drawer short-path-panel absolute inset-y-0 right-0 h-full w-full sm:w-[420px]',
+          // `short-path-panel`: same glass as the group topic chat header (topicChatSkin.css).
+          // `ui-liquid--dark`: white words + discs in every look (Claro / Escuro / Mono / Pink)
+          // — this panel sits on a Short, so theme ink would vanish (owner 2026-11-19).
+          'ui-liquid-dialog ui-liquid-dialog--drawer ui-liquid--dark short-path-panel absolute inset-y-0 right-0 h-full w-full sm:w-[420px]',
           // Important: surface.css sets drawer radius with higher specificity than utilities.
           '!rounded-none sm:!rounded-l-[var(--ui-radius)]',
           'flex flex-col overflow-hidden',
