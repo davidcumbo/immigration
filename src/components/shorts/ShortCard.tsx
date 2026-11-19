@@ -28,6 +28,7 @@ import {
 import { Avatar } from '../Avatar';
 import { commentIdFromSearch } from '../../lib/commentMentions';
 import { CommentSection } from '../CommentSection';
+import { RichTextBody } from '../RichTextBody';
 import { ShortPlayer } from './ShortPlayer';
 import { ShortPathDrawer, shortPathPanelWidth } from './ShortPathDrawer';
 import { unlockShortVideoSound } from '../../lib/shortsVideoPool';
@@ -918,11 +919,12 @@ export function ShortCard({
         {caption && (
           <p className="mt-1.5 max-w-xl whitespace-pre-wrap text-sm font-normal leading-[1.35] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
             {/*
-              Rendered as TEXT, never as HTML. The platform's global text trigger already
-              strips control characters at write time; this is the second half of that
-              guarantee — there is no HTML sink anywhere in the Shorts UI.
+              Plain text only — #hashtags paint pink via RichTextBody; never an HTML sink.
             */}
-            {expanded || !isLongCaption ? caption : `${caption.slice(0, 90).trimEnd()}...`}
+            <RichTextBody
+              text={expanded || !isLongCaption ? caption : `${caption.slice(0, 90).trimEnd()}...`}
+              className="text-inherit"
+            />
             {isLongCaption && (
               <button
                 type="button"

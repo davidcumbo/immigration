@@ -10,6 +10,7 @@ import { Send, Heart, HeartCrack, X, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from './Avatar';
 import { MentionSuggest } from './MentionSuggest';
+import { RichTextBody } from './RichTextBody';
 import { CommentSkeleton } from './ui/Skeleton';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -21,7 +22,6 @@ import {
   mentionHandle,
   mentionNotificationPath,
   mentionQueryAtCaret,
-  mentionSegments,
   resolveMentionIds,
   type MentionCandidate,
 } from '../lib/commentMentions';
@@ -46,23 +46,9 @@ function CommentBody({
   mentions?: CommentMention[];
   onClose: () => void;
 }) {
-  const segments = mentionSegments(content, mentions ?? []);
   return (
     <p className="ui-row-title break-words whitespace-pre-wrap font-normal">
-      {segments.map((seg, i) =>
-        seg.kind === 'mention' ? (
-          <Link
-            key={`m-${i}`}
-            to={`/profile/${seg.userId}`}
-            onClick={onClose}
-            className="comment-author-name hover:underline"
-          >
-            {seg.value}
-          </Link>
-        ) : (
-          <React.Fragment key={`t-${i}`}>{seg.value}</React.Fragment>
-        ),
-      )}
+      <RichTextBody text={content} mentions={mentions} onMentionClick={onClose} />
     </p>
   );
 }

@@ -1,9 +1,9 @@
 /**
- * Cheap @mentions for comments.
+ * Cheap @mentions for comments and group chat.
  *
- * Candidates are loaded once from the viewer's accompany graph (never a global
- * profile search). Filtering is local. Persistence is by user_id via
- * register_comment_mentions — the visible @username in the text is display only.
+ * Comment candidates: accompany graph. Group candidates: group members.
+ * Filtering is local. Persistence is by user_id via register_*_mentions —
+ * the visible @username in the text is display only.
  */
 
 export const MENTION_MAX = 5;
@@ -33,6 +33,21 @@ export function mentionNotificationPath(
   if (resourceType === 'post') return `/post/${resourceId}?comment=${commentId}`;
   if (resourceType === 'short') return `/shorts/${resourceId}?comment=${commentId}`;
   return null;
+}
+
+/** Fail-closed parse of `?message=` from a group-chat mention deep link. */
+export function messageIdFromSearch(value: string | null | undefined): string | null {
+  if (!value || !UUID_RE.test(value)) return null;
+  return value;
+}
+
+/** In-app path for a group-chat @mention notification. */
+export function messageMentionNotificationPath(
+  groupId: string,
+  messageId: string,
+): string | null {
+  if (!UUID_RE.test(groupId) || !UUID_RE.test(messageId)) return null;
+  return `/chat-group/${groupId}?message=${messageId}`;
 }
 
 export type MentionCandidate = {
