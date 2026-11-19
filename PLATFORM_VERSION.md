@@ -2,16 +2,20 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.173** |
-| **Name** | Media frost iOS folder corners |
+| **Version** | **1.0.174** |
+| **Name** | Comments float as iOS folder |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
+## 1.0.174 contents
+
+- Comments float with inset margins and all four 38px corners; Paths/comments glass uses iOS folder milk (`#ffffff` 22% + `blur(28px) saturate(1.8)`), bright hairline rim, `--lg-contour`, and soft elevation shadow
+
 ## 1.0.173 contents
 
-- Paths + comments media frost match iOS Home folder: 38px corners, thin bright rim (`--lg-contour` + hairline), milky `#2c2c2e` 52% veil, `blur(28px) saturate(1.8)`
+- Paths + comments media frost first pass at iOS folder corners/rim (superseded by 1.0.174 milk fill)
 
 ## 1.0.172 contents
 

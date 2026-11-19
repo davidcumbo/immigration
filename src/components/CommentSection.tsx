@@ -591,14 +591,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
 
   return (
     <CommentRowsContext.Provider value={rowContext}>
-      <div className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center" onClick={onClose}>
+      <div className="fixed inset-0 z-[10000] flex flex-col items-center justify-end sm:justify-center" onClick={onClose}>
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="media-frost-scrim absolute inset-0"
         />
-        {/* Sheet: iOS folder glass (media-frost-panel) — same as Paths; white ink in every look. */}
+        {/* Floating iOS-folder glass (media-frost-panel): inset margins so all four corners show. */}
         <motion.div
           initial={{ y: "100%" }}
           animate={{ y: 0 }}
@@ -608,7 +608,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           role="dialog"
           aria-modal="true"
           aria-label={t('comments')}
-          className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet ui-liquid--dark media-frost-panel relative flex w-full flex-col sm:mx-4 sm:max-w-lg"
+          className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet ui-liquid--dark media-frost-panel relative mx-3 mb-[max(12px,env(safe-area-inset-bottom))] flex w-[calc(100%-1.5rem)] flex-col sm:mx-4 sm:mb-0 sm:w-full sm:max-w-lg"
           style={{ height: 'min(82vh, 720px)' }}
         >
           <div className="ui-sheet-head">
