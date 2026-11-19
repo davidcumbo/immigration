@@ -494,6 +494,7 @@ const es: Record<string, string> = {
   "closeDetails": "Cerrar Detalles",
   "contactInfo": "Información de Contacto",
   "like": "Me gusta",
+  "dislike": "No me gusta",
   "comment": "Comentar",
   "share": "Compartir",
   "post": "Publicar",

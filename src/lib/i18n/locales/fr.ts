@@ -494,6 +494,7 @@ const fr: Record<string, string> = {
   "closeDetails": "Fermer les détails",
   "contactInfo": "Coordonnées",
   "like": "J'aime",
+  "dislike": "Je n'aime pas",
   "comment": "Commenter",
   "share": "Partager",
   "post": "Publier",

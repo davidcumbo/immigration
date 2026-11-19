@@ -5,7 +5,8 @@ import { commentApi, socialApi, describeSocialError } from '../lib/socialApi';
 import { fetchStoryComments } from '../lib/storyCommentsClient';
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { Session } from '@supabase/supabase-js';
-import { Send, Heart, X, Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Send, Heart, HeartCrack, X, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from './Avatar';
 import { CommentSkeleton } from './ui/Skeleton';
@@ -123,7 +124,9 @@ interface CommentRowContext {
   onSubmit: (parentId: string | null, content: string) => unknown;
   onDelete: (commentId: string) => unknown;
   onToggleLike: (comment: Comment) => unknown;
+  onToggleDislike: (comment: Comment) => unknown;
   onTranslate: (text: string) => void;
+  onClose: () => void;
 }
 
 const CommentRowsContext = React.createContext<CommentRowContext | null>(null);
@@ -133,11 +136,13 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
   if (!row) return null;
   const {
     session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
-    replyText, setReplyText, onSubmit, onDelete, onToggleLike, onTranslate,
+    replyText, setReplyText, onSubmit, onDelete, onToggleLike, onToggleDislike, onTranslate, onClose,
   } = row;
   const flattenedReplies = isReply ? [] : flattenCommentTree(comment.replies || []);
   const replyCount = flattenedReplies.length;
   const expanded = expandedReplies.has(comment.id);
+  const avatarSize = isReply ? 'h-7 w-7' : 'h-8 w-8';
+  const railWidth = isReply ? 'w-7' : 'w-8';
 
   return (
     // A list inside a card is rows: the sheet is the only frame and a hairline
@@ -145,26 +150,62 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
     // inset, so the first and last thread add none.
     <div className={cn(isReply ? "py-2" : "py-[14px] first:pt-0 last:pb-0", comment.pending && "opacity-60")}>
       <div className={cn("flex", isReply ? "gap-2.5" : "gap-3")}>
-        <div
-          className={cn(
-            "shrink-0 overflow-hidden rounded-full border border-border bg-surface-2",
-            isReply ? "h-7 w-7" : "h-8 w-8"
+        {/* Avatar rail: reactions sit under the avatar (Instagram-style). */}
+        <div className={cn('flex shrink-0 flex-col items-center gap-1', railWidth)}>
+          <div className={cn('overflow-hidden rounded-full border border-border bg-surface-2', avatarSize)}>
+            <Avatar src={comment.author.avatar_url} className="h-full w-full" />
+          </div>
+          {!comment.pending && (
+            <>
+              <button
+                type="button"
+                onClick={() => onToggleLike(comment)}
+                aria-pressed={comment.isLiked}
+                aria-label={t('like') || 'Gostar'}
+                className="inline-flex items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <Heart
+                  size={isReply ? 14 : 16}
+                  className={cn('transition-colors', comment.isLiked && 'fill-current text-error')}
+                />
+              </button>
+              {comment.likes_count > 0 && (
+                <span className="text-[11px] font-semibold tabular-nums leading-none text-muted-foreground">
+                  {comment.likes_count}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => onToggleDislike(comment)}
+                aria-pressed={comment.isDisliked}
+                aria-label={t('dislike') || 'Não gostar'}
+                className="inline-flex items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <HeartCrack
+                  size={isReply ? 14 : 16}
+                  className={cn('transition-colors', comment.isDisliked && 'fill-current text-error')}
+                />
+              </button>
+              {comment.dislikes_count > 0 && (
+                <span className="text-[11px] font-semibold tabular-nums leading-none text-muted-foreground">
+                  {comment.dislikes_count}
+                </span>
+              )}
+            </>
           )}
-        >
-          <Avatar src={comment.author.avatar_url} className="w-full h-full" />
         </div>
         {/* min-w-0: without it, a flex child won't shrink below its content's
             intrinsic width — a long unbroken string (or just deep nesting)
             was pushing the sheet wider than its column and getting clipped. */}
-        <div className="flex-1 min-w-0">
-          {/* What the reader wrote is content, so it is the 15px/500 row title and is
-              never uppercased; only the author's name inside it is heavier. */}
-          <p className="ui-row-title break-words whitespace-pre-wrap">
-            {/* A real space, not a margin: with only a margin the name and the first
-                word are one unbreakable run, so a comment that opens with a long link
-                pushed the name's own words onto separate lines ("Janeth" / "Bekombe
-                https://…"). */}
-            <span className="font-semibold">{comment.author.full_name}</span>{' '}
+        <div className="min-w-0 flex-1">
+          <Link
+            to={`/profile/${comment.author_id}`}
+            onClick={onClose}
+            className="ui-row-title block truncate font-semibold hover:underline"
+          >
+            {comment.author.full_name}
+          </Link>
+          <p className="ui-row-title mt-0.5 break-words whitespace-pre-wrap font-normal">
             {comment.content}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -202,6 +243,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
             )}
           </div>
 
+          {/* Same compose row as the sheet foot — input + send — without the avatar. */}
           {replyingTo === comment.id && (
             <div className="mt-2.5 flex items-center gap-2">
               <input
@@ -230,21 +272,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
               </button>
             </div>
           )}
-
         </div>
-
-        {/* The same 38px icon-and-count control the post's own action bar uses. */}
-        <button
-          onClick={() => onToggleLike(comment)}
-          aria-pressed={comment.isLiked}
-          aria-label={t('like') || 'Gostar'}
-          className="-mt-2 inline-flex h-[38px] shrink-0 items-center gap-1.5 self-start rounded-full px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-        >
-          <Heart size={18} className={cn("transition-colors", comment.isLiked && "fill-accent text-accent")} />
-          {comment.likes_count > 0 && (
-            <span className="fs-13 font-semibold tabular-nums">{comment.likes_count}</span>
-          )}
-        </button>
       </div>
 
       {!isReply && replyCount > 0 && !expanded && (
@@ -305,6 +333,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   // differs.
   const commentsTable = isJourney ? 'turismo_journey_comments' : 'comments';
   const commentLikesTable = isJourney ? 'turismo_journey_comment_likes' : 'comment_likes';
+  const commentDislikesTable = isJourney ? 'turismo_journey_comment_dislikes' : 'comment_dislikes';
   const resourceColumn = isJourney
     ? 'journey_id'
     : resourceType === 'short'
@@ -344,6 +373,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             content: r.content,
             created_at: r.created_at,
             likes_count: r.likes_count,
+            dislikes_count: (r as { dislikes_count?: number }).dislikes_count ?? 0,
             full_name: r.full_name,
             avatar_url: r.avatar_url,
           }));
@@ -368,17 +398,27 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       if (fetchRequestRef.current !== requestId) return;
 
       let likedIds = new Set<string>();
+      let dislikedIds = new Set<string>();
       if (session && pageRows.length > 0) {
-        const { data: myLikes } = await (supabase as any)
-          .from(commentLikesTable)
-          .select('comment_id')
-          .eq('author_id', session.user.id)
-          .in('comment_id', pageRows.map((c) => c.id));
+        const ids = pageRows.map((c) => c.id);
+        const [{ data: myLikes }, { data: myDislikes }] = await Promise.all([
+          (supabase as any)
+            .from(commentLikesTable)
+            .select('comment_id')
+            .eq('author_id', session.user.id)
+            .in('comment_id', ids),
+          (supabase as any)
+            .from(commentDislikesTable)
+            .select('comment_id')
+            .eq('author_id', session.user.id)
+            .in('comment_id', ids),
+        ]);
         if (fetchRequestRef.current !== requestId) return;
         likedIds = new Set((myLikes || []).map((l: { comment_id: string }) => l.comment_id));
+        dislikedIds = new Set((myDislikes || []).map((l: { comment_id: string }) => l.comment_id));
       }
 
-      const pageNodes = pageRows.map((row) => commentFromRow(row, postId, likedIds));
+      const pageNodes = pageRows.map((row) => commentFromRow(row, postId, likedIds, dislikedIds));
       offsetRef.current = offset + pageRows.length;
       const more = pageRows.length === COMMENT_PAGE_SIZE;
       hasMoreRef.current = more;
@@ -464,7 +504,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       content,
       created_at: new Date().toISOString(),
       likes_count: 0,
+      dislikes_count: 0,
       isLiked: false,
+      isDisliked: false,
       author: {
         full_name: session.user.user_metadata?.full_name || t('userSingular') || '',
         avatar_url: session.user.user_metadata?.avatar_url || '',
@@ -550,23 +592,92 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const handleToggleLike = async (comment: Comment) => {
     if (!session) return;
     const wasLiked = comment.isLiked;
-    const prevCount = comment.likes_count;
+    const wasDisliked = comment.isDisliked;
+    const prevLikes = comment.likes_count;
+    const prevDislikes = comment.dislikes_count;
+    const nextLiked = !wasLiked;
 
     setComments((prev) =>
       updateCommentInTree(prev, comment.id, (c) => ({
         ...c,
-        isLiked: !wasLiked,
-        likes_count: Math.max(0, c.likes_count + (wasLiked ? -1 : 1)),
+        isLiked: nextLiked,
+        likes_count: Math.max(0, c.likes_count + (nextLiked ? 1 : -1)),
+        // Like and dislike are mutually exclusive.
+        isDisliked: nextLiked ? false : c.isDisliked,
+        dislikes_count: nextLiked && wasDisliked ? Math.max(0, c.dislikes_count - 1) : c.dislikes_count,
       }))
     );
 
     try {
-      if (isJourney) await socialApi.journeyCommentLike(comment.id, !wasLiked);
-      else await socialApi.commentLike(comment.id, !wasLiked);
+      if (nextLiked && wasDisliked) {
+        await (supabase as any)
+          .from(commentDislikesTable)
+          .delete()
+          .eq('comment_id', comment.id)
+          .eq('author_id', session.user.id);
+      }
+      if (isJourney) await socialApi.journeyCommentLike(comment.id, nextLiked);
+      else await socialApi.commentLike(comment.id, nextLiked);
     } catch (err) {
       console.error('Error toggling comment like:', err);
       setComments((prev) =>
-        updateCommentInTree(prev, comment.id, (c) => ({ ...c, isLiked: wasLiked, likes_count: prevCount }))
+        updateCommentInTree(prev, comment.id, (c) => ({
+          ...c,
+          isLiked: wasLiked,
+          likes_count: prevLikes,
+          isDisliked: wasDisliked,
+          dislikes_count: prevDislikes,
+        }))
+      );
+    }
+  };
+
+  const handleToggleDislike = async (comment: Comment) => {
+    if (!session) return;
+    const wasDisliked = comment.isDisliked;
+    const wasLiked = comment.isLiked;
+    const prevLikes = comment.likes_count;
+    const prevDislikes = comment.dislikes_count;
+    const nextDisliked = !wasDisliked;
+
+    setComments((prev) =>
+      updateCommentInTree(prev, comment.id, (c) => ({
+        ...c,
+        isDisliked: nextDisliked,
+        dislikes_count: Math.max(0, c.dislikes_count + (nextDisliked ? 1 : -1)),
+        isLiked: nextDisliked ? false : c.isLiked,
+        likes_count: nextDisliked && wasLiked ? Math.max(0, c.likes_count - 1) : c.likes_count,
+      }))
+    );
+
+    try {
+      if (nextDisliked && wasLiked) {
+        if (isJourney) await socialApi.journeyCommentLike(comment.id, false);
+        else await socialApi.commentLike(comment.id, false);
+      }
+      if (nextDisliked) {
+        const { error } = await (supabase as any)
+          .from(commentDislikesTable)
+          .insert({ comment_id: comment.id, author_id: session.user.id });
+        if (error && error.code !== '23505') throw error;
+      } else {
+        const { error } = await (supabase as any)
+          .from(commentDislikesTable)
+          .delete()
+          .eq('comment_id', comment.id)
+          .eq('author_id', session.user.id);
+        if (error) throw error;
+      }
+    } catch (err) {
+      console.error('Error toggling comment dislike:', err);
+      setComments((prev) =>
+        updateCommentInTree(prev, comment.id, (c) => ({
+          ...c,
+          isDisliked: wasDisliked,
+          dislikes_count: prevDislikes,
+          isLiked: wasLiked,
+          likes_count: prevLikes,
+        }))
       );
     }
   };
@@ -586,7 +697,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const rowContext: CommentRowContext = {
     session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
     replyText, setReplyText, onSubmit: handleSubmit, onDelete: handleDelete,
-    onToggleLike: handleToggleLike, onTranslate: handleTranslateComment,
+    onToggleLike: handleToggleLike, onToggleDislike: handleToggleDislike,
+    onTranslate: handleTranslateComment, onClose,
   };
 
   return (
