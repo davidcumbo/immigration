@@ -18,5 +18,8 @@ describe('Comment sheet — media frost', () => {
     expect(surface).toContain('a.comment-author-name');
     expect(surface).toMatch(/a\.comment-author-name \{[^}]*font-weight: 700/);
     expect(source).toContain('comment-author-name');
+    // comment_mentions adds a comments↔profiles path; bare profiles(...) → PGRST201 / empty sheet.
+    expect(source).toContain('profiles!comments_author_id_fkey');
+    expect(source).toContain('profiles!turismo_journey_comments_author_id_fkey');
   });
 });

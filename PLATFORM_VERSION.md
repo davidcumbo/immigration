@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.180** |
-| **Name** | Cheap @mentions in comments |
+| **Version** | **1.0.181** |
+| **Name** | Fix comments embed after mentions |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.181 contents
+
+- Comments sheet: disambiguate `author:profiles!…_author_id_fkey` so PostgREST no longer returns 300 (PGRST201) after `comment_mentions` linked comments↔profiles
 
 ## 1.0.180 contents
 

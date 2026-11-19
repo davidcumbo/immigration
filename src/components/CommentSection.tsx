@@ -546,12 +546,15 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         }
         pageRows = storyBufferRef.current.slice(offset, offset + COMMENT_PAGE_SIZE);
       } else {
+        // Disambiguate author→profiles: comment_mentions also links comments↔profiles
+        // (many-to-many), so a bare `profiles(...)` embed returns PostgREST 300 (PGRST201)
+        // and the sheet shows empty.
+        const authorEmbed = isJourney
+          ? 'author:profiles!turismo_journey_comments_author_id_fkey(full_name, avatar_url)'
+          : 'author:profiles!comments_author_id_fkey(full_name, avatar_url)';
         const { data, error } = await (supabase as any)
           .from(commentsTable)
-          .select(`
-            *,
-            author:profiles(full_name, avatar_url)
-          `)
+          .select(`*, ${authorEmbed}`)
           .eq(resourceColumn, postId)
           .order('created_at', { ascending: true })
           .order('id', { ascending: true })
@@ -586,17 +589,29 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
 
       const mentionsByComment = new Map<string, CommentMention[]>();
       if (pageRows.length > 0) {
-        const { data: mentionRows } = await (supabase as any)
-          .from(commentMentionsTable)
-          .select('comment_id, mentioned_user_id, profile:profiles!mentioned_user_id(username)')
-          .in('comment_id', pageRows.map((c) => c.id));
-        if (fetchRequestRef.current !== requestId) return;
-        for (const row of mentionRows || []) {
-          const username = String(row?.profile?.username || '').trim();
-          if (!username) continue;
-          const list = mentionsByComment.get(row.comment_id) || [];
-          list.push({ userId: row.mentioned_user_id, username });
-          mentionsByComment.set(row.comment_id, list);
+        try {
+          const mentionProfileEmbed = isJourney
+            ? 'profile:profiles!turismo_journey_comment_mentions_mentioned_user_id_fkey(username)'
+            : 'profile:profiles!comment_mentions_mentioned_user_id_fkey(username)';
+          const { data: mentionRows, error: mentionError } = await (supabase as any)
+            .from(commentMentionsTable)
+            .select(`comment_id, mentioned_user_id, ${mentionProfileEmbed}`)
+            .in('comment_id', pageRows.map((c) => c.id));
+          if (fetchRequestRef.current !== requestId) return;
+          if (mentionError) {
+            console.error('Error fetching comment mentions:', mentionError);
+          } else {
+            for (const row of mentionRows || []) {
+              const username = String(row?.profile?.username || '').trim();
+              if (!username) continue;
+              const list = mentionsByComment.get(row.comment_id) || [];
+              list.push({ userId: row.mentioned_user_id, username });
+              mentionsByComment.set(row.comment_id, list);
+            }
+          }
+        } catch (mentionErr) {
+          // Mentions are decorative links — never blank the thread if this follow-up fails.
+          console.error('Error fetching comment mentions:', mentionErr);
         }
       }
 
