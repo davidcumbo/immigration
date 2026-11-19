@@ -262,7 +262,9 @@ export function ShortPathDrawer({
       <motion.button
         type="button"
         aria-label={t('close') || 'Fechar'}
-        className="absolute inset-0 bg-black/70"
+        /* Light frost (guide backdrop 3px) — same family as the topic chat header —
+           so the Short behind stays visible (owner 2026-11-19). Not bg-black/70. */
+        className="short-path-scrim absolute inset-0"
         onClick={onClose}
         style={{ opacity: backdropOpacity, pointerEvents: open ? 'auto' : 'none' }}
         tabIndex={open ? 0 : -1}
