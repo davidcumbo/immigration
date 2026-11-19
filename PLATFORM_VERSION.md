@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.175** |
-| **Name** | Revert iOS folder frost |
+| **Version** | **1.0.176** |
+| **Name** | Paths/comments profile liquid glass |
 | **Declared** | 2026-11-19 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.176 contents
+
+- Paths + comments use the same liquid glass as profile cards (`ui-liquid-dialog` veil/blur/contour); keep white ink, strong discs and dark avatar chips in Claro / Escuro / Mono / Pink
 
 ## 1.0.175 contents
 
