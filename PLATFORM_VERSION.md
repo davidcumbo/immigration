@@ -12,6 +12,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 ## 1.0.204 contents
 
 - Business landing: eased section scroll + fade/slide reveal; feature gallery direction-aware slide transition
+- Floating glass header pill (blur, inset, modern nav chips)
 
 ## 1.0.203 contents
 
