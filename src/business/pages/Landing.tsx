@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BadgeCheck, Briefcase, Building2, Handshake, KeyRound, Lock, Store, Users } from 'lucide-react';
 import { BusinessLogo } from '../Brand';
 import { useBusinessTheme } from '../theme';
@@ -24,6 +24,12 @@ const PRINCIPLES = [
   { icon: Lock, key: 'private' },
 ] as const;
 
+const SECTIONS = [
+  { id: 'biz-hero', index: '01', labelKey: 'landing.section.hero' as const },
+  { id: 'biz-features', index: '02', labelKey: 'landing.section.features' as const },
+  { id: 'biz-contact', index: '03', labelKey: 'landing.section.contact' as const },
+] as const;
+
 /** Starts the sign-in handoff: PKCE verifier + state stay in this tab only. */
 export async function startBusinessSignIn(): Promise<void> {
   const verifier = randomUrlToken(32);
@@ -44,11 +50,42 @@ export function Landing() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [featureIndex, setFeatureIndex] = useState(0);
+  const [activeSection, setActiveSection] = useState<string>('biz-hero');
   const [theme, setTheme] = useBusinessTheme();
   const { t } = useBusinessT();
 
   const active = FEATURES[featureIndex]!;
   const ActiveIcon = active.icon;
+
+  useEffect(() => {
+    const nodes = SECTIONS
+      .map((s) => document.getElementById(s.id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (nodes.length === 0) return;
+
+    const ratios = new Map<string, number>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          ratios.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0);
+        }
+        let bestId = 'biz-hero';
+        let bestRatio = -1;
+        for (const section of SECTIONS) {
+          const ratio = ratios.get(section.id) ?? 0;
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            bestId = section.id;
+          }
+        }
+        setActiveSection(bestId);
+      },
+      { root: null, threshold: [0.2, 0.35, 0.5, 0.65], rootMargin: '-12% 0px -28% 0px' },
+    );
+
+    for (const node of nodes) observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   async function signIn() {
     setBusy(true);
@@ -63,6 +100,11 @@ export function Landing() {
 
   function shiftFeature(delta: number) {
     setFeatureIndex((i) => (i + delta + FEATURES.length) % FEATURES.length);
+  }
+
+  function goToSection(id: string) {
+    setActiveSection(id);
+    scrollToId(id);
   }
 
   return (
@@ -80,16 +122,37 @@ export function Landing() {
         <div className="biz-landing-scene-veil" />
       </div>
 
+      <nav className="biz-landing-rail" aria-label={t('landing.railLabel')}>
+        <div className="biz-landing-rail-track" aria-hidden="true" />
+        {SECTIONS.map((section) => {
+          const isActive = activeSection === section.id;
+          return (
+            <button
+              key={section.id}
+              type="button"
+              className={`biz-landing-rail-item${isActive ? ' is-active' : ''}`}
+              aria-current={isActive ? 'true' : undefined}
+              aria-label={`${section.index} — ${t(section.labelKey)}`}
+              title={t(section.labelKey)}
+              onClick={() => goToSection(section.id)}
+            >
+              <span className="biz-landing-rail-index">{section.index}</span>
+              <span className="biz-landing-rail-label">{t(section.labelKey)}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       <header className="biz-landing-bar">
         <div className="biz-landing-bar-inner">
-          <a href="#biz-hero" className="biz-landing-mark" onClick={(e) => { e.preventDefault(); scrollToId('biz-hero'); }}>
+          <a href="#biz-hero" className="biz-landing-mark" onClick={(e) => { e.preventDefault(); goToSection('biz-hero'); }}>
             <BusinessLogo />
           </a>
           <nav className="biz-landing-nav" aria-label={t('landing.navLabel')}>
-            <button type="button" className="biz-landing-nav-link" onClick={() => scrollToId('biz-features')}>
+            <button type="button" className="biz-landing-nav-link" onClick={() => goToSection('biz-features')}>
               {t('landing.nav.features')}
             </button>
-            <button type="button" className="biz-landing-nav-link" onClick={() => scrollToId('biz-contact')}>
+            <button type="button" className="biz-landing-nav-link" onClick={() => goToSection('biz-contact')}>
               {t('landing.nav.contact')}
             </button>
             <LanguageSwitcher />
@@ -123,7 +186,7 @@ export function Landing() {
           <button
             type="button"
             className="biz-landing-scroll"
-            onClick={() => scrollToId('biz-features')}
+            onClick={() => goToSection('biz-features')}
             aria-label={t('landing.scroll')}
           >
             <span>{t('landing.scroll')}</span>
