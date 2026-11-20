@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.207** |
-| **Name** | **Business landing N'djili highlights** |
+| **Version** | **1.0.208** |
+| **Name** | **N'djili HQ cinema title** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.208 contents
+
+- Business landing N'djili loop re-encoded **1280×720 @ 30fps** (no soft downscale); video uses **object-fit: contain** (no crop-zoom)
+- Cinematic opening: airport name descends from the sky, then **Africa Source of Life**
 
 ## 1.0.207 contents
 
