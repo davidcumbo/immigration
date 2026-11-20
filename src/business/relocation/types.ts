@@ -72,11 +72,26 @@ export interface EmployeeProgress {
   updated_at: string | null;
 }
 
+/** Organizational plan fields from the linked person's Painel de Viagem (no docs/notes/task titles). */
+export interface LinkedPlan {
+  full_name: string | null;
+  origin_country: string | null;
+  destination_country: string | null;
+  destination_city: string | null;
+  target_date: string | null;
+  role_title: string | null;
+  goal_type: string | null;
+  visa_type: string | null;
+  timeline: string | null;
+  updated_at: string | null;
+}
+
 export interface RelocationCaseDetail extends RelocationCaseRow {
   notes: string | null;
   tasks: RelocationTask[];
   events: RelocationEvent[];
   employee_progress: EmployeeProgress | null;
+  linked_plan: LinkedPlan | null;
 }
 
 export interface RelocationSummary {

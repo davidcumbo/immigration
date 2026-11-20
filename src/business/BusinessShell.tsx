@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Accessibility, ArrowUpRight, Check, ChevronDown, Contrast, Heart, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
+import { Accessibility, ArrowUpRight, Check, ChevronDown, Contrast, Heart, LayoutDashboard, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
 import { useBusiness } from './BusinessContext';
 import { logout } from './api';
 import { BusinessLogo } from './Brand';
@@ -14,6 +14,7 @@ import { useBusinessT } from './i18n';
 import { LanguageMenuItems } from './LanguageSwitcher';
 import { useRouteTransition } from './motion';
 import { DashTabs } from '../dashboard/DashKit';
+import { AdvocaciaTabsNav } from './advocacia/AdvocaciaTabsNav';
 
 /** The pages this member may open, by section (the database re-checks every action regardless). */
 function useNavGroups() {
@@ -78,6 +79,29 @@ function TopNav() {
           <NavLink key={item.to} to={item.to} end={item.to === '/'} className="dash-tab">{t(item.label)}</NavLink>
         ))}
       </DashTabs>
+    </div>
+  );
+}
+
+/** While in Advocacia, primary pills give way to the practice tabs; leave via Visão geral. */
+function AdvocaciaTopNav() {
+  const { t } = useBusinessT();
+  return (
+    <div className="biz-topbar-nav dash flex min-w-0 items-center gap-2" data-testid="advocacia-top-nav">
+      <NavLink
+        to="/"
+        end
+        className="biz-btn shrink-0 !px-2.5 !py-1.5 text-xs"
+        title={t('advocacia.backToBusiness')}
+        aria-label={t('advocacia.backToBusiness')}
+        data-testid="advocacia-back-overview"
+      >
+        <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="hidden sm:inline">{t('advocacia.backToBusiness')}</span>
+      </NavLink>
+      <div className="min-w-0 flex-1 overflow-x-auto">
+        <AdvocaciaTabsNav />
+      </div>
     </div>
   );
 }
@@ -218,6 +242,7 @@ export function BusinessShell({ children }: { children: ReactNode }) {
   const { organization } = useBusiness();
   const { t } = useBusinessT();
   const location = useLocation();
+  const inAdvocacia = location.pathname.startsWith('/advocacia');
   const main = useRef<HTMLElement>(null);
   useRouteTransition(main, location.pathname);
   const [drawer, setDrawer] = useState(false);
@@ -240,7 +265,7 @@ export function BusinessShell({ children }: { children: ReactNode }) {
             </span>
           )}
         </div>
-        <TopNav />
+        {inAdvocacia ? <AdvocaciaTopNav /> : <TopNav />}
         <div className="biz-topbar-account">
           <span className="hidden lg:block"><OrganizationSwitcher chip /></span>
           <AccountMenu />
@@ -255,9 +280,31 @@ export function BusinessShell({ children }: { children: ReactNode }) {
       <Dialog open={drawer} title={t('shell.menu')} onClose={closeDrawer} side>
         <div className="flex h-full min-h-0 flex-col gap-3 p-3">
           <OrganizationSwitcher onNavigate={closeDrawer} />
+          {inAdvocacia && (
+            <nav aria-label={t('advocacia.tabsLabel')} className="flex flex-col gap-0.5 border-b border-biz-border pb-3">
+              <NavLink to="/" end className="biz-nav-link" onClick={closeDrawer}>
+                <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t('advocacia.backToBusiness')}</span>
+              </NavLink>
+              {ADVOCACIA_DRAWER_LINKS.map((item) => (
+                <NavLink key={item.to} to={item.to} end={item.end} className="biz-nav-link" onClick={closeDrawer}>
+                  <span className="truncate">{t(item.label)}</span>
+                </NavLink>
+              ))}
+            </nav>
+          )}
           <NavSections onNavigate={closeDrawer} />
         </div>
       </Dialog>
     </div>
   );
 }
+
+const ADVOCACIA_DRAWER_LINKS = [
+  { to: '/advocacia/panfilo', label: 'advocacia.tab.panfilo', end: true },
+  { to: '/advocacia/sala', label: 'advocacia.tab.sala', end: true },
+  { to: '/advocacia/casos', label: 'advocacia.tab.casos', end: false },
+  { to: '/advocacia/passaporte', label: 'advocacia.tab.passaporte', end: true },
+  { to: '/advocacia/formularios', label: 'advocacia.tab.formularios', end: true },
+  { to: '/advocacia/clientes', label: 'advocacia.tab.clientes', end: true },
+] as const;

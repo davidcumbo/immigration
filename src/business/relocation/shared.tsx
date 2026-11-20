@@ -84,11 +84,18 @@ export function caseInputToJson(input: RelocationCaseInput): Record<string, unkn
  * The case form, for a new case and for an edit. The database validates everything again; this
  * only keeps the obvious mistakes from leaving the device.
  */
-export function CaseForm({ open, title, initial, onClose, onSubmit }: {
-  open: boolean; title: string; initial: RelocationCaseInput; onClose(): void; onSubmit(input: RelocationCaseInput): Promise<void>;
+export function CaseForm({ open, title, initial, onClose, onSubmit, withInvite = false }: {
+  open: boolean;
+  title: string;
+  initial: RelocationCaseInput;
+  onClose(): void;
+  onSubmit(input: RelocationCaseInput, inviteUsername?: string): Promise<void>;
+  /** When true, offer HIMMIH username so the org can send a link request with the new case. */
+  withInvite?: boolean;
 }) {
   const { t } = useBusinessT();
   const [input, setInput] = useState<RelocationCaseInput>(initial);
+  const [inviteUsername, setInviteUsername] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const countries = countryOptions();
@@ -102,7 +109,8 @@ export function CaseForm({ open, title, initial, onClose, onSubmit }: {
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ ...input, employee_name: input.employee_name.trim() });
+      const handle = inviteUsername.trim().replace(/^@/, '');
+      await onSubmit({ ...input, employee_name: input.employee_name.trim() }, withInvite && handle ? handle : undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.generic'));
     } finally {
@@ -161,6 +169,19 @@ export function CaseForm({ open, title, initial, onClose, onSubmit }: {
         <Field label={t('relocation.field.notes')} htmlFor="rc-notes" hint={t('relocation.field.notesHint')}>
           <textarea id="rc-notes" className="biz-textarea" rows={4} value={input.notes} maxLength={5000} onChange={(e) => set('notes', e.target.value)} />
         </Field>
+        {withInvite && (
+          <Field label={t('advocacia.casos.inviteWithCase')} htmlFor="rc-invite-user" hint={t('advocacia.casos.inviteWithCaseHint')}>
+            <input
+              id="rc-invite-user"
+              className="biz-input"
+              value={inviteUsername}
+              maxLength={41}
+              autoComplete="off"
+              placeholder={t('relocation.usernamePlaceholder')}
+              onChange={(e) => setInviteUsername(e.target.value)}
+            />
+          </Field>
+        )}
         {error && <FieldError>{error}</FieldError>}
       </form>
     </Dialog>

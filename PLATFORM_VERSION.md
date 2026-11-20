@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.192** |
-| **Name** | **Business Advocacia hub (Panfilo + Sala + casos)** |
+| **Version** | **1.0.193** |
+| **Name** | **Advocacia top nav + journey sync** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.193 contents
+
+- Advocacia replaces primary top tabs with practice tabs (Visão geral to leave)
+- Casos: link HIMMIH account (invite request) on list and new-case form
+- When the person accepts, empty case fields fill from their Travel Dashboard; linked_plan + progress stay live
 
 ## 1.0.192 contents
 
