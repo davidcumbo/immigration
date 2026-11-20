@@ -358,18 +358,16 @@ export const mentoringApi = {
   upcoming: () => authedWorkerGet<MentoringUpcomingResponse>('/api/mentoring/upcoming'),
 };
 
-/** Human wait copy for rate-limit notices (avoids raw "3600s"). */
+/** Human wait copy for rate-limit notices — always minutes/hours, never raw seconds. */
 export function formatRetryAfterSeconds(seconds: number): string {
   const s = Math.max(1, Math.floor(seconds));
   if (s >= 3600) {
     const h = Math.max(1, Math.round(s / 3600));
     return h === 1 ? '1 hora' : `${h} horas`;
   }
-  if (s >= 60) {
-    const m = Math.max(1, Math.round(s / 60));
-    return m === 1 ? '1 minuto' : `${m} minutos`;
-  }
-  return `${s}s`;
+  // Under an hour: speak minutes only (ceil so "daqui a X" never undershoots the lock).
+  const m = Math.max(1, Math.ceil(s / 60));
+  return m === 1 ? '1 minuto' : `${m} minutos`;
 }
 
 /**

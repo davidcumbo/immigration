@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.186** |
+| **Version** | **1.0.187** |
 | **Name** | Glass notices above comment sheet |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.187 contents
+
+- Rate-limit glass notice always names the wait in minutes (or hours), never raw seconds
 
 ## 1.0.186 contents
 
