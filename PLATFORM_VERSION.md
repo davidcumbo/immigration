@@ -11,7 +11,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.190 contents
 
-- Same `&slug` article mentions (green) in DMs, post/YouTube editor, story caption, and Short caption
+- Same `&slug` article mentions (green) in DMs, post editor, story caption, and Short caption
 - Viewers see green article links in DM bubbles, story captions, and Short captions (posts via sanitize)
 
 ## 1.0.189 contents
