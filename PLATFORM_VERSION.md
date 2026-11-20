@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.204** |
-| **Name** | **Business landing motion** |
+| **Version** | **1.0.205** |
+| **Name** | **Business landing day/night sky** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.205 contents
+
+- Business landing airport background follows the viewer's local day/night (06:00–18:00 day scene)
 
 ## 1.0.204 contents
 
