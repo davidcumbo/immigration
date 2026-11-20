@@ -210,6 +210,50 @@ export function blogArticlePath(slug: string): string {
   return `/blog/${encodeURIComponent(slug)}`;
 }
 
+/** Slugs present as `&token` in plain text (deduped, capped). */
+export function blogMentionSlugsInText(text: string): string[] {
+  if (!text || !text.includes('&')) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  AMP_TOKEN_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = AMP_TOKEN_RE.exec(text)) !== null) {
+    const slug = m[2];
+    if (!isBlogMentionSlug(slug)) continue;
+    const key = slug.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(slug);
+    if (out.length >= BLOG_MENTION_MAX) break;
+  }
+  return out;
+}
+
+/**
+ * Load published article titles for known slugs (DM/story/short paint without a join table).
+ * Returns slug(lower) → exact blog_posts.title.
+ */
+export async function fetchBlogMentionTitlesBySlug(
+  slugs: string[],
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  const unique = [...new Set(slugs.map((s) => s.trim()).filter(isBlogMentionSlug))];
+  if (unique.length === 0) return map;
+  const { data, error } = await supabase
+    .from('blog_posts')
+    .select('slug, title')
+    .eq('is_published', true)
+    .in('slug', unique);
+  if (error) {
+    console.error('Blog mention title hydrate failed:', error);
+    return map;
+  }
+  for (const row of data || []) {
+    if (row.slug && row.title) map.set(String(row.slug).toLowerCase(), String(row.title));
+  }
+  return map;
+}
+
 /**
  * Paint-only refs from plain text (posts/stories/shorts/DMs without a join table).
  * Title falls back to a readable slug until a composer cache supplies a real title.

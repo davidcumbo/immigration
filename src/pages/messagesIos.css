@@ -255,8 +255,10 @@
 .imsg-line--out .imsg-actions { left: -84px; }
 .imsg-line--in .imsg-actions { right: -84px; }
 
-/* Composer: "+" circle, the field, and — only once there is text — the send pill. */
+/* Composer: "+" circle, the field, and — only once there is text — the send pill.
+   Mention suggest sits ABOVE the row (like group chat), never inside the pill. */
 .imsg-composer { position: relative; z-index: 4; padding: 4px 8px env(safe-area-inset-bottom); background: var(--imsg-bg); }
+.imsg-composerstack { display: flex; flex-direction: column; width: 100%; min-width: 0; }
 .imsg-composerrow { display: flex; align-items: flex-end; gap: 10px; }
 .imsg-plus { width: 40px; height: 40px; }
 .imsg-field {

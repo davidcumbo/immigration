@@ -498,6 +498,7 @@ const en: Record<string, string> = {
   "mentionSomeone": "Mention a companion",
   "mentionNoCompanions": "Accompany someone to mention them",
   "mentionNoMatch": "No companion matches that name",
+  "mentionNoArticle": "No article matches that name",
   "comment": "Comment",
   "share": "Share",
   "post": "Post",

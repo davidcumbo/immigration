@@ -389,8 +389,9 @@ export function RichTextEditor({
         onPick={(item) => {
           if (item.kind === 'article') insertArticleMention(item.article.token);
         }}
-        label={t('mentionSuggestLabel') || 'Artigos'}
-        emptyLabel={t('mentionNoMatch') || 'Nenhum artigo com este nome'}
+        label={t('blogArticles') || 'Artigos'}
+        emptyLabel={t('mentionNoArticle') || 'Nenhum artigo com este nome'}
+        tone="blog"
       />
 
       <EditorContent editor={editor} />

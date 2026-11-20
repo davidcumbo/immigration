@@ -4,6 +4,7 @@ import {
   blogMentionQueryAtCaret,
   blogMentionSegments,
   blogArticlePath,
+  blogMentionsFromPlainText,
   resolveBlogMentionRefs,
 } from './blogMentions';
 import type { BlogMentionCandidate } from './blogMentions';
@@ -56,5 +57,24 @@ describe('blogMentions', () => {
       },
     ]);
     expect(blogArticlePath('nif-guide')).toBe('/blog/nif-guide');
+  });
+
+  it('paints the exact article title when a slug→title map is supplied', () => {
+    const titles = new Map([['nif-guide', 'Guia do NIF']]);
+    expect(blogMentionsFromPlainText('veja &nif-guide', titles)).toEqual([
+      { articleId: 'nif-guide', slug: 'nif-guide', title: 'Guia do NIF' },
+    ]);
+    expect(
+      blogMentionSegments('veja &nif-guide', blogMentionsFromPlainText('veja &nif-guide', titles)),
+    ).toEqual([
+      { kind: 'text', value: 'veja ' },
+      {
+        kind: 'blog',
+        value: 'Guia do NIF',
+        articleId: 'nif-guide',
+        slug: 'nif-guide',
+        title: 'Guia do NIF',
+      },
+    ]);
   });
 });
