@@ -1,5 +1,5 @@
 /**
- * Keep only short highlight cuts from the N'djili (FIH) YouTube tour and emit a
+ * Keep only short highlight cuts from the N'djili (FIH) source film and emit a
  * tiny muted WebM loop + day/night posters for the Business landing.
  *
  * Source: https://www.youtube.com/watch?v=zieIUWGWkMQ
