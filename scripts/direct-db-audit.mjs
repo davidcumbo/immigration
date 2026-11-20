@@ -150,7 +150,8 @@ import path from 'node:path';
 // message_mentions select when painting a page (+1). Sender-only, member-capped at 5.
 // 2026-11-20: 706 — blog article mentions: blog_posts search, comment/message_blog_mentions
 // reads, register_*_blog_mentions RPCs (same public/PostgREST shape as people mentions).
-const BASELINE = 706;
+// 2026-11-20: 707 — +1 blog_posts title hydrate (fetchBlogMentionTitlesBySlug) for DM paint.
+const BASELINE = 707;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
