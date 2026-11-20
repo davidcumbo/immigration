@@ -1102,6 +1102,15 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog a.comment-autho
   font-weight: 700;
   line-height: 1.35;
 }
+/* In-body @people must stay blue here — comment-author-name is forced to foreground above. */
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog a.text-mention {
+  color: var(--color-accent-text);
+  font-weight: 700;
+}
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog a.text-blog-mention {
+  color: var(--color-blog-mention);
+  font-weight: 700;
+}
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog a.text-hashtag {
   color: var(--color-hashtag);
   font-weight: 700;

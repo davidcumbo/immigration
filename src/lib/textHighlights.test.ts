@@ -30,6 +30,24 @@ describe('textHighlights', () => {
     ]);
   });
 
+  it('paints &blog articles green-ready between @ and #', () => {
+    const segs = richTextSegments('lê &nif-guide e #visto', [{ userId: '1', username: 'maria' }], [
+      { articleId: 'a1', slug: 'nif-guide', title: 'Guia do NIF' },
+    ]);
+    expect(segs).toEqual([
+      { kind: 'text', value: 'lê ' },
+      {
+        kind: 'blog',
+        value: 'Guia do NIF',
+        articleId: 'a1',
+        slug: 'nif-guide',
+        title: 'Guia do NIF',
+      },
+      { kind: 'text', value: ' e ' },
+      { kind: 'hashtag', value: '#visto', tag: 'visto' },
+    ]);
+  });
+
   it('builds a search path for a tag', () => {
     expect(hashtagSearchPath('Portugal')).toBe(`/search?q=${encodeURIComponent('#Portugal')}`);
   });

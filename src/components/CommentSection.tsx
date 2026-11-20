@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import { Send, Heart, HeartCrack, X, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from './Avatar';
-import { MentionSuggest } from './MentionSuggest';
+import { MentionSuggest, type MentionSuggestItem } from './MentionSuggest';
 import { RichTextBody } from './RichTextBody';
 import { CommentSkeleton } from './ui/Skeleton';
 import { useLanguage } from '../lib/LanguageContext';
@@ -25,6 +25,13 @@ import {
   resolveMentionIds,
   type MentionCandidate,
 } from '../lib/commentMentions';
+import {
+  applyBlogMentionAtCaret,
+  blogMentionQueryAtCaret,
+  searchBlogMentionCandidates,
+  resolveBlogMentionRefs,
+  type BlogMentionCandidate,
+} from '../lib/blogMentions';
 import { loadMentionCandidates, mentionCandidateMap } from '../lib/mentionCandidates';
 import {
   COMMENT_PAGE_SIZE,
@@ -32,6 +39,7 @@ import {
   flattenCommentNodes,
   mergeCommentPage,
   sortCommentNodes,
+  type CommentBlogMention,
   type CommentMention,
   type CommentNode,
   type CommentRowInput,
@@ -40,15 +48,22 @@ import {
 function CommentBody({
   content,
   mentions,
+  blogMentions,
   onClose,
 }: {
   content: string;
   mentions?: CommentMention[];
+  blogMentions?: CommentBlogMention[];
   onClose: () => void;
 }) {
   return (
     <p className="ui-row-title break-words whitespace-pre-wrap font-normal">
-      <RichTextBody text={content} mentions={mentions} onMentionClick={onClose} />
+      <RichTextBody
+        text={content}
+        mentions={mentions}
+        blogMentions={blogMentions}
+        onMentionClick={onClose}
+      />
     </p>
   );
 }
@@ -160,11 +175,11 @@ interface CommentRowContext {
   onToggleDislike: (comment: Comment) => unknown;
   onTranslate: (text: string) => void;
   onClose: () => void;
-  mentionSuggest: MentionCandidate[];
+  mentionSuggest: MentionSuggestItem[];
   mentionActive: number;
   mentionField: 'compose' | 'reply' | null;
   mentionEmptyLabel: string;
-  pickMention: (item: MentionCandidate) => void;
+  pickMention: (item: MentionSuggestItem) => void;
   refreshMentionSuggest: (text: string, caret: number, field: 'compose' | 'reply') => void;
   setReplyCaret: (n: number) => void;
   setMentionActive: React.Dispatch<React.SetStateAction<number>>;
@@ -261,7 +276,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
             intrinsic width — a long unbroken string (or just deep nesting)
             was pushing the sheet wider than its column and getting clipped. */}
         <div className="min-w-0 flex-1">
-          <CommentBody content={comment.content} mentions={comment.mentions} onClose={onClose} />
+          <CommentBody content={comment.content} mentions={comment.mentions} blogMentions={comment.blogMentions} onClose={onClose} />
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-xs font-medium text-muted-foreground">
               {comment.pending
@@ -447,7 +462,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         : 'post_id';
 
   const [mentionCandidates, setMentionCandidates] = useState<MentionCandidate[]>([]);
-  const [mentionSuggest, setMentionSuggest] = useState<MentionCandidate[]>([]);
+  const [mentionSuggest, setMentionSuggest] = useState<MentionSuggestItem[]>([]);
   const [mentionActive, setMentionActive] = useState(0);
   const [mentionField, setMentionField] = useState<'compose' | 'reply' | null>(null);
   const [composeCaret, setComposeCaret] = useState(0);
@@ -456,6 +471,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     () => mentionCandidateMap(mentionCandidates),
     [mentionCandidates],
   );
+  const blogMentionCacheRef = useRef<Map<string, BlogMentionCandidate>>(new Map());
+  const mentionSuggestSerialRef = useRef(0);
 
   useEffect(() => {
     const viewerId = session?.user?.id;
@@ -472,15 +489,42 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
 
   const refreshMentionSuggest = useCallback(
     (text: string, caret: number, field: 'compose' | 'reply') => {
-      const active = mentionQueryAtCaret(text, caret);
-      if (!active) {
+      const at = mentionQueryAtCaret(text, caret);
+      const amp = blogMentionQueryAtCaret(text, caret);
+      if (!at && !amp) {
         setMentionField(null);
         setMentionSuggest([]);
         return;
       }
       setMentionField(field);
-      setMentionSuggest(filterMentionCandidates(mentionCandidates, active.query));
       setMentionActive(0);
+      const serial = ++mentionSuggestSerialRef.current;
+
+      if (amp && !at) {
+        setMentionSuggest([]);
+        void searchBlogMentionCandidates(amp.query).then((rows) => {
+          if (serial !== mentionSuggestSerialRef.current) return;
+          for (const row of rows) blogMentionCacheRef.current.set(row.token.toLowerCase(), row);
+          setMentionSuggest(rows.map((article) => ({ kind: 'article' as const, article })));
+        });
+        return;
+      }
+
+      const people = filterMentionCandidates(mentionCandidates, at?.query || '').map(
+        (person) => ({ kind: 'person' as const, person }),
+      );
+      setMentionSuggest(people);
+      const q = (at?.query || '').trim();
+      if (q.length >= 2) {
+        void searchBlogMentionCandidates(q).then((rows) => {
+          if (serial !== mentionSuggestSerialRef.current) return;
+          for (const row of rows) blogMentionCacheRef.current.set(row.token.toLowerCase(), row);
+          setMentionSuggest([
+            ...people,
+            ...rows.map((article) => ({ kind: 'article' as const, article })),
+          ]);
+        });
+      }
     },
     [mentionCandidates],
   );
@@ -495,9 +539,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the graph cache lands
   }, [mentionCandidates, refreshMentionSuggest]);
 
-  const pickMention = useCallback((item: MentionCandidate) => {
+  const pickMention = useCallback((item: MentionSuggestItem) => {
+    const apply = (text: string, caret: number) => {
+      if (item.kind === 'person') return applyMentionAtCaret(text, caret, item.person.username);
+      blogMentionCacheRef.current.set(item.article.token.toLowerCase(), item.article);
+      return applyBlogMentionAtCaret(text, caret, item.article.token);
+    };
     if (mentionField === 'compose') {
-      const next = applyMentionAtCaret(newComment, composeCaret, item.username);
+      const next = apply(newComment, composeCaret);
       setNewComment(next.text);
       setComposeCaret(next.caret);
       setMentionField(null);
@@ -505,7 +554,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       return;
     }
     if (mentionField === 'reply') {
-      const next = applyMentionAtCaret(replyText, replyCaret, item.username);
+      const next = apply(replyText, replyCaret);
       setReplyText(next.text);
       setReplyCaret(next.caret);
       setMentionField(null);
@@ -599,7 +648,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       }
 
       const mentionsByComment = new Map<string, CommentMention[]>();
+      const blogMentionsByComment = new Map<string, CommentBlogMention[]>();
       if (pageRows.length > 0) {
+        const commentIds = pageRows.map((c) => c.id);
         try {
           const mentionProfileEmbed = isJourney
             ? 'profile:profiles!turismo_journey_comment_mentions_mentioned_user_id_fkey(username, full_name)'
@@ -607,7 +658,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           const { data: mentionRows, error: mentionError } = await (supabase as any)
             .from(commentMentionsTable)
             .select(`comment_id, mentioned_user_id, ${mentionProfileEmbed}`)
-            .in('comment_id', pageRows.map((c) => c.id));
+            .in('comment_id', commentIds);
           if (fetchRequestRef.current !== requestId) return;
           if (mentionError) {
             console.error('Error fetching comment mentions:', mentionError);
@@ -628,11 +679,43 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           // Mentions are decorative links — never blank the thread if this follow-up fails.
           console.error('Error fetching comment mentions:', mentionErr);
         }
+        try {
+          const blogTable = isJourney
+            ? 'turismo_journey_comment_blog_mentions'
+            : 'comment_blog_mentions';
+          const blogEmbed = isJourney
+            ? 'article:blog_posts!turismo_journey_comment_blog_mentions_article_id_fkey(title, slug)'
+            : 'article:blog_posts!comment_blog_mentions_article_id_fkey(title, slug)';
+          const { data: blogRows, error: blogError } = await (supabase as any)
+            .from(blogTable)
+            .select(`comment_id, article_id, ${blogEmbed}`)
+            .in('comment_id', commentIds);
+          if (fetchRequestRef.current !== requestId) return;
+          if (blogError) {
+            console.error('Error fetching comment blog mentions:', blogError);
+          } else {
+            for (const row of blogRows || []) {
+              const article = Array.isArray(row.article) ? row.article[0] : row.article;
+              const slug = String(article?.slug || '').trim();
+              if (!slug) continue;
+              const list = blogMentionsByComment.get(row.comment_id) || [];
+              list.push({
+                articleId: row.article_id,
+                slug,
+                title: String(article?.title || slug),
+              });
+              blogMentionsByComment.set(row.comment_id, list);
+            }
+          }
+        } catch (blogErr) {
+          console.error('Error fetching comment blog mentions:', blogErr);
+        }
       }
 
       const pageNodes = pageRows.map((row) => {
         const node = commentFromRow(row, postId, likedIds, dislikedIds);
         node.mentions = mentionsByComment.get(row.id) || [];
+        node.blogMentions = blogMentionsByComment.get(row.id) || [];
         return node;
       });
       offsetRef.current = offset + pageRows.length;
@@ -823,6 +906,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         return hit ? { userId: hit.id, username: hit.username } : null;
       })
       .filter((m): m is CommentMention => Boolean(m));
+    const optimisticBlogMentions: CommentBlogMention[] = resolveBlogMentionRefs(
+      content,
+      blogMentionCacheRef.current,
+    ).map((m) => ({ articleId: m.articleId, slug: m.slug, title: m.title }));
+    const blogArticleIds = optimisticBlogMentions.map((m) => m.articleId);
 
     const optimisticComment: Comment = {
       id: tempId,
@@ -836,6 +924,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       isLiked: false,
       isDisliked: false,
       mentions: optimisticMentions,
+      blogMentions: optimisticBlogMentions,
       author: {
         full_name: session.user.user_metadata?.full_name || t('userSingular') || '',
         avatar_url: session.user.user_metadata?.avatar_url || '',
@@ -891,6 +980,15 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           p_journey: isJourney,
         }).then(({ error }: { error: unknown }) => {
           if (error) console.error('Error registering comment mentions:', error);
+        });
+      }
+      if (blogArticleIds.length > 0) {
+        void (supabase as any).rpc('register_comment_blog_mentions', {
+          p_comment_id: tempId,
+          p_article_ids: blogArticleIds,
+          p_journey: isJourney,
+        }).then(({ error }: { error: unknown }) => {
+          if (error) console.error('Error registering comment blog mentions:', error);
         });
       }
     } catch (err) {
@@ -1050,9 +1148,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     setMentionSuggest([]);
   }, []);
 
-  const mentionEmptyLabel = mentionCandidates.length === 0
-    ? (t('mentionNoCompanions') || 'Acompanhe alguém para o poder mencionar')
-    : (t('mentionNoMatch') || 'Nenhum companheiro com este nome');
+  const mentionEmptyLabel = t('mentionNoMatch') || 'Nenhuma pessoa ou artigo com este nome';
 
   const rowContext: CommentRowContext = {
     session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,

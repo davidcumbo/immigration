@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.188** |
-| **Name** | **Topic @mentions + instant blue** |
+| **Version** | **1.0.189** |
+| **Name** | **Blog mentions green + @ blue** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.189 contents
+
+- Comments and group chat: mention published blog articles (`&slug`, green); people `@` stay blue in comment sheets too
+- Unified picker: `@` shows people + articles; `&` searches articles only
 
 ## 1.0.188 contents
 

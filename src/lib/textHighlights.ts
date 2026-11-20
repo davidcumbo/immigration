@@ -1,6 +1,5 @@
 /**
- * In-text highlights: @mentions (linked people) and #hashtags (pink topic tags).
- * Hashtags are display-only — same free-form shape as Paths content tags (2–30).
+ * In-text highlights: @mentions (blue people), &blog (green articles), #hashtags (pink).
  */
 
 import {
@@ -8,6 +7,11 @@ import {
   type CommentMentionRef,
   type MentionSegment,
 } from './commentMentions';
+import {
+  blogMentionSegments,
+  type BlogMentionRef,
+  type BlogMentionSegment,
+} from './blogMentions';
 
 /** Mirrors paths contentTags TAG_RE: letters/digits/_ with optional inner -, 2–30. */
 const TAG_BODY_RE = /^[\p{L}\p{N}_](?:[\p{L}\p{N}_-]{0,28}[\p{L}\p{N}_])?$/u;
@@ -16,6 +20,7 @@ const HASH_TOKEN_RE = /(^|[^\p{L}\p{N}_#])#([\p{L}\p{N}_][\p{L}\p{N}_-]{0,29})/g
 export type RichSegment =
   | { kind: 'text'; value: string }
   | { kind: 'mention'; value: string; userId: string; username: string }
+  | { kind: 'blog'; value: string; articleId: string; slug: string; title: string }
   | { kind: 'hashtag'; value: string; tag: string };
 
 function isHashtagBody(tag: string): boolean {
@@ -33,7 +38,6 @@ export function hashtagSegments(text: string): RichSegment[] {
     const tag = m[2];
     const tokenStart = m.index + m[1].length;
     if (!isHashtagBody(tag)) {
-      // Skip one char past this `#` so a short/invalid tag cannot re-match forever.
       HASH_TOKEN_RE.lastIndex = tokenStart + 1;
       continue;
     }
@@ -47,11 +51,11 @@ export function hashtagSegments(text: string): RichSegment[] {
   return segments.length ? segments : [{ kind: 'text', value: text }];
 }
 
-function expandHashtagsInSegments(parts: MentionSegment[]): RichSegment[] {
+function expandHashtagsInSegments(parts: Array<MentionSegment | BlogMentionSegment | RichSegment>): RichSegment[] {
   const out: RichSegment[] = [];
   for (const part of parts) {
-    if (part.kind === 'mention') {
-      out.push(part);
+    if (part.kind === 'mention' || part.kind === 'blog' || part.kind === 'hashtag') {
+      out.push(part as RichSegment);
       continue;
     }
     out.push(...hashtagSegments(part.value));
@@ -60,16 +64,32 @@ function expandHashtagsInSegments(parts: MentionSegment[]): RichSegment[] {
 }
 
 /**
- * Mentions first (known user ids), then #hashtags inside the leftover plain text.
- * Unknown @tokens stay plain so they can still pick up a # inside them (rare).
+ * People @ first, then &blog articles, then #hashtags in leftover plain text.
  */
 export function richTextSegments(
   text: string,
   mentions: CommentMentionRef[] = [],
+  blogMentions: BlogMentionRef[] = [],
 ): RichSegment[] {
   if (!text) return [];
-  if (!mentions.length) return hashtagSegments(text);
-  return expandHashtagsInSegments(mentionSegments(text, mentions));
+  let parts: Array<MentionSegment | BlogMentionSegment> = mentions.length
+    ? mentionSegments(text, mentions)
+    : [{ kind: 'text', value: text }];
+
+  if (blogMentions.length) {
+    const next: Array<MentionSegment | BlogMentionSegment> = [];
+    for (const part of parts) {
+      if (part.kind !== 'text') {
+        next.push(part);
+        continue;
+      }
+      next.push(...blogMentionSegments(part.value, blogMentions));
+    }
+    parts = next;
+  }
+
+  if (!mentions.length && !blogMentions.length) return hashtagSegments(text);
+  return expandHashtagsInSegments(parts);
 }
 
 /** Search path for a tap on a pink #tag. */

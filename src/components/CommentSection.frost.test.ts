@@ -17,6 +17,8 @@ describe('Comment sheet — media frost', () => {
     expect(surface).toContain('--color-foreground: #ffffff');
     expect(surface).toContain('a.comment-author-name');
     expect(surface).toMatch(/a\.comment-author-name \{[^}]*font-weight: 700/);
+    expect(surface).toContain('a.text-mention');
+    expect(surface).toContain('a.text-blog-mention');
     expect(source).toContain('comment-author-name');
     // comment_mentions adds a comments↔profiles path; bare profiles(...) → PGRST201 / empty sheet.
     expect(source).toContain('profiles!comments_author_id_fkey');

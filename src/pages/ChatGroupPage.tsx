@@ -83,7 +83,7 @@ import { useScreenBack } from '../hooks/useGoBack';
 import { requestUserMedia } from '../lib/permissionAsk';
 import { guideSignal } from '../guide/core';
 import { Avatar } from '../components/Avatar';
-import { MentionSuggest } from '../components/MentionSuggest';
+import { MentionSuggest, type MentionSuggestItem } from '../components/MentionSuggest';
 import { RichTextBody } from '../components/RichTextBody';
 import { MESSAGE_REACTIONS } from '../lib/quickReactions';
 import {
@@ -99,6 +99,15 @@ import {
   type CommentMentionRef,
   type MentionCandidate,
 } from '../lib/commentMentions';
+import {
+  applyBlogMentionAtCaret,
+  blogMentionQueryAtCaret,
+  blogMentionsForDisplay,
+  resolveBlogMentionRefs,
+  searchBlogMentionCandidates,
+  type BlogMentionCandidate,
+  type BlogMentionRef,
+} from '../lib/blogMentions';
 import { loadGroupMentionCandidates } from '../lib/groupMentionCandidates';
 import { mentionCandidateMap } from '../lib/mentionCandidates';
 
@@ -123,6 +132,7 @@ interface Message {
   senderAvatar?: string | null;
   reactions?: { emoji: string; count: number; users: string[] }[];
   mentions?: CommentMentionRef[];
+  blogMentions?: BlogMentionRef[];
 }
 
 function groupMessageReactions(rows: { emoji?: string; user_id?: string }[] | null | undefined) {
@@ -291,11 +301,14 @@ export function ChatGroupPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [mentionCandidates, setMentionCandidates] = useState<MentionCandidate[]>([]);
-  const [mentionSuggest, setMentionSuggest] = useState<MentionCandidate[]>([]);
+  const [mentionSuggest, setMentionSuggest] = useState<MentionSuggestItem[]>([]);
   const [mentionActive, setMentionActive] = useState(false);
   const [mentionIndex, setMentionIndex] = useState(0);
   /** Mentions for a just-sent id when Realtime appends before the optimistic patch. */
   const pendingMessageMentionsRef = useRef<Map<string, CommentMentionRef[]>>(new Map());
+  const pendingBlogMentionsRef = useRef<Map<string, BlogMentionRef[]>>(new Map());
+  const blogMentionCacheRef = useRef<Map<string, BlogMentionCandidate>>(new Map());
+  const mentionSuggestSerialRef = useRef(0);
   const [composerCaret, setComposerCaret] = useState(0);
   const focusMessageId = messageIdFromSearch(
     new URLSearchParams(location.search).get('message'),
@@ -1109,11 +1122,13 @@ export function ChatGroupPage() {
     senderAvatar: msg.is_anonymous ? null : (msg.sender?.avatar_url ?? null),
     reactions: groupMessageReactions(msg.message_reactions),
     mentions: msg.mentions,
+    blogMentions: msg.blogMentions,
   });
 
   const attachMessageMentions = async (rows: Message[]): Promise<Message[]> => {
     const ids = rows.map((m) => m.id).filter(Boolean);
     if (!ids.length) return rows;
+    let next = rows;
     try {
       const { data, error } = await (supabase as any)
         .from('message_mentions')
@@ -1123,24 +1138,52 @@ export function ChatGroupPage() {
         .in('message_id', ids);
       if (error) {
         console.error('Error fetching message mentions:', error);
-        return rows;
+      } else {
+        const byMessage = new Map<string, CommentMentionRef[]>();
+        for (const row of data || []) {
+          const handle = mentionHandle({
+            id: String(row.mentioned_user_id || ''),
+            username: row?.profile?.username,
+            fullName: row?.profile?.full_name,
+          });
+          if (!handle) continue;
+          const list = byMessage.get(row.message_id) || [];
+          list.push({ userId: row.mentioned_user_id, username: handle });
+          byMessage.set(row.message_id, list);
+        }
+        next = next.map((m) => ({ ...m, mentions: byMessage.get(m.id) || m.mentions || [] }));
       }
-      const byMessage = new Map<string, CommentMentionRef[]>();
-      for (const row of data || []) {
-        const handle = mentionHandle({
-          id: String(row.mentioned_user_id || ''),
-          username: row?.profile?.username,
-          fullName: row?.profile?.full_name,
-        });
-        if (!handle) continue;
-        const list = byMessage.get(row.message_id) || [];
-        list.push({ userId: row.mentioned_user_id, username: handle });
-        byMessage.set(row.message_id, list);
-      }
-      return rows.map((m) => ({ ...m, mentions: byMessage.get(m.id) || m.mentions || [] }));
     } catch (err) {
       console.error('Error attaching message mentions:', err);
-      return rows;
+    }
+    try {
+      const { data, error } = await (supabase as any)
+        .from('message_blog_mentions')
+        .select(
+          'message_id, article_id, article:blog_posts!message_blog_mentions_article_id_fkey(title, slug)',
+        )
+        .in('message_id', ids);
+      if (error) {
+        console.error('Error fetching message blog mentions:', error);
+        return next;
+      }
+      const byMessage = new Map<string, BlogMentionRef[]>();
+      for (const row of data || []) {
+        const article = Array.isArray(row.article) ? row.article[0] : row.article;
+        const slug = String(article?.slug || '').trim();
+        if (!slug) continue;
+        const list = byMessage.get(row.message_id) || [];
+        list.push({
+          articleId: row.article_id,
+          slug,
+          title: String(article?.title || slug),
+        });
+        byMessage.set(row.message_id, list);
+      }
+      return next.map((m) => ({ ...m, blogMentions: byMessage.get(m.id) || m.blogMentions || [] }));
+    } catch (err) {
+      console.error('Error attaching message blog mentions:', err);
+      return next;
     }
   };
 
@@ -1316,14 +1359,36 @@ export function ChatGroupPage() {
         formatted = { ...formatted, mentions: pending };
         pendingMessageMentionsRef.current.delete(formatted.id);
       }
+      const pendingBlog = pendingBlogMentionsRef.current.get(formatted.id);
+      if (pendingBlog?.length && !(formatted.blogMentions && formatted.blogMentions.length > 0)) {
+        formatted = { ...formatted, blogMentions: pendingBlog };
+        pendingBlogMentionsRef.current.delete(formatted.id);
+      }
       setMessages((previous) => {
         const existing = previous.find((m) => m.id === formatted.id);
-        // Keep optimistic @ paint if Realtime arrived without message_mentions yet.
-        if (existing?.mentions?.length && !(formatted.mentions && formatted.mentions.length > 0)) {
+        // Keep optimistic @ / & paint if Realtime arrived without mention rows yet.
+        if (
+          (existing?.mentions?.length && !(formatted.mentions && formatted.mentions.length > 0))
+          || (existing?.blogMentions?.length && !(formatted.blogMentions && formatted.blogMentions.length > 0))
+        ) {
           return previous;
         }
-        if (existing && formatted.mentions && formatted.mentions.length > 0 && !(existing.mentions?.length)) {
-          return previous.map((m) => (m.id === formatted.id ? { ...m, mentions: formatted.mentions } : m));
+        if (
+          existing
+          && (
+            (formatted.mentions && formatted.mentions.length > 0 && !(existing.mentions?.length))
+            || (formatted.blogMentions && formatted.blogMentions.length > 0 && !(existing.blogMentions?.length))
+          )
+        ) {
+          return previous.map((m) => (
+            m.id === formatted.id
+              ? {
+                  ...m,
+                  mentions: formatted.mentions?.length ? formatted.mentions : m.mentions,
+                  blogMentions: formatted.blogMentions?.length ? formatted.blogMentions : m.blogMentions,
+                }
+              : m
+          ));
         }
         return appendInOrder(previous, formatted);
       });
@@ -1454,15 +1519,42 @@ export function ChatGroupPage() {
 
   const refreshMentionSuggest = useCallback(
     (text: string, caret: number) => {
-      const active = mentionQueryAtCaret(text, caret);
-      if (!active) {
+      const at = mentionQueryAtCaret(text, caret);
+      const amp = blogMentionQueryAtCaret(text, caret);
+      if (!at && !amp) {
         setMentionActive(false);
         setMentionSuggest([]);
         return;
       }
       setMentionActive(true);
       setMentionIndex(0);
-      setMentionSuggest(filterMentionCandidates(mentionCandidates, active.query));
+      const serial = ++mentionSuggestSerialRef.current;
+
+      if (amp && !at) {
+        setMentionSuggest([]);
+        void searchBlogMentionCandidates(amp.query).then((rows) => {
+          if (serial !== mentionSuggestSerialRef.current) return;
+          for (const row of rows) blogMentionCacheRef.current.set(row.token.toLowerCase(), row);
+          setMentionSuggest(rows.map((article) => ({ kind: 'article' as const, article })));
+        });
+        return;
+      }
+
+      const people = filterMentionCandidates(mentionCandidates, at?.query || '').map(
+        (person) => ({ kind: 'person' as const, person }),
+      );
+      setMentionSuggest(people);
+      const q = (at?.query || '').trim();
+      if (q.length >= 2) {
+        void searchBlogMentionCandidates(q).then((rows) => {
+          if (serial !== mentionSuggestSerialRef.current) return;
+          for (const row of rows) blogMentionCacheRef.current.set(row.token.toLowerCase(), row);
+          setMentionSuggest([
+            ...people,
+            ...rows.map((article) => ({ kind: 'article' as const, article })),
+          ]);
+        });
+      }
     },
     [mentionCandidates],
   );
@@ -1473,8 +1565,13 @@ export function ChatGroupPage() {
   }, []);
 
   const pickMention = useCallback(
-    (item: MentionCandidate) => {
-      const next = applyMentionAtCaret(inputText, composerCaret, item.username);
+    (item: MentionSuggestItem) => {
+      const next = item.kind === 'person'
+        ? applyMentionAtCaret(inputText, composerCaret, item.person.username)
+        : (
+            blogMentionCacheRef.current.set(item.article.token.toLowerCase(), item.article),
+            applyBlogMentionAtCaret(inputText, composerCaret, item.article.token)
+          );
       setInputText(next.text);
       setComposerCaret(next.caret);
       clearMentionSuggest();
@@ -1534,6 +1631,10 @@ export function ChatGroupPage() {
       ? resolveMentionRefs(text, mentionByUsername)
       : [];
     const mentionIds = optimisticMentions.map((m) => m.userId);
+    const optimisticBlogMentions: BlogMentionRef[] = !isAnonymous
+      ? resolveBlogMentionRefs(text, blogMentionCacheRef.current)
+      : [];
+    const blogArticleIds = optimisticBlogMentions.map((m) => m.articleId);
 
     setIsUploading(true);
     try {
@@ -1568,16 +1669,35 @@ export function ChatGroupPage() {
           if (error) console.error('Error registering message mentions:', error);
         });
       }
+      if (blogArticleIds.length > 0 && result?.id) {
+        pendingBlogMentionsRef.current.set(result.id, optimisticBlogMentions);
+        void (supabase as any).rpc('register_message_blog_mentions', {
+          p_message_id: result.id,
+          p_article_ids: blogArticleIds,
+        }).then(({ error }: { error: unknown }) => {
+          if (error) console.error('Error registering message blog mentions:', error);
+        });
+      }
 
-      // Realtime usually appends the row; seed @ paint now (or stash for append).
-      if (result?.id && optimisticMentions.length > 0) {
+      // Realtime usually appends the row; seed @ / & paint now (or stash for append).
+      if (result?.id && (optimisticMentions.length > 0 || optimisticBlogMentions.length > 0)) {
         setMessages((previous) => {
           if (!previous.some((m) => m.id === result.id)) {
-            pendingMessageMentionsRef.current.set(result.id, optimisticMentions);
+            if (optimisticMentions.length) pendingMessageMentionsRef.current.set(result.id, optimisticMentions);
+            if (optimisticBlogMentions.length) pendingBlogMentionsRef.current.set(result.id, optimisticBlogMentions);
             return previous;
           }
           pendingMessageMentionsRef.current.delete(result.id);
-          return previous.map((m) => (m.id === result.id ? { ...m, mentions: optimisticMentions } : m));
+          pendingBlogMentionsRef.current.delete(result.id);
+          return previous.map((m) => (
+            m.id === result.id
+              ? {
+                  ...m,
+                  mentions: optimisticMentions.length ? optimisticMentions : m.mentions,
+                  blogMentions: optimisticBlogMentions.length ? optimisticBlogMentions : m.blogMentions,
+                }
+              : m
+          ));
         });
       }
 
@@ -2592,7 +2712,7 @@ export function ChatGroupPage() {
                                     <p className="topic-message-text mt-1">
                                       <RichTextBody
                                         text={msg.text}
-                                        mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)}
+                                        mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)} blogMentions={blogMentionsForDisplay(msg.text, msg.blogMentions, blogMentionCacheRef.current)}
                                       />
                                     </p>
                                   )}
@@ -2616,7 +2736,7 @@ export function ChatGroupPage() {
                                       <span className="topic-message-text">
                                         <RichTextBody
                                           text={msg.text}
-                                          mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)}
+                                          mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)} blogMentions={blogMentionsForDisplay(msg.text, msg.blogMentions, blogMentionCacheRef.current)}
                                         />
                                       </span>
                                     </p>
@@ -2626,7 +2746,7 @@ export function ChatGroupPage() {
                                 <span className="topic-message-text">
                                   <RichTextBody
                                     text={msg.text}
-                                    mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)}
+                                    mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)} blogMentions={blogMentionsForDisplay(msg.text, msg.blogMentions, blogMentionCacheRef.current)}
                                   />
                                 </span>
                               )}
@@ -2935,12 +3055,8 @@ export function ChatGroupPage() {
                           items={mentionSuggest}
                           activeIndex={mentionIndex}
                           onPick={pickMention}
-                          label={t('mentionSuggestLabel') || 'Membros'}
-                          emptyLabel={
-                            mentionCandidates.length === 0
-                              ? (t('mentionNoGroupMembers') || 'Ainda não há membros para mencionar')
-                              : (t('mentionNoMatch') || 'Nenhum membro com este nome')
-                          }
+                          label={t('mentionSuggestLabel') || 'Mencionar'}
+                          emptyLabel={t('mentionNoMatch') || 'Nenhuma pessoa ou artigo com este nome'}
                         />
                         <textarea
                           ref={composerRef}
