@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.194** |
-| **Name** | **Casos desk — DashKit professional panel** |
+| **Version** | **1.0.195** |
+| **Name** | **Sala do Caso DashKit desk** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.195 contents
+
+- Advocacia → Sala do Caso rebuilt on DashKit (KPIs, approvals, docs, desk cases)
+- Advocacia exit control is icon-only (no Visão geral pill in the practice tabs)
 
 ## 1.0.194 contents
 
