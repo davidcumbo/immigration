@@ -11,7 +11,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.207 contents
 
-- Business landing background is **N'djili (FIH, Kinshasa)** — ~16s muted WebM from four short YouTube cuts (not the full tour), local day/night grade
+- Business landing background is **N'djili (FIH, Kinshasa)** — ~16s muted WebM from four short cuts of the source film (not the full tour), local day/night grade
 
 ## 1.0.206 contents
 

@@ -9,7 +9,7 @@ type Props = {
 };
 
 /**
- * N'djili (FIH, Kinshasa) — short highlight loop cut from
+ * N'djili (FIH, Kinshasa) — short highlight loop cut from the source film
  * https://www.youtube.com/watch?v=zieIUWGWkMQ (~16s, muted, self-hosted WebM).
  * Day/night follows the viewer local clock via CSS grade + poster swap.
  */
