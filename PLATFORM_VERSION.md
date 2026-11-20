@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.196** |
-| **Name** | **Panfilo.ai rail shortcut** |
+| **Version** | **1.0.197** |
+| **Name** | **Novo caso: manual ou ligar perfil** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.197 contents
+
+- Advocacia → Casos: "+ Novo caso" chooses Preenchimento manual vs Ligar a um perfil
+- Manual opens the form without invite; link uses @ people search, prefills name, then invite + notify
+- Search ranks mutual/org accompany with the firm’s HIMMIH page (then the staff caller’s graph)
+- RPC `business_relocation_search_people` + Worker allowlist
 
 ## 1.0.196 contents
 
