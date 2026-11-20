@@ -78,6 +78,9 @@ export default defineConfig(({mode}) => {
       format: 'es',
     },
     build: {
+      // Skip per-chunk gzip reporting — on low-RAM Windows boxes the reporter's
+      // zlib pass throws "insufficient memory" after a full transform (1.0.186).
+      reportCompressedSize: false,
       chunkSizeWarningLimit: 1200,
       rollupOptions: {
         // Three documents, one bundle graph: index.html (HIMMIH, with a host router that also
