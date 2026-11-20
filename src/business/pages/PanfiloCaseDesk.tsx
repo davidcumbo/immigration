@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Check, ClipboardList, FileWarning, Inbox, MessageSquare, X } from 'lucide-react';
 import { panfiloPost, rpc, BusinessApiError } from '../api';
 import { useBusiness } from '../BusinessContext';
 import { ErrorNote, Spinner } from '../ui';
 import { useBusinessT } from '../i18n';
+import {
+  DashCard, DashCluster, DashFigure, DashGreeting, DashGrid, DashPage, DashSkeleton,
+} from '../../dashboard/DashKit';
+import { formatCount } from '../format';
 
 interface CaseDeskSnapshot {
   available?: boolean;
@@ -73,10 +78,8 @@ async function deskToolRows<T>(orgId: string, tool: string): Promise<T[]> {
 }
 
 /**
- * Business Agent consultant desk — cases, pending docs, HITL approval queue.
- * Same agent as /panfilo chat; this page is the human gate for outbound actions.
- * All reads/writes go through /api/biz (cookie session). The social Supabase client
- * is never used here — Business has no anon key in the bundle.
+ * Advocacia → Sala do Caso: human gate for Panfilo approvals, docs and desk cases.
+ * Same DashKit as Visão geral / Casos.
  */
 export function PanfiloCaseDesk() {
   const { organization } = useBusiness();
@@ -152,131 +155,192 @@ export function PanfiloCaseDesk() {
 
   if (!orgId) return <ErrorNote message={t('error.generic')} />;
   if (loading && !desk && cases.length === 0 && approvals.length === 0) {
-    return <div className="flex justify-center py-16"><Spinner /></div>;
+    return <DashSkeleton blocks={[{ span: 12, height: 72 }, { span: 4, height: 180 }, { span: 4, height: 180 }, { span: 4, height: 180 }, { span: 12, height: 240 }] as const} />;
   }
 
   const documentIssues = desk?.documentIssues ?? [];
+  const openCases = desk?.openCases ?? cases.length;
+  const pendingDocs = desk?.pendingDocuments ?? documentIssues.length;
+  const pendingApprovals = desk?.pendingApprovals ?? approvals.length;
+  const openTasks = desk?.openTasks ?? 0;
+  const uploads = desk?.uploads ?? 0;
+  const forms = desk?.forms ?? 0;
+
+  let order = 0;
+  const next = () => order++;
 
   return (
-    <div className="space-y-8 text-biz-text">
-      <header>
-        <h1 className="text-2xl font-black">{t('panfilo.desk.title')}</h1>
-        <p className="mt-2 text-sm text-biz-muted">
-          {t('panfilo.desk.lead')}{' '}
-          <Link to="/advocacia/panfilo" className="font-semibold text-biz-accent-text no-underline hover:opacity-80">
-            /advocacia/panfilo
-          </Link>
-          .
-        </p>
-      </header>
-
-      {desk ? (
-        <section className="rounded-[var(--ui-radius)] border border-biz-border bg-biz-surface p-4">
-          <h2 className="font-bold">{t('panfilo.desk.inbox')}</h2>
-          <p className="mt-2 text-sm text-biz-text">
-            {t('panfilo.desk.inboxLine', {
-              uploads: desk.uploads ?? 0,
-              forms: desk.forms ?? 0,
-              openCases: desk.openCases ?? 0,
-              openTasks: desk.openTasks ?? 0,
-              owned: desk.tasksWithOwner != null ? t('panfilo.desk.ownedTasks', { n: desk.tasksWithOwner }) : '',
-              cycle: desk.cycleTimeDays != null ? t('panfilo.desk.cycleDays', { n: desk.cycleTimeDays }) : '',
-            })}
-          </p>
-          <p className="mt-2 text-sm text-biz-muted">
-            {t('panfilo.desk.limits')}
-            {desk.documentGapPercent != null ? ` ${t('panfilo.desk.docGap', { n: desk.documentGapPercent })}` : ''}
-            {' '}{t('panfilo.desk.notVisa')}
-            {desk.signed === false ? ` ${t('panfilo.desk.notSigned')}` : ''}
-          </p>
-          {desk.deadlines && desk.deadlines.length > 0 ? (
-            <ul className="mt-3 space-y-2">
-              {desk.deadlines.map((item) => (
-                <li key={`${item.title}-${item.dueAt}`} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="font-bold">{item.title}</span>
-                  <span className={item.overdue ? 'text-biz-danger' : 'text-biz-muted'}>{item.dueAt}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
-      ) : null}
+    <DashPage testId="business-panfilo-desk">
+      <DashGreeting
+        text={t('advocacia.sala.panelTitle')}
+        subtitle={(
+          <>
+            {t('panfilo.desk.lead')}{' '}
+            <Link to="/advocacia/panfilo" className="font-semibold text-biz-accent-text no-underline hover:opacity-80">
+              {t('advocacia.tab.panfilo')}
+            </Link>
+            .
+          </>
+        )}
+        actions={(
+          <div className="dash-actions">
+            <Link to="/advocacia/panfilo" className="dash-btn dash-btn--accent">
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              {t('advocacia.sala.openChat')}
+            </Link>
+            <Link to="/advocacia/casos" className="dash-btn">
+              <ClipboardList className="h-4 w-4" aria-hidden="true" />
+              {t('advocacia.tab.casos')}
+            </Link>
+          </div>
+        )}
+      />
 
       {error ? <ErrorNote message={error} onRetry={() => { void refresh(); }} /> : null}
 
-      <section className="rounded-[var(--ui-radius)] border border-biz-border bg-biz-surface p-4">
-        <h2 className="font-bold">{t('panfilo.desk.approvals')}</h2>
-        <ul className="mt-3 space-y-3">
-          {approvals.map((row) => (
-            <li key={row.id} className="border-b border-biz-border pb-3 last:border-0">
-              <p className="text-sm font-bold">{row.tool_name}</p>
-              <p className="text-sm text-biz-text">{row.summary}</p>
-              <div className="mt-2 flex gap-2">
-                <button
-                  type="button"
-                  disabled={busyId === row.id}
-                  className="biz-btn-primary disabled:opacity-60"
-                  onClick={() => void onDecide(row.id, 'approved')}
-                >
-                  {t('panfilo.desk.approve')}
-                </button>
-                <button
-                  type="button"
-                  disabled={busyId === row.id}
-                  className="biz-btn disabled:opacity-60"
-                  onClick={() => void onDecide(row.id, 'rejected')}
-                >
-                  {t('panfilo.desk.reject')}
-                </button>
-              </div>
-            </li>
-          ))}
+      <DashGrid>
+        <DashCluster span={4}>
+          <DashCard index={next()} lift tone={pendingApprovals > 0 ? 'accent' : 'default'} title={t('advocacia.sala.statApprovals')}
+            action={<span className="dash-icon-btn" aria-hidden="true"><Inbox className="h-4 w-4" /></span>}>
+            <DashFigure value={pendingApprovals} format={formatCount} small />
+            <p className="dash-card-desc">{t('advocacia.sala.statApprovalsHint')}</p>
+          </DashCard>
+          <DashCard index={next()} lift tone={pendingDocs > 0 ? 'accent' : 'default'} title={t('advocacia.sala.statDocuments')}
+            action={<span className="dash-icon-btn" aria-hidden="true"><FileWarning className="h-4 w-4" /></span>}>
+            <DashFigure value={pendingDocs} format={formatCount} small />
+            <p className="dash-card-desc">{t('advocacia.sala.statDocumentsHint', { uploads, forms })}</p>
+          </DashCard>
+          <DashCard index={next()} lift title={t('advocacia.sala.statOpenCases')}
+            action={<span className="dash-icon-btn" aria-hidden="true"><ClipboardList className="h-4 w-4" /></span>}>
+            <DashFigure value={openCases} format={formatCount} small />
+            <p className="dash-card-desc">{t('advocacia.sala.statOpenCasesHint', { tasks: openTasks })}</p>
+          </DashCard>
+          <DashCard index={next()} lift title={t('advocacia.sala.statCycle')}>
+            {desk?.cycleTimeDays != null
+              ? <DashFigure value={desk.cycleTimeDays} format={(n) => t('advocacia.sala.cycleDaysValue', { n: Math.round(n) })} small />
+              : <p className="dash-figure dash-figure--text">—</p>}
+            <p className="dash-card-desc">{t('advocacia.sala.statCycleHint')}</p>
+          </DashCard>
+        </DashCluster>
+
+        <DashCard span={4} index={next()} title={t('panfilo.desk.approvals')} description={t('advocacia.sala.approvalsBody')}>
           {approvals.length === 0 ? (
-            <li className="text-sm text-biz-muted">{t('panfilo.desk.noApprovals')}</li>
-          ) : null}
-        </ul>
-      </section>
+            <p className="dash-empty">{t('panfilo.desk.noApprovals')}</p>
+          ) : (
+            <ul className="dash-rows">
+              {approvals.map((row) => (
+                <li key={row.id} className="dash-row !items-start">
+                  <span className="dash-row-main min-w-0">
+                    <span className="dash-row-title">{row.tool_name}</span>
+                    <span className="dash-row-desc">{row.summary}</span>
+                    <span className="dash-actions mt-2">
+                      <button
+                        type="button"
+                        disabled={busyId === row.id}
+                        className="dash-btn dash-btn--accent disabled:opacity-60"
+                        onClick={() => void onDecide(row.id, 'approved')}
+                      >
+                        <Check className="h-4 w-4" aria-hidden="true" />{t('panfilo.desk.approve')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === row.id}
+                        className="dash-btn disabled:opacity-60"
+                        onClick={() => void onDecide(row.id, 'rejected')}
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />{t('panfilo.desk.reject')}
+                      </button>
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashCard>
 
-      <section className="rounded-[var(--ui-radius)] border border-biz-border bg-biz-surface p-4">
-        <h2 className="font-bold">{t('panfilo.desk.documents')}</h2>
-        <ul className="mt-3 space-y-2">
-          {documentIssues.map((doc, index) => (
-            <li
-              key={`${doc.documentType}-${doc.status}-${index}`}
-              className="flex items-center justify-between gap-3 border-b border-biz-border pb-2 text-sm last:border-0"
-            >
-              <span>{doc.documentType || t('panfilo.desk.document')}</span>
-              <span className="text-biz-muted">{doc.status}{doc.issues.length ? ` · ${doc.issues.join(', ')}` : ''}</span>
-            </li>
-          ))}
+        <DashCard span={4} index={next()} title={t('panfilo.desk.documents')} description={t('advocacia.sala.documentsBody')}>
           {documentIssues.length === 0 ? (
-            <li className="text-sm text-biz-muted">{t('panfilo.desk.noDocuments')}</li>
-          ) : null}
-        </ul>
-      </section>
+            <p className="dash-empty">{t('panfilo.desk.noDocuments')}</p>
+          ) : (
+            <ul className="dash-rows">
+              {documentIssues.map((doc, index) => (
+                <li key={`${doc.documentType}-${doc.status}-${index}`} className="dash-row">
+                  <span className="dash-row-main">
+                    <span className="dash-row-title">{doc.documentType || t('panfilo.desk.document')}</span>
+                    <span className="dash-row-desc">{doc.status}{doc.issues.length ? ` · ${doc.issues.join(', ')}` : ''}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashCard>
 
-      <section className="rounded-[var(--ui-radius)] border border-biz-border bg-biz-surface p-4">
-        <h2 className="font-bold">{t('panfilo.desk.cases')}</h2>
-        <ul className="mt-3 space-y-2">
-          {cases.map((c) => (
-            <li
-              key={c.id}
-              className="flex items-center justify-between gap-3 border-b border-biz-border pb-2 text-sm last:border-0"
-            >
-              <span className="font-bold">{c.title || c.case_type}</span>
-              <span className="text-biz-muted">
-                {c.status}
-                {typeof c.approvals_pending === 'number' && c.approvals_pending > 0
-                  ? ` · ${t('panfilo.desk.pendingCount', { n: c.approvals_pending })}`
-                  : ''}
-              </span>
-            </li>
-          ))}
+        <DashCard span={4} index={next()} title={t('panfilo.desk.inbox')} description={t('advocacia.sala.inboxBody')}>
+          {desk ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-biz-text">
+                {t('panfilo.desk.inboxLine', {
+                  uploads,
+                  forms,
+                  openCases,
+                  openTasks,
+                  owned: desk.tasksWithOwner != null ? t('panfilo.desk.ownedTasks', { n: desk.tasksWithOwner }) : '',
+                  cycle: desk.cycleTimeDays != null ? t('panfilo.desk.cycleDays', { n: desk.cycleTimeDays }) : '',
+                })}
+              </p>
+              <p className="text-xs text-biz-muted">
+                {t('panfilo.desk.limits')}
+                {desk.documentGapPercent != null ? ` ${t('panfilo.desk.docGap', { n: desk.documentGapPercent })}` : ''}
+                {' '}{t('panfilo.desk.notVisa')}
+                {desk.signed === false ? ` ${t('panfilo.desk.notSigned')}` : ''}
+              </p>
+              {desk.deadlines && desk.deadlines.length > 0 ? (
+                <ul className="dash-rows">
+                  {desk.deadlines.map((item) => (
+                    <li key={`${item.title}-${item.dueAt}`} className="dash-row">
+                      <span className="dash-row-main">
+                        <span className="dash-row-title">{item.title}</span>
+                        <span className={item.overdue ? 'dash-row-desc text-biz-danger' : 'dash-row-desc'}>{item.dueAt}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : loading ? (
+            <div className="flex justify-center py-6"><Spinner /></div>
+          ) : (
+            <p className="dash-empty">{t('advocacia.sala.inboxUnavailable')}</p>
+          )}
+        </DashCard>
+
+        <DashCard span={12} index={next()} title={t('panfilo.desk.cases')} description={t('advocacia.sala.casesBody')}
+          action={<Link to="/advocacia/casos" className="dash-btn">{t('advocacia.sala.seeRelocation')}</Link>}>
           {cases.length === 0 ? (
-            <li className="text-sm text-biz-muted">{t('panfilo.desk.noCases')}</li>
-          ) : null}
-        </ul>
-      </section>
-    </div>
+            <p className="dash-empty">{t('panfilo.desk.noCases')}</p>
+          ) : (
+            <ul className="dash-rows">
+              {cases.map((c) => (
+                <li key={c.id} className="dash-row">
+                  <span className="dash-row-main">
+                    <span className="dash-row-title">{c.title || c.case_type}</span>
+                    <span className="dash-row-desc">
+                      {c.status}
+                      {c.destination_country ? ` · ${c.destination_country}` : ''}
+                      {typeof c.checklist_pending === 'number' && c.checklist_pending > 0
+                        ? ` · ${t('advocacia.sala.checklistPending', { n: c.checklist_pending })}`
+                        : ''}
+                    </span>
+                  </span>
+                  {typeof c.approvals_pending === 'number' && c.approvals_pending > 0 ? (
+                    <span className="dash-chip">{t('panfilo.desk.pendingCount', { n: c.approvals_pending })}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashCard>
+      </DashGrid>
+    </DashPage>
   );
 }

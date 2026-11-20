@@ -83,7 +83,7 @@ function TopNav() {
   );
 }
 
-/** While in Advocacia, primary pills give way to the practice tabs; leave via Visão geral. */
+/** While in Advocacia, primary pills give way to the practice tabs; icon exits to Business home. */
 function AdvocaciaTopNav() {
   const { t } = useBusinessT();
   return (
@@ -91,13 +91,12 @@ function AdvocaciaTopNav() {
       <NavLink
         to="/"
         end
-        className="biz-btn shrink-0 !px-2.5 !py-1.5 text-xs"
-        title={t('advocacia.backToBusiness')}
-        aria-label={t('advocacia.backToBusiness')}
+        className="dash-icon-btn shrink-0"
+        title={t('advocacia.exitAdvocacia')}
+        aria-label={t('advocacia.exitAdvocacia')}
         data-testid="advocacia-back-overview"
       >
-        <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
-        <span className="hidden sm:inline">{t('advocacia.backToBusiness')}</span>
+        <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
       </NavLink>
       <div className="min-w-0 flex-1 overflow-x-auto">
         <AdvocaciaTabsNav />
@@ -284,7 +283,7 @@ export function BusinessShell({ children }: { children: ReactNode }) {
             <nav aria-label={t('advocacia.tabsLabel')} className="flex flex-col gap-0.5 border-b border-biz-border pb-3">
               <NavLink to="/" end className="biz-nav-link" onClick={closeDrawer}>
                 <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{t('advocacia.backToBusiness')}</span>
+                <span className="truncate">{t('advocacia.exitAdvocacia')}</span>
               </NavLink>
               {ADVOCACIA_DRAWER_LINKS.map((item) => (
                 <NavLink key={item.to} to={item.to} end={item.end} className="biz-nav-link" onClick={closeDrawer}>
