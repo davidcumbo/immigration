@@ -62,6 +62,8 @@ import { lightboxStoriesAllowed, type StoryAllowance } from '../lib/storiesStrip
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { storiesStartWithSound, usePlaybackMuted } from '../lib/playbackPrefs';
 import { mediaSrc } from '../lib/platform';
+import { blogMentionsFromPlainText } from '../lib/blogMentions';
+import { RichTextBody } from './RichTextBody';
 
 /** Coverflow opened an ads-only strip card — no organic story id to anchor on. */
 export const STORIES_AD_PREVIEW_ID = '__stories_ad_preview__';
@@ -1503,7 +1505,12 @@ export function StoryLightbox({
                           would show it twice. */}
                       {s.description && !slideIsText && !slideIsPoll && (
                         <p className="text-sm font-bold text-white leading-tight max-h-24 overflow-y-auto scrollbar-hide">
-                          {s.description}
+                          <RichTextBody
+                            text={s.description}
+                            blogMentions={blogMentionsFromPlainText(s.description)}
+                            className="text-inherit"
+                            blogClassName="text-blog-mention hover:underline"
+                          />
                         </p>
                       )}
                       {s.help_request_id && (

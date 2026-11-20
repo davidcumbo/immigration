@@ -26,8 +26,10 @@ import {
 } from 'lucide-react';
 import './messagesIos.css';
 import { Avatar } from '../components/Avatar';
+import { MentionSuggest } from '../components/MentionSuggest';
 import { PaymentModal } from '../components/PaymentModal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { RichTextBody } from '../components/RichTextBody';
 import { UiEmptyState } from '../components/ui/Surface';
 import { motion, AnimatePresence } from 'motion/react';
 import { Skeleton, MessageSkeleton } from '../components/ui/Skeleton';
@@ -40,6 +42,8 @@ import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { messageApi, describeSocialError } from '../lib/socialApi';
 import { useImageCropper } from '../components/useImageCropper';
+import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
+import { blogMentionsFromPlainText } from '../lib/blogMentions';
 import {
   messageTableFor,
   supportsReplies,
@@ -313,6 +317,8 @@ export function MessagesPage({
       : undefined;
     return typeof draft === 'string' ? draft : '';
   });
+  const articleMentions = useArticleMentionComposer();
+  const [composerCaret, setComposerCaret] = useState(0);
   const [loading, setLoading] = useState(() => !cachedConversations);
   const [loadingMessages, setLoadingMessages] = useState(() => !initialThread && Boolean(initialSelected));
   // Cursor pagination state. `messageCursor` points at the oldest row currently
@@ -1570,7 +1576,7 @@ export function MessagesPage({
                                     </div>
                                   )}
                                   {hasText && <p className="select-none whitespace-pre-wrap break-words">
-                                    {msg.message?.split(/(EDXIMMIG-USR-[A-Z0-9]+)/g).map((part: string, i: number) => 
+                                    {msg.message?.split(/(EDXIMMIG-USR-[A-Z0-9]+)/g).map((part: string, i: number) =>
                                       part.match(/EDXIMMIG-USR-[A-Z0-9]+/) ? (
                                         <button
                                           key={i}
@@ -1583,7 +1589,13 @@ export function MessagesPage({
                                         >
                                           {part}
                                         </button>
-                                      ) : part
+                                      ) : (
+                                        <RichTextBody
+                                          key={i}
+                                          text={part}
+                                          blogMentions={blogMentionsFromPlainText(part)}
+                                        />
+                                      )
                                     )}
                                   </p>}
 
@@ -1707,19 +1719,67 @@ export function MessagesPage({
                     {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : <Plus size={22} strokeWidth={2.4} />}
                   </label>
                   <div className="imsg-field">
+                    <MentionSuggest
+                      open={articleMentions.open}
+                      items={articleMentions.items}
+                      activeIndex={articleMentions.activeIndex}
+                      onPick={(item) => {
+                        const next = articleMentions.applyPick(item, newMessage, composerCaret);
+                        setNewMessage(next.text);
+                        setComposerCaret(next.caret);
+                      }}
+                      label={t('blogArticles') || 'Artigos'}
+                      emptyLabel={t('mentionNoMatch') || 'Nenhum artigo com este nome'}
+                    />
                     <textarea
                       value={newMessage}
                       onChange={(e) => {
-                        setNewMessage(e.target.value);
+                        const value = e.target.value;
+                        const caret = e.target.selectionStart ?? value.length;
+                        setNewMessage(value);
+                        setComposerCaret(caret);
+                        articleMentions.refresh(value, caret);
                         e.target.style.height = 'auto';
                         e.target.style.height = e.target.scrollHeight + 'px';
                       }}
+                      onSelect={(e) => {
+                        const caret = e.currentTarget.selectionStart ?? 0;
+                        setComposerCaret(caret);
+                        articleMentions.refresh(newMessage, caret);
+                      }}
                       onKeyDown={(e) => {
+                        if (articleMentions.open && articleMentions.items.length > 0) {
+                          if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            articleMentions.setActiveIndex((i) => Math.min(i + 1, articleMentions.items.length - 1));
+                            return;
+                          }
+                          if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            articleMentions.setActiveIndex((i) => Math.max(i - 1, 0));
+                            return;
+                          }
+                          if (e.key === 'Enter' || e.key === 'Tab') {
+                            e.preventDefault();
+                            const pick = articleMentions.items[articleMentions.activeIndex] ?? articleMentions.items[0];
+                            if (pick) {
+                              const next = articleMentions.applyPick(pick, newMessage, composerCaret);
+                              setNewMessage(next.text);
+                              setComposerCaret(next.caret);
+                            }
+                            return;
+                          }
+                          if (e.key === 'Escape') {
+                            articleMentions.clear();
+                            return;
+                          }
+                        }
                         if (e.key === 'Enter' && !e.shiftKey) {
                           e.preventDefault();
                           handleSendMessage();
                         }
                       }}
+                      onBlur={() => articleMentions.clear()}
                       rows={1}
                       placeholder={t('writeAMessagePlaceholder')}
                     />

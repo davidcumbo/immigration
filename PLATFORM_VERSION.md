@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.189** |
-| **Name** | **Blog mentions green + @ blue** |
+| **Version** | **1.0.190** |
+| **Name** | **Blog mentions across DMs, posts, stories, Shorts** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.190 contents
+
+- Same `&slug` article mentions (green) in DMs, post/YouTube editor, story caption, and Short caption
+- Viewers see green article links in DM bubbles, story captions, and Short captions (posts via sanitize)
 
 ## 1.0.189 contents
 

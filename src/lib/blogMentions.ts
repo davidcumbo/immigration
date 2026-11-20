@@ -209,3 +209,33 @@ export function blogMentionSegments(
 export function blogArticlePath(slug: string): string {
   return `/blog/${encodeURIComponent(slug)}`;
 }
+
+/**
+ * Paint-only refs from plain text (posts/stories/shorts/DMs without a join table).
+ * Title falls back to a readable slug until a composer cache supplies a real title.
+ */
+export function blogMentionsFromPlainText(
+  text: string,
+  titleBySlug?: Map<string, string>,
+): BlogMentionRef[] {
+  if (!text || !text.includes('&')) return [];
+  const refs: BlogMentionRef[] = [];
+  const seen = new Set<string>();
+  AMP_TOKEN_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = AMP_TOKEN_RE.exec(text)) !== null) {
+    const slug = m[2];
+    if (!isBlogMentionSlug(slug)) continue;
+    const key = slug.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const titled = titleBySlug?.get(key);
+    refs.push({
+      articleId: key,
+      slug,
+      title: titled || slug.replace(/-/g, ' '),
+    });
+    if (refs.length >= BLOG_MENTION_MAX) break;
+  }
+  return refs;
+}

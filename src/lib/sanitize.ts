@@ -216,7 +216,7 @@ function linkHashtagsInDoc(doc: Document): void {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node as Text;
     if (!text.data.includes('#')) continue;
-    if (text.parentElement?.closest('a, .text-hashtag, .public-id-link')) continue;
+    if (text.parentElement?.closest('a, .text-hashtag, .text-blog-mention, .public-id-link')) continue;
     targets.push(text);
   }
 
@@ -255,6 +255,57 @@ function linkHashtagsInDoc(doc: Document): void {
   }
 }
 
+/** Green &blog article mentions in post HTML — same DOM walk as hashtags. */
+const BLOG_MENTION_IN_TEXT = /(^|[^A-Za-z0-9_&])&([A-Za-z0-9_][A-Za-z0-9_-]{0,79})\b/g;
+const BLOG_MENTION_SLUG = /^[A-Za-z0-9_][A-Za-z0-9_-]{1,79}$/;
+
+function linkBlogMentionsInDoc(doc: Document): void {
+  if (!doc.body.textContent?.includes('&')) return;
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  const targets: Text[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node as Text;
+    if (!text.data.includes('&')) continue;
+    if (text.parentElement?.closest('a, .text-hashtag, .text-blog-mention, .public-id-link')) continue;
+    targets.push(text);
+  }
+
+  for (const text of targets) {
+    const source = text.data;
+    BLOG_MENTION_IN_TEXT.lastIndex = 0;
+    const fragment = doc.createDocumentFragment();
+    let cursor = 0;
+    let match: RegExpExecArray | null;
+    let any = false;
+
+    while ((match = BLOG_MENTION_IN_TEXT.exec(source)) !== null) {
+      const slug = match[2];
+      const tokenStart = match.index + match[1].length;
+      if (!BLOG_MENTION_SLUG.test(slug)) {
+        BLOG_MENTION_IN_TEXT.lastIndex = tokenStart + 1;
+        continue;
+      }
+      any = true;
+      if (tokenStart > cursor) {
+        fragment.appendChild(doc.createTextNode(source.slice(cursor, tokenStart)));
+      }
+      const link = doc.createElement('a');
+      link.className = 'text-blog-mention';
+      link.setAttribute('href', `/blog/${encodeURIComponent(slug)}`);
+      link.setAttribute('title', slug.replace(/-/g, ' '));
+      link.textContent = slug.replace(/-/g, ' ');
+      fragment.appendChild(link);
+      cursor = tokenStart + slug.length + 1;
+    }
+
+    if (!any) continue;
+    if (cursor < source.length) {
+      fragment.appendChild(doc.createTextNode(source.slice(cursor)));
+    }
+    text.parentNode?.replaceChild(fragment, text);
+  }
+}
+
 export function sanitizeHtmlWithPublicIds(html: string): string {
   const safe = sanitizeHtml(html);
   if (!safe) return '';
@@ -263,5 +314,6 @@ export function sanitizeHtmlWithPublicIds(html: string): string {
   // Collect/replace on the parsed DOM only — attribute values stay unreachable.
   linkPublicIdsInDoc(doc);
   linkHashtagsInDoc(doc);
+  linkBlogMentionsInDoc(doc);
   return doc.body.innerHTML;
 }

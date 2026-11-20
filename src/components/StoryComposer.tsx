@@ -33,7 +33,9 @@ import { PollComposer } from './PollComposer';
 import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams } from '../lib/pollDraft';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
+import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
 import { Avatar } from './Avatar';
+import { MentionSuggest } from './MentionSuggest';
 import { StoryTextLayer } from './story/StoryTextLayer';
 import { StoryTextEditor, type StoryEditorBox } from './story/StoryTextEditor';
 import { STORY_BAR_GAP, STORY_BAR_HEIGHT, useStoryLayout } from './story/useStoryLayout';
@@ -116,6 +118,8 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const [file, setFile] = useState<File | null>(null);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
+  const [captionCaret, setCaptionCaret] = useState(0);
+  const articleMentions = useArticleMentionComposer();
   const [overlays, setOverlays] = useState<StoryTextOverlay[]>([]);
   const [editing, setEditing] = useState<StoryTextOverlay | null>(null);
   const [canvasChoice, setCanvasChoice] = useState<CanvasChoice>({ kind: 'auto' });
@@ -803,23 +807,79 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
               {captionAllowed && (
                 <>
                   {captionLifted && <div className="story-ed-dim" onPointerDown={(event) => { event.preventDefault(); captionRef.current?.blur(); }} />}
-                  <textarea
-                    ref={captionRef}
-                    className="story-ed-caption story-ed-chrome"
-                    data-lifted={captionLifted ? 'true' : undefined}
-                    value={caption}
-                    rows={1}
-                    maxLength={STORY_TEXT_MAX_LENGTH}
-                    disabled={busy}
-                    placeholder={t('storyCaptionPlaceholder') || 'Adicione uma legenda…'}
-                    aria-label={t('storyCaptionPlaceholder') || 'Adicione uma legenda…'}
-                    onChange={(event) => setCaption(event.target.value.slice(0, STORY_TEXT_MAX_LENGTH))}
-                    onFocus={() => setCaptionFocused(true)}
-                    onBlur={() => setCaptionFocused(false)}
+                  <div
+                    className="story-ed-caption-wrap story-ed-chrome"
                     style={captionLifted
                       ? { left: 10, width: layout.rootW - 20, bottom: layout.rootH - (layout.visibleTop + layout.visibleHeight) + 10 }
                       : { left: frameLeft + 20, width: Math.max(40, frameW - 40), bottom: layout.rootH - (frameTop + frameH) + 16 }}
-                  />
+                  >
+                    <MentionSuggest
+                      open={articleMentions.open}
+                      items={articleMentions.items}
+                      activeIndex={articleMentions.activeIndex}
+                      onPick={(item) => {
+                        const next = articleMentions.applyPick(item, caption, captionCaret);
+                        setCaption(next.text.slice(0, STORY_TEXT_MAX_LENGTH));
+                        setCaptionCaret(next.caret);
+                      }}
+                      label={t('blogArticles') || 'Artigos'}
+                      emptyLabel={t('mentionNoMatch') || 'Nenhum artigo com este nome'}
+                    />
+                    <textarea
+                      ref={captionRef}
+                      className="story-ed-caption"
+                      data-lifted={captionLifted ? 'true' : undefined}
+                      value={caption}
+                      rows={1}
+                      maxLength={STORY_TEXT_MAX_LENGTH}
+                      disabled={busy}
+                      placeholder={t('storyCaptionPlaceholder') || 'Adicione uma legenda…'}
+                      aria-label={t('storyCaptionPlaceholder') || 'Adicione uma legenda…'}
+                      onChange={(event) => {
+                        const value = event.target.value.slice(0, STORY_TEXT_MAX_LENGTH);
+                        const caret = event.target.selectionStart ?? value.length;
+                        setCaption(value);
+                        setCaptionCaret(caret);
+                        articleMentions.refresh(value, caret);
+                      }}
+                      onSelect={(event) => {
+                        const caret = event.currentTarget.selectionStart ?? 0;
+                        setCaptionCaret(caret);
+                        articleMentions.refresh(caption, caret);
+                      }}
+                      onKeyDown={(event) => {
+                        if (!articleMentions.open || articleMentions.items.length === 0) return;
+                        if (event.key === 'ArrowDown') {
+                          event.preventDefault();
+                          articleMentions.setActiveIndex((i) => Math.min(i + 1, articleMentions.items.length - 1));
+                          return;
+                        }
+                        if (event.key === 'ArrowUp') {
+                          event.preventDefault();
+                          articleMentions.setActiveIndex((i) => Math.max(i - 1, 0));
+                          return;
+                        }
+                        if (event.key === 'Enter' || event.key === 'Tab') {
+                          event.preventDefault();
+                          const pick = articleMentions.items[articleMentions.activeIndex] ?? articleMentions.items[0];
+                          if (pick) {
+                            const next = articleMentions.applyPick(pick, caption, captionCaret);
+                            setCaption(next.text.slice(0, STORY_TEXT_MAX_LENGTH));
+                            setCaptionCaret(next.caret);
+                          }
+                          return;
+                        }
+                        if (event.key === 'Escape') {
+                          articleMentions.clear();
+                        }
+                      }}
+                      onFocus={() => setCaptionFocused(true)}
+                      onBlur={() => {
+                        setCaptionFocused(false);
+                        articleMentions.clear();
+                      }}
+                    />
+                  </div>
                 </>
               )}
 

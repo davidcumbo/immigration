@@ -27,6 +27,7 @@ import {
 } from '../../lib/shortsClient';
 import { Avatar } from '../Avatar';
 import { commentIdFromSearch } from '../../lib/commentMentions';
+import { blogMentionsFromPlainText } from '../../lib/blogMentions';
 import { CommentSection } from '../CommentSection';
 import { RichTextBody } from '../RichTextBody';
 import { ShortPlayer } from './ShortPlayer';
@@ -923,6 +924,7 @@ export function ShortCard({
             */}
             <RichTextBody
               text={expanded || !isLongCaption ? caption : `${caption.slice(0, 90).trimEnd()}...`}
+              blogMentions={blogMentionsFromPlainText(caption)}
               className="text-inherit"
             />
             {isLongCaption && (
