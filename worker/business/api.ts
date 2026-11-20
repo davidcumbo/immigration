@@ -250,7 +250,6 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_relocation_invite_employee: "invite",
   business_relocation_unlink_employee: "write",
   business_relocation_search_people: "read",
-  business_relocation_mention_candidates: "read",
   // Plans (20261106160000_himmih_business_plans.sql): what every member reads, and paying by transfer.
   business_plan_status: "read",
   business_plan_overview: "read",
