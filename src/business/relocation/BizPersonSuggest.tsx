@@ -1,22 +1,36 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { rpc } from '../api';
 import { useBusiness } from '../BusinessContext';
 import { Avatar, Field } from '../ui';
 import { useBusinessT } from '../i18n';
+import {
+  filterMentionCandidates,
+  mentionHandle,
+  uniquifyMentionHandles,
+  type MentionCandidate,
+} from '../../lib/commentMentions';
 
 export interface BizPersonHit {
   id: string;
+  /** Display handle for @ (derived like comments — works when profile.username is an email). */
   username: string;
   full_name: string | null;
   avatar_url: string | null;
-  /** mutual / org / you — accompany graph with the firm page or the staff caller. */
   relation?: 'mutual' | 'org' | 'you' | null;
 }
 
+type RawCandidate = {
+  id: string;
+  username: string | null;
+  full_name: string | null;
+  avatar_url: string | null;
+  relation?: 'mutual' | 'org' | 'you' | null;
+};
+
 /**
- * @-style people search for Advocacia (Business-local).
- * Results sit in a card ABOVE the field — same layout as social MentionSuggest in comments.
+ * @-style people search for Advocacia — same model as comment mentions:
+ * load companions once, filter locally, show hits in a card ABOVE the field.
  */
 export function BizPersonSuggest({
   label,
@@ -35,52 +49,92 @@ export function BizPersonSuggest({
   const { t } = useBusinessT();
   const inputId = useId();
   const [query, setQuery] = useState('');
-  const [hits, setHits] = useState<BizPersonHit[]>([]);
+  const [candidates, setCandidates] = useState<BizPersonHit[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [active, setActive] = useState(0);
-  const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const serial = useRef(0);
-
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   useEffect(() => {
-    if (!organization || selected) {
-      setHits([]);
-      setOpen(false);
+    if (!organization) {
+      setCandidates([]);
+      setLoading(false);
       return;
     }
-    const q = query.trim().replace(/^@/, '');
-    if (q.length < 1) {
-      setHits([]);
-      setOpen(false);
-      return;
-    }
-    if (timer.current) clearTimeout(timer.current);
-    const requestId = ++serial.current;
-    timer.current = setTimeout(() => {
-      setBusy(true);
-      void rpc<BizPersonHit[]>('business_relocation_search_people', {
-        p_org_id: organization.id,
-        p_query: q,
-        p_limit: 8,
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    void rpc<RawCandidate[]>('business_relocation_mention_candidates', {
+      p_org_id: organization.id,
+      p_limit: 80,
+    })
+      .then((rows) => {
+        if (cancelled) return;
+        const byId = new Map<string, BizPersonHit>();
+        for (const row of Array.isArray(rows) ? rows : []) {
+          if (!row?.id || byId.has(row.id)) continue;
+          const handle = mentionHandle({
+            id: row.id,
+            username: row.username,
+            fullName: row.full_name,
+          });
+          if (!handle) continue;
+          byId.set(row.id, {
+            id: row.id,
+            username: handle,
+            full_name: (row.full_name || handle).trim(),
+            avatar_url: row.avatar_url,
+            relation: row.relation ?? null,
+          });
+        }
+        const uniqued = uniquifyMentionHandles(
+          [...byId.values()].map((c) => ({
+            id: c.id,
+            username: c.username,
+            fullName: c.full_name ?? c.username,
+            avatarUrl: c.avatar_url ?? '',
+          })),
+        );
+        const relationById = new Map([...byId.values()].map((c) => [c.id, c.relation]));
+        setCandidates(
+          uniqued.map((c) => ({
+            id: c.id,
+            username: c.username,
+            full_name: c.fullName,
+            avatar_url: c.avatarUrl || null,
+            relation: relationById.get(c.id) ?? null,
+          })),
+        );
       })
-        .then((rows) => {
-          if (requestId !== serial.current) return;
-          setHits(Array.isArray(rows) ? rows : []);
-          setActive(0);
-          setOpen(true);
-        })
-        .catch(() => {
-          if (requestId !== serial.current) return;
-          setHits([]);
-          setOpen(true);
-        })
-        .finally(() => {
-          if (requestId === serial.current) setBusy(false);
-        });
-    }, 220);
-  }, [organization, query, selected]);
+      .catch((err) => {
+        if (cancelled) return;
+        setCandidates([]);
+        setLoadError(err instanceof Error ? err.message : t('error.generic'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [organization, t]);
+
+  const mentionRows: MentionCandidate[] = useMemo(
+    () => candidates.map((c) => ({
+      id: c.id,
+      username: c.username,
+      fullName: c.full_name ?? c.username,
+      avatarUrl: c.avatar_url ?? '',
+    })),
+    [candidates],
+  );
+
+  const q = query.trim().replace(/^@/, '');
+  const hits = useMemo(() => {
+    const filtered = filterMentionCandidates(mentionRows, q, 8);
+    const byId = new Map(candidates.map((c) => [c.id, c]));
+    return filtered.map((c) => byId.get(c.id)!).filter(Boolean);
+  }, [mentionRows, candidates, q]);
+
+  useEffect(() => { setActive(0); }, [q, hits.length]);
 
   if (selected) {
     return (
@@ -103,19 +157,23 @@ export function BizPersonSuggest({
     onSelect(person);
     setQuery('');
     setOpen(false);
-    setHits([]);
   }
+
+  const showCard = open && !loading;
 
   return (
     <div className="flex flex-col" data-testid="biz-person-suggest">
-      {/* Card above the field — same flow as CommentSection + MentionSuggest. */}
-      {open && (
+      {showCard && (
         hits.length === 0 ? (
           <div
             role="status"
             className="mb-2 rounded-lg border border-biz-border bg-biz-surface-2 px-3 py-2 text-xs text-biz-muted shadow-lg"
           >
-            {busy ? t('advocacia.casos.mentionSearching') : t('advocacia.casos.mentionEmpty')}
+            {loadError
+              ? loadError
+              : candidates.length === 0
+                ? t('advocacia.casos.mentionNoCompanions')
+                : t('advocacia.casos.mentionEmpty')}
           </div>
         ) : (
           <ul
@@ -161,12 +219,12 @@ export function BizPersonSuggest({
             autoComplete="off"
             maxLength={60}
             placeholder={t('advocacia.casos.mentionPlaceholder')}
-            onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => { if (hits.length || query.trim().replace(/^@/, '').length >= 1) setOpen(true); }}
-            onBlur={() => {
-              // Keep the card long enough for mousedown on a row; then close.
-              window.setTimeout(() => setOpen(false), 120);
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
             }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => { window.setTimeout(() => setOpen(false), 120); }}
             onKeyDown={(e) => {
               if (!open || hits.length === 0) return;
               if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(i + 1, hits.length - 1)); }
@@ -178,7 +236,7 @@ export function BizPersonSuggest({
               if (e.key === 'Escape') setOpen(false);
             }}
           />
-          {busy && <Loader2 className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-biz-muted" aria-hidden="true" />}
+          {loading && <Loader2 className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-biz-muted" aria-hidden="true" />}
         </div>
       </Field>
     </div>

@@ -190,8 +190,8 @@ export function RelocationCase() {
           manage={manage}
           closed={closed}
           busy={busy}
-          onInvite={async (handle) => {
-            await run('invite', () => call('business_relocation_invite_employee', { p_case_id: row.id, p_username: handle }));
+          onInvite={async (person) => {
+            await run('invite', () => call('business_relocation_invite_employee', { p_case_id: row.id, p_user_id: person.id }));
           }}
           onUnlink={unlink}
         />

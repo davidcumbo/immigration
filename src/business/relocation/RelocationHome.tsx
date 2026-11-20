@@ -48,17 +48,17 @@ export function RelocationHome() {
     setLinkPerson(null);
   }
 
-  async function create(input: ReturnType<typeof emptyCaseInput>, inviteUsername?: string) {
+  async function create(input: ReturnType<typeof emptyCaseInput>, invitePerson?: BizPersonHit) {
     const created = await rpc<RelocationCaseDetail>('business_relocation_save_case', {
       p_org_id: organization!.id,
       p_case_id: null,
       p_case: caseInputToJson(input),
     });
-    if (inviteUsername) {
+    if (invitePerson) {
       await rpc('business_relocation_invite_employee', {
         p_org_id: organization!.id,
         p_case_id: created.id,
-        p_username: inviteUsername,
+        p_user_id: invitePerson.id,
       });
     }
     closeCreate();
@@ -73,7 +73,7 @@ export function RelocationHome() {
       await rpc('business_relocation_invite_employee', {
         p_org_id: organization!.id,
         p_case_id: caseId,
-        p_username: person.username,
+        p_user_id: person.id,
       });
       setLinkingId(null);
       setLinkPick(null);
@@ -347,7 +347,7 @@ export function RelocationHome() {
               {t('advocacia.casos.willInvite', { name: linkPerson.full_name ?? linkPerson.username, username: linkPerson.username })}
             </Notice>
           )}
-          onSubmit={(input) => create(input, linkPerson.username)}
+          onSubmit={(input) => create(input, linkPerson)}
         />
       )}
     </DashPage>
