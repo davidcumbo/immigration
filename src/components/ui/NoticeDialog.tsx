@@ -5,7 +5,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 
 /**
  * Blocking glass notice (rate limits, hard failures). Centered above comment/share
- * sheets and below the welcome stamp. One dismiss — Facebook-style.
+ * sheets and below the welcome stamp. One dismiss action.
  */
 export function NoticeDialog({
   open,
