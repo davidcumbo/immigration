@@ -9,9 +9,8 @@ import { LanguageSwitcher } from '../LanguageSwitcher';
 import {
   BUSINESS_SSO_STATE_KEY, BUSINESS_SSO_VERIFIER_KEY, navigateToTrustedBusinessOrigin, pkceChallengeFor, randomUrlToken, socialOrigin,
 } from '../../lib/businessHandoff';
-import {
-  LANDING_AIRPORT_DAY, LANDING_AIRPORT_NIGHT, landingSkyNow, msUntilNextLandingSkyChange, type LandingSky,
-} from '../landingSky';
+import { LandingOrbitScene } from '../LandingOrbitScene';
+import { landingSkyNow, msUntilNextLandingSkyChange, type LandingSky } from '../landingSky';
 
 const FEATURES = [
   { icon: Building2, key: 'organizations' },
@@ -179,27 +178,7 @@ export function Landing() {
 
   return (
     <div className="biz-root biz-landing" data-testid="business-landing">
-      <div className={`biz-landing-scene is-${sky}`} aria-hidden="true">
-        <img
-          className={`biz-landing-scene-img${sky === 'day' ? ' is-shown' : ''}`}
-          src={LANDING_AIRPORT_DAY}
-          alt=""
-          width={1920}
-          height={1080}
-          decoding="async"
-          fetchPriority={sky === 'day' ? 'high' : 'low'}
-        />
-        <img
-          className={`biz-landing-scene-img${sky === 'night' ? ' is-shown' : ''}`}
-          src={LANDING_AIRPORT_NIGHT}
-          alt=""
-          width={1920}
-          height={1080}
-          decoding="async"
-          fetchPriority={sky === 'night' ? 'high' : 'low'}
-        />
-        <div className="biz-landing-scene-veil" />
-      </div>
+      <LandingOrbitScene sky={sky} />
 
       <nav className="biz-landing-rail" aria-label={t('landing.railLabel')}>
         <div className="biz-landing-rail-track" aria-hidden="true" />
