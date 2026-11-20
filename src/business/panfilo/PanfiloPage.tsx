@@ -285,7 +285,7 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
 
   const menuItems: PanfiloMenuItem[] = [
     { key: 'new', label: t('panfilo.menu.new'), icon: <SquarePen size={18} />, onSelect: () => void startOver(), disabled: !conversationId || sending || resetting },
-    { key: 'cases', label: t('panfilo.menu.cases'), icon: <ClipboardList size={18} />, onSelect: () => navigate('/panfilo/cases') },
+    { key: 'cases', label: t('panfilo.menu.cases'), icon: <ClipboardList size={18} />, onSelect: () => navigate('/advocacia/sala') },
     { key: 'credits', label: t('panfilo.menu.credits'), icon: <Coins size={18} />, onSelect: () => setCreditsOpen(true) },
   ];
   const visible = lines.length > 0 ? lines : [{ id: 'opening', role: 'assistant' as const, content: t('panfilo.opening') }];

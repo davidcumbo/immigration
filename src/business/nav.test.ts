@@ -15,4 +15,15 @@ describe('BUSINESS_NAV', () => {
     const tos = BUSINESS_NAV.map((item) => item.to);
     expect(new Set(tos).size).toBe(tos.length);
   });
+
+  it('exposes Advocacia under the same Panfilo gate (not a separate Agent)', () => {
+    const advocacia = BUSINESS_NAV.find((item) => item.to === '/advocacia');
+    expect(advocacia).toMatchObject({
+      label: 'nav.advocacia',
+      section: 'products',
+      permission: 'panfilo.use',
+      flag: 'business.panfilo.enabled',
+    });
+    expect(BUSINESS_NAV.some((item) => item.to === '/panfilo')).toBe(false);
+  });
 });

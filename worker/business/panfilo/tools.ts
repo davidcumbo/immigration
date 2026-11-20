@@ -131,7 +131,7 @@ function regulationForModel(result: unknown): Record<string, unknown> {
     message: str(value.message, 400),
     confidence: citations.length > 0 ? str(value.confidence, 20) : "unknown",
     requires_human_review: citations.length === 0 || value.requires_human_review === true,
-    desk_link: "/panfilo/cases",
+    desk_link: "/advocacia/sala",
     disclaimer: str(value.disclaimer, 240),
     citations,
   };
@@ -1007,7 +1007,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           destination: str(row.destination_country, 2),
           date: day(row.target_date),
           stage: str(row.stage, 30),
-          link: isUuid(row.id) ? `/relocation/${row.id}` : null,
+          link: isUuid(row.id) ? `/advocacia/casos/${row.id}` : null,
         })),
       };
     },
@@ -1032,7 +1032,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
         city: str(row.destination_city, 80),
         target_date: day(row.target_date),
         open_tasks: num(row.open_tasks),
-        link: isUuid(row.id) ? `/relocation/${row.id}` : null,
+        link: isUuid(row.id) ? `/advocacia/casos/${row.id}` : null,
       })),
     }),
   },
@@ -1071,7 +1071,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           open_tasks: num(progress.open_tasks),
           done_tasks: num(progress.done_tasks),
         },
-        link: isUuid(value.id) ? `/relocation/${value.id}` : null,
+        link: isUuid(value.id) ? `/advocacia/casos/${value.id}` : null,
       };
     },
   },
@@ -1106,7 +1106,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           "Request employee consent for any document the org must file on their behalf",
           "Schedule kickoff with the employee using the case checklist (do not open their private journey files)",
         ],
-        link: isUuid(value.id) ? `/relocation/${value.id}` : null,
+        link: isUuid(value.id) ? `/advocacia/casos/${value.id}` : null,
         note: "Suggestions for the organization only; employee journey documents stay private.",
       };
     },
@@ -1141,7 +1141,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
     run: async (args, deps) => {
       await call(deps, "business_relocation_set_stage", { p_case_id: args.case_id, p_stage: args.stage });
       console.log(JSON.stringify({ event: "business_panfilo_relocation_stage_set" }));
-      return { id: args.case_id, stage: args.stage, link: `/relocation/${args.case_id}` };
+      return { id: args.case_id, stage: args.stage, link: `/advocacia/casos/${args.case_id}` };
     },
   },
   {
@@ -2094,7 +2094,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       const all = rows(result);
       return {
         total: all.length,
-        desk_link: "/panfilo/cases",
+        desk_link: "/advocacia/sala",
         cases: all.slice(0, MAX_ROWS).map((row) => ({
           id: isUuid(row.id) ? row.id : null,
           case_type: str(row.case_type, 20),
@@ -2113,7 +2113,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "get_emigration_case",
-    description: "One emigration case for this organization: checklist, document statuses (no file bytes), and human-approval queue. Use after list_emigration_cases when the member names a case. Point them to /panfilo/cases to approve or reject outbound actions.",
+    description: "One emigration case for this organization: checklist, document statuses (no file bytes), and human-approval queue. Use after list_emigration_cases when the member names a case. Point them to /advocacia/sala to approve or reject outbound actions.",
     input: {
       type: "object",
       properties: { case_id: { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", description: "Case UUID from list_emigration_cases." } },
@@ -2134,7 +2134,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
         visa_category: str(value.visa_category, 60),
         title: str(value.title, 120),
         updated: day(value.updated_at),
-        desk_link: "/panfilo/cases",
+        desk_link: "/advocacia/sala",
         checklist: rows(value.checklist).slice(0, 40).map((row) => ({
           code: str(row.code, 60),
           label: str(row.label, 160),
@@ -2159,14 +2159,14 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "list_pending_case_approvals",
-    description: "Pending human-in-the-loop approvals for this organization's Panfilo cases (document requests, outbound drafts). Decisions happen on the case desk at /panfilo/cases — never claim an approval was decided in chat.",
+    description: "Pending human-in-the-loop approvals for this organization's Panfilo cases (document requests, outbound drafts). Decisions happen on the case desk at /advocacia/sala — never claim an approval was decided in chat.",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,
     product: "core",
     run: (_args, deps) => call(deps, "business_panfilo_list_approvals", {}),
     forModel: (result) => ({
-      desk_link: "/panfilo/cases",
+      desk_link: "/advocacia/sala",
       pending: rows(result).slice(0, MAX_ROWS).map((row) => ({
         id: isUuid(row.id) ? row.id : null,
         case_id: isUuid(row.case_id) ? row.case_id : null,
@@ -2241,7 +2241,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
         visa_probability: null,
         not_a_visa_decision: true,
         signed: false,
-        desk_link: "/panfilo/cases",
+        desk_link: "/advocacia/sala",
       };
     },
   },
@@ -2276,7 +2276,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
         status: str(value.status, 30),
         source: "lead_note",
         submitted: false,
-        link: "/panfilo/cases",
+        link: "/advocacia/sala",
       };
     },
   },
@@ -2309,7 +2309,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
         status: "pending",
         sent: false,
         signed: false,
-        link: "/panfilo/cases",
+        link: "/advocacia/sala",
       };
     },
   },
@@ -2324,8 +2324,8 @@ function pendingAdapter(tool: string): BusinessToolDefinition {
     kind: "read",
     consequential: false,
     product: "core",
-    run: async () => ({ status: "adapter_unavailable", tool, requires_human_review: true, link: "/panfilo/cases" }),
-    forModel: () => ({ status: "adapter_unavailable", requires_human_review: true, link: "/panfilo/cases" }),
+    run: async () => ({ status: "adapter_unavailable", tool, requires_human_review: true, link: "/advocacia/sala" }),
+    forModel: () => ({ status: "adapter_unavailable", requires_human_review: true, link: "/advocacia/sala" }),
   };
 }
 
@@ -2360,7 +2360,7 @@ function queuedDraft(name: string, kind: "form" | "letter" | "email" | "summary"
         signed: false,
         booked: false,
         paid: false,
-        link: "/panfilo/cases",
+        link: "/advocacia/sala",
       };
     },
   };
@@ -2424,7 +2424,7 @@ function mandatoryCaseTools(): BusinessToolDefinition[] {
         p_destination_country: args.destination_country ?? null,
         p_nationality: args.nationality ?? null,
       }),
-      forModel: () => ({ submitted: false, link: "/panfilo/cases" }),
+      forModel: () => ({ submitted: false, link: "/advocacia/sala" }),
     },
     pendingAdapter("extract_document"),
     {
@@ -2444,7 +2444,7 @@ function mandatoryCaseTools(): BusinessToolDefinition[] {
           })),
           checklist_pending: rows(value.checklist).filter((row) => str(row.status, 20) === "pending").length,
           visa_probability: null,
-          link: "/panfilo/cases",
+          link: "/advocacia/sala",
         };
       },
     },

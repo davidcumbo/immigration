@@ -59,7 +59,7 @@ export const BUSINESS_CHAPTERS: readonly GuideChapter[] = [
   },
   {
     name: 'biz_panfilo',
-    route: /^\/panfilo\/?$/,
+    route: /^\/advocacia(\/panfilo)?\/?$/,
     steps: [step(target(`${marker('biz-panfilo-suggestions')} button`, 'guide.panfiloAsk', 'Ask Panfilo.ai for help with your organization.'), 'cloud')],
   },
   {

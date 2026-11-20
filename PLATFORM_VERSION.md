@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.191** |
-| **Name** | **DM mention card above input, green, full title** |
+| **Version** | **1.0.192** |
+| **Name** | **Business Advocacia hub (Panfilo + Sala + casos)** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.192 contents
+
+- HIMMIH Business: new Advocacia section with tabs (Panfilo.ai, Sala do Caso, Casos, Passaporte, Formularios, Clientes)
+- Same Panfilo.ai Business agent and plan gate; legacy /panfilo and /relocation redirect into /advocacia/*
+- Worker case/desk links point at /advocacia/sala and /advocacia/casos
 
 ## 1.0.191 contents
 

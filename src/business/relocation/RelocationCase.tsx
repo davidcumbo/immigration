@@ -140,7 +140,7 @@ export function RelocationCase() {
 
   return (
     <div className="flex flex-col gap-5" data-testid="business-relocation-case">
-      <Link to="/relocation" className="inline-flex items-center gap-1 text-sm font-semibold text-biz-muted hover:text-biz-text">
+      <Link to="/advocacia/casos" className="inline-flex items-center gap-1 text-sm font-semibold text-biz-muted hover:text-biz-text">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t('relocation.backToCases')}
       </Link>
       <PageHeader

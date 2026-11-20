@@ -33,7 +33,7 @@ export function RelocationHome() {
   async function create(input: ReturnType<typeof emptyCaseInput>) {
     const created = await rpc<RelocationCaseDetail>('business_relocation_save_case', { p_org_id: organization!.id, p_case_id: null, p_case: caseInputToJson(input) });
     setCreating(false);
-    navigate(`/relocation/${created.id}`);
+    navigate(`/advocacia/casos/${created.id}`);
   }
 
   const visible = (cases.data ?? []).filter((c) => filter === 'all' || c.status === filter);
@@ -63,7 +63,7 @@ export function RelocationHome() {
           <ul className="divide-y divide-biz-border">
             {summary.data.upcoming.map((item) => (
               <li key={item.id}>
-                <Link to={`/relocation/${item.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-biz-hover">
+                <Link to={`/advocacia/casos/${item.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-biz-hover">
                   <CalendarClock className="h-4 w-4 shrink-0 text-biz-muted" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-sm font-bold text-biz-text">{item.employee_name}</span>
                   <span className="shrink-0 text-xs text-biz-muted">{countryName(item.destination_country)} · {formatDate(item.target_date)}</span>
@@ -96,7 +96,7 @@ export function RelocationHome() {
             <ul className="divide-y divide-biz-border">
               {visible.map((row) => (
                 <li key={row.id}>
-                  <Link to={`/relocation/${row.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-biz-hover">
+                  <Link to={`/advocacia/casos/${row.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-biz-hover">
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-sm font-bold text-biz-text">{row.employee_name}</span>
