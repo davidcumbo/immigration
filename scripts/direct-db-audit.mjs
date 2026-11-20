@@ -148,7 +148,9 @@ import path from 'node:path';
 // author-only, accompany-graph capped at 5; no Worker cache needed for a one-shot write.
 // 2026-11-19: 702 — group-chat mentions: register_message_mentions RPC (+1) and
 // message_mentions select when painting a page (+1). Sender-only, member-capped at 5.
-const BASELINE = 702;
+// 2026-11-20: 706 — blog article mentions: blog_posts search, comment/message_blog_mentions
+// reads, register_*_blog_mentions RPCs (same public/PostgREST shape as people mentions).
+const BASELINE = 706;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
