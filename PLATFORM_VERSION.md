@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.203** |
-| **Name** | **Business landing airport glass** |
+| **Version** | **1.0.204** |
+| **Name** | **Business landing motion** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.204 contents
+
+- Business landing: eased section scroll + fade/slide reveal; feature gallery direction-aware slide transition
 
 ## 1.0.203 contents
 

@@ -1051,8 +1051,14 @@ body {
   .biz-landing-rail-item,
   .biz-landing-rail-label,
   .biz-landing-gallery-side,
-  .biz-landing-scene-img {
+  .biz-landing-scene-img,
+  .biz-landing-dot {
     transition: none !important;
+  }
+  .biz-landing-panel.is-current > .biz-landing-reveal,
+  .biz-landing-slide-next,
+  .biz-landing-slide-prev {
+    animation: none !important;
   }
 }
 
@@ -1164,6 +1170,38 @@ body {
   display: flex;
   flex-direction: column;
 }
+
+@keyframes biz-landing-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes biz-landing-slide-next {
+  from {
+    opacity: 0;
+    transform: translate3d(36px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes biz-landing-slide-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-36px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .biz-landing-panel {
   position: relative;
   display: flex;
@@ -1175,6 +1213,20 @@ body {
   margin: 0 auto;
   width: 100%;
   box-sizing: border-box;
+  scroll-margin-top: 0.5rem;
+}
+.biz-landing-panel.is-current > .biz-landing-reveal {
+  animation: biz-landing-reveal 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.biz-landing-gallery-stage {
+  width: 100%;
+  max-width: 58rem;
+}
+.biz-landing-slide-next {
+  animation: biz-landing-slide-next 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.biz-landing-slide-prev {
+  animation: biz-landing-slide-prev 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .biz-landing-hero {
@@ -1390,8 +1442,12 @@ body {
   padding: 0;
   background: var(--biz-border-strong);
   cursor: pointer;
+  transition: background-color 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.biz-landing-dot.is-active { background: var(--biz-accent); }
+.biz-landing-dot.is-active {
+  background: var(--biz-accent);
+  transform: scale(1.35);
+}
 
 .biz-landing-contact-grid {
   display: grid;

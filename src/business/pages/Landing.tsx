@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BadgeCheck, Briefcase, Building2, Handshake, KeyRound, Lock, Store, Users } from 'lucide-react';
 import { BusinessLogo } from '../Brand';
 import { useBusinessTheme } from '../theme';
@@ -30,6 +30,8 @@ const SECTIONS = [
   { id: 'biz-contact', index: '03', labelKey: 'landing.section.contact' as const },
 ] as const;
 
+type SlideDir = 'next' | 'prev';
+
 /** Starts the sign-in handoff: PKCE verifier + state stay in this tab only. */
 export async function startBusinessSignIn(): Promise<void> {
   const verifier = randomUrlToken(32);
@@ -41,8 +43,44 @@ export async function startBusinessSignIn(): Promise<void> {
   navigateToTrustedBusinessOrigin(`${socialOrigin()}/business-sso?${params.toString()}`);
 }
 
-function scrollToId(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function easeOutQuint(t: number): number {
+  return 1 - (1 - t) ** 5;
+}
+
+/** Eased window scroll — smoother than native `scrollIntoView({ behavior: 'smooth' })`. */
+function smoothScrollToId(id: string, durationMs = 820): Promise<void> {
+  const el = document.getElementById(id);
+  if (!el) return Promise.resolve();
+
+  const header = document.querySelector('.biz-landing-bar') as HTMLElement | null;
+  const offset = header?.offsetHeight ?? 0;
+  const start = window.scrollY;
+  const target = Math.max(0, el.getBoundingClientRect().top + start - offset * 0.15);
+  const distance = target - start;
+
+  if (Math.abs(distance) < 2 || prefersReducedMotion()) {
+    window.scrollTo(0, target);
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    let startTime: number | null = null;
+    const step = (now: number) => {
+      if (startTime == null) startTime = now;
+      const t = Math.min(1, (now - startTime) / durationMs);
+      window.scrollTo(0, start + distance * easeOutQuint(t));
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        resolve();
+      }
+    };
+    requestAnimationFrame(step);
+  });
 }
 
 /** Signed-out Business host — TURA-style full-bleed sections (hero → features → contact). */
@@ -50,12 +88,17 @@ export function Landing() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [featureIndex, setFeatureIndex] = useState(0);
+  const [slideDir, setSlideDir] = useState<SlideDir>('next');
+  const [slideKey, setSlideKey] = useState(0);
   const [activeSection, setActiveSection] = useState<string>('biz-hero');
   const [theme, setTheme] = useBusinessTheme();
   const { t } = useBusinessT();
+  const scrollingRef = useRef(false);
 
   const active = FEATURES[featureIndex]!;
   const ActiveIcon = active.icon;
+  const prevFeature = FEATURES[(featureIndex - 1 + FEATURES.length) % FEATURES.length]!;
+  const nextFeature = FEATURES[(featureIndex + 1) % FEATURES.length]!;
 
   useEffect(() => {
     const nodes = SECTIONS
@@ -66,6 +109,7 @@ export function Landing() {
     const ratios = new Map<string, number>();
     const observer = new IntersectionObserver(
       (entries) => {
+        if (scrollingRef.current) return;
         for (const entry of entries) {
           ratios.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0);
         }
@@ -98,13 +142,23 @@ export function Landing() {
     }
   }
 
-  function shiftFeature(delta: number) {
-    setFeatureIndex((i) => (i + delta + FEATURES.length) % FEATURES.length);
+  function goFeature(nextIndex: number, dir: SlideDir) {
+    if (nextIndex === featureIndex) return;
+    setSlideDir(dir);
+    setFeatureIndex(nextIndex);
+    setSlideKey((k) => k + 1);
   }
 
-  function goToSection(id: string) {
+  function shiftFeature(delta: number) {
+    const next = (featureIndex + delta + FEATURES.length) % FEATURES.length;
+    goFeature(next, delta >= 0 ? 'next' : 'prev');
+  }
+
+  async function goToSection(id: string) {
     setActiveSection(id);
-    scrollToId(id);
+    scrollingRef.current = true;
+    await smoothScrollToId(id);
+    scrollingRef.current = false;
   }
 
   return (
@@ -134,7 +188,7 @@ export function Landing() {
               aria-current={isActive ? 'true' : undefined}
               aria-label={`${section.index} — ${t(section.labelKey)}`}
               title={t(section.labelKey)}
-              onClick={() => goToSection(section.id)}
+              onClick={() => void goToSection(section.id)}
             >
               <span className="biz-landing-rail-index">{section.index}</span>
               <span className="biz-landing-rail-label">{t(section.labelKey)}</span>
@@ -145,14 +199,14 @@ export function Landing() {
 
       <header className="biz-landing-bar">
         <div className="biz-landing-bar-inner">
-          <a href="#biz-hero" className="biz-landing-mark" onClick={(e) => { e.preventDefault(); goToSection('biz-hero'); }}>
+          <a href="#biz-hero" className="biz-landing-mark" onClick={(e) => { e.preventDefault(); void goToSection('biz-hero'); }}>
             <BusinessLogo />
           </a>
           <nav className="biz-landing-nav" aria-label={t('landing.navLabel')}>
-            <button type="button" className="biz-landing-nav-link" onClick={() => goToSection('biz-features')}>
+            <button type="button" className="biz-landing-nav-link" onClick={() => void goToSection('biz-features')}>
               {t('landing.nav.features')}
             </button>
-            <button type="button" className="biz-landing-nav-link" onClick={() => goToSection('biz-contact')}>
+            <button type="button" className="biz-landing-nav-link" onClick={() => void goToSection('biz-contact')}>
               {t('landing.nav.contact')}
             </button>
             <LanguageSwitcher />
@@ -168,25 +222,30 @@ export function Landing() {
       </header>
 
       <main className="biz-landing-main">
-        {/* .01 Hero — large centered brand over airport flight scene */}
-        <section id="biz-hero" className="biz-landing-panel biz-landing-hero" aria-labelledby="biz-hero-title">
-          <p className="biz-landing-kicker">{t('landing.hero.above')}</p>
-          <h1 id="biz-hero-title" className="biz-landing-hero-title">
-            <span className="biz-landing-hero-brand">HIMMIH</span>
-            <span className="biz-landing-hero-product">BUSINESS</span>
-          </h1>
-          <p className="biz-landing-hero-role">{t('landing.hero.below')}</p>
-          <p className="biz-landing-hero-intro">{t('landing.intro')}</p>
-          <div className="biz-landing-hero-actions">
-            <button type="button" className="biz-btn-primary h-11 px-8 text-base" onClick={signIn} disabled={busy}>
-              {t('landing.start')}
-            </button>
+        <section
+          id="biz-hero"
+          className={`biz-landing-panel biz-landing-hero${activeSection === 'biz-hero' ? ' is-current' : ''}`}
+          aria-labelledby="biz-hero-title"
+        >
+          <div className="biz-landing-reveal">
+            <p className="biz-landing-kicker">{t('landing.hero.above')}</p>
+            <h1 id="biz-hero-title" className="biz-landing-hero-title">
+              <span className="biz-landing-hero-brand">HIMMIH</span>
+              <span className="biz-landing-hero-product">BUSINESS</span>
+            </h1>
+            <p className="biz-landing-hero-role">{t('landing.hero.below')}</p>
+            <p className="biz-landing-hero-intro">{t('landing.intro')}</p>
+            <div className="biz-landing-hero-actions">
+              <button type="button" className="biz-btn-primary h-11 px-8 text-base" onClick={signIn} disabled={busy}>
+                {t('landing.start')}
+              </button>
+            </div>
+            {error && <p role="alert" className="biz-landing-error">{error}</p>}
           </div>
-          {error && <p role="alert" className="biz-landing-error">{error}</p>}
           <button
             type="button"
             className="biz-landing-scroll"
-            onClick={() => goToSection('biz-features')}
+            onClick={() => void goToSection('biz-features')}
             aria-label={t('landing.scroll')}
           >
             <span>{t('landing.scroll')}</span>
@@ -194,44 +253,54 @@ export function Landing() {
           </button>
         </section>
 
-        {/* .02 Features — focused gallery (center card + side peeks) */}
-        <section id="biz-features" className="biz-landing-panel biz-landing-features" aria-labelledby="biz-features-title">
+        <section
+          id="biz-features"
+          className={`biz-landing-panel biz-landing-features${activeSection === 'biz-features' ? ' is-current' : ''}`}
+          aria-labelledby="biz-features-title"
+        >
           <h2 id="biz-features-title" className="sr-only">{t('landing.featuresTitle')}</h2>
-          <div className="biz-landing-gallery" role="group" aria-roledescription="carousel" aria-label={t('landing.featuresTitle')}>
-            <button
-              type="button"
-              className="biz-landing-gallery-side biz-landing-gallery-prev"
-              onClick={() => shiftFeature(-1)}
-              aria-label={t('landing.gallery.prev')}
-            >
-              <FeaturePreview feature={FEATURES[(featureIndex - 1 + FEATURES.length) % FEATURES.length]!} muted />
-            </button>
-
-            <article className="biz-landing-gallery-focus">
-              <div className="biz-landing-preview">
-                <div className="biz-landing-preview-chrome" aria-hidden="true">
-                  <span /><span /><span />
-                </div>
-                <div className="biz-landing-preview-body">
-                  <ActiveIcon className="biz-landing-preview-icon" aria-hidden="true" />
-                  <p className="biz-landing-preview-label">{t(`landing.feature.${active.key}.title`)}</p>
-                </div>
-              </div>
-              <h3 className="biz-landing-gallery-title">{t(`landing.feature.${active.key}.title`)}</h3>
-              <p className="biz-landing-gallery-body">{t(`landing.feature.${active.key}.body`)}</p>
-              <button type="button" className="biz-landing-soft-btn" onClick={signIn} disabled={busy}>
-                {t('landing.viewFeature')}
+          <div
+            className={`biz-landing-reveal biz-landing-gallery-stage${activeSection === 'biz-features' ? ' is-live' : ''}`}
+            role="group"
+            aria-roledescription="carousel"
+            aria-label={t('landing.featuresTitle')}
+          >
+            <div key={`gallery-${slideKey}`} className={`biz-landing-gallery biz-landing-slide-${slideDir}`}>
+              <button
+                type="button"
+                className="biz-landing-gallery-side biz-landing-gallery-prev"
+                onClick={() => shiftFeature(-1)}
+                aria-label={t('landing.gallery.prev')}
+              >
+                <FeaturePreview feature={prevFeature} muted />
               </button>
-            </article>
 
-            <button
-              type="button"
-              className="biz-landing-gallery-side biz-landing-gallery-next"
-              onClick={() => shiftFeature(1)}
-              aria-label={t('landing.gallery.next')}
-            >
-              <FeaturePreview feature={FEATURES[(featureIndex + 1) % FEATURES.length]!} muted />
-            </button>
+              <article className="biz-landing-gallery-focus">
+                <div className="biz-landing-preview">
+                  <div className="biz-landing-preview-chrome" aria-hidden="true">
+                    <span /><span /><span />
+                  </div>
+                  <div className="biz-landing-preview-body">
+                    <ActiveIcon className="biz-landing-preview-icon" aria-hidden="true" />
+                    <p className="biz-landing-preview-label">{t(`landing.feature.${active.key}.title`)}</p>
+                  </div>
+                </div>
+                <h3 className="biz-landing-gallery-title">{t(`landing.feature.${active.key}.title`)}</h3>
+                <p className="biz-landing-gallery-body">{t(`landing.feature.${active.key}.body`)}</p>
+                <button type="button" className="biz-landing-soft-btn" onClick={signIn} disabled={busy}>
+                  {t('landing.viewFeature')}
+                </button>
+              </article>
+
+              <button
+                type="button"
+                className="biz-landing-gallery-side biz-landing-gallery-next"
+                onClick={() => shiftFeature(1)}
+                aria-label={t('landing.gallery.next')}
+              >
+                <FeaturePreview feature={nextFeature} muted />
+              </button>
+            </div>
           </div>
           <div className="biz-landing-dots" role="tablist" aria-label={t('landing.featuresTitle')}>
             {FEATURES.map((f, i) => (
@@ -241,16 +310,19 @@ export function Landing() {
                 role="tab"
                 aria-selected={i === featureIndex}
                 className={`biz-landing-dot${i === featureIndex ? ' is-active' : ''}`}
-                onClick={() => setFeatureIndex(i)}
+                onClick={() => goFeature(i, i > featureIndex ? 'next' : 'prev')}
                 aria-label={t(`landing.feature.${f.key}.title`)}
               />
             ))}
           </div>
         </section>
 
-        {/* .03 Contact — principles + sign-in card */}
-        <section id="biz-contact" className="biz-landing-panel biz-landing-contact" aria-labelledby="biz-contact-title">
-          <div className="biz-landing-contact-grid">
+        <section
+          id="biz-contact"
+          className={`biz-landing-panel biz-landing-contact${activeSection === 'biz-contact' ? ' is-current' : ''}`}
+          aria-labelledby="biz-contact-title"
+        >
+          <div className="biz-landing-reveal biz-landing-contact-grid">
             <div className="biz-landing-contact-copy">
               <h2 id="biz-contact-title" className="biz-landing-contact-heading">{t('landing.contact.title')}</h2>
               <p className="biz-landing-contact-lead">{t('landing.contact.lead')}</p>
