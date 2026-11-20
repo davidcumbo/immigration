@@ -67,6 +67,19 @@ export function Landing() {
 
   return (
     <div className="biz-root biz-landing" data-testid="business-landing">
+      <div className="biz-landing-scene" aria-hidden="true">
+        <img
+          className="biz-landing-scene-img"
+          src="/business-landing-airport.jpg"
+          alt=""
+          width={1920}
+          height={1080}
+          decoding="async"
+          fetchPriority="high"
+        />
+        <div className="biz-landing-scene-veil" />
+      </div>
+
       <header className="biz-landing-bar">
         <div className="biz-landing-bar-inner">
           <a href="#biz-hero" className="biz-landing-mark" onClick={(e) => { e.preventDefault(); scrollToId('biz-hero'); }}>
@@ -80,7 +93,7 @@ export function Landing() {
               {t('landing.nav.contact')}
             </button>
             <LanguageSwitcher />
-            <button type="button" className="biz-icon-btn" onClick={() => setTheme(nextTheme(theme))}
+            <button type="button" className="biz-icon-btn biz-landing-glass-chip" onClick={() => setTheme(nextTheme(theme))}
               aria-label={`${t('shell.appearance')}: ${t(`looks.${theme}`)}`} title={t(`looks.${theme}`)}>
               <ThemeIcon theme={theme} className="h-4 w-4" />
             </button>
@@ -92,9 +105,8 @@ export function Landing() {
       </header>
 
       <main className="biz-landing-main">
-        {/* .01 Hero — large centered brand, scroll cue */}
+        {/* .01 Hero — large centered brand over airport flight scene */}
         <section id="biz-hero" className="biz-landing-panel biz-landing-hero" aria-labelledby="biz-hero-title">
-          <div className="biz-landing-hero-glow" aria-hidden="true" />
           <p className="biz-landing-kicker">{t('landing.hero.above')}</p>
           <h1 id="biz-hero-title" className="biz-landing-hero-title">
             <span className="biz-landing-hero-brand">HIMMIH</span>
