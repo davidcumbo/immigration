@@ -13,7 +13,8 @@ interface ToastContainerProps {
 
 export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, removeToast }) => {
   return (
-    <div className="fixed bottom-6 right-6 z-[200] flex flex-col gap-3 pointer-events-none">
+    {/* Success/info only — errors use NoticeDialog above comment sheets. */}
+    <div className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-3 right-3 z-[10900] flex flex-col gap-3 pointer-events-none sm:left-auto sm:right-6 sm:bottom-6 sm:max-w-md">
       <AnimatePresence mode="popLayout">
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onRemove={() => removeToast(toast.id)} />

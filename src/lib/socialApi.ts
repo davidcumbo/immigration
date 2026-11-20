@@ -358,14 +358,47 @@ export const mentoringApi = {
   upcoming: () => authedWorkerGet<MentoringUpcomingResponse>('/api/mentoring/upcoming'),
 };
 
-/** A short, user-facing message for a failed toggle — rate-limit-aware, falls back otherwise. */
-export function describeSocialError(err: unknown, fallback: string, lockedMessage: string): string {
+/** Human wait copy for rate-limit notices (avoids raw "3600s"). */
+export function formatRetryAfterSeconds(seconds: number): string {
+  const s = Math.max(1, Math.floor(seconds));
+  if (s >= 3600) {
+    const h = Math.max(1, Math.round(s / 3600));
+    return h === 1 ? '1 hora' : `${h} horas`;
+  }
+  if (s >= 60) {
+    const m = Math.max(1, Math.round(s / 60));
+    return m === 1 ? '1 minuto' : `${m} minutos`;
+  }
+  return `${s}s`;
+}
+
+/**
+ * Title + body for a glass notice (errors / rate limits). Prefer this over a bottom toast
+ * when the comment sheet (or any z-[10000] modal) is open.
+ */
+export function describeSocialNotice(
+  err: unknown,
+  fallback: string,
+  lockedMessage: string,
+): { title: string; message: string } {
   if (err instanceof WorkerApiError) {
     if (err.code === 'RATE_LIMITED') {
-      const seconds = err.retryAfterSeconds ?? 60;
-      return `Estás a fazer isso demasiadas vezes. Tenta novamente daqui a ${seconds}s.`;
+      const wait = formatRetryAfterSeconds(err.retryAfterSeconds ?? 60);
+      return {
+        title: 'Não pode usar isto agora',
+        message:
+          `Limitamos a frequência de publicações, comentários e outras ações para proteger a comunidade contra spam.\n\n` +
+          `Tente novamente daqui a ${wait}.`,
+      };
     }
-    if (err.code === 'FORBIDDEN' && err.status === 423) return lockedMessage;
+    if (err.code === 'FORBIDDEN' && err.status === 423) {
+      return { title: 'Aviso', message: lockedMessage };
+    }
   }
-  return fallback;
+  return { title: 'Aviso', message: fallback };
+}
+
+/** A short, user-facing message for a failed toggle — rate-limit-aware, falls back otherwise. */
+export function describeSocialError(err: unknown, fallback: string, lockedMessage: string): string {
+  return describeSocialNotice(err, fallback, lockedMessage).message;
 }

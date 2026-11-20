@@ -31,7 +31,12 @@ vi.mock('../lib/supabase', () => {
     },
   };
 });
-vi.mock('../lib/socialApi', () => ({ commentApi: {}, socialApi: {}, describeSocialError: () => 'erro' }));
+vi.mock('../lib/socialApi', () => ({
+  commentApi: {},
+  socialApi: {},
+  describeSocialError: () => 'erro',
+  describeSocialNotice: () => ({ title: 'Aviso', message: 'erro' }),
+}));
 vi.mock('../lib/storyCommentsClient', () => ({ fetchStoryComments: vi.fn() }));
 vi.mock('../lib/openSafeExternalUrl', () => ({ openSafeExternalUrl: vi.fn() }));
 vi.mock('./Avatar', () => ({ Avatar: () => <span data-avatar /> }));

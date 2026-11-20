@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { supabase } from '../lib/supabase';
-import { commentApi, socialApi, describeSocialError } from '../lib/socialApi';
+import { commentApi, socialApi, describeSocialNotice } from '../lib/socialApi';
 import { fetchStoryComments } from '../lib/storyCommentsClient';
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { Session } from '@supabase/supabase-js';
@@ -907,10 +907,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       } else {
         setNewComment(content);
       }
-      addToast(
-        describeSocialError(err, t('errorGeneric') || 'Não foi possível publicar o comentário. Tente novamente.', t('accountLockedApi')),
-        'error',
-      );
+      {
+        const notice = describeSocialNotice(
+          err,
+          t('errorGeneric') || 'Não foi possível publicar o comentário. Tente novamente.',
+          t('accountLockedApi'),
+        );
+        addToast(notice.message, 'error', undefined, notice.title);
+      }
     }
   };
 
