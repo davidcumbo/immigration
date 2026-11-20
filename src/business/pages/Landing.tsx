@@ -94,6 +94,7 @@ export function Landing() {
   const [slideKey, setSlideKey] = useState(0);
   const [activeSection, setActiveSection] = useState<string>('biz-hero');
   const [sky, setSky] = useState<LandingSky>(() => landingSkyNow());
+  const [cinemaDone, setCinemaDone] = useState(false);
   const [theme, setTheme] = useBusinessTheme();
   const { t } = useBusinessT();
   const scrollingRef = useRef(false);
@@ -177,10 +178,14 @@ export function Landing() {
   }
 
   return (
-    <div className="biz-root biz-landing" data-testid="business-landing">
-      <LandingAirportScene sky={sky} />
+    <div
+      className={`biz-root biz-landing${cinemaDone ? ' is-after-cinema' : ' is-cinema-intro'}`}
+      data-testid="business-landing"
+      aria-busy={cinemaDone ? undefined : true}
+    >
+      <LandingAirportScene sky={sky} onIntroDone={() => setCinemaDone(true)} />
 
-      <nav className="biz-landing-rail" aria-label={t('landing.railLabel')}>
+      <nav className="biz-landing-rail" aria-label={t('landing.railLabel')} aria-hidden={cinemaDone ? undefined : true}>
         <div className="biz-landing-rail-track" aria-hidden="true" />
         {SECTIONS.map((section) => {
           const isActive = activeSection === section.id;
