@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.206** |
-| **Name** | **Business landing AIAAN orbit** |
+| **Version** | **1.0.207** |
+| **Name** | **Business landing N'djili highlights** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.207 contents
+
+- Business landing background is **N'djili (FIH, Kinshasa)** — ~16s muted WebM from four short YouTube cuts (not the full tour), local day/night grade
 
 ## 1.0.206 contents
 

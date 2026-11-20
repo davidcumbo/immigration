@@ -1,8 +1,6 @@
-/** Day/night + AIAAN view plates for the Business landing — viewer's local clock. */
+/** Day/night for the Business landing airport scene — viewer's local clock. */
 
 export type LandingSky = 'day' | 'night';
-
-export type LandingAirportView = 'exterior' | 'aerial' | 'airside';
 
 /** Local civil day: 06:00 inclusive → 18:00 exclusive. */
 export function landingSkyForLocalHour(hour: number): LandingSky {
@@ -31,24 +29,8 @@ export function msUntilNextLandingSkyChange(now = new Date()): number {
   return Math.max(1_000, next.getTime() - now.getTime());
 }
 
-/**
- * Compressed authentic AIAAN (NBJ) WebP plates — see `public/landing-aiaan/SOURCES.md`.
- * Typically 35–95 KB each; night plates are graded from the same authentic day stills.
- */
-export const LANDING_AIAAN_VIEWS: Record<LandingAirportView, Record<LandingSky, string>> = {
-  exterior: {
-    day: '/landing-aiaan/exterior-day.webp',
-    night: '/landing-aiaan/exterior-night.webp',
-  },
-  aerial: {
-    day: '/landing-aiaan/aerial-day.webp',
-    night: '/landing-aiaan/aerial-night.webp',
-  },
-  airside: {
-    day: '/landing-aiaan/airside-day.webp',
-    night: '/landing-aiaan/airside-night.webp',
-  },
-};
-
-export const LANDING_AIRPORT_DAY = LANDING_AIAAN_VIEWS.exterior.day;
-export const LANDING_AIRPORT_NIGHT = LANDING_AIAAN_VIEWS.exterior.night;
+/** N'djili International Airport (FIH / FZAA), Kinshasa — short highlight loop. */
+export const LANDING_NDJILI_VIDEO = '/landing-ndjili/fih-highlights.webm';
+export const LANDING_NDJILI_POSTER = '/landing-ndjili/fih-poster.webp';
+export const LANDING_NDJILI_NIGHT_POSTER = '/landing-ndjili/fih-poster-night.webp';
+export const LANDING_NDJILI_SOURCE = 'https://www.youtube.com/watch?v=zieIUWGWkMQ';
