@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, Briefcase, Building2, Gem, Handshake, LayoutDashboard, Megaphone, Scale, ShieldCheck, Store, UserSearch, Users } from 'lucide-react';
+import { Activity, BadgeCheck, Briefcase, Building2, Gem, Handshake, LayoutDashboard, Megaphone, Scale, ShieldCheck, Sparkles, Store, UserSearch, Users } from 'lucide-react';
 import type { BusinessPermission } from './permissions';
 
 export interface NavItem {
@@ -27,9 +27,9 @@ export const BUSINESS_NAV: readonly NavItem[] = [
   // HIMMIH BUY: the organization's shop — products, stock, orders; what it sells shows on immitrip.com.
   { to: '/market', label: 'nav.market', icon: Store, section: 'products', permission: 'market.read' },
   { to: '/partners', label: 'nav.partners', icon: Handshake, section: 'products', permission: 'partners.read' },
-  // Advocacia: immigration practice hub — Panfilo.ai (same Business agent), Sala do Caso, casos, Passaporte.
-  // Flag reuses business.panfilo.enabled so the same Agent gate applies; /panfilo redirects into this section.
+  // Advocacia hub + Panfilo.ai chat shortcut (same Agent gate). Both live under /advocacia/*.
   { to: '/advocacia', label: 'nav.advocacia', icon: Scale, section: 'products', permission: 'panfilo.use', flag: 'business.panfilo.enabled' },
+  { to: '/advocacia/panfilo', label: 'nav.panfilo', icon: Sparkles, section: 'products', permission: 'panfilo.use', flag: 'business.panfilo.enabled' },
   { to: '/ads', label: 'nav.ads', icon: Megaphone, section: 'products', permission: 'ads.link' },
   { to: '/admin', label: 'nav.admin', icon: ShieldCheck, section: 'staff' },
 ];

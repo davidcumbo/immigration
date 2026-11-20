@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.195** |
-| **Name** | **Sala do Caso DashKit desk** |
+| **Version** | **1.0.196** |
+| **Name** | **Panfilo.ai rail shortcut** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.196 contents
+
+- Left Business rail: Panfilo.ai (Sparkles) opens /advocacia/panfilo — same Agent gate as Advocacia
 
 ## 1.0.195 contents
 

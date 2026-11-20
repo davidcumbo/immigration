@@ -16,10 +16,17 @@ describe('BUSINESS_NAV', () => {
     expect(new Set(tos).size).toBe(tos.length);
   });
 
-  it('exposes Advocacia under the same Panfilo gate (not a separate Agent)', () => {
+  it('exposes Advocacia and Panfilo.ai under the same Agent gate', () => {
     const advocacia = BUSINESS_NAV.find((item) => item.to === '/advocacia');
+    const panfilo = BUSINESS_NAV.find((item) => item.to === '/advocacia/panfilo');
     expect(advocacia).toMatchObject({
       label: 'nav.advocacia',
+      section: 'products',
+      permission: 'panfilo.use',
+      flag: 'business.panfilo.enabled',
+    });
+    expect(panfilo).toMatchObject({
+      label: 'nav.panfilo',
       section: 'products',
       permission: 'panfilo.use',
       flag: 'business.panfilo.enabled',
