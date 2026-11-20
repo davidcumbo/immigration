@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarClock, Compass, Link2, Plus, Users } from 'lucide-react';
+import { ArrowUpRight, CalendarClock, Compass, Link2, Plus, Scale, Users } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Card, EmptyState, ErrorNote, Notice, PageHeader, Spinner, Stat } from '../ui';
-import { countryName, formatDate } from '../format';
+import { EmptyState, ErrorNote, Notice, Spinner } from '../ui';
+import { countryName, formatCount, formatDate } from '../format';
 import { useBusinessT } from '../i18n';
-import { RELOCATION_STATUSES, type RelocationCaseDetail, type RelocationCaseRow, type RelocationStatus, type RelocationSummary } from './types';
+import {
+  DashBars, DashCard, DashCluster, DashFigure, DashGreeting, DashGrid, DashPage, DashSkeleton,
+} from '../../dashboard/DashKit';
+import { RELOCATION_STAGES, RELOCATION_STATUSES, type RelocationCaseDetail, type RelocationCaseRow, type RelocationStatus, type RelocationSummary } from './types';
 import { CaseForm, CaseStatusBadge, LinkBadge, StageBadge, caseInputToJson, emptyCaseInput, money } from './shared';
 
 const FILTERS = ['all', ...RELOCATION_STATUSES] as const;
 type Filter = typeof FILTERS[number];
 
 /**
- * Advocacia → Casos: relocation cases for the organization, with link-to-HIMMIH invites.
+ * Advocacia → Casos: professional case desk (same DashKit as Visão geral).
  */
 export function RelocationHome() {
   const { organization, can } = useBusiness();
@@ -70,156 +73,220 @@ export function RelocationHome() {
     }
   }
 
+  if (summary.error && !summary.data) {
+    return <ErrorNote message={summary.error} onRetry={summary.reload} />;
+  }
+  if (summary.loading || (!summary.data && !summary.error)) {
+    return <DashSkeleton blocks={[{ span: 12, height: 88 }, { span: 4, height: 200 }, { span: 4, height: 200 }, { span: 4, height: 200 }, { span: 12, height: 280 }] as const} />;
+  }
+
+  const stats = summary.data!;
+  const open = count('open');
+  const onHold = count('on_hold');
+  const closed = count('closed');
+  const overdue = stats.overdue_tasks;
   const visible = (cases.data ?? []).filter((c) => filter === 'all' || c.status === filter);
   const needLink = (cases.data ?? []).filter(
     (c) => c.status !== 'closed' && (c.link_status === 'none' || c.link_status === 'declined' || c.link_status === 'revoked'),
   );
+  const stageBars = RELOCATION_STAGES.map((stage) => ({
+    key: stage,
+    label: t(`relocation.stage.${stage}`),
+    value: stats.stages[stage] ?? 0,
+  }));
+  const hasStages = stageBars.some((bar) => bar.value > 0);
+
+  let order = 0;
+  const next = () => order++;
 
   return (
-    <div className="flex flex-col gap-5" data-testid="business-relocation">
-      <PageHeader
-        title={t('advocacia.casos.title')}
-        description={t('advocacia.casos.lead')}
-        actions={manage && (
-          <button type="button" className="biz-btn-primary" onClick={() => setCreating(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
-          </button>
-        )}
+    <DashPage testId="business-relocation">
+      <DashGreeting
+        text={t('advocacia.casos.panelTitle')}
+        subtitle={t('advocacia.casos.lead')}
+        actions={manage ? (
+          <div className="dash-actions">
+            <button type="button" className="dash-btn dash-btn--accent" onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
+            </button>
+          </div>
+        ) : undefined}
       />
-      <ErrorNote message={summary.error ?? cases.error ?? linkError} onRetry={() => { summary.reload(); cases.reload(); setLinkError(null); }} />
 
-      {summary.data && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label={t('relocation.stat.open')} value={count('open')} hint={t('relocation.stat.openHint', { onHold: count('on_hold'), closed: count('closed') })} />
-          <Stat label={t('relocation.stat.linked')} value={summary.data.linked} hint={t('relocation.stat.linkedHint', { invited: summary.data.invited })} />
-          <Stat label={t('relocation.stat.tasks')} value={summary.data.open_tasks} hint={t('relocation.stat.tasksHint', { overdue: summary.data.overdue_tasks })} />
-          <Stat
-            label={t('relocation.stat.budget')}
-            value={summary.data.budget.currency ? money(summary.data.budget.total, summary.data.budget.currency) : '—'}
-            hint={summary.data.budget.other_currencies > 0 ? t('relocation.stat.budgetHint', { count: summary.data.budget.other_currencies }) : t('relocation.stat.budgetOpen')}
-          />
-        </div>
-      )}
+      <ErrorNote message={cases.error ?? linkError} onRetry={() => { cases.reload(); summary.reload(); setLinkError(null); }} />
 
-      {manage && needLink.length > 0 && (
-        <Card title={t('advocacia.casos.linkTitle')} description={t('advocacia.casos.linkBody')}>
-          <Notice tone="info">{t('advocacia.casos.linkAutoHint')}</Notice>
-          <ul className="mt-3 divide-y divide-biz-border rounded-lg border border-biz-border">
-            {needLink.map((row) => (
-              <li key={row.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-biz-text">{row.employee_name}</span>
-                  <span className="block truncate text-xs text-biz-muted">
-                    {countryName(row.destination_country)}
-                    {row.link_status !== 'none' ? ` · ${t(`relocation.link.${row.link_status}`)}` : ''}
+      <DashGrid>
+        <DashCluster span={4}>
+          <DashCard index={next()} lift tone="accent" title={t('relocation.stat.open')}
+            action={<span className="dash-icon-btn" aria-hidden="true"><Scale className="h-4 w-4" /></span>}>
+            <DashFigure value={open} format={formatCount} small />
+            <p className="dash-card-desc">{t('relocation.stat.openHint', { onHold, closed })}</p>
+          </DashCard>
+          <DashCard index={next()} lift title={t('relocation.stat.linked')}
+            action={<span className="dash-icon-btn" aria-hidden="true"><Users className="h-4 w-4" /></span>}>
+            <DashFigure value={stats.linked} format={formatCount} small />
+            <p className="dash-card-desc">{t('relocation.stat.linkedHint', { invited: stats.invited })}</p>
+          </DashCard>
+          <DashCard index={next()} lift tone={overdue > 0 ? 'accent' : 'default'} title={t('relocation.stat.tasks')}
+            action={<span className="dash-icon-btn" aria-hidden="true"><CalendarClock className="h-4 w-4" /></span>}>
+            <DashFigure value={stats.open_tasks} format={formatCount} small />
+            <p className="dash-card-desc">{t('relocation.stat.tasksHint', { overdue })}</p>
+          </DashCard>
+          <DashCard index={next()} lift title={t('relocation.stat.budget')}>
+            {stats.budget.currency
+              ? <p className="dash-figure dash-figure--sm">{money(stats.budget.total, stats.budget.currency)}</p>
+              : <p className="dash-figure dash-figure--text">—</p>}
+            <p className="dash-card-desc">
+              {stats.budget.other_currencies > 0
+                ? t('relocation.stat.budgetHint', { count: stats.budget.other_currencies })
+                : t('relocation.stat.budgetOpen')}
+            </p>
+          </DashCard>
+        </DashCluster>
+
+        <DashCard span={4} index={next()} title={t('advocacia.casos.chartStages')} description={t('advocacia.casos.chartStagesBody')}>
+          {hasStages
+            ? <DashBars data={stageBars} label={t('advocacia.casos.chartStages')} format={formatCount} />
+            : <p className="dash-empty">{t('advocacia.casos.chartStagesEmpty')}</p>}
+        </DashCard>
+
+        <DashCard span={4} index={next()} title={t('relocation.upcoming')} description={t('relocation.upcomingBody')}>
+          {stats.upcoming.length === 0 ? (
+            <p className="dash-empty">{t('advocacia.casos.upcomingEmpty')}</p>
+          ) : (
+            <ul className="dash-rows">
+              {stats.upcoming.map((item) => (
+                <li key={item.id}>
+                  <Link to={`/advocacia/casos/${item.id}`} className="dash-row">
+                    <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="dash-row-main">
+                      <span className="dash-row-title">{item.employee_name}</span>
+                      <span className="dash-row-desc">{countryName(item.destination_country)} · {formatDate(item.target_date)}</span>
+                    </span>
+                    <StageBadge stage={item.stage} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashCard>
+
+        {manage && needLink.length > 0 && (
+          <DashCard span={12} index={next()} title={t('advocacia.casos.linkTitle')} description={t('advocacia.casos.linkBody')}>
+            <Notice tone="info">{t('advocacia.casos.linkAutoHint')}</Notice>
+            <ul className="dash-rows mt-3">
+              {needLink.map((row) => (
+                <li key={row.id} className="dash-row !items-start sm:!items-center">
+                  <span className="dash-row-main min-w-0 flex-1">
+                    <span className="dash-row-title">{row.employee_name}</span>
+                    <span className="dash-row-desc">
+                      {countryName(row.destination_country)}
+                      {row.link_status !== 'none' ? ` · ${t(`relocation.link.${row.link_status}`)}` : ''}
+                    </span>
                   </span>
-                </span>
-                {linkingId === row.id ? (
-                  <form
-                    className="flex flex-wrap items-center gap-2"
-                    onSubmit={(e) => { e.preventDefault(); void sendLink(row.id); }}
-                  >
-                    <input
-                      className="biz-input w-40"
-                      value={linkUser}
-                      maxLength={41}
-                      autoComplete="off"
-                      placeholder={t('relocation.usernamePlaceholder')}
-                      onChange={(e) => setLinkUser(e.target.value)}
-                      aria-label={t('relocation.inviteByUsername')}
-                    />
-                    <button type="submit" className="biz-btn-primary" disabled={linkBusy || !linkUser.trim()}>
-                      <Link2 className="h-4 w-4" aria-hidden="true" />{t('relocation.invite')}
+                  {linkingId === row.id ? (
+                    <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void sendLink(row.id); }}>
+                      <input
+                        className="biz-input w-40"
+                        value={linkUser}
+                        maxLength={41}
+                        autoComplete="off"
+                        placeholder={t('relocation.usernamePlaceholder')}
+                        onChange={(e) => setLinkUser(e.target.value)}
+                        aria-label={t('relocation.inviteByUsername')}
+                      />
+                      <button type="submit" className="dash-btn dash-btn--accent" disabled={linkBusy || !linkUser.trim()}>
+                        <Link2 className="h-4 w-4" aria-hidden="true" />{t('relocation.invite')}
+                      </button>
+                      <button type="button" className="dash-btn" disabled={linkBusy} onClick={() => { setLinkingId(null); setLinkUser(''); }}>
+                        {t('relocation.form.cancel')}
+                      </button>
+                    </form>
+                  ) : (
+                    <button type="button" className="dash-btn" onClick={() => { setLinkingId(row.id); setLinkUser(''); setLinkError(null); }}>
+                      <Link2 className="h-4 w-4" aria-hidden="true" />{t('advocacia.casos.linkAction')}
                     </button>
-                    <button type="button" className="biz-btn" disabled={linkBusy} onClick={() => { setLinkingId(null); setLinkUser(''); }}>
-                      {t('relocation.form.cancel')}
-                    </button>
-                  </form>
-                ) : (
-                  <button type="button" className="biz-btn self-start" onClick={() => { setLinkingId(row.id); setLinkUser(''); setLinkError(null); }}>
-                    <Link2 className="h-4 w-4" aria-hidden="true" />{t('advocacia.casos.linkAction')}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+                  )}
+                </li>
+              ))}
+            </ul>
+          </DashCard>
+        )}
 
-      {summary.data && summary.data.upcoming.length > 0 && (
-        <Card title={t('relocation.upcoming')} description={t('relocation.upcomingBody')} flush>
-          <ul className="divide-y divide-biz-border">
-            {summary.data.upcoming.map((item) => (
-              <li key={item.id}>
-                <Link to={`/advocacia/casos/${item.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-biz-hover">
-                  <CalendarClock className="h-4 w-4 shrink-0 text-biz-muted" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-bold text-biz-text">{item.employee_name}</span>
-                  <span className="shrink-0 text-xs text-biz-muted">{countryName(item.destination_country)} · {formatDate(item.target_date)}</span>
-                  <StageBadge stage={item.stage} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {!cases.data && !cases.error ? <Spinner /> : cases.data && (
-        <Card
+        <DashCard
+          span={12}
+          index={next()}
           title={t('relocation.cases')}
-          flush
-          actions={cases.data.length > 0 && (
-            <div className="flex flex-wrap gap-1" aria-label={t('relocation.filterByStatus')}>
+          description={cases.data ? t('advocacia.casos.listHint', { count: cases.data.length }) : undefined}
+          action={cases.data && cases.data.length > 0 ? (
+            <div className="dash-tabs" role="group" aria-label={t('relocation.filterByStatus')}>
               {FILTERS.map((value) => (
-                <button key={value} type="button" aria-pressed={filter === value} className="biz-chip" onClick={() => setFilter(value)}>
+                <button
+                  key={value}
+                  type="button"
+                  className="dash-tab"
+                  aria-pressed={filter === value}
+                  aria-selected={filter === value}
+                  onClick={() => setFilter(value)}
+                >
                   {value === 'all' ? t('relocation.filter.all') : t(`relocation.status.${value}`)}
-                  {value !== 'all' && summary.data ? ` ${count(value)}` : ''}
+                  {value !== 'all' ? ` ${count(value)}` : ''}
                 </button>
               ))}
             </div>
-          )}
+          ) : manage ? (
+            <button type="button" className="dash-btn dash-btn--ink" onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
+            </button>
+          ) : undefined}
         >
-          {cases.data.length === 0 ? (
+          {!cases.data && !cases.error ? (
+            <Spinner />
+          ) : cases.data && cases.data.length === 0 ? (
             <EmptyState
               icon={<Compass className="h-6 w-6" aria-hidden="true" />}
               title={t('relocation.noCases')}
               body={t('relocation.noCasesBody')}
               action={manage && (
-                <button type="button" className="biz-btn-primary" onClick={() => setCreating(true)}>
+                <button type="button" className="dash-btn dash-btn--accent" onClick={() => setCreating(true)}>
                   <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
                 </button>
               )}
             />
           ) : visible.length === 0 ? (
-            <EmptyState title={t('relocation.noCasesInFilter')} />
+            <p className="dash-empty">{t('relocation.noCasesInFilter')}</p>
           ) : (
-            <ul className="divide-y divide-biz-border">
+            <ul className="dash-rows">
               {visible.map((row) => (
                 <li key={row.id}>
-                  <Link to={`/advocacia/casos/${row.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-biz-hover">
-                    <span className="min-w-0 flex-1">
+                  <Link to={`/advocacia/casos/${row.id}`} className="dash-row">
+                    <span className="dash-row-main min-w-0">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-bold text-biz-text">{row.employee_name}</span>
+                        <span className="dash-row-title">{row.employee_name}</span>
                         <StageBadge stage={row.stage} />
                         <CaseStatusBadge status={row.status} />
                         <LinkBadge status={row.link_status} />
                       </span>
-                      <span className="block truncate text-xs text-biz-muted">
+                      <span className="dash-row-desc">
                         {row.role_title ? `${row.role_title} · ` : ''}
-                        {row.origin_country ? `${countryName(row.origin_country)} → ` : ''}{countryName(row.destination_country)}
+                        {row.origin_country ? `${countryName(row.origin_country)} → ` : ''}
+                        {countryName(row.destination_country)}
                         {row.destination_city ? ` (${row.destination_city})` : ''}
                         {row.target_date ? ` · ${t('relocation.target', { date: formatDate(row.target_date) })}` : ''}
                         {` · ${t('relocation.tasksOpen', { open: row.tasks_open, total: row.tasks_total })}`}
                         {row.budget_amount !== null && row.budget_currency ? ` · ${money(row.budget_amount, row.budget_currency)}` : ''}
                       </span>
                     </span>
-                    {row.link_status === 'linked' && <Users className="h-4 w-4 shrink-0 text-biz-accent-text" aria-hidden="true" />}
+                    {row.link_status === 'linked'
+                      ? <Users className="h-4 w-4 shrink-0 text-biz-accent-text" aria-hidden="true" />
+                      : <ArrowUpRight className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />}
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-        </Card>
-      )}
+        </DashCard>
+      </DashGrid>
 
       {creating && (
         <CaseForm
@@ -231,6 +298,6 @@ export function RelocationHome() {
           onSubmit={create}
         />
       )}
-    </div>
+    </DashPage>
   );
 }
