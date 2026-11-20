@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.185** |
-| **Name** | Group-chat @mentions + pink #hashtags |
-| **Declared** | 2026-11-19 |
+| **Version** | **1.0.186** |
+| **Name** | Glass notices above comment sheet |
+| **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.186 contents
+
+- Error/warning alerts open a centered glass notice (above the comment sheet), not a bottom toast under the modal
+- Rate-limit copy names the wait in hours/minutes instead of raw seconds
 
 ## 1.0.185 contents
 
