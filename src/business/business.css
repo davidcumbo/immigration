@@ -921,14 +921,28 @@ body {
   pointer-events: none;
   background: #000000;
 }
+/* During the sky title, sit above hero chrome so HIMMIH BUSINESS cannot cover it. */
+.biz-landing-video.is-cinema {
+  z-index: 8;
+}
+/* Exact 16:9 film rect (letterboxed) — titles live in this sky, not the page chrome. */
+.biz-landing-video-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+}
 .biz-landing-video-poster,
 .biz-landing-video-el {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  /* Full frame as filmed — never crop-zoom to fill the viewport. */
-  object-fit: contain;
+  /* Stage is already 16:9 — fill the film frame, never crop-zoom the page. */
+  object-fit: fill;
   object-position: center center;
 }
 .biz-landing-video-el {
@@ -954,6 +968,15 @@ body {
     linear-gradient(180deg, rgba(0, 0, 0, 0.48) 0%, rgba(0, 0, 0, 0.28) 40%, rgba(0, 0, 0, 0.62) 100%),
     radial-gradient(ellipse 80% 55% at 50% 35%, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.45) 100%);
 }
+/* Keep the filmed sky readable while the title lives in the clouds. */
+.biz-landing-video.is-cinema .biz-landing-scene-veil {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.05) 26%, rgba(0, 0, 0, 0.55) 100%);
+}
+.biz-landing-video.is-cinema.is-day .biz-landing-scene-veil {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.03) 28%, rgba(0, 0, 0, 0.42) 100%);
+}
 [data-theme="light"] .biz-landing-video.is-night .biz-landing-scene-veil {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(0, 0, 0, 0.25) 45%, rgba(0, 0, 0, 0.55) 100%);
@@ -961,6 +984,10 @@ body {
 [data-theme="light"] .biz-landing-video.is-day .biz-landing-scene-veil {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(0, 0, 0, 0.12) 42%, rgba(0, 0, 0, 0.4) 100%);
+}
+[data-theme="light"] .biz-landing-video.is-cinema .biz-landing-scene-veil {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.04) 30%, rgba(0, 0, 0, 0.35) 100%);
 }
 .biz-landing-orbit-hint {
   position: absolute;
@@ -987,24 +1014,43 @@ body {
 @media (max-width: 760px) {
   .biz-landing-orbit-hint { bottom: 0.75rem; letter-spacing: 0.08em; }
 }
-/* Cinematic opening — airport name descends from the sky, then the tagline seats. */
+
+/* Hero / chrome wait until the sky title finishes. */
+.biz-landing.is-cinema-intro .biz-landing-bar,
+.biz-landing.is-cinema-intro .biz-landing-main,
+.biz-landing.is-cinema-intro .biz-landing-rail,
+.biz-landing.is-cinema-intro .biz-landing-footer {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.biz-landing.is-after-cinema .biz-landing-bar,
+.biz-landing.is-after-cinema .biz-landing-main,
+.biz-landing.is-after-cinema .biz-landing-rail,
+.biz-landing.is-after-cinema .biz-landing-footer {
+  animation: biz-landing-ui-in 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes biz-landing-ui-in {
+  from { opacity: 0; visibility: visible; transform: translate3d(0, 0.75rem, 0); }
+  to { opacity: 1; visibility: visible; transform: translate3d(0, 0, 0); }
+}
+
+/*
+ * Cinematic opening inside the film sky band.
+ * Airport name drops from high cloud; “Africa Source of Life” parts out of soft cloud veils.
+ */
 .biz-landing-cinema {
   position: absolute;
   inset: 0;
   z-index: 3;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  /* Sit in the filmed sky / cloud band (upper fifth of the 16:9 frame). */
+  padding: 7% 4% 0;
   pointer-events: none;
   overflow: hidden;
-  animation: biz-landing-cinema-exit 7.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.biz-landing-cinema-sky {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 42%),
-    radial-gradient(ellipse 70% 45% at 50% 8%, rgba(29, 155, 240, 0.18) 0%, rgba(0, 0, 0, 0) 70%);
-  animation: biz-landing-cinema-sky 7.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: biz-landing-cinema-exit 9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .biz-landing-cinema-stack {
   position: relative;
@@ -1012,97 +1058,169 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.85rem;
-  width: min(92vw, 44rem);
+  gap: 0.65rem;
+  width: min(92%, 40rem);
   text-align: center;
-  padding: 0 1rem;
 }
 .biz-landing-cinema-place {
   margin: 0;
-  font-size: calc(0.68rem * var(--a11y-text, 1));
+  font-size: calc(0.62rem * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.34em;
   text-transform: uppercase;
-  color: rgba(215, 218, 220, 0.88);
-  animation: biz-landing-cinema-place 7.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+  animation: biz-landing-cinema-place 9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .biz-landing-cinema-title {
   margin: 0;
   font-family: var(--font-biz);
-  font-size: clamp(1.85rem, 6.4vw, 3.65rem);
+  font-size: clamp(1.45rem, 4.8vw, 2.85rem);
   font-weight: 900;
   letter-spacing: 0.02em;
   line-height: 1.05;
   color: #ffffff;
-  text-shadow: 0 2px 28px rgba(0, 0, 0, 0.55);
-  animation: biz-landing-cinema-title 7.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.5);
+  animation: biz-landing-cinema-title 9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .biz-landing-cinema-rule {
-  width: min(12rem, 42vw);
+  width: min(10rem, 38vw);
   height: 1px;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(29, 155, 240, 0.95) 50%, rgba(255, 255, 255, 0) 100%);
   transform-origin: center;
-  animation: biz-landing-cinema-rule 7.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: biz-landing-cinema-rule 9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.biz-landing-cinema-tagwrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 2.4rem;
+  width: 100%;
+  margin-top: 0.15rem;
+  overflow: visible;
 }
 .biz-landing-cinema-tagline {
+  position: relative;
+  z-index: 1;
   margin: 0;
-  font-size: clamp(0.95rem, 2.4vw, 1.35rem);
+  font-size: clamp(0.88rem, 2.1vw, 1.2rem);
   font-weight: 700;
   letter-spacing: 0.28em;
   text-transform: uppercase;
   color: #ffffff;
-  text-shadow: 0 1px 18px rgba(0, 0, 0, 0.5);
-  animation: biz-landing-cinema-tagline 7.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  text-shadow: 0 1px 16px rgba(0, 0, 0, 0.45);
+  animation: biz-landing-cinema-tagline 9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Soft cloud veils that part so the line reads as emerging from the filmed sky. */
+.biz-landing-cinema-cloud {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(78%, 22rem);
+  height: 3.6rem;
+  border-radius: 999px;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 55% 70% at 30% 50%, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(ellipse 50% 65% at 70% 45%, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(ellipse 70% 80% at 50% 55%, rgba(230, 236, 242, 0.55) 0%, rgba(230, 236, 242, 0) 75%);
+  filter: blur(10px);
+  opacity: 0;
+}
+.biz-landing-cinema-cloud.is-a {
+  transform: translate(-50%, -50%);
+  animation: biz-landing-cloud-a 9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.biz-landing-cinema-cloud.is-b {
+  width: min(64%, 16rem);
+  height: 2.8rem;
+  animation: biz-landing-cloud-b 9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.biz-landing-cinema-cloud.is-c {
+  width: min(90%, 26rem);
+  height: 4.2rem;
+  filter: blur(16px);
+  animation: biz-landing-cloud-c 9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .biz-landing-orbit-hint.is-intro {
   opacity: 0;
 }
 
-@keyframes biz-landing-cinema-sky {
-  0% { opacity: 0; }
-  12% { opacity: 1; }
-  78% { opacity: 1; }
-  100% { opacity: 0; }
-}
 @keyframes biz-landing-cinema-place {
-  0%, 8% { opacity: 0; transform: translate3d(0, -1.25rem, 0); }
-  22% { opacity: 1; transform: translate3d(0, 0, 0); }
+  0%, 6% { opacity: 0; transform: translate3d(0, -0.8rem, 0); }
+  18% { opacity: 1; transform: translate3d(0, 0, 0); }
   78% { opacity: 1; }
   100% { opacity: 0; }
 }
-/* Name drops out of the sky — high, soft, then locks in the frame. */
+/* Name drops through the upper cloud band of the film. */
 @keyframes biz-landing-cinema-title {
   0% {
     opacity: 0;
-    filter: blur(14px);
-    transform: translate3d(0, -42vh, 0) scale(1.04);
-    letter-spacing: 0.18em;
+    filter: blur(16px);
+    transform: translate3d(0, -18%, 0) scale(1.03);
+    letter-spacing: 0.14em;
   }
-  8% {
-    opacity: 0;
-    filter: blur(12px);
-    transform: translate3d(0, -38vh, 0) scale(1.03);
+  10% {
+    opacity: 0.35;
+    filter: blur(10px);
+    transform: translate3d(0, -10%, 0) scale(1.02);
   }
-  38% {
+  34% {
     opacity: 1;
     filter: blur(0);
     transform: translate3d(0, 0, 0) scale(1);
     letter-spacing: 0.02em;
   }
   78% { opacity: 1; filter: blur(0); transform: translate3d(0, 0, 0) scale(1); }
-  100% { opacity: 0; filter: blur(2px); transform: translate3d(0, -0.6rem, 0); }
+  100% { opacity: 0; filter: blur(2px); transform: translate3d(0, -0.4rem, 0); }
 }
 @keyframes biz-landing-cinema-rule {
-  0%, 28% { opacity: 0; transform: scaleX(0.12); }
-  42% { opacity: 1; transform: scaleX(1); }
+  0%, 26% { opacity: 0; transform: scaleX(0.12); }
+  40% { opacity: 1; transform: scaleX(1); }
   78% { opacity: 1; transform: scaleX(1); }
   100% { opacity: 0; transform: scaleX(0.4); }
 }
 @keyframes biz-landing-cinema-tagline {
-  0%, 36% { opacity: 0; letter-spacing: 0.55em; transform: translate3d(0, 0.85rem, 0); }
-  52% { opacity: 1; letter-spacing: 0.28em; transform: translate3d(0, 0, 0); }
-  78% { opacity: 1; }
-  100% { opacity: 0; transform: translate3d(0, -0.4rem, 0); }
+  0%, 28% {
+    opacity: 0;
+    filter: blur(14px);
+    letter-spacing: 0.55em;
+    transform: translate3d(0, 0.35rem, 0);
+  }
+  42% {
+    opacity: 0.55;
+    filter: blur(6px);
+    letter-spacing: 0.36em;
+  }
+  55% {
+    opacity: 1;
+    filter: blur(0);
+    letter-spacing: 0.28em;
+    transform: translate3d(0, 0, 0);
+  }
+  78% { opacity: 1; filter: blur(0); }
+  100% { opacity: 0; transform: translate3d(0, -0.35rem, 0); }
+}
+@keyframes biz-landing-cloud-a {
+  0%, 24% { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
+  34% { opacity: 0.95; transform: translate(-62%, -58%) scale(1.05); }
+  52% { opacity: 0.55; transform: translate(-78%, -62%) scale(1.12); }
+  68% { opacity: 0; transform: translate(-96%, -68%) scale(1.2); }
+  100% { opacity: 0; }
+}
+@keyframes biz-landing-cloud-b {
+  0%, 26% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+  36% { opacity: 0.9; transform: translate(-28%, -42%) scale(1.08); }
+  54% { opacity: 0.45; transform: translate(8%, -38%) scale(1.18); }
+  70% { opacity: 0; transform: translate(28%, -34%) scale(1.28); }
+  100% { opacity: 0; }
+}
+@keyframes biz-landing-cloud-c {
+  0%, 22% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+  32% { opacity: 0.85; transform: translate(-50%, -48%) scale(1.08); }
+  50% { opacity: 0.35; transform: translate(-50%, -40%) scale(1.2); }
+  66% { opacity: 0; transform: translate(-50%, -30%) scale(1.35); }
+  100% { opacity: 0; }
 }
 @keyframes biz-landing-cinema-exit {
   0%, 78% { opacity: 1; }
@@ -1117,20 +1235,30 @@ body {
     transition: none !important;
   }
   .biz-landing-cinema,
-  .biz-landing-cinema-sky,
   .biz-landing-cinema-place,
   .biz-landing-cinema-title,
   .biz-landing-cinema-rule,
-  .biz-landing-cinema-tagline {
+  .biz-landing-cinema-tagline,
+  .biz-landing-cinema-cloud {
     animation: none !important;
     opacity: 1;
     filter: none;
     transform: none;
     letter-spacing: inherit;
   }
+  .biz-landing-cinema-cloud { opacity: 0; }
   .biz-landing-cinema-title { letter-spacing: 0.02em; }
   .biz-landing-cinema-tagline { letter-spacing: 0.28em; }
   .biz-landing-cinema-rule { transform: scaleX(1); }
+  .biz-landing.is-after-cinema .biz-landing-bar,
+  .biz-landing.is-after-cinema .biz-landing-main,
+  .biz-landing.is-after-cinema .biz-landing-rail,
+  .biz-landing.is-after-cinema .biz-landing-footer {
+    animation: none !important;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
 }
 
 .biz-landing-bar,
