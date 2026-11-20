@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.198** |
-| **Name** | **Acompanhar organizações** |
+| **Version** | **1.0.199** |
+| **Name** | **@ card above (Advocacia)** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.199 contents
+
+- Advocacia @ people search shows results in a card above the field (same layout as comment mentions)
 
 ## 1.0.198 contents
 
