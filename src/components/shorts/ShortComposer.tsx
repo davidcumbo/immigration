@@ -544,7 +544,8 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
                     setCaptionCaret(next.caret);
                   }}
                   label={t('blogArticles') || 'Artigos'}
-                  emptyLabel={t('mentionNoMatch') || 'Nenhum artigo com este nome'}
+                  emptyLabel={t('mentionNoArticle') || 'Nenhum artigo com este nome'}
+                  tone="blog"
                 />
                 <textarea
                   id="short-caption"

@@ -43,7 +43,11 @@ import { uploadToR2 } from '../lib/storage';
 import { messageApi, describeSocialError } from '../lib/socialApi';
 import { useImageCropper } from '../components/useImageCropper';
 import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
-import { blogMentionsFromPlainText } from '../lib/blogMentions';
+import {
+  blogMentionSlugsInText,
+  blogMentionsFromPlainText,
+  fetchBlogMentionTitlesBySlug,
+} from '../lib/blogMentions';
 import {
   messageTableFor,
   supportsReplies,
@@ -319,6 +323,8 @@ export function MessagesPage({
   });
   const articleMentions = useArticleMentionComposer();
   const [composerCaret, setComposerCaret] = useState(0);
+  /** Exact blog_posts.title by slug — so DM paint matches the article, not a mangled slug. */
+  const [blogTitleBySlug, setBlogTitleBySlug] = useState<Map<string, string>>(() => new Map());
   const [loading, setLoading] = useState(() => !cachedConversations);
   const [loadingMessages, setLoadingMessages] = useState(() => !initialThread && Boolean(initialSelected));
   // Cursor pagination state. `messageCursor` points at the oldest row currently
@@ -383,6 +389,38 @@ export function MessagesPage({
     if (!user || !selectedConv) return;
     setRouteUiState(user.id, '/messages', 'draft:' + selectedConv.id, newMessage);
   }, [newMessage, selectedConv?.id, user]);
+
+  useEffect(() => {
+    const slugs = new Set<string>();
+    for (const msg of messages) {
+      const text = typeof msg?.message === 'string' ? msg.message : typeof msg?.content === 'string' ? msg.content : '';
+      for (const slug of blogMentionSlugsInText(text)) slugs.add(slug);
+    }
+    for (const slug of blogMentionSlugsInText(newMessage)) slugs.add(slug);
+    const fromComposer = articleMentions.titleBySlug();
+    for (const key of fromComposer.keys()) slugs.add(key);
+    if (slugs.size === 0) return;
+    let cancelled = false;
+    void fetchBlogMentionTitlesBySlug([...slugs]).then((fetched) => {
+      if (cancelled) return;
+      setBlogTitleBySlug((prev) => {
+        let changed = false;
+        const next = new Map(prev);
+        for (const [k, v] of fetched) {
+          if (next.get(k) !== v) { next.set(k, v); changed = true; }
+        }
+        for (const [k, v] of fromComposer) {
+          if (next.get(k) !== v) { next.set(k, v); changed = true; }
+        }
+        return changed ? next : prev;
+      });
+    });
+    return () => { cancelled = true; };
+    // titleBySlug() is read from the composer cache at effect time; listing articleMentions
+    // would re-fire every render. Messages + draft text are the real triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, newMessage]);
+
   const [savedMessageIds, setSavedMessageIds] = useState<Set<string>>(new Set());
   const [showServices, setShowServices] = useState(false);
   const [showUserActions, setShowUserActions] = useState(false);
@@ -1593,7 +1631,7 @@ export function MessagesPage({
                                         <RichTextBody
                                           key={i}
                                           text={part}
-                                          blogMentions={blogMentionsFromPlainText(part)}
+                                          blogMentions={blogMentionsFromPlainText(part, blogTitleBySlug)}
                                         />
                                       )
                                     )}
@@ -1713,85 +1751,95 @@ export function MessagesPage({
                     </motion.div>
                   )}
                 </AnimatePresence>
-                <div className="imsg-composerrow">
-                  <label className="imsg-circle imsg-glass imsg-plus" aria-label={t('addPhoto') || 'Adicionar foto'}>
-                    <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
-                    {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : <Plus size={22} strokeWidth={2.4} />}
-                  </label>
-                  <div className="imsg-field">
-                    <MentionSuggest
-                      open={articleMentions.open}
-                      items={articleMentions.items}
-                      activeIndex={articleMentions.activeIndex}
-                      onPick={(item) => {
-                        const next = articleMentions.applyPick(item, newMessage, composerCaret);
-                        setNewMessage(next.text);
-                        setComposerCaret(next.caret);
-                      }}
-                      label={t('blogArticles') || 'Artigos'}
-                      emptyLabel={t('mentionNoMatch') || 'Nenhum artigo com este nome'}
-                    />
-                    <textarea
-                      value={newMessage}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        const caret = e.target.selectionStart ?? value.length;
-                        setNewMessage(value);
-                        setComposerCaret(caret);
-                        articleMentions.refresh(value, caret);
-                        e.target.style.height = 'auto';
-                        e.target.style.height = e.target.scrollHeight + 'px';
-                      }}
-                      onSelect={(e) => {
-                        const caret = e.currentTarget.selectionStart ?? 0;
-                        setComposerCaret(caret);
-                        articleMentions.refresh(newMessage, caret);
-                      }}
-                      onKeyDown={(e) => {
-                        if (articleMentions.open && articleMentions.items.length > 0) {
-                          if (e.key === 'ArrowDown') {
-                            e.preventDefault();
-                            articleMentions.setActiveIndex((i) => Math.min(i + 1, articleMentions.items.length - 1));
-                            return;
-                          }
-                          if (e.key === 'ArrowUp') {
-                            e.preventDefault();
-                            articleMentions.setActiveIndex((i) => Math.max(i - 1, 0));
-                            return;
-                          }
-                          if (e.key === 'Enter' || e.key === 'Tab') {
-                            e.preventDefault();
-                            const pick = articleMentions.items[articleMentions.activeIndex] ?? articleMentions.items[0];
-                            if (pick) {
-                              const next = articleMentions.applyPick(pick, newMessage, composerCaret);
-                              setNewMessage(next.text);
-                              setComposerCaret(next.caret);
+                <div className="imsg-composerstack">
+                  <MentionSuggest
+                    open={articleMentions.open}
+                    items={articleMentions.items}
+                    activeIndex={articleMentions.activeIndex}
+                    onPick={(item) => {
+                      const next = articleMentions.applyPick(item, newMessage, composerCaret);
+                      setNewMessage(next.text);
+                      setComposerCaret(next.caret);
+                      if (item.kind === 'article' && item.article.title) {
+                        setBlogTitleBySlug((prev) => {
+                          const nextMap = new Map(prev);
+                          nextMap.set(item.article.token.toLowerCase(), item.article.title);
+                          return nextMap;
+                        });
+                      }
+                    }}
+                    label={t('blogArticles') || 'Artigos'}
+                    emptyLabel={t('mentionNoArticle') || 'Nenhum artigo com este nome'}
+                    tone="blog"
+                  />
+                  <div className="imsg-composerrow">
+                    <label className="imsg-circle imsg-glass imsg-plus" aria-label={t('addPhoto') || 'Adicionar foto'}>
+                      <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
+                      {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : <Plus size={22} strokeWidth={2.4} />}
+                    </label>
+                    <div className="imsg-field">
+                      <textarea
+                        value={newMessage}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          const caret = e.target.selectionStart ?? value.length;
+                          setNewMessage(value);
+                          setComposerCaret(caret);
+                          articleMentions.refresh(value, caret);
+                          e.target.style.height = 'auto';
+                          e.target.style.height = e.target.scrollHeight + 'px';
+                        }}
+                        onSelect={(e) => {
+                          const caret = e.currentTarget.selectionStart ?? 0;
+                          setComposerCaret(caret);
+                          articleMentions.refresh(newMessage, caret);
+                        }}
+                        onKeyDown={(e) => {
+                          if (articleMentions.open && articleMentions.items.length > 0) {
+                            if (e.key === 'ArrowDown') {
+                              e.preventDefault();
+                              articleMentions.setActiveIndex((i) => Math.min(i + 1, articleMentions.items.length - 1));
+                              return;
                             }
-                            return;
+                            if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              articleMentions.setActiveIndex((i) => Math.max(i - 1, 0));
+                              return;
+                            }
+                            if (e.key === 'Enter' || e.key === 'Tab') {
+                              e.preventDefault();
+                              const pick = articleMentions.items[articleMentions.activeIndex] ?? articleMentions.items[0];
+                              if (pick) {
+                                const next = articleMentions.applyPick(pick, newMessage, composerCaret);
+                                setNewMessage(next.text);
+                                setComposerCaret(next.caret);
+                              }
+                              return;
+                            }
+                            if (e.key === 'Escape') {
+                              articleMentions.clear();
+                              return;
+                            }
                           }
-                          if (e.key === 'Escape') {
-                            articleMentions.clear();
-                            return;
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendMessage();
                           }
-                        }
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          handleSendMessage();
-                        }
-                      }}
-                      onBlur={() => articleMentions.clear()}
-                      rows={1}
-                      placeholder={t('writeAMessagePlaceholder')}
-                    />
-                    <button
-                      type="button"
-                      className="imsg-send"
-                      onClick={() => handleSendMessage()}
-                      disabled={(!newMessage.trim() && !uploadingImage) || loadingMessages}
-                      aria-label={t('send')}
-                    >
-                      <ArrowUp size={18} strokeWidth={3} />
-                    </button>
+                        }}
+                        onBlur={() => articleMentions.clear()}
+                        rows={1}
+                        placeholder={t('writeAMessagePlaceholder')}
+                      />
+                      <button
+                        type="button"
+                        className="imsg-send"
+                        onClick={() => handleSendMessage()}
+                        disabled={(!newMessage.trim() && !uploadingImage) || loadingMessages}
+                        aria-label={t('send')}
+                      >
+                        <ArrowUp size={18} strokeWidth={3} />
+                      </button>
+                    </div>
                   </div>
                 </div>
                 </>

@@ -823,7 +823,8 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                         setCaptionCaret(next.caret);
                       }}
                       label={t('blogArticles') || 'Artigos'}
-                      emptyLabel={t('mentionNoMatch') || 'Nenhum artigo com este nome'}
+                      emptyLabel={t('mentionNoArticle') || 'Nenhum artigo com este nome'}
+                      tone="blog"
                     />
                     <textarea
                       ref={captionRef}

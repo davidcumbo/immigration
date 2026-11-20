@@ -12,6 +12,7 @@ export type MentionSuggestItem =
 /**
  * Compact mention picker for people (@) and blog articles (&).
  * Renders in normal flow so the sheet's overflow clip cannot hide it.
+ * `tone="blog"` keeps the card green (article-only composers: DMs, stories, Shorts).
  */
 export function MentionSuggest({
   open,
@@ -20,6 +21,7 @@ export function MentionSuggest({
   onPick,
   label,
   emptyLabel,
+  tone = 'default',
 }: {
   open: boolean;
   items: MentionSuggestItem[];
@@ -27,24 +29,31 @@ export function MentionSuggest({
   onPick: (item: MentionSuggestItem) => void;
   label: string;
   emptyLabel: string;
+  tone?: 'default' | 'blog';
 }) {
   if (!open) return null;
+  const blogTone = tone === 'blog';
+  const shell = cn(
+    'mb-2 max-h-48 overflow-y-auto rounded-[var(--ui-radius)] bg-surface-2 py-1 shadow-lg',
+    blogTone ? 'border border-[color:var(--color-blog-mention)]' : 'border border-border',
+  );
   if (items.length === 0) {
     return (
       <div
         role="status"
-        className="mb-2 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3 py-2 text-xs text-muted-foreground"
+        className={cn(
+          'mb-2 rounded-[var(--ui-radius)] bg-surface-2 px-3 py-2 text-xs',
+          blogTone
+            ? 'border border-[color:var(--color-blog-mention)] text-blog-mention'
+            : 'border border-border text-muted-foreground',
+        )}
       >
         {emptyLabel}
       </div>
     );
   }
   return (
-    <ul
-      role="listbox"
-      aria-label={label}
-      className="mb-2 max-h-48 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-surface-2 py-1 shadow-lg"
-    >
+    <ul role="listbox" aria-label={label} className={shell}>
       {items.map((item, index) => (
         <li
           key={item.kind === 'person' ? `p-${item.person.id}` : `a-${item.article.id}`}
@@ -76,7 +85,7 @@ export function MentionSuggest({
               </>
             ) : (
               <>
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface text-blog-mention">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[color:var(--color-blog-mention)] bg-surface text-blog-mention">
                   {item.article.coverImage ? (
                     <img src={item.article.coverImage} alt="" className="h-full w-full object-cover" />
                   ) : (
@@ -84,10 +93,10 @@ export function MentionSuggest({
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-foreground">
+                  <span className="block break-words text-sm font-bold leading-snug text-blog-mention">
                     {item.article.title}
                   </span>
-                  <span className="block truncate text-xs text-blog-mention">&{item.article.token}</span>
+                  <span className="mt-0.5 block break-all text-xs text-blog-mention">&{item.article.token}</span>
                 </span>
               </>
             )}
