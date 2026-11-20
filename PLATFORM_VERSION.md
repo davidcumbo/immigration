@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.209** |
-| **Name** | **N'djili cloud title before hero** |
+| **Version** | **1.0.210** |
+| **Name** | **Landing mobile full-bleed** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.210 contents
+
+- Phone: airport video covers the full viewport; floating header is thinner and smaller
 
 ## 1.0.209 contents
 
