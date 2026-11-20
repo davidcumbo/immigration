@@ -9,7 +9,7 @@ import { LanguageSwitcher } from '../LanguageSwitcher';
 import {
   BUSINESS_SSO_STATE_KEY, BUSINESS_SSO_VERIFIER_KEY, navigateToTrustedBusinessOrigin, pkceChallengeFor, randomUrlToken, socialOrigin,
 } from '../../lib/businessHandoff';
-import { LandingOrbitScene } from '../LandingOrbitScene';
+import { LandingAirportScene } from '../LandingAirportScene';
 import { landingSkyNow, msUntilNextLandingSkyChange, type LandingSky } from '../landingSky';
 
 const FEATURES = [
@@ -178,7 +178,7 @@ export function Landing() {
 
   return (
     <div className="biz-root biz-landing" data-testid="business-landing">
-      <LandingOrbitScene sky={sky} />
+      <LandingAirportScene sky={sky} />
 
       <nav className="biz-landing-rail" aria-label={t('landing.railLabel')}>
         <div className="biz-landing-rail-track" aria-hidden="true" />
