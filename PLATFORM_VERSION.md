@@ -2,12 +2,21 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.199** |
-| **Name** | **@ card above (Advocacia)** |
+| **Version** | **1.0.201** |
+| **Name** | **Revert @ companions preload** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.201 contents
+
+- Reverts 1.0.200 (comment-style companions preload). @ picker is again the 1.0.199 search card; Worker deploy follows later.
+
+## 1.0.200 contents (reverted)
+
+- Advocacia @ picker loaded org companions once and filtered locally
+- Invite by profile id; `business_relocation_mention_candidates`
 
 ## 1.0.199 contents
 
