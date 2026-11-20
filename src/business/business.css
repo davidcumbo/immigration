@@ -892,23 +892,51 @@ body {
 
 /* ── Signed-out landing (TURA-style panels: hero → gallery → contact) ─────────────────────────
    Fixed photoreal airport flight scene + glass cards. Accent stays platform blue on CTAs;
-   letters on blue remain black (AGENTS.md). No neon / multi-colour glow. */
+   letters on blue remain black (AGENTS.md). No neon / multi-colour glow.
+   Over the film: always dark glass + crisp white ink so pink / light / dark / mono stay readable. */
 .biz-landing {
-  --landing-glass: rgba(10, 10, 12, 0.42);
-  --landing-glass-strong: rgba(10, 10, 12, 0.55);
-  --landing-glass-border: rgba(255, 255, 255, 0.14);
-  --landing-glass-shine: rgba(255, 255, 255, 0.06);
-  --landing-soft: 0 18px 48px rgba(0, 0, 0, 0.45);
-  --landing-inset: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --landing-glass: rgba(6, 8, 12, 0.66);
+  --landing-glass-strong: rgba(6, 8, 12, 0.82);
+  --landing-glass-border: rgba(255, 255, 255, 0.2);
+  --landing-glass-shine: rgba(255, 255, 255, 0.1);
+  --landing-soft: 0 18px 48px rgba(0, 0, 0, 0.5);
+  --landing-inset: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  /* Mode-proof ink (pink, white, black, light, dark) — never inherit dark theme text on sky. */
+  --landing-ink: #ffffff;
+  --landing-ink-2: #f2f4f7;
+  --landing-ink-muted: #d7dadc;
+  --landing-ink-halo:
+    0 0 1px rgba(0, 0, 0, 1),
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 2px 14px rgba(0, 0, 0, 0.8),
+    0 0 0.5px rgba(255, 255, 255, 0.35);
+  --landing-ink-halo-strong:
+    0 0 1px rgba(0, 0, 0, 1),
+    0 1px 3px rgba(0, 0, 0, 1),
+    0 3px 22px rgba(0, 0, 0, 0.88),
+    0 0 1px rgba(255, 255, 255, 0.45);
   position: relative;
   isolation: isolate;
   background: #000000;
+  color: var(--landing-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
 }
-[data-theme="light"] .biz-landing {
-  --landing-glass: rgba(255, 255, 255, 0.48);
-  --landing-glass-strong: rgba(255, 255, 255, 0.62);
-  --landing-glass-border: rgba(0, 0, 0, 0.1);
-  --landing-glass-shine: rgba(255, 255, 255, 0.35);
+/* Keep the same readable glass/ink in light, pink, high-contrast — film is always the backdrop. */
+[data-theme="light"] .biz-landing,
+:root[data-mode="pink"] .biz-landing,
+:root[data-contrast="high"] .biz-landing,
+:root[data-contrast="high"][data-theme="light"] .biz-landing,
+:root[data-contrast="high"][data-mode="pink"] .biz-landing {
+  --landing-glass: rgba(6, 8, 12, 0.7);
+  --landing-glass-strong: rgba(6, 8, 12, 0.86);
+  --landing-glass-border: rgba(255, 255, 255, 0.22);
+  --landing-glass-shine: rgba(255, 255, 255, 0.12);
+  --landing-ink: #ffffff;
+  --landing-ink-2: #f2f4f7;
+  --landing-ink-muted: #d7dadc;
+  color: var(--landing-ink);
 }
 
 /* N'djili (FIH) highlight loop — short muted WebM + poster */
@@ -1064,12 +1092,13 @@ body {
 }
 .biz-landing-cinema-place {
   margin: 0;
-  font-size: calc(0.62rem * var(--a11y-text, 1));
-  font-weight: 700;
+  font-size: calc(0.68rem * var(--a11y-text, 1));
+  font-weight: 800;
   letter-spacing: 0.34em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.82);
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+  text-shadow: var(--landing-ink-halo);
+  -webkit-font-smoothing: antialiased;
   animation: biz-landing-cinema-place 9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .biz-landing-cinema-title {
@@ -1080,7 +1109,10 @@ body {
   letter-spacing: 0.02em;
   line-height: 1.05;
   color: #ffffff;
-  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.5);
+  text-shadow: var(--landing-ink-halo-strong);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-stroke: 0.4px rgba(0, 0, 0, 0.35);
+  paint-order: stroke fill;
   animation: biz-landing-cinema-title 9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .biz-landing-cinema-rule {
@@ -1103,12 +1135,15 @@ body {
   position: relative;
   z-index: 1;
   margin: 0;
-  font-size: clamp(0.88rem, 2.1vw, 1.2rem);
-  font-weight: 700;
+  font-size: clamp(0.95rem, 2.2vw, 1.28rem);
+  font-weight: 800;
   letter-spacing: 0.28em;
   text-transform: uppercase;
   color: #ffffff;
-  text-shadow: 0 1px 16px rgba(0, 0, 0, 0.45);
+  text-shadow: var(--landing-ink-halo-strong);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-stroke: 0.35px rgba(0, 0, 0, 0.4);
+  paint-order: stroke fill;
   animation: biz-landing-cinema-tagline 9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 /* Soft cloud veils that part so the line reads as emerging from the filmed sky. */
@@ -1309,7 +1344,8 @@ body {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--biz-muted);
+  color: var(--landing-ink-muted);
+  text-shadow: var(--landing-ink-halo);
   cursor: pointer;
   transition:
     max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1319,12 +1355,12 @@ body {
 .biz-landing-rail-item:hover,
 .biz-landing-rail-item:focus-visible {
   max-width: 9.5rem;
-  color: var(--biz-text);
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--landing-ink);
+  background: rgba(255, 255, 255, 0.08);
 }
 .biz-landing-rail-item.is-active {
   max-width: 9.5rem;
-  color: var(--biz-text);
+  color: var(--landing-ink);
 }
 .biz-landing-rail-index {
   flex: 0 0 auto;
@@ -1481,9 +1517,9 @@ body {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 999px;
-  color: var(--biz-muted);
+  color: var(--landing-ink-muted);
   font-size: calc(0.68rem * var(--a11y-text, 1));
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   padding: 0.45rem 0.75rem;
@@ -1494,8 +1530,8 @@ body {
     border-color 180ms ease;
 }
 .biz-landing-nav-link:hover {
-  color: var(--biz-text);
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--landing-ink);
+  background: rgba(255, 255, 255, 0.1);
   border-color: var(--landing-glass-border);
 }
 .biz-landing-nav-cta {
@@ -1505,7 +1541,7 @@ body {
   height: 2.25rem;
   padding: 0 1rem;
   border-radius: 999px;
-  color: var(--biz-text);
+  color: var(--landing-ink);
   font-size: calc(0.72rem * var(--a11y-text, 1));
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -1611,10 +1647,11 @@ body {
   position: relative;
   margin: 0 0 0.75rem;
   font-size: calc(0.7rem * var(--a11y-text, 1));
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: var(--biz-muted);
+  color: var(--landing-ink-muted);
+  text-shadow: var(--landing-ink-halo);
 }
 .biz-landing-hero-title {
   position: relative;
@@ -1629,24 +1666,29 @@ body {
 .biz-landing-hero-brand {
   font-size: clamp(2.75rem, 12vw, 7.5rem);
   font-weight: 900;
-  color: var(--biz-text);
-  text-shadow: 0 2px 28px rgba(0, 0, 0, 0.55);
+  color: var(--landing-ink);
+  text-shadow: var(--landing-ink-halo-strong);
+  -webkit-text-stroke: 0.45px rgba(0, 0, 0, 0.35);
+  paint-order: stroke fill;
 }
 .biz-landing-hero-product {
   font-size: clamp(2.1rem, 9vw, 5.5rem);
   font-weight: 900;
-  color: var(--biz-text);
+  color: var(--landing-ink);
   letter-spacing: 0.02em;
-  text-shadow: 0 2px 28px rgba(0, 0, 0, 0.55);
+  text-shadow: var(--landing-ink-halo-strong);
+  -webkit-text-stroke: 0.45px rgba(0, 0, 0, 0.35);
+  paint-order: stroke fill;
 }
 .biz-landing-hero-role {
   position: relative;
   margin: 1.25rem 0 0;
   font-size: calc(0.75rem * var(--a11y-text, 1));
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--biz-muted);
+  color: var(--landing-ink-muted);
+  text-shadow: var(--landing-ink-halo);
 }
 .biz-landing-hero-intro {
   position: relative;
@@ -1654,7 +1696,8 @@ body {
   max-width: 34rem;
   font-size: calc(1rem * var(--a11y-text, 1));
   line-height: 1.55;
-  color: var(--biz-text-2);
+  color: var(--landing-ink-2);
+  text-shadow: var(--landing-ink-halo);
 }
 .biz-landing-hero-actions {
   position: relative;
@@ -1677,16 +1720,17 @@ body {
   gap: 0.65rem;
   background: transparent;
   border: 0;
-  color: var(--biz-muted);
+  color: var(--landing-ink-muted);
+  text-shadow: var(--landing-ink-halo);
   font-size: calc(0.65rem * var(--a11y-text, 1));
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   cursor: pointer;
 }
-.biz-landing-scroll:hover { color: var(--biz-text); }
+.biz-landing-scroll:hover { color: var(--landing-ink); }
 .biz-landing-scroll-line {
   display: block;
   width: 1px;
@@ -1771,7 +1815,7 @@ body {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--biz-text);
+  color: var(--landing-ink);
 }
 .biz-landing-gallery-title {
   margin: 1.5rem 0 0;
@@ -1779,21 +1823,23 @@ body {
   font-weight: 900;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--biz-text);
+  color: var(--landing-ink);
+  text-shadow: var(--landing-ink-halo-strong);
 }
 .biz-landing-gallery-body {
   margin: 0.85rem 0 0;
   max-width: 28rem;
   font-size: calc(0.95rem * var(--a11y-text, 1));
   line-height: 1.55;
-  color: var(--biz-muted);
+  color: var(--landing-ink-2);
+  text-shadow: var(--landing-ink-halo);
 }
 .biz-landing-soft-btn {
   margin-top: 1.5rem;
   height: 2.5rem;
   padding: 0 1.4rem;
   border-radius: 12px;
-  color: var(--biz-text);
+  color: var(--landing-ink);
   font-size: calc(0.7rem * var(--a11y-text, 1));
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -1840,15 +1886,19 @@ body {
   font-weight: 900;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--biz-text);
+  color: var(--landing-ink);
   line-height: 1;
+  text-shadow: var(--landing-ink-halo-strong);
+  -webkit-text-stroke: 0.4px rgba(0, 0, 0, 0.35);
+  paint-order: stroke fill;
 }
 .biz-landing-contact-lead {
   margin: 1.25rem 0 0;
   max-width: 28rem;
   font-size: calc(0.95rem * var(--a11y-text, 1));
   line-height: 1.55;
-  color: var(--biz-muted);
+  color: var(--landing-ink-2);
+  text-shadow: var(--landing-ink-halo);
 }
 .biz-landing-contact-list {
   margin: 2rem 0 0;
@@ -1862,21 +1912,28 @@ body {
   gap: 0.5rem;
   margin: 0;
   font-size: calc(0.7rem * var(--a11y-text, 1));
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--biz-muted);
+  color: var(--landing-ink-muted);
+  text-shadow: var(--landing-ink-halo);
 }
 .biz-landing-contact-row dd {
   margin: 0.35rem 0 0 1.5rem;
   font-size: calc(0.95rem * var(--a11y-text, 1));
   line-height: 1.45;
-  color: var(--biz-text);
+  color: var(--landing-ink);
+  text-shadow: var(--landing-ink-halo);
 }
 .biz-landing-form-card {
   border-radius: 18px;
   background: var(--landing-glass-strong);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--landing-glass-border);
+  box-shadow: var(--landing-soft), var(--landing-inset);
   padding: 1.75rem 1.5rem 1.5rem;
+  color: var(--landing-ink);
 }
 .biz-landing-form-title {
   margin: 0;
@@ -1884,13 +1941,13 @@ body {
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--biz-text);
+  color: var(--landing-ink);
 }
 .biz-landing-form-note {
   margin: 0.85rem 0 0;
   font-size: calc(0.85rem * var(--a11y-text, 1));
   line-height: 1.45;
-  color: var(--biz-muted);
+  color: var(--landing-ink-2);
 }
 .biz-landing-form-lines {
   list-style: none;
@@ -1907,14 +1964,15 @@ body {
 }
 .biz-landing-form-lines span {
   font-size: calc(0.8rem * var(--a11y-text, 1));
-  color: var(--biz-muted);
+  color: var(--landing-ink-muted);
 }
 .biz-landing-send {
   margin-top: 1.75rem;
   width: 100%;
   height: 2.75rem;
   border-radius: 12px;
-  color: var(--biz-text);
+  color: #000000;
+  background: var(--biz-accent);
   font-size: calc(0.75rem * var(--a11y-text, 1));
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -1944,7 +2002,8 @@ body {
   margin: 0 auto;
   padding: 1.5rem 1.25rem 2rem;
   font-size: calc(0.875rem * var(--a11y-text, 1));
-  color: var(--biz-muted);
+  color: var(--landing-ink-muted);
+  text-shadow: var(--landing-ink-halo);
 }
 .biz-landing-footer-inner button {
   background: transparent;
@@ -1953,7 +2012,7 @@ body {
   cursor: pointer;
   padding: 0;
 }
-.biz-landing-footer-inner button:hover { color: var(--biz-text); }
+.biz-landing-footer-inner button:hover { color: var(--landing-ink); }
 
 @media (max-width: 760px) {
   .biz-landing-gallery {

@@ -13,6 +13,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 - HIMMIH Business hero/chrome stay hidden until the cinematic sky title finishes
 - **Africa Source of Life** parts out of cloud veils in the filmed sky band (16:9 stage)
+- Landing ink stays crisp white (+ halo) over the film in pink / light / dark / mono
 
 ## 1.0.208 contents
 
