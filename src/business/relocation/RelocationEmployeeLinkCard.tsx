@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Link2, Link2Off, Loader2 } from 'lucide-react';
-import { Avatar, Card, Field } from '../ui';
+import { Avatar, Card } from '../ui';
 import { formatDate } from '../format';
 import { useBusinessT } from '../i18n';
 import type { RelocationCaseDetail } from './types';
+import { BizPersonSuggest, type BizPersonHit } from './BizPersonSuggest';
 
 const JOURNEY_STAGES = new Set([
   'planning', 'passport', 'gather_documents', 'apply_visa', 'interview_biometrics',
@@ -12,8 +13,7 @@ const JOURNEY_STAGES = new Set([
 ]);
 
 /**
- * Link a HIMMIH TRIP account to this relocation case (invite by username → person accepts).
- * Same flow as before; surfaced under Advocacia → Casos.
+ * Link a HIMMIH TRIP account to this relocation case (@ people search → invite → person accepts).
  */
 export function RelocationEmployeeLinkCard({
   row,
@@ -31,18 +31,16 @@ export function RelocationEmployeeLinkCard({
   onUnlink: () => void;
 }) {
   const { t } = useBusinessT();
-  const [username, setUsername] = useState('');
+  const [person, setPerson] = useState<BizPersonHit | null>(null);
   const progress = row.employee_progress;
   const journeyStage = progress?.stage && JOURNEY_STAGES.has(progress.stage)
     ? t(`relocation.journeyStage.${progress.stage}`)
     : null;
 
-  async function invite(event: FormEvent) {
-    event.preventDefault();
-    const handle = username.trim().replace(/^@/, '');
-    if (!handle) return;
-    await onInvite(handle);
-    setUsername('');
+  async function invite() {
+    if (!person || busy) return;
+    await onInvite(person.username);
+    setPerson(null);
   }
 
   return (
@@ -96,26 +94,22 @@ export function RelocationEmployeeLinkCard({
           )}
         </div>
       ) : manage && !closed ? (
-        <form className="flex flex-col gap-3" onSubmit={(e) => { void invite(e); }}>
-          <Field label={t('relocation.inviteByUsername')} htmlFor="rc-username" hint={t('relocation.inviteHint')}>
-            <input
-              id="rc-username"
-              className="biz-input"
-              value={username}
-              maxLength={41}
-              autoComplete="off"
-              placeholder={t('relocation.usernamePlaceholder')}
-              onChange={(e) => setUsername(e.target.value)}
-            />
-          </Field>
-          <button type="submit" className="biz-btn-primary self-start" disabled={busy !== null || !username.trim()}>
+        <div className="flex flex-col gap-3">
+          <BizPersonSuggest
+            label={t('advocacia.casos.mentionLabel')}
+            hint={t('advocacia.casos.mentionHint')}
+            selected={person}
+            onSelect={setPerson}
+            onClear={() => setPerson(null)}
+          />
+          <button type="button" className="biz-btn-primary self-start" disabled={busy !== null || !person} onClick={() => void invite()}>
             {busy === 'invite' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Link2 className="h-4 w-4" aria-hidden="true" />}
             {t('relocation.invite')}
           </button>
           {(row.link_status === 'declined' || row.link_status === 'revoked') && (
             <p className="text-xs text-biz-muted">{t(`relocation.link.${row.link_status}`)}</p>
           )}
-        </form>
+        </div>
       ) : (
         <p className="text-sm text-biz-muted">{t('relocation.noEmployee')}</p>
       )}

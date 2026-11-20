@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useBusinessT } from '../i18n';
 import { activeBusinessLocale } from '../i18n/runtime';
@@ -84,18 +84,17 @@ export function caseInputToJson(input: RelocationCaseInput): Record<string, unkn
  * The case form, for a new case and for an edit. The database validates everything again; this
  * only keeps the obvious mistakes from leaving the device.
  */
-export function CaseForm({ open, title, initial, onClose, onSubmit, withInvite = false }: {
+export function CaseForm({ open, title, initial, onClose, onSubmit, banner }: {
   open: boolean;
   title: string;
   initial: RelocationCaseInput;
   onClose(): void;
-  onSubmit(input: RelocationCaseInput, inviteUsername?: string): Promise<void>;
-  /** When true, offer HIMMIH username so the org can send a link request with the new case. */
-  withInvite?: boolean;
+  onSubmit(input: RelocationCaseInput): Promise<void>;
+  /** Optional notice above the fields (e.g. linked profile invite). */
+  banner?: ReactNode;
 }) {
   const { t } = useBusinessT();
   const [input, setInput] = useState<RelocationCaseInput>(initial);
-  const [inviteUsername, setInviteUsername] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const countries = countryOptions();
@@ -109,8 +108,7 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, withInvite =
     setSaving(true);
     setError(null);
     try {
-      const handle = inviteUsername.trim().replace(/^@/, '');
-      await onSubmit({ ...input, employee_name: input.employee_name.trim() }, withInvite && handle ? handle : undefined);
+      await onSubmit({ ...input, employee_name: input.employee_name.trim() });
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.generic'));
     } finally {
@@ -127,6 +125,7 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, withInvite =
         </button>
       </>}>
       <form id="relocation-case-form" className="flex flex-col gap-4" onSubmit={submit} noValidate>
+        {banner}
         <Field label={t('relocation.field.employeeName')} htmlFor="rc-name" required hint={t('relocation.field.employeeNameHint')}>
           <input id="rc-name" className="biz-input" value={input.employee_name} maxLength={120} autoComplete="off" onChange={(e) => set('employee_name', e.target.value)} />
         </Field>
@@ -169,19 +168,6 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, withInvite =
         <Field label={t('relocation.field.notes')} htmlFor="rc-notes" hint={t('relocation.field.notesHint')}>
           <textarea id="rc-notes" className="biz-textarea" rows={4} value={input.notes} maxLength={5000} onChange={(e) => set('notes', e.target.value)} />
         </Field>
-        {withInvite && (
-          <Field label={t('advocacia.casos.inviteWithCase')} htmlFor="rc-invite-user" hint={t('advocacia.casos.inviteWithCaseHint')}>
-            <input
-              id="rc-invite-user"
-              className="biz-input"
-              value={inviteUsername}
-              maxLength={41}
-              autoComplete="off"
-              placeholder={t('relocation.usernamePlaceholder')}
-              onChange={(e) => setInviteUsername(e.target.value)}
-            />
-          </Field>
-        )}
         {error && <FieldError>{error}</FieldError>}
       </form>
     </Dialog>

@@ -11,9 +11,12 @@ import {
 } from '../../dashboard/DashKit';
 import { RELOCATION_STAGES, RELOCATION_STATUSES, type RelocationCaseDetail, type RelocationCaseRow, type RelocationStatus, type RelocationSummary } from './types';
 import { CaseForm, CaseStatusBadge, LinkBadge, StageBadge, caseInputToJson, emptyCaseInput, money } from './shared';
+import { BizPersonSuggest, type BizPersonHit } from './BizPersonSuggest';
+import { LinkProfileStep, NewCaseChooser } from './NewCaseFlow';
 
 const FILTERS = ['all', ...RELOCATION_STATUSES] as const;
 type Filter = typeof FILTERS[number];
+type CreateStep = 'closed' | 'choose' | 'manual' | 'link-pick' | 'link-form';
 
 /**
  * Advocacia → Casos: professional case desk (same DashKit as Visão geral).
@@ -26,13 +29,24 @@ export function RelocationHome() {
   const summary = useRpc<RelocationSummary>('business_relocation_summary', args);
   const cases = useRpc<RelocationCaseRow[]>('business_relocation_list_cases', args);
   const [filter, setFilter] = useState<Filter>('all');
-  const [creating, setCreating] = useState(false);
+  const [createStep, setCreateStep] = useState<CreateStep>('closed');
+  const [linkPerson, setLinkPerson] = useState<BizPersonHit | null>(null);
   const [linkingId, setLinkingId] = useState<string | null>(null);
-  const [linkUser, setLinkUser] = useState('');
+  const [linkPick, setLinkPick] = useState<BizPersonHit | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
   const manage = can('relocation.manage');
   const count = (status: RelocationStatus) => summary.data?.cases[status] ?? 0;
+
+  function openNewCase() {
+    setLinkPerson(null);
+    setCreateStep('choose');
+  }
+
+  function closeCreate() {
+    setCreateStep('closed');
+    setLinkPerson(null);
+  }
 
   async function create(input: ReturnType<typeof emptyCaseInput>, inviteUsername?: string) {
     const created = await rpc<RelocationCaseDetail>('business_relocation_save_case', {
@@ -47,23 +61,22 @@ export function RelocationHome() {
         p_username: inviteUsername,
       });
     }
-    setCreating(false);
+    closeCreate();
     navigate(`/advocacia/casos/${created.id}`);
   }
 
-  async function sendLink(caseId: string) {
-    const handle = linkUser.trim().replace(/^@/, '');
-    if (!handle || linkBusy) return;
+  async function sendLink(caseId: string, person: BizPersonHit) {
+    if (linkBusy) return;
     setLinkBusy(true);
     setLinkError(null);
     try {
       await rpc('business_relocation_invite_employee', {
         p_org_id: organization!.id,
         p_case_id: caseId,
-        p_username: handle,
+        p_username: person.username,
       });
       setLinkingId(null);
-      setLinkUser('');
+      setLinkPick(null);
       cases.reload();
       summary.reload();
     } catch (err) {
@@ -99,6 +112,10 @@ export function RelocationHome() {
   let order = 0;
   const next = () => order++;
 
+  const linkFormInitial = linkPerson
+    ? { ...emptyCaseInput(), employee_name: (linkPerson.full_name ?? linkPerson.username).trim() }
+    : emptyCaseInput();
+
   return (
     <DashPage testId="business-relocation">
       <DashGreeting
@@ -106,7 +123,7 @@ export function RelocationHome() {
         subtitle={t('advocacia.casos.lead')}
         actions={manage ? (
           <div className="dash-actions">
-            <button type="button" className="dash-btn dash-btn--accent" onClick={() => setCreating(true)}>
+            <button type="button" className="dash-btn dash-btn--accent" onClick={openNewCase}>
               <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
             </button>
           </div>
@@ -176,7 +193,7 @@ export function RelocationHome() {
             <Notice tone="info">{t('advocacia.casos.linkAutoHint')}</Notice>
             <ul className="dash-rows mt-3">
               {needLink.map((row) => (
-                <li key={row.id} className="dash-row !items-start sm:!items-center">
+                <li key={row.id} className="flex flex-col gap-3 border-b border-biz-border px-1 py-3 last:border-0 sm:flex-row sm:items-start">
                   <span className="dash-row-main min-w-0 flex-1">
                     <span className="dash-row-title">{row.employee_name}</span>
                     <span className="dash-row-desc">
@@ -185,25 +202,30 @@ export function RelocationHome() {
                     </span>
                   </span>
                   {linkingId === row.id ? (
-                    <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void sendLink(row.id); }}>
-                      <input
-                        className="biz-input w-40"
-                        value={linkUser}
-                        maxLength={41}
-                        autoComplete="off"
-                        placeholder={t('relocation.usernamePlaceholder')}
-                        onChange={(e) => setLinkUser(e.target.value)}
-                        aria-label={t('relocation.inviteByUsername')}
+                    <div className="w-full max-w-sm space-y-2">
+                      <BizPersonSuggest
+                        label={t('advocacia.casos.mentionLabel')}
+                        hint={t('advocacia.casos.mentionHint')}
+                        selected={linkPick}
+                        onSelect={setLinkPick}
+                        onClear={() => setLinkPick(null)}
                       />
-                      <button type="submit" className="dash-btn dash-btn--accent" disabled={linkBusy || !linkUser.trim()}>
-                        <Link2 className="h-4 w-4" aria-hidden="true" />{t('relocation.invite')}
-                      </button>
-                      <button type="button" className="dash-btn" disabled={linkBusy} onClick={() => { setLinkingId(null); setLinkUser(''); }}>
-                        {t('relocation.form.cancel')}
-                      </button>
-                    </form>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="dash-btn dash-btn--accent"
+                          disabled={linkBusy || !linkPick}
+                          onClick={() => linkPick && void sendLink(row.id, linkPick)}
+                        >
+                          <Link2 className="h-4 w-4" aria-hidden="true" />{t('relocation.invite')}
+                        </button>
+                        <button type="button" className="dash-btn" disabled={linkBusy} onClick={() => { setLinkingId(null); setLinkPick(null); }}>
+                          {t('relocation.form.cancel')}
+                        </button>
+                      </div>
+                    </div>
                   ) : (
-                    <button type="button" className="dash-btn" onClick={() => { setLinkingId(row.id); setLinkUser(''); setLinkError(null); }}>
+                    <button type="button" className="dash-btn self-start" onClick={() => { setLinkingId(row.id); setLinkPick(null); setLinkError(null); }}>
                       <Link2 className="h-4 w-4" aria-hidden="true" />{t('advocacia.casos.linkAction')}
                     </button>
                   )}
@@ -235,7 +257,7 @@ export function RelocationHome() {
               ))}
             </div>
           ) : manage ? (
-            <button type="button" className="dash-btn dash-btn--ink" onClick={() => setCreating(true)}>
+            <button type="button" className="dash-btn dash-btn--ink" onClick={openNewCase}>
               <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
             </button>
           ) : undefined}
@@ -248,7 +270,7 @@ export function RelocationHome() {
               title={t('relocation.noCases')}
               body={t('relocation.noCasesBody')}
               action={manage && (
-                <button type="button" className="dash-btn dash-btn--accent" onClick={() => setCreating(true)}>
+                <button type="button" className="dash-btn dash-btn--accent" onClick={openNewCase}>
                   <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
                 </button>
               )}
@@ -288,14 +310,44 @@ export function RelocationHome() {
         </DashCard>
       </DashGrid>
 
-      {creating && (
+      <NewCaseChooser
+        open={createStep === 'choose'}
+        onClose={closeCreate}
+        onManual={() => setCreateStep('manual')}
+        onLink={() => { setLinkPerson(null); setCreateStep('link-pick'); }}
+      />
+
+      <LinkProfileStep
+        open={createStep === 'link-pick'}
+        onClose={closeCreate}
+        selected={linkPerson}
+        onSelect={setLinkPerson}
+        onClear={() => setLinkPerson(null)}
+        onContinue={() => { if (linkPerson) setCreateStep('link-form'); }}
+      />
+
+      {createStep === 'manual' && (
         <CaseForm
           open
           title={t('relocation.newCase')}
           initial={emptyCaseInput()}
-          withInvite={manage}
-          onClose={() => setCreating(false)}
-          onSubmit={create}
+          onClose={closeCreate}
+          onSubmit={(input) => create(input)}
+        />
+      )}
+
+      {createStep === 'link-form' && linkPerson && (
+        <CaseForm
+          open
+          title={t('relocation.newCase')}
+          initial={linkFormInitial}
+          onClose={closeCreate}
+          banner={(
+            <Notice tone="info">
+              {t('advocacia.casos.willInvite', { name: linkPerson.full_name ?? linkPerson.username, username: linkPerson.username })}
+            </Notice>
+          )}
+          onSubmit={(input) => create(input, linkPerson.username)}
         />
       )}
     </DashPage>
