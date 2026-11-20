@@ -117,7 +117,7 @@ export const ALLOWLIST = [
   { file: 'src/lib/utils.ts', tokens: ['https://www.youtube.com/embed/', 'youtube\\.com'], why: 'host: the embed URL and the link pattern for external video' },
   { file: 'src/lib/paths/externalVideoId.test.ts', tokens: ['youtube.com', 'title="YouTube video player"', 'https://vimeo.com/'], why: 'host + database: verbatim production iframe values and a refused host' },
   { file: ['src/lib/savedItems.ts', 'src/lib/savedItems.test.ts'], tokens: ['https://img.youtube.com/vi/'], why: 'host: the thumbnail URL for a saved external video' },
-  { file: ['scripts/build-ndjili-landing.mjs', 'public/landing-ndjili/SOURCES.md', 'src/business/landingSky.ts', 'src/business/LandingAirportScene.tsx'], tokens: ['www.youtube.com'], why: 'host: source URL of the N’djili highlight film used to build the landing loop' },
+  { file: ['scripts/build-ndjili-landing.mjs', 'public/landing-ndjili/SOURCES.md', 'src/lib/landing/sky.ts'], tokens: ['www.youtube.com'], why: 'host: source URL of the N’djili highlight film used to build the landing loop' },
   { file: ['src/lib/safeUrl.ts', 'src/lib/safeUrl.test.ts'], tokens: ['https://www.instagram.com/'], why: 'host: the profile URL socialHandleHref builds from a member handle' },
   { file: 'src/components/talentProfile/sections.tsx', tokens: ['https://www.linkedin.com/in/'], why: 'host: the placeholder address of the professional-profile field' },
   { file: 'src/talentProfile/validate.ts', tokens: ['linkedin\\.com'], why: 'host: the professional-profile URL rule' },
