@@ -1,9 +1,9 @@
 /**
  * Cheap @mentions for comments and group chat.
  *
- * Comment candidates: accompany graph. Group candidates: group members.
- * Filtering is local. Persistence is by user_id via register_*_mentions —
- * the visible @username in the text is display only.
+ * Comment candidates: accompany graph. Group candidates: people who already
+ * posted in that tema (not the whole group). Filtering is local. Persistence
+ * is by user_id via register_*_mentions — the visible @username is display only.
  */
 
 export const MENTION_MAX = 5;
@@ -199,6 +199,36 @@ export function resolveMentionIds(
     if (found.length >= MENTION_MAX) break;
   }
   return found;
+}
+
+/** Same as resolveMentionIds, with usernames for immediate blue @ paint. */
+export function resolveMentionRefs(
+  text: string,
+  byUsername: Map<string, MentionCandidate>,
+): CommentMentionRef[] {
+  const ids = resolveMentionIds(text, byUsername);
+  if (ids.length === 0) return [];
+  const byId = new Map<string, MentionCandidate>();
+  for (const c of byUsername.values()) byId.set(c.id, c);
+  const refs: CommentMentionRef[] = [];
+  for (const id of ids) {
+    const hit = byId.get(id);
+    if (hit) refs.push({ userId: hit.id, username: hit.username });
+  }
+  return refs;
+}
+
+/**
+ * Prefer persisted message_mentions; if the row is not attached yet (Realtime
+ * beat the RPC), paint from the local candidate map so @ goes blue on send.
+ */
+export function mentionsForDisplay(
+  text: string,
+  registered: CommentMentionRef[] | undefined,
+  byUsername: Map<string, MentionCandidate>,
+): CommentMentionRef[] {
+  if (registered && registered.length > 0) return registered;
+  return resolveMentionRefs(text, byUsername);
 }
 
 export type MentionSegment =
