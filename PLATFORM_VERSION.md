@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.201** |
-| **Name** | **Revert @ companions preload** |
+| **Version** | **1.0.202** |
+| **Name** | **Business landing TURA layout** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.202 contents
+
+- HIMMIH Business signed-out landing matches the TURA portfolio structure: full-height hero, focused feature gallery, contact panel with soft depth
+- Keeps HIMMIH Business ultra-dark tokens and platform-blue CTAs
 
 ## 1.0.201 contents
 

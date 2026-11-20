@@ -16,13 +16,13 @@ const FEATURES = [
   { icon: Briefcase, key: 'talent' },
   { icon: Store, key: 'market' },
   { icon: Handshake, key: 'partners' },
-];
+] as const;
 
 const PRINCIPLES = [
   { icon: KeyRound, key: 'identity' },
   { icon: BadgeCheck, key: 'verified' },
   { icon: Lock, key: 'private' },
-];
+] as const;
 
 /** Starts the sign-in handoff: PKCE verifier + state stay in this tab only. */
 export async function startBusinessSignIn(): Promise<void> {
@@ -35,11 +35,20 @@ export async function startBusinessSignIn(): Promise<void> {
   navigateToTrustedBusinessOrigin(`${socialOrigin()}/business-sso?${params.toString()}`);
 }
 
+function scrollToId(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** Signed-out Business host — TURA-style full-bleed sections (hero → features → contact). */
 export function Landing() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [featureIndex, setFeatureIndex] = useState(0);
   const [theme, setTheme] = useBusinessTheme();
   const { t } = useBusinessT();
+
+  const active = FEATURES[featureIndex]!;
+  const ActiveIcon = active.icon;
 
   async function signIn() {
     setBusy(true);
@@ -52,71 +61,184 @@ export function Landing() {
     }
   }
 
+  function shiftFeature(delta: number) {
+    setFeatureIndex((i) => (i + delta + FEATURES.length) % FEATURES.length);
+  }
+
   return (
-    <div className="biz-root" data-testid="business-landing">
-      <header className="border-b border-biz-border bg-biz-bg">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <BusinessLogo />
-          <div className="flex items-center gap-2">
+    <div className="biz-root biz-landing" data-testid="business-landing">
+      <header className="biz-landing-bar">
+        <div className="biz-landing-bar-inner">
+          <a href="#biz-hero" className="biz-landing-mark" onClick={(e) => { e.preventDefault(); scrollToId('biz-hero'); }}>
+            <BusinessLogo />
+          </a>
+          <nav className="biz-landing-nav" aria-label={t('landing.navLabel')}>
+            <button type="button" className="biz-landing-nav-link" onClick={() => scrollToId('biz-features')}>
+              {t('landing.nav.features')}
+            </button>
+            <button type="button" className="biz-landing-nav-link" onClick={() => scrollToId('biz-contact')}>
+              {t('landing.nav.contact')}
+            </button>
             <LanguageSwitcher />
             <button type="button" className="biz-icon-btn" onClick={() => setTheme(nextTheme(theme))}
               aria-label={`${t('shell.appearance')}: ${t(`looks.${theme}`)}`} title={t(`looks.${theme}`)}>
               <ThemeIcon theme={theme} className="h-4 w-4" />
             </button>
-            <button type="button" className="biz-btn" onClick={signIn} disabled={busy}>{t('landing.signIn')}</button>
-          </div>
+            <button type="button" className="biz-landing-nav-cta" onClick={signIn} disabled={busy}>
+              {t('landing.signIn')}
+            </button>
+          </nav>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6">
-        <section className="py-16 sm:py-24" aria-labelledby="biz-hero">
-          <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-biz-accent-text">{t('landing.eyebrow')}</p>
-          <h1 id="biz-hero" className="max-w-3xl text-4xl font-extrabold leading-[1.1] tracking-tight text-biz-text sm:fs-52">
-            {t('landing.hero')}
+      <main className="biz-landing-main">
+        {/* .01 Hero — large centered brand, scroll cue */}
+        <section id="biz-hero" className="biz-landing-panel biz-landing-hero" aria-labelledby="biz-hero-title">
+          <div className="biz-landing-hero-glow" aria-hidden="true" />
+          <p className="biz-landing-kicker">{t('landing.hero.above')}</p>
+          <h1 id="biz-hero-title" className="biz-landing-hero-title">
+            <span className="biz-landing-hero-brand">HIMMIH</span>
+            <span className="biz-landing-hero-product">BUSINESS</span>
           </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-biz-text-2">{t('landing.intro')}</p>
-          <div className="mt-10 flex flex-wrap gap-3">
-            <button type="button" className="biz-btn-primary h-11 px-6 text-base" onClick={signIn} disabled={busy}>{t('landing.start')}</button>
+          <p className="biz-landing-hero-role">{t('landing.hero.below')}</p>
+          <p className="biz-landing-hero-intro">{t('landing.intro')}</p>
+          <div className="biz-landing-hero-actions">
+            <button type="button" className="biz-btn-primary h-11 px-8 text-base" onClick={signIn} disabled={busy}>
+              {t('landing.start')}
+            </button>
           </div>
-          {error && <p role="alert" className="mt-4 text-sm font-semibold text-biz-danger">{error}</p>}
-          <p className="mt-4 text-sm text-biz-muted">{t('landing.signInNote')}</p>
+          {error && <p role="alert" className="biz-landing-error">{error}</p>}
+          <button
+            type="button"
+            className="biz-landing-scroll"
+            onClick={() => scrollToId('biz-features')}
+            aria-label={t('landing.scroll')}
+          >
+            <span>{t('landing.scroll')}</span>
+            <span className="biz-landing-scroll-line" aria-hidden="true" />
+          </button>
         </section>
 
-        <section aria-labelledby="biz-features" className="border-t border-biz-border py-14">
-          <h2 id="biz-features" className="text-xl font-extrabold text-biz-text">{t('landing.featuresTitle')}</h2>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map(({ icon: Icon, key }) => (
-              <li key={key} className="biz-card p-5">
-                <Icon className="h-5 w-5 text-biz-accent-text" aria-hidden="true" />
-                <h3 className="mt-4 font-bold text-biz-text">{t(`landing.feature.${key}.title`)}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-biz-muted">{t(`landing.feature.${key}.body`)}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {/* .02 Features — focused gallery (center card + side peeks) */}
+        <section id="biz-features" className="biz-landing-panel biz-landing-features" aria-labelledby="biz-features-title">
+          <h2 id="biz-features-title" className="sr-only">{t('landing.featuresTitle')}</h2>
+          <div className="biz-landing-gallery" role="group" aria-roledescription="carousel" aria-label={t('landing.featuresTitle')}>
+            <button
+              type="button"
+              className="biz-landing-gallery-side biz-landing-gallery-prev"
+              onClick={() => shiftFeature(-1)}
+              aria-label={t('landing.gallery.prev')}
+            >
+              <FeaturePreview feature={FEATURES[(featureIndex - 1 + FEATURES.length) % FEATURES.length]!} muted />
+            </button>
 
-        <section aria-labelledby="biz-principles" className="border-t border-biz-border py-14">
-          <h2 id="biz-principles" className="sr-only">{t('landing.principlesTitle')}</h2>
-          <div className="grid gap-8 md:grid-cols-3">
-            {PRINCIPLES.map(({ icon: Icon, key }) => (
-              <div key={key}>
-                <Icon className="h-5 w-5 text-biz-accent-text" aria-hidden="true" />
-                <h3 className="mt-3 font-bold text-biz-text">{t(`landing.principle.${key}.title`)}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-biz-muted">{t(`landing.principle.${key}.body`)}</p>
+            <article className="biz-landing-gallery-focus">
+              <div className="biz-landing-preview">
+                <div className="biz-landing-preview-chrome" aria-hidden="true">
+                  <span /><span /><span />
+                </div>
+                <div className="biz-landing-preview-body">
+                  <ActiveIcon className="biz-landing-preview-icon" aria-hidden="true" />
+                  <p className="biz-landing-preview-label">{t(`landing.feature.${active.key}.title`)}</p>
+                </div>
               </div>
+              <h3 className="biz-landing-gallery-title">{t(`landing.feature.${active.key}.title`)}</h3>
+              <p className="biz-landing-gallery-body">{t(`landing.feature.${active.key}.body`)}</p>
+              <button type="button" className="biz-landing-soft-btn" onClick={signIn} disabled={busy}>
+                {t('landing.viewFeature')}
+              </button>
+            </article>
+
+            <button
+              type="button"
+              className="biz-landing-gallery-side biz-landing-gallery-next"
+              onClick={() => shiftFeature(1)}
+              aria-label={t('landing.gallery.next')}
+            >
+              <FeaturePreview feature={FEATURES[(featureIndex + 1) % FEATURES.length]!} muted />
+            </button>
+          </div>
+          <div className="biz-landing-dots" role="tablist" aria-label={t('landing.featuresTitle')}>
+            {FEATURES.map((f, i) => (
+              <button
+                key={f.key}
+                type="button"
+                role="tab"
+                aria-selected={i === featureIndex}
+                className={`biz-landing-dot${i === featureIndex ? ' is-active' : ''}`}
+                onClick={() => setFeatureIndex(i)}
+                aria-label={t(`landing.feature.${f.key}.title`)}
+              />
             ))}
+          </div>
+        </section>
+
+        {/* .03 Contact — principles + sign-in card */}
+        <section id="biz-contact" className="biz-landing-panel biz-landing-contact" aria-labelledby="biz-contact-title">
+          <div className="biz-landing-contact-grid">
+            <div className="biz-landing-contact-copy">
+              <h2 id="biz-contact-title" className="biz-landing-contact-heading">{t('landing.contact.title')}</h2>
+              <p className="biz-landing-contact-lead">{t('landing.contact.lead')}</p>
+              <dl className="biz-landing-contact-list">
+                {PRINCIPLES.map(({ icon: Icon, key }) => (
+                  <div key={key} className="biz-landing-contact-row">
+                    <dt>
+                      <Icon className="h-4 w-4 shrink-0 text-biz-accent-text" aria-hidden="true" />
+                      <span>{t(`landing.principle.${key}.title`)}</span>
+                    </dt>
+                    <dd>{t(`landing.principle.${key}.body`)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div className="biz-landing-form-card">
+              <h3 className="biz-landing-form-title">{t('landing.contact.formTitle')}</h3>
+              <p className="biz-landing-form-note">{t('landing.signInNote')}</p>
+              <ul className="biz-landing-form-lines" aria-hidden="true">
+                <li><span>{t('landing.contact.lineOrg')}</span></li>
+                <li><span>{t('landing.contact.lineTeam')}</span></li>
+                <li><span>{t('landing.contact.lineWork')}</span></li>
+              </ul>
+              {error && <p role="alert" className="biz-landing-error">{error}</p>}
+              <button type="button" className="biz-landing-send" onClick={signIn} disabled={busy}>
+                {t('landing.contact.send')}
+              </button>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-biz-border">
-        <div className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-8 text-sm text-biz-muted sm:px-6">
+      <footer className="biz-landing-footer">
+        <div className="biz-landing-footer-inner">
           <span>© HIMMIH TRIP</span>
-          <button type="button" className="hover:text-biz-text" onClick={() => navigateToTrustedBusinessOrigin(`${socialOrigin()}/terms`)}>{t('landing.terms')}</button>
-          <button type="button" className="hover:text-biz-text" onClick={() => navigateToTrustedBusinessOrigin(`${socialOrigin()}/privacy`)}>{t('landing.privacy')}</button>
-          <button type="button" className="hover:text-biz-text" onClick={() => navigateToTrustedBusinessOrigin(`${socialOrigin()}/`)}>immitrip.com</button>
+          <button type="button" onClick={() => navigateToTrustedBusinessOrigin(`${socialOrigin()}/terms`)}>{t('landing.terms')}</button>
+          <button type="button" onClick={() => navigateToTrustedBusinessOrigin(`${socialOrigin()}/privacy`)}>{t('landing.privacy')}</button>
+          <button type="button" onClick={() => navigateToTrustedBusinessOrigin(`${socialOrigin()}/`)}>immitrip.com</button>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function FeaturePreview({
+  feature,
+  muted = false,
+}: {
+  feature: (typeof FEATURES)[number];
+  muted?: boolean;
+}) {
+  const { t } = useBusinessT();
+  const Icon = feature.icon;
+  return (
+    <div className={`biz-landing-preview biz-landing-preview-side${muted ? ' is-muted' : ''}`}>
+      <div className="biz-landing-preview-chrome" aria-hidden="true">
+        <span /><span /><span />
+      </div>
+      <div className="biz-landing-preview-body">
+        <Icon className="biz-landing-preview-icon" aria-hidden="true" />
+        <p className="biz-landing-preview-label">{t(`landing.feature.${feature.key}.title`)}</p>
+      </div>
     </div>
   );
 }
