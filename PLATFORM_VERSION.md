@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.193** |
-| **Name** | **Advocacia top nav + journey sync** |
+| **Version** | **1.0.194** |
+| **Name** | **Casos desk — DashKit professional panel** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.194 contents
+
+- Advocacia → Casos rebuilt on the Business DashKit (KPI cluster, stage bars, rows) matching Visão geral
 
 ## 1.0.193 contents
 
