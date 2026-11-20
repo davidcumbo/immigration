@@ -156,15 +156,20 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
         return;
       }
       if (CASE_TOOLS.has(proposal.tool)) {
-        const link = typeof result.result?.link === 'string' && result.result.link.startsWith('/panfilo/cases')
-          ? result.result.link
-          : '/panfilo/cases';
+        const raw = typeof result.result?.link === 'string' ? result.result.link : '';
+        const link = raw.startsWith('/advocacia/sala') || raw.startsWith('/panfilo/cases')
+          ? (raw.startsWith('/panfilo/cases') ? '/advocacia/sala' : raw)
+          : '/advocacia/sala';
         onOutcome({ state: 'saved', link });
         return;
       }
       const link = typeof result.result?.link === 'string' ? result.result.link : null;
       const ok = link
-        && (link.startsWith('/jobs/') || link.startsWith('/market/') || link.startsWith('/relocation/') || link.startsWith('/panfilo/cases'));
+        && (link.startsWith('/jobs/')
+          || link.startsWith('/market/')
+          || link.startsWith('/relocation/')
+          || link.startsWith('/advocacia/')
+          || link.startsWith('/panfilo/cases'));
       onOutcome(ok && link
         ? { state: 'saved', link }
         : { state: 'error', message: t('panfilo.card.failed') });

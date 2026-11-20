@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { BusinessProvider, useBusiness } from './BusinessContext';
 import { BusinessShell } from './BusinessShell';
 import { BusinessDeviceHosts } from './TransferEvidence';
@@ -41,10 +41,19 @@ const PanfiloCaseDesk = lazy(() => import('./pages/PanfiloCaseDesk').then((m) =>
 const RelocationHome = lazy(() => import('./relocation/RelocationHome').then((m) => ({ default: m.RelocationHome })));
 const RelocationCase = lazy(() => import('./relocation/RelocationCase').then((m) => ({ default: m.RelocationCase })));
 const PlanPage = lazy(() => import('./plans/PlanPage').then((m) => ({ default: m.PlanPage })));
-// Panfilo.ai for business: its chat, Markdown and credits load only when it is opened.
+// Panfilo.ai for business: its chat, Markdown and credits load only when it is opened (now under Advocacia).
 const PanfiloPage = lazy(() => import('./panfilo/PanfiloPage').then((m) => ({ default: m.PanfiloPage })));
+const AdvocaciaShell = lazy(() => import('./advocacia/AdvocaciaShell').then((m) => ({ default: m.AdvocaciaShell })));
+const AdvocaciaPassaporte = lazy(() => import('./advocacia/AdvocaciaPlaceholders').then((m) => ({ default: m.AdvocaciaPassaporte })));
+const AdvocaciaFormularios = lazy(() => import('./advocacia/AdvocaciaPlaceholders').then((m) => ({ default: m.AdvocaciaFormularios })));
+const AdvocaciaClientes = lazy(() => import('./advocacia/AdvocaciaPlaceholders').then((m) => ({ default: m.AdvocaciaClientes })));
 const Appearance = lazy(() => import('./pages/Appearance').then((m) => ({ default: m.Appearance })));
 const Accessibility = lazy(() => import('./pages/Accessibility').then((m) => ({ default: m.Accessibility })));
+
+function RelocationCaseRedirect() {
+  const { id } = useParams();
+  return <Navigate to={id ? `/advocacia/casos/${id}` : '/advocacia/casos'} replace />;
+}
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
@@ -100,7 +109,12 @@ function BusinessRoutes() {
   const relocation = (element: ReactNode, permission: 'relocation.read' | 'relocation.manage' = 'relocation.read') => withOrg(allowed(can(permission),
     relocationOpen ? <Page>{element}</Page> : <Page><ComingSoon product="relocation" /></Page>));
   // Panfilo.ai for business: its own switch (staff may test it while off); the database checks role, switch and plan again.
+  // Advocacia reuses this gate — same Agent, same plan — under /advocacia/*.
   const panfiloOpen = bootstrap.flags['business.panfilo.enabled'] === true || isStaff;
+  const advocacia = (element: ReactNode) => withOrg(allowed(
+    can('panfilo.use') && panfiloOpen,
+    <Page><AdvocaciaShell>{element}</AdvocaciaShell></Page>,
+  ));
 
   return (
     <BusinessShell>
@@ -116,7 +130,28 @@ function BusinessRoutes() {
         <Route path="/activity" element={withOrg(allowed(can('audit.read'), <Page><Activity /></Page>))} />
         {/* Plans: every member sees where the organization stands; the database decides who pays. */}
         <Route path="/plan" element={withOrg(allowed(bootstrap.flags['business.plans.enabled'] === true || isStaff, <Page><PlanPage /></Page>))} />
-        <Route path="/panfilo" element={withOrg(allowed(can('panfilo.use') && panfiloOpen, <Page><PanfiloPage /></Page>))} />
+        {/* Advocacia — immigration practice hub (Panfilo.ai + Sala do Caso + casos + Passaporte). */}
+        <Route path="/advocacia" element={<Navigate to="/advocacia/panfilo" replace />} />
+        <Route path="/advocacia/panfilo" element={advocacia(<PanfiloPage />)} />
+        <Route path="/advocacia/sala" element={advocacia(<PanfiloCaseDesk />)} />
+        <Route path="/advocacia/casos" element={advocacia(
+          relocationOpen && can('relocation.read')
+            ? <RelocationHome />
+            : <ComingSoon product="relocation" />,
+        )} />
+        <Route path="/advocacia/casos/:id" element={advocacia(
+          relocationOpen && can('relocation.read')
+            ? <RelocationCase />
+            : <ComingSoon product="relocation" />,
+        )} />
+        <Route path="/advocacia/passaporte" element={advocacia(<AdvocaciaPassaporte />)} />
+        <Route path="/advocacia/formularios" element={advocacia(<AdvocaciaFormularios />)} />
+        <Route path="/advocacia/clientes" element={advocacia(<AdvocaciaClientes />)} />
+        {/* Legacy Panfilo / Relocation URLs keep working. */}
+        <Route path="/panfilo" element={<Navigate to="/advocacia/panfilo" replace />} />
+        <Route path="/panfilo/cases" element={<Navigate to="/advocacia/sala" replace />} />
+        <Route path="/relocation" element={<Navigate to="/advocacia/casos" replace />} />
+        <Route path="/relocation/:id" element={<RelocationCaseRedirect />} />
         <Route path="/jobs" element={talent(<TalentHome />)} />
         <Route path="/jobs/new" element={talent(<JobEditor />, can('talent.manage'))} />
         <Route path="/jobs/:id" element={talent(<JobPipeline />)} />
@@ -132,12 +167,9 @@ function BusinessRoutes() {
         <Route path="/market/orders/:id" element={market(<OrderView />)} />
         <Route path="/market/:id" element={market(<ListingView />)} />
         <Route path="/market/:id/edit" element={market(<ListingEditor />, 'market.manage')} />
-        <Route path="/relocation" element={relocation(<RelocationHome />)} />
-        <Route path="/relocation/:id" element={relocation(<RelocationCase />)} />
         <Route path="/partners" element={partners(<PartnersHome />)} />
         <Route path="/partners/offers/new" element={partners(<OfferEditor />, 'partners.manage')} />
         <Route path="/partners/offers/:id" element={partners(<OfferEditor />, 'partners.manage')} />
-        <Route path="/panfilo/cases" element={withOrg(allowed(can('panfilo.use') && panfiloOpen, <Page><PanfiloCaseDesk /></Page>))} />
         <Route path="/ads" element={withOrg(allowed(can('ads.link'), <Page>{adsOpen ? <AdsHome /> : <ComingSoon product="ads" />}</Page>))} />
         <Route path="/admin" element={isStaff ? <Page><Admin /></Page> : <Navigate to="/" replace />} />
         <Route path="/admin/verifications/:id" element={isStaff ? <Page><AdminVerification /></Page> : <Navigate to="/" replace />} />

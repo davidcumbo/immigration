@@ -163,8 +163,8 @@ export function PanfiloCaseDesk() {
         <h1 className="text-2xl font-black">{t('panfilo.desk.title')}</h1>
         <p className="mt-2 text-sm text-biz-muted">
           {t('panfilo.desk.lead')}{' '}
-          <Link to="/panfilo" className="font-semibold text-biz-accent-text no-underline hover:opacity-80">
-            /panfilo
+          <Link to="/advocacia/panfilo" className="font-semibold text-biz-accent-text no-underline hover:opacity-80">
+            /advocacia/panfilo
           </Link>
           .
         </p>
