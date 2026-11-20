@@ -305,8 +305,8 @@ const sw: Record<string, string> = {
   'landing.nav.features': 'Miradi',
   'landing.navLabel': 'Sehemu za ukurasa',
   'landing.airport.credit': 'N’djili · Kinshasa (FIH)',
-  'landing.airport.place': 'Kinshasa · Jamhuri ya Kidemokrasia ya Kongo · FIH',
-  'landing.airport.title': 'Uwanja wa Ndege wa Kimataifa wa N’djili',
+  'landing.airport.place': 'Democratic Republic of the Congo · FIH',
+  'landing.airport.title': 'Kinshasa N’djili Airport',
   'landing.airport.tagline': 'Africa Source of Life',
   'landing.orbit.drag': 'Buruta kuangalia',
   'landing.orbit.view.aerial': 'Angani',
@@ -1957,3 +1957,4 @@ const sw: Record<string, string> = {
 };
 
 export default sw;
+

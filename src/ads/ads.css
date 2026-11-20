@@ -1,4 +1,4 @@
-/*
+﻿/*
  * HIMMIH Ads Manager — its own stylesheet and its own Tailwind build (scanned only from src/ads).
  * HIMMIH's social index.css (editorial serif, feed surfaces, global form rules) never loads on
  * the Ads host.
@@ -14,6 +14,7 @@
 @import "tailwindcss" source(none);
 @source "./";
 @import "../looks/vision.css";
+@import "../lib/landing/landing.css";
 
 /* Every Tailwind text size follows the member's text size (src/looks/vision.css); `fs-N` is a one-off
    N px size that does too — use it instead of a bare `text-[Npx]`. */
@@ -514,3 +515,4 @@ body {
   --guide-bright: 1.04;
   --guide-edge-mid: rgba(0, 0, 0, 0.1);
 }
+
