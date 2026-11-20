@@ -6,7 +6,8 @@ describe('formatRetryAfterSeconds', () => {
     expect(formatRetryAfterSeconds(3600)).toBe('1 hora');
     expect(formatRetryAfterSeconds(7200)).toBe('2 horas');
     expect(formatRetryAfterSeconds(90)).toBe('2 minutos');
-    expect(formatRetryAfterSeconds(12)).toBe('12s');
+    expect(formatRetryAfterSeconds(12)).toBe('1 minuto');
+    expect(formatRetryAfterSeconds(61)).toBe('2 minutos');
   });
 });
 
