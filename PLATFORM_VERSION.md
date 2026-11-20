@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.197** |
-| **Name** | **Novo caso: manual ou ligar perfil** |
+| **Version** | **1.0.198** |
+| **Name** | **Acompanhar organizações** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.198 contents
+
+- Every organization page (`/organization/:id`) has Acompanhar for non-members
+- `organization_followers` + `follow_organization` / `unfollow_organization`
+- Advocacia @ search ranks people who accompany that organization first
 
 ## 1.0.197 contents
 

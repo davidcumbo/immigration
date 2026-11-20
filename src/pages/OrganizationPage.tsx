@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { Briefcase, Building2, ChevronRight, ExternalLink, MapPin, ShoppingBag, ThumbsUp, type LucideIcon } from 'lucide-react';
+import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { Briefcase, Building2, ChevronRight, ExternalLink, MapPin, ShoppingBag, ThumbsUp, UserPlus, UserCheck, type LucideIcon } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { cn } from '../lib/utils';
@@ -23,6 +23,7 @@ import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { MARKET_CATEGORIES, MARKET_FALLBACK_IMAGE, stripLeadingEmoji } from '../lib/marketListing';
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { OrganizationPageError, fetchOrganizationPage, type OrganizationPage as OrganizationPageData } from '../lib/organizationPage';
+import { followOrganization, unfollowOrganization } from '../lib/organizationAccompany';
 import '../components/market/market.css';
 import '../components/organization/organization.css';
 import { mediaSrc } from '../lib/platform';
@@ -59,6 +60,7 @@ export function OrganizationPage() {
   const { t } = useLanguage();
   const { session } = useAuth();
   const text = useMarketText();
+  const queryClient = useQueryClient();
   const { id: organizationId = '' } = useParams<{ id: string }>();
   const goBack = useGoBack('/market', { replace: true });
   const saving = useMarketSaving();
@@ -66,6 +68,8 @@ export function OrganizationPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const term = useDebouncedValue(searchQuery.trim(), 300);
   const [category, setCategory] = useState<string | null>(null);
+  const [accompanyBusy, setAccompanyBusy] = useState(false);
+  const [accompanyOn, setAccompanyOn] = useState<boolean | null>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const aboutBlock = useRef<HTMLDivElement>(null);
 
@@ -104,6 +108,14 @@ export function OrganizationPage() {
 
   const first = page.data?.pages[0] ?? null;
   const products = (page.data?.pages ?? []).flatMap((entry) => entry.products);
+
+  useEffect(() => {
+    if (!first || first.viewerIsMember) {
+      setAccompanyOn(null);
+      return;
+    }
+    setAccompanyOn(first.viewerAccompanying);
+  }, [first?.organization.id, first?.viewerAccompanying, first?.viewerIsMember]);
   // Never past the page cap: the query drops its oldest page then, which would move the list under the reader's finger.
   const canLoadMore = Boolean(page.hasNextPage) && (page.data?.pages.length ?? 0) < INFINITE_QUERY_MAX_PAGES.directory;
   const bar = <CartControl count={saving.savedCount} />;
@@ -165,6 +177,22 @@ export function OrganizationPage() {
     aboutBlock.current?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   };
 
+  const toggleAccompany = async () => {
+    if (!organizationId || accompanyBusy || accompanyOn === null || first.viewerIsMember) return;
+    const next = !accompanyOn;
+    setAccompanyBusy(true);
+    setAccompanyOn(next);
+    try {
+      if (next) await followOrganization(organizationId);
+      else await unfollowOrganization(organizationId);
+      void queryClient.invalidateQueries({ queryKey: [...queryKeys.market.list(), 'organization', organizationId] });
+    } catch {
+      setAccompanyOn(!next);
+    } finally {
+      setAccompanyBusy(false);
+    }
+  };
+
   return (
     <div className="ui-shell ui-shell--wide org-page">
       <PageHeader className={barClassName} onBack={goBack} title={org.name} right={bar} />
@@ -200,6 +228,21 @@ export function OrganizationPage() {
             </button>
           )}
         </div>
+        {accompanyOn !== null && !first.viewerIsMember && (
+          <button
+            type="button"
+            className={cn('org-accompany', accompanyOn && 'org-accompany--on')}
+            aria-pressed={accompanyOn}
+            aria-busy={accompanyBusy || undefined}
+            disabled={accompanyBusy}
+            onClick={() => void toggleAccompany()}
+          >
+            {accompanyOn
+              ? <UserCheck className="h-4 w-4" aria-hidden="true" />
+              : <UserPlus className="h-4 w-4" aria-hidden="true" />}
+            <span>{accompanyOn ? t('orgStopAccompanying') : t('orgAccompany')}</span>
+          </button>
+        )}
       </div>
 
       <ul className="org-facts">
