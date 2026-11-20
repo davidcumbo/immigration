@@ -1537,6 +1537,7 @@ const en: Record<string, string> = {
   'advocacia.casos.mentionPlaceholder': '@handle or full name',
   'advocacia.casos.mentionList': 'Profile suggestions',
   'advocacia.casos.mentionEmpty': 'No profile found.',
+  'advocacia.casos.mentionSearching': 'Searching…',
   'advocacia.casos.changePerson': 'Change',
   'advocacia.casos.willInvite': 'On save, a request goes to {name} (@{username}). They get a notification and grant permission.',
   'advocacia.casos.relation.mutual': 'Mutual',

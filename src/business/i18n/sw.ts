@@ -1540,6 +1540,7 @@ const sw: Record<string, string> = {
   'advocacia.casos.mentionPlaceholder': '@jina au jina kamili',
   'advocacia.casos.mentionList': 'Mapendekezo ya wasifu',
   'advocacia.casos.mentionEmpty': 'Hakuna wasifu uliopatikana.',
+  'advocacia.casos.mentionSearching': 'Inatafuta…',
   'advocacia.casos.changePerson': 'Badilisha',
   'advocacia.casos.willInvite': 'Unapohifadhi, ombi linatumwa kwa {name} (@{username}). Anapata arifa na anatoa ruhusa.',
   'advocacia.casos.relation.mutual': 'Wanandamana',

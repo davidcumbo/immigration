@@ -1532,6 +1532,7 @@ const pt: Record<string, string> = {
   'advocacia.casos.mentionPlaceholder': '@nome ou nome completo',
   'advocacia.casos.mentionList': 'Sugestões de perfil',
   'advocacia.casos.mentionEmpty': 'Nenhum perfil encontrado.',
+  'advocacia.casos.mentionSearching': 'A procurar…',
   'advocacia.casos.changePerson': 'Trocar',
   'advocacia.casos.willInvite': 'Ao guardar, envia-se o pedido a {name} (@{username}). A pessoa recebe a notificação e cede a permissão.',
   'advocacia.casos.relation.mutual': 'Acompanham-se',
