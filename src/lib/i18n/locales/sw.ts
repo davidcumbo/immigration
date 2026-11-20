@@ -192,6 +192,8 @@ const sw: Record<string, string> = {
   "orgSearchPlaceholder": "Tafuta katika {name}",
   "orgNotFound": "Shirika hili halipatikani.",
   "orgLoadError": "Ukurasa huu haukuweza kufunguliwa.",
+  "orgAccompany": "Andamana",
+  "orgStopAccompanying": "Unaandamana",
   "orgNoProductsYet": "Bado hakuna bidhaa zinazouzwa.",
   "orgTypeCOMPANY": "Kampuni",
   "orgTypeSTARTUP": "Kampuni changa",

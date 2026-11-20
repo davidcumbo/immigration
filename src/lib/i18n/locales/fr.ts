@@ -195,6 +195,8 @@ const fr: Record<string, string> = {
   "orgSearchPlaceholder": "Rechercher dans {name}",
   "orgNotFound": "Cette organisation n’est pas disponible.",
   "orgLoadError": "Impossible d’ouvrir cette page.",
+  "orgAccompany": "Accompagner",
+  "orgStopAccompanying": "Accompagne",
   "orgNoProductsYet": "Aucun produit en vente pour l’instant.",
   "orgTypeCOMPANY": "Entreprise",
   "orgTypeSTARTUP": "Start-up",

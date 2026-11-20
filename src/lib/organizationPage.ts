@@ -44,6 +44,8 @@ export interface OrganizationJob {
 export interface OrganizationPage {
   organization: OrganizationProfile;
   viewerIsMember: boolean;
+  /** Viewer accompanies this organization (hidden for members). */
+  viewerAccompanying: boolean;
   /** HIMMIH BUY shows this organization's products (open, and the organization verified). */
   shopOpen: boolean;
   stats: { sales: number; products: number; openJobs: number };
@@ -89,6 +91,7 @@ export function toOrganizationPage(raw: unknown, fallbackImage: string): Organiz
       coverUrl: picture(org.cover_url),
     },
     viewerIsMember: page.viewer_is_member === true,
+    viewerAccompanying: page.viewer_accompanying === true,
     shopOpen: page.shop_open === true,
     stats: { sales: count(page.stats?.sales), products: count(page.stats?.products), openJobs: count(page.stats?.open_jobs) },
     categories: (Array.isArray(page.categories) ? page.categories : [])

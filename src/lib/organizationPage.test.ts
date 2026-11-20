@@ -24,7 +24,7 @@ describe("an organization's page", () => {
         website_url: 'https://kubiiko.example/shop', description: 'Watches and more.', verified: true,
         logo_url: PICTURE, cover_url: 'https://evil.example/cover.jpg',
       },
-      viewer_is_member: false, shop_open: true,
+      viewer_is_member: false, viewer_accompanying: true, shop_open: true,
       stats: { sales: 7, products: 2, open_jobs: -3 },
       categories: [{ id: 'relogios_acessorios', count: 2 }, { id: 'not_a_category', count: 9 }],
       products: [{ id: 'p1', name: 'Watch', price: 12, category: 'gastronomy', subcategory: 'relogios_acessorios', image: '/media/market-listings/x.jpg', is_mine: false, available: true }, 'junk'],
@@ -35,6 +35,7 @@ describe("an organization's page", () => {
     // A cover that is not one the organization uploaded is not drawn.
     expect(page.organization.coverUrl).toBeNull();
     expect(page.organization.websiteUrl).toBe('https://kubiiko.example/shop');
+    expect(page.viewerAccompanying).toBe(true);
     expect(page.stats).toEqual({ sales: 7, products: 2, openJobs: 0 });
     expect(page.categories).toEqual([{ id: 'relogios_acessorios', count: 2 }]);
     expect(page.products).toHaveLength(1);
@@ -49,7 +50,18 @@ describe("an organization's page", () => {
     expect(page.organization.orgType).toBeNull();
     expect(page.organization.countryCode).toBeNull();
     expect(toOrganizationPage({ organization: { website_url: 'http://plain.example' } }, '/f.png').organization.websiteUrl).toBeNull();
-    expect(toOrganizationPage(null, '/f.png')).toMatchObject({ products: [], jobs: [], categories: [], hasMore: false, shopOpen: false });
+    expect(toOrganizationPage(null, '/f.png')).toMatchObject({ products: [], jobs: [], categories: [], hasMore: false, shopOpen: false, viewerAccompanying: false });
+  });
+
+  it('offers Acompanhar on the organization head for non-members', () => {
+    const PAGE = readSource('src/pages/OrganizationPage.tsx');
+    expect(PAGE).toContain("t('orgAccompany')");
+    expect(PAGE).toContain("t('orgStopAccompanying')");
+    expect(PAGE).toContain('followOrganization');
+    expect(PAGE).toContain('org-accompany');
+    expect(PAGE).not.toMatch(/supabase|\.rpc\(|\.from\(['"`]/);
+    expect(readSource('src/lib/organizationAccompany.ts')).toContain("rpc('follow_organization'");
+    expect(readSource('src/components/organization/organization.css')).toContain('.org-accompany');
   });
 
   it('opens from "Vendido por" on a product and from the organization on a job', () => {

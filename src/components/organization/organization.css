@@ -124,6 +124,31 @@ body .ui-bar.market-bar.org-bar > .ui-bar-side { flex: 0 0 auto; min-width: 0; }
 }
 
 .org-name-row { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 6px; }
+
+/* Acompanhar — under the name, same width band as the facts. Accent fill when off; quiet when on. */
+body .org-accompany {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  color: #000;
+  background: var(--color-accent);
+  font-size: calc(14px * var(--a11y-text, 1));
+  font-weight: 800;
+  cursor: pointer;
+}
+body .org-accompany:disabled { opacity: 0.6; cursor: wait; }
+body .org-accompany:active:not(:disabled) { transform: scale(0.97); }
+body .org-accompany.org-accompany--on {
+  color: var(--color-foreground);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+}
 .org-name {
   margin: 0;
   min-width: 0;
