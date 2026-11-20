@@ -90,10 +90,12 @@ import {
   applyMentionAtCaret,
   filterMentionCandidates,
   mentionHandle,
+  mentionsForDisplay,
   messageIdFromSearch,
   messageMentionNotificationPath,
   mentionQueryAtCaret,
   resolveMentionIds,
+  resolveMentionRefs,
   type CommentMentionRef,
   type MentionCandidate,
 } from '../lib/commentMentions';
@@ -292,6 +294,8 @@ export function ChatGroupPage() {
   const [mentionSuggest, setMentionSuggest] = useState<MentionCandidate[]>([]);
   const [mentionActive, setMentionActive] = useState(false);
   const [mentionIndex, setMentionIndex] = useState(0);
+  /** Mentions for a just-sent id when Realtime appends before the optimistic patch. */
+  const pendingMessageMentionsRef = useRef<Map<string, CommentMentionRef[]>>(new Map());
   const [composerCaret, setComposerCaret] = useState(0);
   const focusMessageId = messageIdFromSearch(
     new URLSearchParams(location.search).get('message'),
@@ -1304,10 +1308,25 @@ export function ChatGroupPage() {
         };
       }
 
-      const [formatted] = await attachMessageMentions([
+      let [formatted] = await attachMessageMentions([
         formatGroupMessage(source, viewerIdRef.current),
       ]);
-      setMessages((previous) => appendInOrder(previous, formatted));
+      const pending = pendingMessageMentionsRef.current.get(formatted.id);
+      if (pending?.length && !(formatted.mentions && formatted.mentions.length > 0)) {
+        formatted = { ...formatted, mentions: pending };
+        pendingMessageMentionsRef.current.delete(formatted.id);
+      }
+      setMessages((previous) => {
+        const existing = previous.find((m) => m.id === formatted.id);
+        // Keep optimistic @ paint if Realtime arrived without message_mentions yet.
+        if (existing?.mentions?.length && !(formatted.mentions && formatted.mentions.length > 0)) {
+          return previous;
+        }
+        if (existing && formatted.mentions && formatted.mentions.length > 0 && !(existing.mentions?.length)) {
+          return previous.map((m) => (m.id === formatted.id ? { ...m, mentions: formatted.mentions } : m));
+        }
+        return appendInOrder(previous, formatted);
+      });
     } catch (err) {
       console.error('Error appending realtime group message:', err);
     }
@@ -1474,14 +1493,16 @@ export function ChatGroupPage() {
       setMentionCandidates([]);
       return;
     }
+    const topicScope =
+      currentTopicId && currentTopicId !== 'general' ? currentTopicId : null;
     let cancelled = false;
-    void loadGroupMentionCandidates(id, currentUserId).then((rows) => {
+    void loadGroupMentionCandidates(id, currentUserId, topicScope).then((rows) => {
       if (!cancelled) setMentionCandidates(rows);
     });
     return () => {
       cancelled = true;
     };
-  }, [id, currentUserId, isMember]);
+  }, [id, currentUserId, isMember, currentTopicId]);
 
   useEffect(() => {
     if (!highlightedMessageId || !messages.some((m) => m.id === highlightedMessageId)) return;
@@ -1509,13 +1530,10 @@ export function ChatGroupPage() {
     }
 
     const text = inputText.trim();
-    const mentionIds = !isAnonymous ? resolveMentionIds(text, mentionByUsername) : [];
-    const optimisticMentions: CommentMentionRef[] = mentionIds
-      .map((mid) => {
-        const hit = mentionCandidates.find((c) => c.id === mid);
-        return hit ? { userId: hit.id, username: hit.username } : null;
-      })
-      .filter((m): m is CommentMentionRef => Boolean(m));
+    const optimisticMentions: CommentMentionRef[] = !isAnonymous
+      ? resolveMentionRefs(text, mentionByUsername)
+      : [];
+    const mentionIds = optimisticMentions.map((m) => m.userId);
 
     setIsUploading(true);
     try {
@@ -1541,6 +1559,7 @@ export function ChatGroupPage() {
       });
 
       if (mentionIds.length > 0 && result?.id) {
+        pendingMessageMentionsRef.current.set(result.id, optimisticMentions);
         void (supabase as any).rpc('register_message_mentions', {
           p_message_id: result.id,
           p_mentioned_ids: mentionIds,
@@ -1550,11 +1569,16 @@ export function ChatGroupPage() {
         });
       }
 
-      // Realtime usually appends the row; if the id is known, seed mentions for the pink/#/@ paint.
+      // Realtime usually appends the row; seed @ paint now (or stash for append).
       if (result?.id && optimisticMentions.length > 0) {
-        setMessages((previous) =>
-          previous.map((m) => (m.id === result.id ? { ...m, mentions: optimisticMentions } : m)),
-        );
+        setMessages((previous) => {
+          if (!previous.some((m) => m.id === result.id)) {
+            pendingMessageMentionsRef.current.set(result.id, optimisticMentions);
+            return previous;
+          }
+          pendingMessageMentionsRef.current.delete(result.id);
+          return previous.map((m) => (m.id === result.id ? { ...m, mentions: optimisticMentions } : m));
+        });
       }
 
       setInputText('');
@@ -2566,7 +2590,10 @@ export function ChatGroupPage() {
                                   <audio src={mediaSrc(msg.mediaUrl)} controls className="w-full max-w-[260px] h-10 rounded-lg" />
                                   {msg.text && (
                                     <p className="topic-message-text mt-1">
-                                      <RichTextBody text={msg.text} mentions={msg.mentions} />
+                                      <RichTextBody
+                                        text={msg.text}
+                                        mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)}
+                                      />
                                     </p>
                                   )}
                                 </div>
@@ -2587,14 +2614,20 @@ export function ChatGroupPage() {
                                         : "topic-card rounded-bl-md border"
                                     )}>
                                       <span className="topic-message-text">
-                                        <RichTextBody text={msg.text} mentions={msg.mentions} />
+                                        <RichTextBody
+                                          text={msg.text}
+                                          mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)}
+                                        />
                                       </span>
                                     </p>
                                   )}
                                 </div>
                               ) : (
                                 <span className="topic-message-text">
-                                  <RichTextBody text={msg.text} mentions={msg.mentions} />
+                                  <RichTextBody
+                                    text={msg.text}
+                                    mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)}
+                                  />
                                 </span>
                               )}
 

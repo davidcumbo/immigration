@@ -9,7 +9,9 @@ import {
   messageMentionNotificationPath,
   mentionQueryAtCaret,
   mentionSegments,
+  mentionsForDisplay,
   resolveMentionIds,
+  resolveMentionRefs,
   uniquifyMentionHandles,
   type MentionCandidate,
 } from './commentMentions';
@@ -91,5 +93,18 @@ describe('commentMentions', () => {
     );
     expect(messageIdFromSearch(message)).toBe(message);
     expect(messageIdFromSearch('nope')).toBeNull();
+  });
+
+  it('paints @ from candidates when message_mentions are not attached yet', () => {
+    const byUsername = new Map(people.map((p) => [p.username.toLowerCase(), p]));
+    expect(resolveMentionRefs('oi @maria', byUsername)).toEqual([
+      { userId: '1', username: 'maria' },
+    ]);
+    expect(mentionsForDisplay('oi @maria', undefined, byUsername)).toEqual([
+      { userId: '1', username: 'maria' },
+    ]);
+    expect(
+      mentionsForDisplay('oi @maria', [{ userId: '1', username: 'maria' }], byUsername),
+    ).toEqual([{ userId: '1', username: 'maria' }]);
   });
 });
