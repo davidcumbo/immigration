@@ -600,3 +600,238 @@
   :is(#root, body) .auth-page .auth-foot { justify-content: space-between; padding-inline: 24px; }
   :is(#root, body) .auth-page .auth-foot nav { justify-content: flex-start; }
 }
+
+/* -- Auth over Join HIMMIH TRIP — glass morphism overlay -----------------
+   The join collage stays behind; the form sits on frosted glass. Ink is always
+   crisp white (+ halo) so pink / light / dark / mono stay readable. */
+:is(#root, body) .auth-page.auth-page--over-join {
+  --auth-glass-ink: #ffffff;
+  --auth-glass-ink-2: #f2f4f7;
+  --auth-glass-muted: #e8eaed;
+  --auth-glass-field: rgba(0, 0, 0, 0.55);
+  --auth-glass-field-border: rgba(255, 255, 255, 0.28);
+  --auth-glass-card: rgba(6, 8, 12, 0.66);
+  --auth-glass-card-strong: rgba(6, 8, 12, 0.8);
+  --auth-glass-border: rgba(255, 255, 255, 0.24);
+  --auth-glass-halo:
+    0 0 1px rgba(0, 0, 0, 1),
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 2px 14px rgba(0, 0, 0, 0.8),
+    0 0 0.5px rgba(255, 255, 255, 0.35);
+  --auth-glass-halo-strong:
+    0 0 1px rgba(0, 0, 0, 1),
+    0 1px 3px rgba(0, 0, 0, 1),
+    0 3px 22px rgba(0, 0, 0, 0.88),
+    0 0 1px rgba(255, 255, 255, 0.45);
+  position: relative;
+  min-height: 100dvh;
+  background: transparent;
+  color: var(--auth-glass-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+}
+
+:is(#root, body) .auth-page.auth-page--over-join .auth-join-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-join-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0.55) 50%, rgba(0, 0, 0, 0.72) 100%);
+  pointer-events: none;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-join-backdrop .landing {
+  min-height: 100dvh;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-join-backdrop .landing-top,
+:is(#root, body) .auth-page.auth-page--over-join .auth-join-backdrop .landing-actions {
+  opacity: 0;
+}
+
+:is(#root, body) .auth-page.auth-page--over-join .auth-overlay {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+:is(#root, body) .auth-page.auth-page--over-join .auth-main {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-hero {
+  display: none;
+}
+
+:is(#root, body) .auth-page.auth-page--over-join .auth-card,
+:is(#root, body) .auth-page.auth-page--over-join .auth-card--glass {
+  width: min(100%, 440px);
+  padding: 28px 24px;
+  border-radius: 22px;
+  border: 1px solid var(--auth-glass-border);
+  background: var(--auth-glass-card);
+  backdrop-filter: blur(28px) saturate(1.45);
+  -webkit-backdrop-filter: blur(28px) saturate(1.45);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: var(--auth-glass-ink);
+}
+@media (min-width: 640px) {
+  :is(#root, body) .auth-page.auth-page--over-join .auth-card,
+  :is(#root, body) .auth-page.auth-page--over-join .auth-card--glass {
+    padding: 32px;
+    background: var(--auth-glass-card-strong);
+  }
+}
+@media (min-width: 1024px) {
+  :is(#root, body) .auth-page.auth-page--over-join .auth-main {
+    grid-template-columns: minmax(0, 440px);
+    justify-content: center;
+  }
+  :is(#root, body) .auth-page.auth-page--over-join .auth-card {
+    justify-self: center;
+  }
+}
+
+/* Mode-proof ink on glass — never inherit dark theme text from light/pink. */
+:is(#root, body) .auth-page.auth-page--over-join .auth-overlay,
+:is(#root, body) .auth-page.auth-page--over-join .auth-card,
+:is(#root, body) .auth-page.auth-page--over-join .auth-card--glass {
+  color: var(--auth-glass-ink) !important;
+  text-shadow: var(--auth-glass-halo);
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-brand,
+:is(#root, body) .auth-page.auth-page--over-join .auth-brand span,
+:is(#root, body) .auth-page.auth-page--over-join .auth-title,
+:is(#root, body) .auth-page.auth-page--over-join .auth-switch-tab:hover,
+:is(#root, body) .auth-page.auth-page--over-join .auth-switch-tab[aria-selected="true"],
+:is(#root, body) .auth-page.auth-page--over-join .auth-switch-label,
+:is(#root, body) .auth-page.auth-page--over-join .auth-google,
+:is(#root, body) .auth-page.auth-page--over-join .auth-label,
+:is(#root, body) .auth-page.auth-page--over-join .auth-input,
+:is(#root, body) .auth-page.auth-page--over-join .auth-select,
+:is(#root, body) .auth-page.auth-page--over-join .auth-field select,
+:is(#root, body) .auth-page.auth-page--over-join .auth-photo-title,
+:is(#root, body) .auth-page.auth-page--over-join .auth-photo-btn,
+:is(#root, body) .auth-page.auth-page--over-join .auth-photo-btn-label,
+:is(#root, body) .auth-page.auth-page--over-join .auth-back:hover,
+:is(#root, body) .auth-page.auth-page--over-join .auth-eye:hover,
+:is(#root, body) .auth-page.auth-page--over-join .auth-sent-to strong,
+:is(#root, body) .auth-page.auth-page--over-join .auth-foot a:hover {
+  color: var(--auth-glass-ink) !important;
+  text-shadow: var(--auth-glass-halo-strong);
+  -webkit-font-smoothing: antialiased;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-subtitle,
+:is(#root, body) .auth-page.auth-page--over-join .auth-switch-tab,
+:is(#root, body) .auth-page.auth-page--over-join .auth-divider,
+:is(#root, body) .auth-page.auth-page--over-join .auth-google-hint,
+:is(#root, body) .auth-page.auth-page--over-join .auth-field-hint,
+:is(#root, body) .auth-page.auth-page--over-join .auth-photo-hint,
+:is(#root, body) .auth-page.auth-page--over-join .auth-back,
+:is(#root, body) .auth-page.auth-page--over-join .auth-legal,
+:is(#root, body) .auth-page.auth-page--over-join .auth-icon,
+:is(#root, body) .auth-page.auth-page--over-join .auth-chevron,
+:is(#root, body) .auth-page.auth-page--over-join .auth-eye,
+:is(#root, body) .auth-page.auth-page--over-join .auth-sent-to,
+:is(#root, body) .auth-page.auth-page--over-join .auth-foot :is(a, span) {
+  color: var(--auth-glass-muted) !important;
+  text-shadow: var(--auth-glass-halo);
+  -webkit-font-smoothing: antialiased;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-legal a,
+:is(#root, body) .auth-page.auth-page--over-join .auth-link {
+  color: #8fd0ff !important;
+  text-shadow: var(--auth-glass-halo-strong);
+  font-weight: 700;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-title {
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-shadow: var(--auth-glass-halo-strong);
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-label,
+:is(#root, body) .auth-page.auth-page--over-join .auth-photo-title,
+:is(#root, body) .auth-page.auth-page--over-join .auth-switch-label {
+  font-weight: 700;
+}
+/* Primary CTA stays black on blue — no white glass ink. */
+:is(#root, body) .auth-page.auth-page--over-join .auth-submit,
+:is(#root, body) .auth-page.auth-page--over-join .auth-submit-label {
+  color: #000000 !important;
+  text-shadow: none !important;
+  font-weight: 800;
+}
+
+:is(#root, body) .auth-page.auth-page--over-join .auth-switch {
+  border-color: var(--auth-glass-border);
+  background: rgba(0, 0, 0, 0.35);
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-control,
+:is(#root, body) .auth-page.auth-page--over-join .auth-input,
+:is(#root, body) .auth-page.auth-page--over-join .auth-select,
+:is(#root, body) .auth-page.auth-page--over-join .auth-field select {
+  border-color: var(--auth-glass-field-border) !important;
+  background: var(--auth-glass-field) !important;
+  color: var(--auth-glass-ink) !important;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-input::placeholder,
+:is(#root, body) .auth-page.auth-page--over-join .auth-select option {
+  color: rgba(232, 234, 237, 0.78);
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-google {
+  border-color: var(--auth-glass-border);
+  background: rgba(255, 255, 255, 0.1);
+  font-weight: 700;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-google:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-divider::before,
+:is(#root, body) .auth-page.auth-page--over-join .auth-divider::after {
+  background: var(--auth-glass-border);
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-foot {
+  border-top-color: var(--auth-glass-border);
+  background: transparent;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-brand {
+  display: inline-flex !important;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-top {
+  background: transparent;
+}
+/* Language chip on glass — keep readable white letters in every mode. */
+:is(#root, body) .auth-page.auth-page--over-join .auth-lang,
+:is(#root, body) .auth-page.auth-page--over-join .auth-lang button,
+:is(#root, body) .auth-page.auth-page--over-join .auth-lang span {
+  color: var(--auth-glass-ink) !important;
+  text-shadow: var(--auth-glass-halo);
+}
+
+/* Light / pink / high-contrast / mono: same glass ink (Join is always the backdrop). */
+:root[data-theme="light"] :is(#root, body) .auth-page.auth-page--over-join,
+:root[data-mode="pink"] :is(#root, body) .auth-page.auth-page--over-join,
+:root[data-mode="mono"] :is(#root, body) .auth-page.auth-page--over-join,
+:root[data-contrast="high"] :is(#root, body) .auth-page.auth-page--over-join,
+:root[data-contrast="high"][data-theme="light"] :is(#root, body) .auth-page.auth-page--over-join,
+:root[data-contrast="high"][data-mode="pink"] :is(#root, body) .auth-page.auth-page--over-join {
+  --auth-glass-ink: #ffffff;
+  --auth-glass-ink-2: #f2f4f7;
+  --auth-glass-muted: #e8eaed;
+  --auth-glass-card: rgba(6, 8, 12, 0.74);
+  --auth-glass-card-strong: rgba(6, 8, 12, 0.88);
+  --auth-glass-field: rgba(0, 0, 0, 0.62);
+  color: var(--auth-glass-ink);
+}

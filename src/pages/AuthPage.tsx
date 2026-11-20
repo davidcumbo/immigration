@@ -22,14 +22,9 @@ import { baseTheme } from '../lib/themeModes';
 import { useToast } from '../lib/ToastContext';
 import { TurnstileWidget, TurnstileWidgetHandle } from '../components/TurnstileWidget';
 import { LanguageSymbolMenu } from '../components/LanguageSymbolMenu';
+import { PublicLanding } from '../components/PublicLanding';
 import './auth.css';
 
-// The brand's slogan logo (icons/brand-slogan-logo.png), cut from its
-// white ground. The dark-theme file is the same drawing reversed for the black canvas: the plane
-// and slogan white, the blue as the platform accent (#1d9bf0) — the artwork's royal blue is ~2:1
-// on black and disappears there.
-import logoDark from '../assets/images/himmih-logo-slogan-dark.png';
-import logoLight from '../assets/images/himmih-logo-slogan-light.png';
 import himmihIcon from '../assets/images/himmih-icon-hd.png';
 import { mediaSrc } from '../lib/platform';
 
@@ -801,7 +796,13 @@ export function AuthPage() {
   };
 
   return (
-    <div className="auth-page">
+    <div className="auth-page auth-page--over-join">
+      {/* Join HIMMIH TRIP stays under the form as the glass backdrop. */}
+      <div className="auth-join-backdrop" aria-hidden="true">
+        <PublicLanding />
+      </div>
+
+      <div className="auth-overlay">
       <header className="auth-top">
         <Link to="/" className="auth-brand" aria-label="HIMMIH TRIP">
           <img src={himmihIcon} alt="" width={493} height={146} />
@@ -814,25 +815,8 @@ export function AuthPage() {
       </header>
 
       <div className="auth-main">
-        <motion.div
-          className="auth-hero"
-          initial={reduceMotion ? false : { opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.7, ease: EASE_OUT }}
-        >
-          <img
-            className="auth-logo"
-            src={mediaSrc(baseTheme(theme) === 'light' ? logoLight : logoDark)}
-            alt={t('authLogoAlt')}
-            width={1058}
-            height={437}
-            fetchPriority="high"
-            draggable={false}
-          />
-        </motion.div>
-
         <motion.section
-          className="auth-card"
+          className="auth-card auth-card--glass"
           initial={reduceMotion ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.08 }}
@@ -1034,6 +1018,7 @@ export function AuthPage() {
         <span>© {new Date().getFullYear()} HIMMIH, Inc.</span>
       </footer>
       {cropper}
+      </div>
     </div>
   );
 }

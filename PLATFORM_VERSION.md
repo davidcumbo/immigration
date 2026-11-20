@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.212** |
-| **Name** | **Ads N'djili landing + English airport title** |
+| **Version** | **1.0.213** |
+| **Name** | **Auth glass over Join HIMMIH TRIP** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.213 contents
+
+- `/auth` opens as a **glass morphism** card over the Join HIMMIH TRIP landing
+- Glass letters stay crisp white (+ strong halo) in pink / light / dark / mono / high-contrast
 
 ## 1.0.212 contents
 
