@@ -21,6 +21,12 @@ export type CommentMention = {
   username: string;
 };
 
+export type CommentBlogMention = {
+  articleId: string;
+  slug: string;
+  title: string;
+};
+
 export type CommentNode = {
   id: string;
   post_id: string;
@@ -34,6 +40,7 @@ export type CommentNode = {
   isDisliked: boolean;
   author: CommentAuthor;
   mentions?: CommentMention[];
+  blogMentions?: CommentBlogMention[];
   replies?: CommentNode[];
   pending?: boolean;
 };

@@ -99,6 +99,8 @@
   --text-color-accent-hover: var(--theme-accent-text-hover);
   /* #hashtags stay raspberry/pink in every look (owner: destaque em rosa) — not the blue accent. */
   --color-hashtag: #F06AA8;
+  /* &blog article mentions — green (distinct from blue @people and pink #tags). */
+  --color-blog-mention: var(--theme-validated);
 
   /* Solid CTA buttons only — see the theme blocks below for why this is split from
      --color-accent (which stays blue for links/icons/borders/badges). */
@@ -882,6 +884,26 @@ a.text-hashtag,
   font-weight: 700;
 }
 a.text-hashtag:hover {
+  text-decoration: underline;
+}
+
+/* @people mentions — platform blue (also inside frost comment sheets). */
+a.text-mention,
+.text-mention {
+  color: var(--color-accent-text);
+  font-weight: 700;
+}
+a.text-mention:hover {
+  text-decoration: underline;
+}
+
+/* &blog article mentions — green. */
+a.text-blog-mention,
+.text-blog-mention {
+  color: var(--color-blog-mention);
+  font-weight: 700;
+}
+a.text-blog-mention:hover {
   text-decoration: underline;
 }
 

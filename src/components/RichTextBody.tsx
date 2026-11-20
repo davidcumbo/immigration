@@ -1,27 +1,32 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import type { CommentMentionRef } from '../lib/commentMentions';
+import { blogArticlePath, type BlogMentionRef } from '../lib/blogMentions';
 import { hashtagSearchPath, richTextSegments } from '../lib/textHighlights';
 import { cn } from '../lib/utils';
 
 /**
- * Plain-text body with @mentions (profile links) and #hashtags (pink).
+ * Plain-text body with @people (blue), &blog articles (green), and #hashtags (pink).
  * Used by comments, group chat, and Short captions.
  */
 export function RichTextBody({
   text,
   mentions,
+  blogMentions,
   className,
-  mentionClassName = 'comment-author-name hover:underline',
+  mentionClassName = 'text-mention hover:underline',
+  blogClassName = 'text-blog-mention hover:underline',
   onMentionClick,
 }: {
   text: string;
   mentions?: CommentMentionRef[];
+  blogMentions?: BlogMentionRef[];
   className?: string;
   mentionClassName?: string;
+  blogClassName?: string;
   onMentionClick?: () => void;
 }) {
-  const segments = richTextSegments(text, mentions ?? []);
+  const segments = richTextSegments(text, mentions ?? [], blogMentions ?? []);
   return (
     <span className={cn('break-words whitespace-pre-wrap', className)}>
       {segments.map((seg, i) => {
@@ -32,6 +37,19 @@ export function RichTextBody({
               to={`/profile/${seg.userId}`}
               onClick={onMentionClick}
               className={mentionClassName}
+            >
+              {seg.value}
+            </Link>
+          );
+        }
+        if (seg.kind === 'blog') {
+          return (
+            <Link
+              key={`b-${i}`}
+              to={blogArticlePath(seg.slug)}
+              onClick={onMentionClick}
+              className={blogClassName}
+              title={seg.title}
             >
               {seg.value}
             </Link>

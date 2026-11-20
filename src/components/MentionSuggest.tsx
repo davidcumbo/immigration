@@ -1,11 +1,17 @@
 import React from 'react';
+import { BookOpen } from 'lucide-react';
 import { Avatar } from './Avatar';
 import type { MentionCandidate } from '../lib/commentMentions';
+import type { BlogMentionCandidate } from '../lib/blogMentions';
 import { cn } from '../lib/utils';
 
+export type MentionSuggestItem =
+  | { kind: 'person'; person: MentionCandidate }
+  | { kind: 'article'; article: BlogMentionCandidate };
+
 /**
- * Compact @mention picker. Parent owns the candidate list (local graph only).
- * Renders in normal flow (not absolute) so the sheet's overflow clip cannot hide it.
+ * Compact mention picker for people (@) and blog articles (&).
+ * Renders in normal flow so the sheet's overflow clip cannot hide it.
  */
 export function MentionSuggest({
   open,
@@ -16,9 +22,9 @@ export function MentionSuggest({
   emptyLabel,
 }: {
   open: boolean;
-  items: MentionCandidate[];
+  items: MentionSuggestItem[];
   activeIndex: number;
-  onPick: (item: MentionCandidate) => void;
+  onPick: (item: MentionSuggestItem) => void;
   label: string;
   emptyLabel: string;
 }) {
@@ -40,7 +46,11 @@ export function MentionSuggest({
       className="mb-2 max-h-48 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-surface-2 py-1 shadow-lg"
     >
       {items.map((item, index) => (
-        <li key={item.id} role="option" aria-selected={index === activeIndex}>
+        <li
+          key={item.kind === 'person' ? `p-${item.person.id}` : `a-${item.article.id}`}
+          role="option"
+          aria-selected={index === activeIndex}
+        >
           <button
             type="button"
             className={cn(
@@ -48,18 +58,39 @@ export function MentionSuggest({
               index === activeIndex ? 'bg-foreground/10' : 'hover:bg-foreground/5',
             )}
             onMouseDown={(e) => {
-              // Keep focus on the input; click would blur and close the picker.
               e.preventDefault();
               onPick(item);
             }}
           >
-            <span className="h-7 w-7 shrink-0 overflow-hidden rounded-full border border-border bg-surface">
-              <Avatar src={item.avatarUrl} className="h-full w-full" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold text-foreground">{item.fullName}</span>
-              <span className="block truncate text-xs text-muted-foreground">@{item.username}</span>
-            </span>
+            {item.kind === 'person' ? (
+              <>
+                <span className="h-7 w-7 shrink-0 overflow-hidden rounded-full border border-border bg-surface">
+                  <Avatar src={item.person.avatarUrl} className="h-full w-full" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-foreground">
+                    {item.person.fullName}
+                  </span>
+                  <span className="block truncate text-xs text-mention">@{item.person.username}</span>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface text-blog-mention">
+                  {item.article.coverImage ? (
+                    <img src={item.article.coverImage} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <BookOpen className="h-3.5 w-3.5" aria-hidden />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-foreground">
+                    {item.article.title}
+                  </span>
+                  <span className="block truncate text-xs text-blog-mention">&{item.article.token}</span>
+                </span>
+              </>
+            )}
           </button>
         </li>
       ))}
