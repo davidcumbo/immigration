@@ -23,9 +23,13 @@ import {
   Redo2,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../lib/LanguageContext';
+import { MentionSuggest } from './MentionSuggest';
+import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
+import { blogMentionQueryAtCaret } from '../lib/blogMentions';
+import { mentionQueryAtCaret } from '../lib/commentMentions';
 
 interface RichTextEditorProps {
   content: string;
@@ -249,6 +253,30 @@ export function RichTextEditor({
   surfaceStyle,
   editorClassName,
 }: RichTextEditorProps) {
+  const articles = useArticleMentionComposer();
+  const articlesRef = useRef(articles);
+  articlesRef.current = articles;
+  const editorRef = useRef<Editor | null>(null);
+
+  const syncArticleSuggest = useCallback((ed: Editor) => {
+    const { from } = ed.state.selection;
+    const before = ed.state.doc.textBetween(Math.max(0, from - 120), from, '\n', '\n');
+    articlesRef.current.refresh(before, before.length);
+  }, []);
+
+  const insertArticleMention = useCallback((slug: string) => {
+    const ed = editorRef.current;
+    if (!ed) return;
+    const { from } = ed.state.selection;
+    const before = ed.state.doc.textBetween(Math.max(0, from - 120), from, '\n', '\n');
+    const active = blogMentionQueryAtCaret(before, before.length)
+      || mentionQueryAtCaret(before, before.length);
+    if (!active) return;
+    const startPos = from - (active.end - active.start);
+    ed.chain().focus().deleteRange({ from: startPos, to: from }).insertContent(`&${slug} `).run();
+    articlesRef.current.clear();
+  }, []);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -269,8 +297,17 @@ export function RichTextEditor({
       }),
     ],
     content: content,
-    onUpdate: ({ editor }) => {
-      onChange(editor.getHTML());
+    onUpdate: ({ editor: ed }) => {
+      editorRef.current = ed;
+      onChange(ed.getHTML());
+      syncArticleSuggest(ed);
+    },
+    onSelectionUpdate: ({ editor: ed }) => {
+      editorRef.current = ed;
+      syncArticleSuggest(ed);
+    },
+    onCreate: ({ editor: ed }) => {
+      editorRef.current = ed;
     },
     editorProps: {
       attributes: {
@@ -287,6 +324,31 @@ export function RichTextEditor({
         // Typography's default grey on dark slides. Tiptap owns this node, so the
         // only way in is editorProps.attributes.
         ...(surfaceStyle ? { style: cssText(surfaceStyle) } : {}),
+      },
+      handleKeyDown: (_view, event) => {
+        const api = articlesRef.current;
+        if (!api.open || api.items.length === 0) return false;
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          api.setActiveIndex((i) => Math.min(i + 1, api.items.length - 1));
+          return true;
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          api.setActiveIndex((i) => Math.max(i - 1, 0));
+          return true;
+        }
+        if (event.key === 'Enter' || event.key === 'Tab') {
+          event.preventDefault();
+          const pick = api.items[api.activeIndex] ?? api.items[0];
+          if (pick?.kind === 'article') insertArticleMention(pick.article.token);
+          return true;
+        }
+        if (event.key === 'Escape') {
+          api.clear();
+          return true;
+        }
+        return false;
       },
     },
   }, [surfaceStyle && cssText(surfaceStyle)]);
@@ -319,6 +381,17 @@ export function RichTextEditor({
           <Trash2 size={16} />
         </button>
       </BubbleMenu>
+
+      <MentionSuggest
+        open={articles.open}
+        items={articles.items}
+        activeIndex={articles.activeIndex}
+        onPick={(item) => {
+          if (item.kind === 'article') insertArticleMention(item.article.token);
+        }}
+        label={t('mentionSuggestLabel') || 'Artigos'}
+        emptyLabel={t('mentionNoMatch') || 'Nenhum artigo com este nome'}
+      />
 
       <EditorContent editor={editor} />
       

@@ -11,9 +11,11 @@ import { ShortUploadError, inspectVideoFile } from '../../lib/shortsUpload';
 import { preloadShortCompression, prepareShortForUpload } from '../../lib/shortsCompression';
 import { enqueueShortPublish } from '../../lib/publishQueue/engine';
 import { cn } from '../../lib/utils';
+import { useArticleMentionComposer } from '../../hooks/useArticleMentionComposer';
 import { Modal } from '../ui/Modal';
 import { useScrollLock } from '../../lib/scrollLock';
 import { Avatar } from '../Avatar';
+import { MentionSuggest } from '../MentionSuggest';
 import { ContentTagFields } from '../paths/ContentTagFields';
 import { cleanRoutePhrase, hashtagsError, parseHashtags, routePhraseError } from '../../lib/paths/contentTags';
 import type { RecordedClip } from './ShortCamera';
@@ -83,6 +85,8 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [meta, setMeta] = useState<{ durationSeconds: number; width: number; height: number } | null>(null);
   const [caption, setCaption] = useState('');
+  const [captionCaret, setCaptionCaret] = useState(0);
+  const articleMentions = useArticleMentionComposer();
   const [category, setCategory] = useState('');
   // The two required Paths fields (owner, 2026-10-06). Errors appear only after a first
   // attempt to publish, so an empty form does not open shouting.
@@ -529,14 +533,64 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
               <label htmlFor="short-caption" className="sr-only">{t('shortComposerSectionCaption')}</label>
               {/* Written on the video itself: the platform's field background (index.css) is set
                   through --color-input, so this one field sets it to transparent. */}
-              <textarea
-                id="short-caption"
-                value={caption}
-                onChange={(event) => setCaption(event.target.value.slice(0, limits.caption_max_chars))}
-                rows={2}
-                placeholder={t('shortComposerAddCaption')}
-                className="block max-h-28 w-full resize-none border-0 p-0 text-base font-bold leading-snug text-white shadow-none outline-none [--color-input:transparent] placeholder:text-white/90 focus:outline-none focus:ring-0"
-              />
+              <div className="relative">
+                <MentionSuggest
+                  open={articleMentions.open}
+                  items={articleMentions.items}
+                  activeIndex={articleMentions.activeIndex}
+                  onPick={(item) => {
+                    const next = articleMentions.applyPick(item, caption, captionCaret);
+                    setCaption(next.text.slice(0, limits.caption_max_chars));
+                    setCaptionCaret(next.caret);
+                  }}
+                  label={t('blogArticles') || 'Artigos'}
+                  emptyLabel={t('mentionNoMatch') || 'Nenhum artigo com este nome'}
+                />
+                <textarea
+                  id="short-caption"
+                  value={caption}
+                  onChange={(event) => {
+                    const value = event.target.value.slice(0, limits.caption_max_chars);
+                    const caret = event.target.selectionStart ?? value.length;
+                    setCaption(value);
+                    setCaptionCaret(caret);
+                    articleMentions.refresh(value, caret);
+                  }}
+                  onSelect={(event) => {
+                    const caret = event.currentTarget.selectionStart ?? 0;
+                    setCaptionCaret(caret);
+                    articleMentions.refresh(caption, caret);
+                  }}
+                  onKeyDown={(event) => {
+                    if (!articleMentions.open || articleMentions.items.length === 0) return;
+                    if (event.key === 'ArrowDown') {
+                      event.preventDefault();
+                      articleMentions.setActiveIndex((i) => Math.min(i + 1, articleMentions.items.length - 1));
+                      return;
+                    }
+                    if (event.key === 'ArrowUp') {
+                      event.preventDefault();
+                      articleMentions.setActiveIndex((i) => Math.max(i - 1, 0));
+                      return;
+                    }
+                    if (event.key === 'Enter' || event.key === 'Tab') {
+                      event.preventDefault();
+                      const pick = articleMentions.items[articleMentions.activeIndex] ?? articleMentions.items[0];
+                      if (pick) {
+                        const next = articleMentions.applyPick(pick, caption, captionCaret);
+                        setCaption(next.text.slice(0, limits.caption_max_chars));
+                        setCaptionCaret(next.caret);
+                      }
+                      return;
+                    }
+                    if (event.key === 'Escape') articleMentions.clear();
+                  }}
+                  onBlur={() => articleMentions.clear()}
+                  rows={2}
+                  placeholder={t('shortComposerAddCaption')}
+                  className="block max-h-28 w-full resize-none border-0 p-0 text-base font-bold leading-snug text-white shadow-none outline-none [--color-input:transparent] placeholder:text-white/90 focus:outline-none focus:ring-0"
+                />
+              </div>
               <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
