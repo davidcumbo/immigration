@@ -13,6 +13,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 - DM mention card sits above the composer (like group chat), always green
 - Article title in the card and in the bubble is the exact published title (not truncated slug text)
+- direct-db-audit ceiling 706→707 for blog title hydrate on plain-text surfaces
 
 ## 1.0.190 contents
 
