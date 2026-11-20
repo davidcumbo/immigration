@@ -297,8 +297,8 @@ const pt: Record<string, string> = {
   'landing.nav.features': 'Projectos',
   'landing.navLabel': 'Secções da página',
   'landing.airport.credit': 'N’djili · Kinshasa (FIH)',
-  'landing.airport.place': 'Kinshasa · República Democrática do Congo · FIH',
-  'landing.airport.title': 'Aeroporto Internacional de N’djili',
+  'landing.airport.place': 'Democratic Republic of the Congo · FIH',
+  'landing.airport.title': 'Kinshasa N’djili Airport',
   'landing.airport.tagline': 'Africa Source of Life',
   'landing.orbit.drag': 'Arrastar para olhar',
   'landing.orbit.view.aerial': 'Aérea',
@@ -1950,3 +1950,4 @@ const pt: Record<string, string> = {
 };
 
 export default pt;
+

@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.211** |
-| **Name** | **Landing phone full-bleed + slim bar** |
+| **Version** | **1.0.212** |
+| **Name** | **Ads N'djili landing + English airport title** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.212 contents
+
+- Airport cinema title is English everywhere: **Kinshasa N’djili Airport**
+- HIMMIH Ads signed-out landing matches Business (N'djili film, sky title, glass chrome, mobile full-bleed)
+- Shared landing scene CSS/components under `src/lib/landing/`
 
 ## 1.0.211 contents
 
