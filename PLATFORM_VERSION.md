@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.199** |
-| **Name** | **@ card above (Advocacia)** |
+| **Version** | **1.0.200** |
+| **Name** | **@ companions like comments** |
 | **Declared** | 2026-11-20 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.200 contents
+
+- Advocacia @ picker loads org companions once and filters locally (same model as comment mentions)
+- Handles derived from email usernames; invite by profile id
+- Worker allowlist: `business_relocation_mention_candidates`
 
 ## 1.0.199 contents
 
