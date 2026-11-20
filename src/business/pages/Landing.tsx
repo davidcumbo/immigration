@@ -9,6 +9,9 @@ import { LanguageSwitcher } from '../LanguageSwitcher';
 import {
   BUSINESS_SSO_STATE_KEY, BUSINESS_SSO_VERIFIER_KEY, navigateToTrustedBusinessOrigin, pkceChallengeFor, randomUrlToken, socialOrigin,
 } from '../../lib/businessHandoff';
+import {
+  LANDING_AIRPORT_DAY, LANDING_AIRPORT_NIGHT, landingSkyNow, msUntilNextLandingSkyChange, type LandingSky,
+} from '../landingSky';
 
 const FEATURES = [
   { icon: Building2, key: 'organizations' },
@@ -91,6 +94,7 @@ export function Landing() {
   const [slideDir, setSlideDir] = useState<SlideDir>('next');
   const [slideKey, setSlideKey] = useState(0);
   const [activeSection, setActiveSection] = useState<string>('biz-hero');
+  const [sky, setSky] = useState<LandingSky>(() => landingSkyNow());
   const [theme, setTheme] = useBusinessTheme();
   const { t } = useBusinessT();
   const scrollingRef = useRef(false);
@@ -99,6 +103,18 @@ export function Landing() {
   const ActiveIcon = active.icon;
   const prevFeature = FEATURES[(featureIndex - 1 + FEATURES.length) % FEATURES.length]!;
   const nextFeature = FEATURES[(featureIndex + 1) % FEATURES.length]!;
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sync = () => {
+      setSky(landingSkyNow());
+      timer = setTimeout(sync, msUntilNextLandingSkyChange());
+    };
+    sync();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const nodes = SECTIONS
@@ -163,15 +179,24 @@ export function Landing() {
 
   return (
     <div className="biz-root biz-landing" data-testid="business-landing">
-      <div className="biz-landing-scene" aria-hidden="true">
+      <div className={`biz-landing-scene is-${sky}`} aria-hidden="true">
         <img
-          className="biz-landing-scene-img"
-          src="/business-landing-airport.jpg"
+          className={`biz-landing-scene-img${sky === 'day' ? ' is-shown' : ''}`}
+          src={LANDING_AIRPORT_DAY}
           alt=""
           width={1920}
           height={1080}
           decoding="async"
-          fetchPriority="high"
+          fetchPriority={sky === 'day' ? 'high' : 'low'}
+        />
+        <img
+          className={`biz-landing-scene-img${sky === 'night' ? ' is-shown' : ''}`}
+          src={LANDING_AIRPORT_NIGHT}
+          alt=""
+          width={1920}
+          height={1080}
+          decoding="async"
+          fetchPriority={sky === 'night' ? 'high' : 'low'}
         />
         <div className="biz-landing-scene-veil" />
       </div>
