@@ -715,8 +715,6 @@
 :is(#root, body) .auth-page.auth-page--over-join .auth-brand span,
 :is(#root, body) .auth-page.auth-page--over-join .auth-title,
 :is(#root, body) .auth-page.auth-page--over-join .auth-switch-tab:hover,
-:is(#root, body) .auth-page.auth-page--over-join .auth-switch-tab[aria-selected="true"],
-:is(#root, body) .auth-page.auth-page--over-join .auth-switch-label,
 :is(#root, body) .auth-page.auth-page--over-join .auth-google,
 :is(#root, body) .auth-page.auth-page--over-join .auth-label,
 :is(#root, body) .auth-page.auth-page--over-join .auth-input,
@@ -735,6 +733,7 @@
 }
 :is(#root, body) .auth-page.auth-page--over-join .auth-subtitle,
 :is(#root, body) .auth-page.auth-page--over-join .auth-switch-tab,
+:is(#root, body) .auth-page.auth-page--over-join .auth-switch-tab .auth-switch-label,
 :is(#root, body) .auth-page.auth-page--over-join .auth-divider,
 :is(#root, body) .auth-page.auth-page--over-join .auth-google-hint,
 :is(#root, body) .auth-page.auth-page--over-join .auth-field-hint,
@@ -750,6 +749,16 @@
   text-shadow: var(--auth-glass-halo);
   -webkit-font-smoothing: antialiased;
 }
+/* Selected tab: black on blue pill (AGENTS.md) — never inherit glass white. */
+:is(#root, body) .auth-page.auth-page--over-join .auth-switch-tab[aria-selected="true"],
+:is(#root, body) .auth-page.auth-page--over-join .auth-switch-tab[aria-selected="true"] .auth-switch-label {
+  color: #000000 !important;
+  text-shadow: none !important;
+  font-weight: 800;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-switch-pill {
+  background: #1d9bf0 !important;
+}
 :is(#root, body) .auth-page.auth-page--over-join .auth-legal a,
 :is(#root, body) .auth-page.auth-page--over-join .auth-link {
   color: #8fd0ff !important;
@@ -762,16 +771,30 @@
   text-shadow: var(--auth-glass-halo-strong);
 }
 :is(#root, body) .auth-page.auth-page--over-join .auth-label,
-:is(#root, body) .auth-page.auth-page--over-join .auth-photo-title,
-:is(#root, body) .auth-page.auth-page--over-join .auth-switch-label {
+:is(#root, body) .auth-page.auth-page--over-join .auth-photo-title {
   font-weight: 700;
 }
-/* Primary CTA stays black on blue — no white glass ink. */
-:is(#root, body) .auth-page.auth-page--over-join .auth-submit,
+/*
+ * Primary CTA: always accent blue + black letters in every look.
+ * Light mode's theme CTA is black-on-white inverted — forcing only black text
+ * left Entrar invisible on a black pill. Lock fill + ink here.
+ */
+:is(#root, body) .auth-page.auth-page--over-join .auth-submit {
+  color: #000000 !important;
+  background: #1d9bf0 !important;
+  text-shadow: none !important;
+  font-weight: 800;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-submit:hover:not(:disabled) {
+  background: #1a8cd8 !important;
+}
 :is(#root, body) .auth-page.auth-page--over-join .auth-submit-label {
   color: #000000 !important;
   text-shadow: none !important;
   font-weight: 800;
+}
+:is(#root, body) .auth-page.auth-page--over-join .auth-submit-progress {
+  background: #1a8cd8 !important;
 }
 
 :is(#root, body) .auth-page.auth-page--over-join .auth-switch {
