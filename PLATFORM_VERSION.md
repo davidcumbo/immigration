@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.214** |
-| **Name** | **Ads landing Map shadow fix** |
+| **Version** | **1.0.215** |
+| **Name** | **Auth glass CTA readable in every look** |
 | **Declared** | 2026-11-21 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.215 contents
+
+- `/auth` glass overlay: Entrar CTA stays accent blue with black letters in light / pink / dark / mono (no black-on-black)
+- Selected Entrar/Criar conta tab keeps black on blue; unselected tabs stay muted white
 
 ## 1.0.214 contents
 
