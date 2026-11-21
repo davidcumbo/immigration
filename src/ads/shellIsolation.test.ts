@@ -162,6 +162,14 @@ describe('module graph isolation', () => {
       'src/lib/openSafeExternalUrl.ts',
       // Where this bundle runs (a constant on the web): the evidence photo goes through mediaSrc() like every picture.
       'src/lib/platform.ts',
+      // Signed-out Ads landing shares the N'djili cinema scene with Business (React + CSS only).
+      'src/lib/landing/LandingAirportScene.tsx',
+      'src/lib/landing/sky.ts',
+      'src/lib/landing/landing.css',
+      // Platform version chip on Settings; framework-free helpers it needs.
+      'src/lib/PlatformVersionFooter.tsx',
+      'src/lib/platformVersion.ts',
+      'src/lib/dataUsage.ts',
     ]);
     // The dashboard kit, shared with HIMMIH Business and the staff console (React and CSS only).
     // And the bank-transfer evidence's question, selfie countdown and staff panel (React and CSS only, words from each app),
