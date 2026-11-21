@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  BedDouble, Briefcase, Eye, GraduationCap, Landmark, Map, Plane, ShieldCheck, Wallet,
+  BedDouble, Briefcase, Eye, GraduationCap, Landmark, Map as MapIcon, Plane, ShieldCheck, Wallet,
 } from 'lucide-react';
 import { AdsLogo } from '../Brand';
 import { useAdsTheme } from '../theme';
@@ -18,7 +18,7 @@ const FEATURES = [
   { icon: Plane, key: 'travel' },
   { icon: Landmark, key: 'immigration' },
   { icon: GraduationCap, key: 'education' },
-  { icon: Map, key: 'tourism' },
+  { icon: MapIcon, key: 'tourism' },
   { icon: BedDouble, key: 'accommodation' },
   { icon: Briefcase, key: 'professional' },
 ] as const;

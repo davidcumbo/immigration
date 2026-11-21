@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.213** |
-| **Name** | **Auth glass over Join HIMMIH TRIP** |
-| **Declared** | 2026-11-20 |
+| **Version** | **1.0.214** |
+| **Name** | **Ads landing Map shadow fix** |
+| **Declared** | 2026-11-21 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.214 contents
+
+- Ads signed-out landing no longer crashes: Lucide `Map` is imported as `MapIcon` so `new Map()` stays the built-in
 
 ## 1.0.213 contents
 
