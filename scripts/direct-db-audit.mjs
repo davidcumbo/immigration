@@ -21,9 +21,10 @@
  * (the honest figure was 749, not 939). A dynamic table name would slip past this, which is
  * acceptable: the point is to stop casual growth, not to be a sandbox.
  *
- * HOW TO LOWER THE CEILING. Move calls to a Worker route, run this, and set BASELINE to the number
- * it prints. Lowering it is the whole point; the gate refuses to pass if the ceiling is left higher
- * than reality by more than SLACK, so the ratchet cannot quietly stop ratcheting.
+ * HOW TO CHANGE THE CEILING. Owner, 2026-11-25: the ceiling does not go up. A new direct call is
+ * not allowed — put the read or write on a Worker route. Moving an existing call off the browser
+ * lowers BASELINE to the number this script prints. The gate refuses to pass if the ceiling is left
+ * higher than reality by more than SLACK, so the ratchet cannot quietly stop ratcheting.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -232,8 +233,8 @@ function main() {
       'straight to PostgREST bypasses every Worker cache, pool and aggregator, and this instance',
       'has 60 connections in total. Use a Worker route instead.',
       '',
-      'If this call genuinely has to be direct (an admin-only screen, a one-off write), raise',
-      'BASELINE in scripts/direct-db-audit.mjs in the same commit, so the decision is reviewable.',
+      'Do not raise BASELINE. Owner rule 2026-11-25: nothing new talks to Postgres from the browser.',
+      'Move the call onto a Worker route. BASELINE only goes down, when a direct call is removed.',
       '',
       '  Files with the most direct calls:',
       ...worst,

@@ -37,6 +37,7 @@ Owner locks in `.cursor/rules/` (`alwaysApply`). Do not undo them in later commi
 
 - **Stories swipe / cube / carousel** — `.cursor/rules/story-page-turn-cube.mdc` (1.0.144–1.0.147)
 - **Home feed never blanks on empty degraded aggregator** — `.cursor/rules/home-feed-empty-never-blank.mdc` (1.0.148): `X-Home-Degraded: empty` → unavailable → fall through; empty ready feed shows retry
+- **No new direct database call** — `.cursor/rules/no-direct-database.mdc` (2026-11-25): the browser's `supabase.from` / `supabase.rpc` count is frozen at 711. Do not add one and do not raise `BASELINE`. A new read or write goes through the Worker. Lower the ceiling only when a direct call is removed.
 
 # Styling and Branding Guidelines
 

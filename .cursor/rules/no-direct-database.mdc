@@ -1,0 +1,19 @@
+---
+description: No new browser call may talk to Postgres directly — locked
+alwaysApply: true
+---
+
+# No new direct database call (locked 2026-11-25)
+
+Owner: nothing else may talk to the database directly. The browser already has 711 `supabase.from` / `supabase.rpc` calls. That number is the ceiling. It does not go up.
+
+## Hard stops
+
+1. Do **not** add `supabase.from(...)`, `supabase.rpc(...)`, or any other client call that hits PostgREST / Postgres. Not in a page, a hook, a test helper that ships, or a “one-off”.
+2. Do **not** raise `BASELINE` in `scripts/direct-db-audit.mjs`. The failure text that used to offer a raise is obsolete. A new direct call fails the gate. The fix is a Worker route, not a higher ceiling.
+3. The calls already under the ceiling stay until they are moved. Moving one **lowers** `BASELINE` to the new count in the same change. That is the only edit the ceiling accepts.
+4. A new read or write goes through the Worker (`worker/`, `readBoundedJson` for JSON bodies). The Worker may use its own server credentials. The browser does not.
+
+## Why
+
+Each direct call skips the Worker cache, the pool and the aggregator. This database has 60 connections. `npm run security:check` counts the calls (`scripts/direct-db-audit.mjs`).
