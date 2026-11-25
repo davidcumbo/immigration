@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.236** |
-| **Name** | **HIMMIH chat cards match owner screenshots** |
+| **Version** | **1.0.237** |
+| **Name** | **HIMMIH chat card matches Image_20261125_185855_609** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.237 contents
+
+- HIMMIH chat card locked to owner crop Image_20261125_185855_609: 28px avatar bottom-aligned, 8px gap, SVG tail, 18px/4px corners, pad 10×12×8×12, body 15.5/1.4, time 11px inside
+- ⋮ options and borderless + reaction tip kept; topic colours unchanged
 
 ## 1.0.236 contents
 
