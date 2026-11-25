@@ -2776,7 +2776,7 @@ export function ChatGroupPage() {
                         && !nextMsg.isAnonymous
                         && !msg.isAnonymous,
                       );
-                      // Group chat: avatar only on the last bubble of a consecutive run; name inside the first.
+                      // HIMMIH chat: avatar only on the last bubble of a consecutive run; name inside the first.
                       const showAvatar = !msg.isMe && !sameAsNext;
                       const showSenderName = !msg.isMe && !sameAsPrev;
 
