@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.239** |
-| **Name** | **Drop the extra stroke on audio chat cards** |
+| **Version** | **1.0.240** |
+| **Name** | **Topic find matches message search pill** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.240 contents
+
+- Group topic search uses the same 28px pill, type and clear control as message search in a topic
 
 ## 1.0.239 contents
 
