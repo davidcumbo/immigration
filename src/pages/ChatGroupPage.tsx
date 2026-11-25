@@ -10,6 +10,7 @@ import { Modal } from '../components/ui/Modal';
 import { Switch } from '../components/ui/Switch';
 import { UiPage, UiShell, UiSegmented } from '../components/ui/Surface';
 import { GroupAboutCard, GroupInfoScreen, GroupMembersScreen, GroupRow, GroupRulesScreen } from '../components/chatgroup/GroupScreens';
+import { GroupContentComment } from '../components/chatgroup/GroupContentComment';
 import { createPortal } from 'react-dom';
 import { enterShortsImmersive, leaveShortsImmersive } from '../lib/shortsImmersive';
 import '../components/market/market.css';
@@ -2356,46 +2357,58 @@ export function ChatGroupPage() {
                     <div className="flex flex-col gap-4">
                       {groupContent.map((post) => {
                         const videoId = externalVideoIdOf(post.youtube_url);
+                        const comment = (
+                          <GroupContentComment
+                            postId={post.id}
+                            count={Number(post.comments_count) || 0}
+                            avatarUrl={authProfile?.avatar_url}
+                          />
+                        );
                         if (videoId) {
                           return (
-                            <VideoCard
-                              key={post.id}
-                              videoId={videoId}
-                              title={post.title?.trim() || t('video') || 'Vídeo'}
-                              authorName={post.author_name || t('anonymous') || 'Anónimo'}
-                              authorPath={'/profile/' + post.author_id}
-                              avatarUrl={post.author_avatar || ''}
-                              createdAt={post.created_at ?? null}
-                              tap={{ onOpen: () => setSelectedVideo({
-                                ...post,
-                                author: { full_name: post.author_name, avatar_url: post.author_avatar },
-                              }) }}
-                            />
+                            <div key={post.id}>
+                              <VideoCard
+                                videoId={videoId}
+                                title={post.title?.trim() || t('video') || 'Vídeo'}
+                                authorName={post.author_name || t('anonymous') || 'Anónimo'}
+                                authorPath={'/profile/' + post.author_id}
+                                avatarUrl={post.author_avatar || ''}
+                                createdAt={post.created_at ?? null}
+                                tap={{ onOpen: () => setSelectedVideo({
+                                  ...post,
+                                  author: { full_name: post.author_name, avatar_url: post.author_avatar },
+                                }) }}
+                              />
+                              {comment}
+                            </div>
                           );
                         }
                         const words = toPlainText(post.title || post.content || '', 280);
                         return (
-                          <Link key={post.id} to={`/post/${post.id}`} className="ui-card block p-3">
-                            <span className="flex min-w-0 items-center gap-2">
-                              {post.author_avatar ? (
-                                <img src={mediaSrc(post.author_avatar)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
-                              ) : (
-                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-sm font-bold">
-                                  {(post.author_name || '?').charAt(0)}
-                                </span>
-                              )}
-                              <span className="min-w-0">
-                                <span className="block truncate text-sm font-bold">{post.author_name || t('anonymous') || 'Anónimo'}</span>
-                                {post.created_at && (
-                                  <span className="block text-xs font-medium text-muted-foreground">{formatRelativeTime(post.created_at, language)}</span>
+                          <div key={post.id}>
+                            <Link to={`/post/${post.id}`} className="ui-card block p-3">
+                              <span className="flex min-w-0 items-center gap-2">
+                                {post.author_avatar ? (
+                                  <img src={mediaSrc(post.author_avatar)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                                ) : (
+                                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-sm font-bold">
+                                    {(post.author_name || '?').charAt(0)}
+                                  </span>
                                 )}
+                                <span className="min-w-0">
+                                  <span className="block truncate text-sm font-bold">{post.author_name || t('anonymous') || 'Anónimo'}</span>
+                                  {post.created_at && (
+                                    <span className="block text-xs font-medium text-muted-foreground">{formatRelativeTime(post.created_at, language)}</span>
+                                  )}
+                                </span>
                               </span>
-                            </span>
-                            {words && <p className="mt-2 line-clamp-3 text-sm font-medium">{words}</p>}
-                            {post.image_url && (
-                              <img src={mediaSrc(post.image_url)} alt="" className="mt-2 max-h-56 w-full rounded-xl object-cover" loading="lazy" />
-                            )}
-                          </Link>
+                              {words && <p className="mt-2 line-clamp-3 text-sm font-medium">{words}</p>}
+                              {post.image_url && (
+                                <img src={mediaSrc(post.image_url)} alt="" className="mt-2 max-h-56 w-full rounded-xl object-cover" loading="lazy" />
+                              )}
+                            </Link>
+                            {comment}
+                          </div>
                         );
                       })}
                       {groupContentHasMore && (

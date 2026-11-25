@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.219** |
-| **Name** | **Group cover reaches the top** |
+| **Version** | **1.0.220** |
+| **Name** | **Group content comment field** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.220 contents
+
+- Each post in a group's Conteúdo tab has one comment field under the card; that field is the comment button, and the count sits inside it
 
 ## 1.0.219 contents
 
