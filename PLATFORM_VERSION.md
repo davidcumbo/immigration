@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.235** |
-| **Name** | **HIMMIH chat message cards** |
+| **Version** | **1.0.236** |
+| **Name** | **HIMMIH chat cards match owner screenshots** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.236 contents
+
+- HIMMIH chat bubble measures match the owner screenshots: 28px avatar, 6px gap, 18px radius / 4px tail corner, 8×10 pad, name 13px, body 15.5px, time 11px, 24px + tip
+- No stroke on the card; cluster corners for consecutive messages; + still opens borderless reactions
 
 ## 1.0.235 contents
 

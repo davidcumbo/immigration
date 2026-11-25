@@ -72,47 +72,107 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
   padding-bottom: calc(140px + env(safe-area-inset-bottom));
 }
 /*
- * HIMMIH chat message structure (owner screenshots): avatar bottom-aligned on the left,
- * name + time inside the bubble, small corner tail. Colors stay on topic-card / topic-own.
+ * HIMMIH chat — measured from the owner screenshots (1125×2436 refs + tip crop):
+ * avatar 28px bottom-aligned, 6px gap to bubble, bubble radius 18px / tail corner 4px,
+ * pad 8×10, body 15.5px, name 13px, time 11px, + tip 24px overlapping the corner.
+ * Colors stay on topic-card / topic-own — structure only.
  */
-.topic-skin .topic-messages {
-  /* Tighter stack; consecutive same-author gaps come from .group-msg margins. */
-}
 .topic-skin .group-msg {
   margin-inline: 0;
+  max-width: min(82%, 28rem);
+  gap: 6px;
 }
 .topic-skin .group-msg-avatar,
 .topic-skin .group-msg-avatar-spacer {
+  width: 28px;
+  height: 28px;
   box-shadow: none;
+}
+.topic-skin .group-msg-avatar {
+  border-radius: 999px;
+  overflow: hidden;
+}
+.topic-skin .group-msg-card-wrap {
+  position: relative;
+  max-width: 100%;
+  /* Room for the overlapping + tip without clipping. */
+  padding-bottom: 8px;
+  padding-right: 8px;
+}
+.topic-skin .group-msg-card-wrap--out {
+  padding-right: 0;
+  padding-left: 8px;
 }
 .topic-skin .group-msg-card {
   position: relative;
-  border-radius: 12px;
   min-width: 4.5rem;
+  max-width: 100%;
+  padding: 8px 10px 8px 12px;
+  border: 0 !important;
+  border-radius: 18px;
+  font-size: 15.5px;
+  line-height: 1.3;
+  box-shadow: none;
 }
-.topic-skin .group-msg-card--in {
-  border-top-left-radius: 4px;
+/* Cluster corners: tail on the last bubble of a run (owner screenshots). */
+.topic-skin .group-msg-card--in[data-cluster='solo'],
+.topic-skin .group-msg-card--in[data-cluster='last'] {
+  border-radius: 18px 18px 18px 4px;
 }
-.topic-skin .group-msg-card--out {
-  border-top-right-radius: 4px;
+.topic-skin .group-msg-card--in[data-cluster='first'] {
+  border-radius: 4px 18px 18px 18px;
 }
-.topic-skin .group-msg-card[data-tail='true'].group-msg-card--in {
-  border-bottom-left-radius: 4px;
+.topic-skin .group-msg-card--in[data-cluster='middle'] {
+  border-radius: 4px 18px 18px 4px;
 }
-.topic-skin .group-msg-card[data-tail='true'].group-msg-card--out {
-  border-bottom-right-radius: 4px;
+.topic-skin .group-msg-card--out[data-cluster='solo'],
+.topic-skin .group-msg-card--out[data-cluster='last'] {
+  border-radius: 18px 18px 4px 18px;
+}
+.topic-skin .group-msg-card--out[data-cluster='first'] {
+  border-radius: 18px 4px 18px 18px;
+}
+.topic-skin .group-msg-card--out[data-cluster='middle'] {
+  border-radius: 18px 4px 4px 18px;
 }
 .topic-skin .group-msg-name {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 4px;
+  overflow: hidden;
   color: var(--color-accent, #1d9bf0);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .topic-skin .group-msg-time {
   float: right;
-  margin: 0.35rem 0 0 0.75rem;
+  margin: 6px 0 0 10px;
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
   opacity: 0.55;
   white-space: nowrap;
+}
+.topic-skin .group-msg-card .topic-message-text {
+  font-size: 15.5px;
+  line-height: 1.3;
+  font-weight: 400;
+}
+.topic-skin .group-msg-card.topic-own .topic-message-text {
+  font-weight: 700;
+}
+/* Quote block fills the bubble width with a left accent bar (screenshots). */
+.topic-skin .group-msg-card .topic-quote {
+  margin: 0 0 6px;
+  padding: 6px 8px 6px 10px;
+  border-left-width: 3px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.25;
 }
 .topic-skin .group-msg-jump {
   position: absolute;
@@ -122,10 +182,10 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
-  border: 1px solid var(--topic-border);
+  border: 0;
   background: var(--topic-card);
   color: var(--topic-card-text);
   box-shadow: var(--ui-glass-lift-sm);
@@ -136,32 +196,29 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
 .topic-skin .group-msg-jump:active {
   transform: scale(0.96);
 }
-/* + on the tip of the bubble — opens reactions only (no border / no sheet). */
-.topic-skin .group-msg-card-wrap {
-  padding-bottom: 2px;
-}
+/* + on the tip of the bubble — reactions only, no outline. */
 .topic-skin .group-msg-react-add {
   position: absolute;
-  right: -4px;
-  bottom: -6px;
+  right: 0;
+  bottom: 0;
   z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--topic-card) 88%, var(--topic-card-text));
+  background: color-mix(in srgb, var(--topic-card) 82%, var(--topic-card-text));
   color: var(--topic-card-text);
   box-shadow: none;
-  opacity: 0.92;
+  opacity: 0.95;
 }
 .topic-skin .group-msg-card-wrap--out .group-msg-react-add {
   right: auto;
-  left: -4px;
-  background: color-mix(in srgb, var(--topic-own) 88%, var(--topic-own-text));
+  left: 0;
+  background: color-mix(in srgb, var(--topic-own) 82%, var(--topic-own-text));
   color: var(--topic-own-text);
 }
 .topic-skin .group-msg-react-add:hover {
@@ -173,11 +230,11 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
 .topic-skin .group-msg-react-picker {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 4px);
   z-index: 3;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 0;
   padding: 0;
   margin: 0;
   border: 0;
@@ -192,14 +249,14 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1;
   transition: transform 0.12s ease;
 }
