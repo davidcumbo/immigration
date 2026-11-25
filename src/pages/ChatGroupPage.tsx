@@ -2186,7 +2186,7 @@ export function ChatGroupPage() {
             placeholder={t('groupFindPlaceholder')}
             aria-label={t('groupFindTopics')}
             autoFocus
-            wrapperClassName="w-full min-w-0"
+            wrapperClassName="w-full min-w-0 md:w-full"
           />
         ) : (groupName || t('discussionTopicsHeader') || 'Grupo').replace(/^r\//i, '')}
         right={showGroupFind ? (
