@@ -72,7 +72,7 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
   padding-bottom: calc(140px + env(safe-area-inset-bottom));
 }
 /*
- * Group message structure (WhatsApp reference): avatar bottom-aligned on the left,
+ * Group message structure (owner reference screenshots): avatar bottom-aligned on the left,
  * name + time inside the bubble, small corner tail. Colors stay on topic-card / topic-own.
  */
 .topic-skin .topic-messages {
