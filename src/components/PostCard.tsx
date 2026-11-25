@@ -3,8 +3,9 @@ import { HeldPhoto } from './media/HeldPhoto';
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Clock, MoreHorizontal, Play, Repeat2, BookOpen } from 'lucide-react';
+import { Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Clock, MoreHorizontal, Play, Repeat2, BookOpen } from 'lucide-react';
 import { ReactionIcon } from './ui/ReactionIcon';
+import { GroupContentComment } from './chatgroup/GroupContentComment';
 import { ApprovedStamp } from './ui/ApprovedStamp';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
@@ -1038,16 +1039,6 @@ const PostCardImpl: React.FC<{
 
           <button
             type="button"
-            onClick={() => setShowComments(true)}
-            title={t('comments') || 'Comentários'}
-            className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2"
-          >
-            <MessageCircle size={18} />
-            <span className="fs-13 font-semibold tabular-nums">{commentsCount}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={handleRepost}
             title={t('repost') || 'Repostar'}
             className={cn(
@@ -1094,6 +1085,13 @@ const PostCardImpl: React.FC<{
               <ReactionIcon kind="save" active={isSaved}><Bookmark size={18} className={cn(isSaved && "fill-accent")} /></ReactionIcon>
             </button>
           </div>
+        </div>
+        <div className={cn("mt-1 px-1", watch && "px-0")}>
+          <GroupContentComment
+            postId={post.id}
+            count={commentsCount}
+            onPosted={() => setCommentsCount((count) => count + 1)}
+          />
         </div>
 
       {/* On a video's page: the description in full, under the actions — the player first, then the words. */}
