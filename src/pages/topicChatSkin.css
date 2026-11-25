@@ -291,6 +291,9 @@ body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
   top: 0;
   z-index: 25;
 }
+/* The bar used to be the shell's first child, which dropped the shell's top padding so the
+   cover's negative margin could reach the screen edge. The bar now sits inside this lock. */
+.ui-shell:has(> .group-cover-lock) { padding-top: 0; }
 /* The bar stays clear on this cover. Dropping --quiet (so the name can show) must not
    paint the dark glass fill every other bar uses — that is what turned the cover black. */
 body .ui-bar.org-bar.group-bar {
