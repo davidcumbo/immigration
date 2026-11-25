@@ -38,8 +38,8 @@ import {
   Copy,
   X,
   Shield,
-  Check,
   Search,
+  Bell,
   Loader2,
   Users,
   Ghost,
@@ -369,6 +369,8 @@ export function ChatGroupPage() {
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showGroupFind, setShowGroupFind] = useState(false);
+  const [groupFind, setGroupFind] = useState('');
   const [groupColor, setGroupColor] = useState('#1d9bf0');
   const [groupBannerUrl, setGroupBannerUrl] = useState('');
   const [groupDescription, setGroupDescription] = useState('');
@@ -965,6 +967,13 @@ export function ChatGroupPage() {
       return byCount || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     })];
   }, [generalTopic, topics, topicMessageCounts]);
+
+  const shownTopics = React.useMemo(() => {
+    const query = groupFind.trim().toLowerCase();
+    if (!showGroupFind || !query) return sortedTopics;
+    return sortedTopics.filter((topic) =>
+      topic.name.toLowerCase().includes(query) || (topic.description || '').toLowerCase().includes(query));
+  }, [sortedTopics, showGroupFind, groupFind]);
 
   const activeTopic = React.useMemo(() => {
     if (!currentTopicId || currentTopicId === 'general') return generalTopic;
@@ -2103,9 +2112,53 @@ export function ChatGroupPage() {
 
     <div className={screen !== null ? 'hidden' : 'flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground overflow-y-auto overflow-x-hidden'}>
       <UiShell wide>
-      {/* One bar, over the cover, as on an organization's page. The name below is the large one. */}
-      <PageHeader className="market-bar org-bar org-bar--quiet" backTo="/community" title={groupName || t('discussionTopicsHeader') || 'Grupo'} />
-      {/* The cover runs under the bar, the same way an organization's does: Back sits on the picture. */}
+      {/* Circles over the cover: back, search, new topic, share, options — the same row as the reference. */}
+      <PageHeader
+        className="market-bar org-bar org-bar--quiet group-bar"
+        backTo="/community"
+        titleAs="p"
+        title={(groupName || t('discussionTopicsHeader') || 'Grupo').replace(/^r\//i, '')}
+        right={(
+          <>
+            <button
+              type="button"
+              className="ui-control"
+              aria-pressed={showGroupFind}
+              aria-label={t('groupFindTopics')}
+              onClick={() => setShowGroupFind((open) => {
+                if (open) setGroupFind('');
+                return !open;
+              })}
+            >
+              <Search size={18} />
+            </button>
+            <button
+              type="button"
+              className="ui-control"
+              aria-label={t('groupNewTopic') || 'Novo tema'}
+              onClick={() => { if (isMember === true) setShowTopicSelector(true); else void handleJoinGroup(); }}
+            >
+              <Plus size={18} />
+            </button>
+            <button
+              type="button"
+              className="ui-control"
+              aria-label={t('groupShare') || 'Partilhar o grupo'}
+              onClick={shareGroup}
+            >
+              <Share2 size={18} />
+            </button>
+            <button
+              type="button"
+              className="ui-control"
+              aria-label={t('groupOptions') || 'Opções do grupo'}
+              onClick={() => openScreen('info')}
+            >
+              <MoreHorizontal size={18} />
+            </button>
+          </>
+        )}
+      />
       <div
         className="org-cover"
         style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#1d9bf0') }}
@@ -2119,91 +2172,71 @@ export function ChatGroupPage() {
           />
         )}
       </div>
-      <div className="org-head">
-
-        <div className="pb-4">
-          <div className="flex items-start gap-4">
-            <div className="relative group">
-              <div
-                className="w-20 h-20 rounded-full border-4 border-surface flex items-center justify-center text-accent-foreground text-3xl font-bold overflow-hidden bg-accent shrink-0"
-                style={{ backgroundColor: groupColor || '#1d9bf0' }}
-                data-testid="group-avatar"
-              >
-                {groupAvatarFace('scale-[1.45] fs-56')}
-              </div>
-            </div>
-
-            <div className="flex-1 min-w-0 pt-6 md:pt-12">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
-                <div className="min-w-0">
-                  <p className="text-base font-semibold tracking-tighter text-foreground" aria-hidden="true">
-                    {groupName}
-                  </p>
-                  {/* The group's real figures: members (kept by a trigger), topics (the
-                      general channel and the open ones). */}
-                  <p className="mb-0 mt-0.5 text-xs font-semibold text-muted-foreground" data-testid="group-stats">
-                    {groupMembersCount !== null && (
-                      <>{(groupMembersCount === 1 ? t('groupMembersOne') : t('groupMembersMany')).replace('{count}', groupMembersCount.toLocaleString(language))} · </>
-                    )}
-                    {(allTopics.length === 1 ? t('groupTopicsOne') : t('groupTopicsMany')).replace('{count}', String(allTopics.length))}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={shareGroup}
-                    aria-label={t('groupShare') || 'Partilhar o grupo'}
-                    title={t('groupShare') || 'Partilhar o grupo'}
-                    className="ui-control"
-                  >
-                    <Share2 size={16} />
-                  </button>
-                  {/* The group's information: its description and figures, its rules, its members for whoever
-                      manages them, and leaving. */}
-                  <button
-                    type="button"
-                    onClick={() => openScreen('info')}
-                    aria-label={t('groupOptions') || 'Opções do grupo'}
-                    title={t('groupOptions') || 'Opções do grupo'}
-                    className="ui-control"
-                  >
-                    <MoreHorizontal size={18} />
-                  </button>
-                  {isMember === true ? (
-                    <span className="ui-chip" data-guide="group-member">
-                      <Check size={14} aria-hidden="true" />
-                      {t('groupJoined') || 'Aderido'}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleJoinGroup}
-                      disabled={isJoining || isMember === null}
-                      data-guide="group-join"
-                      className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-60"
-                      style={{ backgroundColor: groupColor || '#1d9bf0' }}
-                    >
-                      {isJoining ? <Loader2 className="animate-spin" size={14} /> : (t('groupJoin') || 'Participar')}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+      <div className="group-mast">
+        <div className="group-mast-row">
+          <div
+            className="group-mast-avatar"
+            style={{ backgroundColor: groupColor || '#1d9bf0' }}
+            data-testid="group-avatar"
+          >
+            {groupAvatarFace('group-mast-face')}
           </div>
-
-          {/* The two views of the group: its topics, and the videos shared to it. */}
-          <UiSegmented<'topics' | 'content'>
-            options={['topics', 'content']}
-            value={activeTab}
-            onChange={(tab) => {
-              setActiveTab(tab);
-              setCurrentTopicId(null);
-            }}
-            renderLabel={(tab) => (tab === 'topics' ? t('discussionTopicsHeader') : t('contentHeader'))}
-            className="ui-segmented--fill mt-6 w-full"
-          />
+          <div className="group-mast-id">
+            <h1 className="group-mast-name">{groupName.replace(/^r\//i, '')}</h1>
+            <p className="group-mast-stats" data-testid="group-stats">
+              {groupMembersCount !== null && (
+                <>{(groupMembersCount === 1 ? t('groupMembersOne') : t('groupMembersMany')).replace('{count}', groupMembersCount.toLocaleString(language))} · </>
+              )}
+              {(allTopics.length === 1 ? t('groupTopicsOne') : t('groupTopicsMany')).replace('{count}', String(allTopics.length))}
+            </p>
+          </div>
+          <div className="group-mast-actions">
+            {isMember === true ? (
+              <button type="button" className="group-joined" data-guide="group-member" onClick={() => openScreen('info')}>
+                {t('groupJoined') || 'Aderido'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleJoinGroup}
+                disabled={isJoining || isMember === null}
+                data-guide="group-join"
+                className="group-join"
+              >
+                {isJoining ? <Loader2 className="animate-spin" size={14} /> : (t('groupJoin') || 'Participar')}
+              </button>
+            )}
+            <button type="button" className="group-bell" aria-label={t('groupNotifications')} onClick={() => navigate('/notifications')}>
+              <Bell size={18} />
+            </button>
+          </div>
         </div>
+        <p className="group-mast-desc">{groupDescription || t('communityPurposeDesc')}</p>
+        <div className="group-mast-links">
+          <button type="button" onClick={() => openScreen('info')}>{t('groupSeeInfo')}</button>
+          <button type="button" onClick={() => openScreen('rules')}>{t('groupRulesLink')}</button>
+        </div>
+        {showGroupFind && (
+          <label className="group-find">
+            <Search size={16} aria-hidden="true" />
+            <input
+              value={groupFind}
+              onChange={(event) => setGroupFind(event.target.value)}
+              placeholder={t('groupFindPlaceholder')}
+              aria-label={t('groupFindTopics')}
+            />
+          </label>
+        )}
+        <UiSegmented<'topics' | 'content'>
+          options={['topics', 'content']}
+          value={activeTab}
+          onChange={(tab) => {
+            setActiveTab(tab);
+            setCurrentTopicId(null);
+          }}
+          renderLabel={(tab) => (tab === 'topics' ? t('discussionTopicsHeader') : t('contentHeader'))}
+          className="ui-segmented--fill group-mast-switch"
+        />
       </div>
 
         {/* Main Content Grid */}
@@ -2221,7 +2254,7 @@ export function ChatGroupPage() {
                     {isMember === true && (
                       <GroupRow icon={Plus} accent label={t('groupNewTopic') || 'Novo tema'} onClick={() => setShowTopicSelector(true)} guide="group-new-topic" />
                     )}
-                    {sortedTopics.map((topic) => {
+                    {shownTopics.map((topic) => {
                       const count = topicMessageCounts[topic.id] || 0;
                       const isGeneral = topic.id === 'general';
                       const canDeleteTopic = !isGeneral && (isAdmin || (currentUserId && topic.created_by === currentUserId));
