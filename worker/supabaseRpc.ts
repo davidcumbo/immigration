@@ -80,6 +80,7 @@ export const REPLICA_SAFE_READ_RPCS: ReadonlySet<string> = new Set([
   'shorts_can_manage_page',
   'shorts_can_moderate',
   'rec_get_config',
+  'rec_similar_to_seed',
   // Product reads
   'mentoring_upcoming',
   'immitrip_entitlements',

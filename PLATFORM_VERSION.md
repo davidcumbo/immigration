@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.242** |
-| **Name** | **Group cover find stretches solid to the close control** |
+| **Version** | **1.0.243** |
+| **Name** | **Similar people carousel after Acompanhar** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.243 contents
+
+- After Acompanhar on any surface, a horizontal carousel of similar profiles via Worker `GET /api/rec/similar-to` (`rec_similar_to_seed`); soft-empty when empty
 
 ## 1.0.242 contents
 

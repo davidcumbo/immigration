@@ -172,7 +172,10 @@ describe('ProfilePage wiring', () => {
   // On a profile the avatar is the Acompanhar button (the owner, 2026-10-24), wired to the same
   // relationship the counters read.
   it('makes the avatar the accompany button, and draws the counters and both list sheets', () => {
-    expect(PROFILE_PAGE).toContain("const accompanyRel = useAccompanyRelationship(effectiveId, 'profile', { includeCounts: !!sessionUser });");
+    expect(PROFILE_PAGE).toContain("const accompanyRel = useAccompanyRelationship(effectiveId, 'profile', {");
+    expect(PROFILE_PAGE).toContain('includeCounts: !!sessionUser,');
+    expect(PROFILE_PAGE).toContain('displayName: profile?.full_name ?? profile?.username ?? null,');
+    expect(HOOK_SOURCE).toContain('openSimilarAfterAccompany');
     expect(PROFILE_PAGE).toContain('on: accompanyRel.isAccompanying,');
     expect(PROFILE_PAGE).toContain('accompany={avatarAccompany}');
     expect(PROFILE_PAGE).toContain("setCompanionsSheet('companions')");
