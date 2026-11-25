@@ -160,30 +160,6 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
 .topic-skin .topic-input button.bg-cta {
   color: #0a0a0b;
 }
-/* Same search pill for topic-find on the group mast and message-find in a topic. */
-.topic-search {
-  height: 28px;
-}
-.topic-search :is(button, input) {
-  color: inherit;
-}
-input.topic-search-input {
-  height: 28px;
-  padding: 0;
-  line-height: 28px;
-  appearance: none;
-}
-input.topic-search-input::placeholder {
-  color: inherit;
-  opacity: 0.72;
-}
-.topic-skin .topic-search,
-.topic-skin .topic-search :is(button, span, input) {
-  color: var(--topic-fill-ink);
-}
-.topic-skin .topic-search {
-  background: var(--topic-fill);
-}
 .topic-skin .topic-input :is(input, textarea),
 .topic-skin .topic-input :is(input, textarea)::placeholder {
   color: #ffffff;
@@ -388,26 +364,15 @@ body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child > .ui-contro
   pointer-events: none;
 }
 .group-bar:not(.org-bar--quiet) :is(h1, .ui-bar-title) { color: #fff; opacity: 1; }
-.group-bar .ui-bar-title:has(.topic-search) {
+/* Topic / message find reuse SearchField filled — same pill as the platform search page. */
+.group-bar .ui-bar-title:has(.ui-search-filled),
+.topic-skin header.ui-bar:has(.ui-search-filled) :is(h1, .ui-bar-title) {
   display: flex;
   overflow: visible;
   text-overflow: clip;
 }
-/* Topic find uses the same pill as message find; fill stays glass so it reads on the cover. */
-.group-bar .topic-search {
-  width: 100%;
-  border: 1px solid var(--ui-glass-border);
-  background: var(--ui-glass-bg);
-  color: #fff;
-  box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
-  -webkit-backdrop-filter: blur(28px) saturate(1.8);
-  backdrop-filter: blur(28px) saturate(1.8);
-}
-.group-bar .topic-search button {
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: transparent;
+.group-bar .ui-bar-title:has(.ui-search-filled) {
+  color: var(--color-foreground);
 }
 .org-cover.group-cover.group-cover--dim > :is(img, div) {
   filter: blur(14px);
