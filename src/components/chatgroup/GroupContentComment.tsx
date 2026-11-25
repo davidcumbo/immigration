@@ -9,9 +9,10 @@ const COMMENT_MAX = 5000;
 
 /**
  * The comment control under a Conteúdo / feed card. It is one field: the input
- * is the comment button. On the feed, `onOpen` makes the right half open the
- * thread until there is text to send. In a group there is no open control —
- * only write and send. Comments go through the Worker.
+ * is the comment button. On the feed, `onOpen` makes the right ~40% open the
+ * thread until there is text to send; the icon and count stay in the corner.
+ * In a group there is no open control — only write and send. Comments go
+ * through the Worker.
  */
 export function GroupContentComment({
   postId,
@@ -23,7 +24,7 @@ export function GroupContentComment({
   count: number;
   avatarUrl?: string | null;
   onPosted?: () => void;
-  /** Opens the thread from the right half. Omit in a group. */
+  /** Opens the thread from the right side of the field. Omit in a group. */
   onOpen?: () => void;
 }) {
   const { t } = useLanguage();
@@ -87,7 +88,7 @@ export function GroupContentComment({
         className={
           ready || !canOpen
             ? 'ui-input group-content-comment pr-14'
-            : 'ui-input group-content-comment pr-[50%]'
+            : 'ui-input group-content-comment pr-[40%]'
         }
       />
       {ready ? (
@@ -104,7 +105,7 @@ export function GroupContentComment({
           type="button"
           onClick={() => onOpen?.()}
           aria-label={t('comments') || 'Comentários'}
-          className="group-content-comment-open absolute inset-y-0 right-0 z-[1] flex w-1/2 items-center justify-end gap-1 px-3 text-muted-foreground"
+          className="group-content-comment-open absolute inset-y-0 right-0 z-[1] flex w-[40%] items-center justify-end gap-1 pr-3 text-muted-foreground"
         >
           {countMark}
         </button>
