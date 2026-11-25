@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.223** |
-| **Name** | **Comment field glued to the feed card** |
+| **Version** | **1.0.224** |
+| **Name** | **Shorter group cover** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.224 contents
+
+- The group cover is shorter: it ends at the buttons, with less padding around them
 
 ## 1.0.223 contents
 

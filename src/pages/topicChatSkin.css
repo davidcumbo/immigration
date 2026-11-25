@@ -283,7 +283,7 @@ body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
   background: var(--color-background);
 }
 .group-cover-spacer {
-  height: calc(var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 76px);
+  height: calc(var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 46px);
 }
 /* Shorter than a normal form field (2.5rem). The count and send stay inside it. */
 #root form input.group-content-comment {
@@ -306,6 +306,10 @@ body .ui-bar.org-bar.group-bar {
 .group-cover-lock > .ui-bar.group-bar {
   position: relative;
   z-index: 2;
+  /* The picture is only this bar. No trailing gap, and less padding around the controls. */
+  margin-bottom: 0;
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child {
   gap: 8px;
@@ -403,20 +407,20 @@ body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child > .ui-contro
   /* Frosted glass: the picture is soft under a thin white veil. No dark fill. */
   background: rgba(255, 255, 255, 0.18);
 }
-/* The reference band is 124 px on a 472 px-wide screen, status bar included: the page's
-   own top offset plus the 76 px bar. Straight edge — the organization hill stays on .org-cover. */
+/* Status-bar offset plus the tightened bar: 4 px of padding around the 38 px controls.
+   Straight edge — the organization hill stays on .org-cover. */
 .org-cover.group-cover {
   aspect-ratio: auto;
-  height: calc(var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 76px);
-  margin: calc(-1 * (var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 76px)) calc(-1 * var(--ui-gutter, 4px)) 0;
+  height: calc(var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 46px);
+  margin: calc(-1 * (var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 46px)) calc(-1 * var(--ui-gutter, 4px)) 0;
   border-radius: 0;
 }
 .org-cover.group-cover::after { content: none; display: none; }
 @media (min-width: 640px) {
   .org-cover.group-cover {
     aspect-ratio: auto;
-    height: calc(var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 76px);
-    margin: calc(-1 * (var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 76px)) 0 0;
+    height: calc(var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 46px);
+    margin: calc(-1 * (var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 46px)) 0 0;
     border-radius: 20px 20px 0 0;
   }
 }
