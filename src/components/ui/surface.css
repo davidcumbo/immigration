@@ -358,8 +358,16 @@ body .ui-card.feed-post-face + .w-full {
   background-color: var(--color-surface-2) !important;
   line-height: 1.2;
 }
-body .ui-card.feed-post-face + .w-full form > button {
+/* Send stays on the visible band under the card curve. */
+body .ui-card.feed-post-face + .w-full form > button[type="submit"] {
   top: calc(var(--ui-radius) + 16px);
+}
+/* The open hit sits on the visible right half, under the tucked curve. */
+body .ui-card.feed-post-face + .w-full form > button.group-content-comment-open {
+  top: var(--ui-radius);
+  bottom: 0;
+  height: auto;
+  transform: none;
 }
 /* Theme fill and border so the field stays readable in dark, light, pink and
    high contrast. The feed rule above may tighten the radius and top edge. */

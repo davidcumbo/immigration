@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.227** |
-| **Name** | **Comment field readable in every mode** |
+| **Version** | **1.0.228** |
+| **Name** | **Right half opens comments** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.228 contents
+
+- Almost the right half of the comment field opens the thread
 
 ## 1.0.227 contents
 
