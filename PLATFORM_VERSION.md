@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.241** |
-| **Name** | **Group search fields match the platform SearchField** |
+| **Version** | **1.0.242** |
+| **Name** | **Group cover find stretches solid to the close control** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.242 contents
+
+- Group cover topic find reaches the close button and uses an opaque SearchField fill so the cover photo does not show through
 
 ## 1.0.241 contents
 

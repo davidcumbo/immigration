@@ -371,8 +371,19 @@ body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child > .ui-contro
   overflow: visible;
   text-overflow: clip;
 }
+/* Find mode: only the close control is on the right — stretch the field to it.
+   Opaque fill (mix onto background, not transparent) so the cover photo does not show through. */
 .group-bar .ui-bar-title:has(.ui-search-filled) {
+  right: 56px;
   color: var(--color-foreground);
+}
+.group-bar .ui-bar-title:has(.ui-search-filled) > .relative,
+.group-bar .ui-bar-title:has(.ui-search-filled) > div {
+  width: 100%;
+  min-width: 0;
+}
+#root .group-bar input.ui-search-filled {
+  background-color: color-mix(in srgb, var(--color-foreground) 12%, var(--color-background)) !important;
 }
 .org-cover.group-cover.group-cover--dim > :is(img, div) {
   filter: blur(14px);
