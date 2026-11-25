@@ -140,6 +140,10 @@ export const socialApi = {
     authedWorkerPost<ToggleResult>('/api/social/comment-like', { commentId, desiredState }),
   journeyCommentLike: (commentId: string, desiredState: boolean) =>
     authedWorkerPost<ToggleResult>('/api/social/journey-comment-like', { commentId, desiredState }),
+  commentDislike: (commentId: string, desiredState: boolean) =>
+    authedWorkerPost<ToggleResult>('/api/social/comment-dislike', { commentId, desiredState }),
+  journeyCommentDislike: (commentId: string, desiredState: boolean) =>
+    authedWorkerPost<ToggleResult>('/api/social/journey-comment-dislike', { commentId, desiredState }),
 };
 
 export interface CommentCreateResult {

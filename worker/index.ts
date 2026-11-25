@@ -537,6 +537,8 @@ const POST_API_PATHS = new Set([
   "/api/social/short-repost",
   "/api/social/comment-like",
   "/api/social/journey-comment-like",
+  "/api/social/comment-dislike",
+  "/api/social/journey-comment-dislike",
   "/api/social/comment",
   "/api/social/journey-comment",
   "/api/social/comment-delete",
@@ -1691,6 +1693,8 @@ const SOCIAL_TOGGLE_LIMITS = {
   shortRepost: { burst: [15, 10], sustained: [60, 60] },
   commentLike: { burst: [20, 10], sustained: [90, 60] },
   journeyCommentLike: { burst: [20, 10], sustained: [90, 60] },
+  commentDislike: { burst: [20, 10], sustained: [90, 60] },
+  journeyCommentDislike: { burst: [20, 10], sustained: [90, 60] },
 } as const satisfies Record<string, { burst: readonly [number, number]; sustained: readonly [number, number] }>;
 
 type SocialToggleKind = keyof typeof SOCIAL_TOGGLE_LIMITS;
@@ -1743,6 +1747,8 @@ const TOGGLE_TABLES: Record<SocialToggleKind, ToggleTableConfig> = {
   shortRepost: { table: "short_reposts", idField: "short_id", ownerField: "user_id", gateCompliance: true },
   commentLike: { table: "comment_likes", idField: "comment_id", ownerField: "author_id" },
   journeyCommentLike: { table: "turismo_journey_comment_likes", idField: "comment_id", ownerField: "author_id" },
+  commentDislike: { table: "comment_dislikes", idField: "comment_id", ownerField: "author_id" },
+  journeyCommentDislike: { table: "turismo_journey_comment_dislikes", idField: "comment_id", ownerField: "author_id" },
 };
 
 /**
@@ -1795,6 +1801,7 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
     : kind === "shortLike" ? "short_likes"
     : kind === "shortRepost" ? "short_reposts"
     : kind === "commentLike" || kind === "journeyCommentLike" ? "comment_likes"
+    : kind === "commentDislike" || kind === "journeyCommentDislike" ? "comment_dislikes"
     : null;
   if (counterKind) {
     await bumpCounter(env, counterKind, entityId, desiredState ? 1 : -1).catch(() => null);
@@ -1870,6 +1877,28 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
     if (!r.ok) {
       console.error(`social ${kind} delete failed:`, r.status, await r.text().catch(() => ""));
       return json({ error: "Could not complete the action.", code: "SERVER_ERROR" }, 502);
+    }
+  }
+
+  // Like and dislike on a comment are mutually exclusive — clear the other row so the
+  // database matches what the sheet shows (and so a refresh does not resurrect the opposite).
+  if (desiredState) {
+    const opposite =
+      kind === "commentLike" ? { table: "comment_dislikes", idField: "comment_id", ownerField: "author_id" }
+      : kind === "commentDislike" ? { table: "comment_likes", idField: "comment_id", ownerField: "author_id" }
+      : kind === "journeyCommentLike" ? { table: "turismo_journey_comment_dislikes", idField: "comment_id", ownerField: "author_id" }
+      : kind === "journeyCommentDislike" ? { table: "turismo_journey_comment_likes", idField: "comment_id", ownerField: "author_id" }
+      : null;
+    if (opposite) {
+      const params = new URLSearchParams({
+        [opposite.idField]: `eq.${entityId}`,
+        [opposite.ownerField]: `eq.${userId}`,
+      });
+      await fetch(`${env.SUPABASE_URL}/rest/v1/${opposite.table}?${params.toString()}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY, Prefer: "return=minimal" },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+      }).catch(() => null);
     }
   }
 
@@ -2071,6 +2100,8 @@ const handleSocialShortSave = (request: Request, env: Env) => handleSocialToggle
 const handleSocialShortRepost = (request: Request, env: Env) => handleSocialToggle(request, env, "shortRepost", "shortId");
 const handleSocialCommentLike = (request: Request, env: Env) => handleSocialToggle(request, env, "commentLike", "commentId");
 const handleSocialJourneyCommentLike = (request: Request, env: Env) => handleSocialToggle(request, env, "journeyCommentLike", "commentId");
+const handleSocialCommentDislike = (request: Request, env: Env) => handleSocialToggle(request, env, "commentDislike", "commentId");
+const handleSocialJourneyCommentDislike = (request: Request, env: Env) => handleSocialToggle(request, env, "journeyCommentDislike", "commentId");
 
 // =====================================================================================
 // Production hardening — comment writes (posts, shorts and Turismo journeys).
@@ -7955,6 +7986,12 @@ const handlers = {
       }
       if (pathname === "/api/social/journey-comment-like" && request.method === "POST") {
         return await handleSocialJourneyCommentLike(request, env);
+      }
+      if (pathname === "/api/social/comment-dislike" && request.method === "POST") {
+        return await handleSocialCommentDislike(request, env);
+      }
+      if (pathname === "/api/social/journey-comment-dislike" && request.method === "POST") {
+        return await handleSocialJourneyCommentDislike(request, env);
       }
       if (pathname === "/api/social/comment" && request.method === "POST") {
         return await handleComment(request, env, ctx);

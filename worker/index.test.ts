@@ -3203,6 +3203,19 @@ describe('Comment writes (production hardening)', () => {
     const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/comment_likes'));
     const payload = JSON.parse(insertCall!.body!);
     expect(payload).toEqual({ comment_id: COMMENT_ID, author_id: 'user-1' });
+    const clearDislike = calls.find((c) => c.method === 'DELETE' && c.url.includes('/rest/v1/comment_dislikes'));
+    expect(clearDislike).toBeTruthy();
+  });
+
+  it('toggles a comment dislike via the shared toggle machinery', async () => {
+    const calls = stubCommentFetch({ userId: 'user-1' });
+    const response = await post('/api/social/comment-dislike', { commentId: COMMENT_ID, desiredState: true });
+    expect(response.status).toBe(200);
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/comment_dislikes'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toEqual({ comment_id: COMMENT_ID, author_id: 'user-1' });
+    const clearLike = calls.find((c) => c.method === 'DELETE' && c.url.includes('/rest/v1/comment_likes'));
+    expect(clearLike).toBeTruthy();
   });
 });
 

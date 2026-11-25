@@ -1051,20 +1051,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         ...c,
         isLiked: nextLiked,
         likes_count: Math.max(0, c.likes_count + (nextLiked ? 1 : -1)),
-        // Like and dislike are mutually exclusive.
+        // Like and dislike are mutually exclusive — the Worker clears the other row.
         isDisliked: nextLiked ? false : c.isDisliked,
         dislikes_count: nextLiked && wasDisliked ? Math.max(0, c.dislikes_count - 1) : c.dislikes_count,
       }))
     );
 
     try {
-      if (nextLiked && wasDisliked) {
-        await (supabase as any)
-          .from(commentDislikesTable)
-          .delete()
-          .eq('comment_id', comment.id)
-          .eq('author_id', session.user.id);
-      }
       if (isJourney) await socialApi.journeyCommentLike(comment.id, nextLiked);
       else await socialApi.commentLike(comment.id, nextLiked);
     } catch (err) {
@@ -1078,6 +1071,12 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           dislikes_count: prevDislikes,
         }))
       );
+      const notice = describeSocialNotice(
+        err,
+        t('errorGeneric') || 'Não foi possível actualizar a reação. Tente novamente.',
+        t('accountLockedApi'),
+      );
+      addToast(notice.message, 'error', undefined, notice.title);
     }
   };
 
@@ -1100,23 +1099,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     );
 
     try {
-      if (nextDisliked && wasLiked) {
-        if (isJourney) await socialApi.journeyCommentLike(comment.id, false);
-        else await socialApi.commentLike(comment.id, false);
-      }
-      if (nextDisliked) {
-        const { error } = await (supabase as any)
-          .from(commentDislikesTable)
-          .insert({ comment_id: comment.id, author_id: session.user.id });
-        if (error && error.code !== '23505') throw error;
-      } else {
-        const { error } = await (supabase as any)
-          .from(commentDislikesTable)
-          .delete()
-          .eq('comment_id', comment.id)
-          .eq('author_id', session.user.id);
-        if (error) throw error;
-      }
+      if (isJourney) await socialApi.journeyCommentDislike(comment.id, nextDisliked);
+      else await socialApi.commentDislike(comment.id, nextDisliked);
     } catch (err) {
       console.error('Error toggling comment dislike:', err);
       setComments((prev) =>
@@ -1128,6 +1112,12 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           likes_count: prevLikes,
         }))
       );
+      const notice = describeSocialNotice(
+        err,
+        t('errorGeneric') || 'Não foi possível actualizar a reação. Tente novamente.',
+        t('accountLockedApi'),
+      );
+      addToast(notice.message, 'error', undefined, notice.title);
     }
   };
 
