@@ -84,6 +84,14 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
   color: var(--topic-card-text);
   border-color: var(--topic-border);
 }
+/* Native <audio controls> already draws its own chrome — strip the extra ring. */
+.topic-skin .topic-card audio,
+.topic-skin .topic-own audio {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
 /* A quoted message keeps the bubble's ink. Theme grey or blue disappears on
    the topic colour, which is what made the reply vanish when the mode changed. */
 .topic-skin .topic-quote {
