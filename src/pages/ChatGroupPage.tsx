@@ -2178,17 +2178,25 @@ export function ChatGroupPage() {
         backTo="/community"
         titleAs="p"
         title={showGroupFind ? (
-          <span className="group-bar-find">
-            <Search size={14} aria-hidden="true" />
+          <span className="topic-search flex min-w-0 flex-1 items-center gap-1.5 rounded-full px-2">
+            <Search size={14} className="shrink-0" aria-hidden="true" />
             <input
+              type="text"
               value={groupFind}
               onChange={(event) => setGroupFind(event.target.value)}
               placeholder={t('groupFindPlaceholder')}
               aria-label={t('groupFindTopics')}
+              className="topic-search-input min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-xs font-medium outline-none"
               autoFocus
             />
             {groupFind && (
-              <button type="button" onClick={() => setGroupFind('')} aria-label={t('clearSearch')}>
+              <button
+                type="button"
+                onClick={() => setGroupFind('')}
+                className="shrink-0 rounded-full p-0.5"
+                aria-label={t('clearSearch')}
+                title={t('clearSearch')}
+              >
                 <X size={14} />
               </button>
             )}

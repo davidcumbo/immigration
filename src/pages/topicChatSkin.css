@@ -160,28 +160,34 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
 .topic-skin .topic-input button.bg-cta {
   color: #0a0a0b;
 }
-.topic-skin .topic-search,
-.topic-skin .topic-search :is(button, span, input) {
-  color: var(--topic-fill-ink);
-}
-.topic-skin .topic-search {
+/* Same search pill for topic-find on the group mast and message-find in a topic. */
+.topic-search {
   height: 28px;
-  background: var(--topic-fill);
 }
-.topic-skin input.topic-search-input {
+.topic-search :is(button, input) {
+  color: inherit;
+}
+input.topic-search-input {
   height: 28px;
   padding: 0;
   line-height: 28px;
   appearance: none;
 }
-.topic-skin input.topic-search-input::placeholder {
+input.topic-search-input::placeholder {
+  color: inherit;
+  opacity: 0.72;
+}
+.topic-skin .topic-search,
+.topic-skin .topic-search :is(button, span, input) {
   color: var(--topic-fill-ink);
+}
+.topic-skin .topic-search {
+  background: var(--topic-fill);
 }
 .topic-skin .topic-input :is(input, textarea),
 .topic-skin .topic-input :is(input, textarea)::placeholder {
   color: #ffffff;
 }
-.topic-skin input.topic-search-input::placeholder,
 .topic-skin .topic-input :is(input, textarea)::placeholder {
   opacity: 0.72;
 }
@@ -382,43 +388,26 @@ body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child > .ui-contro
   pointer-events: none;
 }
 .group-bar:not(.org-bar--quiet) :is(h1, .ui-bar-title) { color: #fff; opacity: 1; }
-.group-bar .ui-bar-title:has(.group-bar-find) {
+.group-bar .ui-bar-title:has(.topic-search) {
   display: flex;
   overflow: visible;
   text-overflow: clip;
 }
-.group-bar-find {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+/* Topic find uses the same pill as message find; fill stays glass so it reads on the cover. */
+.group-bar .topic-search {
   width: 100%;
-  height: 36px;
-  padding: 0 12px;
   border: 1px solid var(--ui-glass-border);
-  border-radius: 999px;
   background: var(--ui-glass-bg);
   color: #fff;
+  box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
   -webkit-backdrop-filter: blur(28px) saturate(1.8);
   backdrop-filter: blur(28px) saturate(1.8);
 }
-.group-bar-find input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  outline: none;
-}
-.group-bar-find input::placeholder { color: inherit; opacity: 0.72; }
-.group-bar-find button {
+.group-bar .topic-search button {
   display: grid;
   place-items: center;
-  padding: 0;
   border: 0;
   background: transparent;
-  color: inherit;
 }
 .org-cover.group-cover.group-cover--dim > :is(img, div) {
   filter: blur(14px);
