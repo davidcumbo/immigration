@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.217** |
-| **Name** | **Group content and options** |
+| **Version** | **1.0.218** |
+| **Name** | **Group cover stays while scrolling** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.218 contents
+
+- The group cover and its glass controls stay fixed while the page scrolls
+- While scrolling the cover turns frosted glass and the group name appears on it
+- Topic search opens in the bar over the cover; join sits beside Rules
 
 ## 1.0.217 contents
 

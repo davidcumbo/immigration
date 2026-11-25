@@ -284,9 +284,24 @@ body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
   border-radius: 999px;
 }
 
-/* Group mast, measured on the community header: separate round controls over the
-   cover, then avatar, name, figures, an outline membership button and a bell,
-   the description, and two text links. */
+/* Group mast. The cover and its glass controls stay stuck. Search is its own circle;
+   new-topic and options share one capsule. The name joins the cover only while scrolling. */
+.group-cover-lock {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+}
+/* The bar stays clear on this cover. Dropping --quiet (so the name can show) must not
+   paint the dark glass fill every other bar uses — that is what turned the cover black. */
+body .ui-bar.org-bar.group-bar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.group-cover-lock > .ui-bar.group-bar {
+  position: relative;
+  z-index: 2;
+}
 body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child {
   gap: 8px;
   border: 0;
@@ -296,19 +311,92 @@ body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-body .ui-bar.market-bar.org-bar.group-bar .ui-control,
-body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child .ui-control {
-  width: 36px;
-  height: 36px;
-  border: 0;
-  background: #ffffff;
-  color: #0f1419;
-  box-shadow: 0 1px 2px rgba(15, 20, 25, 0.22);
+body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child > .ui-control {
+  border: 1px solid var(--ui-glass-border);
+  background: var(--ui-glass-bg);
+  box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+}
+.group-bar-pair {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ui-glass-border);
+  border-radius: 999px;
+  background: var(--ui-glass-bg);
+  box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+}
+.group-bar-pair .ui-control {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-body .ui-bar.market-bar.org-bar.group-bar .ui-control[aria-pressed="true"] {
-  color: #1d9bf0;
+.group-bar :is(h1, .ui-bar-title) {
+  position: absolute;
+  top: 50%;
+  left: 64px;
+  right: 132px;
+  margin: 0;
+  transform: translateY(-50%);
+}
+.group-bar.org-bar--quiet :is(h1, .ui-bar-title) {
+  opacity: 0;
+  pointer-events: none;
+}
+.group-bar:not(.org-bar--quiet) :is(h1, .ui-bar-title) { color: #fff; opacity: 1; }
+.group-bar .ui-bar-title:has(.group-bar-find) {
+  display: flex;
+  overflow: visible;
+  text-overflow: clip;
+}
+.group-bar-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-glass-border);
+  border-radius: 999px;
+  background: var(--ui-glass-bg);
+  color: #fff;
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+}
+.group-bar-find input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+}
+.group-bar-find input::placeholder { color: inherit; opacity: 0.72; }
+.group-bar-find button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.org-cover.group-cover.group-cover--dim > :is(img, div) {
+  filter: blur(14px);
+  transform: scale(1.08);
+}
+.org-cover.group-cover.group-cover--dim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  /* Frosted glass: the picture is soft under a thin white veil. No dark fill. */
+  background: rgba(255, 255, 255, 0.18);
 }
 /* The reference band is 124 px on a 472 px-wide screen, status bar included: the page's
    own top offset plus the 76 px bar. Straight edge — the organization hill stays on .org-cover. */
@@ -408,7 +496,7 @@ body .ui-bar.market-bar.org-bar.group-bar .ui-control[aria-pressed="true"] {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.group-mast-links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; }
+.group-mast-links { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 8px; }
 .group-mast-links button {
   padding: 0;
   border: 0;
