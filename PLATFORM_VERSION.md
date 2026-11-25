@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.220** |
-| **Name** | **Group content comment field** |
+| **Version** | **1.0.221** |
+| **Name** | **Topic list without a delete button** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.221 contents
+
+- A topic card in the group list no longer carries a delete button
+- The group cover and the buttons on it stay fixed while the page scrolls
+- The comment field sits inside the post card in Conteúdo
 
 ## 1.0.220 contents
 

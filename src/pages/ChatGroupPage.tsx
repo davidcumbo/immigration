@@ -1111,12 +1111,40 @@ export function ChatGroupPage() {
     void loadGroupContent(null);
   }, [activeTab, id, contentGroupId]);
 
+  // The cover is fixed to the viewport. Pin its box to the column, and keep a spacer
+  // the same height so the mast starts under the picture.
+  useLayoutEffect(() => {
+    if (screen !== null) return undefined;
+    const shell = document.querySelector<HTMLElement>('.ui-shell:has(> .group-cover-lock)');
+    const lock = shell?.querySelector<HTMLElement>('.group-cover-lock');
+    const spacer = shell?.querySelector<HTMLElement>('.group-cover-spacer');
+    if (!shell || !lock || !spacer) return undefined;
+    const apply = () => {
+      const rect = shell.getBoundingClientRect();
+      if (rect.width < 1) return;
+      shell.style.setProperty('--group-cover-left', `${Math.round(rect.left)}px`);
+      shell.style.setProperty('--group-cover-width', `${Math.round(rect.width)}px`);
+      spacer.style.height = `${lock.offsetHeight}px`;
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(shell);
+    observer.observe(lock);
+    const main = shell.closest('main');
+    if (main) observer.observe(main);
+    window.addEventListener('resize', apply);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', apply);
+    };
+  }, [screen]);
+
   // The name lives in the mast until that line goes under the stuck cover. Then the cover
-  // dims and the same name is drawn on it.
+  // frosts and the same name is drawn on it.
   useEffect(() => {
     const target = groupNameRef.current;
     if (!target || typeof IntersectionObserver === 'undefined') return undefined;
-    const under = Math.round(document.querySelector<HTMLElement>('header.ui-bar.group-bar')?.offsetHeight ?? 58);
+    const under = Math.round(document.querySelector<HTMLElement>('.group-cover-lock')?.offsetHeight ?? 86);
     const observer = new IntersectionObserver(
       ([entry]) => setNameUnderBar(!entry.isIntersecting && entry.boundingClientRect.top < under),
       { rootMargin: `-${under}px 0px 0px 0px` },
@@ -2140,7 +2168,7 @@ export function ChatGroupPage() {
         </UiPage>
       )}
 
-    <div className={screen !== null ? 'hidden' : 'flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground overflow-x-clip'}>
+    <div className={screen !== null ? 'hidden' : 'flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground'}>
       <UiShell wide>
       {/* The cover and its controls stay put. The name joins them only once the mast name has scrolled under. */}
       <div className="group-cover-lock">
@@ -2221,6 +2249,7 @@ export function ChatGroupPage() {
         )}
       </div>
       </div>
+      <div className="group-cover-spacer" aria-hidden="true" />
       <div className="group-mast">
         <div className="group-mast-row">
           <div
@@ -2290,7 +2319,6 @@ export function ChatGroupPage() {
                     {shownTopics.map((topic) => {
                       const count = topicMessageCounts[topic.id] || 0;
                       const isGeneral = topic.id === 'general';
-                      const canDeleteTopic = !isGeneral && (isAdmin || (currentUserId && topic.created_by === currentUserId));
                       const fill = topicListFill(topic.color || (isGeneral ? '#000000' : groupColor || '#1d9bf0'));
                       return (
                         <div
@@ -2323,20 +2351,6 @@ export function ChatGroupPage() {
                               </span>
                             </span>
                           </span>
-                          {canDeleteTopic && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPendingConfirm({ kind: 'deleteTopic', topic: { id: topic.id, name: topic.name } });
-                              }}
-                              className="topic-list-delete"
-                              title={t('deleteTopic')}
-                              aria-label={`${t('deleteTopic')}: ${topic.name}`}
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          )}
                           <ChevronRight className="ui-list-chevron" aria-hidden="true" />
                         </div>
                       );
@@ -2366,7 +2380,7 @@ export function ChatGroupPage() {
                         );
                         if (videoId) {
                           return (
-                            <div key={post.id}>
+                            <div key={post.id} className="ui-card p-3">
                               <VideoCard
                                 videoId={videoId}
                                 title={post.title?.trim() || t('video') || 'Vídeo'}
@@ -2379,14 +2393,14 @@ export function ChatGroupPage() {
                                   author: { full_name: post.author_name, avatar_url: post.author_avatar },
                                 }) }}
                               />
-                              {comment}
+                              <div className="mt-3 border-t border-border pt-3">{comment}</div>
                             </div>
                           );
                         }
                         const words = toPlainText(post.title || post.content || '', 280);
                         return (
-                          <div key={post.id}>
-                            <Link to={`/post/${post.id}`} className="ui-card block p-3">
+                          <div key={post.id} className="ui-card">
+                            <Link to={`/post/${post.id}`} className="block p-3">
                               <span className="flex min-w-0 items-center gap-2">
                                 {post.author_avatar ? (
                                   <img src={mediaSrc(post.author_avatar)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />

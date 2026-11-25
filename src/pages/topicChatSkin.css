@@ -271,25 +271,19 @@ body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
   color: inherit;
 }
 .topic-list-card .ui-list-title { font-weight: 700; }
-.topic-list-delete {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  border-radius: 999px;
-}
 
 /* Group mast. The cover and its glass controls stay stuck. Search is its own circle;
    new-topic and options share one capsule. The name joins the cover only while scrolling. */
 .group-cover-lock {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: var(--group-cover-left, 0px);
+  width: var(--group-cover-width, 100%);
   z-index: 25;
+  background: var(--color-background);
+}
+.group-cover-spacer {
+  height: calc(var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 76px);
 }
 /* The bar used to be the shell's first child, which dropped the shell's top padding so the
    cover's negative margin could reach the screen edge. The bar now sits inside this lock. */
@@ -417,6 +411,12 @@ body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child > .ui-contro
     margin: calc(-1 * (var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 76px)) 0 0;
     border-radius: 20px 20px 0 0;
   }
+}
+/* The lock is the column itself, so the picture and the bar must not pull past it. */
+.group-cover-lock .org-cover.group-cover,
+.group-cover-lock > .ui-bar.group-bar {
+  margin-left: 0;
+  margin-right: 0;
 }
 
 .group-mast { position: relative; z-index: 1; padding: 12px 16px 0; }

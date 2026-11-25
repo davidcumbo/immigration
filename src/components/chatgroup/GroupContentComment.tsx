@@ -52,7 +52,7 @@ export function GroupContentComment({
 
   return (
     <form
-      className="relative mt-2"
+      className="relative"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
