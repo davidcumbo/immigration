@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.234** |
-| **Name** | **Aggressive people recommendations** |
+| **Version** | **1.0.235** |
+| **Name** | **Group chat message cards like WhatsApp** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.235 contents
+
+- Group chat messages match the WhatsApp card structure (avatar at the tip, name and time inside the bubble)
+- A + on the tip of the card opens reactions only, without a border
+- Jump-to-latest when scrolled to the top of the thread
 
 ## 1.0.234 contents
 
