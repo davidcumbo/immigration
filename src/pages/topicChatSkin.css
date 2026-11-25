@@ -286,14 +286,29 @@ body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
   height: calc(var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 46px);
 }
 /* Shorter than a normal form field (2.5rem). The count and send stay inside it.
-   Bottom corners match the post card (--ui-radius). */
+   Bottom corners match the post card (--ui-radius). Fill and border use theme
+   tokens so the field stays readable in dark, light, pink and high contrast. */
 #root form input.group-content-comment {
   height: 32px;
   min-height: 32px;
   padding-top: 4px;
   padding-bottom: 4px;
+  border: 1px solid var(--color-border);
   border-radius: var(--ui-radius);
+  color: var(--color-foreground);
+  background-color: var(--color-surface-2) !important;
   line-height: 1.2;
+}
+#root form input.group-content-comment::placeholder {
+  color: var(--color-muted-foreground);
+  opacity: 0.85;
+}
+#root form input.group-content-comment:-webkit-autofill,
+#root form input.group-content-comment:-webkit-autofill:hover,
+#root form input.group-content-comment:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-foreground) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--color-surface-2) inset !important;
+  box-shadow: 0 0 0 1000px var(--color-surface-2) inset !important;
 }
 /* The bar used to be the shell's first child, which dropped the shell's top padding so the
    cover's negative margin could reach the screen edge. The bar now sits inside this lock. */
