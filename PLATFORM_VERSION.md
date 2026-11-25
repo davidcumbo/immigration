@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.215** |
-| **Name** | **Auth glass CTA readable in every look** |
-| **Declared** | 2026-11-21 |
+| **Version** | **1.0.216** |
+| **Name** | **Group header** |
+| **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.216 contents
+
+- Group page header: round controls over the cover, then avatar, name, figures, membership button, bell, description and the two links
+- The group name is shown as stored, without an `r/` prefix
 
 ## 1.0.215 contents
 

@@ -1367,7 +1367,7 @@ export function ProfilePage() {
                     {group.flag ? group.flag : group.name?.charAt(0).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="ui-row-title block truncate">r/{group.name?.replace(/\s+/g, '')}</span>
+                    <span className="ui-row-title block truncate">{group.name}</span>
                     <span className="text-xs text-muted-foreground font-bold block mt-0.5">{t('activeCommunity')}</span>
                   </span>
                 </Link>
@@ -1438,7 +1438,7 @@ export function ProfilePage() {
             <Link key={group.id} to={`/chat-group/${group.id}`} className="ui-row ui-row--media">
               <span className="ui-row-thumb">{group.flag ? group.flag : group.name?.charAt(0).toUpperCase()}</span>
               <span className="min-w-0">
-                <span className="ui-row-title block truncate">r/{group.name?.replace(/\s+/g, '')}</span>
+                <span className="ui-row-title block truncate">{group.name}</span>
                 <span className="ui-row-desc block">{t('activeCommunity')}</span>
               </span>
               <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
