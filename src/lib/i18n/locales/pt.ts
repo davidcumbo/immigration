@@ -278,6 +278,8 @@ const pt: Record<string, string> = {
   "communityBrowseAll": "Explorar comunidades",
   "peopleSuggestionsContinueShorts": "Continuar a ver Shorts",
   "peopleSuggestionsTitle": "Sugestões para ti",
+  "similarAfterAccompanyTitle": "Pessoas semelhantes",
+  "similarAfterAccompanyTitleNamed": "Semelhantes a {{name}}",
   "peopleDiscoverTitle": "Descobrir pessoas",
   "peopleFindMore": "Descobre mais perfis",
   "peopleFindMoreDescription": "Procura pessoas na comunidade",

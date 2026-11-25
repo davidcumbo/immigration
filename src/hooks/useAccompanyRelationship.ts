@@ -25,6 +25,7 @@ import {
 } from '../lib/recommendations/accompany';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { isDiscoverySurface, recordDiscoveryEngagement } from '../lib/discovery/sessionState';
+import { openSimilarAfterAccompany } from '../lib/similarAfterAccompany';
 
 interface ProfileCounts {
   companions_count: number | null;
@@ -62,6 +63,8 @@ export interface AccompanyRelationshipOptions {
    * An entry that exists — a follow made here or on any other control — wins over the seed.
    */
   seed?: AccompanyStatus;
+  /** Optional display name for the post-accompany similar-people carousel title. */
+  displayName?: string | null;
 }
 
 /**
@@ -74,7 +77,7 @@ export interface AccompanyRelationshipOptions {
 export function useAccompanyRelationship(
   userId: string | null | undefined,
   surface?: string,
-  { includeCounts = true, awaitingList = false, seed }: AccompanyRelationshipOptions = {}
+  { includeCounts = true, awaitingList = false, seed, displayName }: AccompanyRelationshipOptions = {}
 ): UseAccompanyRelationshipResult {
   const { session } = useAuth();
   const viewerId = session?.user?.id;
@@ -159,6 +162,8 @@ export function useAccompanyRelationship(
       recordRecEvent({ type: 'follow', kind: 'profile', id: userId as string }, surface);
       // Taking a suggestion earns more of them (lib/discovery/sessionState.ts).
       if (isDiscoverySurface(surface)) recordDiscoveryEngagement();
+      // Horizontal similar-people rail after every successful accompany (all surfaces).
+      openSimilarAfterAccompany({ id: userId as string, name: displayName });
     },
     onError: () => applyOptimistic(false),
     onSettled: () => {

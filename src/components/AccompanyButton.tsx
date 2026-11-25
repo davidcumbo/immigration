@@ -46,7 +46,7 @@ export function AccompanyButton({
   const { session } = useAuth();
   const { t } = useLanguage();
   const { addToast } = useToast();
-  const rel = useAccompanyRelationship(userId, surface, { includeCounts: false, awaitingList });
+  const rel = useAccompanyRelationship(userId, surface, { includeCounts: false, awaitingList, displayName: userName });
 
   if (!session?.user?.id || !userId || userId === session.user.id) return null;
 

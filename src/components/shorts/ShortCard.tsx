@@ -203,7 +203,7 @@ export function ShortCard({
   const { isAccompanying, busy: accompanyBusy, accompany: accompanyAuthor } = useAccompanyRelationship(
     short.author_user_id,
     surface,
-    { includeCounts: false, seed: { following: short.viewer_following } },
+    { includeCounts: false, seed: { following: short.viewer_following }, displayName: short.page_name },
   );
 
   // --- Idle chrome (Feed stories softness) + caption fallback -----------------------

@@ -305,7 +305,10 @@ export function ProfilePage() {
 
   // The counters are the profile's own row, read by the hook for a member; a visitor with no
   // session has them in the public envelope instead.
-  const accompanyRel = useAccompanyRelationship(effectiveId, 'profile', { includeCounts: !!sessionUser });
+  const accompanyRel = useAccompanyRelationship(effectiveId, 'profile', {
+    includeCounts: !!sessionUser,
+    displayName: profile?.full_name ?? profile?.username ?? null,
+  });
 
   // The cover: the soonest upcoming events in this member's country — the community's calendar
   // where they already look. Keyed by the profile's country, not by the profile object, so a

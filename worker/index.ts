@@ -139,6 +139,7 @@ import { panfiloRuntimeStatusForStaff } from './panfilo/runtimeStatus';
 import { handleRuntimeMemberTool } from './panfilo/runtimeTools';
 import { runRuntimeBusinessRead } from './panfilo/runtimeBusinessTools';
 import { buildRpcRequest, callUserRpc, callUserSelect, shouldUseReplicaGet } from './supabaseRpc';
+import { handleSimilarTo, similarToDeps, SIMILAR_TO_ROUTE } from './similarTo';
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
@@ -587,6 +588,7 @@ const GET_API_PATHS = new Set([
   // The session pulse at the edge (worker/session/pulse.ts). GET-only, like the RPC it fronts.
   SESSION_PULSE_ROUTE,
   "/api/search/suggestions",
+  SIMILAR_TO_ROUTE,
   "/api/reference/geo",
   "/api/home/sidebar",
   HOME_PAGE_ROUTE,
@@ -8019,6 +8021,14 @@ const handlers = {
       }
       if (pathname === "/api/search/suggestions" && request.method === "GET") {
         return await handleSearchSuggestions(request, url, env);
+      }
+      if (pathname === SIMILAR_TO_ROUTE && request.method === "GET") {
+        return await handleSimilarTo(request, url, similarToDeps(env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        }));
       }
       if (pathname === "/api/reference/geo" && request.method === "GET") {
         return await handleReferenceGeo(request, env);

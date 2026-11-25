@@ -88,6 +88,7 @@ const SavedPage = lazy(() => import('./pages/SavedPage').then(m => ({ default: m
 const SavedCollectionPage = lazy(() => import('./pages/SavedCollectionPage').then(m => ({ default: m.SavedCollectionPage })));
 const WelcomeStamp = lazy(() => import('./components/WelcomeStamp').then(m => ({ default: m.WelcomeStamp })));
 const SaveToCollectionHost = lazy(() => import('./components/saved/SaveToCollectionHost').then(m => ({ default: m.SaveToCollectionHost })));
+const SimilarAfterAccompanyHost = lazy(() => import('./components/SimilarAfterAccompanyHost').then(m => ({ default: m.SimilarAfterAccompanyHost })));
 const AccommodationsPage = lazy(() => import('./pages/AccommodationsPage').then(m => ({ default: m.AccommodationsPage })));
 const EducationPage = lazy(() => import('./pages/EducationPage').then(m => ({ default: m.EducationPage })));
 const MyGroups = lazy(() => import('./pages/MyGroups'));
@@ -666,6 +667,8 @@ function AppContent() {
         {session?.user && <SocialGuideGate userId={session.user.id} />}
         {/* "Guardado · Guardar na coleção" after any save, and the sheet it opens. */}
         {session && <Suspense fallback={null}><SaveToCollectionHost /></Suspense>}
+        {/* After Acompanhar: horizontal similar-people carousel (Worker /api/rec/similar-to). */}
+        {session && <Suspense fallback={null}><SimilarAfterAccompanyHost /></Suspense>}
         {/* Shorts and stories being published in the background — on every screen, until they finish. */}
         {session?.user?.id && <PublishSlot userId={session.user.id} />}
         {/* A story opened by id over the screen the member is on — the tray's "Ver", a DM's
