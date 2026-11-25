@@ -334,7 +334,35 @@ body .ui-sheet-head > .ui-control { position: absolute; top: 10px; right: 14px; 
 .ui-card--padded { padding: 14px; }
 /* The feed comment field sits on the card's bottom edge. The card's own 14px
    margin would leave a gap between them. */
-body .ui-card.feed-post-face { margin-bottom: 0; }
+body .ui-card.feed-post-face {
+  margin-bottom: 0;
+  z-index: 1;
+}
+/* The comment field is the same width as the card and rises into its bottom
+   corners, so the field's top follows that curve and the sides meet. */
+body .ui-card.feed-post-face + .w-full {
+  position: relative;
+  z-index: 0;
+  margin-top: calc(-1 * var(--ui-radius));
+}
+#root .ui-card.feed-post-face + .w-full form input.group-content-comment {
+  height: calc(32px + var(--ui-radius));
+  min-height: calc(32px + var(--ui-radius));
+  padding-top: calc(4px + var(--ui-radius));
+  padding-bottom: 4px;
+  border-radius: 0 0 999px 999px;
+  line-height: 1.2;
+}
+body .ui-card.feed-post-face + .w-full form > button {
+  top: calc(var(--ui-radius) + 16px);
+}
+/* Clicking the comment field to type shows no accent ring. */
+#root form input.group-content-comment:focus,
+#root form input.group-content-comment:focus-visible,
+body .ui-page form input.group-content-comment:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
 
 /*
  * Card containment (owner, 2026-11-10): buttons and letters inside a card must never stick out of it.
