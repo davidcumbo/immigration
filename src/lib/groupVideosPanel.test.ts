@@ -20,6 +20,7 @@ describe('the group content tab', () => {
     expect(PAGE).toContain("activeTab !== 'content'");
     expect(PAGE).toContain('p_limit: GROUP_CONTENT_PAGE');
     expect(PAGE).toContain('groupContentHasMore');
+    expect(PAGE).toContain('<GroupContentComment');
     expect(PAGE).not.toContain(".from('post_community_groups')");
     expect(PAGE).not.toContain("count: 'exact'");
     expect(PAGE).not.toContain('groupVideosTotal');
