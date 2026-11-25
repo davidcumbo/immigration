@@ -16,6 +16,7 @@ describe('Comment sheet — media frost', () => {
     expect(surface).toContain('--color-surface-2: #3a3a3c');
     expect(surface).toContain('--color-input: #3a3a3c');
     expect(surface).toContain('--color-foreground: #ffffff');
+    expect(surface).toContain('--lg-veil: rgba(22, 22, 24, 0.78)');
     expect(surface).toContain('input.ui-input, textarea.ui-input');
     expect(surface).toContain('a.comment-author-name');
     expect(surface).toMatch(/a\.comment-author-name \{[^}]*font-weight: 700/);

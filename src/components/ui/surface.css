@@ -1107,7 +1107,17 @@ body :is(.absolute, .fixed).inset-0:has(~ .ui-liquid-dialog) {
    Classes: .short-path-panel / .media-frost-panel and .short-path-scrim /
    .media-frost-scrim. */
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
-  /* Glass fill / blur / contour: leave the default .ui-liquid-dialog rules. */
+  /* Over Claro / Pink the page is light: a thin white veil (the daylight glass)
+     washes the panel and white letters disappear. Same dark float veil as
+     `.ui-liquid--float` so the sheet stays readable in every look. Contour /
+     blur recipe otherwise unchanged. */
+  --lg-veil: rgba(22, 22, 24, 0.78);
+  --lg-veil-press: rgba(22, 22, 24, 0.88);
+  --lg-solid: rgba(22, 22, 24, 0.96);
+  --lg-band: rgba(255, 255, 255, 0.06);
+  --lg-scrim: rgba(0, 0, 0, 0.6);
+  --lg-edge: rgba(255, 255, 255, 0.08);
+  --lg-lift: 0 8px 28px rgba(0, 0, 0, 0.35);
   color: #ffffff;
   --color-foreground: #ffffff;
   --color-muted-foreground: #d7dadc;
@@ -1124,6 +1134,10 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
   --text-color-accent: var(--theme-accent-on-dark, #1d9bf0);
   --text-color-accent-hover: var(--theme-accent-on-dark, #1d9bf0);
   --color-error: var(--theme-error-on-dark, #ff5a5f);
+  /* Claro/Pink hashtags are dark raspberry — unreadable on this sheet. Use the
+     dark-mode pink that stays bright on near-black. */
+  --color-hashtag: #F06AA8;
+  --color-blog-mention: #00ba7c;
   /* Stronger discs so close / pills stay crisp on the liquid veil. */
   --lg-disc: rgba(255, 255, 255, 0.28);
   --lg-disc-press: rgba(255, 255, 255, 0.4);
@@ -1210,6 +1224,19 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.text-accen
 }
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .text-error {
   color: var(--color-error);
+}
+/* Hearts / cracks / send icons: Claro ink must not leak onto the dark sheet. */
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(button, a, span) > svg {
+  color: inherit;
+}
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .text-foreground {
+  color: var(--color-foreground);
+}
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .divide-border > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--color-border);
+}
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .border-border {
+  border-color: var(--color-border);
 }
 /* Same dialog scrim as every other liquid modal (profile-family), not chat-header frost. */
 body :is(.short-path-scrim, .media-frost-scrim).absolute.inset-0:has(~ .ui-liquid-dialog) {

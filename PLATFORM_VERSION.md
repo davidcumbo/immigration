@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.232** |
-| **Name** | **Comment like and dislike persist** |
+| **Version** | **1.0.233** |
+| **Name** | **Comment sheet readable in Claro and Pink** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.233 contents
+
+- The comment sheet keeps a dark veil in Claro and Pink so white letters stay readable
 
 ## 1.0.232 contents
 
