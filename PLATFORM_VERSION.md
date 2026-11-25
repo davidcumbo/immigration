@@ -13,6 +13,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 - The feed comment field sits on the bottom edge of the card
 - Like, repost, share and save come after that field
+- The comment count beside the field opens the thread
 
 ## 1.0.222 contents
 

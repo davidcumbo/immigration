@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MessageCircle, Send } from 'lucide-react';
 import { commentApi, describeSocialNotice } from '../../lib/socialApi';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -16,11 +16,14 @@ export function GroupContentComment({
   postId,
   count,
   onPosted,
+  onOpen,
 }: {
   postId: string;
   count: number;
   avatarUrl?: string | null;
   onPosted?: () => void;
+  /** Opens the thread. The count beside the field is that control. */
+  onOpen?: () => void;
 }) {
   const { t } = useLanguage();
   const { addToast } = useToast();
@@ -28,6 +31,10 @@ export function GroupContentComment({
   const [shown, setShown] = useState(() => Math.max(0, count || 0));
   const [sending, setSending] = useState(false);
   const ready = text.trim().length > 0;
+
+  useEffect(() => {
+    setShown(Math.max(0, count || 0));
+  }, [count]);
 
   const submit = async () => {
     const content = text.trim();
@@ -80,10 +87,15 @@ export function GroupContentComment({
           <Send size={15} />
         </button>
       ) : (
-        <span className="pointer-events-none absolute right-3.5 top-1/2 flex -translate-y-1/2 items-center gap-1 text-muted-foreground">
+        <button
+          type="button"
+          onClick={() => onOpen?.()}
+          aria-label={t('comments') || 'Comentários'}
+          className="absolute right-1.5 top-1/2 flex h-6 -translate-y-1/2 items-center gap-1 rounded-full px-1.5 text-muted-foreground"
+        >
           <MessageCircle size={15} aria-hidden="true" />
           <span className="text-xs font-bold tabular-nums">{shown}</span>
-        </span>
+        </button>
       )}
     </form>
   );

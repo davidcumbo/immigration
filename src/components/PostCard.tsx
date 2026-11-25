@@ -1025,6 +1025,7 @@ const PostCardImpl: React.FC<{
             postId={post.id}
             count={commentsCount}
             onPosted={() => setCommentsCount((count) => count + 1)}
+            onOpen={() => setShowComments(true)}
           />
         </div>
 
