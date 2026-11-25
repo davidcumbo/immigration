@@ -8,9 +8,10 @@ import { useToast } from '../../lib/ToastContext';
 const COMMENT_MAX = 5000;
 
 /**
- * The comment control under a Conteúdo card. It is one field: the input is the
- * comment button. The right half opens the thread until there is text to send.
- * The thread is not loaded with the page. A comment goes through the Worker.
+ * The comment control under a Conteúdo / feed card. It is one field: the input
+ * is the comment button. On the feed, `onOpen` makes the right half open the
+ * thread until there is text to send. In a group there is no open control —
+ * only write and send. Comments go through the Worker.
  */
 export function GroupContentComment({
   postId,
@@ -22,7 +23,7 @@ export function GroupContentComment({
   count: number;
   avatarUrl?: string | null;
   onPosted?: () => void;
-  /** Opens the thread. The right half of the field is that control. */
+  /** Opens the thread from the right half. Omit in a group. */
   onOpen?: () => void;
 }) {
   const { t } = useLanguage();
@@ -31,6 +32,7 @@ export function GroupContentComment({
   const [shown, setShown] = useState(() => Math.max(0, count || 0));
   const [sending, setSending] = useState(false);
   const ready = text.trim().length > 0;
+  const canOpen = typeof onOpen === 'function';
 
   useEffect(() => {
     setShown(Math.max(0, count || 0));
@@ -60,6 +62,13 @@ export function GroupContentComment({
     }
   };
 
+  const countMark = (
+    <>
+      <MessageCircle size={15} aria-hidden="true" />
+      <span className="text-xs font-bold tabular-nums">{shown}</span>
+    </>
+  );
+
   return (
     <form
       className="relative"
@@ -75,7 +84,11 @@ export function GroupContentComment({
         onChange={(event) => setText(event.target.value)}
         placeholder={t('writeComment')}
         aria-label={t('writeComment')}
-        className={ready ? 'ui-input group-content-comment pr-14' : 'ui-input group-content-comment pr-[50%]'}
+        className={
+          ready || !canOpen
+            ? 'ui-input group-content-comment pr-14'
+            : 'ui-input group-content-comment pr-[50%]'
+        }
       />
       {ready ? (
         <button
@@ -86,16 +99,22 @@ export function GroupContentComment({
         >
           <Send size={15} />
         </button>
-      ) : (
+      ) : canOpen ? (
         <button
           type="button"
           onClick={() => onOpen?.()}
           aria-label={t('comments') || 'Comentários'}
           className="group-content-comment-open absolute inset-y-0 right-0 z-[1] flex w-1/2 items-center justify-end gap-1 px-3 text-muted-foreground"
         >
-          <MessageCircle size={15} aria-hidden="true" />
-          <span className="text-xs font-bold tabular-nums">{shown}</span>
+          {countMark}
         </button>
+      ) : (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-1.5 top-1/2 flex h-6 -translate-y-1/2 items-center gap-1 px-1.5 text-muted-foreground"
+        >
+          {countMark}
+        </span>
       )}
     </form>
   );
