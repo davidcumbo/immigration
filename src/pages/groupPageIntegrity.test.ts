@@ -56,6 +56,7 @@ describe('every action is one the database performs', () => {
     expect(PAGE).toContain('.insert({ message_id: messageId, user_id: userId, emoji })');
     expect(PAGE).not.toContain('setIsMuted');
     expect(PAGE).not.toContain('Silenciar Notificações');
+    expect(PAGE).toContain("rpc('set_group_notifications'");
   });
 
   it('deletes check what the database actually deleted, and say a refusal', () => {

@@ -31,6 +31,7 @@ create table if not exists public.group_members (
   unique (group_id, user_id)
 );
 alter table public.group_members add column if not exists joined_at timestamptz not null default now();
+alter table public.group_members add column if not exists notifications boolean not null default true;
 alter table public.group_members enable row level security;
 drop policy if exists group_members_select_own on public.group_members;
 create policy group_members_select_own on public.group_members

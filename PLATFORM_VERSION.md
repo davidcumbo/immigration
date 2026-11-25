@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.216** |
-| **Name** | **Group header** |
+| **Version** | **1.0.217** |
+| **Name** | **Group content and options** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.217 contents
+
+- Group cover is the short straight band; the controls on it are solid light circles
+- The options control opens group info, share, and a notifications switch stored on the membership
+- Conteúdo lists approved posts by the group's members, one page at a time, and only after that tab is opened
 
 ## 1.0.216 contents
 

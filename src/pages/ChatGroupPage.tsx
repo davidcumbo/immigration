@@ -6,6 +6,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Modal } from '../components/ui/Modal';
+import { Switch } from '../components/ui/Switch';
 import { UiPage, UiShell, UiSegmented } from '../components/ui/Surface';
 import { GroupAboutCard, GroupInfoScreen, GroupMembersScreen, GroupRow, GroupRulesScreen } from '../components/chatgroup/GroupScreens';
 import { createPortal } from 'react-dom';
@@ -30,6 +32,7 @@ import {
   ArrowLeft,
   MoreHorizontal,
   MoreVertical,
+  Info,
   Paperclip,
   Mic,
   Send,
@@ -218,8 +221,8 @@ function ChatImage({ src, onOpen }: { src: string; onOpen: () => void }) {
  */
 const GROUP_MESSAGE_PAGE_SIZE = 30;
 
-/** The newest videos the group's Conteúdo tab shows. */
-const GROUP_VIDEOS_LIMIT = 24;
+/** One page of member posts for the group's Conteúdo tab. The database caps this at 24. */
+const GROUP_CONTENT_PAGE = 12;
 
 /** Members listed per page in the "manage members" modal; "Ver mais" asks for the next. */
 const MEMBERS_PAGE_SIZE = 50;
@@ -363,6 +366,9 @@ export function ChatGroupPage() {
   }, [audioUrl]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => authUser?.id ?? null);
   const [isMember, setIsMember] = useState<boolean | null>(null);
+  const [groupOptionsOpen, setGroupOptionsOpen] = useState(false);
+  const [groupNotify, setGroupNotify] = useState(true);
+  const [savingGroupNotify, setSavingGroupNotify] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [shareTarget, setShareTarget] = useState<{ url: string; title: string } | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
@@ -379,8 +385,13 @@ export function ChatGroupPage() {
   const [groupMembersCount, setGroupMembersCount] = useState<number | null>(null);
   const [groupCreatedAt, setGroupCreatedAt] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'content' | 'topics'>('topics');
-  const [groupVideos, setGroupVideos] = useState<any[]>([]);
-  const [loadingVideos, setLoadingVideos] = useState(false);
+  const [groupContent, setGroupContent] = useState<any[]>([]);
+  const [loadingContent, setLoadingContent] = useState(false);
+  const [contentGroupId, setContentGroupId] = useState<string | null>(null);
+  const [groupContentCursor, setGroupContentCursor] = useState<{ at: string; id: string } | null>(null);
+  const [groupContentHasMore, setGroupContentHasMore] = useState(false);
+  const groupIdRef = useRef(id);
+  groupIdRef.current = id;
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const selectedVideoId = externalVideoIdOf(selectedVideo?.youtube_url);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -410,10 +421,12 @@ export function ChatGroupPage() {
       
       if (error) throw error;
       setIsMember(!!data);
+      setGroupNotify(data?.notifications !== false);
     } catch (err) {
       console.error('Error checking membership:', err);
       // Unknown is not "member": the page offers the way in rather than waiting forever.
       setIsMember(false);
+      setGroupNotify(true);
     }
   };
 
@@ -438,6 +451,7 @@ export function ChatGroupPage() {
       }
       
       setIsMember(true);
+      setGroupNotify(true);
       setGroupMembersCount((count) => (count === null ? count : count + 1));
       recordRecEvent({ type: 'community_join', kind: 'community', id }, 'communities');
       void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
@@ -465,6 +479,7 @@ export function ChatGroupPage() {
 
       if (error) throw error;
       setIsMember(false);
+      setGroupNotify(true);
       setGroupMembersCount((count) => (count === null ? count : Math.max(0, count - 1)));
       // Back to the topic list: a topic's conversation is for members only.
       setCurrentTopicId(null);
@@ -762,8 +777,8 @@ export function ChatGroupPage() {
   } | null>(null);
 
   /**
-   * Everything that belongs to the GROUP, for as long as this group is open: its topics,
-   * its videos, and its one Realtime channel.
+   * Everything that belongs to the GROUP, for as long as this group is open: its topics
+   * and its one Realtime channel. Member posts wait until Conteúdo is opened.
    *
    * This used to live in a single effect keyed on the group AND the topic, so every topic
    * switch re-read the topics (three requests, one of them every message's topic id),
@@ -774,7 +789,6 @@ export function ChatGroupPage() {
   useEffect(() => {
     if (!id) return;
     fetchTopics();
-    fetchGroupVideos();
 
     const handleGlobalClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
@@ -1055,58 +1069,44 @@ export function ChatGroupPage() {
   }, [activeTopic, isAdmin, isCreator, currentUserId]);
 
   /**
-   * The group's video panel: the newest GROUP_VIDEOS_LIMIT posts shared to the group that carry
-   * an external video link — one request. It used to read EVERY post ever shared to the group, with its
-   * text and author, on every open of the group, and keep the ones with a video in the browser.
+   * Conteúdo: one page of approved posts by people who belong to this group (a user or a
+   * specialist — both publish as themselves). Nothing is copied onto the group. The first
+   * page runs only after the tab is opened; "Ver mais" asks for the next page.
    */
-  const fetchGroupVideos = async () => {
+  const loadGroupContent = async (cursor: { at: string; id: string } | null) => {
     if (!id) return;
+    const groupId = id;
+    setLoadingContent(true);
     try {
-      setLoadingVideos(true);
-      // `posts!inner`: the filter on the post's youtube_url below then filters the shared rows
-      // themselves, not just the embedded post.
-      const { data, error } = await supabase
-        .from('post_community_groups')
-        .select(`
-          post_id,
-          posts!inner (
-            id,
-            youtube_url,
-            title,
-            content,
-            created_at,
-            author_id,
-            author:profiles!posts_author_id_fkey (
-              id,
-              full_name,
-              avatar_url,
-              country
-            )
-          )
-        `)
-        .eq('group_id', id)
-        .not('posts.youtube_url', 'is', null)
-        .order('created_at', { ascending: false })
-        .limit(GROUP_VIDEOS_LIMIT);
-
-      if (error) {
-        if (error.code === 'PGRST116' || error.message?.includes('does not exist')) {
-          setGroupVideos([]);
-          return;
-        }
-        throw error;
-      }
-
-      const videos = (data ?? [])
-        .map((item: any) => item.posts)
-        .filter((post: any) => post && post.youtube_url);
-      setGroupVideos(videos);
+      const { data, error } = await (supabase as any).rpc('group_content_page', {
+        p_group_id: groupId,
+        p_before: cursor?.at ?? null,
+        p_before_id: cursor?.id ?? null,
+        p_limit: GROUP_CONTENT_PAGE,
+      });
+      if (error) throw error;
+      if (groupIdRef.current !== groupId) return;
+      const rows = Array.isArray(data) ? data : [];
+      setGroupContent((prev) => (cursor ? [...prev, ...rows] : rows));
+      const last = rows[rows.length - 1];
+      setGroupContentCursor(last?.created_at && last?.id ? { at: last.created_at, id: last.id } : cursor);
+      setGroupContentHasMore(rows.length >= GROUP_CONTENT_PAGE);
+      if (!cursor) setContentGroupId(groupId);
     } catch (err) {
-      console.error('Error fetching group videos:', err);
+      console.error('Error fetching group content:', err);
+      if (groupIdRef.current === groupId && !cursor) {
+        setGroupContent([]);
+        setContentGroupId(groupId);
+      }
     } finally {
-      setLoadingVideos(false);
+      if (groupIdRef.current === groupId) setLoadingContent(false);
     }
   };
+
+  useEffect(() => {
+    if (activeTab !== 'content' || !id || contentGroupId === id) return;
+    void loadGroupContent(null);
+  }, [activeTab, id, contentGroupId]);
 
   /**
    * Maps a raw `messages` row into the shape this page renders.
@@ -2067,6 +2067,19 @@ export function ChatGroupPage() {
 
   const shareGroup = () => setShareTarget({ url: siteUrl(`/chat-group/${id}`), title: groupName });
 
+  const setGroupNotifications = async (next: boolean) => {
+    if (!currentUserId || !id || isMember !== true || savingGroupNotify) return;
+    const previous = groupNotify;
+    setGroupNotify(next);
+    setSavingGroupNotify(true);
+    const { error } = await (supabase as any).rpc('set_group_notifications', { p_group_id: id, p_on: next });
+    setSavingGroupNotify(false);
+    if (error) {
+      setGroupNotify(previous);
+      addToast(t('groupActionNotAllowed'), 'error');
+    }
+  };
+
   return (
     <>
       {/* The group's information, members and rules: screens of this page, as Settings has its own. The page below
@@ -2112,7 +2125,7 @@ export function ChatGroupPage() {
 
     <div className={screen !== null ? 'hidden' : 'flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground overflow-y-auto overflow-x-hidden'}>
       <UiShell wide>
-      {/* Circles over the cover: back, search, new topic, share, options — the same row as the reference. */}
+      {/* Circles over the cover: back, search, new topic, options. Share and notices live in the options sheet. */}
       <PageHeader
         className="market-bar org-bar org-bar--quiet group-bar"
         backTo="/community"
@@ -2143,16 +2156,9 @@ export function ChatGroupPage() {
             <button
               type="button"
               className="ui-control"
-              aria-label={t('groupShare') || 'Partilhar o grupo'}
-              onClick={shareGroup}
-            >
-              <Share2 size={18} />
-            </button>
-            <button
-              type="button"
-              className="ui-control"
+              aria-expanded={groupOptionsOpen}
               aria-label={t('groupOptions') || 'Opções do grupo'}
-              onClick={() => openScreen('info')}
+              onClick={() => setGroupOptionsOpen(true)}
             >
               <MoreHorizontal size={18} />
             </button>
@@ -2160,7 +2166,7 @@ export function ChatGroupPage() {
         )}
       />
       <div
-        className="org-cover"
+        className="org-cover group-cover"
         style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#1d9bf0') }}
       >
         {groupBannerUrl ? (
@@ -2206,9 +2212,6 @@ export function ChatGroupPage() {
                 {isJoining ? <Loader2 className="animate-spin" size={14} /> : (t('groupJoin') || 'Participar')}
               </button>
             )}
-            <button type="button" className="group-bell" aria-label={t('groupNotifications')} onClick={() => navigate('/notifications')}>
-              <Bell size={18} />
-            </button>
           </div>
         </div>
         <p className="group-mast-desc">{groupDescription || t('communityPurposeDesc')}</p>
@@ -2311,37 +2314,71 @@ export function ChatGroupPage() {
                   </div>
                 </>
               ) : (
-                /* Community Content / Videos View — the videos alone, on the page itself: no
-                   outlined card, heading, icon or count around them (the owner, 2026-10-09). */
+                /* Conteúdo: posts of the group's members, one page at a time. A video still plays
+                   here; any other post opens on its own page. */
                 <div className="min-h-[400px] px-1 sm:px-0">
-                  {/* The same cards as the feed's Vídeos tab (components/video/VideoCard), two
-                      columns on every screen — the owner, 2026-10-09: "nos grupos devem aparecer
-                      também assim". A tap plays the video in the panel below, so the reader stays
-                      in the group's Conteúdo tab. */}
-                  {loadingVideos && groupVideos.length === 0 ? (
+                  {(contentGroupId !== id || (loadingContent && groupContent.length === 0)) ? (
                     <div className={VIDEO_GRID}>
                       {Array.from({ length: 4 }, (_, i) => <VideoCardSkeleton key={i} />)}
                     </div>
-                  ) : groupVideos.length === 0 ? (
-                    <p className="py-12 text-center text-sm font-semibold text-muted-foreground">{t('noVideosInCommunity')}</p>
+                  ) : groupContent.length === 0 ? (
+                    <p className="py-12 text-center text-sm font-semibold text-muted-foreground">{t('groupContentEmpty')}</p>
                   ) : (
-                    <div className={VIDEO_GRID}>
-                      {groupVideos.map((video) => {
-                        const videoId = externalVideoIdOf(video.youtube_url);
-                        if (!videoId) return null;
+                    <div className="flex flex-col gap-4">
+                      {groupContent.map((post) => {
+                        const videoId = externalVideoIdOf(post.youtube_url);
+                        if (videoId) {
+                          return (
+                            <VideoCard
+                              key={post.id}
+                              videoId={videoId}
+                              title={post.title?.trim() || t('video') || 'Vídeo'}
+                              authorName={post.author_name || t('anonymous') || 'Anónimo'}
+                              authorPath={'/profile/' + post.author_id}
+                              avatarUrl={post.author_avatar || ''}
+                              createdAt={post.created_at ?? null}
+                              tap={{ onOpen: () => setSelectedVideo({
+                                ...post,
+                                author: { full_name: post.author_name, avatar_url: post.author_avatar },
+                              }) }}
+                            />
+                          );
+                        }
+                        const words = toPlainText(post.title || post.content || '', 280);
                         return (
-                          <VideoCard
-                            key={video.id}
-                            videoId={videoId}
-                            title={video.title?.trim() || t('video') || 'Vídeo'}
-                            authorName={video.author?.full_name || t('anonymous') || 'Anónimo'}
-                            authorPath={'/profile/' + video.author_id}
-                            avatarUrl={video.author?.avatar_url || ''}
-                            createdAt={video.created_at ?? null}
-                            tap={{ onOpen: () => setSelectedVideo(video) }}
-                          />
+                          <Link key={post.id} to={`/post/${post.id}`} className="ui-card block p-3">
+                            <span className="flex min-w-0 items-center gap-2">
+                              {post.author_avatar ? (
+                                <img src={mediaSrc(post.author_avatar)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                              ) : (
+                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-sm font-bold">
+                                  {(post.author_name || '?').charAt(0)}
+                                </span>
+                              )}
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-bold">{post.author_name || t('anonymous') || 'Anónimo'}</span>
+                                {post.created_at && (
+                                  <span className="block text-xs font-medium text-muted-foreground">{formatRelativeTime(post.created_at, language)}</span>
+                                )}
+                              </span>
+                            </span>
+                            {words && <p className="mt-2 line-clamp-3 text-sm font-medium">{words}</p>}
+                            {post.image_url && (
+                              <img src={mediaSrc(post.image_url)} alt="" className="mt-2 max-h-56 w-full rounded-xl object-cover" loading="lazy" />
+                            )}
+                          </Link>
                         );
                       })}
+                      {groupContentHasMore && (
+                        <button
+                          type="button"
+                          className="ui-pill mx-auto"
+                          disabled={loadingContent}
+                          onClick={() => void loadGroupContent(groupContentCursor)}
+                        >
+                          {loadingContent ? <Loader2 size={16} className="animate-spin" /> : (t('groupContentMore'))}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -3311,6 +3348,35 @@ export function ChatGroupPage() {
       {/* AnimatePresence must wrap the motion child from inside the portal;
           wrapping the createPortal() call itself makes AnimatePresence unable
           to see the portaled content, so it never renders. */}
+      {groupOptionsOpen && (
+        <Modal title={t('groupOptions') || 'Opções do grupo'} onClose={() => setGroupOptionsOpen(false)} flush>
+          <div className="ui-card" data-testid="group-options">
+            <GroupRow
+              icon={Info}
+              label={t('groupSeeInfo')}
+              onClick={() => { setGroupOptionsOpen(false); openScreen('info'); }}
+            />
+            <GroupRow
+              icon={Share2}
+              label={t('groupShare') || 'Partilhar o grupo'}
+              onClick={() => { setGroupOptionsOpen(false); shareGroup(); }}
+            />
+            <GroupRow
+              icon={Bell}
+              label={t('groupNotifications')}
+              value={(
+                <Switch
+                  checked={groupNotify}
+                  disabled={isMember !== true || savingGroupNotify}
+                  label={t('groupNotifications')}
+                  onChange={(next) => void setGroupNotifications(next)}
+                />
+              )}
+            />
+          </div>
+        </Modal>
+      )}
+
       {createPortal(
         <AnimatePresence>
           {shareTarget && (
