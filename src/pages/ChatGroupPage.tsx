@@ -11,6 +11,7 @@ import { Switch } from '../components/ui/Switch';
 import { UiPage, UiShell, UiSegmented } from '../components/ui/Surface';
 import { GroupAboutCard, GroupInfoScreen, GroupMembersScreen, GroupRow, GroupRulesScreen } from '../components/chatgroup/GroupScreens';
 import { GroupContentComment } from '../components/chatgroup/GroupContentComment';
+import { CommentSection } from '../components/CommentSection';
 import { createPortal } from 'react-dom';
 import { enterShortsImmersive, leaveShortsImmersive } from '../lib/shortsImmersive';
 import '../components/market/market.css';
@@ -283,7 +284,7 @@ export function ChatGroupPage() {
   // Auth server (`auth.getUser()`, a network round trip) and re-read the profile row every
   // time it loaded a page of messages, switched topic — and once per INCOMING message, for
   // every member with the group open. See appendGroupMessage below.
-  const { user: authUser, profile: authProfile, refreshProfile } = useAuth();
+  const { user: authUser, profile: authProfile, refreshProfile, session } = useAuth();
   const viewerIdRef = useRef<string | null>(authUser?.id ?? null);
   viewerIdRef.current = authUser?.id ?? null;
   // Display names of everyone whose messages this page has loaded. An arriving message
@@ -393,6 +394,8 @@ export function ChatGroupPage() {
   const [contentGroupId, setContentGroupId] = useState<string | null>(null);
   const [groupContentCursor, setGroupContentCursor] = useState<{ at: string; id: string } | null>(null);
   const [groupContentHasMore, setGroupContentHasMore] = useState(false);
+  const [openCommentPostId, setOpenCommentPostId] = useState<string | null>(null);
+  const [commentAdjust, setCommentAdjust] = useState<Record<string, number>>({});
   const groupIdRef = useRef(id);
   groupIdRef.current = id;
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
@@ -2374,8 +2377,10 @@ export function ChatGroupPage() {
                         const comment = (
                           <GroupContentComment
                             postId={post.id}
-                            count={Number(post.comments_count) || 0}
+                            count={Math.max(0, (Number(post.comments_count) || 0) + (commentAdjust[post.id] || 0))}
                             avatarUrl={authProfile?.avatar_url}
+                            onOpen={() => setOpenCommentPostId(post.id)}
+                            onPosted={() => setCommentAdjust((prev) => ({ ...prev, [post.id]: (prev[post.id] || 0) + 1 }))}
                           />
                         );
                         if (videoId) {
@@ -3543,6 +3548,19 @@ export function ChatGroupPage() {
           </div>
         )}
       </AnimatePresence>
+
+      {openCommentPostId && createPortal(
+        <CommentSection
+          postId={openCommentPostId}
+          session={session}
+          onClose={() => setOpenCommentPostId(null)}
+          onCommentCountChange={(delta) => {
+            const postId = openCommentPostId;
+            setCommentAdjust((prev) => ({ ...prev, [postId]: (prev[postId] || 0) + delta }));
+          }}
+        />,
+        document.body,
+      )}
 
       {cropper}
     </div>

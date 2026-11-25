@@ -332,6 +332,9 @@ body .ui-sheet-head > .ui-control { position: absolute; top: 10px; right: 14px; 
   background: var(--color-surface);
 }
 .ui-card--padded { padding: 14px; }
+/* The feed comment field sits on the card's bottom edge. The card's own 14px
+   margin would leave a gap between them. */
+body .ui-card.feed-post-face { margin-bottom: 0; }
 
 /*
  * Card containment (owner, 2026-11-10): buttons and letters inside a card must never stick out of it.
