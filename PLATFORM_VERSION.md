@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.230** |
-| **Name** | **Tighter open-comments hit on the feed** |
+| **Version** | **1.0.231** |
+| **Name** | **Comment modal input readable in every mode** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.231 contents
+
+- The comment modal's write field keeps white letters on a dark chip in every appearance mode
 
 ## 1.0.230 contents
 

@@ -1115,6 +1115,9 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
      here, so Lucide icons (#d7dadc) and empty discs vanished. Dark-glass chip. */
   --color-surface: #131315;
   --color-surface-2: #3a3a3c;
+  /* Composer fields must not take Claro/Pink's white --theme-input: white letters
+     on a white box vanish. Same chip as the discs, in every look. */
+  --color-input: #3a3a3c;
   --color-border: rgba(255, 255, 255, 0.22);
   --color-accent-text: var(--theme-accent-on-dark, #1d9bf0);
   --color-accent-text-hover: var(--theme-accent-on-dark, #1d9bf0);
@@ -1126,6 +1129,27 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog {
   --lg-disc-press: rgba(255, 255, 255, 0.4);
   --ui-glass-bg: rgba(255, 255, 255, 0.22);
   --ui-glass-border: rgba(255, 255, 255, 0.32);
+}
+/* Comment / reply fields: white letters on the dark chip. Beats the global
+   `background-color: var(--color-input) !important` and any light-theme ink. */
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(input.ui-input, textarea.ui-input) {
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
+  caret-color: #ffffff;
+  background-color: var(--color-input) !important;
+  border: 1px solid var(--color-border);
+}
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(input.ui-input, textarea.ui-input)::placeholder {
+  color: var(--color-muted-foreground);
+  -webkit-text-fill-color: var(--color-muted-foreground);
+  opacity: 0.85;
+}
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(input.ui-input, textarea.ui-input):-webkit-autofill,
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(input.ui-input, textarea.ui-input):-webkit-autofill:hover,
+body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(input.ui-input, textarea.ui-input):-webkit-autofill:focus {
+  -webkit-text-fill-color: #ffffff !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--color-input) inset !important;
+  box-shadow: 0 0 0 1000px var(--color-input) inset !important;
 }
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.ui-control, .ui-pill):not(.ui-control--primary):not(.ui-pill--primary) {
   color: #ffffff;
