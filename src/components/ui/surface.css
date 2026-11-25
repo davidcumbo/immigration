@@ -350,7 +350,7 @@ body .ui-card.feed-post-face + .w-full {
   min-height: calc(32px + var(--ui-radius));
   padding-top: calc(4px + var(--ui-radius));
   padding-bottom: 4px;
-  border-radius: 0 0 999px 999px;
+  border-radius: 0 0 var(--ui-radius) var(--ui-radius);
   line-height: 1.2;
 }
 body .ui-card.feed-post-face + .w-full form > button {

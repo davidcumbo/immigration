@@ -75,7 +75,7 @@ export function GroupContentComment({
         onChange={(event) => setText(event.target.value)}
         placeholder={t('writeComment')}
         aria-label={t('writeComment')}
-        className="ui-input group-content-comment rounded-full pr-14"
+        className="ui-input group-content-comment pr-14"
       />
       {ready ? (
         <button

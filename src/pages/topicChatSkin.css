@@ -285,12 +285,14 @@ body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
 .group-cover-spacer {
   height: calc(var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 46px);
 }
-/* Shorter than a normal form field (2.5rem). The count and send stay inside it. */
+/* Shorter than a normal form field (2.5rem). The count and send stay inside it.
+   Bottom corners match the post card (--ui-radius). */
 #root form input.group-content-comment {
   height: 32px;
   min-height: 32px;
   padding-top: 4px;
   padding-bottom: 4px;
+  border-radius: var(--ui-radius);
   line-height: 1.2;
 }
 /* The bar used to be the shell's first child, which dropped the shell's top padding so the
