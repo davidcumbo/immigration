@@ -865,7 +865,7 @@ const PostCardImpl: React.FC<{
         )}
 
       {!watch && (
-      <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col relative isolate">
+      <div className="ui-card ui-card--flush feed-post-face aspect-[4/5] flex flex-col relative isolate">
       <ApprovedStamp active={isStamped} replays={stampReplays} />
       {/* The card's own heading block: the moderation notice and the post's title share
           one 14px inset (the card owns its padding once) instead of each guessing its own
@@ -1019,7 +1019,16 @@ const PostCardImpl: React.FC<{
       </div>
       )}
 
-      {/* Actions stay directly on the feed background, below the card. */}
+      {/* The comment field is glued to the card. The other controls follow it. */}
+        <div className="w-full">
+          <GroupContentComment
+            postId={post.id}
+            count={commentsCount}
+            onPosted={() => setCommentsCount((count) => count + 1)}
+          />
+        </div>
+
+      {/* Actions stay directly on the feed background, below the comment field. */}
         <div className={cn(
           "mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2",
           watch && "mt-3 justify-start px-0 sm:px-0",
@@ -1085,13 +1094,6 @@ const PostCardImpl: React.FC<{
               <ReactionIcon kind="save" active={isSaved}><Bookmark size={18} className={cn(isSaved && "fill-accent")} /></ReactionIcon>
             </button>
           </div>
-        </div>
-        <div className={cn("mt-1 px-1", watch && "px-0")}>
-          <GroupContentComment
-            postId={post.id}
-            count={commentsCount}
-            onPosted={() => setCommentsCount((count) => count + 1)}
-          />
         </div>
 
       {/* On a video's page: the description in full, under the actions — the player first, then the words. */}

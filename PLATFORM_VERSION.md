@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.222** |
-| **Name** | **Comment field under the feed card** |
+| **Version** | **1.0.223** |
+| **Name** | **Comment field glued to the feed card** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.223 contents
+
+- The feed comment field sits on the bottom edge of the card
+- Like, repost, share and save come after that field
 
 ## 1.0.222 contents
 
