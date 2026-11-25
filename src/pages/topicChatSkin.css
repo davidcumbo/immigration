@@ -71,6 +71,143 @@ body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(
   /* Clears the floating glass at its tallest (a few lines), including the gap under it. */
   padding-bottom: calc(140px + env(safe-area-inset-bottom));
 }
+/*
+ * Group message structure (WhatsApp reference): avatar bottom-aligned on the left,
+ * name + time inside the bubble, small corner tail. Colors stay on topic-card / topic-own.
+ */
+.topic-skin .topic-messages {
+  /* Tighter stack; consecutive same-author gaps come from .group-msg margins. */
+}
+.topic-skin .group-msg {
+  margin-inline: 0;
+}
+.topic-skin .group-msg-avatar,
+.topic-skin .group-msg-avatar-spacer {
+  box-shadow: none;
+}
+.topic-skin .group-msg-card {
+  position: relative;
+  border-radius: 12px;
+  min-width: 4.5rem;
+}
+.topic-skin .group-msg-card--in {
+  border-top-left-radius: 4px;
+}
+.topic-skin .group-msg-card--out {
+  border-top-right-radius: 4px;
+}
+.topic-skin .group-msg-card[data-tail='true'].group-msg-card--in {
+  border-bottom-left-radius: 4px;
+}
+.topic-skin .group-msg-card[data-tail='true'].group-msg-card--out {
+  border-bottom-right-radius: 4px;
+}
+.topic-skin .group-msg-name {
+  color: var(--color-accent, #1d9bf0);
+}
+.topic-skin .group-msg-time {
+  float: right;
+  margin: 0.35rem 0 0 0.75rem;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0.55;
+  white-space: nowrap;
+}
+.topic-skin .group-msg-jump {
+  position: absolute;
+  right: 16px;
+  bottom: calc(148px + env(safe-area-inset-bottom));
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--topic-border);
+  background: var(--topic-card);
+  color: var(--topic-card-text);
+  box-shadow: var(--ui-glass-lift-sm);
+}
+.topic-skin .group-msg-jump:hover {
+  opacity: 0.92;
+}
+.topic-skin .group-msg-jump:active {
+  transform: scale(0.96);
+}
+/* + on the tip of the bubble — opens reactions only (no border / no sheet). */
+.topic-skin .group-msg-card-wrap {
+  padding-bottom: 2px;
+}
+.topic-skin .group-msg-react-add {
+  position: absolute;
+  right: -4px;
+  bottom: -6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--topic-card) 88%, var(--topic-card-text));
+  color: var(--topic-card-text);
+  box-shadow: none;
+  opacity: 0.92;
+}
+.topic-skin .group-msg-card-wrap--out .group-msg-react-add {
+  right: auto;
+  left: -4px;
+  background: color-mix(in srgb, var(--topic-own) 88%, var(--topic-own-text));
+  color: var(--topic-own-text);
+}
+.topic-skin .group-msg-react-add:hover {
+  opacity: 1;
+}
+.topic-skin .group-msg-react-add:active {
+  transform: scale(0.94);
+}
+.topic-skin .group-msg-react-picker {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.topic-skin .group-msg-card-wrap--out .group-msg-react-picker {
+  right: auto;
+  left: 0;
+}
+.topic-skin .group-msg-react-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 20px;
+  line-height: 1;
+  transition: transform 0.12s ease;
+}
+.topic-skin .group-msg-react-emoji:hover,
+.topic-skin .group-msg-react-emoji:active {
+  transform: scale(1.18);
+  background: transparent;
+}
 .topic-skin .topic-muted {
   color: var(--topic-muted);
 }
