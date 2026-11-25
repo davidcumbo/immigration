@@ -39,7 +39,6 @@ const YOUTUBE_URL_COLUMN = [
   'src/components/videos/ExternalVideoGrid.tsx',
   'src/hooks/useHomeFeed.ts',
   'src/lib/database.types.ts',
-  'src/lib/groupVideosPanel.test.ts',
   'src/lib/paths/externalVideoId.test.ts',
   'src/lib/paths/types.ts',
   'src/lib/postSlides.test.ts',
