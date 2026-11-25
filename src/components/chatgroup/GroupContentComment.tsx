@@ -15,10 +15,12 @@ const COMMENT_MAX = 5000;
 export function GroupContentComment({
   postId,
   count,
+  onPosted,
 }: {
   postId: string;
   count: number;
   avatarUrl?: string | null;
+  onPosted?: () => void;
 }) {
   const { t } = useLanguage();
   const { addToast } = useToast();
@@ -36,6 +38,7 @@ export function GroupContentComment({
     setShown((n) => n + 1);
     try {
       await commentApi.createOnPost(id, postId, null, content);
+      onPosted?.();
     } catch (err) {
       setText(content);
       setShown((n) => Math.max(0, n - 1));
@@ -65,14 +68,14 @@ export function GroupContentComment({
         onChange={(event) => setText(event.target.value)}
         placeholder={t('writeComment')}
         aria-label={t('writeComment')}
-        className="ui-input rounded-full pr-16"
+        className="ui-input group-content-comment rounded-full pr-14"
       />
       {ready ? (
         <button
           type="submit"
           disabled={sending}
           aria-label={t('send')}
-          className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-accent text-black disabled:opacity-50"
+          className="absolute right-1 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full bg-accent text-black disabled:opacity-50"
         >
           <Send size={15} />
         </button>

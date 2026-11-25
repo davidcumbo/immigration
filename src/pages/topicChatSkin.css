@@ -285,6 +285,14 @@ body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
 .group-cover-spacer {
   height: calc(var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) + 76px);
 }
+/* Shorter than a normal form field (2.5rem). The count and send stay inside it. */
+#root form input.group-content-comment {
+  height: 32px;
+  min-height: 32px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  line-height: 1.2;
+}
 /* The bar used to be the shell's first child, which dropped the shell's top padding so the
    cover's negative margin could reach the screen edge. The bar now sits inside this lock. */
 .ui-shell:has(> .group-cover-lock) { padding-top: 0; }
