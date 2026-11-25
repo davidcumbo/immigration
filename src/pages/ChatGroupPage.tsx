@@ -8,6 +8,7 @@ import { recordRecEvent } from '../lib/recommendations/signals';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Modal } from '../components/ui/Modal';
 import { Switch } from '../components/ui/Switch';
+import { SearchField } from '../components/ui/PageFilters';
 import { UiPage, UiShell, UiSegmented } from '../components/ui/Surface';
 import { GroupAboutCard, GroupInfoScreen, GroupMembersScreen, GroupRow, GroupRulesScreen } from '../components/chatgroup/GroupScreens';
 import { GroupContentComment } from '../components/chatgroup/GroupContentComment';
@@ -2178,29 +2179,15 @@ export function ChatGroupPage() {
         backTo="/community"
         titleAs="p"
         title={showGroupFind ? (
-          <span className="topic-search flex min-w-0 flex-1 items-center gap-1.5 rounded-full px-2">
-            <Search size={14} className="shrink-0" aria-hidden="true" />
-            <input
-              type="text"
-              value={groupFind}
-              onChange={(event) => setGroupFind(event.target.value)}
-              placeholder={t('groupFindPlaceholder')}
-              aria-label={t('groupFindTopics')}
-              className="topic-search-input min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-xs font-medium outline-none"
-              autoFocus
-            />
-            {groupFind && (
-              <button
-                type="button"
-                onClick={() => setGroupFind('')}
-                className="shrink-0 rounded-full p-0.5"
-                aria-label={t('clearSearch')}
-                title={t('clearSearch')}
-              >
-                <X size={14} />
-              </button>
-            )}
-          </span>
+          <SearchField
+            variant="filled"
+            value={groupFind}
+            onValueChange={setGroupFind}
+            placeholder={t('groupFindPlaceholder')}
+            aria-label={t('groupFindTopics')}
+            autoFocus
+            wrapperClassName="w-full min-w-0"
+          />
         ) : (groupName || t('discussionTopicsHeader') || 'Grupo').replace(/^r\//i, '')}
         right={showGroupFind ? (
           <button
@@ -2489,28 +2476,19 @@ export function ChatGroupPage() {
                   </div>
 
                   {showSearch ? (
-                    <div className="topic-search flex min-w-0 flex-1 items-center gap-1.5 rounded-full px-2">
-                      <Search size={14} className="shrink-0" />
-                      <input
-                        type="text"
+                    <div className="relative flex min-w-0 flex-1 items-center gap-2 md:w-auto">
+                      <SearchField
+                        variant="filled"
                         value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onValueChange={setSearchQuery}
                         placeholder={t('searchMessagesInTopicPlaceholder')}
-                        className="topic-search-input min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-xs font-medium outline-none"
+                        aria-label={t('searchMessages')}
                         autoFocus
+                        wrapperClassName="w-full min-w-0"
                       />
-                      {searchQuery && (
-                        <span className="shrink-0 text-xs font-bold">{filteredMessages.length}</span>
-                      )}
-                      {searchQuery && (
-                        <button
-                          onClick={() => setSearchQuery('')}
-                          className="shrink-0 rounded-full p-0.5"
-                          title={t('clearSearch')}
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
+                      {searchQuery ? (
+                        <span className="shrink-0 text-xs font-bold text-foreground">{filteredMessages.length}</span>
+                      ) : null}
                     </div>
                   ) : (
                     <h1>{activeTopic.name || (t('topic') || 'Tema')}</h1>

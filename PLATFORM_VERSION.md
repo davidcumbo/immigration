@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.240** |
-| **Name** | **Topic find matches message search pill** |
+| **Version** | **1.0.241** |
+| **Name** | **Group search fields match the platform SearchField** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.241 contents
+
+- Topic find and in-topic message search both use `SearchField` filled — the same control as the platform search page
 
 ## 1.0.240 contents
 
