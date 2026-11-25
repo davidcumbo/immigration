@@ -2776,42 +2776,60 @@ export function ChatGroupPage() {
                         && !nextMsg.isAnonymous
                         && !msg.isAnonymous,
                       );
-                      // HIMMIH chat: avatar only on the last bubble of a consecutive run; name inside the first.
+                      // HIMMIH chat (owner screenshots): avatar on the last of a run; name on the first.
                       const showAvatar = !msg.isMe && !sameAsNext;
                       const showSenderName = !msg.isMe && !sameAsPrev;
+                      const cluster = sameAsPrev && sameAsNext
+                        ? 'middle'
+                        : sameAsPrev
+                          ? 'last'
+                          : sameAsNext
+                            ? 'first'
+                            : 'solo';
+                      // Own messages: solo/last get the outgoing tail corner.
+                      const outCluster = msg.isMe
+                        ? (() => {
+                            const prevMine = Boolean(prevMsg?.isMe);
+                            const nextMine = Boolean(nextMsg?.isMe);
+                            if (prevMine && nextMine) return 'middle';
+                            if (prevMine) return 'last';
+                            if (nextMine) return 'first';
+                            return 'solo';
+                          })()
+                        : cluster;
 
                       return (
                         <div
                           key={msg.id}
                           data-message-id={msg.id}
                           className={cn(
-                            'group-msg flex max-w-[82%] items-end gap-2',
+                            'group-msg flex items-end',
                             msg.isMe ? 'ml-auto flex-row-reverse' : 'mr-auto',
-                            sameAsPrev ? 'mt-0.5' : 'mt-2.5',
+                            sameAsPrev || (msg.isMe && prevMsg?.isMe) ? 'mt-0.5' : 'mt-2',
                             highlightedMessageId === msg.id && 'ring-2 ring-[var(--color-hashtag)] rounded-2xl',
                           )}
                         >
-                          {/* Avatar bottom-aligned with the bubble (reference screenshots). */}
+                          {/* Avatar 28px, bottom-aligned with the bubble tip (screenshots). */}
                           {!msg.isMe && (
                             showAvatar ? (
                               <button
                                 type="button"
-                                className="group-msg-avatar h-8 w-8 shrink-0 overflow-hidden rounded-full"
+                                className="group-msg-avatar shrink-0"
                                 disabled={!msg.senderId || msg.isAnonymous}
                                 onClick={() => {
                                   if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
                                 }}
                                 aria-label={msg.senderName}
                               >
-                                <Avatar src={msg.isAnonymous ? null : msg.senderAvatar} alt="" className="h-8 w-8 rounded-full" />
+                                <Avatar src={msg.isAnonymous ? null : msg.senderAvatar} alt="" className="h-7 w-7 rounded-full" />
                               </button>
                             ) : (
-                              <span className="group-msg-avatar-spacer h-8 w-8 shrink-0" aria-hidden="true" />
+                              <span className="group-msg-avatar-spacer shrink-0" aria-hidden="true" />
                             )
                           )}
                           <div className={cn('group/msg relative flex min-w-0 flex-col', msg.isMe ? 'items-end' : 'items-start')}>
                           {/* Message card + the same ⋮ option buttons as before */}
-                          <div className="group/bubble relative flex max-w-full items-center gap-1">
+                          <div className="group/bubble relative flex max-w-full items-end gap-1">
                             {msg.isMe && (
                               <button
                                 type="button"
@@ -2820,7 +2838,7 @@ export function ChatGroupPage() {
                                   setActiveReactionPickerId(null);
                                   setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                                 }}
-                                className="shrink-0 rounded-full p-1.5 text-foreground hover:bg-foreground/10"
+                                className="mb-2 shrink-0 rounded-full p-1.5 text-foreground hover:bg-foreground/10"
                                 title={t('messageOptions')}
                                 aria-label={t('messageOptions')}
                               >
@@ -2828,7 +2846,7 @@ export function ChatGroupPage() {
                               </button>
                             )}
 
-                            <div className={cn('group-msg-card-wrap relative max-w-full', msg.isMe && 'group-msg-card-wrap--out')}>
+                            <div className={cn('group-msg-card-wrap', msg.isMe && 'group-msg-card-wrap--out')}>
                             <div
                               onClick={(event) => {
                                 if ((event.target as HTMLElement).closest('img')) return;
@@ -2836,14 +2854,14 @@ export function ChatGroupPage() {
                                 setActiveReactionPickerId(null);
                                 setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                               }}
-                              data-tail={showAvatar || msg.isMe ? 'true' : 'false'}
+                              data-cluster={msg.isMe ? outCluster : cluster}
                               className={cn(
-                                "group-msg-card relative max-w-full cursor-pointer break-words text-sm leading-5 transition-colors",
+                                "group-msg-card cursor-pointer break-words transition-colors",
                                 msg.mediaUrl && msg.type !== 'audio'
-                                  ? "bg-transparent p-0"
+                                  ? "bg-transparent !p-0"
                                   : msg.isMe
-                                    ? "topic-own group-msg-card--out px-3.5 py-2 font-bold"
-                                    : "topic-card group-msg-card--in border px-3.5 py-2"
+                                    ? "topic-own group-msg-card--out"
+                                    : "topic-card group-msg-card--in"
                               )}
                             >
                               {showSenderName && (
@@ -2854,7 +2872,7 @@ export function ChatGroupPage() {
                                     if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
                                   }}
                                   className={cn(
-                                    "group-msg-name mb-1 block max-w-full truncate text-left text-[13px] font-bold leading-4",
+                                    "group-msg-name",
                                     !msg.isAnonymous && msg.senderId
                                       ? "hover:underline cursor-pointer"
                                       : "cursor-default"
@@ -2904,11 +2922,11 @@ export function ChatGroupPage() {
                                   />
                                   {msg.text && (
                                     <p className={cn(
-                                      "group-msg-card w-fit max-w-full px-3.5 py-2",
+                                      "group-msg-card w-fit max-w-full",
                                       msg.isMe
-                                        ? "topic-own group-msg-card--out ml-auto font-bold"
-                                        : "topic-card group-msg-card--in border"
-                                    )}>
+                                        ? "topic-own group-msg-card--out ml-auto"
+                                        : "topic-card group-msg-card--in"
+                                    )} data-cluster="solo">
                                       <span className="topic-message-text">
                                         <RichTextBody
                                           text={msg.text}
@@ -2980,7 +2998,7 @@ export function ChatGroupPage() {
                                   setActiveReactionPickerId(null);
                                   setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                                 }}
-                                className="shrink-0 rounded-full p-1.5 text-foreground hover:bg-foreground/10"
+                                className="mb-2 shrink-0 rounded-full p-1.5 text-foreground hover:bg-foreground/10"
                                 title={t('messageOptions')}
                                 aria-label={t('messageOptions')}
                               >
