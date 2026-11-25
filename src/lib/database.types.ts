@@ -5767,6 +5767,7 @@ export type Database = {
           group_id: string
           id: string
           joined_at: string | null
+          notifications: boolean
           role: string | null
           user_id: string
         }
@@ -5774,6 +5775,7 @@ export type Database = {
           group_id: string
           id?: string
           joined_at?: string | null
+          notifications?: boolean
           role?: string | null
           user_id: string
         }
@@ -5781,6 +5783,7 @@ export type Database = {
           group_id?: string
           id?: string
           joined_at?: string | null
+          notifications?: boolean
           role?: string | null
           user_id?: string
         }

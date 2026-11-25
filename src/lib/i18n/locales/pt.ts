@@ -2175,6 +2175,8 @@ const pt: Record<string, string> = {
   "communityVideos": "Vídeos da Comunidade",
   "multimediaFromExperts": "Conteúdo multimídia de especialistas e membros",
   "noVideosInCommunity": "Nenhum vídeo publicado ainda nesta comunidade",
+  "groupContentEmpty": "Ainda não há publicações dos membros neste grupo",
+  "groupContentMore": "Ver mais",
   "moreOptions": "Mais opções",
   "messageOptions": "Opções da mensagem",
   "deleteRecording": "Excluir gravação",

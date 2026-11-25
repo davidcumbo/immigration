@@ -164,6 +164,7 @@ create table public.group_members (
   group_id uuid not null,
   user_id uuid not null,
   role text default 'member',
+  notifications boolean not null default true,
   unique (group_id, user_id)
 );
 create index idx_group_members_user_group on public.group_members (user_id, group_id);

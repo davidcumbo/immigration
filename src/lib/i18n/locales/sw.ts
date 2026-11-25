@@ -2169,6 +2169,8 @@ const sw: Record<string, string> = {
   "communityVideos": "Video za Jumuiya",
   "multimediaFromExperts": "Maudhui ya picha na sauti kutoka kwa wataalamu na wanachama",
   "noVideosInCommunity": "Bado hakuna video zilizochapishwa katika jumuiya hii",
+  "groupContentEmpty": "Bado hakuna machapisho ya wanachama wa kikundi hiki",
+  "groupContentMore": "Ona zaidi",
   "moreOptions": "Chaguo zaidi",
   "messageOptions": "Chaguo za ujumbe",
   "deleteRecording": "Futa rekodi",
