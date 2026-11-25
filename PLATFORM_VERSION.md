@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.237** |
-| **Name** | **HIMMIH chat card matches Image_20261125_185855_609** |
+| **Version** | **1.0.238** |
+| **Name** | **Revert group chat cards to pre-WhatsApp layout** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.238 contents
+
+- Group chat message cards restored to the layout from before the WhatsApp/HIMMIH-chat redesign (#334–#338)
+- Removes the SVG tail, cluster corners, + tip measure lock, and related bubble CSS
 
 ## 1.0.237 contents
 
