@@ -2809,7 +2809,7 @@ export function ChatGroupPage() {
                             highlightedMessageId === msg.id && 'ring-2 ring-[var(--color-hashtag)] rounded-2xl',
                           )}
                         >
-                          {/* Avatar 28px, bottom-aligned with the bubble tip (screenshots). */}
+                          {/* Avatar 28px, bottom-aligned with the bubble tip (owner card @3x). */}
                           {!msg.isMe && (
                             showAvatar ? (
                               <button
@@ -2864,6 +2864,18 @@ export function ChatGroupPage() {
                                     : "topic-card group-msg-card--in"
                               )}
                             >
+                              {((msg.isMe ? outCluster : cluster) === 'solo' || (msg.isMe ? outCluster : cluster) === 'last') && !(msg.mediaUrl && msg.type !== 'audio') && (
+                                <svg
+                                  className={cn('group-msg-tail', msg.isMe ? 'group-msg-tail--out' : 'group-msg-tail--in')}
+                                  viewBox="0 0 8 13"
+                                  width="8"
+                                  height="13"
+                                  aria-hidden="true"
+                                  focusable="false"
+                                >
+                                  <path fill="currentColor" d="M0 0v13h8C4 13 1 8 0 0z" />
+                                </svg>
+                              )}
                               {showSenderName && (
                                 <button
                                   type="button"
