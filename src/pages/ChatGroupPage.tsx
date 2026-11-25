@@ -377,6 +377,8 @@ export function ChatGroupPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showGroupFind, setShowGroupFind] = useState(false);
   const [groupFind, setGroupFind] = useState('');
+  const groupNameRef = useRef<HTMLHeadingElement>(null);
+  const [nameUnderBar, setNameUnderBar] = useState(false);
   const [groupColor, setGroupColor] = useState('#1d9bf0');
   const [groupBannerUrl, setGroupBannerUrl] = useState('');
   const [groupDescription, setGroupDescription] = useState('');
@@ -1107,6 +1109,20 @@ export function ChatGroupPage() {
     if (activeTab !== 'content' || !id || contentGroupId === id) return;
     void loadGroupContent(null);
   }, [activeTab, id, contentGroupId]);
+
+  // The name lives in the mast until that line goes under the stuck cover. Then the cover
+  // dims and the same name is drawn on it.
+  useEffect(() => {
+    const target = groupNameRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return undefined;
+    const under = Math.round(document.querySelector<HTMLElement>('header.ui-bar.group-bar')?.offsetHeight ?? 58);
+    const observer = new IntersectionObserver(
+      ([entry]) => setNameUnderBar(!entry.isIntersecting && entry.boundingClientRect.top < under),
+      { rootMargin: `-${under}px 0px 0px 0px` },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [id, screen]);
 
   /**
    * Maps a raw `messages` row into the shape this page renders.
@@ -2123,50 +2139,75 @@ export function ChatGroupPage() {
         </UiPage>
       )}
 
-    <div className={screen !== null ? 'hidden' : 'flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground overflow-y-auto overflow-x-hidden'}>
+    <div className={screen !== null ? 'hidden' : 'flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground overflow-x-clip'}>
       <UiShell wide>
-      {/* Circles over the cover: back, search, new topic, options. Share and notices live in the options sheet. */}
+      {/* The cover and its controls stay put. The name joins them only once the mast name has scrolled under. */}
+      <div className="group-cover-lock">
       <PageHeader
-        className="market-bar org-bar org-bar--quiet group-bar"
+        className={cn('market-bar org-bar group-bar', !nameUnderBar && !showGroupFind && 'org-bar--quiet')}
         backTo="/community"
         titleAs="p"
-        title={(groupName || t('discussionTopicsHeader') || 'Grupo').replace(/^r\//i, '')}
-        right={(
+        title={showGroupFind ? (
+          <span className="group-bar-find">
+            <Search size={14} aria-hidden="true" />
+            <input
+              value={groupFind}
+              onChange={(event) => setGroupFind(event.target.value)}
+              placeholder={t('groupFindPlaceholder')}
+              aria-label={t('groupFindTopics')}
+              autoFocus
+            />
+            {groupFind && (
+              <button type="button" onClick={() => setGroupFind('')} aria-label={t('clearSearch')}>
+                <X size={14} />
+              </button>
+            )}
+          </span>
+        ) : (groupName || t('discussionTopicsHeader') || 'Grupo').replace(/^r\//i, '')}
+        right={showGroupFind ? (
+          <button
+            type="button"
+            className="ui-control"
+            aria-label={t('close')}
+            onClick={() => { setShowGroupFind(false); setGroupFind(''); }}
+          >
+            <X size={18} />
+          </button>
+        ) : (
           <>
             <button
               type="button"
               className="ui-control"
               aria-pressed={showGroupFind}
               aria-label={t('groupFindTopics')}
-              onClick={() => setShowGroupFind((open) => {
-                if (open) setGroupFind('');
-                return !open;
-              })}
+              onClick={() => setShowGroupFind(true)}
             >
               <Search size={18} />
             </button>
-            <button
-              type="button"
-              className="ui-control"
-              aria-label={t('groupNewTopic') || 'Novo tema'}
-              onClick={() => { if (isMember === true) setShowTopicSelector(true); else void handleJoinGroup(); }}
-            >
-              <Plus size={18} />
-            </button>
-            <button
-              type="button"
-              className="ui-control"
-              aria-expanded={groupOptionsOpen}
-              aria-label={t('groupOptions') || 'Opções do grupo'}
-              onClick={() => setGroupOptionsOpen(true)}
-            >
-              <MoreHorizontal size={18} />
-            </button>
+            <span className="group-bar-pair">
+              <button
+                type="button"
+                className="ui-control"
+                aria-label={t('groupNewTopic') || 'Novo tema'}
+                onClick={() => { if (isMember === true) setShowTopicSelector(true); else void handleJoinGroup(); }}
+              >
+                <Plus size={18} />
+              </button>
+              <button
+                type="button"
+                className="ui-control"
+                aria-expanded={groupOptionsOpen}
+                aria-label={t('groupOptions') || 'Opções do grupo'}
+                onClick={() => setGroupOptionsOpen(true)}
+              >
+                <MoreHorizontal size={18} />
+              </button>
+            </span>
           </>
         )}
       />
       <div
-        className="org-cover group-cover"
+        className={cn('org-cover group-cover', nameUnderBar && 'group-cover--dim')}
         style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#1d9bf0') }}
       >
         {groupBannerUrl ? (
@@ -2178,6 +2219,7 @@ export function ChatGroupPage() {
           />
         )}
       </div>
+      </div>
       <div className="group-mast">
         <div className="group-mast-row">
           <div
@@ -2188,7 +2230,7 @@ export function ChatGroupPage() {
             {groupAvatarFace('group-mast-face')}
           </div>
           <div className="group-mast-id">
-            <h1 className="group-mast-name">{groupName.replace(/^r\//i, '')}</h1>
+            <h1 ref={groupNameRef} className="group-mast-name">{groupName.replace(/^r\//i, '')}</h1>
             <p className="group-mast-stats" data-testid="group-stats">
               {groupMembersCount !== null && (
                 <>{(groupMembersCount === 1 ? t('groupMembersOne') : t('groupMembersMany')).replace('{count}', groupMembersCount.toLocaleString(language))} · </>
@@ -2196,40 +2238,27 @@ export function ChatGroupPage() {
               {(allTopics.length === 1 ? t('groupTopicsOne') : t('groupTopicsMany')).replace('{count}', String(allTopics.length))}
             </p>
           </div>
-          <div className="group-mast-actions">
-            {isMember === true ? (
-              <button type="button" className="group-joined" data-guide="group-member" onClick={() => openScreen('info')}>
-                {t('groupJoined') || 'Aderido'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleJoinGroup}
-                disabled={isJoining || isMember === null}
-                data-guide="group-join"
-                className="group-join"
-              >
-                {isJoining ? <Loader2 className="animate-spin" size={14} /> : (t('groupJoin') || 'Participar')}
-              </button>
-            )}
-          </div>
         </div>
         <p className="group-mast-desc">{groupDescription || t('communityPurposeDesc')}</p>
         <div className="group-mast-links">
           <button type="button" onClick={() => openScreen('info')}>{t('groupSeeInfo')}</button>
           <button type="button" onClick={() => openScreen('rules')}>{t('groupRulesLink')}</button>
+          {isMember === true ? (
+            <button type="button" className="group-joined" data-guide="group-member" onClick={() => openScreen('info')}>
+              {t('groupJoined') || 'Aderido'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleJoinGroup}
+              disabled={isJoining || isMember === null}
+              data-guide="group-join"
+              className="group-join"
+            >
+              {isJoining ? <Loader2 className="animate-spin" size={14} /> : (t('groupJoin') || 'Participar')}
+            </button>
+          )}
         </div>
-        {showGroupFind && (
-          <label className="group-find">
-            <Search size={16} aria-hidden="true" />
-            <input
-              value={groupFind}
-              onChange={(event) => setGroupFind(event.target.value)}
-              placeholder={t('groupFindPlaceholder')}
-              aria-label={t('groupFindTopics')}
-            />
-          </label>
-        )}
         <UiSegmented<'topics' | 'content'>
           options={['topics', 'content']}
           value={activeTab}
