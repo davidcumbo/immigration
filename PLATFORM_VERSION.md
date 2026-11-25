@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Version** | **1.0.235** |
-| **Name** | **Group chat message card structure** |
+| **Name** | **HIMMIH chat message cards** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
@@ -11,7 +11,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.235 contents
 
-- Group chat messages use the reference card structure (avatar at the tip, name and time inside the bubble)
+- HIMMIH chat messages use the card structure from the owner screenshots (avatar at the tip, name and time inside the bubble)
 - A + on the tip of the card opens reactions only, without a border
 - Jump-to-latest when scrolled to the top of the thread
 
