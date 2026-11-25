@@ -79,13 +79,19 @@ export function createBlockPlanner(budget: DiscoveryBudget, seed: number): Block
       // slots (lib/ads/feedPlan.ts); the mix works around them.
       if (ctx.occupied?.(position)) return commit(null);
 
-      // Rotation rather than a fixed order of preference: with a tight budget the same kind
-      // would otherwise take every slot and the others would never be shown at all.
+      // People first when the budget still has room — user recommendations are the aggressive
+      // surface. Other kinds rotate among the leftover slots so one kind never eats everything.
+      const tryKind = (kind: DiscoveryKind) => {
+        if ((ctx.available[kind] ?? 0) <= 0) return false;
+        if (placedOf(kind) >= current.caps[kind]) return false;
+        return true;
+      };
+      if (tryKind('people')) return commit('people');
       const offset = Math.abs(seed + total) % DISCOVERY_KINDS.length;
       for (let step = 0; step < DISCOVERY_KINDS.length; step += 1) {
         const kind = DISCOVERY_KINDS[(offset + step) % DISCOVERY_KINDS.length];
-        if ((ctx.available[kind] ?? 0) <= 0) continue;
-        if (placedOf(kind) >= current.caps[kind]) continue;
+        if (kind === 'people') continue;
+        if (!tryKind(kind)) continue;
         return commit(kind);
       }
       return commit(null);

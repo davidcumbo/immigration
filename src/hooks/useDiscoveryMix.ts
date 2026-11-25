@@ -176,7 +176,11 @@ export function useDiscoveryMix(options: {
     if (!viewerId) return false;
     const lastSeen = priorExposure[surface];
     const dayStart = Date.parse(day.start);
-    return !lastSeen || lastSeen < dayStart || now - lastSeen >= budget.cooldownMinutes * 60_000;
+    // People rails reappear much sooner than other discovery surfaces.
+    const minutes = surface === 'people'
+      ? Math.max(1, Math.round(budget.cooldownMinutes / 3))
+      : budget.cooldownMinutes;
+    return !lastSeen || lastSeen < dayStart || now - lastSeen >= minutes * 60_000;
   };
 
   // A new feed (a refresh, a different first post) starts from a clean sheet; an appended page

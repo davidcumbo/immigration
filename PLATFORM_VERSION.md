@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.233** |
-| **Name** | **Comment sheet readable in Claro and Pink** |
+| **Version** | **1.0.234** |
+| **Name** | **Aggressive people recommendations** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.234 contents
+
+- People recommendations are much more aggressive: higher share, people-first rails, more cards per rail, shorter cooldown
 
 ## 1.0.233 contents
 

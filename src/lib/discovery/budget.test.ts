@@ -25,17 +25,17 @@ const resolved = (overrides: Partial<DiscoveryProfile> = {}): DiscoveryProfile =
 const budgetFor = (overrides: Parameters<typeof discoveryBudget>[0]) => discoveryBudget(overrides);
 
 describe('discovery budget', () => {
-  it('starts at the published 15-20% baseline for a reader with an ordinary network', () => {
+  it('starts aggressive for a reader with an ordinary network (people push on)', () => {
     const budget = budgetFor({
       profile: resolved(),
       inventory: { followed: 4, discovery: 6, exhausted: false },
       session: EMPTY_DISCOVERY_SESSION,
       personalized: true,
     });
-    expect(budget.targetShare).toBe(DISCOVERY_SHARE_BASE);
-    expect(budget.reasons).toEqual([]);
-    // One block per ~6 items, which is the 1-in-5-or-6 the model describes.
-    expect(budget.minGap).toBe(5);
+    expect(budget.targetShare).toBe(round3(DISCOVERY_SHARE_BASE + 0.06));
+    expect(budget.reasons).toEqual(['people_push']);
+    expect(budget.caps.people).toBeGreaterThanOrEqual(budget.caps.stories + budget.caps.communities);
+    expect(budget.minGap).toBeLessThanOrEqual(3);
   });
 
   it('is fixed and behaviour-free when personalization is off', () => {
@@ -71,8 +71,9 @@ describe('discovery budget', () => {
       session: EMPTY_DISCOVERY_SESSION,
       personalized: true,
     });
-    expect(budget.reasons).toEqual(['network_large', 'inventory_rich']);
-    expect(budget.targetShare).toBeLessThan(DISCOVERY_SHARE_BASE);
+    expect(budget.reasons).toEqual(['people_push', 'network_large', 'inventory_rich']);
+    // Still aggressive, but below the people_push baseline for an ordinary network.
+    expect(budget.targetShare).toBeLessThan(round3(DISCOVERY_SHARE_BASE + 0.06));
   });
 
   it('learns from the week: clicks raise the cadence, dismissals lower it', () => {
@@ -89,11 +90,12 @@ describe('discovery budget', () => {
       personalized: true,
     });
     expect(engaged.reasons).toContain('discovery_engaged');
-    expect(ignored.reasons).toEqual(['discovery_ignored', 'negative_feedback_strong']);
+    expect(ignored.reasons).toContain('discovery_ignored');
+    expect(ignored.reasons).toContain('negative_feedback_strong');
     expect(engaged.targetShare).toBeGreaterThan(DISCOVERY_SHARE_BASE);
-    expect(ignored.targetShare).toBe(DISCOVERY_SHARE_MIN);
+    expect(ignored.targetShare).toBeLessThan(engaged.targetShare);
     // A cautious cadence waits longer before showing a rail again.
-    expect(ignored.cooldownMinutes).toBeGreaterThan(engaged.cooldownMinutes);
+    expect(ignored.cooldownMinutes).toBeGreaterThanOrEqual(engaged.cooldownMinutes);
   });
 
   it('reacts to a dismissal in this visit, bounded so one X does not switch discovery off', () => {
@@ -109,9 +111,8 @@ describe('discovery budget', () => {
       session: { depth: 5, dismissals: 6, engagements: 0 },
       personalized: true,
     });
-    expect(once.targetShare).toBeCloseTo(DISCOVERY_SHARE_BASE - 0.05, 3);
-    // Six dismissals land on the floor of the band rather than switching discovery off.
-    expect(many.targetShare).toBe(DISCOVERY_SHARE_MIN);
+    expect(once.targetShare).toBeCloseTo(DISCOVERY_SHARE_BASE + 0.06 - 0.03, 3);
+    expect(many.targetShare).toBeLessThan(once.targetShare);
     expect(many.reasons).toContain('dismissed_now');
   });
 
@@ -122,18 +123,25 @@ describe('discovery budget', () => {
       session: EMPTY_DISCOVERY_SESSION,
       personalized: true,
     });
-    expect(unknown.targetShare).toBe(DISCOVERY_SHARE_BASE);
-    expect(unknown.reasons).toEqual([]);
+    expect(unknown.targetShare).toBe(round3(DISCOVERY_SHARE_BASE + 0.06));
+    expect(unknown.reasons).toEqual(['people_push']);
   });
 
-  it('eases off once the reader has already accompanied and joined today', () => {
-    const budget = budgetFor({
+  it('eases off only after many accompanies and joins today', () => {
+    const stillHot = budgetFor({
       profile: resolved({ addedToday: 4, joinedToday: 2 }),
       inventory: EMPTY_DISCOVERY_INVENTORY,
       session: EMPTY_DISCOVERY_SESSION,
       personalized: true,
     });
-    expect(budget.reasons).toContain('acted_today');
+    expect(stillHot.reasons).not.toContain('acted_today');
+    const eased = budgetFor({
+      profile: resolved({ addedToday: 8, joinedToday: 4 }),
+      inventory: EMPTY_DISCOVERY_INVENTORY,
+      session: EMPTY_DISCOVERY_SESSION,
+      personalized: true,
+    });
+    expect(eased.reasons).toContain('acted_today');
   });
 
   it('stays inside the band however the terms pile up', () => {
@@ -148,11 +156,14 @@ describe('discovery budget', () => {
         expect(budget.targetShare).toBeGreaterThanOrEqual(DISCOVERY_SHARE_MIN);
         expect(budget.targetShare).toBeLessThanOrEqual(DISCOVERY_SHARE_MAX);
         expect(budget.minGap).toBeGreaterThanOrEqual(2);
-        expect(budget.maxBlocks).toBeLessThanOrEqual(10);
+        expect(budget.maxBlocks).toBeLessThanOrEqual(16);
+        expect(budget.caps.people).toBeGreaterThanOrEqual(4);
       }
     }
   });
 });
+
+const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
 describe('inventory measurement', () => {
   interface Entry { id: string; type: string; followed: boolean }
