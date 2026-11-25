@@ -55,7 +55,6 @@ import {
   ImageOff,
   Lock,
   ChevronRight,
-  ChevronDown,
   UserPlus,
   Pin,
 } from 'lucide-react';
@@ -400,8 +399,6 @@ export function ChatGroupPage() {
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const selectedVideoId = externalVideoIdOf(selectedVideo?.youtube_url);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  /** True while the reader is near the top of a scrollable thread — show jump-to-latest. */
-  const [atChatTop, setAtChatTop] = useState(false);
   // Pagination state for the active topic's history.
   const [groupMessageCursor, setGroupMessageCursor] = useState<GroupMessageCursor | null>(null);
   const [hasMoreGroupMessages, setHasMoreGroupMessages] = useState(false);
@@ -582,8 +579,6 @@ export function ChatGroupPage() {
   // The flag image that could not be fetched — keyed by its country, so the next group still tries its own.
   const [failedFlagCode, setFailedFlagCode] = useState<string | null>(null);
   const [activeMessageMenuId, setActiveMessageMenuId] = useState<string | null>(null);
-  /** Inline + reaction tray on the tip of a message card (reactions only, no sheet). */
-  const [activeReactionPickerId, setActiveReactionPickerId] = useState<string | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -1782,17 +1777,12 @@ export function ChatGroupPage() {
   // One older page when the reader reaches the top. A short thread that fits
   // on screen never scrolls, so it does not keep asking. After a page arrives
   // the view stays on the same messages, and the next page waits for another
-  // trip to the top. Also tracks "at top" for the jump-to-latest control.
+  // trip to the top.
   useEffect(() => {
     const node = scrollRef.current;
     if (!node) return;
     let armed = true;
-    const syncTop = () => {
-      const scrollable = node.scrollHeight > node.clientHeight + 48;
-      setAtChatTop(scrollable && node.scrollTop < 96);
-    };
     const onScroll = () => {
-      syncTop();
       if (node.scrollTop > 120) {
         armed = true;
         return;
@@ -1802,17 +1792,9 @@ export function ChatGroupPage() {
       armed = false;
       void loadOlderGroupMessages();
     };
-    syncTop();
     node.addEventListener('scroll', onScroll, { passive: true });
     return () => node.removeEventListener('scroll', onScroll);
   }, [id, currentTopicId, messages.length, hasMoreGroupMessages]);
-
-  const jumpToLatestMessages = useCallback(() => {
-    const node = scrollRef.current;
-    if (!node) return;
-    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
-    setAtChatTop(false);
-  }, []);
 
   useEffect(() => {
     // Skipped for the one render caused by prepending older history —
@@ -2698,7 +2680,7 @@ export function ChatGroupPage() {
 
                 {/* Messages Area (Moved from below) */}
                 <div 
-                  className="topic-messages custom-scrollbar relative min-h-0 flex-1 select-none overflow-y-auto px-3 py-4"
+                  className="topic-messages flex-1 min-h-0 select-none overflow-y-auto px-3 py-4 space-y-2.5 custom-scrollbar relative"
                   ref={scrollRef}
                 >
                   {/* A topic's conversation is for the group's members — the database shows its
@@ -2751,94 +2733,68 @@ export function ChatGroupPage() {
                       </p>
                     </div>
                   ) : (
-                    filteredMessages.map((msg, msgIndex) => {
+                    filteredMessages.map((msg) => {
                       const isOwner = msg.isMe || (Boolean(currentUserId) && msg.senderId === currentUserId);
                       const canDelete = isOwner || isCreator || isAdmin;
                       const isMenuOpen = activeMessageMenuId === msg.id;
-                      const isReactOpen = activeReactionPickerId === msg.id;
-                      const prevMsg = filteredMessages[msgIndex - 1];
-                      const nextMsg = filteredMessages[msgIndex + 1];
-                      const sameAsPrev = Boolean(
-                        prevMsg
-                        && !msg.isMe
-                        && !prevMsg.isMe
-                        && prevMsg.senderId
-                        && prevMsg.senderId === msg.senderId
-                        && !prevMsg.isAnonymous
-                        && !msg.isAnonymous,
-                      );
-                      const sameAsNext = Boolean(
-                        nextMsg
-                        && !msg.isMe
-                        && !nextMsg.isMe
-                        && nextMsg.senderId
-                        && nextMsg.senderId === msg.senderId
-                        && !nextMsg.isAnonymous
-                        && !msg.isAnonymous,
-                      );
-                      // HIMMIH chat (owner screenshots): avatar on the last of a run; name on the first.
-                      const showAvatar = !msg.isMe && !sameAsNext;
-                      const showSenderName = !msg.isMe && !sameAsPrev;
-                      const cluster = sameAsPrev && sameAsNext
-                        ? 'middle'
-                        : sameAsPrev
-                          ? 'last'
-                          : sameAsNext
-                            ? 'first'
-                            : 'solo';
-                      // Own messages: solo/last get the outgoing tail corner.
-                      const outCluster = msg.isMe
-                        ? (() => {
-                            const prevMine = Boolean(prevMsg?.isMe);
-                            const nextMine = Boolean(nextMsg?.isMe);
-                            if (prevMine && nextMine) return 'middle';
-                            if (prevMine) return 'last';
-                            if (nextMine) return 'first';
-                            return 'solo';
-                          })()
-                        : cluster;
 
                       return (
                         <div
                           key={msg.id}
                           data-message-id={msg.id}
                           className={cn(
-                            'group-msg flex items-end',
+                            'flex max-w-[82%] items-end gap-2',
                             msg.isMe ? 'ml-auto flex-row-reverse' : 'mr-auto',
-                            sameAsPrev || (msg.isMe && prevMsg?.isMe) ? 'mt-0.5' : 'mt-2',
                             highlightedMessageId === msg.id && 'ring-2 ring-[var(--color-hashtag)] rounded-2xl',
                           )}
                         >
-                          {/* Avatar 28px, bottom-aligned with the bubble tip (owner card @3x). */}
+                          <button
+                            type="button"
+                            className="mb-1 h-8 w-8 shrink-0 overflow-hidden rounded-full"
+                            disabled={!msg.senderId || msg.isAnonymous}
+                            onClick={() => {
+                              if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
+                            }}
+                            aria-label={msg.senderName}
+                          >
+                            <Avatar src={msg.isAnonymous ? null : msg.senderAvatar} alt="" className="h-8 w-8 rounded-full" />
+                          </button>
+                          <div className={cn('group/msg relative flex min-w-0 flex-col', msg.isMe ? 'items-end' : 'items-start')}>
                           {!msg.isMe && (
-                            showAvatar ? (
+                            <span className="topic-muted mb-1 ml-2 flex items-center gap-1 text-xs leading-4 font-medium">
                               <button
                                 type="button"
-                                className="group-msg-avatar shrink-0"
-                                disabled={!msg.senderId || msg.isAnonymous}
-                                onClick={() => {
-                                  if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (msg.senderId && !msg.isAnonymous) {
+                                    navigate(`/profile/${msg.senderId}`);
+                                  }
                                 }}
-                                aria-label={msg.senderName}
+                                className={cn(
+                                  "transition-colors text-left font-semibold",
+                                  !msg.isAnonymous && msg.senderId
+                                    ? "hover:text-accent hover:underline cursor-pointer"
+                                    : "cursor-default"
+                                )}
+                                title={!msg.isAnonymous && msg.senderId ? (t('groupViewProfileOf') || 'Ver o perfil de {name}').replace('{name}', msg.senderName) : undefined}
                               >
-                                <Avatar src={msg.isAnonymous ? null : msg.senderAvatar} alt="" className="h-7 w-7 rounded-full" />
+                                {msg.senderName}
                               </button>
-                            ) : (
-                              <span className="group-msg-avatar-spacer shrink-0" aria-hidden="true" />
-                            )
+                              <span>• {msg.timestamp}</span>
+                            </span>
                           )}
-                          <div className={cn('group/msg relative flex min-w-0 flex-col', msg.isMe ? 'items-end' : 'items-start')}>
-                          {/* Message card + the same ⋮ option buttons as before */}
-                          <div className="group/bubble relative flex max-w-full items-end gap-1">
+
+                          {/* Message Bubble + Action Trigger Container */}
+                          <div className="relative flex items-center gap-1 group/bubble max-w-full">
+                            {/* Option button on left for my messages */}
                             {msg.isMe && (
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setActiveReactionPickerId(null);
                                   setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                                 }}
-                                className="mb-2 shrink-0 rounded-full p-1.5 text-foreground hover:bg-foreground/10"
+                                className="p-1.5 rounded-full text-foreground hover:bg-foreground/10 shrink-0"
                                 title={t('messageOptions')}
                                 aria-label={t('messageOptions')}
                               >
@@ -2846,55 +2802,21 @@ export function ChatGroupPage() {
                               </button>
                             )}
 
-                            <div className={cn('group-msg-card-wrap', msg.isMe && 'group-msg-card-wrap--out')}>
+                            {/* Message Bubble */}
                             <div
                               onClick={(event) => {
                                 if ((event.target as HTMLElement).closest('img')) return;
-                                if ((event.target as HTMLElement).closest('.group-msg-react-add, .group-msg-react-picker')) return;
-                                setActiveReactionPickerId(null);
                                 setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                               }}
-                              data-cluster={msg.isMe ? outCluster : cluster}
                               className={cn(
-                                "group-msg-card cursor-pointer break-words transition-colors",
+                                "relative max-w-full cursor-pointer break-words text-sm leading-5 transition-colors",
                                 msg.mediaUrl && msg.type !== 'audio'
-                                  ? "bg-transparent !p-0"
+                                  ? "bg-transparent p-0"
                                   : msg.isMe
-                                    ? "topic-own group-msg-card--out"
-                                    : "topic-card group-msg-card--in"
+                                    ? "topic-own rounded-[18px] rounded-br-md px-3.5 py-2 font-bold"
+                                    : "topic-card rounded-[18px] rounded-bl-md border px-3.5 py-2"
                               )}
                             >
-                              {((msg.isMe ? outCluster : cluster) === 'solo' || (msg.isMe ? outCluster : cluster) === 'last') && !(msg.mediaUrl && msg.type !== 'audio') && (
-                                <svg
-                                  className={cn('group-msg-tail', msg.isMe ? 'group-msg-tail--out' : 'group-msg-tail--in')}
-                                  viewBox="0 0 8 13"
-                                  width="8"
-                                  height="13"
-                                  aria-hidden="true"
-                                  focusable="false"
-                                >
-                                  <path fill="currentColor" d="M0 0v13h8C4 13 1 8 0 0z" />
-                                </svg>
-                              )}
-                              {showSenderName && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
-                                  }}
-                                  className={cn(
-                                    "group-msg-name",
-                                    !msg.isAnonymous && msg.senderId
-                                      ? "hover:underline cursor-pointer"
-                                      : "cursor-default"
-                                  )}
-                                  title={!msg.isAnonymous && msg.senderId ? (t('groupViewProfileOf') || 'Ver o perfil de {name}').replace('{name}', msg.senderName) : undefined}
-                                >
-                                  {msg.senderName}
-                                </button>
-                              )}
-
                               {/* Quoted Replying Preview inside bubble */}
                               {msg.replyTo && (() => {
                                 const parentMsg = messages.find(m => m.id === msg.replyTo);
@@ -2912,8 +2834,8 @@ export function ChatGroupPage() {
 
                               {/* Body Content — @mentions + pink #hashtags */}
                               {msg.type === 'audio' && msg.mediaUrl ? (
-                                <div className="flex min-w-[200px] flex-col gap-1">
-                                  <audio src={mediaSrc(msg.mediaUrl)} controls className="h-10 w-full max-w-[260px] rounded-lg" />
+                                <div className="flex flex-col gap-1 min-w-[200px]">
+                                  <audio src={mediaSrc(msg.mediaUrl)} controls className="w-full max-w-[260px] h-10 rounded-lg" />
                                   {msg.text && (
                                     <p className="topic-message-text mt-1">
                                       <RichTextBody
@@ -2934,18 +2856,17 @@ export function ChatGroupPage() {
                                   />
                                   {msg.text && (
                                     <p className={cn(
-                                      "group-msg-card w-fit max-w-full",
+                                      "w-fit max-w-full rounded-[18px] px-3.5 py-2",
                                       msg.isMe
-                                        ? "topic-own group-msg-card--out ml-auto"
-                                        : "topic-card group-msg-card--in"
-                                    )} data-cluster="solo">
+                                        ? "topic-own ml-auto rounded-br-md font-bold"
+                                        : "topic-card rounded-bl-md border"
+                                    )}>
                                       <span className="topic-message-text">
                                         <RichTextBody
                                           text={msg.text}
                                           mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)} blogMentions={blogMentionsForDisplay(msg.text, msg.blogMentions, blogMentionCacheRef.current)}
                                         />
                                       </span>
-                                      <span className="group-msg-time">{msg.timestamp}</span>
                                     </p>
                                   )}
                                 </div>
@@ -2958,59 +2879,17 @@ export function ChatGroupPage() {
                                 </span>
                               )}
 
-                              {!(msg.mediaUrl && msg.type !== 'audio' && msg.text) && (
-                                <span className="group-msg-time">{msg.timestamp}</span>
-                              )}
-
                             </div>
 
-                            <button
-                              type="button"
-                              className="group-msg-react-add"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveMessageMenuId(null);
-                                setActiveReactionPickerId(isReactOpen ? null : msg.id);
-                              }}
-                              aria-label={t('addReaction') || 'Reagir'}
-                              title={t('addReaction') || 'Reagir'}
-                            >
-                              <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
-                            </button>
-
-                            {isReactOpen && (
-                              <div
-                                className="group-msg-react-picker"
-                                role="group"
-                                aria-label={t('addReaction') || 'Reagir'}
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                {MESSAGE_REACTIONS.map((emoji) => (
-                                  <button
-                                    key={emoji}
-                                    type="button"
-                                    className="group-msg-react-emoji"
-                                    onClick={() => {
-                                      void handleReaction(msg.id, emoji);
-                                      setActiveReactionPickerId(null);
-                                    }}
-                                  >
-                                    {emoji}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                            </div>
-
+                            {/* Option button on right for other people's messages */}
                             {!msg.isMe && (
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setActiveReactionPickerId(null);
                                   setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                                 }}
-                                className="mb-2 shrink-0 rounded-full p-1.5 text-foreground hover:bg-foreground/10"
+                                className="p-1.5 rounded-full text-foreground hover:bg-foreground/10 shrink-0"
                                 title={t('messageOptions')}
                                 aria-label={t('messageOptions')}
                               >
@@ -3150,21 +3029,8 @@ export function ChatGroupPage() {
                       );
                     })
                   )}
-                  <div ref={messagesEndRef} />
                   </>)}
                 </div>
-
-                {atChatTop && isMember !== false && (
-                  <button
-                    type="button"
-                    onClick={jumpToLatestMessages}
-                    className="group-msg-jump"
-                    aria-label={t('jumpToLatestMessages') || 'Descer para as mais recentes'}
-                    title={t('jumpToLatestMessages') || 'Descer para as mais recentes'}
-                  >
-                    <ChevronDown size={20} aria-hidden="true" />
-                  </button>
-                )}
 
                 {/* Input Area (Integrated) — members only (see the messages area above). */}
                 {isMember !== false && (
