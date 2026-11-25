@@ -66,11 +66,14 @@ describe('discovery block planner', () => {
     expect(later.every(([position]) => position >= 10)).toBe(true);
   });
 
-  it('rotates the kinds instead of letting one take every slot', () => {
+  it('prefers people rails, then rotates the leftover kinds', () => {
     const placed = place(createBlockPlanner(maxBudget(), 2), 60);
-    const kinds = new Set(placed.map(([, kind]) => kind));
-    expect(kinds.size).toBeGreaterThan(1);
+    const peopleCount = placed.filter(([, kind]) => kind === 'people').length;
+    const otherCount = placed.length - peopleCount;
+    expect(peopleCount).toBeGreaterThan(otherCount);
     expect(placed.filter(([, kind]) => kind === 'shorts').length).toBeLessThanOrEqual(2);
+    // Once the people cap is spent, other kinds still get leftover slots.
+    expect(new Set(placed.map((entry) => entry[1])).size).toBeGreaterThan(1);
   });
 
   it('skips a kind with nothing to show and a kind that has had its share', () => {

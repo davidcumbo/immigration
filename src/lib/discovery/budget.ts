@@ -2,9 +2,8 @@
  * Step 4, first half: HOW MUCH discovery this reader gets right now.
  *
  * One number drives everything else — the share of the feed that may come from accounts the
- * reader does not follow. The baseline is the published industry figure (15–20 % of what
- * people see in a large social feed comes from recommendations); the rules below move it
- * inside a band, and nothing outside this file decides cadence.
+ * reader does not follow. People recommendations are the aggressive surface (owner 2026-11-25):
+ * the band sits high, people take most of the block budget, and cooldowns stay short.
  *
  * Every rule is an ADDITIVE term with a reason code, so a cadence that feels wrong can be
  * explained by printing `reasons` instead of reading the whole file. An unknown input
@@ -20,17 +19,16 @@ import type {
   DiscoverySessionState,
 } from './types';
 
-/** The band. The base is the middle of Meta's published 15–20 %. */
-export const DISCOVERY_SHARE_BASE = 0.17;
-export const DISCOVERY_SHARE_MIN = 0.06;
-export const DISCOVERY_SHARE_MAX = 0.35;
+/** Aggressive people push: a large share of every scroll is discovery, mostly people rails. */
+export const DISCOVERY_SHARE_BASE = 0.32;
+export const DISCOVERY_SHARE_MIN = 0.14;
+export const DISCOVERY_SHARE_MAX = 0.55;
 
 /**
- * What a reader who has turned personalization off gets: a fixed, modest share with no
- * behavioural terms at all. Discovery is how a new account finds anything, so it does not
- * go to zero — but nothing about this reader's behaviour is allowed to move it.
+ * What a reader who has turned personalization off gets: still discovery-heavy so a new
+ * account finds people, but with no behavioural terms.
  */
-export const DISCOVERY_SHARE_NEUTRAL = 0.15;
+export const DISCOVERY_SHARE_NEUTRAL = 0.28;
 
 /** Below this many loaded items the inventory says nothing yet — one page of a thin feed. */
 const INVENTORY_MIN_SAMPLE = 5;
@@ -47,25 +45,22 @@ const round3 = (value: number) => Math.round(value * 1000) / 1000;
 function derive(share: number, reasons: string[]): DiscoveryBudget {
   const targetShare = round3(clamp(share, DISCOVERY_SHARE_MIN, DISCOVERY_SHARE_MAX));
   /**
-   * One block per 1/share items, so the gap is what is left after the block itself — with a
-   * FLOOR of four. The model's own figure is "1 a cada 5-6 posts"; without the floor the top of
-   * the band puts a block after every third item, which reads as a feed of suggestions with
-   * posts in between rather than the other way round. The band still does its work through
-   * maxBlocks and the per-kind caps.
+   * Floor of two so aggressive people rails can land every few posts. The band still does its
+   * work through maxBlocks and the people-heavy per-kind caps.
    */
-  const minGap = clamp(Math.round(1 / targetShare) - 1, 4, 14);
-  const maxBlocks = clamp(Math.ceil(targetShare * VIEW_ITEMS), 2, 10);
+  const minGap = clamp(Math.round(1 / targetShare) - 1, 2, 10);
+  const maxBlocks = clamp(Math.ceil(targetShare * VIEW_ITEMS), 4, 16);
   const caps: Record<DiscoveryKind, number> = {
-    people: Math.max(1, Math.round(maxBlocks * 0.4)),
-    stories: Math.max(1, Math.round(maxBlocks * 0.3)),
-    communities: Math.max(1, Math.round(maxBlocks * 0.3)),
+    // People own most of the discovery budget — communities / stories / shorts share the rest.
+    people: Math.max(4, Math.round(maxBlocks * 0.75)),
+    stories: Math.max(1, Math.round(maxBlocks * 0.15)),
+    communities: Math.max(1, Math.round(maxBlocks * 0.15)),
     // The strip is a sampler (ViralShortsRow: six posters and "Ver mais"). A second one only
     // at the top of the band, and never more: the Shorts page is one tap away.
-    shorts: targetShare >= 0.24 ? 2 : 1,
+    shorts: targetShare >= 0.28 ? 2 : 1,
   };
-  // Generous cadence, short wait; cautious cadence, long wait. Same 2–20 minute range the
-  // per-surface policies used before this engine existed.
-  const cooldownMinutes = clamp(Math.round(2 + (DISCOVERY_SHARE_MAX - targetShare) * 60), 2, 25);
+  // Aggressive cadence → short wait (1–8 minutes).
+  const cooldownMinutes = clamp(Math.round(1 + (DISCOVERY_SHARE_MAX - targetShare) * 18), 1, 8);
   return { targetShare, minGap, maxBlocks, caps, cooldownMinutes, reasons };
 }
 
@@ -87,13 +82,13 @@ export interface DiscoveryBudgetInput {
  *
  * Terms, in the order they are applied:
  *
+ *   people_push — always-on boost so user recommendations stay aggressive.
  *   network     — few people followed means the followed inventory cannot fill a feed.
- *   inventory   — what the loaded pages actually hold, measured. The strongest signal there
- *                 is: a feed with nothing from friends in it has to be filled with something.
+ *   inventory   — what the loaded pages actually hold, measured.
  *   session     — a long scroll has already consumed the fresh followed content.
  *   learning    — the 7-day record: clicks on suggestions push up, dismissals push down.
  *   this visit  — a dismissal a second ago outweighs last week's average.
- *   acted today — they already followed or joined today: the ask can ease off.
+ *   acted today — they already followed or joined a lot today: the ask eases slightly.
  */
 export function discoveryBudget(input: DiscoveryBudgetInput): DiscoveryBudget {
   const { profile, inventory, session, personalized } = input;
@@ -106,12 +101,15 @@ export function discoveryBudget(input: DiscoveryBudgetInput): DiscoveryBudget {
     reasons.push(reason);
   };
 
+  // Always push people recommendations hard (owner: muito agressivas).
+  add(0.06, 'people_push');
+
   // ── Network size ───────────────────────────────────────────────────────────────────────
   if (profile.accompanying !== null || profile.communities !== null) {
     const network = (profile.accompanying ?? 0) + (profile.communities ?? 0);
     if (network <= 2) add(0.12, 'network_empty');
-    else if (network <= 9) add(0.06, 'network_small');
-    else if (network >= 60) add(-0.04, 'network_large');
+    else if (network <= 9) add(0.08, 'network_small');
+    else if (network >= 60) add(-0.02, 'network_large');
   }
 
   // ── Inventory ──────────────────────────────────────────────────────────────────────────
@@ -119,7 +117,7 @@ export function discoveryBudget(input: DiscoveryBudgetInput): DiscoveryBudget {
   if (loaded >= INVENTORY_MIN_SAMPLE) {
     const followedRatio = inventory.followed / loaded;
     if (followedRatio <= 0.05) add(0.08, 'inventory_empty');
-    else if (followedRatio >= 0.5) add(-0.07, 'inventory_rich');
+    else if (followedRatio >= 0.5) add(-0.04, 'inventory_rich');
     if (inventory.exhausted) add(0.05, 'inventory_exhausted');
   }
 
@@ -131,23 +129,22 @@ export function discoveryBudget(input: DiscoveryBudgetInput): DiscoveryBudget {
   if (profile.exposures !== null && profile.exposures >= LEARNING_MIN_EXPOSURES && profile.positives !== null) {
     const rate = profile.positives / profile.exposures;
     if (rate >= 0.12) add(0.06, 'discovery_engaged');
-    else if (rate <= 0.02) add(-0.05, 'discovery_ignored');
+    else if (rate <= 0.02) add(-0.03, 'discovery_ignored');
   }
   if (profile.negatives !== null) {
-    if (profile.negatives >= 8) add(-0.14, 'negative_feedback_strong');
-    else if (profile.negatives >= 3) add(-0.08, 'negative_feedback');
+    if (profile.negatives >= 8) add(-0.08, 'negative_feedback_strong');
+    else if (profile.negatives >= 3) add(-0.04, 'negative_feedback');
   }
 
   // ── This visit ─────────────────────────────────────────────────────────────────────────
-  // What someone just did outweighs their weekly average, and a dismissal is the clearest
-  // instruction this engine ever receives.
-  if (session.dismissals > 0) add(Math.max(-0.12, session.dismissals * -0.05), 'dismissed_now');
-  if (session.engagements > 0) add(Math.min(0.08, session.engagements * 0.04), 'engaged_now');
+  if (session.dismissals > 0) add(Math.max(-0.08, session.dismissals * -0.03), 'dismissed_now');
+  if (session.engagements > 0) add(Math.min(0.1, session.engagements * 0.05), 'engaged_now');
 
   // ── Already acted today ────────────────────────────────────────────────────────────────
+  // Only ease off after many accompanies — keep recommending people aggressively otherwise.
   if (profile.addedToday !== null || profile.joinedToday !== null) {
     const acted = (profile.addedToday ?? 0) + (profile.joinedToday ?? 0);
-    if (acted >= 5) add(-0.05, 'acted_today');
+    if (acted >= 10) add(-0.03, 'acted_today');
   }
 
   return derive(share, reasons);

@@ -54,17 +54,18 @@ describe('people rail frequency, from the discovery budget', () => {
     expect(mocks.profile).toHaveBeenCalledWith('alice');
     expect(current.enabled).toBe(true);
     expect(current.budget.reasons).not.toContain('acted_today');
-    expect(current.budget.targetShare).toBe(DISCOVERY_SHARE_BASE);
+    expect(current.budget.reasons).toContain('people_push');
+    expect(current.budget.targetShare).toBeGreaterThan(DISCOVERY_SHARE_BASE);
     // Marking the rail seen must not remove it — or the rails below it — from the feed the
     // reader is still scrolling through.
     markPeopleSuggestionsSeen('alice'); render(); await settle();
     expect(current.enabled).toBe(true);
   });
 
-  // A refreshed answer is seen through the budget it feeds: five follows today ease the ask off.
+  // A refreshed answer is seen through the budget it feeds: many follows today ease the ask off.
   it('updates after the existing follow/unfollow recommendation invalidation', async () => {
     render(); await settle();
-    mocks.profile.mockResolvedValue(resolved({ addedToday: 5 }));
+    mocks.profile.mockResolvedValue(resolved({ addedToday: 10 }));
     await act(async () => { await client.invalidateQueries({ queryKey: queryKeys.recommendations.all }); });
     await settle();
     expect(mocks.profile).toHaveBeenCalledTimes(2);
@@ -73,7 +74,7 @@ describe('people rail frequency, from the discovery budget', () => {
 
   it('does not reuse another account\'s answer, and starts a fresh day at midnight', async () => {
     render(); await settle();
-    mocks.profile.mockResolvedValue(resolved({ addedToday: 5 }));
+    mocks.profile.mockResolvedValue(resolved({ addedToday: 10 }));
     render('bob'); await settle();
     expect(current.budget.reasons).toContain('acted_today');
     expect(mocks.profile.mock.calls.at(-1)?.[0]).toBe('bob');

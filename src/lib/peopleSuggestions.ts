@@ -2,8 +2,8 @@ import { normalizeUserText } from './textSecurity';
 import { safeHref } from './safeUrl';
 import type { RecItem } from './recommendations/types';
 
-export const PEOPLE_SUGGESTIONS_LIMIT = 50;
-export const PEOPLE_PER_RAIL = 6;
+export const PEOPLE_SUGGESTIONS_LIMIT = 80;
+export const PEOPLE_PER_RAIL = 10;
 
 export function normalizePeopleSuggestions(items: RecItem[], viewerId: string) {
   const seen = new Set<string>();

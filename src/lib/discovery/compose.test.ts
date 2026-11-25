@@ -36,7 +36,7 @@ function feed(budget: DiscoveryBudget = wide()) {
     planner,
     availablePeople: 30,
     availableCommunities: 30,
-    peoplePerRail: 6,
+    peoplePerRail: 10,
     communitiesPerRail: 6,
     adFor: () => undefined,
     ...options,
@@ -63,14 +63,14 @@ describe('composing the feed with the discovery mix', () => {
     expect(composed[1].type).toBe('post');
   });
 
-  it('keeps at least four items between two blocks — the model\'s own 1-in-5', () => {
+  it('keeps a short gap between blocks under the aggressive people cadence', () => {
     const composed = feed().run(Array.from({ length: 40 }, (_, index) => post(`p${index}`)));
     const blocks = composed
       .map((item, index) => ({ item, index }))
       .filter(({ item }) => item.type !== 'post')
       .map(({ index }) => index);
     for (let index = 1; index < blocks.length; index += 1) {
-      expect(blocks[index] - blocks[index - 1]).toBeGreaterThanOrEqual(5);
+      expect(blocks[index] - blocks[index - 1]).toBeGreaterThanOrEqual(3);
     }
   });
 
