@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Version** | **1.0.238** |
-| **Name** | **Revert group chat cards to pre-WhatsApp layout** |
+| **Name** | **Revert group chat cards to the prior layout** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
@@ -11,7 +11,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.238 contents
 
-- Group chat message cards restored to the layout from before the WhatsApp/HIMMIH-chat redesign (#334–#338)
+- Group chat message cards restored to the layout from before the bubble redesign (#334–#338)
 - Removes the SVG tail, cluster corners, + tip measure lock, and related bubble CSS
 
 ## 1.0.237 contents
