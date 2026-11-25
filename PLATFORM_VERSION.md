@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.238** |
-| **Name** | **Revert group chat cards to the prior layout** |
+| **Version** | **1.0.239** |
+| **Name** | **Drop the extra stroke on audio chat cards** |
 | **Declared** | 2026-11-25 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.239 contents
+
+- Incoming audio bubbles no longer carry a second border on top of the player chrome
+- Native `<audio controls>` in topic chat lose outline / box-shadow so the card is one frame
 
 ## 1.0.238 contents
 
