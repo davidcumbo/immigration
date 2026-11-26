@@ -9,9 +9,13 @@
  * One module bus so every accompany control (AccompanyButton, profile avatar)
  * shares the same host without each surface re-implementing the rail.
  *
- * The last seed is buffered: the App host is lazy-loaded, so a fast accompany
- * on a profile can fire before the host has subscribed — without a buffer the
- * open is lost and the carousel never appears.
+ * Reveal is delayed so the “Começaste a acompanhar …” toast paints first
+ * (owner 2026-11-26). Prefetch runs during that delay so the rail can open
+ * with cards ready instead of a spinner fighting the toast.
+ *
+ * The last *revealed* seed is buffered: the App host is lazy-loaded, so a fast
+ * accompany on a profile can fire before the host has subscribed — without a
+ * buffer the open is lost and the carousel never appears.
  */
 
 import { platformUrl } from './platform';
@@ -22,22 +26,68 @@ import type { RecItem } from './recommendations/types';
 
 export const SIMILAR_AFTER_LIMIT = 12;
 
+/** Wait for the accompany success toast to appear before revealing the rail. */
+export const SIMILAR_AFTER_REVEAL_MS = 720;
+
 export type SimilarAfterSeed = {
   id: string;
   name?: string | null;
 };
 
+export type OpenSimilarAfterOptions = {
+  accessToken?: string | null;
+  viewerId?: string | null;
+  /** Skip the toast delay (tests). */
+  immediate?: boolean;
+};
+
 type Listener = (seed: SimilarAfterSeed) => void;
 
 const listeners = new Set<Listener>();
+/** Only set after the toast delay — late subscribers must not skip the toast beat. */
 let lastSeed: SimilarAfterSeed | null = null;
+let pendingSeed: SimilarAfterSeed | null = null;
+let revealTimer: ReturnType<typeof setTimeout> | null = null;
+let prefetch: { seedId: string; promise: Promise<SuggestedPerson[]> } | null = null;
 
-export function openSimilarAfterAccompany(seed: SimilarAfterSeed): void {
-  if (!seed?.id) return;
+function publishSeed(seed: SimilarAfterSeed): void {
   lastSeed = seed;
   listeners.forEach((listen) => {
     try { listen(seed); } catch { /* A broken host must not break accompany. */ }
   });
+}
+
+export function openSimilarAfterAccompany(
+  seed: SimilarAfterSeed,
+  opts: OpenSimilarAfterOptions = {},
+): void {
+  if (!seed?.id) return;
+  pendingSeed = seed;
+  if (revealTimer) {
+    clearTimeout(revealTimer);
+    revealTimer = null;
+  }
+
+  if (opts.viewerId) {
+    prefetch = {
+      seedId: seed.id,
+      promise: loadSimilarToSeed(seed.id, opts.accessToken, opts.viewerId),
+    };
+  }
+
+  const reveal = () => {
+    revealTimer = null;
+    const next = pendingSeed;
+    if (!next?.id) return;
+    publishSeed(next);
+  };
+
+  if (opts.immediate) {
+    reveal();
+    return;
+  }
+
+  revealTimer = setTimeout(reveal, SIMILAR_AFTER_REVEAL_MS);
 }
 
 export function subscribeSimilarAfterAccompany(listen: Listener): () => void {
@@ -51,6 +101,12 @@ export function subscribeSimilarAfterAccompany(listen: Listener): () => void {
 /** Cleared when the host closes, so a remount does not reopen a dismissed rail. */
 export function clearSimilarAfterAccompany(): void {
   lastSeed = null;
+  pendingSeed = null;
+  prefetch = null;
+  if (revealTimer) {
+    clearTimeout(revealTimer);
+    revealTimer = null;
+  }
 }
 
 function isRecItem(value: unknown): value is RecItem {
@@ -100,7 +156,7 @@ async function fetchPeopleFallback(
     .slice(0, limit);
 }
 
-export async function fetchSimilarToSeed(
+async function loadSimilarToSeed(
   seedId: string,
   accessToken: string | null | undefined,
   viewerId: string,
@@ -120,4 +176,18 @@ export async function fetchSimilarToSeed(
       return [];
     }
   }
+}
+
+export async function fetchSimilarToSeed(
+  seedId: string,
+  accessToken: string | null | undefined,
+  viewerId: string,
+  limit = SIMILAR_AFTER_LIMIT,
+): Promise<SuggestedPerson[]> {
+  if (prefetch && prefetch.seedId === seedId) {
+    const hit = prefetch.promise;
+    prefetch = null;
+    return hit;
+  }
+  return loadSimilarToSeed(seedId, accessToken, viewerId, limit);
 }

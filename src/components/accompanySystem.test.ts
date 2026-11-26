@@ -176,6 +176,8 @@ describe('ProfilePage wiring', () => {
     expect(PROFILE_PAGE).toContain('includeCounts: !!sessionUser,');
     expect(PROFILE_PAGE).toContain('displayName: profile?.full_name ?? profile?.username ?? null,');
     expect(HOOK_SOURCE).toContain('openSimilarAfterAccompany');
+    expect(HOOK_SOURCE).toContain("t('accompanyStartedNamed')");
+    expect(HOOK_SOURCE).toContain("addToast(message, 'success')");
     expect(PROFILE_PAGE).toContain('on: accompanyRel.isAccompanying,');
     expect(PROFILE_PAGE).toContain('accompany={avatarAccompany}');
     expect(PROFILE_PAGE).toContain("setCompanionsSheet('companions')");

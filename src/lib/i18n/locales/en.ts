@@ -3069,6 +3069,8 @@ const en: Record<string, string> = {
   "noFollowers": "No companions yet",
   "accompany": "Accompany",
   "accompanying": "Accompanying",
+  "accompanyStarted": "You started accompanying",
+  "accompanyStartedNamed": "You started accompanying {{name}}",
   "stopAccompanying": "Stop accompanying",
   "companions": "Companions",
   "noCompanionsYet": "No companions yet.",

@@ -3069,6 +3069,8 @@ const pt: Record<string, string> = {
   "noFollowers": "Ainda sem companheiros",
   "accompany": "Acompanhar",
   "accompanying": "Acompanhando",
+  "accompanyStarted": "Começaste a acompanhar",
+  "accompanyStartedNamed": "Começaste a acompanhar {{name}}",
   "stopAccompanying": "Deixar de acompanhar",
   "companions": "Companheiros",
   "noCompanionsYet": "Ainda sem companheiros.",
