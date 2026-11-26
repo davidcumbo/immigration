@@ -66,6 +66,17 @@ describe('discovery block planner', () => {
     expect(later.every(([position]) => position >= 10)).toBe(true);
   });
 
+  it('does not lock a miss while rails are still loading, so people can land on page one', () => {
+    const planner = createBlockPlanner(maxBudget(), 0);
+    for (let position = 0; position < 10; position += 1) {
+      expect(planner.blockAt(position, { available: nothing, pending: true })).toBeNull();
+    }
+    // Undecided — the same positions can still take a people rail once candidates arrive.
+    const placed = place(planner, 10, plenty);
+    expect(placed.some(([, kind]) => kind === 'people')).toBe(true);
+    expect(placed[0][0]).toBeGreaterThanOrEqual(FIRST_BLOCK_POSITION);
+  });
+
   it('prefers people rails, then rotates the leftover kinds', () => {
     const placed = place(createBlockPlanner(maxBudget(), 2), 60);
     const peopleCount = placed.filter(([, kind]) => kind === 'people').length;

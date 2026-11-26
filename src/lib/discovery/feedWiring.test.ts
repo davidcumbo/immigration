@@ -28,6 +28,10 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain("usePeopleSuggestions(railsWanted('people'));");
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities'));");
     expect(FEED).not.toMatch(/railsWanted\('(people|communities)'\) && feedItems\.length/);
+    // While those fetches are in flight, compose must pass railsPending so the planner does
+    // not lock page-one misses as null forever.
+    expect(FEED).toContain('railsPending');
+    expect(FEED).toContain('suggestedPeople.loading');
   });
 
   it('keys the planners on the feed generation, not on the first item', () => {

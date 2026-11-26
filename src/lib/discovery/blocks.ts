@@ -15,6 +15,10 @@
  * rail whose data arrives late must appear BELOW the reader rather than pushing the post they
  * are reading down the screen. Asking twice returns the same answer, so React may render as
  * often as it likes, and a budget that grows mid-scroll only affects positions nobody has seen.
+ *
+ * Exception: while `pending` is true (people/community queries still in flight), a miss is
+ * NOT committed. Committing null on the first paint while rails were still loading locked the
+ * whole first page empty forever — and with feed laps, no new positions ever arrived.
  */
 
 import { DISCOVERY_KINDS, type DiscoveryAvailability, type DiscoveryBudget, type DiscoveryKind } from './types';
@@ -27,6 +31,11 @@ export interface BlockContext {
   available: DiscoveryAvailability;
   /** Positions that already carry something of their own (a sponsored card). */
   occupied?: (position: number) => boolean;
+  /**
+   * Rails that may still grow (suggestion queries in flight). A miss must not be locked yet —
+   * return null without committing so the same position can place a rail when data arrives.
+   */
+  pending?: boolean;
 }
 
 export interface BlockPlanner {
@@ -94,6 +103,8 @@ export function createBlockPlanner(budget: DiscoveryBudget, seed: number): Block
         if (!tryKind(kind)) continue;
         return commit(kind);
       }
+      // Still waiting on rail fetches: leave the slot undecided so people can land on page one.
+      if (ctx.pending) return null;
       return commit(null);
     },
   };

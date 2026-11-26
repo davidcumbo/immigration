@@ -88,7 +88,6 @@ const SavedPage = lazy(() => import('./pages/SavedPage').then(m => ({ default: m
 const SavedCollectionPage = lazy(() => import('./pages/SavedCollectionPage').then(m => ({ default: m.SavedCollectionPage })));
 const WelcomeStamp = lazy(() => import('./components/WelcomeStamp').then(m => ({ default: m.WelcomeStamp })));
 const SaveToCollectionHost = lazy(() => import('./components/saved/SaveToCollectionHost').then(m => ({ default: m.SaveToCollectionHost })));
-const SimilarAfterAccompanyHost = lazy(() => import('./components/SimilarAfterAccompanyHost').then(m => ({ default: m.SimilarAfterAccompanyHost })));
 const AccommodationsPage = lazy(() => import('./pages/AccommodationsPage').then(m => ({ default: m.AccommodationsPage })));
 const EducationPage = lazy(() => import('./pages/EducationPage').then(m => ({ default: m.EducationPage })));
 const MyGroups = lazy(() => import('./pages/MyGroups'));
@@ -140,6 +139,9 @@ import { QueryProvider } from './components/QueryProvider';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PublishSlot } from './components/publish/PublishSlot';
 import { StoryOpenHost } from './components/StoryOpenHost';
+// Eager: a fast Acompanhar on a profile used to fire before a lazy chunk subscribed,
+// and the carousel open was lost. Buffering still covers remounts.
+import { SimilarAfterAccompanyHost } from './components/SimilarAfterAccompanyHost';
 import { ActiveCallHost } from './components/mentoring/call/ActiveCallHost';
 import { SessionCountdownHost } from './components/mentoring/session/SessionCountdownHost';
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
@@ -668,7 +670,7 @@ function AppContent() {
         {/* "Guardado · Guardar na coleção" after any save, and the sheet it opens. */}
         {session && <Suspense fallback={null}><SaveToCollectionHost /></Suspense>}
         {/* After Acompanhar: horizontal similar-people carousel (Worker /api/rec/similar-to). */}
-        {session && <Suspense fallback={null}><SimilarAfterAccompanyHost /></Suspense>}
+        {session && <SimilarAfterAccompanyHost />}
         {/* Shorts and stories being published in the background — on every screen, until they finish. */}
         {session?.user?.id && <PublishSlot userId={session.user.id} />}
         {/* A story opened by id over the screen the member is on — the tray's "Ver", a DM's

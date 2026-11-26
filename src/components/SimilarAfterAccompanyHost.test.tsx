@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 const mocks = vi.hoisted(() => ({
   fetchSimilar: vi.fn(async () => [] as { id: string; name: string; avatarUrl: string | null; reason: string }[]),
   open: null as null | ((seed: { id: string; name?: string | null }) => void),
+  clear: vi.fn(),
 }));
 
 vi.mock('../lib/AuthContext', () => ({
@@ -17,6 +18,7 @@ vi.mock('../lib/LanguageContext', () => ({
 }));
 vi.mock('../lib/similarAfterAccompany', () => ({
   fetchSimilarToSeed: (...args: unknown[]) => mocks.fetchSimilar(...args),
+  clearSimilarAfterAccompany: () => mocks.clear(),
   subscribeSimilarAfterAccompany: (listen: (seed: { id: string; name?: string | null }) => void) => {
     mocks.open = listen;
     return () => { mocks.open = null; };
@@ -39,6 +41,7 @@ beforeEach(() => {
   root = createRoot(host);
   mocks.fetchSimilar.mockReset();
   mocks.fetchSimilar.mockResolvedValue([]);
+  mocks.clear.mockReset();
   mocks.open = null;
 });
 
@@ -66,12 +69,18 @@ async function flushFetch() {
 }
 
 describe('SimilarAfterAccompanyHost', () => {
-  it('draws nothing when the Worker answers empty', async () => {
-    mocks.fetchSimilar.mockResolvedValueOnce([]);
+  it('shows a loading shell while fetching', async () => {
+    let resolve!: (value: { id: string; name: string; avatarUrl: string | null; reason: string }[]) => void;
+    mocks.fetchSimilar.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
     await mount();
     await act(async () => { mocks.open?.({ id: 'seed-1', name: 'Ana' }); });
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
+    expect(document.body.querySelector('.animate-spin')).toBeTruthy();
+    await act(async () => {
+      resolve([{ id: 'p1', name: 'Bia', avatarUrl: null, reason: 'same_city' }]);
+    });
     await flushFetch();
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.querySelector('[data-person="Bia"]')).toBeTruthy();
   });
 
   it('shows the horizontal rail when similar people arrive', async () => {

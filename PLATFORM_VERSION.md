@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.243** |
-| **Name** | **Similar people carousel after Acompanhar** |
-| **Declared** | 2026-11-25 |
+| **Version** | **1.0.244** |
+| **Name** | **People rails + post-accompany carousel actually show** |
+| **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.244 contents
+
+- Feed people rails no longer lock empty on first paint while `rec_recommend` is still loading
+- Post-accompany carousel: eager host, buffered open (profile avatar), people fallback when similar-to is empty, loading shell + higher z-index
 
 ## 1.0.243 contents
 
