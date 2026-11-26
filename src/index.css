@@ -1292,7 +1292,7 @@ body.no-nav main {
   --suggestion-action-size: clamp(0.5625rem, 2.35vw, 0.625rem);
   --suggestion-action-height: 28px;
 }
-/* Instagram-style feed tiles: taller Acompanhar / Aderir control. */
+/* Feed suggestion tiles: taller Acompanhar / Aderir control. */
 :is(#root, body) .suggestion-card--feed {
   --suggestion-action-size: 0.8125rem;
   --suggestion-action-height: 36px;
