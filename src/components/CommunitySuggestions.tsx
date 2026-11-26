@@ -41,7 +41,7 @@ export function SuggestedCommunityCard({ community, compact = false, surface = c
   return (
     <li ref={cardRef} className={compact
       ? 'suggestion-card suggestion-card--row flex min-w-0 items-center gap-2 py-4 sm:gap-3'
-      : 'suggestion-card suggestion-card--rail suggestion-card--feed relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden rounded-[var(--ui-radius)] border-0 bg-surface-2 p-3 pb-0 text-foreground shadow-none outline-none ring-0'}>
+      : 'suggestion-card suggestion-card--rail suggestion-card--feed relative flex min-h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden rounded-[var(--ui-radius)] border-0 bg-surface-2 p-3 pb-0 text-foreground shadow-none outline-none ring-0'}>
       {!compact && (
         <button type="button" onClick={() => actions.onDismiss(community.id)} disabled={actions.busy}
           aria-label={`${t('communitySuggestionDismiss')}: ${community.name}`}

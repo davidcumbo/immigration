@@ -40,9 +40,10 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
 
   // Feed rail tile sized to the reference card (~212×318). Fixed 72px avatar; Acompanhar
   // glued like the post comment field (accent). Glass: no chrome on frost.
+  // min-h (not fixed h): reference size for short copy; grows so wrapped names never clip.
   const railShell = borderless
-    ? 'suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center border-0 bg-transparent p-3 shadow-none outline-none ring-0'
-    : 'suggestion-card suggestion-card--rail suggestion-card--feed relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden rounded-[var(--ui-radius)] border-0 bg-surface-2 p-3 pb-0 text-foreground shadow-none outline-none ring-0';
+    ? 'suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex min-h-[318px] w-[212px] shrink-0 snap-start flex-col items-center border-0 bg-transparent p-3 shadow-none outline-none ring-0'
+    : 'suggestion-card suggestion-card--rail suggestion-card--feed relative flex min-h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden rounded-[var(--ui-radius)] border-0 bg-surface-2 p-3 pb-0 text-foreground shadow-none outline-none ring-0';
 
   if (compact) {
     return (

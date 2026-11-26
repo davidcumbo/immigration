@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.257** |
-| **Name** | **Suggestion tiles: full names, social proof, comment-like Acompanhar** |
+| **Version** | **1.0.258** |
+| **Name** | **Suggestion tiles grow past 318px so wrapped names never clip** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.258 contents
+
+- Feed / glass suggestion tiles use `min-h-[318px]` (not fixed `h`) so full wrapped names cannot clip under `overflow-hidden`
 
 ## 1.0.257 contents
 
