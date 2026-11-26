@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.246** |
-| **Name** | **Post-accompany carousel as dismissible modal** |
+| **Version** | **1.0.247** |
+| **Name** | **Variable people/community rail placement** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.247 contents
+
+- People and community suggestion rails no longer stick to the top: first landing is session-stable and variable (first item, ~20, or ~50) from the reader's discovery budget
+- People and community rails never follow each other as consecutive discovery blocks
 
 ## 1.0.246 contents
 
