@@ -43,7 +43,20 @@ describe('community suggestion cards', () => {
     })));
     const img = host.querySelector('img')!;
     expect(img.getAttribute('src')).toBe('https://flagcdn.com/w160/ao.png');
-    expect(img.className).toContain('object-contain');
+    expect(img.getAttribute('srcset')).toBe('https://flagcdn.com/w320/ao.png 2x');
+    // Same face as ChatGroupPage: flag fills the circle (object-cover), never letterboxed.
+    expect(img.className).toContain('object-cover');
+    expect(img.className).not.toContain('object-contain');
+    if (!compact) {
+      const face = img.parentElement as HTMLElement;
+      expect(face.className).toContain('h-[72px]');
+      expect(face.className).toContain('w-[72px]');
+      expect(face.className).not.toContain('sm:h-20');
+      const card = host.querySelector('.suggestion-card--feed') as HTMLElement;
+      expect(card?.className).toContain('w-[212px]');
+      expect(card?.className).toContain('h-[318px]');
+      expect(host.querySelector('.suggestion-card-action--comment')).not.toBeNull();
+    }
     act(() => img.dispatchEvent(new Event('error')));
     expect(host.querySelector('img')).toBeNull();
     expect(host.textContent).toContain('\u{1f1e6}\u{1f1f4}');

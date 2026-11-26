@@ -2,12 +2,21 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.256** |
-| **Name** | **Feed suggestion tiles: surface fill + Acompanhar** |
+| **Version** | **1.0.257** |
+| **Name** | **Suggestion tiles: full names, social proof, comment-like Acompanhar** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.257 contents
+
+- Feed / glass suggestion tiles: names and reasons wrap in full — no `…` / truncate
+- Tile height grows with the copy (`min-height`) so nothing is cut off
+- People + community rail avatars locked at 72px; group flag fills the circle (`object-cover`)
+- Rail tile size locked to the reference card: **212×318**
+- Acompanhar / Aderir glued like the feed post comment field (same height + bottom corners), accent fill kept
+- Social proof row: overlapping mini-avatars + “N companheiros em comum / cidade / grupo / …” from `rec_people_proof`
 
 ## 1.0.256 contents
 

@@ -63,3 +63,35 @@ export function hasVisibleReason(reason: RecReasonCode | undefined): boolean {
 
 /** All reason i18n keys, so the locale test can assert they exist in every language. */
 export const RECOMMENDATION_REASON_KEYS = Object.freeze(Object.values(REASON_KEYS));
+
+/** Short social-proof line under the tile avatar stack ("3 companheiros em comum"). */
+const PROOF_KEYS: Partial<Record<RecReasonCode, string>> = {
+  mutual_companions: 'recProofMutual',
+  shared_community: 'recProofSameGroup',
+  same_city: 'recProofSameCity',
+  diaspora_here: 'recProofSameCity',
+  same_origin: 'recProofSameOrigin',
+  diaspora_there: 'recProofSameRegion',
+  same_destination: 'recProofSameDestination',
+  in_destination: 'recProofSameDestination',
+  topic: 'recProofSameInterests',
+  country_and_topic: 'recProofSameInterests',
+  social: 'recProofMutual',
+};
+
+export const RECOMMENDATION_PROOF_KEYS = Object.freeze(
+  Array.from(new Set(Object.values(PROOF_KEYS))),
+);
+
+/** Compact "N companions …" label, or null when there is nothing to prove. */
+export function recommendationProofText(
+  reason: RecReasonCode | undefined,
+  count: number,
+  t: (key: string) => string,
+): string | null {
+  if (!reason || count < 1) return null;
+  const key = PROOF_KEYS[reason] || 'recProofMutual';
+  const template = t(key);
+  if (!template || template.trim() === '') return null;
+  return template.replace(/\{count\}/g, String(count));
+}

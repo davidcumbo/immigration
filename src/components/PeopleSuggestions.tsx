@@ -4,9 +4,10 @@ import { Loader2, X } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { AccompanyButton } from './AccompanyButton';
 import { useLanguage } from '../lib/LanguageContext';
-import { recommendationReasonText } from '../lib/recommendations/reasons';
+import { recommendationProofText, recommendationReasonText } from '../lib/recommendations/reasons';
 import { markPeopleSuggestionsSeen, type SuggestedPerson } from '../lib/peopleSuggestions';
 import { recordImpressions, recordRecEvent } from '../lib/recommendations/signals';
+import { mediaSrc } from '../lib/platform';
 
 interface SuggestionsProps {
   people: SuggestedPerson[];
@@ -20,6 +21,9 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
 } & Omit<SuggestionsProps, 'people'>) {
   const { t } = useLanguage();
   const reason = recommendationReasonText(person.reason, t) || t('peopleSuggestionsTitle');
+  const proofLabel = recommendationProofText(person.reason, person.proofCount ?? 0, t);
+  const proofAvatars = person.proofAvatars ?? [];
+  const showProof = Boolean(proofLabel && proofAvatars.length > 0);
   const dismissing = dismissingId === person.id;
   const cardRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -34,11 +38,11 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     return () => observer.disconnect();
   }, [person.id, surface, active]);
 
-  // Feed rail tile: theme surface-2 fill, no stroke, large avatar, name + reason,
-  // full-width Acompanhar. Glass carousel: no chrome on frost.
+  // Feed rail tile sized to the reference card (~212×318). Fixed 72px avatar; Acompanhar
+  // glued like the post comment field (accent). Glass: no chrome on frost.
   const railShell = borderless
-    ? 'suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex h-[210px] w-[148px] shrink-0 snap-start flex-col items-center border-0 bg-transparent p-3 shadow-none outline-none ring-0 sm:h-[236px] sm:w-[160px]'
-    : 'suggestion-card suggestion-card--rail suggestion-card--feed relative flex h-[210px] w-[148px] shrink-0 snap-start flex-col items-center rounded-2xl border-0 bg-surface-2 p-3 text-foreground shadow-none outline-none ring-0 sm:h-[236px] sm:w-[160px]';
+    ? 'suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center border-0 bg-transparent p-3 shadow-none outline-none ring-0'
+    : 'suggestion-card suggestion-card--rail suggestion-card--feed relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden rounded-[var(--ui-radius)] border-0 bg-surface-2 p-3 pb-0 text-foreground shadow-none outline-none ring-0';
 
   if (compact) {
     return (
@@ -86,26 +90,49 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
           src={person.avatarUrl}
           alt={person.name}
           iconClassName={`h-1/2 w-1/2 ${borderless ? 'text-white/65' : 'text-muted-foreground'}`}
-          className={`h-[72px] w-[72px] rounded-full sm:h-20 sm:w-20 ${avatarTone}`}
+          className={`h-[72px] w-[72px] rounded-full ${avatarTone}`}
         />
       </Link>
 
       <Link
         to={`/profile/${encodeURIComponent(person.id)}`}
         onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)}
-        className="mb-2 min-h-0 w-full min-w-0 flex-1 overflow-hidden px-0.5 text-center"
+        className="mb-2 w-full min-w-0 flex-1 px-0.5 text-center"
       >
-        <p className={`truncate text-[length:calc(clamp(0.75rem,2.8vw,0.8125rem)*var(--a11y-text,1))] font-bold leading-5 ${nameTone}`} title={person.name}>
+        <p className={`text-[length:calc(clamp(0.75rem,2.8vw,0.8125rem)*var(--a11y-text,1))] font-bold leading-5 ${nameTone}`}>
           {person.name}
         </p>
-        <p className={`mt-1 truncate text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4 ${reasonTone}`} title={reason}>
-          {reason}
-        </p>
+        {showProof ? (
+          <span className={`suggestion-proof mt-1 flex items-center justify-center gap-1.5 ${reasonTone}`}>
+            <span className="flex shrink-0 items-center" aria-hidden="true">
+              {proofAvatars.map((src, index) => (
+                <img
+                  key={`${src}-${index}`}
+                  src={mediaSrc(src)}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className={`h-4 w-4 rounded-full object-cover ring-1 ${borderless ? 'ring-black/40' : 'ring-surface-2'} ${index > 0 ? '-ml-1.5' : ''}`}
+                />
+              ))}
+            </span>
+            <span className="suggestion-proof-label min-w-0 text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4">
+              {proofLabel}
+            </span>
+          </span>
+        ) : (
+          <p className={`mt-1 text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4 ${reasonTone}`}>
+            {reason}
+          </p>
+        )}
       </Link>
 
-      {/* Full-width Acompanhar (never Seguir); black type on accent per brand. */}
+      {/* Feed: same box as the post comment field, accent fill. Glass: full-width accent pill. Never Seguir. */}
       <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
-        className="suggestion-card-action mt-auto w-full min-w-0 shrink-0 [&>button]:min-h-9 [&>button]:w-full [&>button]:rounded-lg [&>button]:border-0 [&>button]:bg-accent [&>button]:px-2 [&>button]:py-2 [&>button]:text-[length:calc(0.8125rem*var(--a11y-text,1))] [&>button]:font-bold [&>button]:leading-none [&>button]:tracking-normal [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden [&>button>span]:min-w-0 [&>button>span]:truncate sm:[&>button]:min-h-10 sm:[&>button]:text-sm" />
+        className={borderless
+          ? 'suggestion-card-action mt-auto w-full min-w-0 shrink-0 [&>button]:min-h-9 [&>button]:w-full [&>button]:rounded-[var(--ui-radius)] [&>button]:border-0 [&>button]:bg-accent [&>button]:px-2 [&>button]:font-bold [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden'
+          : 'suggestion-card-action suggestion-card-action--comment mt-auto w-full min-w-0 shrink-0 [&>button]:border-0 [&>button]:bg-accent [&>button]:font-bold [&>button]:tracking-normal [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden'} />
     </li>
   );
 }

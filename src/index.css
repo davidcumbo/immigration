@@ -1277,8 +1277,8 @@ body.no-nav main {
   outline: none;
 }
 
-/* Fixed-height suggestion cards must keep their action below single-line text.
-   Scope above the global #root typography and ui-page control rules. */
+/* Suggestion card copy. Row rails may still ellipsize; feed/glass tiles never use
+   reticências — names and reasons wrap in full (owner 2026-11-26). */
 :is(#root, body) .suggestion-card p {
   margin: 0;
   overflow: hidden;
@@ -1288,14 +1288,21 @@ body.no-nav main {
   line-height: 1.15;
 }
 :is(#root, body) .suggestion-card p + p { margin-top: 2px; }
+:is(#root, body) .suggestion-card--feed p,
+:is(#root, body) .suggestion-card--on-glass p,
+:is(#root, body) .suggestion-card--feed .suggestion-proof-label,
+:is(#root, body) .suggestion-card--on-glass .suggestion-proof-label {
+  overflow: visible;
+  white-space: normal;
+  text-wrap: wrap;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.25;
+}
 :is(#root, body) .suggestion-card--rail {
   --suggestion-action-size: clamp(0.5625rem, 2.35vw, 0.625rem);
   --suggestion-action-height: 28px;
-}
-/* Feed suggestion tiles: taller Acompanhar / Aderir control. */
-:is(#root, body) .suggestion-card--feed {
-  --suggestion-action-size: 0.8125rem;
-  --suggestion-action-height: 36px;
 }
 :is(#root, body) .suggestion-card--row {
   --suggestion-action-size: clamp(0.625rem, 2.6vw, 0.6875rem);
@@ -1318,14 +1325,47 @@ body.no-nav main {
   letter-spacing: normal;
   white-space: nowrap;
 }
+/* Feed Acompanhar / Aderir: same box as the post comment field (height, bottom
+   corners, edge-to-edge), accent fill kept. */
+:is(#root, body) .suggestion-card--feed :is(
+  button.suggestion-card-action--comment,
+  .suggestion-card-action--comment > button
+) {
+  display: flex;
+  width: calc(100% + 1.5rem);
+  max-width: none;
+  height: calc(32px + var(--ui-radius, 14px));
+  min-height: calc(32px + var(--ui-radius, 14px));
+  max-height: none;
+  margin-inline: -0.75rem;
+  padding: calc(4px + var(--ui-radius, 14px)) 14px 4px;
+  border: 0;
+  border-radius: 0 0 var(--ui-radius, 14px) var(--ui-radius, 14px);
+  font-size: calc(15px * var(--a11y-text, 1)) !important;
+  font-weight: 700;
+  line-height: 1.2 !important;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+:is(#root, body) .suggestion-card--feed .suggestion-card-action--comment {
+  display: block;
+  width: calc(100% + 1.5rem);
+  max-width: none;
+  margin-inline: -0.75rem;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+}
+:is(#root, body) .suggestion-card--feed .suggestion-card-action--comment > button {
+  width: 100%;
+  margin-inline: 0;
+}
 @media (min-width: 640px) {
   :is(#root, body) .suggestion-card--rail {
     --suggestion-action-size: 0.75rem;
     --suggestion-action-height: 32px;
-  }
-  :is(#root, body) .suggestion-card--feed {
-    --suggestion-action-size: 0.875rem;
-    --suggestion-action-height: 40px;
   }
   :is(#root, body) .suggestion-card--row { --suggestion-action-size: 0.6875rem; }
 }
