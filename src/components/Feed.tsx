@@ -352,6 +352,10 @@ export function Feed() {
   // edge-cached copy every visitor shares; matching it to this reader happens on the device.
   const feedAds = useFeedAds({ enabled: mixEnabled, items: prepared.stream });
 
+  // While a wanted rail is still loading, the planner must not lock page-one misses as null —
+  // that used to blank people recommendations for the whole visit (laps never create new slots).
+  const railsPending = (railsWanted('people') && suggestedPeople.loading)
+    || (railsWanted('communities') && suggestedCommunities.loading);
   // Step 2: the blocks, and the sponsored cards, between the stream’s items.
   const visibleItems = useMemo(
     () => composeDiscoveryMix(prepared, {
@@ -362,10 +366,11 @@ export function Feed() {
       peoplePerRail: PEOPLE_PER_RAIL,
       communitiesPerRail: COMMUNITIES_PER_RAIL,
       adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
+      railsPending,
     }),
     // The planner is stable for the lifetime of this feed and the budget is memoised, so this
     // recomputes when the stream, the ads or the cadence actually change, not on every render.
-    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities],
+    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities, railsPending],
   );
 
   /**

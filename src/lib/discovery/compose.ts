@@ -107,6 +107,8 @@ export interface ComposeMixOptions<Ad> {
   communitiesPerRail: number;
   /** The sponsored card for the n-th item of `prepared.stream`, if the ads engine placed one. */
   adFor: (realCount: number) => Ad | undefined;
+  /** True while people/community suggestion queries are still in flight. */
+  railsPending?: boolean;
 }
 
 /** Items the feed draws, with the rails, the held-back story rows and the strip folded in. */
@@ -138,6 +140,7 @@ export function composeDiscoveryMix<Ad>(
       },
       // A rail glued to a sponsored card reads as more advertising.
       occupied: (position) => Boolean(adFor(position + 1)),
+      pending: options.railsPending === true,
     });
 
     if (kind === 'people') {
