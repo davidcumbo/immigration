@@ -34,8 +34,8 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     return () => observer.disconnect();
   }, [person.id, surface, active]);
 
-  // Feed rail: Instagram-style tile — theme surface-2 fill, no stroke, large avatar,
-  // name + reason, full-width Acompanhar. Glass carousel: no chrome on frost.
+  // Feed rail tile: theme surface-2 fill, no stroke, large avatar, name + reason,
+  // full-width Acompanhar. Glass carousel: no chrome on frost.
   const railShell = borderless
     ? 'suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex h-[210px] w-[148px] shrink-0 snap-start flex-col items-center border-0 bg-transparent p-3 shadow-none outline-none ring-0 sm:h-[236px] sm:w-[160px]'
     : 'suggestion-card suggestion-card--rail suggestion-card--feed relative flex h-[210px] w-[148px] shrink-0 snap-start flex-col items-center rounded-2xl border-0 bg-surface-2 p-3 text-foreground shadow-none outline-none ring-0 sm:h-[236px] sm:w-[160px]';
@@ -103,7 +103,7 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
         </p>
       </Link>
 
-      {/* Instagram-style full-width Acompanhar (never Seguir); black type on accent per brand. */}
+      {/* Full-width Acompanhar (never Seguir); black type on accent per brand. */}
       <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
         className="suggestion-card-action mt-auto w-full min-w-0 shrink-0 [&>button]:min-h-9 [&>button]:w-full [&>button]:rounded-lg [&>button]:border-0 [&>button]:bg-accent [&>button]:px-2 [&>button]:py-2 [&>button]:text-[length:calc(0.8125rem*var(--a11y-text,1))] [&>button]:font-bold [&>button]:leading-none [&>button]:tracking-normal [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden [&>button>span]:min-w-0 [&>button>span]:truncate sm:[&>button]:min-h-10 sm:[&>button]:text-sm" />
     </li>
