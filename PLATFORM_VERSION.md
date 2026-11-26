@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.249** |
-| **Name** | **Variable kind-follow in discovery mix** |
+| **Version** | **1.0.250** |
+| **Name** | **Events and community help never adjacent** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.250 contents
+
+- Event and Community Help carousels never sit next to each other in the Home feed
 
 ## 1.0.249 contents
 

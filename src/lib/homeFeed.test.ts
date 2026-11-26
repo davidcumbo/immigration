@@ -275,4 +275,22 @@ describe('composeHomeFeed', () => {
     expect(out[0]).toBe(a);
     expect(out[1]).toBe(b);
   });
+
+  it('never places an event carousel next to a community-help carousel', () => {
+    const event = { id: 'e', type: 'event_group', events: [{ id: 'e1' }] };
+    const help = { id: 'h', type: 'help_request_group', requests: [{ id: 'r1' }] };
+    const out = composeHomeFeed([
+      page(1, [post('a'), event, help, post('b'), help, event, post('c')]),
+    ], { ranking: null, blocked: none });
+    // Second help/event copies share ids and are deduped; the first pair must not stay glued.
+    for (let index = 1; index < out.length; index += 1) {
+      const prev = out[index - 1].type;
+      const next = out[index].type;
+      const glued = (prev === 'event_group' && next === 'help_request_group')
+        || (prev === 'help_request_group' && next === 'event_group');
+      expect(glued).toBe(false);
+    }
+    expect(out.some((item) => item.type === 'event_group')).toBe(true);
+    expect(out.some((item) => item.type === 'help_request_group')).toBe(true);
+  });
 });
