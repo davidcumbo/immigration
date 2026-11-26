@@ -8,9 +8,10 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { motionSprings } from '../lib/motion';
 import { useScrollLock } from '../lib/scrollLock';
 import {
   clearSimilarAfterAccompany,
@@ -33,7 +34,6 @@ export function SimilarAfterAccompanyHost() {
 
   const [seed, setSeed] = useState<SimilarAfterSeed | null>(null);
   const [people, setPeople] = useState<SuggestedPerson[]>([]);
-  const [loading, setLoading] = useState(false);
   const [dismissingId, setDismissingId] = useState<string | undefined>();
   const seqRef = useRef(0);
   const prevPathname = useRef(pathname);
@@ -55,7 +55,6 @@ export function SimilarAfterAccompanyHost() {
     seqRef.current += 1;
     setSeed(null);
     setPeople([]);
-    setLoading(false);
     clearSimilarAfterAccompany();
   }, [pathname]);
 
@@ -63,11 +62,9 @@ export function SimilarAfterAccompanyHost() {
     if (!seed?.id || !viewerId) return;
     const seq = ++seqRef.current;
     let cancelled = false;
-    setLoading(true);
     void fetchSimilarToSeed(seed.id, accessToken, viewerId).then((items) => {
       if (cancelled || seq !== seqRef.current) return;
       setPeople(items);
-      setLoading(false);
       if (!items.length) {
         setSeed(null);
         clearSimilarAfterAccompany();
@@ -80,11 +77,11 @@ export function SimilarAfterAccompanyHost() {
     seqRef.current += 1;
     setSeed(null);
     setPeople([]);
-    setLoading(false);
     clearSimilarAfterAccompany();
   };
 
-  const open = Boolean(seed) && (loading || people.length > 0);
+  // Open only with cards ready — no spinner sheet under the toast (owner 2026-11-26).
+  const open = Boolean(seed) && people.length > 0;
   useScrollLock(open, 'SimilarAfterAccompany');
 
   useEffect(() => {
@@ -123,7 +120,7 @@ export function SimilarAfterAccompanyHost() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={{ duration: 0.22 }}
         >
           <button
             type="button"
@@ -135,11 +132,11 @@ export function SimilarAfterAccompanyHost() {
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            initial={{ y: 48, opacity: 0 }}
+            initial={{ y: '100%', opacity: 0.85 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 32, opacity: 0 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 340 }}
-            className="similar-after-sheet relative z-[1] flex w-full flex-col pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))]"
+            exit={{ y: 40, opacity: 0 }}
+            transition={motionSprings.panel}
+            className="similar-after-sheet relative z-[1] flex w-full max-w-3xl flex-col pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] sm:mx-4"
           >
             {/* Title/X float on the glass — no boxed panel around the rail. */}
             <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
@@ -155,26 +152,19 @@ export function SimilarAfterAccompanyHost() {
                 <X size={20} strokeWidth={2.5} />
               </button>
             </div>
-            {loading && !people.length ? (
-              <div className="flex h-44 items-center justify-center text-white/70">
-                <Loader2 size={22} className="animate-spin" aria-hidden="true" />
-                <span className="sr-only">{t('loading') || 'A carregar'}</span>
-              </div>
-            ) : (
-              /* Edge-to-edge rail: cards slide under the screen sides — no lateral clip. */
-              <ul className="suggestion-rail similar-after-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-4">
-                {people.map((person) => (
-                  <SuggestedPersonCard
-                    key={person.id}
-                    person={person}
-                    surface={SURFACE}
-                    borderless
-                    onDismiss={dismiss}
-                    dismissingId={dismissingId}
-                  />
-                ))}
-              </ul>
-            )}
+            {/* Edge-to-edge rail: cards slide under the screen sides — no lateral clip. */}
+            <ul className="suggestion-rail similar-after-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-4">
+              {people.map((person) => (
+                <SuggestedPersonCard
+                  key={person.id}
+                  person={person}
+                  surface={SURFACE}
+                  borderless
+                  onDismiss={dismiss}
+                  dismissingId={dismissingId}
+                />
+              ))}
+            </ul>
           </motion.div>
         </motion.div>
       )}

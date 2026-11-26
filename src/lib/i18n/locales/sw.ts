@@ -3063,6 +3063,8 @@ const sw: Record<string, string> = {
   "noFollowers": "Bado hakuna wandani",
   "accompany": "Andamana",
   "accompanying": "Unaandamana",
+  "accompanyStarted": "Umeanza kuandamana",
+  "accompanyStartedNamed": "Umeanza kuandamana na {{name}}",
   "stopAccompanying": "Acha kuandamana",
   "companions": "Wandani",
   "noCompanionsYet": "Bado hakuna wandani.",

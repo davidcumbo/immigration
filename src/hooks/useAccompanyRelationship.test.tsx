@@ -17,7 +17,10 @@ const io = vi.hoisted(() => ({
   follow: vi.fn<(userId: string) => Promise<void>>(async () => undefined),
 }));
 
-vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'viewer' } } }) }));
+vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'viewer' }, access_token: 'tok' } }) }));
+vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key }) }));
+vi.mock('../lib/ToastContext', () => ({ useToast: () => ({ addToast: vi.fn() }) }));
+vi.mock('../lib/similarAfterAccompany', () => ({ openSimilarAfterAccompany: vi.fn() }));
 vi.mock('../lib/supabase', () => ({ supabase: { from: vi.fn() } }));
 vi.mock('../lib/recommendations/accompany', () => ({
   fetchAccompanyStatus: io.status,

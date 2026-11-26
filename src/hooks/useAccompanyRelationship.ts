@@ -11,6 +11,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../lib/AuthContext';
+import { useLanguage } from '../lib/LanguageContext';
+import { useToast } from '../lib/ToastContext';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { QUERY_TIMING } from '../lib/queryPolicy';
@@ -80,7 +82,10 @@ export function useAccompanyRelationship(
   { includeCounts = true, awaitingList = false, seed, displayName }: AccompanyRelationshipOptions = {}
 ): UseAccompanyRelationshipResult {
   const { session } = useAuth();
+  const { t } = useLanguage();
+  const { addToast } = useToast();
   const viewerId = session?.user?.id;
+  const accessToken = session?.access_token;
   const queryClient = useQueryClient();
   const isSelf = Boolean(viewerId && userId && viewerId === userId);
   const enabled = Boolean(viewerId) && Boolean(userId) && !isSelf;
@@ -162,8 +167,16 @@ export function useAccompanyRelationship(
       recordRecEvent({ type: 'follow', kind: 'profile', id: userId as string }, surface);
       // Taking a suggestion earns more of them (lib/discovery/sessionState.ts).
       if (isDiscoverySurface(surface)) recordDiscoveryEngagement();
-      // Horizontal similar-people rail after every successful accompany (all surfaces).
-      openSimilarAfterAccompany({ id: userId as string, name: displayName });
+      // Toast first; the rail opens only after it has painted (similarAfterAccompany delay).
+      const name = (displayName || '').trim();
+      const message = name
+        ? (t('accompanyStartedNamed') || 'Começaste a acompanhar {{name}}').replace(/\{\{\s*name\s*\}\}/g, name)
+        : (t('accompanyStarted') || 'Começaste a acompanhar');
+      addToast(message, 'success');
+      openSimilarAfterAccompany(
+        { id: userId as string, name: displayName },
+        { accessToken, viewerId },
+      );
     },
     onError: () => applyOptimistic(false),
     onSettled: () => {

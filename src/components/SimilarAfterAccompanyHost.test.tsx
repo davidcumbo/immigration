@@ -69,17 +69,18 @@ async function flushFetch() {
 }
 
 describe('SimilarAfterAccompanyHost', () => {
-  it('shows a loading shell while fetching', async () => {
+  it('keeps the rail closed while fetching so the toast can show alone', async () => {
     let resolve!: (value: { id: string; name: string; avatarUrl: string | null; reason: string }[]) => void;
     mocks.fetchSimilar.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
     await mount();
     await act(async () => { mocks.open?.({ id: 'seed-1', name: 'Ana' }); });
-    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(document.body.querySelector('.animate-spin')).toBeTruthy();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.querySelector('.animate-spin')).toBeNull();
     await act(async () => {
       resolve([{ id: 'p1', name: 'Bia', avatarUrl: null, reason: 'same_city' }]);
     });
     await flushFetch();
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
     expect(document.body.querySelector('[data-person="Bia"]')).toBeTruthy();
   });
 

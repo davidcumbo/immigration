@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.261** |
-| **Name** | **Suggestion names wrap onto a second line** |
+| **Version** | **1.0.262** |
+| **Name** | **Accompany toast before similar carousel** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.262 contents
+
+- Success toast “Começaste a acompanhar …” on accompany
+- Similar-people carousel opens only after that toast paints (720ms + prefetch); soft panel spring, no spinner sheet under the toast
 
 ## 1.0.261 contents
 

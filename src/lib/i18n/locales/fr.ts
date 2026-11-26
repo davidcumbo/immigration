@@ -3069,6 +3069,8 @@ const fr: Record<string, string> = {
   "noFollowers": "Aucun compagnon pour l'instant",
   "accompany": "Accompagner",
   "accompanying": "Accompagne",
+  "accompanyStarted": "Tu as commencé à accompagner",
+  "accompanyStartedNamed": "Tu as commencé à accompagner {{name}}",
   "stopAccompanying": "Ne plus accompagner",
   "companions": "Compagnons",
   "noCompanionsYet": "Aucun compagnon pour l'instant.",
