@@ -99,7 +99,7 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
         onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)}
         className="mb-1 w-full min-w-0 shrink-0 px-0.5 text-center"
       >
-        <p className={`truncate text-[length:calc(clamp(0.75rem,2.8vw,0.8125rem)*var(--a11y-text,1))] font-bold leading-5 ${nameTone}`} title={person.name}>
+        <p className={`suggestion-name text-[length:calc(clamp(0.75rem,2.8vw,0.8125rem)*var(--a11y-text,1))] font-bold leading-5 ${nameTone}`}>
           {person.name}
         </p>
         {showProof ? (

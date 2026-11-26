@@ -85,7 +85,7 @@ export function SuggestedCommunityCard({ community, compact = false, surface = c
             : <Users size={64} className="h-16 w-16 text-muted-foreground" />}
         </Link>
         <Link to={target} onClick={open} className="mb-1 w-full min-w-0 shrink-0 px-0.5 text-center">
-          <p className="truncate text-[length:calc(clamp(0.75rem,2.8vw,0.8125rem)*var(--a11y-text,1))] font-bold leading-5 text-foreground" title={community.name}>{community.name}</p>
+          <p className="suggestion-name text-[length:calc(clamp(0.75rem,2.8vw,0.8125rem)*var(--a11y-text,1))] font-bold leading-5 text-foreground">{community.name}</p>
           {community.members !== null && <p className="mt-1 truncate text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4 text-muted-foreground">{community.members.toLocaleString(language)} {t('members')}</p>}
           <p className="suggestion-reason mt-1 text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4 text-muted-foreground">{reason}</p>
         </Link>
