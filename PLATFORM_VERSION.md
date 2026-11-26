@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.250** |
-| **Name** | **Events and community help never adjacent** |
+| **Version** | **1.0.251** |
+| **Name** | **Similar-after-accompany: seed then viewer proximity** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.251 contents
+
+- Post-accompany carousel: real similarity to the accompanied profile first; fill with proximity to the viewer (city / origin / destination / groups / profession / affinity) when the seed set is thin — no blind discovery floor on the seed tier
 
 ## 1.0.250 contents
 

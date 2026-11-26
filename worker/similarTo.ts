@@ -1,9 +1,9 @@
 /**
- * GET /api/rec/similar-to — profiles similar to a just-accompanied seed.
+ * GET /api/rec/similar-to — profiles after Acompanhar.
  *
- * Scores against the SEED (companions / groups / city / origin / destination /
- * profession), then excludes people the viewer already accompanies. Soft-empty:
- * any failure answers `{ seed, items: [] }` so the client never shows a broken rail.
+ * Primary: genuine similarity to the SEED (companions / groups / city / origin /
+ * destination / profession). Fill: proximity to the VIEWER when the seed set is
+ * thin. Soft-empty on failure so the client never shows a broken rail.
  */
 
 import { callUserRpc, type SupabaseRpcEnv } from './supabaseRpc';

@@ -2,6 +2,10 @@
  * After the viewer starts accompanying someone, open a horizontal carousel of
  * profiles similar to that seed (Worker: GET /api/rec/similar-to).
  *
+ * The Worker scores against the seed first (real shared signals only). When that
+ * set is thin it fills with proximity to the viewer. A general people rail is
+ * only the last resort if the Worker is empty or unreachable.
+ *
  * One module bus so every accompany control (AccompanyButton, profile avatar)
  * shares the same host without each surface re-implementing the rail.
  *
