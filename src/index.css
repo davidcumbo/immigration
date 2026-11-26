@@ -1277,8 +1277,8 @@ body.no-nav main {
   outline: none;
 }
 
-/* Suggestion card copy: fixed tile height. Names ellipsize; reason / "porque…"
-   phrases wrap onto a second line (owner 2026-11-26). */
+/* Suggestion card copy: fixed tile height. Name + reason wrap onto a second
+   line (owner 2026-11-26); row rails still ellipsize. */
 :is(#root, body) .suggestion-card p {
   margin: 0;
   overflow: hidden;
@@ -1288,6 +1288,8 @@ body.no-nav main {
   line-height: 1.15;
 }
 :is(#root, body) .suggestion-card p + p { margin-top: 2px; }
+:is(#root, body) .suggestion-card--feed .suggestion-name,
+:is(#root, body) .suggestion-card--on-glass .suggestion-name,
 :is(#root, body) .suggestion-card--feed .suggestion-reason,
 :is(#root, body) .suggestion-card--on-glass .suggestion-reason {
   display: -webkit-box;

@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.260** |
-| **Name** | **Suggestion reason phrases wrap to a second line** |
+| **Version** | **1.0.261** |
+| **Name** | **Suggestion names wrap onto a second line** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.261 contents
+
+- Person / group names on feed suggestion tiles wrap onto a second line (2-line clamp), same as reason phrases; card height stays 318
 
 ## 1.0.260 contents
 

@@ -49,7 +49,7 @@ describe('people suggestions controls', () => {
     render(React.createElement(PeopleSuggestions, { people: [], onDismiss: vi.fn() }));
     expect(host.querySelector('section')).toBeNull();
   });
-  it('ellipsizes long names and wraps long reason phrases on feed tiles', () => {
+  it('wraps long names and reason phrases on feed tiles', () => {
     const long = {
       id: 'bia',
       name: 'Al Jazeera English Channel Name',
@@ -59,10 +59,11 @@ describe('people suggestions controls', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
       person: long, onDismiss: vi.fn(),
     })));
-    const name = host.querySelector('p.font-bold') as HTMLParagraphElement;
+    const name = host.querySelector('p.suggestion-name') as HTMLParagraphElement;
     const reason = host.querySelector('p.suggestion-reason') as HTMLParagraphElement;
     expect(name?.textContent).toBe(long.name);
-    expect(name?.className).toMatch(/\btruncate\b/);
+    expect(name?.className).toContain('suggestion-name');
+    expect(name?.className).not.toMatch(/\btruncate\b/);
     expect(reason?.className).toContain('suggestion-reason');
     expect(reason?.className).not.toMatch(/\btruncate\b/);
     expect(host.querySelector('.suggestion-card--feed')).not.toBeNull();
