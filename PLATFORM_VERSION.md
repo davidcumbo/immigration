@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.258** |
-| **Name** | **Suggestion tiles grow past 318px so wrapped names never clip** |
+| **Version** | **1.0.259** |
+| **Name** | **Suggestion tiles: large avatar, fixed height, comment-top Acompanhar** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.259 contents
+
+- Large **160px** avatar fills the upper face of the 212×318 tile
+- Fixed card height — names / reasons / proof use ellipsis (no growth)
+- Acompanhar / Aderir tucked under the face like the post comment field (top seam)
 
 ## 1.0.258 contents
 

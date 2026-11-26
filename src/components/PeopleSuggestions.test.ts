@@ -49,7 +49,7 @@ describe('people suggestions controls', () => {
     render(React.createElement(PeopleSuggestions, { people: [], onDismiss: vi.fn() }));
     expect(host.querySelector('section')).toBeNull();
   });
-  it('shows the full name and reason on feed tiles — no truncate / ellipsis classes', () => {
+  it('ellipsizes long names on fixed-height feed tiles', () => {
     const long = {
       id: 'bia',
       name: 'Al Jazeera English Channel Name',
@@ -62,35 +62,34 @@ describe('people suggestions controls', () => {
     const name = host.querySelector('p.font-bold') as HTMLParagraphElement;
     const reason = name?.nextElementSibling as HTMLParagraphElement;
     expect(name?.textContent).toBe(long.name);
-    expect(name?.className).not.toMatch(/\btruncate\b/);
-    expect(reason?.className).not.toMatch(/\btruncate\b/);
+    expect(name?.className).toMatch(/\btruncate\b/);
+    expect(reason?.className).toMatch(/\btruncate\b/);
     expect(host.querySelector('.suggestion-card--feed')).not.toBeNull();
   });
-  it('keeps the rail avatar at a fixed 72px — same size as community tiles', () => {
+  it('uses a large 160px avatar that fills the upper face', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
       person, onDismiss: vi.fn(),
     })));
-    const face = host.querySelector('.suggestion-card--feed a > *') as HTMLElement;
-    expect(face?.className).toContain('h-[72px]');
-    expect(face?.className).toContain('w-[72px]');
-    expect(face?.className).not.toContain('sm:h-20');
+    const face = host.querySelector('.suggestion-card-face a > *') as HTMLElement;
+    expect(face?.className).toContain('h-[160px]');
+    expect(face?.className).toContain('w-[160px]');
   });
-  it('matches the reference suggestion card size (212×318 min)', () => {
+  it('locks the suggestion card to a fixed 212×318', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
       person, onDismiss: vi.fn(),
     })));
     const card = host.querySelector('.suggestion-card--feed') as HTMLElement;
     expect(card?.className).toContain('w-[212px]');
-    expect(card?.className).toContain('min-h-[318px]');
-    expect(card?.className).not.toMatch(/(?:^|\s)h-\[318px\](?:\s|$)/);
+    expect(card?.className).toContain('h-[318px]');
+    expect(card?.className).not.toContain('min-h-[318px]');
   });
-  it('glues Acompanhar like the feed comment field, on accent', () => {
+  it('tucks Acompanhar under the face like the feed comment field', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
       person, onDismiss: vi.fn(),
     })));
-    const action = host.querySelector('.suggestion-card-action--comment') as HTMLElement;
-    expect(action).not.toBeNull();
-    expect(host.querySelector('.suggestion-card--feed')?.className).toContain('rounded-[var(--ui-radius)]');
+    expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
+    expect(host.querySelector('.suggestion-card-action--comment')).not.toBeNull();
+    expect(host.querySelector('.suggestion-card-face')?.className).toContain('rounded-[var(--ui-radius)]');
   });
   it('shows overlapping companion avatars and a proof line when present', () => {
     const withProof = {
