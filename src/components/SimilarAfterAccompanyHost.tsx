@@ -135,46 +135,46 @@ export function SimilarAfterAccompanyHost() {
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            initial={{ y: 48, opacity: 0, scale: 0.98 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 32, opacity: 0, scale: 0.98 }}
+            initial={{ y: 48, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 32, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 340 }}
-            className="relative z-[1] mx-auto w-full max-w-2xl px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-6"
+            className="similar-after-sheet relative z-[1] flex w-full flex-col pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))]"
           >
-            <section className="similar-after-modal overflow-hidden rounded-2xl text-foreground">
-              <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
-                <h2 id={titleId} className="min-w-0 truncate text-sm font-bold sm:text-base">{title}</h2>
-                <button
-                  type="button"
-                  onClick={close}
-                  aria-label={ignoreLabel}
-                  title={ignoreLabel}
-                  data-similar-ignore
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-foreground hover:bg-foreground/15"
-                >
-                  <X size={20} strokeWidth={2.5} />
-                </button>
+            {/* Title/X float on the glass — no boxed panel around the rail. */}
+            <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
+              <h2 id={titleId} className="min-w-0 truncate text-sm font-bold text-white sm:text-base">{title}</h2>
+              <button
+                type="button"
+                onClick={close}
+                aria-label={ignoreLabel}
+                title={ignoreLabel}
+                data-similar-ignore
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <X size={20} strokeWidth={2.5} />
+              </button>
+            </div>
+            {loading && !people.length ? (
+              <div className="flex h-44 items-center justify-center text-white/70">
+                <Loader2 size={22} className="animate-spin" aria-hidden="true" />
+                <span className="sr-only">{t('loading') || 'A carregar'}</span>
               </div>
-              {loading && !people.length ? (
-                <div className="flex h-44 items-center justify-center text-muted-foreground">
-                  <Loader2 size={22} className="animate-spin" aria-hidden="true" />
-                  <span className="sr-only">{t('loading') || 'A carregar'}</span>
-                </div>
-              ) : (
-                <ul className="suggestion-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-4 sm:px-4">
-                  {people.map((person) => (
-                    <SuggestedPersonCard
-                      key={person.id}
-                      person={person}
-                      surface={SURFACE}
-                      borderless
-                      onDismiss={dismiss}
-                      dismissingId={dismissingId}
-                    />
-                  ))}
-                </ul>
-              )}
-            </section>
+            ) : (
+              /* Edge-to-edge rail: cards slide under the screen sides — no lateral clip. */
+              <ul className="suggestion-rail similar-after-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-4">
+                {people.map((person) => (
+                  <SuggestedPersonCard
+                    key={person.id}
+                    person={person}
+                    surface={SURFACE}
+                    borderless
+                    onDismiss={dismiss}
+                    dismissingId={dismissingId}
+                  />
+                ))}
+              </ul>
+            )}
           </motion.div>
         </motion.div>
       )}

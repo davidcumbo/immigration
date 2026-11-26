@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.253** |
-| **Name** | **Suggestion cards match post card surface + Acompanhar** |
+| **Version** | **1.0.254** |
+| **Name** | **Accompany carousel on glass, edge-to-edge** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.254 contents
+
+- Post-accompany carousel: no boxed panel or card contour — suggestions sit on frosted glass
+- Rail slides edge-to-edge (no side walls / lateral clip)
 
 ## 1.0.253 contents
 
