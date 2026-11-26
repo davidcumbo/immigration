@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.251** |
-| **Name** | **Similar-after-accompany: seed then viewer proximity** |
+| **Version** | **1.0.252** |
+| **Name** | **Suggestion cards use active mode accent** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.252 contents
+
+- People and community suggestion rail cards use the active mode accent (blue / pink), not the inverted CTA black/white
 
 ## 1.0.251 contents
 
