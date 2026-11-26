@@ -95,4 +95,23 @@ describe('SimilarAfterAccompanyHost', () => {
     expect(dialog?.textContent).toContain('similarAfterAccompanyTitleNamed');
     expect(document.body.querySelector('[data-person="Bia"]')).toBeTruthy();
   });
+
+  it('closes when the ignore X is pressed', async () => {
+    mocks.fetchSimilar.mockResolvedValueOnce([
+      { id: 'p1', name: 'Bia', avatarUrl: null, reason: 'same_city' },
+    ]);
+    await mount();
+    await act(async () => { mocks.open?.({ id: 'seed-1', name: 'Ana' }); });
+    await flushFetch();
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
+    const ignore = document.body.querySelector('[data-similar-ignore]') as HTMLButtonElement | null;
+    expect(ignore).toBeTruthy();
+    await act(async () => { ignore?.click(); });
+    expect(mocks.clear).toHaveBeenCalled();
+    // AnimatePresence keeps the dialog in the DOM until the exit spring finishes.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+    });
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+  });
 });
