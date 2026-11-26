@@ -70,17 +70,22 @@ describe('composing the feed with the discovery mix', () => {
     }
   });
 
-  it('never places people and community rails as consecutive discovery blocks', () => {
-    const composed = feed().run(Array.from({ length: 80 }, (_, index) => post(`p${index}`)));
+  it('keeps people, community and story rails from stacking close together', () => {
+    const suggestions = new Set(['people_suggestions', 'community_suggestions', 'turismo_group']);
+    const items = [
+      ...Array.from({ length: 10 }, (_, index) => post(`p${index}`)),
+      story('s0'), story('s1'), story('s2'),
+      ...Array.from({ length: 70 }, (_, index) => post(`q${index}`)),
+    ];
+    const composed = feed().run(items);
     const discovery = composed
-      .map((item) => item.type)
-      .filter((type) => type !== 'post' && type !== 'ad');
+      .map((item, index) => ({ type: item.type, index }))
+      .filter(({ type }) => type !== 'post' && type !== 'ad');
     for (let index = 1; index < discovery.length; index += 1) {
       const prev = discovery[index - 1];
       const next = discovery[index];
-      const pair = (prev === 'people_suggestions' && next === 'community_suggestions')
-        || (prev === 'community_suggestions' && next === 'people_suggestions');
-      expect(pair).toBe(false);
+      if (prev.type === next.type || !suggestions.has(prev.type) || !suggestions.has(next.type)) continue;
+      expect(next.index - prev.index).toBeGreaterThan(8);
     }
   });
 
@@ -88,9 +93,10 @@ describe('composing the feed with the discovery mix', () => {
     const items = [post('p0'), story('s0'), post('p1'), post('p2'), story('s1'),
       ...Array.from({ length: 80 }, (_, index) => post(`q${index}`))];
     const composed = feed().run(items);
-    expect(composed.indexOf(items[1])).toBeGreaterThan(2);
-    expect(composed.filter((item) => item.type === 'turismo_group').length).toBeGreaterThanOrEqual(1);
-    expect(composed.filter((item) => item.type === 'turismo_group').length).toBeLessThanOrEqual(2);
+    const stories = composed.filter((item) => item.type === 'turismo_group');
+    expect(stories.length).toBeGreaterThanOrEqual(1);
+    expect(stories.length).toBeLessThanOrEqual(2);
+    expect(composed.indexOf(stories[0])).toBeGreaterThan(2);
   });
 
   it('leaves a followed friend\'s story row exactly where the timeline had it', () => {
