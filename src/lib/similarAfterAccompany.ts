@@ -11,6 +11,7 @@
  */
 
 import { platformUrl } from './platform';
+import { supabase } from './supabase';
 import { normalizePeopleSuggestions, PEOPLE_SUGGESTIONS_LIMIT, type SuggestedPerson } from './peopleSuggestions';
 import { fetchRecommendations } from './recommendations/client';
 import type { RecItem } from './recommendations/types';
@@ -57,6 +58,16 @@ function isRecItem(value: unknown): value is RecItem {
   );
 }
 
+async function resolveAccessToken(passed?: string | null): Promise<string | null> {
+  if (passed) return passed;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchSimilarFromWorker(
   seedId: string,
   accessToken: string,
@@ -87,13 +98,16 @@ async function fetchPeopleFallback(
 
 export async function fetchSimilarToSeed(
   seedId: string,
-  accessToken: string,
+  accessToken: string | null | undefined,
   viewerId: string,
   limit = SIMILAR_AFTER_LIMIT,
 ): Promise<SuggestedPerson[]> {
+  const token = await resolveAccessToken(accessToken);
   try {
-    const similar = await fetchSimilarFromWorker(seedId, accessToken, viewerId, limit);
-    if (similar.length) return similar;
+    if (token) {
+      const similar = await fetchSimilarFromWorker(seedId, token, viewerId, limit);
+      if (similar.length) return similar;
+    }
     return await fetchPeopleFallback(seedId, viewerId, limit);
   } catch {
     try {

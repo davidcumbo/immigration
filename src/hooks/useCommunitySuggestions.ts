@@ -65,7 +65,7 @@ export function useCommunitySuggestions(enabled = true, surface = 'communities')
   });
   return {
     communities: useMemo(() => viewerId ? normalizeCommunitySuggestions(query.data?.items ?? []) : [], [query.data, viewerId]),
-    loading: query.isLoading,
+    loading: query.isLoading || query.isFetching,
     isError: query.isError,
     retry: query.refetch,
     dismiss: dismiss.mutate,
