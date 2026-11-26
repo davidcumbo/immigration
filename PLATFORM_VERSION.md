@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.244** |
-| **Name** | **People rails + post-accompany carousel actually show** |
+| **Version** | **1.0.245** |
+| **Name** | **People rec pool usable again (empty shells)** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.245 contents
+
+- `rec_surface_people` / `rec_similar_to_seed` skip empty signup shells and keep a discovery floor — people rails and the accompany carousel get real candidates again
+- Feed rails treat `isFetching` as pending; carousel resolves the session token if the host session omits it
 
 ## 1.0.244 contents
 

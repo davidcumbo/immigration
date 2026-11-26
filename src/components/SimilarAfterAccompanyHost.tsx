@@ -59,7 +59,7 @@ export function SimilarAfterAccompanyHost() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!seed?.id || !viewerId || !accessToken) return;
+    if (!seed?.id || !viewerId) return;
     const seq = ++seqRef.current;
     let cancelled = false;
     setLoading(true);

@@ -47,7 +47,9 @@ export function usePeopleSuggestions(enabled = true, surface = 'people') {
   });
   return {
     people: viewerId ? normalizePeopleSuggestions(query.data?.items ?? [], viewerId) : [],
-    loading: query.isLoading,
+    // isFetching covers the first load and a refetch after accompany invalidation —
+    // isLoading alone goes false while a refetch still has empty placeholder data.
+    loading: query.isLoading || query.isFetching,
     dismiss: dismissal.mutate,
     dismissingId: dismissal.isPending ? dismissal.variables : undefined,
   };
