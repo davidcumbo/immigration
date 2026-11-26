@@ -277,6 +277,7 @@ const sw: Record<string, string> = {
   "peopleSuggestionsTitle": "Mapendekezo kwa ajili yako",
   "similarAfterAccompanyTitle": "Watu wanaofanana",
   "similarAfterAccompanyTitleNamed": "Wanaofanana na {{name}}",
+  "similarAfterAccompanyIgnore": "Puuza",
   "peopleDiscoverTitle": "Gundua watu",
   "peopleFindMore": "Gundua wasifu zaidi",
   "peopleFindMoreDescription": "Tafuta watu katika jumuiya",

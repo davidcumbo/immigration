@@ -280,6 +280,7 @@ const en: Record<string, string> = {
   "peopleSuggestionsTitle": "Suggestions for you",
   "similarAfterAccompanyTitle": "Similar people",
   "similarAfterAccompanyTitleNamed": "Similar to {{name}}",
+  "similarAfterAccompanyIgnore": "Dismiss",
   "peopleDiscoverTitle": "Discover people",
   "peopleFindMore": "Discover more profiles",
   "peopleFindMoreDescription": "Search for people in the community",

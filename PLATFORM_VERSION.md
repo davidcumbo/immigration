@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.245** |
-| **Name** | **People rec pool usable again (empty shells)** |
+| **Version** | **1.0.246** |
+| **Name** | **Post-accompany carousel as dismissible modal** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.246 contents
+
+- Similar-after-accompany opens as a modal over frosted glass morphism; cards have no border; X (and glass tap / Escape) dismisses the carousel
 
 ## 1.0.245 contents
 

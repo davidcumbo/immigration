@@ -83,6 +83,22 @@ export function SimilarAfterAccompanyHost() {
     clearSimilarAfterAccompany();
   };
 
+  const open = Boolean(seed) && (loading || people.length > 0);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
   const dismiss = (id: string) => {
     setDismissingId(id);
     setPeople((prev) => {
@@ -93,11 +109,11 @@ export function SimilarAfterAccompanyHost() {
     setDismissingId(undefined);
   };
 
-  const open = Boolean(seed) && (loading || people.length > 0);
   const name = (seed?.name || '').trim();
   const title = name
     ? (t('similarAfterAccompanyTitleNamed') || 'Semelhantes a {{name}}').replace(/\{\{\s*name\s*\}\}/g, name)
     : (t('similarAfterAccompanyTitle') || 'Pessoas semelhantes');
+  const ignoreLabel = t('similarAfterAccompanyIgnore') || t('close') || 'Ignorar';
 
   if (typeof document === 'undefined') return null;
 
@@ -106,46 +122,63 @@ export function SimilarAfterAccompanyHost() {
       {open && (
         <motion.div
           key={seed?.id || 'similar'}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          initial={{ y: 120, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 160, opacity: 0 }}
-          transition={{ type: 'spring', damping: 28, stiffness: 340 }}
-          className="fixed inset-x-0 bottom-0 z-[120] mx-auto w-full max-w-2xl px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
+          className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
         >
-          <section className="overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-[0_-8px_40px_rgba(0,0,0,0.55)]">
-            <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2.5 sm:px-4">
-              <h2 id={titleId} className="min-w-0 truncate text-sm font-bold sm:text-base">{title}</h2>
-              <button
-                type="button"
-                onClick={close}
-                aria-label={t('close') || 'Fechar'}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            {loading && !people.length ? (
-              <div className="flex h-40 items-center justify-center text-muted-foreground">
-                <Loader2 size={22} className="animate-spin" aria-hidden="true" />
-                <span className="sr-only">{t('loading') || 'A carregar'}</span>
+          <button
+            type="button"
+            aria-label={ignoreLabel}
+            onClick={close}
+            className="similar-after-glass absolute inset-0"
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            initial={{ y: 48, opacity: 0, scale: 0.98 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 32, opacity: 0, scale: 0.98 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 340 }}
+            className="relative z-[1] mx-auto w-full max-w-2xl px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-6"
+          >
+            <section className="similar-after-modal overflow-hidden rounded-2xl text-foreground">
+              <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
+                <h2 id={titleId} className="min-w-0 truncate text-sm font-bold sm:text-base">{title}</h2>
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label={ignoreLabel}
+                  title={ignoreLabel}
+                  data-similar-ignore
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-foreground hover:bg-foreground/15"
+                >
+                  <X size={20} strokeWidth={2.5} />
+                </button>
               </div>
-            ) : (
-              <ul className="suggestion-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 py-3 sm:px-4">
-                {people.map((person) => (
-                  <SuggestedPersonCard
-                    key={person.id}
-                    person={person}
-                    surface={SURFACE}
-                    onDismiss={dismiss}
-                    dismissingId={dismissingId}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
+              {loading && !people.length ? (
+                <div className="flex h-44 items-center justify-center text-muted-foreground">
+                  <Loader2 size={22} className="animate-spin" aria-hidden="true" />
+                  <span className="sr-only">{t('loading') || 'A carregar'}</span>
+                </div>
+              ) : (
+                <ul className="suggestion-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-4 sm:px-4">
+                  {people.map((person) => (
+                    <SuggestedPersonCard
+                      key={person.id}
+                      person={person}
+                      surface={SURFACE}
+                      borderless
+                      onDismiss={dismiss}
+                      dismissingId={dismissingId}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>,

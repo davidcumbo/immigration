@@ -15,8 +15,8 @@ interface SuggestionsProps {
   priority?: boolean;
 }
 
-export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact = false, surface = compact ? 'people' : 'home_feed', active = true, priority = false }: {
-  person: SuggestedPerson; compact?: boolean; surface?: string; active?: boolean;
+export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact = false, borderless = false, surface = compact ? 'people' : 'home_feed', active = true, priority = false }: {
+  person: SuggestedPerson; compact?: boolean; borderless?: boolean; surface?: string; active?: boolean;
 } & Omit<SuggestionsProps, 'people'>) {
   const { t } = useLanguage();
   const reason = recommendationReasonText(person.reason, t) || t('peopleSuggestionsTitle');
@@ -33,10 +33,13 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     observer.observe(card);
     return () => observer.disconnect();
   }, [person.id, surface, active]);
+  const railShell = borderless
+    ? 'suggestion-card suggestion-card--rail relative flex h-[166px] w-[108px] shrink-0 snap-start flex-col items-center rounded-2xl border-0 bg-cta text-cta-foreground p-2 shadow-none outline-none ring-0 sm:h-[236px] sm:w-[154px] sm:p-3'
+    : 'suggestion-card suggestion-card--rail relative flex h-[166px] w-[108px] shrink-0 snap-start flex-col items-center rounded-xl border border-cta bg-cta text-cta-foreground p-2 sm:h-[236px] sm:w-[154px] sm:p-3';
   return (
     <li ref={cardRef} className={compact
       ? 'suggestion-card suggestion-card--row flex min-w-0 items-center gap-2 py-3 sm:gap-3'
-      : 'suggestion-card suggestion-card--rail relative flex h-[166px] w-[108px] shrink-0 snap-start flex-col items-center rounded-xl border border-cta bg-cta text-cta-foreground p-2 sm:h-[236px] sm:w-[154px] sm:p-3'}>
+      : railShell}>
       <Link to={`/profile/${encodeURIComponent(person.id)}`} onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)} className={compact ? 'shrink-0' : 'mb-1 shrink-0'}>
         <Avatar priority={priority} src={person.avatarUrl} alt={person.name} iconClassName={compact ? undefined : "h-1/2 w-1/2 text-cta-foreground/65"} className={compact ? 'h-12 w-12 rounded-full sm:h-16 sm:w-16' : 'h-14 w-14 rounded-full bg-cta-foreground/10 sm:h-24 sm:w-24'} />
       </Link>
