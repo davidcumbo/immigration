@@ -1235,7 +1235,8 @@ body.no-nav main {
   }
 }
 
-/* Post-accompany carousel: frosted glass morphism over the live page (not a black scrim). */
+/* Post-accompany carousel: frosted glass over the live page (not a black scrim).
+   Cards sit ON the glass — no boxed panel, no lateral clip when sliding. */
 .similar-after-glass {
   border: 0;
   padding: 0;
@@ -1249,17 +1250,31 @@ body.no-nav main {
     background: rgba(22, 22, 24, 0.55);
   }
 }
-.similar-after-modal {
-  border: 0;
-  background: rgba(22, 22, 24, 0.55);
-  -webkit-backdrop-filter: blur(32px) saturate(1.7);
-  backdrop-filter: blur(32px) saturate(1.7);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
+.similar-after-sheet {
+  pointer-events: none;
 }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .similar-after-modal {
-    background: rgba(22, 22, 24, 0.92);
-  }
+.similar-after-sheet > * {
+  pointer-events: auto;
+}
+/* Full-bleed horizontal rail: soft inset on first/last only; no side wall. */
+.similar-after-rail {
+  width: 100%;
+  max-width: none;
+  padding-inline: 0;
+  scroll-padding-inline: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+.similar-after-rail > :first-child {
+  margin-inline-start: 12px;
+}
+.similar-after-rail > :last-child {
+  margin-inline-end: 12px;
+}
+:is(#root, body) .suggestion-card--on-glass {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none;
 }
 
 /* Fixed-height suggestion cards must keep their action below single-line text.
