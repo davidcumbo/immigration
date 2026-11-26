@@ -12,9 +12,9 @@
  *
  * First landing is session-stable and VARIABLE (owner 2026-11-26): sometimes right after the
  * first post, sometimes after ~20 posts, sometimes after ~50 — chosen from the seed and how
- * heavy this reader's discovery budget is. People, community and story suggestion rails never
- * sit close together: a different suggestion kind needs a wider post gap (or a Shorts seam)
- * before the next one, so they do not read as a stacked promo block.
+ * heavy this reader's discovery budget is. Switching kind is also variable: sometimes people /
+ * communities / stories / Shorts may follow each other at the normal gap, sometimes the mix
+ * asks for a wider pause — driven by the reader's share, not a hard ban.
  *
  * ONE DECISION PER POSITION, FOREVER (the stability rule, lib/homeFeed.ts). A position is
  * decided the first time it is asked about — including when the answer is "nothing", because a
@@ -40,28 +40,32 @@ export const FIRST_OFFSET_EARLY = [0, 1, 3, 8, 15] as const;
 export const FIRST_OFFSET_MID = [3, 8, 15, 20, 28] as const;
 export const FIRST_OFFSET_LATE = [15, 20, 28, 35, 50] as const;
 
-/**
- * Suggestion kinds that must not sit close together (people / communities / stories).
- * Shorts may separate them; same kind may still repeat at the normal gap.
- */
-const SUGGESTION_KINDS: ReadonlySet<DiscoveryKind> = new Set(['people', 'communities', 'stories']);
-
-/** Minimum posts between two different suggestion kinds. */
+/** Wider pause used when this switch is not allowed to follow at the normal gap. */
 export const SUGGESTION_KIND_GAP = 8;
 
 /**
- * Different suggestion kinds need a wider post gap than the usual block gap so people /
- * communities / stories do not read as consecutive promo rails.
+ * Sometimes different kinds may follow each other; sometimes they need a wider pause.
+ * Heavier discovery budgets follow more often; the roll is stable per (seed, placement index).
  */
-function suggestionConflict(
+export function mayFollowAtNormalGap(seed: number, total: number, budget: DiscoveryBudget): boolean {
+  const chance = Math.max(2, Math.min(8, Math.round(budget.targetShare * 12)));
+  const roll = Math.abs(seed * 13 + total * 19) % 10;
+  return roll < chance;
+}
+
+/**
+ * When the mix does not allow a follow, switching kind needs a wider post gap than repeating
+ * the same kind. Same kind always uses the normal gap.
+ */
+function kindSwitchConflict(
   last: DiscoveryKind | null,
   next: DiscoveryKind,
   position: number,
   lastPlaced: number,
   needGap: number,
+  allowFollow: boolean,
 ): boolean {
-  if (!last || last === next) return false;
-  if (!SUGGESTION_KINDS.has(last) || !SUGGESTION_KINDS.has(next)) return false;
+  if (!last || last === next || allowFollow) return false;
   return position - lastPlaced <= Math.max(needGap * 2, SUGGESTION_KIND_GAP);
 }
 
@@ -178,17 +182,13 @@ export function createBlockPlanner(budget: DiscoveryBudget, seed: number): Block
       // slots (lib/ads/feedPlan.ts); the mix works around them.
       if (ctx.occupied?.(position)) return commit(null);
 
+      const allowFollow = mayFollowAtNormalGap(seed, total, current);
       const tryKind = (kind: DiscoveryKind) => {
-        if (suggestionConflict(lastKind, kind, position, lastPlaced, needGap)) return false;
+        if (kindSwitchConflict(lastKind, kind, position, lastPlaced, needGap, allowFollow)) return false;
         if ((ctx.available[kind] ?? 0) <= 0) return false;
         if (placedOf(kind) >= current.caps[kind]) return false;
         return true;
       };
-
-      // After a suggestion rail, prefer Shorts as an early seam when a strip is still available.
-      if (lastKind && SUGGESTION_KINDS.has(lastKind) && tryKind('shorts')) {
-        return commit('shorts');
-      }
 
       for (const kind of kindOrder(seed, total)) {
         if (!tryKind(kind)) continue;
