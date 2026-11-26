@@ -97,6 +97,65 @@ export interface ReconcileContext {
 const itemKey = (item: HomeFeedItem) => `${item.type}:${item.id}`;
 const itemIdsOf = (page: HomeFeedPage | undefined) => (page?.items ?? []).map(itemKey);
 
+const EVENT_HELP_TYPES = new Set(['event_group', 'help_request_group']);
+
+function isEventHelpPair(a: string | undefined, b: string | undefined): boolean {
+  return Boolean(a && b && a !== b && EVENT_HELP_TYPES.has(a) && EVENT_HELP_TYPES.has(b));
+}
+
+/**
+ * Event carousels and Community Help carousels must never sit next to each other (owner
+ * 2026-11-26). Deterministic: a conflicting card is held until a non-promo item lands, then
+ * flushed; leftovers are slotted after the nearest earlier post/journey/story row.
+ */
+export function separateEventAndHelpGroups(items: readonly HomeFeedItem[]): HomeFeedItem[] {
+  if (items.length < 2) return items as HomeFeedItem[];
+  const result: HomeFeedItem[] = [];
+  const pending: HomeFeedItem[] = [];
+
+  const canPlace = (item: HomeFeedItem) => {
+    const tip = result[result.length - 1];
+    return !tip || !isEventHelpPair(tip.type, item.type);
+  };
+
+  const flushPending = () => {
+    while (pending.length && canPlace(pending[0]!)) {
+      result.push(pending.shift()!);
+    }
+  };
+
+  for (const item of items) {
+    if (!canPlace(item)) {
+      pending.push(item);
+      continue;
+    }
+    result.push(item);
+    flushPending();
+  }
+
+  for (const item of pending) {
+    if (canPlace(item)) {
+      result.push(item);
+      continue;
+    }
+    let inserted = false;
+    for (let index = result.length - 1; index >= 0; index -= 1) {
+      const here = result[index]!;
+      if (here.type !== 'post' && here.type !== 'turismo_journey' && here.type !== 'turismo_group') continue;
+      const after = result[index + 1];
+      if (after && isEventHelpPair(item.type, after.type)) continue;
+      if (isEventHelpPair(here.type, item.type)) continue;
+      result.splice(index + 1, 0, item);
+      inserted = true;
+      break;
+    }
+    // No safe slot (feed is only these two carousels): keep order rather than drop content.
+    if (!inserted) result.push(item);
+  }
+
+  return result;
+}
+
 /** Same items in the same order — the only difference can be counters. */
 export function samePageItems(a: HomeFeedPage | undefined, b: HomeFeedPage | undefined): boolean {
   const left = itemIdsOf(a);
@@ -331,5 +390,5 @@ export function composeHomeFeed(shown: readonly HomeFeedPage[], ctx: ComposeCont
     }
   });
 
-  return out;
+  return separateEventAndHelpGroups(out);
 }
