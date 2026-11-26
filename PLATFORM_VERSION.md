@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.252** |
-| **Name** | **Suggestion cards use active mode accent** |
+| **Version** | **1.0.253** |
+| **Name** | **Accompany carousel on glass; feed cards match posts** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.253 contents
+
+- Post-accompany carousel: no boxed panel — cards sit on frosted glass, edge-to-edge slide (no side walls)
+- Feed people/community rails use `ui-card` surface (same as posts); action stays **Acompanhar**
 
 ## 1.0.252 contents
 
