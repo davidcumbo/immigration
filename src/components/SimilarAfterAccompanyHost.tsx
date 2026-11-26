@@ -11,6 +11,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Loader2, X } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { useScrollLock } from '../lib/scrollLock';
 import {
   clearSimilarAfterAccompany,
   fetchSimilarToSeed,
@@ -84,6 +85,7 @@ export function SimilarAfterAccompanyHost() {
   };
 
   const open = Boolean(seed) && (loading || people.length > 0);
+  useScrollLock(open, 'SimilarAfterAccompany');
 
   useEffect(() => {
     if (!open) return;
@@ -91,12 +93,7 @@ export function SimilarAfterAccompanyHost() {
       if (event.key === 'Escape') close();
     };
     window.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
   const dismiss = (id: string) => {
