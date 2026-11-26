@@ -49,7 +49,7 @@ describe('people suggestions controls', () => {
     render(React.createElement(PeopleSuggestions, { people: [], onDismiss: vi.fn() }));
     expect(host.querySelector('section')).toBeNull();
   });
-  it('ellipsizes long names on fixed-height feed tiles', () => {
+  it('ellipsizes long names and wraps long reason phrases on feed tiles', () => {
     const long = {
       id: 'bia',
       name: 'Al Jazeera English Channel Name',
@@ -60,10 +60,11 @@ describe('people suggestions controls', () => {
       person: long, onDismiss: vi.fn(),
     })));
     const name = host.querySelector('p.font-bold') as HTMLParagraphElement;
-    const reason = name?.nextElementSibling as HTMLParagraphElement;
+    const reason = host.querySelector('p.suggestion-reason') as HTMLParagraphElement;
     expect(name?.textContent).toBe(long.name);
     expect(name?.className).toMatch(/\btruncate\b/);
-    expect(reason?.className).toMatch(/\btruncate\b/);
+    expect(reason?.className).toContain('suggestion-reason');
+    expect(reason?.className).not.toMatch(/\btruncate\b/);
     expect(host.querySelector('.suggestion-card--feed')).not.toBeNull();
   });
   it('uses a large 160px avatar that fills the upper face', () => {
