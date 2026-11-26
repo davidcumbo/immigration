@@ -75,13 +75,14 @@ describe('people suggestions controls', () => {
     expect(face?.className).toContain('w-[72px]');
     expect(face?.className).not.toContain('sm:h-20');
   });
-  it('matches the reference suggestion card size (212×318)', () => {
+  it('matches the reference suggestion card size (212×318 min)', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
       person, onDismiss: vi.fn(),
     })));
     const card = host.querySelector('.suggestion-card--feed') as HTMLElement;
     expect(card?.className).toContain('w-[212px]');
-    expect(card?.className).toContain('h-[318px]');
+    expect(card?.className).toContain('min-h-[318px]');
+    expect(card?.className).not.toMatch(/(?:^|\s)h-\[318px\](?:\s|$)/);
   });
   it('glues Acompanhar like the feed comment field, on accent', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
