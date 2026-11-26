@@ -10,6 +10,11 @@
  * last one is spent, while the per-kind caps and the overall cap hold, and never on a position
  * that already carries a sponsored card.
  *
+ * First landing is session-stable and VARIABLE (owner 2026-11-26): sometimes right after the
+ * first post, sometimes after ~20 posts, sometimes after ~50 — chosen from the seed and how
+ * heavy this reader's discovery budget is. People and community rails NEVER follow each other
+ * as consecutive discovery blocks; stories/shorts (or a longer gap of posts) sit between them.
+ *
  * ONE DECISION PER POSITION, FOREVER (the stability rule, lib/homeFeed.ts). A position is
  * decided the first time it is asked about — including when the answer is "nothing", because a
  * rail whose data arrives late must appear BELOW the reader rather than pushing the post they
@@ -23,8 +28,22 @@
 
 import { DISCOVERY_KINDS, type DiscoveryAvailability, type DiscoveryBudget, type DiscoveryKind } from './types';
 
-/** Never the first two items: the feed opens with the feed, not with a suggestion. */
+/**
+ * Legacy floor used by older call sites. The live planner uses `firstOffsetFor` so a session
+ * may open on a rail or wait until deep scroll.
+ */
 export const FIRST_BLOCK_POSITION = 2;
+
+/** Session-stable candidates for the first discovery landing (0 = after the first feed item). */
+export const FIRST_OFFSET_EARLY = [0, 1, 3, 8, 15] as const;
+export const FIRST_OFFSET_MID = [3, 8, 15, 20, 28] as const;
+export const FIRST_OFFSET_LATE = [15, 20, 28, 35, 50] as const;
+
+/** People and communities must not sit as consecutive discovery rails. */
+const RAIL_NEIGHBOUR: Partial<Record<DiscoveryKind, DiscoveryKind>> = {
+  people: 'communities',
+  communities: 'people',
+};
 
 export interface BlockContext {
   /** How many of each kind are loaded and still unplaced. */
@@ -46,24 +65,74 @@ export interface BlockPlanner {
   /** For tests and for the Shorts strip, which needs to know it is the second one. */
   placedOf(kind: DiscoveryKind): number;
   placed(): number;
+  /** First position that may take a discovery block this session. */
+  firstOffset(): number;
 }
 
 /**
- * `seed` only rotates which kind gets the first free slot, so two readers with the same
- * budget do not see the same order of rails. It never changes WHETHER a slot exists.
+ * Where the first rail may land. Heavy discovery budgets lean early (including position 0);
+ * followed-rich / neutral budgets lean later (20 / 35 / 50). Stable for a given seed + share.
+ */
+export function firstOffsetFor(seed: number, budget: DiscoveryBudget): number {
+  const band = budget.targetShare >= 0.4
+    ? FIRST_OFFSET_EARLY
+    : budget.targetShare > 0.28
+      ? FIRST_OFFSET_MID
+      : FIRST_OFFSET_LATE;
+  return band[Math.abs(seed) % band.length]!;
+}
+
+/**
+ * Extra posts between blocks, session-stable per placement index — spacing is not a fixed
+ * metronome (sometimes near minGap, sometimes stretched toward a wider pause).
+ */
+function gapFor(seed: number, total: number, minGap: number): number {
+  const stretch = Math.abs(seed * 17 + total * 31) % 4;
+  // 0 → minGap, 1 → minGap+2, 2 → minGap+4, 3 → minGap+10
+  return minGap + stretch * 2 + (stretch === 3 ? 4 : 0);
+}
+
+/**
+ * Weighted kind order for this slot. People stay aggressive (double weight) but no longer
+ * monopolise every free slot — stories/shorts/communities still rotate in.
+ */
+function kindOrder(seed: number, total: number): DiscoveryKind[] {
+  const offset = Math.abs(seed + total * 3) % DISCOVERY_KINDS.length;
+  const rotated: DiscoveryKind[] = [];
+  for (let step = 0; step < DISCOVERY_KINDS.length; step += 1) {
+    rotated.push(DISCOVERY_KINDS[(offset + step) % DISCOVERY_KINDS.length]!);
+  }
+  // People twice so they win more often without locking out every other kind.
+  const weighted: DiscoveryKind[] = [];
+  for (const kind of rotated) {
+    weighted.push(kind);
+    if (kind === 'people') weighted.push(kind);
+  }
+  return weighted;
+}
+
+/**
+ * `seed` rotates first offset, gap stretch and which kind wins, so two readers with the same
+ * budget do not see the same layout. It never changes WHETHER a slot exists once the gap and
+ * caps allow one.
  */
 export function createBlockPlanner(budget: DiscoveryBudget, seed: number): BlockPlanner {
   let current = budget;
   const decided = new Map<number, DiscoveryKind | null>();
   const counts = new Map<DiscoveryKind, number>();
   let lastPlaced = -Infinity;
+  let lastKind: DiscoveryKind | null = null;
   let total = 0;
+  // Fixed for the planner's life so a mid-scroll budget change cannot yank a late first rail
+  // up into positions the reader already scrolled past empty.
+  const opening = firstOffsetFor(seed, budget);
 
   const placedOf = (kind: DiscoveryKind) => counts.get(kind) ?? 0;
 
   return {
     placedOf,
     placed: () => total,
+    firstOffset: () => opening,
     setBudget(next) {
       current = next;
     },
@@ -76,34 +145,33 @@ export function createBlockPlanner(budget: DiscoveryBudget, seed: number): Block
         if (kind) {
           counts.set(kind, placedOf(kind) + 1);
           lastPlaced = position;
+          lastKind = kind;
           total += 1;
         }
         return kind;
       };
 
-      if (position < FIRST_BLOCK_POSITION) return commit(null);
+      if (position < opening) return commit(null);
       if (total >= current.maxBlocks) return commit(null);
-      if (position - lastPlaced <= current.minGap) return commit(null);
+      const needGap = gapFor(seed, total, current.minGap);
+      if (Number.isFinite(lastPlaced) && position - lastPlaced <= needGap) return commit(null);
       // A rail glued to a sponsored card reads as more advertising. The ads plan owns its
       // slots (lib/ads/feedPlan.ts); the mix works around them.
       if (ctx.occupied?.(position)) return commit(null);
 
-      // People first when the budget still has room — user recommendations are the aggressive
-      // surface. Other kinds rotate among the leftover slots so one kind never eats everything.
+      const blockedNeighbour = lastKind ? RAIL_NEIGHBOUR[lastKind] : undefined;
       const tryKind = (kind: DiscoveryKind) => {
+        if (blockedNeighbour && kind === blockedNeighbour) return false;
         if ((ctx.available[kind] ?? 0) <= 0) return false;
         if (placedOf(kind) >= current.caps[kind]) return false;
         return true;
       };
-      if (tryKind('people')) return commit('people');
-      const offset = Math.abs(seed + total) % DISCOVERY_KINDS.length;
-      for (let step = 0; step < DISCOVERY_KINDS.length; step += 1) {
-        const kind = DISCOVERY_KINDS[(offset + step) % DISCOVERY_KINDS.length];
-        if (kind === 'people') continue;
+
+      for (const kind of kindOrder(seed, total)) {
         if (!tryKind(kind)) continue;
         return commit(kind);
       }
-      // Still waiting on rail fetches: leave the slot undecided so people can land on page one.
+      // Still waiting on rail fetches: leave the slot undecided so people can land early.
       if (ctx.pending) return null;
       return commit(null);
     },

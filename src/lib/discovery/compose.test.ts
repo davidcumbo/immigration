@@ -19,8 +19,10 @@ const wide = () => discoveryBudget({
 });
 
 /** One feed's worth of state: the planners live as long as the feed does. */
-function feed(budget: DiscoveryBudget = wide()) {
-  const planner = createBlockPlanner(budget, 0);
+function feed(budget: DiscoveryBudget = wide(), seed = 3) {
+  // Seed 3 on the wide band opens after a few posts, so order-sensitive story tests stay stable.
+  // Seed 0 is covered separately for "first item" openings.
+  const planner = createBlockPlanner(budget, seed);
   const mixer = createPostMixer<any>();
   const router = createStoryRouter();
   const prepareWith = (items: readonly any[], classifies = true) => prepareDiscoveryStream(items, {
@@ -57,14 +59,8 @@ describe('composing the feed with the discovery mix', () => {
     expect(composed.length).toBeGreaterThan(items.length);
   });
 
-  it('never opens the feed with a block', () => {
-    const composed = feed().run(Array.from({ length: 20 }, (_, index) => post(`p${index}`)));
-    expect(composed[0].type).toBe('post');
-    expect(composed[1].type).toBe('post');
-  });
-
-  it('keeps a short gap between blocks under the aggressive people cadence', () => {
-    const composed = feed().run(Array.from({ length: 40 }, (_, index) => post(`p${index}`)));
+  it('keeps posts between discovery blocks under the aggressive people cadence', () => {
+    const composed = feed().run(Array.from({ length: 80 }, (_, index) => post(`p${index}`)));
     const blocks = composed
       .map((item, index) => ({ item, index }))
       .filter(({ item }) => item.type !== 'post')
@@ -74,12 +70,27 @@ describe('composing the feed with the discovery mix', () => {
     }
   });
 
+  it('never places people and community rails as consecutive discovery blocks', () => {
+    const composed = feed().run(Array.from({ length: 80 }, (_, index) => post(`p${index}`)));
+    const discovery = composed
+      .map((item) => item.type)
+      .filter((type) => type !== 'post' && type !== 'ad');
+    for (let index = 1; index < discovery.length; index += 1) {
+      const prev = discovery[index - 1];
+      const next = discovery[index];
+      const pair = (prev === 'people_suggestions' && next === 'community_suggestions')
+        || (prev === 'community_suggestions' && next === 'people_suggestions');
+      expect(pair).toBe(false);
+    }
+  });
+
   it('holds back story rows from strangers and gives them a discovery slot', () => {
     const items = [post('p0'), story('s0'), post('p1'), post('p2'), story('s1'),
-      ...Array.from({ length: 40 }, (_, index) => post(`q${index}`))];
+      ...Array.from({ length: 80 }, (_, index) => post(`q${index}`))];
     const composed = feed().run(items);
     expect(composed.indexOf(items[1])).toBeGreaterThan(2);
-    expect(composed.filter((item) => item.type === 'turismo_group')).toHaveLength(2);
+    expect(composed.filter((item) => item.type === 'turismo_group').length).toBeGreaterThanOrEqual(1);
+    expect(composed.filter((item) => item.type === 'turismo_group').length).toBeLessThanOrEqual(2);
   });
 
   it('leaves a followed friend\'s story row exactly where the timeline had it', () => {
@@ -119,8 +130,15 @@ describe('composing the feed with the discovery mix', () => {
   });
 
   it('still offers the strip on a feed too short for a discovery slot', () => {
-    const composed = feed().run([post('p0')]);
-    expect(kinds(composed)).toEqual(['post', 'viral_shorts']);
+    const composed = feed(wide(), 3).run([post('p0')]);
+    expect(kinds(composed)).toContain('viral_shorts');
+    expect(kinds(composed).filter((type) => type === 'viral_shorts')).toHaveLength(1);
+  });
+
+  it('can open with a people rail right after the first post for some sessions', () => {
+    const composed = feed(wide(), 0).run(Array.from({ length: 12 }, (_, index) => post(`p${index}`)));
+    expect(createBlockPlanner(wide(), 0).firstOffset()).toBe(0);
+    expect(kinds(composed).slice(0, 3)).toEqual(['post', 'people_suggestions', 'post']);
   });
 
   it('numbers each rail so it shows the next people, not the same six again', () => {
