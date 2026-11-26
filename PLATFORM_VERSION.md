@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.259** |
-| **Name** | **Suggestion tiles: large avatar, fixed height, comment-top Acompanhar** |
+| **Version** | **1.0.260** |
+| **Name** | **Suggestion reason phrases wrap to a second line** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.260 contents
+
+- “Porque…” / reason / proof lines wrap onto a second line (2-line clamp); names still ellipsize; card height stays 318
 
 ## 1.0.259 contents
 

@@ -103,8 +103,8 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
           {person.name}
         </p>
         {showProof ? (
-          <span className={`suggestion-proof mt-1 flex min-w-0 items-center justify-center gap-1.5 ${reasonTone}`}>
-            <span className="flex shrink-0 items-center" aria-hidden="true">
+          <span className={`suggestion-proof mt-1 flex min-w-0 items-start justify-center gap-1.5 ${reasonTone}`}>
+            <span className="mt-0.5 flex shrink-0 items-center" aria-hidden="true">
               {proofAvatars.map((src, index) => (
                 <img
                   key={`${src}-${index}`}
@@ -117,12 +117,12 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
                 />
               ))}
             </span>
-            <span className="suggestion-proof-label min-w-0 truncate text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4" title={proofLabel || undefined}>
+            <span className="suggestion-reason suggestion-proof-label min-w-0 text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4">
               {proofLabel}
             </span>
           </span>
         ) : (
-          <p className={`mt-1 truncate text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4 ${reasonTone}`} title={reason}>
+          <p className={`suggestion-reason mt-1 text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4 ${reasonTone}`}>
             {reason}
           </p>
         )}
