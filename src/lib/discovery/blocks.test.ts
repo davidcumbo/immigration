@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createBlockPlanner, firstOffsetFor, FIRST_OFFSET_EARLY, FIRST_OFFSET_LATE, SUGGESTION_KIND_GAP } from './blocks';
+import {
+  createBlockPlanner,
+  firstOffsetFor,
+  FIRST_OFFSET_EARLY,
+  FIRST_OFFSET_LATE,
+  mayFollowAtNormalGap,
+  SUGGESTION_KIND_GAP,
+} from './blocks';
 import { discoveryBudget, neutralDiscoveryBudget } from './budget';
 import { EMPTY_DISCOVERY_SESSION, UNKNOWN_DISCOVERY_PROFILE, type DiscoveryAvailability, type DiscoveryKind } from './types';
 
@@ -102,18 +109,27 @@ describe('discovery block planner', () => {
     expect(placed[0][0]).toBeGreaterThanOrEqual(opening);
   });
 
-  it('keeps a wide gap between different people / community / story rails', () => {
-    const suggestions = new Set(['people', 'communities', 'stories']);
+  it('sometimes lets different kinds follow, sometimes asks for a wider pause', () => {
     const budget = maxBudget();
+    const follows = Array.from({ length: 20 }, (_, total) => mayFollowAtNormalGap(3, total, budget));
+    expect(follows.some(Boolean)).toBe(true);
+    expect(follows.some((ok) => !ok)).toBe(true);
+
+    let closeSwitch = 0;
+    let wideSwitch = 0;
     for (let seed = 0; seed < 9; seed += 1) {
       const placed = place(createBlockPlanner(budget, seed), 120);
       for (let index = 1; index < placed.length; index += 1) {
         const [prevPos, prev] = placed[index - 1];
         const [nextPos, next] = placed[index];
-        if (prev === next || !suggestions.has(prev) || !suggestions.has(next)) continue;
-        expect(nextPos - prevPos).toBeGreaterThan(Math.max(budget.minGap * 2, SUGGESTION_KIND_GAP));
+        if (prev === next) continue;
+        const distance = nextPos - prevPos;
+        if (distance <= Math.max(budget.minGap * 2, SUGGESTION_KIND_GAP)) closeSwitch += 1;
+        else wideSwitch += 1;
       }
     }
+    expect(closeSwitch).toBeGreaterThan(0);
+    expect(wideSwitch).toBeGreaterThan(0);
   });
 
   it('keeps people rails in the mix while still rotating leftover kinds', () => {

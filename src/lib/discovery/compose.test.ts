@@ -70,8 +70,7 @@ describe('composing the feed with the discovery mix', () => {
     }
   });
 
-  it('keeps people, community and story rails from stacking close together', () => {
-    const suggestions = new Set(['people_suggestions', 'community_suggestions', 'turismo_group']);
+  it('varies spacing when switching discovery kinds — follow is allowed, not mandatory', () => {
     const items = [
       ...Array.from({ length: 10 }, (_, index) => post(`p${index}`)),
       story('s0'), story('s1'), story('s2'),
@@ -81,11 +80,10 @@ describe('composing the feed with the discovery mix', () => {
     const discovery = composed
       .map((item, index) => ({ type: item.type, index }))
       .filter(({ type }) => type !== 'post' && type !== 'ad');
+    expect(discovery.length).toBeGreaterThan(1);
     for (let index = 1; index < discovery.length; index += 1) {
-      const prev = discovery[index - 1];
-      const next = discovery[index];
-      if (prev.type === next.type || !suggestions.has(prev.type) || !suggestions.has(next.type)) continue;
-      expect(next.index - prev.index).toBeGreaterThan(8);
+      // Posts always sit between discovery blocks at least by the mix's normal gap.
+      expect(discovery[index].index - discovery[index - 1].index).toBeGreaterThanOrEqual(3);
     }
   });
 

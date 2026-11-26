@@ -162,9 +162,17 @@ export function composeDiscoveryMix<Ad>(
   });
 
   // A feed too short to have reached a discovery slot still gets the strip, as it always has:
-  // it is the one place on Home that leads to Shorts at all.
+  // it is the one place on Home that leads to Shorts at all. Never glue it to a trailing
+  // discovery block (stories / people / communities) — sit it after the last post instead.
   if (stream.length > 0 && strips === 0) {
-    out.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
+    const strip = { id: 'viral-shorts-row', type: 'viral_shorts' };
+    let at = out.length;
+    while (at > 0) {
+      const type = out[at - 1]?.type;
+      if (type === 'post' || type === 'ad') break;
+      at -= 1;
+    }
+    out.splice(at, 0, strip);
   }
   return out;
 }

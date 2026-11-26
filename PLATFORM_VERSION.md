@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.248** |
-| **Name** | **Variable suggestion rails include stories** |
+| **Version** | **1.0.249** |
+| **Name** | **Variable kind-follow in discovery mix** |
 | **Declared** | 2026-11-26 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.249 contents
+
+- People / communities / stories / Shorts may follow each other or take a wider pause — driven by the reader budget and session seed, not a hard ban
+- Fallback Shorts strip no longer glues to a trailing discovery block
 
 ## 1.0.248 contents
 
