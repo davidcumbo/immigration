@@ -49,13 +49,13 @@ describe('community suggestion cards', () => {
     expect(img.className).not.toContain('object-contain');
     if (!compact) {
       const face = img.parentElement as HTMLElement;
-      expect(face.className).toContain('h-[72px]');
-      expect(face.className).toContain('w-[72px]');
-      expect(face.className).not.toContain('sm:h-20');
+      expect(face.className).toContain('h-[160px]');
+      expect(face.className).toContain('w-[160px]');
       const card = host.querySelector('.suggestion-card--feed') as HTMLElement;
       expect(card?.className).toContain('w-[212px]');
-      expect(card?.className).toContain('min-h-[318px]');
-      expect(card?.className).not.toMatch(/(?:^|\s)h-\[318px\](?:\s|$)/);
+      expect(card?.className).toContain('h-[318px]');
+      expect(card?.className).not.toContain('min-h-[318px]');
+      expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
       expect(host.querySelector('.suggestion-card-action--comment')).not.toBeNull();
     }
     act(() => img.dispatchEvent(new Event('error')));
