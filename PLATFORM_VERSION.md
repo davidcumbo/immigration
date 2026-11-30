@@ -2,16 +2,20 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.271** |
-| **Name** | **Circular upload progress thumbnail** |
+| **Version** | **1.0.272** |
+| **Name** | **Upload thumbnail matches post-card 4:5** |
 | **Declared** | 2026-11-30 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
+## 1.0.272 contents
+
+- Upload progress thumbnail uses the post card’s 4:5 shape and radius, same height as before
+
 ## 1.0.271 contents
 
-- Upload progress thumbnail is circular
+- Upload progress thumbnail sizing pass (superseded by 1.0.272)
 
 ## 1.0.270 contents
 
