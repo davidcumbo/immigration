@@ -50,7 +50,7 @@ export type PublishBarPlacement = 'home' | 'float';
 
 /**
  * Full-width strip: thumbnail + “keep open · %” + hairline progress.
- * `home` sits under the Home mode bar (+ / messages / notifications);
+ * `home` sits below the Home mode bar with a gap (never glued to it);
  * `float` is the sticky fallback off Home.
  */
 export function PublishBar({
@@ -75,7 +75,7 @@ export function PublishBar({
       className={cn(
         'z-[40] flex w-full flex-col',
         placement === 'home'
-          ? 'relative border-t border-border/50'
+          ? 'relative mt-2 mb-1 overflow-hidden rounded-[var(--ui-radius)] border border-border/60 bg-surface lg:mx-auto lg:max-w-[480px]'
           : 'pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] px-0 sm:inset-x-auto sm:left-0 sm:right-auto sm:w-full sm:max-w-md',
       )}
     >
