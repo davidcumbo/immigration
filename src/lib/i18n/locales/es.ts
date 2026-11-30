@@ -690,6 +690,7 @@ const es: Record<string, string> = {
   "storyPublishDoneBody": "Ya está en tus stories",
   "storyPublishFailedTitle": "No se pudo publicar tu story",
   "storyPublishErrGeneric": "No se pudo publicar la story. Inténtalo de nuevo.",
+  "storyPhotoUndecodable": "Esta foto no se puede usar. El teléfono no puede leerla para publicar — elige un JPEG o PNG, o toma otra.",
   "publishTrayLabel": "Publicaciones en curso",
   "publishKeepOpenToFinish": "Mantén la app abierta para terminar de publicar",
   "groupMembersOne": "1 miembro",

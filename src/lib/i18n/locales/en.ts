@@ -690,6 +690,7 @@ const en: Record<string, string> = {
   "storyPublishDoneBody": "It's in your stories now",
   "storyPublishFailedTitle": "Your story couldn't be posted",
   "storyPublishErrGeneric": "Your story couldn't be posted. Please try again.",
+  "storyPhotoUndecodable": "This photo can't be used. The phone can't read it for posting — choose a JPEG or PNG, or take another.",
   "publishTrayLabel": "Posts in progress",
   "publishKeepOpenToFinish": "Keep the app open to finish posting",
   "groupMembersOne": "1 member",

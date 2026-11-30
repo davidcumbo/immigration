@@ -10,6 +10,15 @@ import {
   type PreparedStoryVideo,
 } from '../lib/storyVideoUpload';
 import { enqueueStoryPublish } from '../lib/publishQueue/engine';
+import { checkPickedImage, type PickedImageProblem } from '../lib/storage';
+
+const STORY_PHOTO_ERROR_KEYS: Record<PickedImageProblem, string> = {
+  not_image: 'authErrPhotoNotImage',
+  unsupported: 'authErrPhotoUnsupported',
+  too_large: 'authErrPhotoTooLarge',
+  corrupt: 'authErrPhotoCorrupt',
+  undecodable: 'storyPhotoUndecodable',
+};
 import {
   DEFAULT_STORY_BACKGROUND,
   STORY_TEXT_MAX_LENGTH,
@@ -270,7 +279,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
 
   const busy = handingOff;
 
-  const acceptFile = (picked: File) => {
+  const acceptFile = async (picked: File) => {
     setError(null);
     const video = isVideoFile(picked);
     if (video) {
@@ -282,6 +291,14 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       // to that result (in prepareStoryVideo), not to what was picked.
       if (picked.size > STORY_VIDEO_FORMAT.maxPickBytes) {
         reportError(t('storyVideoTooLarge'));
+        return;
+      }
+    } else {
+      // Refuse a bad photo in the editor — before publish, before the tray can lie about
+      // the network (owner 2026-11-30). Same checks as avatars, plus a real decode.
+      const problem = await checkPickedImage(picked);
+      if (problem) {
+        reportError(t(STORY_PHOTO_ERROR_KEYS[problem]) || t('authErrPhotoCorrupt'));
         return;
       }
     }
@@ -307,13 +324,13 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const picked = event.target.files?.[0];
     event.target.value = '';
-    if (picked) acceptFile(picked);
+    if (picked) void acceptFile(picked);
   };
 
   // A file chosen BEFORE the composer opened (the story viewer's end-of-tray prompt) goes
   // through exactly the same validation as one picked inside it.
   useEffect(() => {
-    if (open && initialFile) acceptFile(initialFile);
+    if (open && initialFile) void acceptFile(initialFile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialFile]);
 
@@ -474,6 +491,17 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       setHandingOff(true);
       try {
         const main = await renderPicture();
+        // Second gate: the painted file must still be a real image the upload path accepts.
+        if (mode === 'photo') {
+          const paintedOk = await checkPickedImage(main);
+          // Painted output is JPEG/WebP from our canvas — "unsupported" would mean the
+          // encode failed oddly; treat any problem as undecodable for the author.
+          if (paintedOk) {
+            setHandingOff(false);
+            reportError(t('storyPhotoUndecodable') || t('authErrPhotoCorrupt'));
+            return;
+          }
+        }
         enqueueStoryPublish({
           userId: user.id,
           type: mode === 'poll' ? 'poll' : 'image',
@@ -483,7 +511,12 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         });
       } catch (err) {
         setHandingOff(false);
-        reportError(err instanceof Error && err.message ? err.message : t('errorPostingTourismPhoto'));
+        const message = err instanceof Error && err.message ? err.message : '';
+        reportError(
+          message.includes('failed to load') || message.includes('decode')
+            ? (t('storyPhotoUndecodable') || t('authErrPhotoCorrupt'))
+            : (message || t('errorPostingTourismPhoto')),
+        );
         return;
       }
     }
