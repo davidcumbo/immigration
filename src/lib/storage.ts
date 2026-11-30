@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import { prepareImageForUpload } from './imageCompression';
 import { isHeifFtypBrand, isHeifImageType } from './heifBrands';
 import { platformUrl } from './platform';
+import { MediaUploadError } from './resumableUpload';
 
 export interface UploadResult {
   url: string;
@@ -103,7 +104,65 @@ const PICKABLE_IMAGE_TYPES = new Set([
 /** Same ceiling as the Worker's upload route (MAX_UPLOAD_BYTES): a bigger photo is refused there anyway. */
 export const PICKED_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 
-export type PickedImageProblem = 'not_image' | 'unsupported' | 'too_large' | 'corrupt';
+export type PickedImageProblem = 'not_image' | 'unsupported' | 'too_large' | 'corrupt' | 'undecodable';
+
+/** Guess a pickable MIME from the first bytes when the OS left `file.type` empty or wrong. */
+async function sniffPickableImageType(file: File): Promise<string | null> {
+  const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) return 'image/jpeg';
+  if (header.length >= 8 && header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47) return 'image/png';
+  if (header.length >= 12 && header[0] === 0x52 && header[1] === 0x49 && header[2] === 0x46 && header[3] === 0x46
+    && header[8] === 0x57 && header[9] === 0x45 && header[10] === 0x42 && header[11] === 0x50) return 'image/webp';
+  if (header.length >= 6 && header[0] === 0x47 && header[1] === 0x49 && header[2] === 0x46) return 'image/gif';
+  if (isHeifFtypBrand(header)) {
+    const brand = String.fromCharCode(header[8], header[9], header[10], header[11]).toLowerCase();
+    return brand === 'avif' || brand === 'avis' ? 'image/avif' : 'image/heic';
+  }
+  return null;
+}
+
+/**
+ * Whether the browser can turn the bytes into pixels. `unknown` means this environment
+ * could not prove either way (no createImageBitmap, or a headless <img> with 0×0) — the
+ * Worker still measures on upload; we only refuse when decode clearly fails.
+ */
+export async function canDecodeImage(file: Blob): Promise<boolean | 'unknown'> {
+  let bitmapTried = false;
+  if (typeof createImageBitmap === 'function') {
+    bitmapTried = true;
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const ok = bitmap.width > 0 && bitmap.height > 0;
+      bitmap.close();
+      if (ok) return true;
+    } catch {
+      // Fall through to <img> — some browsers decode there what createImageBitmap refuses.
+    }
+  }
+  if (typeof document === 'undefined') return bitmapTried ? false : 'unknown';
+  let url: string;
+  try {
+    url = URL.createObjectURL(file);
+  } catch {
+    return false;
+  }
+  try {
+    const image = new Image();
+    image.decoding = 'async';
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('decode failed'));
+      image.src = url;
+    });
+    if (image.naturalWidth > 0 && image.naturalHeight > 0) return true;
+    // Headless / jsdom often "loads" with 0×0; only a real bitmap failure is decisive.
+    return bitmapTried ? false : 'unknown';
+  } catch {
+    return false;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 /**
  * The platform's check for a photo the moment it is picked — before any crop or preview — using
@@ -111,10 +170,18 @@ export type PickedImageProblem = 'not_image' | 'unsupported' | 'too_large' | 'co
  * the Worker measures the bytes again when the photo is uploaded (worker/imageProfile.ts).
  */
 export async function checkPickedImage(file: File): Promise<PickedImageProblem | null> {
-  if (!file.type.startsWith('image/')) return 'not_image';
-  if (!PICKABLE_IMAGE_TYPES.has(file.type)) return 'unsupported';
   if (file.size > PICKED_IMAGE_MAX_BYTES) return 'too_large';
-  if (file.size === 0 || !(await validateMagicBytesClient(file, file.type))) return 'corrupt';
+  if (file.size === 0) return 'corrupt';
+
+  let type = (file.type || '').toLowerCase();
+  if (!type.startsWith('image/')) {
+    const sniffed = await sniffPickableImageType(file);
+    if (!sniffed) return 'not_image';
+    type = sniffed;
+  }
+  if (!PICKABLE_IMAGE_TYPES.has(type)) return 'unsupported';
+  if (!(await validateMagicBytesClient(file, type))) return 'corrupt';
+  if ((await canDecodeImage(file)) === false) return 'undecodable';
   return null;
 }
 
@@ -168,7 +235,11 @@ export async function uploadToR2(
   if (file instanceof File) {
     const contentType = file.type || 'application/octet-stream';
     if (!await validateMagicBytesClient(file, contentType)) {
-      throw new Error('File content does not match its type. Please check the file and try again.');
+      throw new MediaUploadError(
+        'File content does not match its type. Please check the file and try again.',
+        'image_unreadable',
+        false,
+      );
     }
   }
 
@@ -186,11 +257,19 @@ export async function uploadToR2(
   if (!res.ok) {
     const err = await res.json().catch(() => ({})) as { error?: string; code?: string };
     const message = err.error || 'Upload failed.';
+    const code = err.code || undefined;
     // Preserve storage entitlement failures so the UI can say storage is down, not the photo.
-    if (err.code === 'storage_unavailable' || /storage|R2|10042/i.test(message)) {
-      throw new Error(`storage_unavailable: ${message}`);
+    if (code === 'storage_unavailable' || /storage|R2|10042/i.test(message)) {
+      throw new MediaUploadError(`storage_unavailable: ${message}`, 'storage_unavailable', false, res.status);
     }
-    throw new Error(message);
+    // Image / type refusals must never be retried as "network" — the bytes were refused.
+    if (code?.startsWith('image_') || res.status === 415 || res.status === 413) {
+      throw new MediaUploadError(message, code || 'image_rejected', false, res.status);
+    }
+    if (res.status === 429) {
+      throw new MediaUploadError(message, code || 'rate_limited', false, 429);
+    }
+    throw new MediaUploadError(message, code, res.status >= 500, res.status);
   }
   const result = (await res.json()) as UploadResult;
   return options.private ? result : { ...result, url: stablePublicMediaUrl(result.url) };

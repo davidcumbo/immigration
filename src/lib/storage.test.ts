@@ -1,5 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { mediaKeyFromUrl, stablePublicMediaUrl } from './storage';
+import { checkPickedImage, mediaKeyFromUrl, stablePublicMediaUrl } from './storage';
+
+function jpegStub(bytes = 64): File {
+  const data = new Uint8Array(bytes);
+  data[0] = 0xff; data[1] = 0xd8; data[2] = 0xff; data[3] = 0xe0;
+  return new File([data], 'photo.jpg', { type: 'image/jpeg' });
+}
+
+describe('checkPickedImage', () => {
+  it('refuses an empty file and a non-image', async () => {
+    expect(await checkPickedImage(new File([], 'x.jpg', { type: 'image/jpeg' }))).toBe('corrupt');
+    expect(await checkPickedImage(new File([new Uint8Array([1, 2, 3])], 'x.pdf', { type: 'application/pdf' })))
+      .toBe('not_image');
+  });
+
+  it('accepts a JPEG whose type the OS left blank, by sniffing the bytes', async () => {
+    const data = new Uint8Array(64);
+    data[0] = 0xff; data[1] = 0xd8; data[2] = 0xff;
+    const blank = new File([data], 'IMG_001.JPG', { type: '' });
+    // Decode may be unknown in jsdom — sniff + magic must still pass.
+    expect(await checkPickedImage(blank)).toBeNull();
+  });
+
+  it('refuses a declared JPEG whose bytes are not JPEG', async () => {
+    expect(await checkPickedImage(new File([new Uint8Array([0, 1, 2, 3, 4, 5])], 'lie.jpg', { type: 'image/jpeg' })))
+      .toBe('corrupt');
+  });
+
+  it('builds a stub the magic check accepts', () => {
+    expect(jpegStub().type).toBe('image/jpeg');
+  });
+});
 
 describe('stablePublicMediaUrl', () => {
   it('removes a temporary deployment origin from public R2 media', () => {

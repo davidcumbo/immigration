@@ -174,20 +174,21 @@ const optimizeShare = (kind: PublishKind) => (kind === 'short' ? SHORT_OPTIMIZE_
 
 function failureOf(error: unknown, kind: PublishKind): { message: string | null; key: string | null } {
   if (error instanceof PublishFailure) return { message: null, key: error.key };
-  if (isNetworkError(error)) return { message: null, key: 'shortsPublishErrNetwork' };
   if (error instanceof MediaUploadError) {
     // The uploader's own "the network failed" carries no status: say it in the creator's language.
     if (error.retryable && error.status == null) return { message: null, key: 'shortsPublishErrNetwork' };
+    // Worker image refusals keep their Portuguese wording in the tray (not "ligação falhou").
     return { message: error.message, key: null };
   }
+  if (isNetworkError(error)) return { message: null, key: 'shortsPublishErrNetwork' };
   if (kind === 'short') {
     if (errorCode(error)) return { message: shortsErrorMessage(error), key: null };
     if (error instanceof Error && error.message) return { message: error.message, key: null };
   }
-  // Pass through actionable upload wording (type / magic bytes / storage); only collapse
-  // opaque database errors into the generic story sentence.
+  // Pass through actionable upload wording (type / magic bytes / storage / dimensions);
+  // only collapse opaque database errors into the generic story sentence.
   if (kind === 'story' && error instanceof Error && error.message) {
-    if (/match its type|Unsupported|storage_unavailable|too large|demasiado|não foi possível|File content/i.test(error.message)) {
+    if (/match its type|Unsupported|storage_unavailable|too large|demasiado|não foi possível|File content|dimensões|otimizar|JPEG|PNG|WebP|imagem/i.test(error.message)) {
       return { message: error.message, key: null };
     }
   }

@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.267** |
-| **Name** | **Publish progress separated from the mode bar** |
+| **Version** | **1.0.268** |
+| **Name** | **Story photo refusal shown in the editor** |
 | **Declared** | 2026-11-30 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.268 contents
+
+- Story photo pick validates type, magic bytes and decode in the editor — a refused photo never reaches the tray as “ligação falhou”
+- Worker image refusals keep their real wording in the tray (not retried as network)
 
 ## 1.0.267 contents
 

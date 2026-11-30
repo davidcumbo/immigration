@@ -684,6 +684,7 @@ const sw: Record<string, string> = {
   "storyPublishDoneBody": "Sasa iko kwenye hadithi zako",
   "storyPublishFailedTitle": "Hadithi yako haikuweza kuchapishwa",
   "storyPublishErrGeneric": "Hadithi yako haikuweza kuchapishwa. Tafadhali jaribu tena.",
+  "storyPhotoUndecodable": "Picha hii haiwezi kutumika. Simu haiwezi kuisoma ili kuchapisha — chagua JPEG au PNG, au piga nyingine.",
   "publishTrayLabel": "Machapisho yanayoendelea",
   "publishKeepOpenToFinish": "Weka programu wazi ili kumaliza kuchapisha",
   "groupMembersOne": "Mwanachama 1",
