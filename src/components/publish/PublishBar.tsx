@@ -108,7 +108,7 @@ export function PublishBar({
             className="pointer-events-auto border-b border-border last:border-b-0"
           >
             <div className="flex items-center gap-2.5 px-3 py-2">
-              <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
+              <div className="relative h-10 aspect-[4/5] shrink-0 overflow-hidden rounded-[var(--ui-radius)] bg-surface-2">
                 {job.thumbnailUrl ? (
                   <>
                     <img
