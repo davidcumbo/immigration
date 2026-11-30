@@ -1,5 +1,4 @@
 import { supabase } from './supabase';
-import { requestCurrentPosition } from './permissionAsk';
 
 // --- Turismo stories, as map data ------------------------------------------------------
 // Same shape as geoPinsClient.ts: reads go straight to Supabase, and the one RPC exists
@@ -49,21 +48,48 @@ export async function getNearbyTurismoStories(
   return (data as NearbyTurismoStory[]) ?? [];
 }
 
+/** Hard cap so a stuck GPS / permission prompt can never block story upload. */
+export const STORY_POSITION_DEADLINE_MS = 2500;
+
 /**
  * One-shot position read for tagging a story at publish time.
  *
- * Never rejects: a refused or unavailable location must not stop the story from being
- * posted, it only means the story won't appear on the map. `maximumAge` accepts a recent
- * cached fix so publishing doesn't stall behind a fresh GPS lock.
+ * Never rejects and never opens the permission dialog: by the time the background
+ * publisher runs, the composer is already closed, so `askBeforeDevice('geolocation')`
+ * would hang the job forever while the tray spins (owner 2026-11-30). Only a
+ * previously granted permission (or a cached fix) pins the story; otherwise it
+ * posts without a map pin.
  */
 export async function captureStoryPosition(): Promise<{ latitude: number; longitude: number } | null> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) return null;
 
+  try {
+    const status = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
+    if (status && status.state !== 'granted') return null;
+  } catch {
+    // permissions.query is missing or geolocation is not a PermissionName — try a silent read.
+  }
+
   return new Promise((resolve) => {
-    requestCurrentPosition(
-      (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude }),
-      () => resolve(null),
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
-    );
+    let settled = false;
+    const finish = (value: { latitude: number; longitude: number } | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(null), STORY_POSITION_DEADLINE_MS);
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (position) => finish({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        }),
+        () => finish(null),
+        { enableHighAccuracy: false, timeout: STORY_POSITION_DEADLINE_MS, maximumAge: 300_000 },
+      );
+    } catch {
+      finish(null);
+    }
   });
 }

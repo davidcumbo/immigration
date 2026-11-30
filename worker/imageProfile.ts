@@ -116,7 +116,14 @@ function measureWebp(b: Uint8Array): MeasuredImage | null {
   return null;
 }
 
-const HEIF_BRANDS = new Set(['avif', 'avis', 'heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1']);
+export const HEIF_BRANDS = new Set(['avif', 'avis', 'heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1']);
+
+/** True when the first 12 bytes look like a HEIF/HEIC/AVIF ftyp box (any brand we accept). */
+export function isHeifContainerHeader(bytes: Uint8Array): boolean {
+  return bytes.length >= 12
+    && ascii(bytes, 4, 4) === 'ftyp'
+    && HEIF_BRANDS.has(ascii(bytes, 8, 4));
+}
 
 /**
  * Identifies an image from its own bytes and reads its pixel dimensions.

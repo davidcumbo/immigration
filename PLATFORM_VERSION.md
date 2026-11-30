@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.262** |
-| **Name** | **Accompany toast before similar carousel** |
-| **Declared** | 2026-11-26 |
+| **Version** | **1.0.263** |
+| **Name** | **Turismo story publish never hangs on geo / HEIC** |
+| **Declared** | 2026-11-30 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.263 contents
+
+- Story publish no longer opens a geolocation permission dialog after the composer closes (hang forever in the tray)
+- HEIC/HEIF magic-byte check accepts real iPhone brands (`mif1`, `heix`, …); photos always re-encoded before upload
+- Story upload type errors keep actionable wording instead of only the generic tray sentence
 
 ## 1.0.262 contents
 

@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { prepareImageForUpload } from './imageCompression';
+import { isHeifFtypBrand, isHeifImageType } from './heifBrands';
 import { platformUrl } from './platform';
 
 export interface UploadResult {
@@ -49,7 +50,9 @@ const MAGIC_BYTES_CLIENT: Record<string, number[][]> = {
   'image/webp': [[0x52, 0x49, 0x46, 0x46], [0x57, 0x45, 0x42, 0x50]],
   'image/gif': [[0x47, 0x49, 0x46, 0x38, 0x37, 0x61], [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]],
   'image/avif': [[0x00, 0x00, 0x00, 0x00, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66]],
-  'image/heic': [[0x00, 0x00, 0x00, 0x00, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]],
+  // Exact brand match is not enough — real HEIC often uses mif1/heix (see heifBrands.ts).
+  'image/heic': [],
+  'image/heif': [],
   'video/mp4': [[0x00, 0x00, 0x00, 0x00, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6F, 0x6D]],
   'video/webm': [[0x1A, 0x45, 0xDF, 0xA3]],
   'video/quicktime': [[0x00, 0x00, 0x00, 0x00, 0x66, 0x74, 0x79, 0x70, 0x71, 0x74]],
@@ -67,34 +70,36 @@ const MAGIC_BYTES_CLIENT: Record<string, number[][]> = {
 async function validateMagicBytesClient(file: File, expectedType: string): Promise<boolean> {
   const headerSize = 16;
   const header = new Uint8Array(await file.slice(0, headerSize).arrayBuffer());
-  const signatures = MAGIC_BYTES_CLIENT[expectedType] || [];
-  
+  const type = expectedType.toLowerCase();
+  const signatures = MAGIC_BYTES_CLIENT[type] || [];
+
   for (const sig of signatures) {
-    if (sig.every((byte, i) => header[i] === byte)) return true;
+    if (sig.length > 0 && sig.every((byte, i) => header[i] === byte)) return true;
   }
-  
+
   // Offset signatures (WebP, AVIF, HEIC, MP4, etc.)
-  if (expectedType === 'image/webp' && header.length >= 12) {
+  if (type === 'image/webp' && header.length >= 12) {
     if (header[8] === 0x57 && header[9] === 0x45 && header[10] === 0x42 && header[11] === 0x50) return true;
   }
-  if ((expectedType === 'image/avif' || expectedType === 'image/heic') && header.length >= 12) {
-    const ftyp = String.fromCharCode(...header.slice(4, 12));
-    if (expectedType === 'image/avif' && ftyp.includes('avif')) return true;
-    if (expectedType === 'image/heic' && ftyp.includes('heic')) return true;
+  if (isHeifImageType(type) || type === 'image/avif') {
+    // AVIF is in the HEIF brand set; keep the dedicated type for callers that declare avif.
+    if (isHeifFtypBrand(header)) return true;
   }
-  if ((expectedType === 'video/mp4' || expectedType === 'video/quicktime' || expectedType === 'audio/mp4') && header.length >= 12) {
+  if ((type === 'video/mp4' || type === 'video/quicktime' || type === 'audio/mp4') && header.length >= 12) {
     const ftyp = String.fromCharCode(...header.slice(4, 8));
     if (ftyp === 'ftyp') return true;
   }
-  if (expectedType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+  if (type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
     if (header[0] === 0x50 && header[1] === 0x4B && header[2] === 0x03 && header[3] === 0x04) return true;
   }
-  
+
   return false;
 }
 
 /** Image formats a picked photo may have before the platform re-encodes it (crop + prepareUpload). */
-const PICKABLE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/heic']);
+const PICKABLE_IMAGE_TYPES = new Set([
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/heic', 'image/heif',
+]);
 /** Same ceiling as the Worker's upload route (MAX_UPLOAD_BYTES): a bigger photo is refused there anyway. */
 export const PICKED_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 

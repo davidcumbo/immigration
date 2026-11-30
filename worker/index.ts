@@ -193,6 +193,7 @@ import {
 import {
   IMAGE_HARD_LIMITS,
   IMAGE_PROFILES,
+  isHeifContainerHeader,
   judgeImage,
   measureImage,
   normalizeImage,
@@ -677,6 +678,8 @@ const AUDIO_UPLOAD_MAX_BYTES = 2 * 1024 * 1024;
 /** `audio/webm;codecs=opus` → `audio/webm`; empty → octet-stream (refused by the allow-list). */
 function normalizeUploadType(declared: string | null | undefined): string {
   const bare = (declared ?? "").split(";")[0].trim().toLowerCase();
+  // Browsers/OS often label the same iPhone container as heif or heic — one allow-list entry.
+  if (bare === "image/heif") return "image/heic";
   return bare || "application/octet-stream";
 }
 const SIGNED_URL_TTL = 3600; // private signed URLs valid for 1 hour
@@ -743,8 +746,12 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
     case "image/png": return hasPrefix(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     case "image/gif": return hasPrefix(bytes, [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) || hasPrefix(bytes, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
     case "image/webp": return hasPrefix(bytes, [0x52, 0x49, 0x46, 0x46]) && hasPrefix(bytes.slice(8), [0x57, 0x45, 0x42, 0x50]);
-    case "image/avif": return new TextDecoder().decode(bytes.slice(4, 12)).includes("avif");
-    case "image/heic": return new TextDecoder().decode(bytes.slice(4, 12)).includes("heic");
+    case "image/avif":
+    case "image/heic":
+    case "image/heif":
+      // Same brand set as measureImage (mif1/heix/…): a literal "heic" substring refused
+      // most real iPhone library photos and blocked story upload before R2.
+      return isHeifContainerHeader(bytes);
     case "video/webm":
     case "audio/webm": return hasPrefix(bytes, [0x1a, 0x45, 0xdf, 0xa3]);
     case "video/mp4":
