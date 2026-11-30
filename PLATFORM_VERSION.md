@@ -2,18 +2,20 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.265** |
-| **Name** | **Publish bar under stories + reflective photos** |
+| **Version** | **1.0.266** |
+| **Name** | **Publish progress under the Home mode bar** |
 | **Declared** | 2026-11-30 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
+## 1.0.266 contents
+
+- Upload progress sits under the Home mode bar (+ / messages / notifications), not under the stories band
+
 ## 1.0.265 contents
 
-- Upload progress sits under the stories band as a full-width strip, not a floating glass modal
-- Feed photos keep their real aspect; short landscapes fill leftover bands with a glass reflection of the same photo
-- Tray no longer labels photo/canvas TypeErrors as “Ligação instável”; retry copy is “A tentar de novo”
+- Upload progress as a full-width strip (not a floating glass modal); feed photos keep real aspect with glass reflection fill; photo TypeErrors are not labelled as network failures
 
 ## 1.0.264 contents
 

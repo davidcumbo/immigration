@@ -147,7 +147,7 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
   }, []);
 
   if (jobs.length === 0) return null;
-  // Home draws the bar under StoriesCoverflow (Feed.tsx). Effects still run here.
+  // Home draws the bar under the mode bar (Feed.tsx). Effects still run here.
   if (onHome) return null;
 
   return (

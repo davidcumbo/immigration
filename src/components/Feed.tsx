@@ -515,8 +515,6 @@ export function Feed() {
           platform's full content width — deliberately outside the max-w wrappers below,
           which cap everything else to the centered reading column. */}
       <StoriesCoverflow />
-      {/* Upload progress under the stories band — not a floating modal (owner 2026-11-30). */}
-      <PublishBar placement="home" />
 
       <div
         data-static-shell={showFeedSkeleton ? 'home-feed' : undefined}
@@ -649,6 +647,10 @@ export function Feed() {
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              {/* Upload progress under the + / messages / notifications row — not above it
+                  and not a floating modal (owner 2026-11-30). */}
+              <PublishBar placement="home" />
             </div>
 
             {/* "Novas publicações". A zero-height sticky strip just under the mode bar: the pill
