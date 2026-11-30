@@ -647,11 +647,11 @@ export function Feed() {
                   </motion.div>
                 )}
               </AnimatePresence>
-
-              {/* Upload progress under the + / messages / notifications row — not above it
-                  and not a floating modal (owner 2026-11-30). */}
-              <PublishBar placement="home" />
             </div>
+
+            {/* Upload progress below the mode bar, with a gap — never glued to the
+                + / messages / notifications card (owner 2026-11-30). */}
+            <PublishBar placement="home" />
 
             {/* "Novas publicações". A zero-height sticky strip just under the mode bar: the pill
                 floats over the feed and takes no room in it, so it can appear and go without

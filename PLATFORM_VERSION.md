@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.266** |
-| **Name** | **Publish progress under the Home mode bar** |
+| **Version** | **1.0.267** |
+| **Name** | **Publish progress separated from the mode bar** |
 | **Declared** | 2026-11-30 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.267 contents
+
+- Upload progress sits below the Home mode bar with a gap — its own card, not glued to + / messages / notifications
 
 ## 1.0.266 contents
 
