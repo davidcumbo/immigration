@@ -49,7 +49,7 @@ function viewPublished(job: PublishJob, navigate: NavigateFunction) {
 export type PublishBarPlacement = 'home' | 'float';
 
 /**
- * Full-width strip: thumbnail + keep-open copy + visible % + hairline progress.
+ * Full-width strip on the flat page canvas (no glass): thumbnail + keep-open + %.
  * Success clears itself after a few seconds. Failure keeps retry + close until the
  * creator starts another upload (engine dismisses failed cards on enqueue).
  * `home` sits below the Home mode bar with a gap; `float` is the sticky fallback off Home.
@@ -70,21 +70,21 @@ export function PublishBar({
 
   const sorted = [...jobs].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
 
-  // Always ultra-dark liquid glass (surface.css: Shorts upload strip) — not the light/pink
-  // card surface. Thumbnail stays post-card 4:5 at the current height (owner 2026-11-30).
+  // Flat page canvas — same #000 ultra-dark as the feed background, no glass / border /
+  // raised card (owner 2026-11-30: "ultra escura sem nenhum diferença com fundo").
+  // Thumbnail stays post-card 4:5 at the current height.
   const disc =
-    'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 !p-0 text-white transition-colors hover:bg-white/25';
+    'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 !p-0 text-white transition-colors hover:bg-white/20';
 
   return (
     <ol
       aria-label={t('publishTrayLabel')}
       data-always-dark=""
       className={cn(
-        'ui-liquid ui-liquid--dark ui-liquid--float z-[40] flex w-full flex-col overflow-hidden rounded-[var(--ui-radius)] text-white',
+        'z-[40] flex w-full flex-col bg-black text-white',
         placement === 'home'
           ? 'relative mt-2 mb-1 lg:mx-auto lg:max-w-[480px]'
           : 'pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] sm:inset-x-auto sm:left-3 sm:right-auto sm:w-full sm:max-w-md',
-        sorted.some((job) => job.status === 'failed') && 'ui-liquid--alert',
       )}
     >
       {sorted.map((job) => {
@@ -108,10 +108,10 @@ export function PublishBar({
             role={failed ? 'alert' : 'status'}
             data-testid="short-upload-card"
             data-status={job.status}
-            className="pointer-events-auto border-b border-white/10 last:border-b-0"
+            className="pointer-events-auto"
           >
             <div className="flex items-center gap-2.5 px-3 py-2">
-              <div className="relative h-10 aspect-[4/5] shrink-0 overflow-hidden rounded-[var(--ui-radius)] bg-black/60">
+              <div className="relative h-10 aspect-[4/5] shrink-0 overflow-hidden rounded-[var(--ui-radius)] bg-[#131315]">
                 {job.thumbnailUrl ? (
                   <>
                     <img
