@@ -5,9 +5,9 @@ import { supabase } from './supabase';
 // only because a radius search needs PostGIS (see
 // supabase/migrations/20260809120000_turismo_posts_geolocation.sql).
 //
-// A story's position is optional by design — the grid on /turismo is the primary surface
-// and must keep working when geolocation is refused. Only stories that carry coordinates
-// are ever returned here, so the map simply shows fewer stories than the grid.
+// A story's position is optional by design — the grid on /turismo is the primary surface.
+// Publish never requests location (owner 2026-11-30); only stories that already carry
+// coordinates from older rows (or another writer) appear on the map.
 
 export interface NearbyTurismoStory {
   id: string;
@@ -48,48 +48,10 @@ export async function getNearbyTurismoStories(
   return (data as NearbyTurismoStory[]) ?? [];
 }
 
-/** Hard cap so a stuck GPS / permission prompt can never block story upload. */
-export const STORY_POSITION_DEADLINE_MS = 2500;
-
 /**
- * One-shot position read for tagging a story at publish time.
- *
- * Never rejects and never opens the permission dialog: by the time the background
- * publisher runs, the composer is already closed, so `askBeforeDevice('geolocation')`
- * would hang the job forever while the tray spins (owner 2026-11-30). Only a
- * previously granted permission (or a cached fix) pins the story; otherwise it
- * posts without a map pin.
+ * Publish never tags a story with the device location (owner 2026-11-30).
+ * Kept as a no-op on the publish-queue deps so older outbox records / tests stay typed.
  */
 export async function captureStoryPosition(): Promise<{ latitude: number; longitude: number } | null> {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) return null;
-
-  try {
-    const status = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
-    if (status && status.state !== 'granted') return null;
-  } catch {
-    // permissions.query is missing or geolocation is not a PermissionName — try a silent read.
-  }
-
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (value: { latitude: number; longitude: number } | null) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(value);
-    };
-    const timer = setTimeout(() => finish(null), STORY_POSITION_DEADLINE_MS);
-    try {
-      navigator.geolocation.getCurrentPosition(
-        (position) => finish({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        }),
-        () => finish(null),
-        { enableHighAccuracy: false, timeout: STORY_POSITION_DEADLINE_MS, maximumAge: 300_000 },
-      );
-    } catch {
-      finish(null);
-    }
-  });
+  return null;
 }
