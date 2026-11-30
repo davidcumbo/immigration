@@ -184,8 +184,13 @@ function failureOf(error: unknown, kind: PublishKind): { message: string | null;
     if (errorCode(error)) return { message: shortsErrorMessage(error), key: null };
     if (error instanceof Error && error.message) return { message: error.message, key: null };
   }
-  // A story's other failures (the picture refused, the row refused) carry technical wording
-  // from the upload path or the database; the creator gets one plain sentence instead.
+  // Pass through actionable upload wording (type / magic bytes / storage); only collapse
+  // opaque database errors into the generic story sentence.
+  if (kind === 'story' && error instanceof Error && error.message) {
+    if (/match its type|Unsupported|storage_unavailable|too large|demasiado|não foi possível|File content/i.test(error.message)) {
+      return { message: error.message, key: null };
+    }
+  }
   return { message: null, key: kind === 'story' ? 'storyPublishErrGeneric' : 'shortsPublishErrGeneric' };
 }
 

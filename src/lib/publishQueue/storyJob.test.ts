@@ -173,7 +173,9 @@ describe('publishing a picture story in the background', () => {
     const id = enqueueStoryPublish({ userId: USER, type: 'image', description: '', main: picture });
     const failed = await settled(id);
     expect(failed.status).toBe('failed');
-    expect(failed.errorKey).toBe('storyPublishErrGeneric');
+    // Magic-byte / type failures keep their wording so the creator can act on them.
+    expect(failed.error).toMatch(/match its type/i);
+    expect(failed.errorKey).toBeNull();
     expect(failed.canRetry).toBe(true);
 
     retryPublish(id);

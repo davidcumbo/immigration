@@ -417,11 +417,17 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       if (!rendered) throw new Error(t('storyTextRenderFailed'));
       return asFile(rendered, 'story-poll');
     }
-    // A photo with no text is published as picked (the upload path compresses it).
-    if (mode === 'photo' && file && !hasStoryText(overlays)) return file;
+    // Always paint through the composition path so HEIC / odd MIME become a real
+    // JPEG/WebP before enqueue — a raw iPhone library file used to die on the
+    // client magic-byte check and never reach R2 (owner 2026-11-30).
     let background: StoryCompositionBackground;
+    let revoke: (() => void) | null = null;
     if (mode === 'photo' && mediaUrl) {
       background = { kind: 'photo', src: mediaUrl };
+    } else if (mode === 'photo' && file) {
+      const src = URL.createObjectURL(file);
+      revoke = () => URL.revokeObjectURL(src);
+      background = { kind: 'photo', src };
     } else {
       // The library photo at full size; if the catalog cannot be reached the story still
       // posts, on the same dark gradient the editor showed while it was loading.
@@ -430,9 +436,13 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         : null;
       background = entry ? { kind: 'canvas', entry } : { kind: 'gradient', background: DEFAULT_STORY_BACKGROUND };
     }
-    const rendered = await renderStoryCompositionToBlob(background, overlays);
-    if (!rendered) throw new Error(t('storyTextRenderFailed'));
-    return asFile(rendered, 'story');
+    try {
+      const rendered = await renderStoryCompositionToBlob(background, overlays);
+      if (!rendered) throw new Error(t('storyTextRenderFailed'));
+      return asFile(rendered, 'story');
+    } finally {
+      revoke?.();
+    }
   };
 
   /**
