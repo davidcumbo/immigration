@@ -30,14 +30,23 @@ export const errorCode = (error: unknown): string | undefined =>
     ? (error as { code: string }).code || undefined
     : undefined;
 
-/** The request never got an answer: offline, dropped, or the page was suspended mid-flight. */
+/**
+ * The request never got an answer: offline, dropped, or the page was suspended mid-flight.
+ *
+ * Do NOT treat every TypeError as network — canvas decode, createImageBitmap and similar
+ * throw TypeError for bad photos; labelling those "Ligação instável" lied to the creator
+ * while the radio was fine (owner 2026-11-30).
+ */
 export function isNetworkError(error: unknown): boolean {
-  if (error instanceof TypeError) return true;
   if (error instanceof MediaUploadError) return false;
   const err = error as { name?: string; message?: string; code?: string } | null;
   if (!err) return false;
+  // AbortError from fetch usually means the browser dropped the request (timeout / offline).
+  // Job cancel uses Cancelled, not AbortError.
   if (err.name === 'AbortError') return true;
-  return !err.code && /failed to fetch|network|load failed|fetch failed/i.test(err.message ?? '');
+  const message = err.message ?? '';
+  if (!message) return false;
+  return /failed to fetch|networkerror|network request failed|load failed|fetch failed|the internet connection appears to be offline|err_internet_disconnected|err_connection_|err_network_changed/i.test(message);
 }
 
 /** Worth another attempt on its own. A refusal (permission, quota, a rejected file) never is. */

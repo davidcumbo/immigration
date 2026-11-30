@@ -20,6 +20,7 @@ import { lapKey, maxExtraLaps, withLaps } from '../lib/feedLaps';
 import { openingItems } from '../lib/openingMedia';
 import { warmCanvasEntries } from '../lib/canvas/catalog';
 import { StoriesCoverflow } from './StoriesCoverflow';
+import { PublishBar } from './publish/PublishBar';
 import { StoryComposer } from './StoryComposer';
 import { CreatePostModal } from './CreatePostModal';
 import { TurismoFeedCard } from './TurismoFeedCard';
@@ -514,6 +515,8 @@ export function Feed() {
           platform's full content width — deliberately outside the max-w wrappers below,
           which cap everything else to the centered reading column. */}
       <StoriesCoverflow />
+      {/* Upload progress under the stories band — not a floating modal (owner 2026-11-30). */}
+      <PublishBar placement="home" />
 
       <div
         data-static-shell={showFeedSkeleton ? 'home-feed' : undefined}
