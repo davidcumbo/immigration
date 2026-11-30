@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useNavigate, type NavigateFunction } from 'react-router-dom';
-import { AlertCircle, Bell, CheckCircle2, Film, RotateCw, WifiOff } from 'lucide-react';
+import { AlertCircle, Bell, CheckCircle2, Film, RotateCw, WifiOff, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import {
@@ -50,7 +50,8 @@ export type PublishBarPlacement = 'home' | 'float';
 
 /**
  * Full-width strip: thumbnail + keep-open copy + visible % + hairline progress.
- * No close button — success clears itself after a few seconds (PublishTray).
+ * Success clears itself after a few seconds. Failure keeps retry + close until the
+ * creator starts another upload (engine dismisses failed cards on enqueue).
  * `home` sits below the Home mode bar with a gap; `float` is the sticky fallback off Home.
  */
 export function PublishBar({
@@ -198,6 +199,17 @@ export function PublishBar({
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent !p-0 text-black transition-colors hover:bg-accent-hover"
                 >
                   <RotateCw size={14} strokeWidth={2.75} />
+                </button>
+              )}
+              {failed && (
+                <button
+                  type="button"
+                  onClick={() => dismissPublish(job.id)}
+                  aria-label={t('shortsPublishDiscard')}
+                  title={t('shortsPublishDiscard')}
+                  className={disc}
+                >
+                  <X size={14} />
                 </button>
               )}
             </div>

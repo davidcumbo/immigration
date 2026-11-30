@@ -347,6 +347,11 @@ function enqueue(record: OutboxRecord, options: {
   /** A video to take the tray's thumbnail (and a Short's poster) from while it is prepared. */
   thumbnailFrom?: File | null;
 }): string {
+  // A new upload replaces failed cards in the tray (owner 2026-11-30): retry/close stay
+  // on a failure until the creator starts another post over them.
+  for (const job of getPublishJobs()) {
+    if (job.status === 'failed') dismissPublish(job.id);
+  }
   const entry: Entry = {
     record,
     prepare: options.prepare ?? null,
