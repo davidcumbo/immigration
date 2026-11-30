@@ -49,7 +49,7 @@ function viewPublished(job: PublishJob, navigate: NavigateFunction) {
 export type PublishBarPlacement = 'home' | 'float';
 
 /**
- * Instagram-style strip: thumbnail + “keep open · %” + hairline progress.
+ * Full-width strip under stories: thumbnail + “keep open · %” + hairline progress.
  * `home` sits under the stories band; `float` is the sticky fallback off Home.
  */
 export function PublishBar({
