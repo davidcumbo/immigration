@@ -70,18 +70,21 @@ export function PublishBar({
 
   const sorted = [...jobs].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
 
-  // Same surface as feed cards: ultra-dark / white / pink via --color-surface (owner 2026-11-30).
+  // Always ultra-dark liquid glass (surface.css: Shorts upload strip) — not the light/pink
+  // card surface. Thumbnail stays post-card 4:5 at the current height (owner 2026-11-30).
   const disc =
-    'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground/10 !p-0 text-foreground transition-colors hover:bg-foreground/15';
+    'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 !p-0 text-white transition-colors hover:bg-white/25';
 
   return (
     <ol
       aria-label={t('publishTrayLabel')}
+      data-always-dark=""
       className={cn(
-        'ui-card ui-card--flush z-[40] flex w-full flex-col',
+        'ui-liquid ui-liquid--dark ui-liquid--float z-[40] flex w-full flex-col overflow-hidden rounded-[var(--ui-radius)] text-white',
         placement === 'home'
           ? 'relative mt-2 mb-1 lg:mx-auto lg:max-w-[480px]'
           : 'pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] sm:inset-x-auto sm:left-3 sm:right-auto sm:w-full sm:max-w-md',
+        sorted.some((job) => job.status === 'failed') && 'ui-liquid--alert',
       )}
     >
       {sorted.map((job) => {
@@ -105,10 +108,10 @@ export function PublishBar({
             role={failed ? 'alert' : 'status'}
             data-testid="short-upload-card"
             data-status={job.status}
-            className="pointer-events-auto border-b border-border last:border-b-0"
+            className="pointer-events-auto border-b border-white/10 last:border-b-0"
           >
             <div className="flex items-center gap-2.5 px-3 py-2">
-              <div className="relative h-10 aspect-[4/5] shrink-0 overflow-hidden rounded-[var(--ui-radius)] bg-surface-2">
+              <div className="relative h-10 aspect-[4/5] shrink-0 overflow-hidden rounded-[var(--ui-radius)] bg-black/60">
                 {job.thumbnailUrl ? (
                   <>
                     <img
@@ -124,12 +127,12 @@ export function PublishBar({
                     />
                   </>
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+                  <span className="flex h-full w-full items-center justify-center text-white/70">
                     <Film size={14} aria-hidden="true" />
                   </span>
                 )}
                 {succeeded && (
-                  <span className="absolute inset-0 z-[2] flex items-center justify-center bg-background/55" aria-hidden="true">
+                  <span className="absolute inset-0 z-[2] flex items-center justify-center bg-black/45" aria-hidden="true">
                     <CheckCircle2 size={16} className="text-accent" />
                   </span>
                 )}
@@ -141,7 +144,7 @@ export function PublishBar({
                     title={line}
                     className={cn(
                       'flex min-w-0 flex-1 items-start gap-1 text-[13px] font-semibold leading-4',
-                      failed ? 'text-error' : 'text-foreground',
+                      failed ? 'text-error' : 'text-white',
                     )}
                   >
                     {running && offline && <WifiOff size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
@@ -149,13 +152,13 @@ export function PublishBar({
                     <span className={cn('min-w-0', !failed && 'truncate')}>{line}</span>
                   </span>
                   {running && (
-                    <span className="shrink-0 tabular-nums text-[13px] font-black leading-4 text-foreground" aria-hidden="true">
+                    <span className="shrink-0 tabular-nums text-[13px] font-black leading-4 text-white" aria-hidden="true">
                       {percent}%
                     </span>
                   )}
                 </div>
                 {running && (
-                  <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-foreground/15" aria-hidden="true">
+                  <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-white/15" aria-hidden="true">
                     <div
                       className={cn(
                         'h-full rounded-full bg-accent transition-[width] duration-300',

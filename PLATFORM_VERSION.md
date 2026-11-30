@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.272** |
-| **Name** | **Upload thumbnail matches post-card 4:5** |
+| **Version** | **1.0.273** |
+| **Name** | **Ultra-dark upload progress card** |
 | **Declared** | 2026-11-30 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.273 contents
+
+- Upload progress card is always ultra-dark liquid glass; thumbnail stays post-card 4:5 at the current height
 
 ## 1.0.272 contents
 
