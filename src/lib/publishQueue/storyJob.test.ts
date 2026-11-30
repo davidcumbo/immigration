@@ -88,8 +88,9 @@ describe('publishing a picture story in the background', () => {
     const row = vi.mocked(deps.insertStory).mock.calls[0][0];
     expect(row).toMatchObject({
       userId: USER, mediaUrl: 'https://media.example/stories/a.webp', description: 'Luanda à noite',
-      mediaType: 'image', position: { latitude: -8.83, longitude: 13.24 },
+      mediaType: 'image', position: null,
     });
+    expect(deps.captureStoryPosition).not.toHaveBeenCalled();
     expect(job.result).toEqual(expect.objectContaining({
       id: row.id,
       status: 'published',
@@ -141,10 +142,9 @@ describe('publishing a picture story in the background', () => {
     expect(deps.createStoryPoll).toHaveBeenCalledTimes(2);
   });
 
-  it('asks for the position once and posts without a pin when it is refused', async () => {
+  it('never asks for location and posts without a pin', async () => {
     let inserts = 0;
     const { deps } = fakes({
-      captureStoryPosition: vi.fn(async () => null),
       insertStory: vi.fn(async () => {
         inserts++;
         if (inserts === 1) throw new TypeError('Failed to fetch');
@@ -155,7 +155,7 @@ describe('publishing a picture story in the background', () => {
     const job = await settled(enqueueStoryPublish({ userId: USER, type: 'image', description: '', main: picture }));
 
     expect(job.status).toBe('succeeded');
-    expect(deps.captureStoryPosition).toHaveBeenCalledTimes(1);
+    expect(deps.captureStoryPosition).not.toHaveBeenCalled();
     expect(vi.mocked(deps.insertStory).mock.calls[1][0].position).toBeNull();
   });
 
@@ -208,7 +208,7 @@ describe('publishing a video story in the background', () => {
     expect(vi.mocked(deps.uploadStoryVideo).mock.calls[0][0].file).toBe(video);
     expect(deps.uploadStoryPoster).toHaveBeenCalledWith('story-1', poster);
     expect(deps.publishStoryVideo).toHaveBeenCalledWith({
-      storyId: 'story-1', description: 'Na praia', latitude: -8.83, longitude: 13.24,
+      storyId: 'story-1', description: 'Na praia', latitude: null, longitude: null,
     });
   });
 

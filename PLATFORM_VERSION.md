@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.263** |
-| **Name** | **Turismo story publish never hangs on geo / HEIC** |
+| **Version** | **1.0.264** |
+| **Name** | **Story publish never asks for location** |
 | **Declared** | 2026-11-30 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.264 contents
+
+- Publishing a turismo story never requests device location (no pin, no permission prompt)
 
 ## 1.0.263 contents
 

@@ -125,12 +125,10 @@ async function runPicture(ctx: JobContext, draft: StoryPublishDraft): Promise<Jo
 
 export async function runStory(ctx: JobContext): Promise<JobResult> {
   const draft = ctx.record.story!;
-  // The map pin. Asked once, as the job starts — while the creator is most likely still
-  // here — and kept; a refusal (or no answer within the browser's timeout) posts the story
-  // without a pin, exactly as before.
+  // Stories never ask for location on publish (owner 2026-11-30). Map pins stay optional
+  // for older rows / other writers; this path always posts without a pin.
   if (!draft.positionAsked) {
-    ctx.setStatus('uploading');
-    draft.position = await ctx.deps.captureStoryPosition().catch(() => null);
+    draft.position = null;
     draft.positionAsked = true;
     ctx.persist();
   }
