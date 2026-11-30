@@ -11,7 +11,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.265 contents
 
-- Upload progress sits under the stories band (Instagram-style strip), not a floating glass modal
+- Upload progress sits under the stories band as a full-width strip, not a floating glass modal
 - Feed photos keep their real aspect; short landscapes fill leftover bands with a glass reflection of the same photo
 - Tray no longer labels photo/canvas TypeErrors as “Ligação instável”; retry copy is “A tentar de novo”
 
