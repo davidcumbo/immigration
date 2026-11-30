@@ -12,6 +12,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 ## 1.0.269 contents
 
 - Upload progress card uses `ui-card` surface tokens: ultra-dark / white / pink with the active appearance mode
+- Progress % is always visible; no close (X) button — success clears itself after a few seconds
 
 ## 1.0.268 contents
 

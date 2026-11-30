@@ -13,8 +13,8 @@ import { requestNotificationPermission } from '../../lib/permissionAsk';
 import { openStory } from '../../lib/storyOpen';
 import { PublishBar } from './PublishBar';
 
-/** How long a success stays on screen once the creator can actually see it. */
-const SUCCESS_VISIBLE_MS = 12_000;
+/** How long a success stays on screen once the creator can actually see it (no close button). */
+const SUCCESS_VISIBLE_MS = 4_000;
 
 function wordsFor(job: PublishJob, t: (key: string) => string) {
   const live = job.result?.status === 'published';

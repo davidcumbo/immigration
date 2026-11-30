@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { useNavigate, type NavigateFunction } from 'react-router-dom';
-import { AlertCircle, Bell, CheckCircle2, Film, RotateCw, WifiOff, X } from 'lucide-react';
+import { AlertCircle, Bell, CheckCircle2, Film, RotateCw, WifiOff } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import {
   getPublishJobs, isActiveJob, subscribePublishJobs,
   type PublishJob, type PublishStatus,
 } from '../../lib/publishQueue/store';
-import { cancelPublish, dismissPublish, retryPublish } from '../../lib/publishQueue/engine';
+import { dismissPublish, retryPublish } from '../../lib/publishQueue/engine';
 import { mediaSrc } from '../../lib/platform';
 import { openStory } from '../../lib/storyOpen';
 
@@ -49,9 +49,9 @@ function viewPublished(job: PublishJob, navigate: NavigateFunction) {
 export type PublishBarPlacement = 'home' | 'float';
 
 /**
- * Full-width strip: thumbnail + “keep open · %” + hairline progress.
- * `home` sits below the Home mode bar with a gap (never glued to it);
- * `float` is the sticky fallback off Home.
+ * Full-width strip: thumbnail + keep-open copy + visible % + hairline progress.
+ * No close button — success clears itself after a few seconds (PublishTray).
+ * `home` sits below the Home mode bar with a gap; `float` is the sticky fallback off Home.
  */
 export function PublishBar({
   placement,
@@ -93,9 +93,7 @@ export function PublishBar({
         const phase = t(PHASE_KEY[job.status] ?? 'shortsPublishUploading');
         const keepOpen = t('publishKeepOpenToFinish') || 'Keep the app open to finish posting';
         const line = running
-          ? (offline
-            ? `${phase} · ${percent}%`
-            : `${keepOpen} · ${percent}%`)
+          ? (offline ? phase : keepOpen)
           : succeeded
             ? `${words.done}${words.doneDetail ? ` · ${words.doneDetail}` : ''}`
             : (job.error ?? t(job.errorKey ?? 'shortsPublishErrGeneric'));
@@ -137,17 +135,24 @@ export function PublishBar({
               </div>
 
               <div className="min-w-0 flex-1">
-                <span
-                  title={line}
-                  className={cn(
-                    'flex min-w-0 items-start gap-1 text-[13px] font-semibold leading-4',
-                    failed ? 'text-error' : 'text-foreground',
+                <div className="flex min-w-0 items-start gap-2">
+                  <span
+                    title={line}
+                    className={cn(
+                      'flex min-w-0 flex-1 items-start gap-1 text-[13px] font-semibold leading-4',
+                      failed ? 'text-error' : 'text-foreground',
+                    )}
+                  >
+                    {running && offline && <WifiOff size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
+                    {failed && <AlertCircle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
+                    <span className={cn('min-w-0', !failed && 'truncate')}>{line}</span>
+                  </span>
+                  {running && (
+                    <span className="shrink-0 tabular-nums text-[13px] font-black leading-4 text-foreground" aria-hidden="true">
+                      {percent}%
+                    </span>
                   )}
-                >
-                  {running && offline && <WifiOff size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
-                  {failed && <AlertCircle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
-                  <span className={cn('min-w-0', !failed && 'truncate')}>{line}</span>
-                </span>
+                </div>
                 {running && (
                   <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-foreground/15" aria-hidden="true">
                     <div
@@ -195,21 +200,6 @@ export function PublishBar({
                   <RotateCw size={14} strokeWidth={2.75} />
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  if (running) {
-                    if (window.confirm(t('shortComposerCancelConfirm'))) cancelPublish(job.id);
-                    return;
-                  }
-                  dismissPublish(job.id);
-                }}
-                aria-label={running ? t('shortComposerCancelUpload') : (failed ? t('shortsPublishDiscard') : t('close'))}
-                title={running ? t('shortComposerCancelUpload') : (failed ? t('shortsPublishDiscard') : t('close'))}
-                className={disc}
-              >
-                <X size={14} />
-              </button>
             </div>
           </li>
         );
