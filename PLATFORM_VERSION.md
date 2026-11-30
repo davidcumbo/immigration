@@ -2,17 +2,21 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.269** |
-| **Name** | **Publish progress card follows appearance modes** |
+| **Version** | **1.0.270** |
+| **Name** | **Failed upload keeps retry/close until the next upload** |
 | **Declared** | 2026-11-30 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
+## 1.0.270 contents
+
+- Failed publish cards keep retry + close; starting another upload dismisses them
+
 ## 1.0.269 contents
 
 - Upload progress card uses `ui-card` surface tokens: ultra-dark / white / pink with the active appearance mode
-- Progress % is always visible; no close (X) button — success clears itself after a few seconds
+- Progress % is always visible; success clears itself after a few seconds (no X while running)
 
 ## 1.0.268 contents
 

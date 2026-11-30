@@ -315,6 +315,24 @@ describe('publishing a Short in the background', () => {
 
     expect(order).toEqual(['start:page-1', 'end:page-1', 'start:page-2', 'end:page-2']);
   });
+
+  it('clears a failed card when another upload starts over it', async () => {
+    const { deps } = fakes({
+      startUpload: vi.fn(async () => { throw new ShortUploadError('Falha de rede ao enviar o vídeo.', undefined, true); }),
+    });
+    configurePublishQueueForTests(deps);
+
+    const failed = await settled(enqueueShortPublish({ userId: USER, source, prepare: prepareTo(optimised), draft }));
+    expect(failed.status).toBe('failed');
+    expect(getPublishJobs().some((job) => job.id === failed.id && job.status === 'failed')).toBe(true);
+
+    const nextId = enqueueShortPublish({
+      userId: USER, source, prepare: prepareTo(optimised), draft: { ...draft, pageId: 'page-2' },
+    });
+    expect(getPublishJobs().some((job) => job.id === failed.id)).toBe(false);
+    expect(getPublishJobs().some((job) => job.id === nextId)).toBe(true);
+    await settled(nextId);
+  });
 });
 
 describe('the outbox: carrying on after the app was closed', () => {
