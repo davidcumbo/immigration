@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { useNavigate, type NavigateFunction } from 'react-router-dom';
-import { AlertCircle, Bell, CheckCircle2, Film, RotateCw, WifiOff, X } from 'lucide-react';
+import { AlertCircle, Bell, CheckCircle2, Film, RotateCw, WifiOff } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import {
   getPublishJobs, isActiveJob, subscribePublishJobs,
   type PublishJob, type PublishStatus,
 } from '../../lib/publishQueue/store';
-import { cancelPublish, dismissPublish, retryPublish } from '../../lib/publishQueue/engine';
+import { dismissPublish, retryPublish } from '../../lib/publishQueue/engine';
 import { mediaSrc } from '../../lib/platform';
 import { openStory } from '../../lib/storyOpen';
 
@@ -49,9 +49,9 @@ function viewPublished(job: PublishJob, navigate: NavigateFunction) {
 export type PublishBarPlacement = 'home' | 'float';
 
 /**
- * Full-width strip: thumbnail + “keep open · %” + hairline progress.
- * `home` sits below the Home mode bar with a gap (never glued to it);
- * `float` is the sticky fallback off Home.
+ * Full-width strip: thumbnail + keep-open copy + visible % + hairline progress.
+ * No close button — success clears itself after a few seconds (PublishTray).
+ * `home` sits below the Home mode bar with a gap; `float` is the sticky fallback off Home.
  */
 export function PublishBar({
   placement,
@@ -69,14 +69,18 @@ export function PublishBar({
 
   const sorted = [...jobs].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
 
+  // Same surface as feed cards: ultra-dark / white / pink via --color-surface (owner 2026-11-30).
+  const disc =
+    'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground/10 !p-0 text-foreground transition-colors hover:bg-foreground/15';
+
   return (
     <ol
       aria-label={t('publishTrayLabel')}
       className={cn(
-        'z-[40] flex w-full flex-col',
+        'ui-card ui-card--flush z-[40] flex w-full flex-col',
         placement === 'home'
-          ? 'relative mt-2 mb-1 overflow-hidden rounded-[var(--ui-radius)] border border-border/60 bg-surface lg:mx-auto lg:max-w-[480px]'
-          : 'pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] px-0 sm:inset-x-auto sm:left-0 sm:right-auto sm:w-full sm:max-w-md',
+          ? 'relative mt-2 mb-1 lg:mx-auto lg:max-w-[480px]'
+          : 'pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] sm:inset-x-auto sm:left-3 sm:right-auto sm:w-full sm:max-w-md',
       )}
     >
       {sorted.map((job) => {
@@ -89,9 +93,7 @@ export function PublishBar({
         const phase = t(PHASE_KEY[job.status] ?? 'shortsPublishUploading');
         const keepOpen = t('publishKeepOpenToFinish') || 'Keep the app open to finish posting';
         const line = running
-          ? (offline
-            ? `${phase} · ${percent}%`
-            : `${keepOpen} · ${percent}%`)
+          ? (offline ? phase : keepOpen)
           : succeeded
             ? `${words.done}${words.doneDetail ? ` · ${words.doneDetail}` : ''}`
             : (job.error ?? t(job.errorKey ?? 'shortsPublishErrGeneric'));
@@ -102,13 +104,10 @@ export function PublishBar({
             role={failed ? 'alert' : 'status'}
             data-testid="short-upload-card"
             data-status={job.status}
-            className={cn(
-              'pointer-events-auto border-b border-border/40 last:border-b-0',
-              placement === 'float' && 'border-y border-border/60 bg-background/95 backdrop-blur-md',
-            )}
+            className="pointer-events-auto border-b border-border last:border-b-0"
           >
             <div className="flex items-center gap-2.5 px-3 py-2">
-              <div className="relative h-11 w-9 shrink-0 overflow-hidden rounded-[4px] bg-black">
+              <div className="relative h-11 w-9 shrink-0 overflow-hidden rounded-[4px] bg-surface-2">
                 {job.thumbnailUrl ? (
                   <>
                     <img
@@ -124,31 +123,38 @@ export function PublishBar({
                     />
                   </>
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center text-white/70">
+                  <span className="flex h-full w-full items-center justify-center text-muted-foreground">
                     <Film size={14} aria-hidden="true" />
                   </span>
                 )}
                 {succeeded && (
-                  <span className="absolute inset-0 z-[2] flex items-center justify-center bg-black/45" aria-hidden="true">
+                  <span className="absolute inset-0 z-[2] flex items-center justify-center bg-background/55" aria-hidden="true">
                     <CheckCircle2 size={16} className="text-accent" />
                   </span>
                 )}
               </div>
 
               <div className="min-w-0 flex-1">
-                <span
-                  title={line}
-                  className={cn(
-                    'flex min-w-0 items-start gap-1 text-[13px] font-semibold leading-4',
-                    failed ? 'text-error' : 'text-foreground',
+                <div className="flex min-w-0 items-start gap-2">
+                  <span
+                    title={line}
+                    className={cn(
+                      'flex min-w-0 flex-1 items-start gap-1 text-[13px] font-semibold leading-4',
+                      failed ? 'text-error' : 'text-foreground',
+                    )}
+                  >
+                    {running && offline && <WifiOff size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
+                    {failed && <AlertCircle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
+                    <span className={cn('min-w-0', !failed && 'truncate')}>{line}</span>
+                  </span>
+                  {running && (
+                    <span className="shrink-0 tabular-nums text-[13px] font-black leading-4 text-foreground" aria-hidden="true">
+                      {percent}%
+                    </span>
                   )}
-                >
-                  {running && offline && <WifiOff size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
-                  {failed && <AlertCircle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
-                  <span className={cn('min-w-0', !failed && 'truncate')}>{line}</span>
-                </span>
+                </div>
                 {running && (
-                  <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-white/15" aria-hidden="true">
+                  <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-foreground/15" aria-hidden="true">
                     <div
                       className={cn(
                         'h-full rounded-full bg-accent transition-[width] duration-300',
@@ -166,7 +172,7 @@ export function PublishBar({
                   onClick={onAskNotifications}
                   aria-label={t('shortsPublishNotifyMe')}
                   title={t('shortsPublishNotifyMe')}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 !p-0 text-foreground transition-colors hover:bg-white/20"
+                  className={disc}
                 >
                   <Bell size={14} />
                 </button>
@@ -194,21 +200,6 @@ export function PublishBar({
                   <RotateCw size={14} strokeWidth={2.75} />
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  if (running) {
-                    if (window.confirm(t('shortComposerCancelConfirm'))) cancelPublish(job.id);
-                    return;
-                  }
-                  dismissPublish(job.id);
-                }}
-                aria-label={running ? t('shortComposerCancelUpload') : (failed ? t('shortsPublishDiscard') : t('close'))}
-                title={running ? t('shortComposerCancelUpload') : (failed ? t('shortsPublishDiscard') : t('close'))}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 !p-0 text-foreground transition-colors hover:bg-white/20"
-              >
-                <X size={14} />
-              </button>
             </div>
           </li>
         );
