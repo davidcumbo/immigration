@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.264** |
-| **Name** | **Story publish never asks for location** |
+| **Version** | **1.0.265** |
+| **Name** | **Publish bar under stories + reflective photos** |
 | **Declared** | 2026-11-30 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.265 contents
+
+- Upload progress sits under the stories band (Instagram-style strip), not a floating glass modal
+- Feed photos keep their real aspect; short landscapes fill leftover bands with a glass reflection of the same photo
+- Tray no longer labels photo/canvas TypeErrors as “Ligação instável”; retry copy is “A tentar de novo”
 
 ## 1.0.264 contents
 

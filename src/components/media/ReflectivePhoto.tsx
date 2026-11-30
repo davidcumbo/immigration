@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react';
+import { mediaSrc } from '../../lib/platform';
+import { cn } from '../../lib/utils';
+import { useDataSaver } from './HeldPhoto';
+
+/**
+ * Feed photo inside a fixed frame (e.g. 4:5): the image keeps its real aspect
+ * (`object-contain`), and any leftover band is a frosted glass wash of the same
+ * photo — never a black letterbox and never a crop of a short landscape.
+ */
+export function ReflectivePhoto({
+  src,
+  alt,
+  className,
+  eager = false,
+}: {
+  src: unknown;
+  alt: string;
+  className?: string;
+  eager?: boolean;
+}) {
+  const saver = useDataSaver();
+  const safe = mediaSrc(src);
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { setOpened(false); }, [safe]);
+
+  if (!safe) return null;
+
+  if (saver && !opened) {
+    return (
+      <button
+        type="button"
+        className={cn('bg-surface', className)}
+        aria-label={alt}
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpened(true);
+        }}
+      />
+    );
+  }
+
+  const load = eager && !saver ? 'eager' as const : 'lazy' as const;
+  const priority = eager && !saver ? 'high' as const : 'auto' as const;
+
+  return (
+    <div className={cn('relative overflow-hidden bg-black', className)}>
+      <img
+        src={safe}
+        alt=""
+        aria-hidden
+        referrerPolicy="no-referrer"
+        loading={load}
+        decoding="async"
+        className="pointer-events-none absolute inset-0 h-full w-full scale-[1.35] object-cover blur-2xl brightness-[0.72] saturate-150"
+      />
+      <div
+        className="pointer-events-none absolute inset-0 bg-black/30 backdrop-blur-md backdrop-saturate-150"
+        aria-hidden
+      />
+      <img
+        src={safe}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        loading={load}
+        fetchPriority={priority}
+        decoding="async"
+        className="relative z-[1] h-full w-full object-contain"
+      />
+    </div>
+  );
+}

@@ -1,5 +1,5 @@
 import { preloadOpeningImages } from '../lib/openingMedia';
-import { HeldPhoto } from './media/HeldPhoto';
+import { ReflectivePhoto } from './media/ReflectivePhoto';
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { createPortal } from 'react-dom';
@@ -236,10 +236,9 @@ const PostCardImpl: React.FC<{
    * carousel and the only place an image is allowed — slides carry text only.
    *
    * `fillHeight` is only set for the feed card's fixed-height carousel (see
-   * below): the cover then fills the box (`object-cover`, split with any text)
-   * instead of its normal free-standing sizing (`object-contain`, capped at
-   * 600px) used by the plain non-carousel post, which remains unaffected by
-   * the fixed feed-card height.
+   * below): the cover then fills the box. Uploaded photos keep their real
+   * aspect inside that box (`object-contain`); leftover bands are a glass
+   * reflection of the same photo — never a crop of a short landscape.
    */
   // Resolved lazily and only when the post actually has one — every other post pays
   // nothing for this (React Query's `enabled: !!id` short-circuits the fetch).
@@ -299,11 +298,11 @@ const PostCardImpl: React.FC<{
                 : 'aspect-[4/5]'
             )}
           >
-            <HeldPhoto
+            <ReflectivePhoto
               src={post.image}
               alt={t('postAlt')}
               eager={priority}
-              className="h-full w-full object-cover"
+              className="h-full w-full"
             />
           </div>
         )}
