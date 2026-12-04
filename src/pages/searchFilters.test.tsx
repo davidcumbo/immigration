@@ -26,6 +26,8 @@ vi.mock('../components/shorts/ShortsBrowseGrid', () => ({ ShortsBrowseGrid: () =
 vi.mock('../components/ads/CompactAdCard', () => ({ CompactAdCard: () => null }));
 vi.mock('../components/Avatar', () => ({ Avatar: () => <span /> }));
 vi.mock('../components/AccompanyButton', () => ({ AccompanyButton: () => <span /> }));
+// Filter tests do not exercise discovery rails; they need QueryClient via useDiscoveryMix.
+vi.mock('../components/SearchDiscoveryRails', () => ({ SearchDiscoveryRails: () => null }));
 
 import { SearchPage } from './SearchPage';
 
