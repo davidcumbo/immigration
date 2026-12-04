@@ -50,7 +50,7 @@ const topic = {
 };
 
 describe('GroupTopicFeedCard', () => {
-  it('centres a short coloured face and keeps the CTA beside the group name', () => {
+  it('centres a short coloured face with Aceder top-right inside and the group name under', () => {
     act(() => {
       root.render(
         <MemoryRouter>
@@ -58,6 +58,9 @@ describe('GroupTopicFeedCard', () => {
         </MemoryRouter>,
       );
     });
+    const cardRoot = host.firstElementChild as HTMLElement;
+    expect(cardRoot?.className).toMatch(/\bw-full\b/);
+    expect(cardRoot?.className).toMatch(/\bmin-w-0\b/);
     const link = host.querySelector('a');
     expect(link?.getAttribute('href')).toBe(
       `/chat-group/${topic.group_id}?topic=${topic.id}`,
@@ -74,17 +77,20 @@ describe('GroupTopicFeedCard', () => {
     const participantImgs = imgs.filter((img) => (img.getAttribute('src') || '').includes('/a'));
     expect(participantImgs).toHaveLength(2);
     expect(participantImgs.every((img) => face?.contains(img))).toBe(true);
-    // Group avatar sits over the coloured face (top-left).
-    expect(face?.querySelector('.absolute.-left-1.-top-1')).toBeTruthy();
-    const under = [...host.querySelectorAll('p')].find((p) => p.textContent === 'Lisboa Community');
-    expect(under).toBeTruthy();
-    expect(face?.contains(under!)).toBe(false);
-    expect(under?.parentElement?.textContent).toContain('groupTopicFeedAccess');
+    // Avatar top-left, Aceder top-right — both inside the coloured face.
+    expect(face?.querySelector('.absolute.left-2.top-2')).toBeTruthy();
     const access = [...host.querySelectorAll('span')].find((el) => el.textContent === 'groupTopicFeedAccess');
     expect(access).toBeTruthy();
+    expect(face?.contains(access!)).toBe(true);
+    expect(access?.className).toMatch(/absolute/);
+    expect(access?.className).toMatch(/right-2/);
+    expect(access?.className).toMatch(/top-2/);
     expect(access?.className).toMatch(/bg-transparent/);
     expect(access?.className).toMatch(/border-0/);
     expect(access?.getAttribute('style') || '').not.toMatch(/background-color/);
+    const under = [...host.querySelectorAll('p')].find((p) => p.textContent === 'Lisboa Community');
+    expect(under).toBeTruthy();
+    expect(face?.contains(under!)).toBe(false);
   });
 
   it('uses a trending eyebrow for sparse non-member topics', () => {

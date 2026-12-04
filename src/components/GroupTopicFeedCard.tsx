@@ -40,9 +40,10 @@ function groupAvatarParts(topic: TopicCard): {
 }
 
 /**
- * One group theme in the Home Feed: a short coloured face with the group's
- * avatar pinned top-left over the card, the topic name centred, optional
- * mutual-companion faces, and the group name + access CTA on one row.
+ * One group theme in the Home Feed and Search: a short coloured face with the
+ * group's avatar top-left, Aceder top-right inside the face, the topic name
+ * centred, optional mutual-companion faces, and the group name under the card.
+ * Width matches PostCard / SearchDiscoveryRails — fill the column, never a chip.
  */
 export function GroupTopicFeedCard({
   topic,
@@ -73,19 +74,19 @@ export function GroupTopicFeedCard({
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.14 }}
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
-      className={cn('mb-4', className)}
+      className={cn('mb-4 w-full min-w-0', className)}
     >
       <Link
         to={groupTopicChatHref(topic)}
-        className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="block w-full min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         aria-label={`${topic.name}${topic.group_name ? ` — ${topic.group_name}` : ''}`}
       >
         <div
-          className="relative overflow-visible rounded-sm border border-border px-3 pb-3 pt-3.5 text-center sm:px-4 sm:pb-3.5 sm:pt-4"
+          className="relative w-full overflow-hidden rounded-sm border border-border px-3 pb-3 pt-3.5 text-center sm:px-4 sm:pb-3.5 sm:pt-4"
           style={{ backgroundColor: fill.background, color: fill.color }}
         >
           <span
-            className="absolute -left-1 -top-1 z-[1] flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-surface-2 shadow-sm ring-2 sm:h-11 sm:w-11"
+            className="absolute left-2 top-2 z-[1] flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-surface-2 sm:h-10 sm:w-10"
             style={{ boxShadow: `0 0 0 2px ${fill.background}` }}
             aria-hidden="true"
           >
@@ -107,7 +108,11 @@ export function GroupTopicFeedCard({
               <Users size={20} className="text-muted-foreground" />
             )}
           </span>
-          <p className="px-8 text-[0.65rem] font-bold uppercase tracking-wide opacity-75 sm:text-xs">
+          {/* Plain type top-right inside the face — no pill (owner 2026-12-04). */}
+          <span className="absolute right-2 top-2 z-[1] border-0 bg-transparent p-0 text-sm font-semibold outline-none ring-0 shadow-none">
+            {t('groupTopicFeedAccess')}
+          </span>
+          <p className="px-10 text-[0.65rem] font-bold uppercase tracking-wide opacity-75 sm:px-12 sm:text-xs">
             {t(labelKey)}
           </p>
           <p className="mt-1 break-words px-6 text-2xl font-black leading-none tracking-tight sm:text-3xl">
@@ -136,17 +141,11 @@ export function GroupTopicFeedCard({
             </span>
           ) : null}
         </div>
-        <div className="mt-2 flex items-center justify-center gap-3 border-0 px-0.5 outline-none ring-0">
-          {topic.group_name ? (
-            <p className="min-w-0 truncate text-center text-sm font-semibold text-muted-foreground">
-              {topic.group_name}
-            </p>
-          ) : null}
-          {/* Same plain type as the group name — no pill, border or fill (owner 2026-12-04). */}
-          <span className="shrink-0 border-0 bg-transparent p-0 text-sm font-semibold text-muted-foreground outline-none ring-0 shadow-none">
-            {t('groupTopicFeedAccess')}
-          </span>
-        </div>
+        {topic.group_name ? (
+          <p className="mt-2 min-w-0 truncate px-0.5 text-left text-sm font-semibold text-muted-foreground">
+            {topic.group_name}
+          </p>
+        ) : null}
       </Link>
     </motion.div>
   );
