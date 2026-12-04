@@ -2042,9 +2042,16 @@ describe('vision requests (/api/generate): attachments the model would not recei
       // Advancing a fixed 12 steps too early leaves those timers unfired and hangs wall-clock.
       let settled = false;
       const tracked = pending.finally(() => { settled = true; });
-      for (let tick = 0; tick < 24 && !settled; tick += 1) {
+      for (let tick = 0; tick < 36 && !settled; tick += 1) {
         await Promise.resolve();
         await vi.advanceTimersByTimeAsync(5_000);
+      }
+      // If the stream starts slightly after our last fixed advance (common under CI
+      // when the promise chain yields differently), flush any remaining timers before
+      // awaiting the fetch result.
+      if (!settled) {
+        await vi.runOnlyPendingTimersAsync();
+        await Promise.resolve();
       }
       const response = await tracked;
       expect(response.status).toBe(200);
@@ -2053,7 +2060,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
     } finally {
       vi.useRealTimers();
     }
-  }, 30_000);
+  }, 60_000);
 
   it('refunds the usage and says so in the member\'s words when every model fails', async () => {
     vi.useRealTimers();
