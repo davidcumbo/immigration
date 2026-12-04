@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.293** |
-| **Name** | **Mini people suggestions + alternating rails** |
+| **Version** | **1.0.294** |
+| **Name** | **Profile story sequence REST fallback** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.294 contents
+
+- Profile story sequence works even when RPC `profile_stories_page` is not applied yet (Worker falls back to a PostgREST read of live ready turismo posts)
+- Blocked viewers still get an empty sequence
 
 ## 1.0.293 contents
 
