@@ -37,7 +37,7 @@ import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
 import { PEOPLE_PER_RAIL } from '../lib/peopleSuggestions';
 import { useGroupTopicFeed } from '../hooks/useGroupTopicFeed';
-import { TOPICS_PER_SLOT } from '../lib/groupTopicFeed';
+import { GROUP_TOPIC_DISCOVERY_GUTTER, TOPICS_PER_SLOT } from '../lib/groupTopicFeed';
 import { useDiscoveryMix } from '../hooks/useDiscoveryMix';
 import { composeDiscoveryMix, prepareDiscoveryStream } from '../lib/discovery/compose';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
@@ -795,13 +795,15 @@ export function Feed() {
                     const topic = suggestedTopics.topics[item.slot * TOPICS_PER_SLOT];
                     if (!topic) return null;
                     return (
-                      <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
-                        <GroupTopicFeedCard
-                          priority={priority}
-                          topic={topic}
-                          viewerId={session?.user.id}
-                          className="mb-0"
-                        />
+                      <Reveal immediate={priority} key={item.id} className="mb-0 w-full min-w-0 empty:hidden">
+                        <div className={GROUP_TOPIC_DISCOVERY_GUTTER}>
+                          <GroupTopicFeedCard
+                            priority={priority}
+                            topic={topic}
+                            viewerId={session?.user.id}
+                            className="mb-0"
+                          />
+                        </div>
                       </Reveal>
                     );
                   }

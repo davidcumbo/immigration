@@ -20,7 +20,7 @@ import { useTopicSuggestionFrequency } from '../hooks/useTopicSuggestionFrequenc
 import { useSuggestionRailFocus } from '../hooks/useSuggestionRailFocus';
 import { PEOPLE_PER_RAIL } from '../lib/peopleSuggestions';
 import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
-import { TOPICS_PER_SLOT } from '../lib/groupTopicFeed';
+import { GROUP_TOPIC_DISCOVERY_SHELL, TOPICS_PER_SLOT } from '../lib/groupTopicFeed';
 
 export function SearchDiscoveryRails({ viewerId }: { viewerId: string | undefined }) {
   const focus = useSuggestionRailFocus(viewerId);
@@ -45,7 +45,7 @@ export function SearchDiscoveryRails({ viewerId }: { viewerId: string | undefine
         : (topicRail.length ? 'topics' : peopleRail.length ? 'people' : communityRail.length ? 'communities' : null);
 
   return (
-    <div className="flex flex-col gap-3 px-1 pb-3 sm:px-0">
+    <div className={GROUP_TOPIC_DISCOVERY_SHELL}>
       {visibleRail === 'people' && (
         <PeopleSuggestions
           people={peopleRail}
