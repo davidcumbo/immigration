@@ -12,6 +12,13 @@ type SearchFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value
   value: string;
   onValueChange: (value: string) => void;
   onClear?: () => void;
+  /**
+   * When set, a clickable lupa appears at the end of the field once the user has typed —
+   * the same action as Enter / the keyboard's search key.
+   */
+  onSubmit?: () => void;
+  /** Accessible name for the submit lupa (defaults to "Search"). */
+  submitLabel?: string;
   icon?: LucideIcon;
   wrapperClassName?: string;
   /**
@@ -25,6 +32,8 @@ export function SearchField({
   value,
   onValueChange,
   onClear,
+  onSubmit,
+  submitLabel = 'Search',
   icon: Icon = Search,
   wrapperClassName,
   className,
@@ -32,6 +41,7 @@ export function SearchField({
   ...inputProps
 }: SearchFieldProps) {
   const filled = variant === 'filled';
+  const canSubmit = Boolean(onSubmit && value.trim());
   return (
     <div className={cn('relative w-full shrink-0 md:w-80', wrapperClassName)}>
       <Icon
@@ -49,6 +59,7 @@ export function SearchField({
           'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
           '[&::-webkit-search-cancel-button]:appearance-none',
           filled && 'ui-search-filled h-[38px] rounded-full border-0 hover:border-0 focus:border-0 focus:ring-0',
+          value && canSubmit && (filled ? 'pr-16' : 'pr-[4.25rem]'),
           className,
         )}
       />
@@ -58,11 +69,28 @@ export function SearchField({
           onClick={onClear || (() => onValueChange(''))}
           aria-label="Clear search"
           className={cn(
-            'absolute right-0.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
-            filled && 'right-1.5 h-5 w-5 rounded-full bg-muted-foreground/40 text-background hover:bg-muted-foreground/60 hover:text-background',
+            'absolute top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
+            canSubmit ? 'right-8' : 'right-0.5',
+            filled && cn(
+              'h-5 w-5 rounded-full bg-muted-foreground/40 text-background hover:bg-muted-foreground/60 hover:text-background',
+              canSubmit ? 'right-8' : 'right-1.5',
+            ),
           )}
         >
           <X size={filled ? 11 : 12} strokeWidth={filled ? 3 : 2} />
+        </button>
+      )}
+      {canSubmit && (
+        <button
+          type="button"
+          onClick={onSubmit}
+          aria-label={submitLabel}
+          className={cn(
+            'absolute right-0.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
+            filled && 'right-1.5 h-7 w-7 rounded-full text-foreground hover:bg-foreground/10 hover:text-foreground',
+          )}
+        >
+          <Search size={filled ? 15 : 14} strokeWidth={2.25} />
         </button>
       )}
     </div>

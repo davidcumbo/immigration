@@ -161,6 +161,52 @@ export async function runSearch(options: SearchQueryOptions): Promise<SearchResp
   }
 }
 
+/**
+ * One name, one row. The projection still emits a specialist as both `profile` and
+ * `business` (same display name); the full search folds those in ranking.ts. Autocomplete
+ * has no author id on the page row, so we fold by normalised title and keep the stronger
+ * person surface (page over profile). Exact type:id repeats are dropped first.
+ */
+export function dedupeSearchSuggestions(
+  items: readonly SearchSuggestion[],
+): SearchSuggestion[] {
+  const byId = new Map<string, SearchSuggestion>();
+  for (const item of items) {
+    const idKey = `${item.type}:${item.id}`;
+    if (!byId.has(idKey)) byId.set(idKey, item);
+  }
+
+  const preference = (type: SearchEntityType): number => (
+    type === 'business' ? 2 : type === 'profile' ? 1 : 0
+  );
+
+  const out: SearchSuggestion[] = [];
+  const titleIndex = new Map<string, number>();
+  for (const item of byId.values()) {
+    const titleKey = item.title
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, ' ');
+    if (!titleKey) {
+      out.push(item);
+      continue;
+    }
+    const existingIdx = titleIndex.get(titleKey);
+    if (existingIdx === undefined) {
+      titleIndex.set(titleKey, out.length);
+      out.push(item);
+      continue;
+    }
+    const existing = out[existingIdx]!;
+    if (preference(item.type) > preference(existing.type)) {
+      out[existingIdx] = item;
+    }
+  }
+  return out;
+}
+
 export async function fetchSuggestions(
   query: string,
   options: { types?: readonly SearchEntityType[]; limit?: number; signal?: AbortSignal } = {},
@@ -176,7 +222,8 @@ export async function fetchSuggestions(
       token,
       options.signal,
     );
-    return Array.isArray(payload.suggestions) ? payload.suggestions : [];
+    const raw = Array.isArray(payload.suggestions) ? payload.suggestions : [];
+    return dedupeSearchSuggestions(raw);
   } catch {
     // Autocomplete is an enhancement, never a blocker: a failure shows no dropdown rather
     // than an error, and the user can still press Enter to run the real search.
