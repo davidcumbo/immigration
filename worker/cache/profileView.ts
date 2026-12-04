@@ -69,7 +69,7 @@ export function loadProfileView(
     key: cacheKeys.profileView(profileId),
     ttlSeconds: TTL.PROFILE_VIEW,
     resource: 'profile_view',
-    validate: (value) => withoutProfileJourneys(value) !== null,
+    validate: (value): value is ProfileViewPayload => withoutProfileJourneys(value) !== null,
     strip: withoutStaffPostFields,
     load: async () => {
       const payload = await callJsonRpc(env, token, 'get_cached_profile_view', {

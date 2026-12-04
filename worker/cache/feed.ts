@@ -79,7 +79,7 @@ export async function loadFeedPage(
     key: cacheKeys.feedPage(page, turismoCursor),
     ttlSeconds: TTL.FEED_PAGE,
     resource: 'feed_page',
-    validate: (value) => withoutTurismoJourneys(value) !== null,
+    validate: (value): value is FeedPagePayload => withoutTurismoJourneys(value) !== null,
     strip: withoutStaffPostFields,
     load: async () => {
       const fresh = await callJsonRpc(env, token, 'get_cached_feed_page', {
