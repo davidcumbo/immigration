@@ -158,7 +158,9 @@ import path from 'node:path';
 // 2026-11-25: 711 — group Conteúdo page and the membership notifications switch (+2).
 // group_content_page is one bounded read when the tab opens (limit 24, no copy onto the
 // group). set_group_notifications writes only the caller's own membership row.
-const BASELINE = 711;
+// 2026-12-04: 710 — `rec_recommend` left the browser; suggestions go through
+// GET /api/rec/suggest (Worker rate limit + queue) for Home / Shorts / Stories / Search.
+const BASELINE = 710;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

@@ -2,12 +2,30 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.276** |
-| **Name** | **Group topic card — short face, dynamic eyebrow** |
+| **Version** | **1.0.280** |
+| **Name** | **Stories/Search suggestions + plain topic CTA** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.280 contents
+
+- People, community and topic suggestions appear in Stories and Search via Worker queues (`/api/rec/suggest`, `/api/feed/group-topics`)
+- Browser no longer calls `rec_recommend` directly (baseline 710)
+- Topic card “Aceder” is plain text like the group name — no fill, border or outline
+
+## 1.0.279 contents
+
+- Shorts people/community suggestion tiles use a compact avatar (~56px)
+
+## 1.0.278 contents
+
+- Topics with a live conversation also go viral via conversation heat
+
+## 1.0.277 contents
+
+- Group avatar stays inside the coloured topic card
 
 ## 1.0.276 contents
 

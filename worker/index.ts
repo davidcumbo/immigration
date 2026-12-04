@@ -140,6 +140,7 @@ import { handleRuntimeMemberTool } from './panfilo/runtimeTools';
 import { runRuntimeBusinessRead } from './panfilo/runtimeBusinessTools';
 import { buildRpcRequest, callUserRpc, callUserSelect, shouldUseReplicaGet } from './supabaseRpc';
 import { handleSimilarTo, similarToDeps, SIMILAR_TO_ROUTE } from './similarTo';
+import { handleRecSuggest, recSuggestDeps, REC_SUGGEST_ROUTE } from './recSuggest';
 import {
   GROUP_TOPICS_FEED_ROUTE,
   groupTopicsFeedDeps,
@@ -593,6 +594,7 @@ const GET_API_PATHS = new Set([
   SESSION_PULSE_ROUTE,
   "/api/search/suggestions",
   SIMILAR_TO_ROUTE,
+  REC_SUGGEST_ROUTE,
   GROUP_TOPICS_FEED_ROUTE,
   "/api/reference/geo",
   "/api/home/sidebar",
@@ -8036,6 +8038,14 @@ const handlers = {
       }
       if (pathname === SIMILAR_TO_ROUTE && request.method === "GET") {
         return await handleSimilarTo(request, url, similarToDeps(env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        }));
+      }
+      if (pathname === REC_SUGGEST_ROUTE && request.method === "GET") {
+        return await handleRecSuggest(request, url, recSuggestDeps(env, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),

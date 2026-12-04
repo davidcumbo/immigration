@@ -15,6 +15,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { UiEmptyState } from '../components/ui/Surface';
 import { FilterDialog, SearchField, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
 import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
+import { SearchDiscoveryRails } from '../components/SearchDiscoveryRails';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { useSearchAd } from '../lib/searchAds';
 import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
@@ -754,13 +755,18 @@ export function SearchPage() {
             // posters, the real full-screen player on tap), reused rather than forked. It is framed
             // like the Guardados cart's grid (the owner, 2026-10-30), at this container's own gutter:
             // the 4px the bar and the cart keep on a phone (platform-mobile-card-gutter), 16px from 640px.
-            <ShortsBrowseGrid
-              enabled={Boolean(session)}
-              // The Explore grid carries sponsored tiles (HIMMIH Ads, placement EXPLORE).
-              sponsored
-              emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
-              endMessage={t('noMoreShorts') || 'Viste todos os Shorts por agora.'}
-            />
+            // People / community rails sit above the grid when the discovery cadence allows —
+            // ranking is Worker-queued (`/api/rec/suggest`), never a fresh direct RPC.
+            <>
+              <SearchDiscoveryRails viewerId={session?.user?.id} />
+              <ShortsBrowseGrid
+                enabled={Boolean(session)}
+                // The Explore grid carries sponsored tiles (HIMMIH Ads, placement EXPLORE).
+                sponsored
+                emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
+                endMessage={t('noMoreShorts') || 'Viste todos os Shorts por agora.'}
+              />
+            </>
           ) : results.length === 0 ? (
             <UiEmptyState
               icon={<SearchIcon size={26} />}
@@ -772,6 +778,7 @@ export function SearchPage() {
               {searchAd && (
                 <CompactAdCard key={searchAd.slotKey} choice={searchAd} viewerId={session?.user?.id ?? null} />
               )}
+              <SearchDiscoveryRails viewerId={session?.user?.id} />
 
               {topGridResults.length > 0 && (
                 <section>
