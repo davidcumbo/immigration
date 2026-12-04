@@ -6233,6 +6233,8 @@ const en: Record<string, string> = {
   "jnyShareSquare": "Square (1:1)",
   "menuLinkInvalid": "Enter a link that starts with http:// or https://.",
   "searchKeywordFallback": "Showing keyword results.",
+  "searchRelatedThemes": "Related themes",
+  "searchRelatedThemesHint": "Recommended themes and communities for your search.",
   "destinationTBD": "Destination to be set",
   "stories": "Stories",
   "profileStorySequence": "Stories",

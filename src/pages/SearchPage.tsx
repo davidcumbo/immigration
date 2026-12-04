@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search as SearchIcon, Users, Briefcase, ArrowLeft, FileText, GraduationCap, Home, User,
-  ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, Loader2, ChevronRight,
+  ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, ChevronRight,
   AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard, Play,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -15,6 +15,8 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { UiEmptyState } from '../components/ui/Surface';
 import { FilterDialog, SearchField, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
 import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
+import { SearchDiscoveryRails } from '../components/SearchDiscoveryRails';
+import { SearchRelatedThemes } from '../components/SearchRelatedThemes';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { useSearchAd } from '../lib/searchAds';
 import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
@@ -454,6 +456,12 @@ export function SearchPage() {
       .filter((section) => section.results.length > 0 || loadingType === section.type);
   }, [genreQueue, revealedGenreCount, resultsForType, loadingType]);
 
+  /** Communities already in the answer — related-theme chips without a second search. */
+  const communityHits = useMemo(
+    () => results.filter((row) => row.type === 'community_group'),
+    [results],
+  );
+
   const mergeTypeResults = useCallback((type: SearchEntityType, incoming: SearchResult[]) => {
     const existingIds = new Set<string>();
     for (const row of results) {
@@ -754,24 +762,36 @@ export function SearchPage() {
             // posters, the real full-screen player on tap), reused rather than forked. It is framed
             // like the Guardados cart's grid (the owner, 2026-10-30), at this container's own gutter:
             // the 4px the bar and the cart keep on a phone (platform-mobile-card-gutter), 16px from 640px.
-            <ShortsBrowseGrid
-              enabled={Boolean(session)}
-              // The Explore grid carries sponsored tiles (HIMMIH Ads, placement EXPLORE).
-              sponsored
-              emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
-              endMessage={t('noMoreShorts') || 'Viste todos os Shorts por agora.'}
-            />
+            // Recommended people / communities / themes sit above the grid when cadence allows —
+            // ranking is Worker-queued (`/api/rec/suggest`), never a fresh direct RPC.
+            <>
+              <SearchDiscoveryRails viewerId={session?.user?.id} />
+              <ShortsBrowseGrid
+                enabled={Boolean(session)}
+                // The Explore grid carries sponsored tiles (HIMMIH Ads, placement EXPLORE).
+                sponsored
+                emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
+                endMessage={t('noMoreShorts') || 'Viste todos os Shorts por agora.'}
+              />
+            </>
           ) : results.length === 0 ? (
-            <UiEmptyState
-              icon={<SearchIcon size={26} />}
-              title={`${t('noResultsFor')} "${urlQuery}"`}
-              desc={t('tryDifferentKeywords')}
-            />
+            <>
+              <SearchRelatedThemes query={urlQuery} />
+              <SearchDiscoveryRails viewerId={session?.user?.id} />
+              <UiEmptyState
+                icon={<SearchIcon size={26} />}
+                title={`${t('noResultsFor')} "${urlQuery}"`}
+                desc={t('tryDifferentKeywords')}
+              />
+            </>
           ) : (
             <>
               {searchAd && (
                 <CompactAdCard key={searchAd.slotKey} choice={searchAd} viewerId={session?.user?.id ?? null} />
               )}
+
+              <SearchRelatedThemes query={urlQuery} communities={communityHits} />
+              <SearchDiscoveryRails viewerId={session?.user?.id} />
 
               {topGridResults.length > 0 && (
                 <section>
@@ -795,7 +815,7 @@ export function SearchPage() {
                 </section>
               )}
 
-              {revealedSections.map((section) => {
+              {revealedSections.map((section, sectionIndex) => {
                 const expanded = expandedTypes.has(section.type);
                 const visible = expanded
                   ? section.results
@@ -807,54 +827,63 @@ export function SearchPage() {
                   && !exhausted
                   && (hasLocalMore || hasRemoteMore || !expanded);
                 const label = t(TYPE_LABEL_KEYS[section.type]) || TYPE_LABEL_KEYS[section.type];
+                // Soft enrich: after the first genre, more recommended rails appear as the
+                // reader scrolls — no processing ring, just content when cadence allows.
+                const showMidScrollRails = sectionIndex === 0 && revealedSections.length >= 1;
 
                 return (
-                  <section key={section.type}>
-                    <h2 className="ui-list-heading">{label}</h2>
-                    <div className="ui-card">
-                      {section.results.length === 0 && loadingType === section.type ? (
-                        <div className="ui-list-row" aria-busy="true">
-                          <Loader2 size={18} className="ui-list-icon animate-spin" aria-hidden="true" />
-                          <p className="ui-list-desc">{t('loading') || 'A carregar…'}</p>
-                        </div>
-                      ) : (
-                        visible.map((result) => (
-                          <ResultRow
-                            key={`${result.type}-${result.id}`}
-                            result={result}
-                            onOpen={trackOpen}
-                            t={t}
-                            awaitingAccompany={awaitingAccompany}
-                          />
-                        ))
+                  <Fragment key={section.type}>
+                    <section>
+                      <h2 className="ui-list-heading">{label}</h2>
+                      <div className="ui-card">
+                        {section.results.length === 0 && loadingType === section.type ? (
+                          // Quiet placeholder while the next genre page arrives — never a spin ring.
+                          <div className="ui-list-row content-skeleton-row" aria-busy="true" aria-hidden="true">
+                            <Skeleton className="size-11 shrink-0" />
+                            <div className="ui-list-main">
+                              <Skeleton className="h-4 w-2/3" />
+                              <Skeleton className="h-3 w-1/2" />
+                            </div>
+                          </div>
+                        ) : (
+                          visible.map((result) => (
+                            <ResultRow
+                              key={`${result.type}-${result.id}`}
+                              result={result}
+                              onOpen={trackOpen}
+                              t={t}
+                              awaitingAccompany={awaitingAccompany}
+                            />
+                          ))
+                        )}
+                      </div>
+                      {showSeeMore && (
+                        <button
+                          type="button"
+                          disabled={loadingType === section.type}
+                          onClick={() => void expandTypeSection(section.type)}
+                          className="ui-pill ui-pill--keep-label mt-2 w-full"
+                        >
+                          {t('seeMore') || 'Ver mais'}
+                        </button>
                       )}
-                    </div>
-                    {showSeeMore && (
-                      <button
-                        type="button"
-                        disabled={loadingType === section.type}
-                        onClick={() => void expandTypeSection(section.type)}
-                        className="ui-pill ui-pill--keep-label mt-2 w-full"
-                      >
-                        {loadingType === section.type && <Loader2 size={14} className="animate-spin" />}
-                        {t('seeMore') || 'Ver mais'}
-                      </button>
+                    </section>
+                    {showMidScrollRails && (
+                      <div className="py-2">
+                        <SearchDiscoveryRails viewerId={session?.user?.id} />
+                      </div>
                     )}
-                  </section>
+                  </Fragment>
                 );
               })}
 
-              {/* Sentinel: next genres mount only when the reader scrolls here. */}
+              {/* Sentinel: next genres mount only when the reader scrolls here — no ring. */}
               {revealedGenreCount < genreQueue.length && (
                 <div
                   ref={genreSentinelRef}
-                  className="flex h-10 items-center justify-center"
+                  className="h-8"
                   aria-hidden="true"
-                >
-                  {loadingType && (
-                    <Loader2 size={16} className="animate-spin text-muted-foreground" />
-                  )}
-                </div>
+                />
               )}
 
               {/* Narrowed category tabs can still page a mixed list. */}
@@ -865,7 +894,6 @@ export function SearchPage() {
                   onClick={() => void execute(urlQuery.trim(), activeTypes, nextCursor)}
                   className="ui-pill ui-pill--keep-label w-full"
                 >
-                  {loadingMore && <Loader2 size={14} className="animate-spin" />}
                   {t('seeMore')}
                 </button>
               )}

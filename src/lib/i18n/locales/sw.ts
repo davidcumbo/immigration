@@ -6213,6 +6213,8 @@ const sw: Record<string, string> = {
   "jnyShareSquare": "Mraba (1:1)",
   "menuLinkInvalid": "Weka kiungo kinachoanza na http:// au https://.",
   "searchKeywordFallback": "Inaonyesha matokeo ya maneno muhimu.",
+  "searchRelatedThemes": "Mada zinazohusiana",
+  "searchRelatedThemesHint": "Mada na jamii zinazopendekezwa kwa utafutaji wako.",
   "destinationTBD": "Mahali pa kwenda bado hapajawekwa",
   "stories": "Hadithi",
   "profileStorySequence": "Hadithi",
