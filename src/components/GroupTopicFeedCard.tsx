@@ -41,8 +41,8 @@ function groupAvatarParts(topic: TopicCard): {
 
 /**
  * One group theme in the Home Feed and Search: a short coloured face with the
- * group's avatar inside the top-left corner, the topic name centred, optional
- * mutual-companion faces, and the group name + access CTA on one full-width row.
+ * group's avatar top-left, Aceder top-right inside the face, the topic name
+ * centred, optional mutual-companion faces, and the group name under the card.
  * Width matches PostCard / SearchDiscoveryRails — fill the column, never a chip.
  */
 export function GroupTopicFeedCard({
@@ -108,7 +108,11 @@ export function GroupTopicFeedCard({
               <Users size={20} className="text-muted-foreground" />
             )}
           </span>
-          <p className="px-8 text-[0.65rem] font-bold uppercase tracking-wide opacity-75 sm:text-xs">
+          {/* Plain type top-right inside the face — no pill (owner 2026-12-04). */}
+          <span className="absolute right-2 top-2 z-[1] border-0 bg-transparent p-0 text-sm font-semibold outline-none ring-0 shadow-none">
+            {t('groupTopicFeedAccess')}
+          </span>
+          <p className="px-10 text-[0.65rem] font-bold uppercase tracking-wide opacity-75 sm:px-12 sm:text-xs">
             {t(labelKey)}
           </p>
           <p className="mt-1 break-words px-6 text-2xl font-black leading-none tracking-tight sm:text-3xl">
@@ -137,19 +141,11 @@ export function GroupTopicFeedCard({
             </span>
           ) : null}
         </div>
-        <div className="mt-2 flex w-full min-w-0 items-center justify-between gap-3 border-0 px-0.5 outline-none ring-0">
-          {topic.group_name ? (
-            <p className="min-w-0 truncate text-left text-sm font-semibold text-muted-foreground">
-              {topic.group_name}
-            </p>
-          ) : (
-            <span className="min-w-0" />
-          )}
-          {/* Same plain type as the group name — no pill, border or fill (owner 2026-12-04). */}
-          <span className="shrink-0 border-0 bg-transparent p-0 text-sm font-semibold text-muted-foreground outline-none ring-0 shadow-none">
-            {t('groupTopicFeedAccess')}
-          </span>
-        </div>
+        {topic.group_name ? (
+          <p className="mt-2 min-w-0 truncate px-0.5 text-left text-sm font-semibold text-muted-foreground">
+            {topic.group_name}
+          </p>
+        ) : null}
       </Link>
     </motion.div>
   );
