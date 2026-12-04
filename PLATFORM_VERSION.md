@@ -2,18 +2,29 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.289** |
-| **Name** | **Group cover member stories** |
+| **Version** | **1.0.290** |
+| **Name** | **Profile story sequence above avatar** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.290 contents
+
+- Profile header shows the member's live story sequence above the avatar (feed 3:4 cards, slightly smaller, no borders)
+- Worker `GET /api/profile/stories` + RPC `profile_stories_page`
+- Taps open via the shared story host
 
 ## 1.0.289 contents
 
 - Group cover shows live turismo stories of group members as a light horizontal queue under the banner
 - Worker `GET /api/groups/stories` + RPC `group_stories_page` (one story per member, capped; no new browser DB call)
 - Deferred load; taps open via the shared story host
+## 1.0.290 contents
+
+- Profile header shows the member's live story sequence above the avatar (feed 3:4 cards, slightly smaller, no borders)
+- Worker `GET /api/profile/stories` + RPC `profile_stories_page`
+- Taps open via the shared story host
 
 ## 1.0.288 contents
 

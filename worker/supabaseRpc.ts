@@ -82,6 +82,7 @@ export const REPLICA_SAFE_READ_RPCS: ReadonlySet<string> = new Set([
   'rec_get_config',
   'rec_similar_to_seed',
   'feed_group_topics',
+  'profile_stories_page',
   // Product reads
   'mentoring_upcoming',
   'immitrip_entitlements',

@@ -1,0 +1,80 @@
+/*
+ * Profile story sequence — feed TurismoFeedCard shape, a little smaller, no outline.
+ * Sits above the avatar inside .contact-profile-identity.
+ */
+.profile-story-sequence {
+  width: 100%;
+  max-width: min(100%, 28rem);
+  margin: 0 auto;
+}
+.profile-story-sequence-track {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  padding: 0 0.5rem;
+  scrollbar-width: none;
+}
+.profile-story-sequence-track::-webkit-scrollbar {
+  display: none;
+}
+.profile-story-sequence-item {
+  position: relative;
+  flex: 0 0 auto;
+  aspect-ratio: 3 / 4;
+  width: min(38vw, 128px);
+  max-width: 128px;
+  scroll-snap-align: start;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  padding: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (min-width: 640px) {
+  .profile-story-sequence-item {
+    width: 136px;
+    max-width: 136px;
+    border-radius: 20px;
+  }
+}
+.profile-story-sequence-item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.profile-story-sequence-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile-story-sequence-play {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+}
+.profile-story-sequence-count {
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.55rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: calc(0.6875rem * var(--a11y-text, 1));
+  font-weight: 700;
+  line-height: 1;
+  padding: 0.28rem 0.45rem;
+}
