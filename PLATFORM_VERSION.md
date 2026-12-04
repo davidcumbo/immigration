@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.282** |
-| **Name** | **Story editor security refusals before publish** |
+| **Version** | **1.0.283** |
+| **Name** | **Story multi-photo sequence (up to 8)** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.283 contents
+
+- Story pick accepts up to **8 photos at once** as a sequence (filmstrip in the editor; each publishes as its own story)
+- Mixed photo+video picks refused; a single video still works; over-8 picks keep the first eight with a clear notice
+- Publish order makes the first pick the newest so the tray opens the sequence from the start
+- Author photos fit **inside** the 9:16 card (`contain`, no crop, no enlarge past natural size) in the editor, the paint path and the viewer
 
 ## 1.0.282 contents
 

@@ -1404,7 +1404,7 @@ export function StoryLightbox({
                         decoding="async"
                         alt={s.description || t('storyAlt')}
                         referrerPolicy="no-referrer"
-                        className="absolute inset-0 w-full h-full object-cover"
+                        className="absolute inset-0 w-full h-full object-contain bg-black"
                       />
                     )}
 
