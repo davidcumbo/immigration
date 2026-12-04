@@ -1425,13 +1425,14 @@ export function StoryLightbox({
                         row, and everything else sitting directly on the photo under one
                         top/bottom scrim — no frame around the panel and no surfaces of its
                         own, so growing one into the other stays continuous. */}
-                    {/* Soft scrims so header + foot chrome stay readable over the mirror. */}
+                    {/* Soft scrims so header + foot chrome stay readable over the mirror.
+                       Mirror/wash is z-0; sharp media z-[1]; this scrim and all chrome sit above. */}
                     <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-b from-black/55 via-transparent to-black/55" />
 
                     {/* Straight onto the wash, near the card's own top edge — the card
                         already starts below the status bar (see the panel's paddingTop), so
-                        nothing here needs its own safe-area offset. */}
-                    <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex gap-1">
+                        nothing here needs its own safe-area offset. Always above the mirror. */}
+                    <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex gap-1">
                       {authorGroup.map((gs, i) => (
                         <div key={gs.id} className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30">
                           <div
@@ -1449,11 +1450,11 @@ export function StoryLightbox({
                       ))}
                     </div>
 
-                    <div className="absolute inset-x-3 top-6 z-10 flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
+                    <div className="absolute inset-x-3 top-6 z-20 flex items-start justify-between gap-2">
+                      <div className="relative z-20 flex min-w-0 items-center gap-2">
                         <button
                           onClick={() => goToProfile(s.user_id)}
-                          className="flex min-w-0 items-center gap-2"
+                          className="relative z-20 flex min-w-0 items-center gap-2"
                         >
                           <Avatar
                             src={s.avatar_url}
@@ -1464,12 +1465,12 @@ export function StoryLightbox({
                             {s.full_name || t('anonymous')}
                           </span>
                         </button>
-                        <span className="shrink-0 text-xs font-semibold text-white/70">
+                        <span className="relative z-20 shrink-0 text-xs font-semibold text-white/70">
                           {formatRelativeTime(s.created_at, language)}
                         </span>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2.5">
+                      <div className="relative z-20 flex shrink-0 items-center gap-2.5">
                         {slideIsVideo && slideIsActive && (
                           <button
                             onClick={() => setMuted((m) => !m)}
@@ -1509,8 +1510,8 @@ export function StoryLightbox({
                       </div>
                     </div>
 
-                    {/* Caption and help CTA sit on the wash, above the floating action bar. */}
-                    <div className="absolute inset-x-3 bottom-[4.75rem] z-10 flex flex-col gap-3 pb-[env(safe-area-inset-bottom)]">
+                    {/* Caption and help CTA sit above the mirror, above the floating action bar. */}
+                    <div className="absolute inset-x-3 bottom-[4.75rem] z-20 flex flex-col gap-3 pb-[env(safe-area-inset-bottom)]">
                       {/* Not for a text or poll story: there `description`/the question IS the
                           story, already filling the panel above, and repeating it as a caption
                           would show it twice. */}

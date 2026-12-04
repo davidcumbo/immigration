@@ -9,16 +9,22 @@ const FROST =
  * Frosted wash that fills leftover bands when media is fitted with `contain` and never
  * upscaled past natural size (stories card, Shorts canvas, feed photos). Same look as
  * `ReflectivePhoto` — never a flat black letterbox inside the frame.
+ *
+ * Always the bottom layer of its frame (`z-0`, clipped): the sharp media and every chrome
+ * row (avatar, name, captions, actions) must paint above it — never the other way around.
  */
 export function ReflectiveMediaWash({ src }: { src: string | null | undefined }) {
   const safe = mediaSrc(typeof src === 'string' ? src : null);
   if (!safe) return null;
   return (
-    <>
+    <div
+      className="pointer-events-none absolute inset-0 z-0 isolate overflow-hidden"
+      aria-hidden="true"
+      data-testid="reflective-media-wash-root"
+    >
       <img
         src={safe}
         alt=""
-        aria-hidden="true"
         decoding="async"
         draggable={false}
         referrerPolicy="no-referrer"
@@ -26,6 +32,6 @@ export function ReflectiveMediaWash({ src }: { src: string | null | undefined })
         className={WASH}
       />
       <div className={FROST} aria-hidden="true" />
-    </>
+    </div>
   );
 }

@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.311** |
-| **Name** | **Shorts Acompanhar matches feed tile** |
+| **Version** | **1.0.312** |
+| **Name** | **Story mirror under chrome** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.312 contents
+
+- Story reflective wash still fills the card edge to edge, but is pinned under the avatar, name, captions and actions (never painted over them)
 
 ## 1.0.311 contents
 
