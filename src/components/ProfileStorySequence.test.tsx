@@ -9,9 +9,17 @@ import { readSource } from '../test/readSource';
 vi.mock('../lib/LanguageContext', () => ({
   useLanguage: () => ({ t: (key: string) => key }),
 }));
-vi.mock('../lib/platform', () => ({
-  mediaSrc: (src: string) => src,
-}));
+vi.mock('../lib/platform', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/platform')>();
+  return { ...actual, mediaSrc: (src: string) => src };
+});
+vi.mock('../lib/profileStoriesClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/profileStoriesClient')>();
+  return {
+    ...actual,
+    fetchProfileStories: vi.fn(async () => []),
+  };
+});
 
 const lightboxProps: Array<{ stories: Array<{ id: string }>; activeId: string | null }> = [];
 vi.mock('./StoryLightbox', () => ({
@@ -89,12 +97,31 @@ describe('ProfileStorySequence', () => {
     expect(source).toContain('StoryLightbox');
     expect(source).not.toContain('openStory');
     expect(source).toContain('endPrompt');
+    expect(source).toContain('onNeedMore');
+    expect(source).toContain('sequenceTrackNeedsMore');
+  });
+
+  it('asks for the next page when the filmstrip reaches its end', () => {
+    const onNeedMore = vi.fn();
+    act(() => {
+      root.render(
+        <ProfileStorySequence stories={[...STORIES]} hasMore onNeedMore={onNeedMore} />,
+      );
+    });
+    const track = host.querySelector('.profile-story-sequence-track') as HTMLDivElement;
+    Object.defineProperty(track, 'scrollLeft', { configurable: true, value: 400 });
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 300 });
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 700 });
+    act(() => {
+      track.dispatchEvent(new Event('scroll', { bubbles: true }));
+    });
+    expect(onNeedMore).toHaveBeenCalledTimes(1);
   });
 
   it('sits tight under the toolbar; each tile clips its own ring (no shared wash)', () => {
     const layout = readSource('src/components/contactProfile.css');
     const css = readSource('src/components/profileStorySequence.css');
-    expect(layout).toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?padding-top:\s*6px/);
+    expect(layout).toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?padding-top:\s*0/);
     expect(css).toContain('width: min(30vw, 104px)');
     expect(css).toContain('overflow: hidden');
     expect(css).toContain('contain: paint');

@@ -5,7 +5,11 @@ import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { HOME_FEED_LAYOUT } from '../components/HomeFeedShell';
 import { ContactProfileHeader, ContactProfileAction, type AvatarAccompany } from '../components/ContactProfileHeader';
 import { ProfileStorySequence } from '../components/ProfileStorySequence';
-import { fetchProfileStories, PROFILE_STORIES_LIMIT } from '../lib/profileStoriesClient';
+import {
+  fetchProfileStories,
+  PROFILE_STORIES_LIMIT,
+  PROFILE_STORIES_PAGE,
+} from '../lib/profileStoriesClient';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { livePinnedTopic } from '../lib/pinnedTopic';
 import { motion, AnimatePresence } from 'motion/react';
@@ -17,7 +21,7 @@ import { openMessages } from '../lib/desktopMessages';
 import { Skeleton, PostGridSkeleton } from '../components/ui/Skeleton';
 import { ProfilePageSkeleton } from '../components/ProfilePageSkeleton';
 import { useParams, useNavigate, useSearchParams, useLocation, Link, Navigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { queryKeys } from '../lib/queryKeys';
@@ -424,15 +428,24 @@ export function ProfilePage() {
   const rating = specialist?.rating ?? ownReviewSummary?.rating ?? null;
   const reviewsCount = specialist?.reviews ?? ownReviewSummary?.reviews ?? 0;
 
-  // Live story sequence above the avatar (Worker /api/profile/stories) — feed shape, slightly smaller.
+  // Live story sequence above the avatar — first page only; more as the filmstrip slides.
+  const [profileStoryLimit, setProfileStoryLimit] = useState(PROFILE_STORIES_PAGE);
+  useEffect(() => {
+    setProfileStoryLimit(PROFILE_STORIES_PAGE);
+  }, [effectiveId]);
   const { data: profileStoriesRaw = [] } = useQuery({
     ...publicContentQueryOptions(),
-    queryKey: queryKeys.profiles.stories(effectiveId || ''),
-    queryFn: () => fetchProfileStories(effectiveId as string, PROFILE_STORIES_LIMIT),
+    queryKey: queryKeys.profiles.stories(effectiveId || '', profileStoryLimit),
+    queryFn: () => fetchProfileStories(effectiveId as string, profileStoryLimit),
     enabled: Boolean(effectiveId),
     staleTime: 45_000,
+    placeholderData: keepPreviousData,
   });
   const profileStories = useMemo(() => filterActiveStories(profileStoriesRaw), [profileStoriesRaw]);
+  const profileStoriesMayHaveMore = (
+    profileStories.length >= profileStoryLimit
+    && profileStoryLimit < PROFILE_STORIES_LIMIT
+  );
 
   /**
    * One grid tile's data from a posts row — the same shape for the posts and the reposts tab.
@@ -1511,6 +1524,13 @@ export function ProfilePage() {
                   stories={profileStories}
                   authorName={profileDisplayName(profile)}
                   authorAvatar={profile.avatar_url}
+                  hasMore={profileStoriesMayHaveMore}
+                  onNeedMore={() => {
+                    setProfileStoryLimit((limit) => Math.min(
+                      limit + PROFILE_STORIES_PAGE,
+                      PROFILE_STORIES_LIMIT,
+                    ));
+                  }}
                 />
               ) : null}
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || null}
