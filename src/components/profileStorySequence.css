@@ -1,21 +1,26 @@
 /*
- * Profile story sequence — feed TurismoFeedCard shape, a little smaller, no outline.
+ * Profile story sequence — feed TurismoFeedCard shape, tighter under the toolbar,
+ * live-story conic ring (same wash as Avatar), a little smaller than before.
  * Sits above the avatar inside .contact-profile-identity.
  */
 .profile-story-sequence {
   width: 100%;
-  max-width: min(100%, 28rem);
+  max-width: min(100%, 26rem);
   margin: 0 auto;
+  /* Pull into the toolbar's lower band so the row sits near the header. */
+  margin-top: -4px;
+  position: relative;
+  z-index: 1;
 }
 .profile-story-sequence-track {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.45rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
-  padding: 0 0.5rem;
+  padding: 0.2rem 0.5rem 0.15rem;
   scrollbar-width: none;
 }
 .profile-story-sequence-track::-webkit-scrollbar {
@@ -25,13 +30,14 @@
   position: relative;
   flex: 0 0 auto;
   aspect-ratio: 3 / 4;
-  width: min(38vw, 128px);
-  max-width: 128px;
+  width: min(30vw, 104px);
+  max-width: 104px;
   scroll-snap-align: start;
-  overflow: hidden;
+  /* Room for the conic band; face clips inside. */
+  padding: 2.5px;
+  overflow: visible;
   border: 0;
-  border-radius: 18px;
-  padding: 0;
+  border-radius: 16px;
   background: transparent;
   outline: none;
   box-shadow: none;
@@ -39,14 +45,29 @@
 }
 @media (min-width: 640px) {
   .profile-story-sequence-item {
-    width: 136px;
-    max-width: 136px;
-    border-radius: 20px;
+    width: 112px;
+    max-width: 112px;
+    border-radius: 18px;
   }
 }
 .profile-story-sequence-item:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
+}
+.profile-story-sequence-face {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 13.5px;
+  background: #0a0a0b;
+}
+@media (min-width: 640px) {
+  .profile-story-sequence-face {
+    border-radius: 15.5px;
+  }
 }
 .profile-story-sequence-media {
   display: block;
@@ -56,25 +77,25 @@
 }
 .profile-story-sequence-play {
   position: absolute;
-  top: 0.55rem;
-  right: 0.55rem;
+  top: 0.45rem;
+  right: 0.45rem;
   display: grid;
   place-items: center;
-  width: 1.65rem;
-  height: 1.65rem;
+  width: 1.45rem;
+  height: 1.45rem;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.65);
   color: #fff;
 }
 .profile-story-sequence-count {
   position: absolute;
-  right: 0.55rem;
-  bottom: 0.55rem;
+  right: 0.45rem;
+  bottom: 0.45rem;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.65);
   color: #fff;
-  font-size: calc(0.6875rem * var(--a11y-text, 1));
+  font-size: calc(0.625rem * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1;
-  padding: 0.28rem 0.45rem;
+  padding: 0.24rem 0.4rem;
 }

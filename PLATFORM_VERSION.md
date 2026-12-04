@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.297** |
-| **Name** | **Search suggest dedupe + lupa** |
+| **Version** | **1.0.298** |
+| **Name** | **Profile sequence up + story ring** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.298 contents
+
+- Profile story sequence sits tight under the toolbar (Mensagem may overlap)
+- Sequence tiles slightly smaller, with the same live-story conic ring as the avatar
 
 ## 1.0.297 contents
 
