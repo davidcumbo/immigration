@@ -941,22 +941,17 @@ export function ShortCard({
 
       </div>
 
-      {/* The comment bar: full width at the very bottom, the way the reference screenshot
-          has it. The platform's liquid glass (`ui-liquid`, surface.css) in its dark cut, so
-          it is the owner's iOS 26 material over the video in either theme — and deliberately
-          NO dark outline, so nothing frames it against the video. The count lives inside the
-          field, at its right end, rather than on a separate control. It opens the same
-          comment sheet the rail used to. */}
+      {/* Comment pill: dark translucent bar over the full-bleed video, flush near the
+          bottom edge (reference viewer). Placeholder on the left; count on the right.
+          Opens the same comment sheet the rail used to. */}
       <button
         type="button"
         onClick={() => setComments(true)}
         aria-label={`Comentários (${short.comments_count})`}
+        data-testid="short-comment-pill"
         className={cn(
-          'absolute inset-x-0 z-20 mx-3 flex items-center gap-2 rounded-full px-4 py-2.5',
+          'absolute inset-x-0 z-20 mx-3 flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-black/55 px-4 py-2.5 backdrop-blur-md',
           chromeBottom,
-          // The transparent 1px border keeps the 34px the bar (and the tab bar copying it)
-          // has always measured; `--lg-bw` lets the glass reach over it to the true edge.
-          'ui-liquid ui-liquid--dark border border-transparent [--lg-bw:1px]',
           // Low, close to the screen edge: only the safe-area inset and a hair of margin
           // under it, so the field sits almost flush at the bottom as in the reference.
           'md:bottom-[calc(0.25rem+env(safe-area-inset-bottom))]',
@@ -965,9 +960,9 @@ export function ShortCard({
             : 'bottom-[calc(3.875rem+env(safe-area-inset-bottom))]',
         )}
       >
-        <span className="fs-13 font-medium text-white/70">Adicionar comentário...</span>
-        <span className="ml-auto flex items-center gap-1 fs-13 font-bold tabular-nums text-white">
-          <MessageCircle size={15} strokeWidth={2.6} />
+        <span className="fs-14 font-medium text-white/65">Adicionar um comentário...</span>
+        <span className="ml-auto flex items-center gap-1.5 fs-13 font-bold tabular-nums text-white">
+          <MessageCircle size={16} strokeWidth={2.4} />
           {formatShortCount(short.comments_count)}
         </span>
       </button>

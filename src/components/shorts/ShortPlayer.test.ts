@@ -149,18 +149,16 @@ describe('ShortPlayer', () => {
     expect(host.querySelector('img')).not.toBeNull();
   });
 
-  it('fits video and poster inside the canvas (contain, no upscale) with a reflective wash', async () => {
+  it('fills video and poster edge-to-edge (cover) with no side gutters', async () => {
     await render();
-    const wash = host.querySelector('[data-testid="short-reflect-wash"]')!;
-    const sharpPoster = Array.from(host.querySelectorAll('img')).find((img) => img.className.includes('object-contain'))!;
-    expect(wash.className).toContain('object-cover');
-    expect(wash.className).toContain('blur-2xl');
-    expect(video()!.className).toContain('object-contain');
-    expect(video()!.className).toContain('max-h-full');
-    expect(video()!.className).toContain('max-w-full');
-    expect(video()!.className).not.toContain('object-cover');
-    expect(sharpPoster.className).toContain('object-contain');
-    expect(sharpPoster.className).not.toMatch(/(?:^|\s)object-cover(?:\s|$)/);
+    expect(host.querySelector('[data-testid="short-reflect-wash"]')).toBeNull();
+    const sharpPoster = Array.from(host.querySelectorAll('img')).find((img) => img.className.includes('object-cover'))!;
+    expect(video()!.className).toContain('object-cover');
+    expect(video()!.className).toContain('inset-0');
+    expect(video()!.className).toContain('w-full');
+    expect(video()!.className).not.toContain('object-contain');
+    expect(sharpPoster.className).toContain('object-cover');
+    expect(sharpPoster.className).not.toContain('object-contain');
   });
 
   it('sets src on the element itself, so a failed request is reported to the player', async () => {
@@ -508,8 +506,8 @@ describe('ShortPlayer', () => {
       // Only the pool's own elements carry this: sound unlocked once is kept from card to card.
       expect(video()!.hasAttribute('webkit-playsinline')).toBe(true);
       expect(video()!.getAttribute('aria-label')).toBe('Estude em Lisboa');
-      // Sponsored 9:16 clips follow the same contain / no-upscale rule.
-      expect(video()!.className).toContain('object-contain');
+      // Sponsored clips fill the canvas the same way as organic Shorts.
+      expect(video()!.className).toContain('object-cover');
     });
 
     it('records nothing for the Shorts ranking — no impression, view, progress or completion', async () => {
