@@ -16,10 +16,9 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     // cooldown is answerable from session storage plus the budget's own minutes, so a rail the
     // reader will not be shown must never be requested "optimistically" while the cadence read
     // is still in flight.
-    // People, communities and themes never share a visit — focus XOR, still gated on cooldown.
-    expect(FEED).toContain('useSuggestionRailFocus');
-    expect(FEED).toContain('surface === railFocus');
-    expect(FEED).not.toContain("surface === 'topics' || surface === railFocus");
+    // Each rail enables on its own cooldown — no XOR focus that blanks empty locks.
+    expect(FEED).not.toContain('useSuggestionRailFocus');
+    expect(FEED).not.toContain('surface === railFocus');
     expect(FEED).toContain('mix.cooldownReady(surface)');
     expect(FEED).toContain("usePeopleSuggestions(railsWanted('people')");
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities')");

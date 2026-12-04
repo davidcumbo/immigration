@@ -39,7 +39,6 @@ import { PEOPLE_PER_RAIL } from '../lib/peopleSuggestions';
 import { useGroupTopicFeed } from '../hooks/useGroupTopicFeed';
 import { TOPICS_PER_SLOT } from '../lib/groupTopicFeed';
 import { useDiscoveryMix } from '../hooks/useDiscoveryMix';
-import { useSuggestionRailFocus } from '../hooks/useSuggestionRailFocus';
 import { composeDiscoveryMix, prepareDiscoveryStream } from '../lib/discovery/compose';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
 import { FEED_FRESHNESS } from '../lib/feedQuery';
@@ -323,12 +322,11 @@ export function Feed() {
    * does — 7 067 calls at 74 ms over 36 days, 28 % of all query time — so asking for one the
    * reader is not going to be shown is the one cost not worth paying for a faster first page.
    */
-  // People, communities and themes never share a visit — one rail focus, then the next kind.
-  const railFocus = useSuggestionRailFocus(session?.user.id);
+  // Each rail has its own cooldown. People, communities and themes may all appear in the
+  // same visit when their cadence allows — gating on a single XOR focus left Shorts and
+  // Search empty whenever the locked kind had nothing to show (owner 2026-12-04).
   const railsWanted = (surface: 'people' | 'communities' | 'topics') =>
-    mixEnabled
-    && mix.cooldownReady(surface)
-    && surface === railFocus;
+    mixEnabled && mix.cooldownReady(surface);
   // From MOUNT, not from "the feed has N items": that is the very render in which the first page
   // is composed and its positions committed, so a rail asked for then could only ever land on page
   // two. Asked for at mount, it races the feed's own first paint (page + personal layer, two round
