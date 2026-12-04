@@ -163,8 +163,11 @@ export function buildCoverflowStoryTray<S extends StoryLike>(
   return out;
 }
 
-/** Index of the strip-seeded ad, or -1. */
-export function seedStoryAdIndex<S>(slides: readonly StorySlide<S>[], unitId: string): number {
+/** Index of the strip-seeded ad, or -1. Accepts trays that also hold suggestion slides. */
+export function seedStoryAdIndex(
+  slides: readonly { kind: string; key: string }[],
+  unitId: string,
+): number {
   return slides.findIndex(
     (slide) => slide.kind === 'ad' && slide.key === `ad:seed:${unitId}`,
   );
