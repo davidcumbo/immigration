@@ -11,14 +11,7 @@ import {
 } from '../lib/storyVideoUpload';
 import { enqueueStoryPublish } from '../lib/publishQueue/engine';
 import { checkPickedImage, type PickedImageProblem } from '../lib/storage';
-
-const STORY_PHOTO_ERROR_KEYS: Record<PickedImageProblem, string> = {
-  not_image: 'authErrPhotoNotImage',
-  unsupported: 'authErrPhotoUnsupported',
-  too_large: 'authErrPhotoTooLarge',
-  corrupt: 'authErrPhotoCorrupt',
-  undecodable: 'storyPhotoUndecodable',
-};
+import { containsDisallowedTextControls } from '../lib/textSecurity';
 import {
   DEFAULT_STORY_BACKGROUND,
   STORY_TEXT_MAX_LENGTH,
@@ -39,7 +32,13 @@ import { getSlidePalette, DEFAULT_SLIDE_COLOR } from '../lib/slideThemes';
 import { useCanvasEntry, useCanvasManifest } from '../hooks/useCanvasCatalog';
 import { CanvasPicker } from './canvas/CanvasPicker';
 import { PollComposer } from './PollComposer';
-import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams } from '../lib/pollDraft';
+import {
+  PollDraft,
+  createEmptyPollDraft,
+  isPollDraftValid,
+  pollDraftOptions,
+  toCreatePollParams,
+} from '../lib/pollDraft';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
@@ -51,6 +50,15 @@ import { STORY_BAR_GAP, STORY_BAR_HEIGHT, useStoryLayout } from './story/useStor
 import './story/storyEditor.css';
 import { mediaSrc } from '../lib/platform';
 import { guideSignal } from '../guide/core';
+
+const STORY_PHOTO_ERROR_KEYS: Record<PickedImageProblem, string> = {
+  not_image: 'authErrPhotoNotImage',
+  unsupported: 'authErrPhotoUnsupported',
+  too_large: 'authErrPhotoTooLarge',
+  corrupt: 'authErrPhotoCorrupt',
+  undecodable: 'storyPhotoUndecodable',
+  dimensions: 'authErrPhotoDimensions',
+};
 
 interface StoryComposerProps {
   open: boolean;
@@ -359,12 +367,18 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
 
   const finishEditing = (lines: string[]) => {
     const draft = editing;
-    setEditing(null);
     if (!draft) return;
     if (!draft.text.trim()) {
+      setEditing(null);
       setOverlays((list) => list.filter((overlay) => overlay.id !== draft.id));
       return;
     }
+    if (containsDisallowedTextControls(draft.text)) {
+      // Keep the text editor open so the author can fix the rule violation in place.
+      reportError(t('storySecurityTextControls'));
+      return;
+    }
+    setEditing(null);
     const next = clampStoryTextOverlay({ ...draft, lines: lines.length ? lines : draft.text.split('\n') });
     lastLook.current = { colorId: next.colorId, style: next.style, align: next.align, size: next.size };
     setOverlays((list) => (list.some((overlay) => overlay.id === next.id)
@@ -471,6 +485,16 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     if (!canPublish || !user?.id) return;
     setError(null);
     const description = (mode === 'poll' ? pollDraft.question : caption.trim()).slice(0, STORY_TEXT_MAX_LENGTH);
+    // Platform text-safety rules, explained here before the insert can refuse them.
+    const textParts = [
+      description,
+      ...overlays.map((overlay) => overlay.text),
+      ...(mode === 'poll' ? [pollDraft.question, ...pollDraftOptions(pollDraft)] : []),
+    ];
+    if (textParts.some((part) => containsDisallowedTextControls(part))) {
+      reportError(t('storySecurityTextControls'));
+      return;
+    }
     if (mode === 'video') {
       const run = prepRun.current;
       if (!run) return;
@@ -885,6 +909,11 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                         setCaption(value);
                         setCaptionCaret(caret);
                         articleMentions.refresh(value, caret);
+                        if (containsDisallowedTextControls(value)) {
+                          reportError(t('storySecurityTextControls'));
+                        } else {
+                          setError((current) => (current === t('storySecurityTextControls') ? null : current));
+                        }
                       }}
                       onSelect={(event) => {
                         const caret = event.currentTarget.selectionStart ?? 0;

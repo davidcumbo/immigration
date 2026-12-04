@@ -101,10 +101,27 @@ async function validateMagicBytesClient(file: File, expectedType: string): Promi
 const PICKABLE_IMAGE_TYPES = new Set([
   'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/heic', 'image/heif',
 ]);
-/** Same ceiling as the Worker's upload route (MAX_UPLOAD_BYTES): a bigger photo is refused there anyway. */
-export const PICKED_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 
-export type PickedImageProblem = 'not_image' | 'unsupported' | 'too_large' | 'corrupt' | 'undecodable';
+/**
+ * Same hard ceilings as `IMAGE_HARD_LIMITS` in `worker/imageProfile.ts`. The editor refuses
+ * here so a security rejection is explained before publish — the Worker still re-measures.
+ */
+export const PICKED_IMAGE_HARD_LIMITS = {
+  MAX_INPUT_BYTES: 15 * 1024 * 1024,
+  MAX_SIDE: 12_000,
+  MAX_PIXELS: 60_000_000,
+} as const;
+
+/** @deprecated Prefer PICKED_IMAGE_HARD_LIMITS.MAX_INPUT_BYTES — kept as the pick-size alias. */
+export const PICKED_IMAGE_MAX_BYTES = PICKED_IMAGE_HARD_LIMITS.MAX_INPUT_BYTES;
+
+export type PickedImageProblem =
+  | 'not_image'
+  | 'unsupported'
+  | 'too_large'
+  | 'corrupt'
+  | 'undecodable'
+  | 'dimensions';
 
 /** Guess a pickable MIME from the first bytes when the OS left `file.type` empty or wrong. */
 async function sniffPickableImageType(file: File): Promise<string | null> {
@@ -121,20 +138,24 @@ async function sniffPickableImageType(file: File): Promise<string | null> {
   return null;
 }
 
+type DecodedPixels = { width: number; height: number } | false | 'unknown';
+
 /**
- * Whether the browser can turn the bytes into pixels. `unknown` means this environment
+ * Pixel size when the browser can decode the file. `unknown` means this environment
  * could not prove either way (no createImageBitmap, or a headless <img> with 0×0) — the
- * Worker still measures on upload; we only refuse when decode clearly fails.
+ * Worker still measures on upload; we only refuse when decode clearly fails or the size
+ * is past the hard ceilings.
  */
-export async function canDecodeImage(file: Blob): Promise<boolean | 'unknown'> {
+async function readDecodedPixels(file: Blob): Promise<DecodedPixels> {
   let bitmapTried = false;
   if (typeof createImageBitmap === 'function') {
     bitmapTried = true;
     try {
       const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-      const ok = bitmap.width > 0 && bitmap.height > 0;
+      const width = bitmap.width;
+      const height = bitmap.height;
       bitmap.close();
-      if (ok) return true;
+      if (width > 0 && height > 0) return { width, height };
     } catch {
       // Fall through to <img> — some browsers decode there what createImageBitmap refuses.
     }
@@ -154,7 +175,9 @@ export async function canDecodeImage(file: Blob): Promise<boolean | 'unknown'> {
       image.onerror = () => reject(new Error('decode failed'));
       image.src = url;
     });
-    if (image.naturalWidth > 0 && image.naturalHeight > 0) return true;
+    if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+      return { width: image.naturalWidth, height: image.naturalHeight };
+    }
     // Headless / jsdom often "loads" with 0×0; only a real bitmap failure is decisive.
     return bitmapTried ? false : 'unknown';
   } catch {
@@ -165,9 +188,26 @@ export async function canDecodeImage(file: Blob): Promise<boolean | 'unknown'> {
 }
 
 /**
+ * Whether the browser can turn the bytes into pixels. `unknown` means this environment
+ * could not prove either way — the Worker still measures on upload.
+ */
+export async function canDecodeImage(file: Blob): Promise<boolean | 'unknown'> {
+  const pixels = await readDecodedPixels(file);
+  if (pixels === 'unknown') return 'unknown';
+  if (pixels === false) return false;
+  return true;
+}
+
+function exceedsHardDimensions(width: number, height: number): boolean {
+  const side = Math.max(width, height);
+  return side > PICKED_IMAGE_HARD_LIMITS.MAX_SIDE
+    || width * height > PICKED_IMAGE_HARD_LIMITS.MAX_PIXELS;
+}
+
+/**
  * The platform's check for a photo the moment it is picked — before any crop or preview — using
- * the same signature table as the upload path above. A courtesy that explains the problem early;
- * the Worker measures the bytes again when the photo is uploaded (worker/imageProfile.ts).
+ * the same signature table and hard ceilings as the Worker. A courtesy that explains the
+ * security rule in the editor; the Worker measures the bytes again on upload.
  */
 export async function checkPickedImage(file: File): Promise<PickedImageProblem | null> {
   if (file.size > PICKED_IMAGE_MAX_BYTES) return 'too_large';
@@ -181,7 +221,10 @@ export async function checkPickedImage(file: File): Promise<PickedImageProblem |
   }
   if (!PICKABLE_IMAGE_TYPES.has(type)) return 'unsupported';
   if (!(await validateMagicBytesClient(file, type))) return 'corrupt';
-  if ((await canDecodeImage(file)) === false) return 'undecodable';
+
+  const pixels = await readDecodedPixels(file);
+  if (pixels === false) return 'undecodable';
+  if (pixels !== 'unknown' && exceedsHardDimensions(pixels.width, pixels.height)) return 'dimensions';
   return null;
 }
 
@@ -236,7 +279,7 @@ export async function uploadToR2(
     const contentType = file.type || 'application/octet-stream';
     if (!await validateMagicBytesClient(file, contentType)) {
       throw new MediaUploadError(
-        'File content does not match its type. Please check the file and try again.',
+        'Não foi possível ler esta imagem. Usa um ficheiro JPEG, PNG ou WebP válido.',
         'image_unreadable',
         false,
       );

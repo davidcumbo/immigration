@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.281** |
-| **Name** | **Story photo upload — raw body; progress only on Home** |
+| **Version** | **1.0.282** |
+| **Name** | **Story editor security refusals before publish** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.282 contents
+
+- Story editor shows security rule violations before publish (photo size/dimensions/type, caption/overlay control characters)
+- Client pick ceiling aligned with Worker `IMAGE_HARD_LIMITS` (15 MB + hard pixel ceilings)
+- Clear i18n copy explaining which rule was broken (pt/en/es/fr/sw)
 
 ## 1.0.281 contents
 

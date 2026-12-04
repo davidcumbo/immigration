@@ -46,6 +46,7 @@ const AVATAR_ERROR_KEYS: Record<PickedImageProblem, string> = {
   too_large: 'authErrPhotoTooLarge',
   corrupt: 'authErrPhotoCorrupt',
   undecodable: 'authErrPhotoCorrupt',
+  dimensions: 'authErrPhotoDimensions',
 };
 
 /** "0:28", "4:05", "1:02:00" — the live wait on the button. */
