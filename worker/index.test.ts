@@ -2038,17 +2038,22 @@ describe('vision requests (/api/generate): attachments the model would not recei
         throw new Error(`Unexpected fetch: ${url}`);
       }));
       const pending = worker.fetch(generateRequest({ model: 'gemini-3.5-flash', contents: 'Prepara a entrevista.' }), aiEnv, { waitUntil: vi.fn() } as any);
-      // Short steps, so the silence timer is re-armed by each piece instead of firing
-      // in the middle of one long jump. Each step also lets the reservation promise start the model.
-      for (let tick = 0; tick < 12; tick += 1) await vi.advanceTimersByTimeAsync(5_000);
-      const response = await pending;
+      // Under CI load the model stream may arm its first setTimeout after a few microtasks.
+      // Advancing a fixed 12 steps too early leaves those timers unfired and hangs wall-clock.
+      let settled = false;
+      const tracked = pending.finally(() => { settled = true; });
+      for (let tick = 0; tick < 24 && !settled; tick += 1) {
+        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(5_000);
+      }
+      const response = await tracked;
       expect(response.status).toBe(200);
       expect((await response.json() as { text: string }).text).toBe(Array.from({ length: 8 }, (_, i) => `Pergunta ${i + 1}. `).join(''));
       expect(models).toEqual(['gemini-3.1-flash-lite']);
     } finally {
       vi.useRealTimers();
     }
-  });
+  }, 30_000);
 
   it('refunds the usage and says so in the member\'s words when every model fails', async () => {
     vi.useRealTimers();
