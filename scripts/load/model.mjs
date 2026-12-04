@@ -69,7 +69,7 @@ export const DEFAULT_ASSUMPTIONS = Object.freeze({
  *                                         (supabase/migrations/20261007101000, "five direct PostgREST reads")
  * @property {number} shortWatchedRpc      shorts_record_engagement: 1 RPC per Short watched
  * @property {number} tokenMintRpc         1 RPC (shorts_get_one per id, before shorts_playback_facts) per 12 Shorts
- * @property {number} profileReads         profile row + posts + reposts + stats + business = 5 reads
+ * @property {number} profileReads         historical before: profile + posts + reposts + journeys + stats + business = 6
  * @property {number} inboxReads           the four whole-history reads messages_inbox() replaced
  *                                         (supabase/migrations/20261005331000)
  */
