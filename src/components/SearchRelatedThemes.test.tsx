@@ -21,11 +21,22 @@ vi.mock('../lib/AuthContext', () => ({
   useAuth: () => ({ session: { user: { id: 'u1' } } }),
 }));
 vi.mock('../hooks/useTopicSuggestionFrequency', () => ({
-  useTopicSuggestionFrequency: () => ({ enabled: true }),
+  useTopicSuggestionFrequency: (_viewer: string | undefined, enabled: boolean) => ({ enabled }),
+}));
+vi.mock('../hooks/useSuggestionRailFocus', () => ({
+  useSuggestionRailFocus: () => 'topics',
 }));
 vi.mock('../hooks/useGroupTopicFeed', () => ({
   useGroupTopicFeed: () => ({ topics: topics.list, loading: false }),
 }));
+vi.mock('../lib/groupTopicFeed', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/groupTopicFeed')>();
+  return { ...actual, markGroupTopicFeedSeen: vi.fn() };
+});
+vi.mock('../lib/suggestionRailFocus', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/suggestionRailFocus')>();
+  return { ...actual, markSuggestionRailShown: vi.fn() };
+});
 vi.mock('../lib/recommendations/signals', () => ({ recordRecEvent: vi.fn() }));
 
 import { SearchRelatedThemes } from './SearchRelatedThemes';

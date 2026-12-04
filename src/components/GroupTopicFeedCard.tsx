@@ -15,6 +15,7 @@ import {
   type GroupTopicFeedCard as TopicCard,
 } from '../lib/groupTopicFeed';
 import { groupTopicFeedLabelKey } from '../lib/groupTopicFeedLabel';
+import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 
 interface GroupTopicFeedCardProps {
   topic: TopicCard;
@@ -58,7 +59,9 @@ export function GroupTopicFeedCard({
   const [failedImage, setFailedImage] = useState<string>();
 
   useEffect(() => {
-    if (viewerId) markGroupTopicFeedSeen(viewerId);
+    if (!viewerId) return;
+    markGroupTopicFeedSeen(viewerId);
+    markSuggestionRailShown(viewerId, 'topics');
   }, [viewerId, topic.id]);
 
   return (
@@ -133,19 +136,14 @@ export function GroupTopicFeedCard({
             </span>
           ) : null}
         </div>
-        <div className="mt-2 flex items-center justify-center gap-3 px-0.5">
+        <div className="mt-2 flex items-center justify-center gap-3 border-0 px-0.5 outline-none ring-0">
           {topic.group_name ? (
             <p className="min-w-0 truncate text-center text-sm font-semibold text-muted-foreground">
               {topic.group_name}
             </p>
           ) : null}
-          <span
-            className="inline-flex shrink-0 items-center justify-center rounded-sm px-3 py-1 text-sm font-black"
-            style={{
-              backgroundColor: fill.background,
-              color: fill.color,
-            }}
-          >
+          {/* Same plain type as the group name — no pill, border or fill (owner 2026-12-04). */}
+          <span className="shrink-0 border-0 bg-transparent p-0 text-sm font-semibold text-muted-foreground outline-none ring-0 shadow-none">
             {t('groupTopicFeedAccess')}
           </span>
         </div>
