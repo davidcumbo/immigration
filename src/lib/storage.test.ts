@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { checkPickedImage, mediaKeyFromUrl, stablePublicMediaUrl } from './storage';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  checkPickedImage,
+  mediaKeyFromUrl,
+  PICKED_IMAGE_HARD_LIMITS,
+  PICKED_IMAGE_MAX_BYTES,
+  stablePublicMediaUrl,
+} from './storage';
 
 function jpegStub(bytes = 64): File {
   const data = new Uint8Array(bytes);
@@ -25,6 +31,27 @@ describe('checkPickedImage', () => {
   it('refuses a declared JPEG whose bytes are not JPEG', async () => {
     expect(await checkPickedImage(new File([new Uint8Array([0, 1, 2, 3, 4, 5])], 'lie.jpg', { type: 'image/jpeg' })))
       .toBe('corrupt');
+  });
+
+  it('mirrors the Worker hard size ceiling so the editor explains the rule before publish', async () => {
+    expect(PICKED_IMAGE_MAX_BYTES).toBe(PICKED_IMAGE_HARD_LIMITS.MAX_INPUT_BYTES);
+    expect(PICKED_IMAGE_MAX_BYTES).toBe(15 * 1024 * 1024);
+    const oversized = new File([new Uint8Array(PICKED_IMAGE_MAX_BYTES + 1)], 'huge.jpg', { type: 'image/jpeg' });
+    expect(await checkPickedImage(oversized)).toBe('too_large');
+  });
+
+  it('refuses decoded pixels past the Worker hard dimensions ceiling', async () => {
+    const createImageBitmap = vi.fn(async () => ({
+      width: PICKED_IMAGE_HARD_LIMITS.MAX_SIDE + 1,
+      height: 100,
+      close: () => undefined,
+    }));
+    vi.stubGlobal('createImageBitmap', createImageBitmap);
+    try {
+      expect(await checkPickedImage(jpegStub())).toBe('dimensions');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('builds a stub the magic check accepts', () => {

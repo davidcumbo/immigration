@@ -6,10 +6,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * "Ver" on the publish tray opens the story just published in the story viewer, over the screen
- * the creator is on: no navigation, no page in between. The viewer is the platform's one
- * (StoryLightbox, recorded here), the story is read by id once — at publish time, so the tap
- * finds it held — and leaving the screen closes it.
+ * Opening a just-published story uses the platform viewer over the current screen: no
+ * navigation, no page in between. The story is read by id once at publish time so a later
+ * open finds it held. The upload progress card itself stays only on Home (Feed), never here.
  */
 const STORY_ID = '00000000-0000-4000-8000-000000000001';
 const row = {
@@ -115,20 +114,18 @@ afterEach(() => {
 });
 
 describe('opening a story by id over the current screen', () => {
-  it('"Ver" opens the story just published in the story viewer, without navigating', async () => {
+  it('prefetches on publish and opens the story over the current screen without a floating upload card', async () => {
     await draw();
     act(() => upsertPublishJob(job));
-    // The moment it is published the story is read (and the viewer fetched) ahead of the tap.
+    // The moment it is published the story is read (and the viewer fetched) ahead of open.
     act(() => emitPublished(job));
     await settle(20);
     expect(lookups()).toEqual([{ fn: 'get_turismo_post_by_id', args: { p_post_id: STORY_ID } }]);
+    // Progress card is Home-only — off Feed it must not float over messages/profile.
+    await settle(100);
+    expect(host.querySelector('[data-testid="short-upload-card"]')).toBeNull();
 
-    // The tray is its own chunk (PublishSlot loads it lazily): wait for its card.
-    const findVer = () => Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'shortsPublishView');
-    for (let i = 0; i < 100 && !findVer(); i += 1) await settle(50);
-    const ver = findVer();
-    expect(ver).toBeTruthy();
-    await act(async () => { ver!.click(); });
+    await act(async () => { openStory(STORY_ID, { justPublished: true }); });
     await settle(20);
 
     expect(shownStory()).toBe(STORY_ID);
@@ -137,8 +134,6 @@ describe('opening a story by id over the current screen', () => {
     expect(where()).toBe('/messages?conv=abc');
     // Served from the prefetch: no second read.
     expect(lookups()).toHaveLength(1);
-    // The card it was opened from is gone.
-    expect(host.querySelector('[data-testid="short-upload-card"]')).toBeNull();
 
     // Closing leaves the member exactly where they were.
     await act(async () => viewer.props!.onClose());

@@ -5,20 +5,17 @@ import { AlertCircle, ArrowRight, BarChart3, ImagePlus, Loader2, Type, Volume2, 
 import {
   STORY_VIDEO_FORMAT,
   StoryUploadError,
-  isVideoFile,
   prepareStoryVideo,
   type PreparedStoryVideo,
 } from '../lib/storyVideoUpload';
 import { enqueueStoryPublish } from '../lib/publishQueue/engine';
 import { checkPickedImage, type PickedImageProblem } from '../lib/storage';
-
-const STORY_PHOTO_ERROR_KEYS: Record<PickedImageProblem, string> = {
-  not_image: 'authErrPhotoNotImage',
-  unsupported: 'authErrPhotoUnsupported',
-  too_large: 'authErrPhotoTooLarge',
-  corrupt: 'authErrPhotoCorrupt',
-  undecodable: 'storyPhotoUndecodable',
-};
+import { containsDisallowedTextControls } from '../lib/textSecurity';
+import {
+  STORY_SEQUENCE_MAX_IMAGES,
+  planStorySequence,
+  storySequencePublishOrder,
+} from '../lib/storySequence';
 import {
   DEFAULT_STORY_BACKGROUND,
   STORY_TEXT_MAX_LENGTH,
@@ -39,7 +36,13 @@ import { getSlidePalette, DEFAULT_SLIDE_COLOR } from '../lib/slideThemes';
 import { useCanvasEntry, useCanvasManifest } from '../hooks/useCanvasCatalog';
 import { CanvasPicker } from './canvas/CanvasPicker';
 import { PollComposer } from './PollComposer';
-import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams } from '../lib/pollDraft';
+import {
+  PollDraft,
+  createEmptyPollDraft,
+  isPollDraftValid,
+  pollDraftOptions,
+  toCreatePollParams,
+} from '../lib/pollDraft';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
@@ -51,6 +54,15 @@ import { STORY_BAR_GAP, STORY_BAR_HEIGHT, useStoryLayout } from './story/useStor
 import './story/storyEditor.css';
 import { mediaSrc } from '../lib/platform';
 import { guideSignal } from '../guide/core';
+
+const STORY_PHOTO_ERROR_KEYS: Record<PickedImageProblem, string> = {
+  not_image: 'authErrPhotoNotImage',
+  unsupported: 'authErrPhotoUnsupported',
+  too_large: 'authErrPhotoTooLarge',
+  corrupt: 'authErrPhotoCorrupt',
+  undecodable: 'storyPhotoUndecodable',
+  dimensions: 'authErrPhotoDimensions',
+};
 
 interface StoryComposerProps {
   open: boolean;
@@ -70,6 +82,15 @@ interface StoryComposerProps {
 
 type Mode = 'start' | 'photo' | 'video' | 'canvas' | 'poll';
 
+/** One photo in a multi-pick sequence — each becomes its own story on publish. */
+interface SequenceSlide {
+  id: string;
+  file: File;
+  url: string;
+  caption: string;
+  overlays: StoryTextOverlay[];
+}
+
 /**
  * The background of a Canvas story. `auto` follows the library's first popular photo once the
  * manifest loads; `photo` is one the author picked (its thumbnail rides along so it shows the
@@ -79,6 +100,12 @@ type CanvasChoice =
   | { kind: 'auto' }
   | { kind: 'photo'; id: string; thumb: CanvasVariant | null }
   | { kind: 'plain' };
+
+function newSlideId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `slide-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
 
 /** A video being prepared: the editor shows it, and publishing can take it over unfinished. */
 interface PrepRun {
@@ -126,6 +153,8 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const [mode, setMode] = useState<Mode>('start');
   const [file, setFile] = useState<File | null>(null);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+  const [sequence, setSequence] = useState<SequenceSlide[]>([]);
+  const [sequenceIndex, setSequenceIndex] = useState(0);
   const [caption, setCaption] = useState('');
   const [captionCaret, setCaptionCaret] = useState(0);
   const articleMentions = useArticleMentionComposer();
@@ -166,6 +195,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   // Object URLs, not data: URLs — a phone photo read through FileReader is base64'd into memory
   // and arrives seconds later; an object URL shows the picture immediately.
   const objectUrl = useRef<string | null>(null);
+  const sequenceUrls = useRef<string[]>([]);
 
   const layout = useStoryLayout(rootRef, open);
   const { data: manifest } = useCanvasManifest();
@@ -188,7 +218,28 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       objectUrl.current = null;
     }
   };
-  useEffect(() => releaseObjectUrl, []);
+  const releaseSequenceUrls = () => {
+    for (const url of sequenceUrls.current) URL.revokeObjectURL(url);
+    sequenceUrls.current = [];
+  };
+  useEffect(() => () => {
+    releaseObjectUrl();
+    releaseSequenceUrls();
+  }, []);
+
+  /** Persist the open caption / overlays onto the active sequence slide. */
+  const snapshotActiveSlide = useCallback((
+    slides: SequenceSlide[],
+    index: number,
+    nextCaption: string,
+    nextOverlays: StoryTextOverlay[],
+  ): SequenceSlide[] => {
+    if (slides.length === 0) return slides;
+    const i = Math.max(0, Math.min(index, slides.length - 1));
+    return slides.map((slide, at) => (
+      at === i ? { ...slide, caption: nextCaption, overlays: nextOverlays } : slide
+    ));
+  }, []);
 
   /** Shows the reason on the story AND hands it to the optional callback. */
   const reportError = (message: string) => {
@@ -254,9 +305,12 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
 
   const reset = () => {
     releaseObjectUrl();
+    releaseSequenceUrls();
     setMode('start');
     setFile(null);
     setMediaUrl(null);
+    setSequence([]);
+    setSequenceIndex(0);
     setCaption('');
     setOverlays([]);
     setEditing(null);
@@ -279,52 +333,112 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
 
   const busy = handingOff;
 
-  const acceptFile = async (picked: File) => {
-    setError(null);
-    const video = isVideoFile(picked);
-    if (video) {
-      if (!(STORY_VIDEO_FORMAT.acceptedMimeTypes as readonly string[]).includes(picked.type)) {
-        reportError(t('storyVideoFormatUnsupported'));
-        return;
-      }
-      // The camera original, which is compressed before upload — the size limit is applied
-      // to that result (in prepareStoryVideo), not to what was picked.
-      if (picked.size > STORY_VIDEO_FORMAT.maxPickBytes) {
-        reportError(t('storyVideoTooLarge'));
-        return;
-      }
-    } else {
-      // Refuse a bad photo in the editor — before publish, before the tray can lie about
-      // the network (owner 2026-11-30). Same checks as avatars, plus a real decode.
-      const problem = await checkPickedImage(picked);
-      if (problem) {
-        reportError(t(STORY_PHOTO_ERROR_KEYS[problem]) || t('authErrPhotoCorrupt'));
-        return;
-      }
+  const openVideo = (picked: File) => {
+    if (!(STORY_VIDEO_FORMAT.acceptedMimeTypes as readonly string[]).includes(picked.type)) {
+      reportError(t('storyVideoFormatUnsupported'));
+      return;
+    }
+    // The camera original, which is compressed before upload — the size limit is applied
+    // to that result (in prepareStoryVideo), not to what was picked.
+    if (picked.size > STORY_VIDEO_FORMAT.maxPickBytes) {
+      reportError(t('storyVideoTooLarge'));
+      return;
     }
     releaseObjectUrl();
+    releaseSequenceUrls();
+    setSequence([]);
+    setSequenceIndex(0);
     objectUrl.current = URL.createObjectURL(picked);
     setFile(picked);
     setMediaUrl(objectUrl.current);
+    setCaption('');
+    setOverlays([]);
     setEditing(null);
-    if (video) {
-      // Words cannot be painted into a video, so a video story carries none.
-      setOverlays([]);
-      setMode('video');
-      // Straight into the editor, and to work: the video is prepared right here, in view.
-      startPreparing(picked);
-    } else {
-      stopPreparing();
-      // Text written on a Canvas background moves onto the photo with it.
-      setMode('photo');
-    }
+    setMode('video');
     setPollDraft(createEmptyPollDraft());
+    // Straight into the editor, and to work: the video is prepared right here, in view.
+    startPreparing(picked);
+  };
+
+  const openImageSequence = (files: File[]) => {
+    releaseObjectUrl();
+    releaseSequenceUrls();
+    const slides: SequenceSlide[] = files.map((picked) => {
+      const url = URL.createObjectURL(picked);
+      sequenceUrls.current.push(url);
+      return { id: newSlideId(), file: picked, url, caption: '', overlays: [] };
+    });
+    const first = slides[0]!;
+    setSequence(slides);
+    setSequenceIndex(0);
+    setFile(first.file);
+    setMediaUrl(first.url);
+    setCaption('');
+    setOverlays([]);
+    setEditing(null);
+    setMode('photo');
+    setPollDraft(createEmptyPollDraft());
+    stopPreparing();
+  };
+
+  const acceptFiles = async (list: File[]) => {
+    setError(null);
+    const plan = planStorySequence(list);
+    if (plan.ok === false) {
+      reportError(t(plan.key));
+      return;
+    }
+    if (plan.mode === 'video') {
+      openVideo(plan.file);
+      return;
+    }
+    // Refuse a bad photo in the editor — before publish (owner 2026-11-30).
+    const accepted: File[] = [];
+    let photoProblem: string | null = null;
+    for (const picked of plan.files) {
+      const problem = await checkPickedImage(picked);
+      if (problem) {
+        photoProblem = t(STORY_PHOTO_ERROR_KEYS[problem]) || t('authErrPhotoCorrupt');
+        // Keep any photos already validated so a later bad file does not wipe a good sequence.
+        if (accepted.length === 0) {
+          reportError(photoProblem);
+          return;
+        }
+        break;
+      }
+      accepted.push(picked);
+    }
+    if (accepted.length === 0) return;
+    openImageSequence(accepted);
+    if (photoProblem) reportError(photoProblem);
+    else if (plan.truncated) reportError(t('storySequenceTooMany'));
+  };
+
+  const acceptFile = async (picked: File) => {
+    await acceptFiles([picked]);
   };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = event.target.files?.[0];
+    const picked = Array.from(event.target.files ?? []);
     event.target.value = '';
-    if (picked) void acceptFile(picked);
+    if (picked.length) void acceptFiles(picked);
+  };
+
+  const selectSequenceSlide = (index: number) => {
+    if (mode !== 'photo' || sequence.length === 0) return;
+    const nextIndex = Math.max(0, Math.min(index, sequence.length - 1));
+    if (nextIndex === sequenceIndex) return;
+    const saved = snapshotActiveSlide(sequence, sequenceIndex, caption, overlays);
+    const next = saved[nextIndex]!;
+    setSequence(saved);
+    setSequenceIndex(nextIndex);
+    setFile(next.file);
+    setMediaUrl(next.url);
+    setCaption(next.caption);
+    setOverlays(next.overlays);
+    setEditing(null);
+    setCaptionFocused(false);
+    articleMentions.clear();
   };
 
   // A file chosen BEFORE the composer opened (the story viewer's end-of-tray prompt) goes
@@ -359,12 +473,18 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
 
   const finishEditing = (lines: string[]) => {
     const draft = editing;
-    setEditing(null);
     if (!draft) return;
     if (!draft.text.trim()) {
+      setEditing(null);
       setOverlays((list) => list.filter((overlay) => overlay.id !== draft.id));
       return;
     }
+    if (containsDisallowedTextControls(draft.text)) {
+      // Keep the text editor open so the author can fix the rule violation in place.
+      reportError(t('storySecurityTextControls'));
+      return;
+    }
+    setEditing(null);
     const next = clampStoryTextOverlay({ ...draft, lines: lines.length ? lines : draft.text.split('\n') });
     lastLook.current = { colorId: next.colorId, style: next.style, align: next.align, size: next.size };
     setOverlays((list) => (list.some((overlay) => overlay.id === next.id)
@@ -383,6 +503,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   /* ── closing ───────────────────────────────────────────────────────────────────────────── */
 
   const dirty = Boolean(file)
+    || sequence.length > 0
     || hasStoryText(overlays)
     || Boolean(caption.trim())
     || (mode === 'poll' && pollHasContent(pollDraft));
@@ -415,7 +536,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       // takes the preparation over and the creator does not have to wait here for it.
       ? Boolean(file) && (prep?.status === 'ready' || prep?.status === 'working')
       : mode === 'photo'
-      ? Boolean(file)
+      ? sequence.length > 0 || Boolean(file)
       : mode === 'canvas'
         ? hasStoryText(overlays)
         : mode === 'poll'
@@ -423,23 +544,29 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
           : false
   );
 
+  const asStoryFile = (blob: Blob, base: string) =>
+    new File([blob], `${base}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: blob.type });
+
   /** The picture a photo, Canvas or poll story is published as — painted here, where the canvas is. */
-  const renderPicture = async (): Promise<File> => {
-    const asFile = (blob: Blob, base: string) =>
-      new File([blob], `${base}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: blob.type });
+  const renderPicture = async (
+    photo?: { src: string; overlays: StoryTextOverlay[] },
+  ): Promise<File> => {
     if (mode === 'poll') {
       // The question rendered into the same 9:16 picture every thumbnail surface already
       // shows as a plain <img>; the live voting UI only exists in the viewer (StoryPoll).
       const rendered = await renderStoryTextToBlob(`\u{1F4CA} ${pollDraft.question}`, DEFAULT_STORY_BACKGROUND);
       if (!rendered) throw new Error(t('storyTextRenderFailed'));
-      return asFile(rendered, 'story-poll');
+      return asStoryFile(rendered, 'story-poll');
     }
     // Always paint through the composition path so HEIC / odd MIME become a real
     // JPEG/WebP before enqueue — a raw iPhone library file used to die on the
     // client magic-byte check and never reach R2 (owner 2026-11-30).
     let background: StoryCompositionBackground;
     let revoke: (() => void) | null = null;
-    if (mode === 'photo' && mediaUrl) {
+    const paintOverlays = photo?.overlays ?? overlays;
+    if (photo) {
+      background = { kind: 'photo', src: photo.src };
+    } else if (mode === 'photo' && mediaUrl) {
       background = { kind: 'photo', src: mediaUrl };
     } else if (mode === 'photo' && file) {
       const src = URL.createObjectURL(file);
@@ -454,9 +581,9 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       background = entry ? { kind: 'canvas', entry } : { kind: 'gradient', background: DEFAULT_STORY_BACKGROUND };
     }
     try {
-      const rendered = await renderStoryCompositionToBlob(background, overlays);
+      const rendered = await renderStoryCompositionToBlob(background, paintOverlays);
       if (!rendered) throw new Error(t('storyTextRenderFailed'));
-      return asFile(rendered, 'story');
+      return asStoryFile(rendered, 'story');
     } finally {
       revoke?.();
     }
@@ -470,7 +597,73 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const publish = async () => {
     if (!canPublish || !user?.id) return;
     setError(null);
+
+    if (mode === 'photo') {
+      const slides = snapshotActiveSlide(
+        sequence.length > 0
+          ? sequence
+          : (file && mediaUrl
+            ? [{ id: 'solo', file, url: mediaUrl, caption, overlays }]
+            : []),
+        sequenceIndex,
+        caption,
+        overlays,
+      );
+      if (slides.length === 0) return;
+      const textParts = slides.flatMap((slide) => [
+        slide.caption,
+        ...slide.overlays.map((overlay) => overlay.text),
+      ]);
+      if (textParts.some((part) => containsDisallowedTextControls(part))) {
+        reportError(t('storySecurityTextControls'));
+        return;
+      }
+      setHandingOff(true);
+      try {
+        // Reverse so the first pick is the newest row — newest-first trays open on it
+        // and advance through the sequence the author chose.
+        for (const slide of storySequencePublishOrder(slides)) {
+          const main = await renderPicture({ src: slide.url, overlays: slide.overlays });
+          const paintedOk = await checkPickedImage(main);
+          if (paintedOk) {
+            setHandingOff(false);
+            reportError(t('storyPhotoUndecodable') || t('authErrPhotoCorrupt'));
+            return;
+          }
+          enqueueStoryPublish({
+            userId: user.id,
+            type: 'image',
+            description: slide.caption.trim().slice(0, STORY_TEXT_MAX_LENGTH),
+            main,
+          });
+        }
+      } catch (err) {
+        setHandingOff(false);
+        const message = err instanceof Error && err.message ? err.message : '';
+        reportError(
+          message.includes('failed to load') || message.includes('decode')
+            ? (t('storyPhotoUndecodable') || t('authErrPhotoCorrupt'))
+            : (message || t('errorPostingTourismPhoto')),
+        );
+        return;
+      }
+      onPosted?.();
+      guideSignal('story-published');
+      close();
+      return;
+    }
+
     const description = (mode === 'poll' ? pollDraft.question : caption.trim()).slice(0, STORY_TEXT_MAX_LENGTH);
+    // Platform text-safety rules, explained here before the insert can refuse them.
+    const textParts = [
+      description,
+      ...overlays.map((overlay) => overlay.text),
+      ...(mode === 'poll' ? [pollDraft.question, ...pollDraftOptions(pollDraft)] : []),
+    ];
+    if (textParts.some((part) => containsDisallowedTextControls(part))) {
+      reportError(t('storySecurityTextControls'));
+      return;
+    }
     if (mode === 'video') {
       const run = prepRun.current;
       if (!run) return;
@@ -491,17 +684,6 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       setHandingOff(true);
       try {
         const main = await renderPicture();
-        // Second gate: the painted file must still be a real image the upload path accepts.
-        if (mode === 'photo') {
-          const paintedOk = await checkPickedImage(main);
-          // Painted output is JPEG/WebP from our canvas — "unsupported" would mean the
-          // encode failed oddly; treat any problem as undecodable for the author.
-          if (paintedOk) {
-            setHandingOff(false);
-            reportError(t('storyPhotoUndecodable') || t('authErrPhotoCorrupt'));
-            return;
-          }
-        }
         enqueueStoryPublish({
           userId: user.id,
           type: mode === 'poll' ? 'poll' : 'image',
@@ -559,11 +741,14 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const percent = preparing ? Math.round((prep?.status === 'working' ? prep.progress : 0) * 100) : 0;
   const pollPalette = getSlidePalette(DEFAULT_SLIDE_COLOR);
 
+  const sequenceCount = mode === 'photo' ? Math.max(sequence.length, file ? 1 : 0) : 0;
   const pillLabel = busy
     ? t('posting')
     : preparing
       ? `${t('storyVideoPreparing')} ${percent}%`
-      : t('storyYourStory') || 'A sua história';
+      : sequenceCount > 1
+        ? (t('storyPublishSequence') || 'Publicar {count}').replace('{count}', String(sequenceCount))
+        : t('storyYourStory') || 'A sua história';
 
   const replaceMediaTool = (
     <label
@@ -579,14 +764,20 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       }}
     >
       <ImagePlus size={22} strokeWidth={2} />
-      <input type="file" accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages} onChange={handleFileSelect} disabled={busy} />
+      <input
+        type="file"
+        accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
+        multiple
+        onChange={handleFileSelect}
+        disabled={busy}
+      />
     </label>
   );
 
   const renderBackground = () => {
     if (mode === 'photo' && mediaUrl) {
-      // `cover`: the viewers show a photo story cover-fitted, and the text export paints it so.
-      return <img src={mediaSrc(mediaUrl)} alt={t('previewAlt')} className="story-ed-fill story-ed-fill--cover" draggable={false} />;
+      // Full photo inside the card — never cropped, never enlarged past natural pixels.
+      return <img src={mediaSrc(mediaUrl)} alt={t('previewAlt')} className="story-ed-fill story-ed-fill--photo" draggable={false} />;
     }
     if (mode === 'video' && mediaUrl) {
       // `contain`: a story video is never cropped, so a clip that is not 9:16 is letterboxed.
@@ -685,6 +876,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
               <div
                 className="story-ed-frame"
                 data-mode={mode}
+                data-sequence={mode === 'photo' && sequence.length > 1 ? 'true' : undefined}
                 style={{ left: frameLeft, top: frameTop, width: frameW, height: frameH }}
               >
                 {renderBackground()}
@@ -697,6 +889,8 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                       <p className="story-ed-start-hint">
                         {t('photoVisible48h')}
                         <br />
+                        {t('storySequenceHint') || `Até ${STORY_SEQUENCE_MAX_IMAGES} fotos de uma vez, em sequência.`}
+                        <br />
                         {t('storyVideoHint')}
                       </p>
                     </div>
@@ -704,7 +898,12 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                       <label className="story-ed-choice story-ed-choice--primary" data-guide="story-media">
                         <ImagePlus size={18} strokeWidth={2.4} />
                         <span>{t('selectPhotoOrVideo')}</span>
-                        <input type="file" accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages} onChange={handleFileSelect} />
+                        <input
+                          type="file"
+                          accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
+                          multiple
+                          onChange={handleFileSelect}
+                        />
                       </label>
                       <button
                         type="button"
@@ -838,6 +1037,39 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                   </div>
                 )}
 
+                {mode === 'photo' && sequence.length > 1 && (
+                  <div
+                    className="story-ed-sequence story-ed-chrome"
+                    role="listbox"
+                    aria-label={t('storySequenceLabel') || 'Sequência de fotos'}
+                  >
+                    <div className="story-ed-sequence-track">
+                      {sequence.map((slide, index) => (
+                        <button
+                          key={slide.id}
+                          type="button"
+                          role="option"
+                          aria-selected={index === sequenceIndex}
+                          className="story-ed-sequence-thumb"
+                          data-active={index === sequenceIndex ? 'true' : undefined}
+                          disabled={busy}
+                          onClick={() => selectSequenceSlide(index)}
+                          aria-label={(t('storySequenceCount') || '{current} de {total}')
+                            .replace('{current}', String(index + 1))
+                            .replace('{total}', String(sequence.length))}
+                        >
+                          <img src={mediaSrc(slide.url)} alt="" draggable={false} />
+                        </button>
+                      ))}
+                    </div>
+                    <span className="story-ed-sequence-count">
+                      {(t('storySequenceCount') || '{current} de {total}')
+                        .replace('{current}', String(sequenceIndex + 1))
+                        .replace('{total}', String(sequence.length))}
+                    </span>
+                  </div>
+                )}
+
                 {/* Preparing a video is slow enough that a spinner alone reads as a hang, so real
                     progress is shown. The upload itself is the tray's, after this editor closes. */}
                 {preparing && (
@@ -885,6 +1117,11 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                         setCaption(value);
                         setCaptionCaret(caret);
                         articleMentions.refresh(value, caret);
+                        if (containsDisallowedTextControls(value)) {
+                          reportError(t('storySecurityTextControls'));
+                        } else {
+                          setError((current) => (current === t('storySecurityTextControls') ? null : current));
+                        }
                       }}
                       onSelect={(event) => {
                         const caret = event.currentTarget.selectionStart ?? 0;

@@ -188,7 +188,7 @@ function failureOf(error: unknown, kind: PublishKind): { message: string | null;
   // Pass through actionable upload wording (type / magic bytes / storage / dimensions);
   // only collapse opaque database errors into the generic story sentence.
   if (kind === 'story' && error instanceof Error && error.message) {
-    if (/match its type|Unsupported|storage_unavailable|too large|demasiado|não foi possível|File content|dimensões|otimizar|JPEG|PNG|WebP|imagem/i.test(error.message)) {
+    if (/match its type|Unsupported|storage_unavailable|too large|demasiado|não foi possível|File content|dimensões|otimizar|JPEG|PNG|WebP|imagem|proteção da rede|edge_blocked|upload_failed/i.test(error.message)) {
       return { message: error.message, key: null };
     }
   }

@@ -18,6 +18,16 @@ export function codePointLength(text: string): number {
 }
 
 /**
+ * Whether free text holds the control / bidi characters `enforce_platform_text_safety`
+ * refuses. Mirrored here so an editor can explain the rule before the insert fails.
+ * (The `/g` flag makes `.test` stateful — always reset before reading.)
+ */
+export function containsDisallowedTextControls(text: string): boolean {
+  DISALLOWED_TEXT_CONTROLS.lastIndex = 0;
+  return DISALLOWED_TEXT_CONTROLS.test(text);
+}
+
+/**
  * A web address written into free text — the rule the database applies where a field must not send
  * people elsewhere (review_submit, paths_clean_route_phrase).
  */

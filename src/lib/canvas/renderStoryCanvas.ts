@@ -3,9 +3,9 @@
  * blob. This is what the story composer uploads whenever the author wrote on the story.
  *
  * Three backgrounds, matching what the composer can show behind the text:
- *   photo    — the author's own picture (an object URL), `cover`-fitted exactly as the editor
- *              frame and the viewers show it;
- *   canvas   — a photo from the static Canvas library, with its build-time scrim;
+ *   photo    — the author's own picture (an object URL), `contain`-fitted inside the card
+ *              (full image visible, letterboxed; never cropped — owner 2026-12-04);
+ *   canvas   — a photo from the static Canvas library, `cover`-fitted with its build-time scrim;
  *   gradient — a legacy preset (storyBackgrounds.ts), the "clean" choice in the picker.
  *
  * The text itself is drawn by storyOverlay.ts — the same code that draws it on the editor's
@@ -41,6 +41,25 @@ function drawCover(context: CanvasRenderingContext2D, img: HTMLImageElement, wid
 }
 
 /**
+ * `contain`-fits `img` into the canvas: the whole picture stays visible inside the card,
+ * letterboxed on the black ground. Used for author photos so text near the edges is never
+ * cropped (owner 2026-12-04). Does not enlarge past 1× — a small original stays its size.
+ */
+export function drawContain(
+  context: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  width: number,
+  height: number,
+) {
+  const naturalW = Math.max(1, img.naturalWidth);
+  const naturalH = Math.max(1, img.naturalHeight);
+  const scale = Math.min(1, width / naturalW, height / naturalH);
+  const drawWidth = naturalW * scale;
+  const drawHeight = naturalH * scale;
+  context.drawImage(img, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+}
+
+/**
  * The Canvas library's scrim, for photos the build flagged as neither clearly dark nor clearly
  * bright (see textThemeFromLuminance in scripts/canvas/lib.mjs). The editor draws the same
  * gradient in CSS: transparent at 55% of the height, 55% black at the bottom.
@@ -68,15 +87,16 @@ export async function renderStoryCompositionToBlob(
     const context = canvas.getContext('2d');
     if (!context) return null;
 
-    // Black under everything: a photo that fails to cover (a 0×0 decode) never posts as
-    // transparent pixels, which JPEG would turn into an arbitrary colour.
+    // Black under everything: letterboxing for contain-fitted photos, and a photo that
+    // fails to decode (0×0) never posts as transparent pixels (JPEG would invent a colour).
     context.fillStyle = '#000000';
     context.fillRect(0, 0, width, height);
 
     if (background.kind === 'photo') {
-      drawCover(context, await loadImage(background.src), width, height);
+      drawContain(context, await loadImage(background.src), width, height);
     } else if (background.kind === 'canvas') {
       // `full`, not `preview`: the export is 1080px wide and preview tops out at 960.
+      // Library plates are authored for the 9:16 card — cover keeps them edge-to-edge.
       drawCover(context, await loadImage(resolveCanvasUrl(background.entry, 'full')), width, height);
       if (background.entry.overlay === 'subtle-dark') paintCanvasScrim(context, width, height);
     } else {

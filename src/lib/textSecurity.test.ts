@@ -4,6 +4,7 @@ import { installTextInputSecurity } from './installTextInputSecurity';
 import {
   AI_INLINE_DATA_MAX_CHARS,
   containsContactDetails,
+  containsDisallowedTextControls,
   containsWebAddress,
   normalizeUserText,
   postgrestSearchTerm,
@@ -17,6 +18,15 @@ import {
 describe('text security', () => {
   it('removes control and bidi spoofing characters while preserving line breaks', () => {
     expect(normalizeUserText('hello\u0000\u202Eworld\nnext')).toBe('helloworld\nnext');
+  });
+
+  it('flags the control and bidi characters the platform text trigger refuses', () => {
+    expect(containsDisallowedTextControls('ok\u0000bad')).toBe(true);
+    expect(containsDisallowedTextControls('force\u202Ertl')).toBe(true);
+    expect(containsDisallowedTextControls('plain caption with emoji \u{1F600}')).toBe(false);
+    // Calling twice must stay stable despite the shared /g regex.
+    expect(containsDisallowedTextControls('still\u0001bad')).toBe(true);
+    expect(containsDisallowedTextControls('still\u0001bad')).toBe(true);
   });
 
   it('caps text without splitting Unicode code points', () => {
