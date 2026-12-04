@@ -4,6 +4,9 @@
  * Ranking comes from the Worker (`/api/rec/suggest`, `/api/feed/group-topics` via the
  * shared hooks). Cadence is the same discovery budget / cooldown as Home and Shorts —
  * one account cannot flood the queue.
+ *
+ * People and community rails never show together (owner 2026-12-04): one visit locks
+ * one focus, the next visit gets the other.
  */
 
 import React from 'react';
@@ -16,13 +19,15 @@ import { useGroupTopicFeed } from '../hooks/useGroupTopicFeed';
 import { usePeopleSuggestionFrequency } from '../hooks/usePeopleSuggestionFrequency';
 import { useCommunitySuggestionFrequency } from '../hooks/useCommunitySuggestionFrequency';
 import { useTopicSuggestionFrequency } from '../hooks/useTopicSuggestionFrequency';
+import { useSuggestionRailFocus } from '../hooks/useSuggestionRailFocus';
 import { PEOPLE_PER_RAIL } from '../lib/peopleSuggestions';
 import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { TOPICS_PER_SLOT } from '../lib/groupTopicFeed';
 
 export function SearchDiscoveryRails({ viewerId }: { viewerId: string | undefined }) {
-  const peopleVisit = usePeopleSuggestionFrequency(viewerId, Boolean(viewerId));
-  const communityVisit = useCommunitySuggestionFrequency(viewerId, Boolean(viewerId));
+  const railFocus = useSuggestionRailFocus(viewerId);
+  const peopleVisit = usePeopleSuggestionFrequency(viewerId, Boolean(viewerId) && railFocus === 'people');
+  const communityVisit = useCommunitySuggestionFrequency(viewerId, Boolean(viewerId) && railFocus === 'communities');
   const topicVisit = useTopicSuggestionFrequency(viewerId, Boolean(viewerId));
   const people = usePeopleSuggestions(peopleVisit.enabled, 'search');
   const communities = useCommunitySuggestions(communityVisit.enabled, 'search');

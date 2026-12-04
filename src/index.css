@@ -1288,6 +1288,21 @@ body.no-nav main {
   line-height: 1.15;
 }
 :is(#root, body) .suggestion-card p + p { margin-top: 2px; }
+/* Mini people tiles (avatar + name): two-line clamp, no giant rail chrome. */
+:is(#root, body) .suggestion-card--mini {
+  width: 88px;
+  max-width: 88px;
+  height: auto;
+  min-height: 0;
+}
+:is(#root, body) .suggestion-card--mini .suggestion-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
 :is(#root, body) .suggestion-card--feed .suggestion-name,
 :is(#root, body) .suggestion-card--on-glass .suggestion-name,
 :is(#root, body) .suggestion-card--feed .suggestion-reason,

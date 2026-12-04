@@ -6,6 +6,7 @@ import { markCommunitySuggestionsSeen, type SuggestedCommunity } from '../../lib
 import { SuggestedPersonCard } from '../PeopleSuggestions';
 import { useLanguage } from '../../lib/LanguageContext';
 import { markPeopleSuggestionsSeen, type SuggestedPerson } from '../../lib/peopleSuggestions';
+import { markSuggestionRailShown } from '../../lib/suggestionRailFocus';
 import { flagEmojiToCountryCode } from '../../lib/flagEmoji';
 import { mediaSrc } from '../../lib/platform';
 
@@ -132,7 +133,11 @@ export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, di
   people: SuggestedPerson[]; viewerId: string; active: boolean;
   onDismiss: (id: string) => void; dismissingId?: string; onContinue: () => void;
 }) {
-  useEffect(() => { if (active && people.length) markPeopleSuggestionsSeen(viewerId); }, [active, viewerId, people.length]);
+  useEffect(() => {
+    if (!active || !people.length) return;
+    markPeopleSuggestionsSeen(viewerId);
+    markSuggestionRailShown(viewerId, 'people');
+  }, [active, viewerId, people.length]);
   const pages = useMemo(() => chunkPages(people, PAGE_SIZE), [people]);
   const glowUrls = useMemo(() => people.slice(0, 4).map((person) => person.avatarUrl), [people]);
   return (
@@ -161,7 +166,11 @@ export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, di
 export function ShortCommunitySuggestions({ communities, viewerId, active, onContinue, ...actions }: {
   communities: SuggestedCommunity[]; viewerId: string; active: boolean; onContinue: () => void;
 } & CommunitySuggestionActions) {
-  useEffect(() => { if (active && communities.length) markCommunitySuggestionsSeen(viewerId); }, [active, viewerId, communities.length]);
+  useEffect(() => {
+    if (!active || !communities.length) return;
+    markCommunitySuggestionsSeen(viewerId);
+    markSuggestionRailShown(viewerId, 'communities');
+  }, [active, viewerId, communities.length]);
   const pages = useMemo(() => chunkPages(communities, PAGE_SIZE), [communities]);
   const glowUrls = useMemo(() => communities.slice(0, 4).map(communityGlowUrl), [communities]);
   return (
