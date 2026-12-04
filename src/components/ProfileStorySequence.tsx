@@ -1,6 +1,7 @@
 /**
  * The profile owner's live story sequence — same language as the Home feed
- * TurismoFeedCard thumbs, slightly smaller, no borders. Sits above the avatar.
+ * TurismoFeedCard thumbs, slightly smaller, with the live-story conic ring
+ * (same wash as Avatar). Sits tight under the toolbar above the avatar.
  */
 
 import { Play } from 'lucide-react';
@@ -25,25 +26,28 @@ export function ProfileStorySequence({ stories }: { stories: readonly ProfileSto
             key={story.id}
             type="button"
             role="listitem"
-            className="profile-story-sequence-item"
+            className="profile-story-sequence-item avatar-story-ring avatar-story-ring--unseen"
+            data-story-ring="unseen"
             onClick={() => openStory(story.id)}
             aria-label={story.description || `${t('stories') || 'Story'} ${index + 1}`}
           >
-            <img
-              src={mediaSrc(story.media_url)}
-              alt=""
-              className="profile-story-sequence-media"
-              loading={index < 3 ? 'eager' : 'lazy'}
-              decoding="async"
-              referrerPolicy="no-referrer"
-            />
-            {story.media_type === 'video' && (
-              <span className="profile-story-sequence-play" aria-hidden="true">
-                <Play size={12} fill="currentColor" />
+            <span className="profile-story-sequence-face">
+              <img
+                src={mediaSrc(story.media_url)}
+                alt=""
+                className="profile-story-sequence-media"
+                loading={index < 3 ? 'eager' : 'lazy'}
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
+              {story.media_type === 'video' && (
+                <span className="profile-story-sequence-play" aria-hidden="true">
+                  <Play size={12} fill="currentColor" />
+                </span>
+              )}
+              <span className="profile-story-sequence-count">
+                {index + 1}/{stories.length}
               </span>
-            )}
-            <span className="profile-story-sequence-count">
-              {index + 1}/{stories.length}
             </span>
           </button>
         ))}

@@ -276,9 +276,9 @@
   padding-top: 96px;
   text-align: center;
 }
-/* Story sequence lives in that band above the avatar — less empty pad so the row fits. */
+/* Story sequence sits tight under the toolbar; Mensagem may overlap its top-right. */
 .contact-profile-identity:has(.profile-story-sequence) {
-  padding-top: 52px;
+  padding-top: 6px;
   gap: 10px;
 }
 .contact-profile-avatar {
