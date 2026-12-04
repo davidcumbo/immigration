@@ -1491,38 +1491,99 @@ body.no-nav main {
   /* Beat the rail's fixed h/w utilities so the 2×2 cell fills. */
   height: 100% !important; width: 100% !important; min-width: 0; min-height: 0;
   flex-shrink: 1;
-  padding: 12px 10px 10px;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 10px 10px 8px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.18);
+  overflow: hidden !important;
   /* Liquid glass over the colour wash — the portraits show through the frosted tile. */
   background: rgba(255, 255, 255, 0.12) !important;
   -webkit-backdrop-filter: blur(28px) saturate(1.5);
   backdrop-filter: blur(28px) saturate(1.5);
   color: #fff;
   scroll-snap-align: unset;
-  --suggestion-action-height: 34px; --suggestion-action-size: 12px;
+  --suggestion-avatar: min(56px, 16vw);
+  --suggestion-action-height: 32px; --suggestion-action-size: 12px;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :is(#root, body) .shorts-suggestion-page .suggestion-card {
     background: rgba(30, 30, 32, 0.92);
   }
 }
-.shorts-suggestion-page .suggestion-card > a:first-of-type {
-  height: auto; max-height: none; width: auto; aspect-ratio: 1;
-  margin: 4px auto 8px; flex: 0 0 auto;
+/* Compact avatar — beat the rail's 160px utilities; keep the circle inside the tile. */
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center;
+  justify-content: center;
+  width: var(--suggestion-avatar) !important;
+  height: var(--suggestion-avatar) !important;
+  max-width: 100%;
+  margin: 2px auto 0 !important;
+  overflow: hidden;
+  border-radius: 999px;
 }
-.shorts-suggestion-page .suggestion-card > a:first-of-type > :is(img, div) {
-  height: min(72px, 22vw); width: min(72px, 22vw);
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar-face,
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar > :is(img, div) {
+  width: var(--suggestion-avatar) !important;
+  height: var(--suggestion-avatar) !important;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+}
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar span[aria-hidden="true"] {
+  font-size: calc(var(--suggestion-avatar) * 0.55) !important;
+  line-height: 1 !important;
+}
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar svg {
+  width: calc(var(--suggestion-avatar) * 0.45) !important;
+  height: calc(var(--suggestion-avatar) * 0.45) !important;
+}
+/* Name + reason stay above the CTA; allow shrink so the button never tucks over copy. */
+:is(#root, body) .shorts-suggestion-page .suggestion-card > a:not(.suggestion-avatar) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
 }
 :is(#root, body) .shorts-suggestion-page .suggestion-card p {
   font-size: clamp(12px, 3.4vw, 14px); color: #fff; line-height: 1.2;
 }
-:is(#root, body) .shorts-suggestion-page .suggestion-card p + p {
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-reason,
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-proof {
   font-size: calc(11px * var(--a11y-text, 1)); margin-top: 4px; color: #d7dadc;
 }
-.shorts-suggestion-page .suggestion-card .suggestion-card-action [&>button],
-.shorts-suggestion-page .suggestion-card > button.suggestion-card-action {
-  min-height: 34px; border-radius: 8px;
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-card-action-slot,
+:is(#root, body) .shorts-suggestion-page .suggestion-card > .suggestion-card-action {
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  max-width: 100%;
+  margin-top: auto !important;
+  margin-bottom: 0 !important;
+  position: relative !important;
+  z-index: 1;
+}
+:is(#root, body) .shorts-suggestion-page .suggestion-card :is(
+  button.suggestion-card-action,
+  .suggestion-card-action > button
+) {
+  display: flex !important;
+  width: 100% !important;
+  min-height: var(--suggestion-action-height) !important;
+  height: var(--suggestion-action-height) !important;
+  max-height: var(--suggestion-action-height) !important;
+  border-radius: 8px !important;
+  padding: 0 8px !important;
 }
 .shorts-suggestion-dots {
   display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 12px;
@@ -1541,9 +1602,11 @@ body.no-nav main {
 @media (max-height: 500px) {
   .shorts-people-suggestions { padding-top: 56px; padding-bottom: 12px; gap: 8px; }
   .shorts-suggestion-board { max-height: none; gap: 8px; }
-  :is(#root, body) .shorts-suggestion-page .suggestion-card { padding: 8px; }
-  .shorts-suggestion-page .suggestion-card > a:first-of-type > :is(img, div) {
-    height: min(56px, 18vw); width: min(56px, 18vw);
+  :is(#root, body) .shorts-suggestion-page .suggestion-card {
+    padding: 8px;
+    gap: 4px;
+    --suggestion-avatar: min(44px, 14vw);
+    --suggestion-action-height: 28px;
   }
 }
 

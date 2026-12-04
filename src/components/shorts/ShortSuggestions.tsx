@@ -145,6 +145,7 @@ export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, di
                 key={person.id}
                 person={person}
                 surface="shorts"
+                borderless
                 active={active}
                 onDismiss={onDismiss}
                 dismissingId={dismissingId}
@@ -173,6 +174,7 @@ export function ShortCommunitySuggestions({ communities, viewerId, active, onCon
                 key={community.id}
                 community={community}
                 surface="shorts"
+                borderless
                 active={active}
                 {...actions}
               />

@@ -73,4 +73,16 @@ describe('community suggestion cards', () => {
     render(React.createElement(CommunitySuggestions, { communities: [], onDismiss: vi.fn(), onJoin: vi.fn(), busy: false }));
     expect(host.querySelector('section')).toBeNull();
   });
+  it('stacks glass Shorts tiles without the feed tuck', () => {
+    render(React.createElement('ul', null, React.createElement(SuggestedCommunityCard, {
+      community, borderless: true, onJoin: vi.fn(), onDismiss: vi.fn(), busy: false,
+    })));
+    const card = host.querySelector('.suggestion-card--on-glass') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.className).not.toContain('suggestion-card--feed');
+    expect(host.querySelector('.suggestion-avatar')).not.toBeNull();
+    expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
+    expect(host.querySelector('.suggestion-card-action--comment')).toBeNull();
+    expect(host.querySelector('.suggestion-card-face')).toBeNull();
+  });
 });

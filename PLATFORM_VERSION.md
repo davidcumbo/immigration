@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.283** |
-| **Name** | **Story multi-photo sequence (up to 8)** |
+| **Version** | **1.0.284** |
+| **Name** | **Shorts suggestion cards — compact avatars** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.284 contents
+
+- Shorts people/community suggestion tiles use a compact avatar (~56px) that stays inside the glass card
+- Stacked layout (avatar → copy → CTA) with no feed-style tuck, so “Acompanhar” / “Aderir” no longer cover the reason line
+- Glass cards clip overflow and keep breathing room in the 2×2 interstitial between Shorts
 
 ## 1.0.283 contents
 
@@ -28,6 +34,20 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Upload route always answers JSON on failure (no opaque English "Upload failed." from HTML challenge/500 pages)
 - Client detects `cf-mitigated` / HTML responses and surfaces a clear edge-block message
 - Publish progress card stays only on the Home feed (no floating strip on profile or other pages)
+
+## 1.0.279 contents
+
+- Shorts people/community suggestion tiles use a compact avatar (~56px) that stays inside the glass card
+- Stacked layout (avatar → copy → CTA) with no feed-style tuck, so “Acompanhar” / “Aderir” no longer cover the reason line
+- Glass cards clip overflow and keep breathing room in the 2×2 interstitial between Shorts
+
+## 1.0.278 contents
+
+- Topics with a live conversation (messages in the last 24h) also go viral via conversation heat
+
+## 1.0.277 contents
+
+- Group avatar stays inside the coloured topic card (top-left inset, overflow clipped)
 
 ## 1.0.276 contents
 
