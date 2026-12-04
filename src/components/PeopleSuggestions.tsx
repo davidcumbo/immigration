@@ -6,6 +6,7 @@ import { AccompanyButton } from './AccompanyButton';
 import { useLanguage } from '../lib/LanguageContext';
 import { recommendationProofText, recommendationReasonText } from '../lib/recommendations/reasons';
 import { markPeopleSuggestionsSeen, type SuggestedPerson } from '../lib/peopleSuggestions';
+import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 import { recordImpressions, recordRecEvent } from '../lib/recommendations/signals';
 import { mediaSrc } from '../lib/platform';
 
@@ -38,11 +39,11 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     return () => observer.disconnect();
   }, [person.id, surface, active]);
 
-  // Feed: fixed 212×318; large avatar fills the upper face; copy ellipsizes.
-  // Acompanhar tucked like post comment (top seam). Glass: no chrome on frost.
+  // Shorts glass tiles keep the taller portrait + Acompanhar. Home / Search feed tiles
+  // are mini: avatar + name only (owner 2026-12-04).
   const railShell = borderless
     ? 'suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-3 shadow-none outline-none ring-0'
-    : 'suggestion-card suggestion-card--rail suggestion-card--feed relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-stretch overflow-hidden border-0 bg-transparent p-0 text-foreground shadow-none outline-none ring-0';
+    : 'suggestion-card suggestion-card--rail suggestion-card--feed suggestion-card--mini relative flex w-[88px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-0 text-left shadow-none outline-none ring-0';
 
   if (compact) {
     return (
@@ -72,6 +73,33 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     ? 'text-white/75 hover:bg-white/15 hover:text-white'
     : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground';
 
+  // Home / Search: avatar + name only — no reason, proof, dismiss or Acompanhar.
+  if (!borderless) {
+    return (
+      <li ref={cardRef} className={railShell}>
+        <Link
+          to={`/profile/${encodeURIComponent(person.id)}`}
+          onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)}
+          className="suggestion-card-face flex w-full flex-col items-center gap-1.5"
+        >
+          <span className="suggestion-avatar flex shrink-0 justify-center">
+            <Avatar
+              priority={priority}
+              src={person.avatarUrl}
+              alt={person.name}
+              userId={person.id}
+              iconClassName="h-1/2 w-1/2 text-muted-foreground"
+              className={`suggestion-avatar-face h-14 w-14 rounded-full sm:h-16 sm:w-16 ${avatarTone}`}
+            />
+          </span>
+          <p className={`suggestion-name w-full text-center text-[length:calc(0.6875rem*var(--a11y-text,1))] font-bold leading-tight ${nameTone}`}>
+            {person.name}
+          </p>
+        </Link>
+      </li>
+    );
+  }
+
   const body = (
     <>
       <button type="button" onClick={() => onDismiss(person.id)} disabled={Boolean(dismissingId)}
@@ -90,7 +118,7 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
           src={person.avatarUrl}
           alt={person.name}
           userId={person.id}
-          iconClassName={`h-1/2 w-1/2 ${borderless ? 'text-white/65' : 'text-muted-foreground'}`}
+          iconClassName="h-1/2 w-1/2 text-white/65"
           className={`suggestion-avatar-face h-[160px] w-[160px] rounded-full ${avatarTone}`}
         />
       </Link>
@@ -114,7 +142,7 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
                   loading="lazy"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className={`h-4 w-4 rounded-full object-cover ring-1 ${borderless ? 'ring-black/40' : 'ring-surface-2'} ${index > 0 ? '-ml-1.5' : ''}`}
+                  className={`h-4 w-4 rounded-full object-cover ring-1 ring-black/40 ${index > 0 ? '-ml-1.5' : ''}`}
                 />
               ))}
             </span>
@@ -131,27 +159,12 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     </>
   );
 
-  if (borderless) {
-    return (
-      <li ref={cardRef} className={railShell}>
-        {body}
-        <div className="suggestion-card-action-slot mt-auto w-full shrink-0">
-          <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
-            className="suggestion-card-action w-full min-w-0 [&>button]:min-h-9 [&>button]:w-full [&>button]:rounded-[var(--ui-radius)] [&>button]:border-0 [&>button]:bg-accent [&>button]:px-2 [&>button]:font-bold [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden" />
-        </div>
-      </li>
-    );
-  }
-
-  // Face over Acompanhar — same tuck as feed-post-face + group-content-comment.
   return (
     <li ref={cardRef} className={railShell}>
-      <div className="suggestion-card-face relative z-[1] flex min-h-0 w-full flex-1 flex-col items-center rounded-[var(--ui-radius)] bg-surface-2 p-3 pb-3">
-        {body}
-      </div>
-      <div className="suggestion-card-action-slot relative z-0 w-full shrink-0">
+      {body}
+      <div className="suggestion-card-action-slot mt-auto w-full shrink-0">
         <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
-          className="suggestion-card-action suggestion-card-action--comment w-full min-w-0 [&>button]:border-0 [&>button]:bg-accent [&>button]:font-bold [&>button]:tracking-normal [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden" />
+          className="suggestion-card-action w-full min-w-0 [&>button]:min-h-9 [&>button]:w-full [&>button]:rounded-[var(--ui-radius)] [&>button]:border-0 [&>button]:bg-accent [&>button]:px-2 [&>button]:font-bold [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden" />
       </div>
     </li>
   );
@@ -167,6 +180,7 @@ export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, p
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       markPeopleSuggestionsSeen(viewerId);
+      markSuggestionRailShown(viewerId, 'people');
       observer.disconnect();
     }, { threshold: 0.5 });
     observer.observe(rail);
@@ -175,11 +189,11 @@ export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, p
   if (!people.length) return null;
   return (
     <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden bg-background py-3 text-foreground">
-      <div className="mb-3 flex items-center justify-between gap-3 px-3 sm:px-4">
+      <div className="mb-2 flex items-center justify-between gap-3 px-3 sm:px-4">
         <h2 id={titleId} className="text-base font-bold">{t('peopleSuggestionsTitle')}</h2>
         <Link to="/people" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>
       </div>
-      <ul className="suggestion-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:gap-3.5 sm:px-4">
+      <ul className="suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:gap-3 sm:px-4">
         {people.map((person, index) => <SuggestedPersonCard key={person.id} person={person} priority={priority && index < 3} onDismiss={onDismiss} dismissingId={dismissingId} />)}
       </ul>
     </section>

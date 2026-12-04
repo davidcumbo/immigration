@@ -4,6 +4,7 @@ import { Loader2, Users, X } from 'lucide-react';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import { useLanguage } from '../lib/LanguageContext';
 import { markCommunitySuggestionsSeen, type SuggestedCommunity } from '../lib/communitySuggestions';
+import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 import { recommendationReasonText } from '../lib/recommendations/reasons';
 import { recordImpressions, recordRecEvent } from '../lib/recommendations/signals';
 import { mediaSrc } from '../lib/platform';
@@ -152,6 +153,7 @@ export function CommunitySuggestions({ communities, viewerId, priority = false, 
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       markCommunitySuggestionsSeen(viewerId);
+      markSuggestionRailShown(viewerId, 'communities');
       observer.disconnect();
     }, { threshold: 0.5 });
     observer.observe(rail);

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /**
- * The two suggestion rails on a Home cold open — people ("Acompanhar") and communities — and
- * what they cost the database.
+ * The two suggestion rails on a Home cold open — people and communities — and what they cost
+ * the database.
  *
- * The real hooks, the real rails and the real accompany buttons run together, as Feed.tsx
- * mounts them; only the network is fake, and it answers only what the rails are expected to
- * ask (anything else comes back as an error and is counted). rec_surface_people never offers an
- * account the viewer accompanies and rec_surface_communities never a group they are in, so
- * neither rail needs a second read: no status batch, no per-card status, no membership read.
+ * Feed people tiles are avatar+name only (no Acompanhar). This harness still mounts a row of
+ * AccompanyButton next to the people rail so accompany race tests keep a real control. Only the
+ * network is fake; anything else comes back as an error and is counted. rec_surface_people never
+ * offers an account the viewer accompanies and rec_surface_communities never a group they are in,
+ * so neither rail needs a second read: no status batch, no per-card status, no membership read.
  *
  * And a list's answer never undoes a follow the viewer has just tapped, and a status read that
  * fails is not asked again by retries or remounts.
@@ -148,9 +148,14 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 function HomeRails() {
   const people = usePeopleSuggestions(true);
   const communities = useCommunitySuggestions(true);
+  const peopleSlice = people.people.slice(0, PEOPLE_PER_RAIL);
   return (
     <>
-      <PeopleSuggestions people={people.people.slice(0, PEOPLE_PER_RAIL)} onDismiss={people.dismiss} viewerId={VIEWER} />
+      <PeopleSuggestions people={peopleSlice} onDismiss={people.dismiss} viewerId={VIEWER} />
+      {/* Stand-in for the old rail CTA — feed tiles no longer carry Acompanhar. */}
+      {peopleSlice.map((person) => (
+        <AccompanyButton key={`acc-${person.id}`} userId={person.id} userName={person.name} />
+      ))}
       <CommunitySuggestions communities={communities.communities.slice(0, COMMUNITIES_PER_RAIL)} viewerId={VIEWER}
         onDismiss={communities.dismiss} onJoin={communities.join} busy={communities.busy} />
     </>
