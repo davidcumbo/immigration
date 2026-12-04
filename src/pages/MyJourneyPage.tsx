@@ -465,7 +465,7 @@ export function MyJourneyPage() {
         invalidateJourneyCache(user.id);
         void fetchData(user.id, { silent: true });
       }
-      continueAfterSocialCardRef.current(proposal, 'confirmed');
+      continueAfterSocialCardRef.current(proposal as ProposalCard, 'confirmed');
     },
   });
   const proposalCards = (cards: ProposalCard[]) => (

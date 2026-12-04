@@ -442,16 +442,16 @@ describe('the health poll', () => {
     expect(logged.some((line) => line.includes('endpoint_inactive'))).toBe(true);
   });
 
-  // L4-11: the two core events are enough to keep card open, but an endpoint without the other ten would never hear of a
-  // refund, a dispute, an invoice or an expiry: the staff are told which ones.
-  it('an endpoint with only the two core events is ok, and the ten it does not listen to are reported', async () => {
+  // L4-11: the two core events are enough to keep card open, but an endpoint without the other twelve would never hear of a
+  // refund, a dispute, an invoice, an expiry or an embedded PaymentIntent: the staff are told which ones.
+  it('an endpoint with only the two core events is ok, and the twelve it does not listen to are reported', async () => {
     start();
     h.handypay.setWebhookEndpoints([endpoint({ events: [...CORE_WEBHOOK_EVENTS] })]);
     await sweep(scheduled({ health: true, reconcile: false, purge: false }));
     const [call] = health();
     expect(call).toMatchObject({ p_status: 'ok', p_code: null });
     expect(call.p_missing_events).toEqual(REQUIRED_WEBHOOK_EVENTS.filter((type) => !CORE_WEBHOOK_EVENTS.includes(type)));
-    expect((call.p_missing_events as string[]).length).toBe(10);
+    expect((call.p_missing_events as string[]).length).toBe(12);
   });
 
   it('reports exactly the event types a healthy endpoint lacks', () => {

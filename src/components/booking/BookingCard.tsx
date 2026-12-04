@@ -57,8 +57,11 @@ const LOOK = {
 /** What colour a status wears in the dash look: orange asks for an answer, green is settled well, red fell through. */
 const DASH_STATUS_CHIP: Record<BookingItem['status'], string> = {
   pending: 'dash-chip dash-chip--accent',
+  pending_payment: 'dash-chip dash-chip--accent',
+  pending_approval: 'dash-chip dash-chip--accent',
   approved: 'dash-chip dash-chip--good',
   completed: 'dash-chip',
+  not_completed: 'dash-chip dash-chip--bad',
   rejected: 'dash-chip dash-chip--bad',
   cancelled: 'dash-chip dash-chip--bad',
 };

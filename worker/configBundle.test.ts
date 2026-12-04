@@ -60,7 +60,8 @@ type Handler = (sub: string) => unknown;
 function fakeSupabase(overrides: Record<string, Handler> = {}) {
   const calls: Array<{ fn: string; auth: string; body: string }> = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const match = /\/rest\/v1\/rpc\/([a-z_]+)$/.exec(String(input));
+    // Replica-safe reads may append `?p_…=…`; the function name is still the path segment.
+    const match = /\/rest\/v1\/rpc\/([a-z_]+)(?:\?|$)/.exec(String(input));
     if (!match) return new Response('not found', { status: 404 });
     const fn = match[1];
     const auth = String((init?.headers as Record<string, string>)?.Authorization ?? '').replace(/^Bearer /, '');
@@ -243,7 +244,8 @@ describe('only the parts asked for, each from the function the browser used to c
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(await res.json()).toEqual({ v: 1, rec: answersFor(USER).rec_get_config });
-    expect(calls).toEqual([{ fn: 'rec_get_config', auth: tokenFor(USER), body: '{}' }]);
+    // rec_get_config is replica-safe: GET with no body (empty args → no query either).
+    expect(calls).toEqual([{ fn: 'rec_get_config', auth: tokenFor(USER), body: '' }]);
     expect(kv.store.size).toBe(0);
   });
 

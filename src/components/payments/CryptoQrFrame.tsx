@@ -1,4 +1,5 @@
 import { cryptoQrSrc } from '../../lib/cryptoQr';
+import { mediaSrc } from '../../lib/platform';
 import { cn } from '../../lib/utils';
 
 /** The network's QR, or the empty frame when that network has no bundled picture yet. */
@@ -32,7 +33,7 @@ export function CryptoQrFrame({
   }
   return (
     <img
-      src={src}
+      src={mediaSrc(src)}
       alt={label}
       width={px}
       height={px}

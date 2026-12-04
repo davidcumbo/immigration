@@ -56,7 +56,7 @@ const SAMPLE_PATH: Record<string, string> = {
   biz_jobs: '/jobs',
   biz_job_editor: '/jobs/new',
   biz_talents: '/talents',
-  biz_panfilo: '/panfilo',
+  biz_panfilo: '/advocacia',
   biz_plan: '/plan',
   biz_market: '/market',
   ads_start: '/',

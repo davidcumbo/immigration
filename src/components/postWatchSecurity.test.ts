@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { PostCard } from './PostCard';
 const preload = vi.hoisted(() => vi.fn());
 vi.mock('react-dom', async (importOriginal) => ({ ...(await importOriginal<typeof import('react-dom')>()), createPortal: (children: React.ReactNode) => children, preload }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => vi.fn(),
+  useLocation: () => ({ pathname: '/', search: '', hash: '', state: null, key: 'test' }),
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+}));
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'en' }) }));
 vi.mock('../lib/ToastContext', () => ({ useToast: () => ({ addToast: vi.fn() }) }));
 vi.mock('../lib/BookingContext', () => ({ useBooking: () => ({ openBooking: vi.fn() }) }));

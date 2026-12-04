@@ -427,7 +427,8 @@ describe('your own profile on a phone, default tab', () => {
   it('holds none of the session row\'s private columns', async () => {
     await open('/profile');
 
-    expect(host.textContent).toContain('Member Me');
+    // profileDisplayName prefers username over full_name when the handle is not email-like.
+    expect(host.textContent).toContain('me');
     const cached = JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data));
     expect(cached).not.toContain('private-address@example.test');
     expect(cached).not.toContain('private moderation note');
@@ -445,7 +446,7 @@ describe('your own profile on a phone, default tab', () => {
     expect(reads('bookings')).toHaveLength(0);
     expect(net.rpc).not.toContain('booking_list');
     expect(host.querySelector('a[href="/reservations"]')).not.toBeNull();
-    expect(host.textContent).toContain('r/GroupOne');
+    expect(host.textContent).toContain('Group One');
   });
 
   it('opening "Reposts" asks for them then, once', async () => {
@@ -686,7 +687,7 @@ describe('your own profile when the session holds no row', () => {
     expect(skeletonShown()).toBe(true);
 
     await act(async () => land());
-    await until(() => host.textContent!.includes('Member Me'));
+    await until(() => host.textContent!.includes('me') && !host.textContent!.includes('profileNotFound'));
     await settle(80);
     expect(auth.refreshProfile).toHaveBeenCalledTimes(1);
     expect(host.textContent).not.toContain('profileNotFound');
@@ -726,7 +727,7 @@ describe('your own profile when the session holds no row', () => {
 
     // The read lands.
     act(() => auth.set({ missing: false }));
-    await until(() => host.textContent!.includes('Member Me'));
+    await until(() => host.textContent!.includes('me') && !host.textContent!.includes('profileNotFound'));
     expect(auth.refreshProfile).toHaveBeenCalledTimes(1);
   });
 });

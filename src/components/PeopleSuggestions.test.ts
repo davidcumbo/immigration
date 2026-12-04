@@ -13,7 +13,14 @@ vi.mock('./AccompanyButton', () => ({
 }));
 vi.mock('../lib/recommendations/signals', () => ({ recordImpressions: vi.fn() }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-const person = { id: 'ana', name: '<img onerror=alert(1)>', avatarUrl: undefined, reason: 'recent' as const };
+const person = {
+  id: 'ana',
+  name: '<img onerror=alert(1)>',
+  avatarUrl: '',
+  reason: 'recent' as const,
+  proofCount: 0,
+  proofAvatars: [] as string[],
+};
 let root: ReturnType<typeof createRoot> | undefined;
 let host: HTMLDivElement;
 function render(child: React.ReactNode) {
@@ -53,8 +60,10 @@ describe('people suggestions controls', () => {
     const long = {
       id: 'bia',
       name: 'Al Jazeera English Channel Name',
-      avatarUrl: undefined,
+      avatarUrl: '',
       reason: 'same_city' as const,
+      proofCount: 0,
+      proofAvatars: [] as string[],
     };
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
       person: long, onDismiss: vi.fn(),

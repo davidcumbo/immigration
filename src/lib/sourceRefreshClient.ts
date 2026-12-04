@@ -1,3 +1,4 @@
+import { platformUrl } from './platform';
 import { supabase } from './supabase';
 
 export interface SourceRefreshStatus {
@@ -25,7 +26,7 @@ async function authHeader(): Promise<string> {
 }
 
 async function callRefresh(method: 'GET' | 'POST'): Promise<SourceRefreshStatus> {
-  const response = await fetch('/api/admin/ai-source-refresh', {
+  const response = await fetch(platformUrl('/api/admin/ai-source-refresh'), {
     method,
     headers: { Authorization: await authHeader() },
   });
@@ -43,7 +44,7 @@ export function orderSourceRefresh(): Promise<SourceRefreshStatus> {
 }
 
 export async function listSourceFacts(): Promise<SourceFactUnit[]> {
-  const response = await fetch('/api/admin/ai-source-facts', {
+  const response = await fetch(platformUrl('/api/admin/ai-source-facts'), {
     method: 'GET',
     headers: { Authorization: await authHeader() },
   });
@@ -53,7 +54,7 @@ export async function listSourceFacts(): Promise<SourceFactUnit[]> {
 }
 
 export async function upsertSourceFact(row: { source_key: string; scope: string; body: string }): Promise<SourceFactUnit> {
-  const response = await fetch('/api/admin/ai-source-facts', {
+  const response = await fetch(platformUrl('/api/admin/ai-source-facts'), {
     method: 'PUT',
     headers: {
       Authorization: await authHeader(),

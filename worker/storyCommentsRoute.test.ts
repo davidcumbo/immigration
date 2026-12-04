@@ -27,6 +27,29 @@ let limiterChecks: string[] = [];
 let upstreamCalls: string[] = [];
 
 /**
+ * PostgREST RPC args from a Worker fetch: POST JSON body, or GET query (replica-safe reads).
+ * Array parameters arrive as Postgres literals (`{a,b}`), not JSON.
+ */
+function rpcArgs(url: string, init?: RequestInit): Record<string, unknown> {
+  if (init?.body != null && String(init.body).length > 0) {
+    return JSON.parse(String(init.body)) as Record<string, unknown>;
+  }
+  const q = url.includes('?') ? new URL(url).searchParams : null;
+  if (!q) return {};
+  const out: Record<string, unknown> = {};
+  for (const [key, raw] of q.entries()) {
+    if (raw.startsWith('{') && raw.endsWith('}') && !raw.includes(':')) {
+      const inner = raw.slice(1, -1);
+      out[key] = inner === '' ? [] : inner.split(',');
+      continue;
+    }
+    if (/^-?\d+$/.test(raw)) { out[key] = Number(raw); continue; }
+    out[key] = raw;
+  }
+  return out;
+}
+
+/**
  * The RATE_LIMITER binding: the per-account limiter, and the shared-read coordinator, which is
  * forwarded to PostgREST with the caller's headers so the tests below see the upstream call.
  */
@@ -54,7 +77,7 @@ function stubUpstream(blockAnswer: string[] | (() => Response)) {
     if (url.includes('/rest/v1/rpc/get_story_comments')) return Response.json(THREAD);
     if (url.includes('/rest/v1/rpc/rec_blocked_among')) {
       if (typeof blockAnswer === 'function') return blockAnswer();
-      const asked = (JSON.parse(String(init.body)) as { p_ids: string[] }).p_ids;
+      const asked = (rpcArgs(url, init).p_ids as string[] | undefined) ?? [];
       return Response.json(asked.filter((id) => blockAnswer.includes(id)));
     }
     throw new Error(`unexpected ${url}`);

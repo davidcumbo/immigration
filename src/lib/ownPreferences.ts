@@ -20,7 +20,10 @@ export function saveOwnPreferences(patch: {
   return supabase.auth.getSession().then(async ({ data: { session } }) => {
     const userId = session?.user?.id;
     if (!userId) return 'signed_out';
-    const { error } = await supabase.from('profiles').update(patch).eq('id', userId);
+    const { error } = await supabase.from('profiles').update({
+      ...patch,
+      accessibility: patch.accessibility as never,
+    }).eq('id', userId);
     if (error) {
       console.debug('Could not save a preference to the account');
       return error.message || 'save_failed';

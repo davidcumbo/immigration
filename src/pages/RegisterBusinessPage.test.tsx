@@ -32,6 +32,18 @@ vi.mock('../lib/referenceGeo', () => ({
   countryByName: async () => null,
 }));
 vi.mock('../lib/specialistProfile', () => ({ registerSpecialist: vi.fn(), describeSpecialistError: () => 'specialistErrGeneric' }));
+vi.mock('../hooks/useAccompanyRelationship', () => ({
+  useAccompanyRelationship: () => ({
+    companionCount: 20,
+    accompanyingCount: 0,
+    isAccompanying: false,
+    loading: false,
+    busy: false,
+    error: false,
+    accompany: async () => undefined,
+    unaccompany: async () => undefined,
+  }),
+}));
 vi.mock('../components/ui/PageHeader', () => ({
   PageHeader: ({ onBack, title }: { onBack?: () => void; title: React.ReactNode }) =>
     React.createElement('header', null, React.createElement('button', { 'aria-label': 'Back', onClick: onBack }), React.createElement('h1', null, title)),

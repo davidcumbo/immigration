@@ -233,6 +233,18 @@ export const TTL = {
    * Postgres read.
    */
   STAMPEDE_LOCK: 10,
+
+  /**
+   * Per-viewer `rec_blocked_among` answer for one id window (worker/cache/blockedAmong.ts).
+   * ~120s: a block made here is applied immediately by the session layer; this only covers
+   * another device's block (or an unblock) catching up without a fresh RPC every scroll.
+   */
+  BLOCKED_AMONG: 120,
+  /**
+   * Viewer-scoped union of blocked + already-checked ids across overlapping windows.
+   * Same lifetime as BLOCKED_AMONG so a window reuse cannot outlive the among entries.
+   */
+  BLOCKED_VIEWER: 120,
 } as const;
 
 export type TtlName = keyof typeof TTL;

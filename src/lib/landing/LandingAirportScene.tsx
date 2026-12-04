@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { mediaSrc } from '../platform';
 import {
   LANDING_NDJILI_NIGHT_POSTER, LANDING_NDJILI_POSTER, LANDING_NDJILI_VIDEO, type LandingSky,
 } from './sky';
@@ -63,12 +64,12 @@ export function LandingAirportScene({ sky, copy, onIntroDone }: Props) {
   return (
     <div className={`him-landing-orbit him-landing-video is-${sky}${introPhase === 'play' ? ' is-cinema' : ''}`} aria-hidden="true">
       <div className="him-landing-video-stage">
-        <img className="him-landing-video-poster" src={poster} alt="" width={1280} height={720} decoding="async" fetchPriority="high" />
+        <img className="him-landing-video-poster" src={mediaSrc(poster)} alt="" width={1280} height={720} decoding="async" fetchPriority="high" />
         <video
           ref={videoRef}
           className="him-landing-video-el"
-          src={LANDING_NDJILI_VIDEO}
-          poster={poster}
+          src={mediaSrc(LANDING_NDJILI_VIDEO)}
+          poster={mediaSrc(poster)}
           muted
           playsInline
           loop

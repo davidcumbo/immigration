@@ -11,6 +11,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { motionSprings } from '../lib/motion';
 import { useScrollLock } from '../lib/scrollLock';
 import {
@@ -30,7 +31,6 @@ export function SimilarAfterAccompanyHost() {
   const { pathname } = useLocation();
   const titleId = useId();
   const viewerId = session?.user?.id;
-  const accessToken = session?.access_token;
 
   const [seed, setSeed] = useState<SimilarAfterSeed | null>(null);
   const [people, setPeople] = useState<SuggestedPerson[]>([]);
@@ -62,16 +62,19 @@ export function SimilarAfterAccompanyHost() {
     if (!seed?.id || !viewerId) return;
     const seq = ++seqRef.current;
     let cancelled = false;
-    void fetchSimilarToSeed(seed.id, accessToken, viewerId).then((items) => {
+    void freshAccessToken(viewerId).then((token) => {
       if (cancelled || seq !== seqRef.current) return;
-      setPeople(items);
-      if (!items.length) {
-        setSeed(null);
-        clearSimilarAfterAccompany();
-      }
+      return fetchSimilarToSeed(seed.id, token, viewerId).then((items) => {
+        if (cancelled || seq !== seqRef.current) return;
+        setPeople(items);
+        if (!items.length) {
+          setSeed(null);
+          clearSimilarAfterAccompany();
+        }
+      });
     });
     return () => { cancelled = true; };
-  }, [seed?.id, viewerId, accessToken]);
+  }, [seed?.id, viewerId]);
 
   const close = () => {
     seqRef.current += 1;

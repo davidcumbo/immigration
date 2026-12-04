@@ -23,7 +23,10 @@ describe('safe suggestion projection', () => {
       { ...item, id: 'viewer' }, item, item,
       { ...item, id: 'empty', display: {} },
       { ...item, id: 'missing', display: undefined },
-    ], 'viewer')).toEqual([{ id: 'other', name: 'Ana', avatarUrl: undefined, reason: 'discovery' }]);
+    ], 'viewer')).toEqual([{
+      id: 'other', name: 'Ana', avatarUrl: undefined, reason: 'discovery',
+      proofCount: 0, proofAvatars: [],
+    }]);
   });
   it('uses a username fallback and preserves safe profile media paths', () => {
     expect(normalizePeopleSuggestions([{ id: 'other', score: 1, reason: 'recent',

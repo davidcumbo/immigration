@@ -10,7 +10,7 @@ import {
 const fetchRecommendations = vi.hoisted(() => vi.fn(async () => ({ surface: 'people', personalized: true, items: [] as unknown[] })));
 
 vi.mock('./recommendations/client', () => ({
-  fetchRecommendations: (...args: unknown[]) => fetchRecommendations(...args),
+  fetchRecommendations: (...args: unknown[]) => fetchRecommendations(...(args as [])),
 }));
 
 afterEach(() => {

@@ -8,28 +8,39 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // /dashboard for a member who owns no business page: the list of Settings (the owner, 2026-11-01), the support chat
 // as a screen (?section=support; the older ?chat=true opens it), and the specialist's own workspace left alone.
 
-const hub = vi.hoisted(() => ({ business: null as unknown }));
+const hub = vi.hoisted(() => ({
+  business: null as unknown,
+  memberId: 'aaaaaaaa-0000-4000-8000-000000000001',
+  supportId: 'bbbbbbbb-0000-4000-8000-000000000002',
+}));
 
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../lib/ToastContext', () => ({ useToast: () => ({ addToast: vi.fn() }) }));
+
 vi.mock('../lib/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'u1' }, profile: { id: 'u1', full_name: 'Daniel', avatar_url: 'a.jpg' }, signOut: vi.fn() }),
+  useAuth: () => ({
+    user: { id: hub.memberId },
+    profile: { id: hub.memberId, full_name: 'Daniel', avatar_url: 'a.jpg' },
+    signOut: vi.fn(),
+  }),
 }));
 vi.mock('../lib/supabase', () => {
   const query: Record<string, unknown> = {};
-  for (const method of ['select', 'or', 'order']) query[method] = () => query;
+  for (const method of ['select', 'or', 'order', 'eq']) query[method] = () => query;
   query.then = (resolve: (value: unknown) => void) => resolve({ data: [], error: null });
+  query.maybeSingle = async () => ({ data: { companions_count: 20, accompanying_count: 0 }, error: null });
   const channel = { on: () => channel, subscribe: () => channel };
   return {
     supabase: {
       rpc: async () => ({ data: { bookings: 3, messages: 12, groups: 5 }, error: null }),
       from: () => query,
       channel: () => channel,
+      getChannels: () => [],
       removeChannel: vi.fn(),
     },
   };
 });
-vi.mock('../lib/supportContact', () => ({ fetchSupportContactId: async () => 'admin' }));
+vi.mock('../lib/supportContact', () => ({ fetchSupportContactId: async () => hub.supportId }));
 vi.mock('../lib/socialApi', () => ({ messageApi: { sendAdmin: vi.fn() } }));
 vi.mock('../lib/storage', () => ({ uploadToR2: vi.fn() }));
 vi.mock('../components/useImageCropper', () => ({ useImageCropper: () => ({ requestCrop: vi.fn(), cropper: null }) }));
@@ -37,6 +48,18 @@ vi.mock('../components/Avatar', () => ({ Avatar: () => <span /> }));
 vi.mock('../components/booking/BookingCard', () => ({ BookingCard: () => <article data-testid="booking" /> }));
 vi.mock('../components/booking/useBookings', () => ({
   useBookingPages: () => ({ data: { pages: [{ items: [{ id: 'b1' }] }] }, isPending: false, isError: false, refetch: vi.fn() }),
+}));
+vi.mock('../hooks/useAccompanyRelationship', () => ({
+  useAccompanyRelationship: () => ({
+    companionCount: 20,
+    accompanyingCount: 0,
+    isAccompanying: false,
+    loading: false,
+    busy: false,
+    error: false,
+    accompany: async () => undefined,
+    unaccompany: async () => undefined,
+  }),
 }));
 vi.mock('./ProfessionalHub', () => ({
   ProfessionalHub: () => <div data-testid="hub" />,

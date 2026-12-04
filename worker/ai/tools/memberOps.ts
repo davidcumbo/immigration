@@ -34,7 +34,7 @@ function uuid(value: unknown): string | null {
 }
 
 /** Read tools + consequential writes for the priority member ops. */
-export const MEMBER_OPS_TOOLS: readonly ToolDefinition[] = Object.freeze([
+export const MEMBER_OPS_TOOLS = Object.freeze([
   {
     name: "get_week_checklist",
     description: "This week's priorities until departure: open tasks due soon, missing/unvalidated docs, visa/stage, travel_date. Read-only synthesis — never invents deadlines. Call before proposing tasks.",
@@ -692,4 +692,4 @@ export const MEMBER_OPS_TOOLS: readonly ToolDefinition[] = Object.freeze([
       return { ok: true, provider: withBook.id, result: booked };
     },
   },
-] satisfies readonly ToolDefinition[]);
+] as ToolDefinition[]);

@@ -17,7 +17,7 @@ describe("simple repeated questions", () => {
     ], "Qual é a lei do visto?")).toBeNull();
     expect(repeatedSimpleAnswer([
       { role: "user", content: "Olá" },
-      { role: "assistant", content: "Confirma o cartão.", proposals: [{ tool: "save_job_draft" }] as never },
+      { role: "assistant", content: "Confirma o cartão.", openProposals: [{ tool: "save_job_draft" }] as never },
     ], "Olá")).toBeNull();
   });
 

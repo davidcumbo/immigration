@@ -202,8 +202,8 @@ describe('isProfileTabId', () => {
 describe('refusals', () => {
   it('maps every hint the two functions and the identity trigger can give to a message of its own', () => {
     expect(Object.keys(SPECIALIST_REFUSAL_KEYS).sort()).toEqual([
-      'already_registered', 'invalid_categories', 'invalid_contact', 'invalid_location', 'invalid_patch',
-      'profile_incomplete', 'rate_limited', 'specialist_identity_required',
+      'already_registered', 'companions_insufficient', 'invalid_categories', 'invalid_contact',
+      'invalid_location', 'invalid_patch', 'profile_incomplete', 'rate_limited', 'specialist_identity_required',
     ]);
     for (const key of Object.values(SPECIALIST_REFUSAL_KEYS)) expect(key).toMatch(/^specialistErr/);
   });

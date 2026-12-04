@@ -88,6 +88,29 @@ const CACHED_ENV: any = {
 const ctx: any = { waitUntil: vi.fn() };
 
 /**
+ * PostgREST RPC args from a Worker fetch: POST JSON body, or GET query (replica-safe reads).
+ * Array parameters arrive as Postgres literals (`{a,b}`), not JSON.
+ */
+function rpcArgs(url: string, init?: RequestInit): Record<string, unknown> {
+  if (init?.body != null && String(init.body).length > 0) {
+    return JSON.parse(String(init.body)) as Record<string, unknown>;
+  }
+  const q = url.includes('?') ? new URL(url).searchParams : null;
+  if (!q) return {};
+  const out: Record<string, unknown> = {};
+  for (const [key, raw] of q.entries()) {
+    if (raw.startsWith('{') && raw.endsWith('}') && !raw.includes(':')) {
+      const inner = raw.slice(1, -1);
+      out[key] = inner === '' ? [] : inner.split(',');
+      continue;
+    }
+    if (/^-?\d+$/.test(raw)) { out[key] = Number(raw); continue; }
+    out[key] = raw;
+  }
+  return out;
+}
+
+/**
  * What rec_blocked_among answers (the blocked ids among those asked, or the raw Response for a
  * failure), and the posts get_cached_feed_page returns.
  */
@@ -101,7 +124,7 @@ function stubUpstream(blockAnswer: string[] | (() => Response) = [], posts: Reco
     }
     if (url.includes('/rest/v1/rpc/rec_blocked_among')) {
       if (typeof blockAnswer === 'function') return blockAnswer();
-      const asked = (JSON.parse(String(init.body)) as { p_ids: string[] }).p_ids;
+      const asked = (rpcArgs(url, init).p_ids as string[] | undefined) ?? [];
       return new Response(JSON.stringify(asked.filter((id) => blockAnswer.includes(id))), {
         status: 200, headers: { 'Content-Type': 'application/json' },
       });
@@ -209,7 +232,7 @@ describe('GET /api/feed/page — one account cannot starve the shared-read queue
     const response = await page(`page=1&turismoCursor=${encodeURIComponent(cursor)}`);
     expect(response.status).toBe(200);
     const rpc = calls.find((c) => c.url.includes('get_cached_feed_page'));
-    expect(JSON.parse(String(rpc?.init.body))).toEqual({ p_page: 1, p_turismo_cursor: cursor });
+    expect(rpcArgs(rpc!.url, rpc!.init)).toEqual({ p_page: 1, p_turismo_cursor: cursor });
   });
 });
 

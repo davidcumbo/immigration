@@ -18,7 +18,7 @@ export function HeldPhoto({ src, alt, className, eager = false }: {
   eager?: boolean;
 }) {
   const saver = useDataSaver();
-  const safe = mediaSrc(src);
+  const safe = mediaSrc(typeof src === 'string' ? src : null);
   const [opened, setOpened] = useState(false);
   useEffect(() => { setOpened(false); }, [safe]);
   if (!safe) return null;

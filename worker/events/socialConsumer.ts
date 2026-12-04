@@ -2,7 +2,7 @@
  * Queue consumer for `himmih-social-toggles` — applies desired-state social writes in batches.
  * One PostgREST RPC per message (social_apply_desired_state); receipts make retries safe.
  */
-import { fullJitter } from '../../src/lib/reconnectBackoff';
+import { fullJitter, type BackoffPolicy } from '../../src/lib/reconnectBackoff';
 import { isSocialToggleMessageV1, rpcKind, type SocialToggleMessageV1 } from './socialToggle';
 
 export interface SocialConsumerEnv {
@@ -13,6 +13,8 @@ export interface SocialConsumerEnv {
 export const SOCIAL_APPLY_RPC = 'social_apply_desired_state';
 export const SOCIAL_APPLY_TIMEOUT_MS = 15_000;
 export const SOCIAL_QUEUE_NAME = 'himmih-social-toggles';
+/** Queue retry window: 15s base, capped at 10 minutes (matches the prior fixed schedule). */
+const SOCIAL_TOGGLE_RETRY_POLICY: BackoffPolicy = Object.freeze({ baseMs: 15_000, capMs: 600_000 });
 
 type ApplyStatus = 'applied' | 'duplicate' | 'forbidden' | 'failed';
 
@@ -67,11 +69,15 @@ export async function consumeSocialToggleBatch(
         delivery.ack();
       } else {
         failed += 1;
-        delivery.retry({ delaySeconds: fullJitter(15, Math.min(600, 15 * 2 ** delivery.attempts)) });
+        delivery.retry({
+          delaySeconds: Math.max(1, Math.round(fullJitter(Math.max(1, delivery.attempts), SOCIAL_TOGGLE_RETRY_POLICY) / 1000)),
+        });
       }
     } catch {
       failed += 1;
-      delivery.retry({ delaySeconds: fullJitter(15, Math.min(600, 15 * 2 ** delivery.attempts)) });
+      delivery.retry({
+        delaySeconds: Math.max(1, Math.round(fullJitter(Math.max(1, delivery.attempts), SOCIAL_TOGGLE_RETRY_POLICY) / 1000)),
+      });
     }
   }
 

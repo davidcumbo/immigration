@@ -198,7 +198,7 @@ describe('the tools: as the member, by product, no personal data for the model',
     const tool = BUSINESS_TOOL_DEFINITIONS.find((entry) => entry.name === 'get_relocation_overview')!;
     const projected = JSON.stringify(tool.forModel!({ cases: { open: 2 }, upcoming: [{ id: JOB, employee_name: 'João Silva', destination_country: 'DE', target_date: '2026-12-01', stage: 'visa' }] }));
     expect(projected).not.toContain('João');
-    expect(projected).toContain(`/relocation/${JOB}`);
+    expect(projected).toContain(`/advocacia/casos/${JOB}`);
   });
 
   it('turns a database refusal into a short tool error in the migration’s own words', async () => {

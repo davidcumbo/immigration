@@ -1511,7 +1511,7 @@ const sw: Record<string, string> = {
   "emigrationProcess": "Mchakato wa Uhamiaji",
   "casePortalTitle": "Panfilo · Kesi yangu",
   "casePortalLead": "Hali, nyaraka, tarehe za mwisho na ujumbe. Panfilo husaidia. Ujumbe wa nje unahitaji idhini ya mtu.",
-  "casePortalJourney": "Safari yangu",
+  "casePortalJourney": "Dashibodi ya Safari",
   "casePortalProcessLink": "Mchakato wa uhamiaji",
   "casePortalStart": "Anza kesi",
   "casePortalType": "Aina",

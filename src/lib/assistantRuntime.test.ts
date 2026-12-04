@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyRuntimeEvent, queuedTurnIds, runtimeAnswerText } from "./assistantRuntime";
-import { businessConversationId, runtimeOwnsTurn, threadIdFor, tripConversationId } from "../../worker/panfilo/runtimeTurn";
+import { businessConversationId, runtimeOwnsTurn, threadIdFor, tripConversationId } from "./panfiloRuntimeIds";
 
 describe("100k assistant runtime", () => {
   it("keeps a stable thread id and stays off until the queue is bound", () => {

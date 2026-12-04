@@ -1517,7 +1517,7 @@ const en: Record<string, string> = {
   "emigrationProcess": "Emigration Process",
   "casePortalTitle": "Panfilo · My case",
   "casePortalLead": "Status, documents, deadlines and messages. Panfilo assists you. External messages require human approval.",
-  "casePortalJourney": "My Journey",
+  "casePortalJourney": "Travel Dashboard",
   "casePortalProcessLink": "Emigration process",
   "casePortalStart": "Start a case",
   "casePortalType": "Type",

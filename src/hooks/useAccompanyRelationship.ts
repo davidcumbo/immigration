@@ -85,7 +85,6 @@ export function useAccompanyRelationship(
   const { t } = useLanguage();
   const { addToast } = useToast();
   const viewerId = session?.user?.id;
-  const accessToken = session?.access_token;
   const queryClient = useQueryClient();
   const isSelf = Boolean(viewerId && userId && viewerId === userId);
   const enabled = Boolean(viewerId) && Boolean(userId) && !isSelf;
@@ -175,7 +174,7 @@ export function useAccompanyRelationship(
       addToast(message, 'success');
       openSimilarAfterAccompany(
         { id: userId as string, name: displayName },
-        { accessToken, viewerId },
+        { viewerId },
       );
     },
     onError: () => applyOptimistic(false),

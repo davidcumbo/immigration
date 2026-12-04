@@ -85,7 +85,10 @@ export function journeyBlanksFromAccount(
   if (!account) return {};
   const current = journey ?? {};
   const blanks: Partial<JourneyReadinessFacts> = {};
-  const take = (field: keyof JourneyReadinessFacts, value: string | null) => {
+  type StringFact = {
+    [K in keyof JourneyReadinessFacts]-?: JourneyReadinessFacts[K] extends string | null | undefined ? K : never;
+  }[keyof JourneyReadinessFacts];
+  const take = (field: StringFact, value: string | null) => {
     if (!blank(current[field]) || !value) return;
     blanks[field] = value;
   };

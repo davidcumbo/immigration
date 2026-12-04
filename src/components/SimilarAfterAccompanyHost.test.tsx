@@ -17,7 +17,7 @@ vi.mock('../lib/LanguageContext', () => ({
   useLanguage: () => ({ t: (key: string) => key }),
 }));
 vi.mock('../lib/similarAfterAccompany', () => ({
-  fetchSimilarToSeed: (...args: unknown[]) => mocks.fetchSimilar(...args),
+  fetchSimilarToSeed: (...args: unknown[]) => mocks.fetchSimilar(...(args as [])),
   clearSimilarAfterAccompany: () => mocks.clear(),
   subscribeSimilarAfterAccompany: (listen: (seed: { id: string; name?: string | null }) => void) => {
     mocks.open = listen;
@@ -27,6 +27,16 @@ vi.mock('../lib/similarAfterAccompany', () => ({
 vi.mock('./PeopleSuggestions', () => ({
   SuggestedPersonCard: (p: { person: { name: string } }) => <li data-person={p.person.name} />,
 }));
+vi.mock('motion/react', async () => {
+  const React = await import('react');
+  const strip = ({ initial: _i, animate: _a, exit: _e, transition: _t, ...rest }: Record<string, unknown>) => rest;
+  return {
+    AnimatePresence: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
+    motion: {
+      div: (props: Record<string, unknown>) => React.createElement('div', strip(props)),
+    },
+  };
+});
 
 import { SimilarAfterAccompanyHost } from './SimilarAfterAccompanyHost';
 
@@ -109,10 +119,8 @@ describe('SimilarAfterAccompanyHost', () => {
     expect(ignore).toBeTruthy();
     await act(async () => { ignore?.click(); });
     expect(mocks.clear).toHaveBeenCalled();
-    // AnimatePresence keeps the dialog in the DOM until the exit spring finishes.
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 450));
-    });
+    // Motion is mocked to drop exit animation, so close unmounts the dialog immediately.
+    await flushFetch();
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   });
 });

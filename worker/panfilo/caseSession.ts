@@ -118,7 +118,11 @@ export class CaseSessionDO {
       turnKey: null,
       turnDone: false,
     };
-    return { turnKey: null, turnDone: false, ...stored };
+    return {
+      ...stored,
+      turnKey: stored.turnKey ?? null,
+      turnDone: stored.turnDone ?? false,
+    };
   }
 
   private async writeMeta(meta: SessionMeta): Promise<void> {

@@ -352,7 +352,10 @@ export function PinsSocialMap({ onWrite }: { onWrite: () => void }) {
         )}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div
+        data-guide="pins-tools"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+      >
         <div className="pointer-events-auto shrink-0">
           <AvatarWalkStick
             label={t('pinsWalkStick')}

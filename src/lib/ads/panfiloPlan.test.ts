@@ -14,7 +14,7 @@ import {
   type PanfiloCardInput,
 } from './panfiloPlan';
 import { setAdUnitHidden } from './readerState';
-import { testId, testInventory, testUnit, testViewer } from './testFixtures';
+import { testId, testInventory, testUnit, testViewer, type TestUnitOverrides } from './testFixtures';
 import type { AdTargeting, AdUnit } from './types';
 
 const NOW = Date.parse('2026-10-05T12:00:00Z');
@@ -33,21 +33,25 @@ const PORTUGAL: AdTargeting = { ...NO_TARGETING, destinations: ['PT'] };
 
 let advertiserSeq = 0;
 /** A Panfilo partner aimed at readers going to Portugal; its copy says nothing unless given. */
-const partner = (overrides: Partial<AdUnit> = {}) => testUnit({
-  placements: ['PANFILO_SPONSORED'],
-  frequencyCapPerDay: null,
-  headline: 'Parceiro de confiança',
-  advertiser: {
-    id: testId(5000 + ++advertiserSeq),
-    name: 'Parceiro',
-    verified: true,
-    avatarUrl: null,
-    pageId: null,
-    messageUserId: null,
-  },
-  targeting: { ...PORTUGAL, contexts: ['FLIGHTS'] },
-  ...overrides,
-});
+const partner = (overrides: TestUnitOverrides = {}) => {
+  const { advertiser: advertiserOverride, targeting: targetingOverride, ...rest } = overrides;
+  return testUnit({
+    placements: ['PANFILO_SPONSORED'],
+    frequencyCapPerDay: null,
+    headline: 'Parceiro de confiança',
+    advertiser: {
+      id: testId(5000 + ++advertiserSeq),
+      name: 'Parceiro',
+      verified: true,
+      avatarUrl: null,
+      pageId: null,
+      messageUserId: null,
+      ...advertiserOverride,
+    },
+    targeting: { ...PORTUGAL, contexts: ['FLIGHTS'], ...targetingOverride },
+    ...rest,
+  });
+};
 
 /** `count` answers; the last is the tail, a flights topic unless told otherwise. */
 function conversation(count: number, tail: Partial<PanfiloTail> = {}, sensitive = false): PanfiloConversation {

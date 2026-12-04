@@ -46,12 +46,12 @@ afterEach(() => {
 });
 
 describe('the closed allowlists (Appendix 12.4)', () => {
-  it('hold 21 service names, 6 member names and 9 staff names, no name twice', () => {
-    expect(PAYMENTS_SERVICE_RPCS.size).toBe(21);
-    expect(PAYMENTS_MEMBER_RPCS.size).toBe(6);
+  it('hold 23 service names, 7 member names and 9 staff names, no name twice', () => {
+    expect(PAYMENTS_SERVICE_RPCS.size).toBe(23);
+    expect(PAYMENTS_MEMBER_RPCS.size).toBe(7);
     expect(PAYMENTS_STAFF_RPCS.size).toBe(9);
     const all = [...PAYMENTS_SERVICE_RPCS, ...PAYMENTS_MEMBER_RPCS, ...PAYMENTS_STAFF_RPCS];
-    expect(new Set(all).size).toBe(36);
+    expect(new Set(all).size).toBe(39);
     for (const name of all) expect(name).toMatch(/^payment_[a-z_]+$/);
   });
 

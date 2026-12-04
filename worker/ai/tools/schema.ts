@@ -37,6 +37,7 @@ export interface ArraySchema {
   type: "array";
   description?: string;
   items: Schema;
+  minItems?: number;
   maxItems?: number;
 }
 
@@ -92,6 +93,9 @@ export function validateInput(schema: Schema, value: unknown, path = ""): Valida
       return typeof value === "boolean" ? { ok: true, value } : fail(path, "must be true or false");
     case "array": {
       if (!Array.isArray(value)) return fail(path, "must be a list");
+      if (schema.minItems !== undefined && value.length < schema.minItems) {
+        return fail(path, `must have at least ${schema.minItems} items`);
+      }
       const max = schema.maxItems ?? DEFAULT_MAX_ITEMS;
       if (value.length > max) return fail(path, `must have at most ${max} items`);
       const items: unknown[] = [];

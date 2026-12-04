@@ -227,7 +227,7 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
               ? "I could not mint the confirmation card in this answer. Ask again with the details to save — the card must appear here before anything changes."
               : "Não consegui gerar o cartão de confirmação nesta resposta. Pede outra vez com os dados a guardar — o cartão tem de aparecer aqui antes de qualquer alteração.";
             return {
-              upstream: syntheticUpstream(sorry),
+              upstream: syntheticUpstream(sorry, null),
               stage: "tools:card_missing",
               modelId: d.modelId,
               events: [],

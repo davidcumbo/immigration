@@ -29,16 +29,16 @@ function communityGlowUrl(community: SuggestedCommunity): string | null {
  * slide picks up the same hues as the suggestions (liquid glass over a tinted canvas).
  */
 function SuggestionAmbient({ urls }: { urls: Array<string | null | undefined> }) {
-  const srcs = urls.map((url) => (url ? mediaSrc(url) : '')).filter(Boolean).slice(0, 4);
+  const srcs = urls.filter((url): url is string => Boolean(url)).slice(0, 4);
   if (!srcs.length) {
     return <div className="shorts-suggestion-ambient shorts-suggestion-ambient--fallback" aria-hidden="true" />;
   }
   return (
     <div className="shorts-suggestion-ambient" aria-hidden="true">
-      {srcs.map((src, index) => (
+      {srcs.map((url, index) => (
         <img
-          key={`${src}-${index}`}
-          src={src}
+          key={`${url}-${index}`}
+          src={mediaSrc(url)}
           alt=""
           className={`shorts-suggestion-ambient-blob shorts-suggestion-ambient-blob--${index}`}
           loading="lazy"

@@ -390,7 +390,11 @@ describe('GET /api/paths/short-hub — per-viewer blocking and privacy', () => {
     await get(SHORT_ID, env(), authed());
     const check = rpcCalls(calls, 'rec_blocked_among');
     expect(check).toHaveLength(1);
-    const ids = JSON.parse(String(check[0].init.body)).p_ids;
+    // Replica-safe GET: p_ids arrives as a Postgres array literal in the query string.
+    const raw = new URL(check[0].url).searchParams.get('p_ids') ?? '';
+    const ids = raw.startsWith('{') && raw.endsWith('}')
+      ? raw.slice(1, -1).split(',').filter(Boolean)
+      : (JSON.parse(String(check[0].init.body)).p_ids as string[]);
     expect(new Set(ids)).toEqual(new Set([BLOCKED_OWNER, OTHER_OWNER, PUBLISHER_OWNER]));
   });
 });

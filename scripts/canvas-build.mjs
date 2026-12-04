@@ -169,9 +169,10 @@ async function processOne(source, cache, id) {
   const { textTheme, overlay } = textThemeFromLuminance(average(greyPixels));
 
   // After a killed run there is no cache file, but finished img/<id>/ folders are still valid —
-  // reuse them so we only encode what is still missing.
+  // reuse them so we only encode what is still missing. When the cache knows the source changed,
+  // those folders are stale and must be re-encoded (never reported as unchanged).
   const reused = entryFromExistingOutputs(id, source, metadata, textTheme, overlay);
-  if (reused) {
+  if (reused && !(cached && cached.sourceHash !== sourceHash)) {
     return { entry: reused, status: 'unchanged', sourceHash, relSrc, id };
   }
 

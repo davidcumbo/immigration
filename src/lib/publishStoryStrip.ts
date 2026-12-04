@@ -76,14 +76,14 @@ export function replaceStoryInStrip(
   held: readonly LightboxStory[] | undefined,
   story: LightboxStory,
 ): LightboxStory[] | undefined {
-  if (!held || held.length === 0) return held;
+  if (!held || held.length === 0) return held ? [...held] : undefined;
   let found = false;
   const next = held.map((row) => {
     if (row.id !== story.id) return row;
     found = true;
     return story;
   });
-  return found ? next : held;
+  return found ? next : [...held];
 }
 
 /**

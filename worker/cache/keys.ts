@@ -296,6 +296,18 @@ export const cacheKeys = {
   sessionPulse: (userId: string): string => key('session', 'pulse', userId),
   sessionPulseDue: (userId: string): string => key('session', 'pulse-due', userId),
 
+  /**
+   * Per-viewer block check among a candidate id window (worker/cache/blockedAmong.ts).
+   * Keyed by the verified account id and a hash of the sorted candidate ids — never by
+   * caller-supplied text. The payload is only the blocked subset of that window.
+   */
+  blockedAmong: (userId: string, idsHash: string): string => key('block', 'among', userId, idsHash),
+  /**
+   * Viewer-scoped union of blocked + already-checked ids, so overlapping windows only
+   * RPC the unknown remainder. Verified account id only.
+   */
+  blockedViewer: (userId: string): string => key('block', 'viewer', userId),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

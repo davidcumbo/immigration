@@ -129,7 +129,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
         onOutcome({ state: 'error', message: result?.message || t('panfilo.card.failed') });
         return;
       }
-      if (CAMPAIGN_ADS_TOOLS.has(proposal.tool)) {
+      if (isBusinessChatCardKind(proposal.tool) && CAMPAIGN_ADS_TOOLS.has(proposal.tool)) {
         const id = typeof result.result?.id === 'string' ? result.result.id : (typeof args.campaign_id === 'string' ? args.campaign_id : null);
         const acc = typeof result.result?.account_id === 'string' ? result.result.account_id : accountId || null;
         onOutcome(id && acc
@@ -137,14 +137,14 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
           : { state: 'error', message: t('panfilo.card.failed') });
         return;
       }
-      if (CREATIVE_ADS_TOOLS.has(proposal.tool)) {
+      if (isBusinessChatCardKind(proposal.tool) && CREATIVE_ADS_TOOLS.has(proposal.tool)) {
         const acc = typeof result.result?.account_id === 'string' ? result.result.account_id : accountId || null;
         onOutcome(acc
           ? { state: 'saved', link: adsCreativesUrl(acc), external: true }
           : { state: 'error', message: t('panfilo.card.failed') });
         return;
       }
-      if (ACCOUNT_ADS_TOOLS.has(proposal.tool)) {
+      if (isBusinessChatCardKind(proposal.tool) && ACCOUNT_ADS_TOOLS.has(proposal.tool)) {
         const acc = typeof result.result?.account_id === 'string' ? result.result.account_id : accountId || null;
         onOutcome(acc
           ? { state: 'saved', link: adsAccountUrl(acc), external: true }
@@ -155,7 +155,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
         onOutcome({ state: 'saved', link: '/jobs' });
         return;
       }
-      if (CASE_TOOLS.has(proposal.tool)) {
+      if (isBusinessChatCardKind(proposal.tool) && CASE_TOOLS.has(proposal.tool)) {
         const raw = typeof result.result?.link === 'string' ? result.result.link : '';
         const link = raw.startsWith('/advocacia/sala') || raw.startsWith('/panfilo/cases')
           ? (raw.startsWith('/panfilo/cases') ? '/advocacia/sala' : raw)

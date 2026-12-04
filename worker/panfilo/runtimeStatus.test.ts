@@ -32,6 +32,7 @@ describe("panfiloRuntimeStatusForStaff", () => {
         reachable: true,
         status: "ok",
         graph: "langgraph_postgres",
+        graph_error: null,
         service: "immitrip-ai",
       },
     });

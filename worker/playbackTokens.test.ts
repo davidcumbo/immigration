@@ -47,27 +47,46 @@ function makeEnv() {
   } as any;
 }
 
+/** PostgREST RPC args: POST JSON body, or GET query (replica-safe reads use `{a,b}` arrays). */
+function rpcArgs(url: string, init?: RequestInit): Record<string, unknown> {
+  if (init?.body != null && String(init.body).length > 0) {
+    return JSON.parse(String(init.body)) as Record<string, unknown>;
+  }
+  const q = url.includes('?') ? new URL(url).searchParams : null;
+  if (!q) return {};
+  const out: Record<string, unknown> = {};
+  for (const [key, raw] of q.entries()) {
+    if (raw.startsWith('{') && raw.endsWith('}') && !raw.includes(':')) {
+      const inner = raw.slice(1, -1);
+      out[key] = inner === '' ? [] : inner.split(',');
+      continue;
+    }
+    out[key] = raw;
+  }
+  return out;
+}
+
 /** Stubs Supabase and records which database calls the Worker made. */
 function stubBackend(backend: Backend) {
   const calls: string[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
-    const body = init?.body ? JSON.parse(String(init.body)) : {};
-    if (url.endsWith('/rpc/shorts_playback_facts')) {
+    const body = rpcArgs(url, init);
+    if (url.includes('/rpc/shorts_playback_facts')) {
       calls.push('facts');
       if (backend.publicIds === null) return new Response('{"message":"not found"}', { status: 404 });
-      return Response.json((body.p_ids as string[]).filter((id) => backend.publicIds!.includes(id))
+      return Response.json(((body.p_ids as string[]) ?? []).filter((id) => backend.publicIds!.includes(id))
         .map((id) => ({ id, author_user_id: AUTHOR })));
     }
-    if (url.endsWith('/rpc/rec_blocked_among')) {
+    if (url.includes('/rpc/rec_blocked_among')) {
       calls.push('blocks');
       if (backend.blocked === null) return new Response('{}', { status: 500 });
-      return Response.json((body.p_ids as string[]).filter((id) => backend.blocked!.includes(id)));
+      return Response.json(((body.p_ids as string[]) ?? []).filter((id) => backend.blocked!.includes(id)));
     }
-    if (url.endsWith('/rpc/shorts_get_one')) {
+    if (url.includes('/rpc/shorts_get_one')) {
       calls.push('get_one');
-      return Response.json(backend.viewerGranted.includes(body.p_short_id) ? [{ id: body.p_short_id }] : []);
+      return Response.json(backend.viewerGranted.includes(body.p_short_id as string) ? [{ id: body.p_short_id }] : []);
     }
     if (url.includes('/rest/v1/turismo_posts')) {
       calls.push('stories');

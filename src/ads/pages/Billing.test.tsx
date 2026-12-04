@@ -221,7 +221,7 @@ describe('Add funds, both ways open', () => {
   });
 
   it('starts the card payment, remembers OUR checkout id, and leaves only through the checkout guard', async () => {
-    mocks.startDeposit.mockResolvedValue({ url: CHECKOUT_URL, checkout_id: CHECKOUT_ID, reused: false });
+    mocks.startDeposit.mockResolvedValue({ url: CHECKOUT_URL, checkout_id: CHECKOUT_ID, reused: false, mode: 'hosted' });
     await renderDialog(methods(true, true));
     await click(buttonNamed('Continue to payment'));
     expect(mocks.startDeposit).toHaveBeenCalledWith('acc-1', 10000);
@@ -243,11 +243,11 @@ describe('Add funds, both ways open', () => {
     });
     await tick();
     expect(mocks.startDeposit).toHaveBeenCalledTimes(1);
-    await act(async () => finish({ url: CHECKOUT_URL, checkout_id: CHECKOUT_ID, reused: false }));
+    await act(async () => finish({ url: CHECKOUT_URL, checkout_id: CHECKOUT_ID, reused: false, mode: 'hosted' }));
   });
 
   it('refuses a checkout address the guard refuses: red text, the entry forgotten, every control usable again', async () => {
-    mocks.startDeposit.mockResolvedValue({ url: 'https://evil.example/pay', checkout_id: CHECKOUT_ID, reused: false });
+    mocks.startDeposit.mockResolvedValue({ url: 'https://evil.example/pay', checkout_id: CHECKOUT_ID, reused: false, mode: 'hosted' });
     mocks.navigateToCheckout.mockReturnValue(false);
     await renderDialog(methods(true, true));
     await click(buttonNamed('Continue to payment'));
@@ -266,7 +266,7 @@ describe('Add funds, both ways open', () => {
   });
 
   it('clears the busy state when the page comes back from the payment page through the back-forward cache', async () => {
-    mocks.startDeposit.mockResolvedValue({ url: CHECKOUT_URL, checkout_id: CHECKOUT_ID, reused: false });
+    mocks.startDeposit.mockResolvedValue({ url: CHECKOUT_URL, checkout_id: CHECKOUT_ID, reused: false, mode: 'hosted' });
     await renderDialog(methods(true, true));
     await click(buttonNamed('Continue to payment'));
     expect(buttonNamed('Opening secure payment…')?.disabled).toBe(true);
