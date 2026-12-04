@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.318** |
-| **Name** | **Story mirror fills the card edge to edge** |
+| **Version** | **1.0.319** |
+| **Name** | **Ads CTA opens directly without ad detail page** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.319 contents
+
+- Ad CTA surfaces now open the real destination directly (message inbox or advertiser site)
+- Sponsored cards, explore tiles, Shorts and Stories no longer send the reader through the ad detail page before the CTA
 
 ## 1.0.318 contents
 

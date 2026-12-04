@@ -1,9 +1,9 @@
 ﻿import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { BadgeCheck, MoreHorizontal, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { adDetailPath, adDetailState, prefetchAdDetail } from '../../lib/ads/adDetailNav';
-import { trackAdOpen, useAdExposure } from '../../lib/ads/exposure';
+import { openAdTarget } from '../../lib/ads/adDetailNav';
+import { useAdExposure } from '../../lib/ads/exposure';
 import type { AdSlotChoice } from '../../lib/ads/types';
 import { mediaSrc } from '../../lib/platform';
 import { cn } from '../../lib/utils';
@@ -31,6 +31,7 @@ export function ShortAdOverlay({
   className?: string;
 }) {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const { unit } = choice;
   const [ready, setReady] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -59,13 +60,11 @@ export function ShortAdOverlay({
       className={cn('pointer-events-auto absolute inset-x-3 z-30', className)}
     >
       <div className="relative overflow-hidden rounded-2xl bg-black/75 shadow-[0_8px_28px_rgba(0,0,0,0.45)] backdrop-blur-md">
-        <Link
-          to={adDetailPath(unit.id, choice.placement)}
-          state={adDetailState(choice)}
-          onPointerDown={() => prefetchAdDetail()}
-          onClick={() => trackAdOpen(choice, viewerId)}
+        <button
+          type="button"
+          onClick={() => openAdTarget(choice, viewerId, navigate)}
           aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
-          className="flex items-stretch gap-3 p-3 pr-16"
+          className="flex w-full items-stretch gap-3 p-3 pr-16 text-left"
         >
           <div className="h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-surface-2">
             <img
@@ -93,7 +92,7 @@ export function ShortAdOverlay({
               )}
             </p>
           </div>
-        </Link>
+        </button>
         <button
           type="button"
           onClick={() => setDismissed(true)}

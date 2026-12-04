@@ -1,9 +1,9 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { MoreHorizontal, Play } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { adDetailPath, adDetailState, prefetchAdDetail } from '../../lib/ads/adDetailNav';
-import { trackAdOpen, useAdExposure } from '../../lib/ads/exposure';
+import { openAdTarget } from '../../lib/ads/adDetailNav';
+import { useAdExposure } from '../../lib/ads/exposure';
 import {
   isAdHidden,
   readHiddenAds,
@@ -26,6 +26,7 @@ const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })
  */
 export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; viewerId: string | null }) {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const { unit } = choice;
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuLoaded, setMenuLoaded] = useState(false);
@@ -52,11 +53,9 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
 
   return (
     <div ref={exposureRef} data-ad-unit={unit.id} className="group relative block aspect-[3/4] overflow-hidden bg-surface-2">
-      <Link
-        to={adDetailPath(unit.id, choice.placement)}
-        state={adDetailState(choice)}
-        onPointerDown={() => prefetchAdDetail()}
-        onClick={() => trackAdOpen(choice, viewerId)}
+      <button
+        type="button"
+        onClick={() => openAdTarget(choice, viewerId, navigate)}
         aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
         className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
       >
@@ -86,7 +85,7 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
         <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 fs-11 font-bold text-white">
           {unit.advertiser.name}
         </span>
-      </Link>
+      </button>
       <AdShareButton
         unitId={unit.id}
         title={unit.headline}

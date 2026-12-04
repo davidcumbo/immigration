@@ -1,10 +1,9 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { BadgeCheck, MoreVertical, Volume2, VolumeX } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { adDetailPath, adDetailState, prefetchAdDetail } from '../../lib/ads/adDetailNav';
+import { openAdTarget } from '../../lib/ads/adDetailNav';
 import {
-  trackAdOpen,
   trackAdVideoComplete,
   useAdExposure,
   VIDEO_VIEWABLE_DWELL_MS,
@@ -80,6 +79,7 @@ export function ShortAdSlide({
   choice, viewerId, isActive, isNear, isNext, muted, onToggleMuted, surface, onPlaybackComplete,
 }: ShortAdSlideProps) {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const { unit } = choice;
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuLoaded, setMenuLoaded] = useState(false);
@@ -108,6 +108,7 @@ export function ShortAdSlide({
     setMenuLoaded(true);
     setMenuOpen(true);
   };
+  const openTarget = () => openAdTarget(choice, viewerId, navigate);
 
   return (
     <section
@@ -163,11 +164,9 @@ export function ShortAdSlide({
             immersive ? 'bottom-[calc(4rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(9.125rem+env(safe-area-inset-bottom))]',
           )}>
             <div className="relative mb-2">
-              <Link
-                to={adDetailPath(unit.id, choice.placement)}
-                state={adDetailState(choice)}
-                onPointerDown={() => prefetchAdDetail()}
-                onClick={() => trackAdOpen(choice, viewerId)}
+              <button
+                type="button"
+                onClick={openTarget}
                 aria-label={unit.advertiser.name}
                 className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
               >
@@ -176,7 +175,7 @@ export function ShortAdSlide({
                   alt={unit.advertiser.name}
                   className="h-11 w-11 rounded-full border-2 border-white"
                 />
-              </Link>
+              </button>
             </div>
             {video && isActive && (
               <RailControl
@@ -230,11 +229,9 @@ export function ShortAdSlide({
             )}
           </div>
 
-          <Link
-            to={adDetailPath(unit.id, choice.placement)}
-            state={adDetailState(choice)}
-            onPointerDown={() => prefetchAdDetail()}
-            onClick={() => trackAdOpen(choice, viewerId)}
+          <button
+            type="button"
+            onClick={openTarget}
             aria-label={`${adCtaLabel(t, unit.cta)} · ${unit.destinationHost}`}
             className={cn(
               'ui-pill ui-pill--primary ui-pill--keep-label absolute inset-x-0 z-20 mx-3',
@@ -243,7 +240,7 @@ export function ShortAdSlide({
             )}
           >
             {adCtaLabel(t, unit.cta)}
-          </Link>
+          </button>
         </>
       )}
 
