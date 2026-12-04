@@ -1,3 +1,4 @@
+import { platformUrl } from './platform';
 import { supabase } from './supabase';
 
 export interface PanfiloRuntimeStatus {
@@ -20,7 +21,7 @@ async function authHeader(): Promise<string> {
 }
 
 export async function readPanfiloRuntimeStatus(): Promise<PanfiloRuntimeStatus> {
-  const response = await fetch('/api/admin/panfilo-runtime', {
+  const response = await fetch(platformUrl('/api/admin/panfilo-runtime'), {
     method: 'GET',
     headers: { Authorization: await authHeader() },
   });

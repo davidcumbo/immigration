@@ -87,6 +87,19 @@ function bundledPictures(sf: ts.SourceFile): Set<string> {
   return names;
 }
 
+/** Identifiers whose value already went through mediaSrc(...) — e.g. `const safe = mediaSrc(src)`. */
+function mediaPreparedIdentifiers(sf: ts.SourceFile): Set<string> {
+  const names = new Set<string>();
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isWrapped(node.initializer, 'mediaSrc')) {
+      names.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return names;
+}
+
 function isWrittenAbsolute(expression: ts.Expression): boolean {
   if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) return ABSOLUTE.test(expression.text);
   if (ts.isTemplateExpression(expression)) return ABSOLUTE.test(expression.head.text);
@@ -128,6 +141,7 @@ describe('platform addresses (src/lib/platform.ts)', () => {
     for (const rel of files.filter((file) => file.endsWith('.tsx'))) {
       const { sf } = parse(rel);
       const bundled = bundledPictures(sf);
+      const prepared = mediaPreparedIdentifiers(sf);
       const visit = (node: ts.Node) => {
         if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName) && MEDIA_TAGS.has(node.tagName.text)) {
           for (const attribute of node.attributes.properties) {
@@ -140,7 +154,7 @@ describe('platform addresses (src/lib/platform.ts)', () => {
             if (!ts.isJsxExpression(init) || !init.expression) continue;
             const expression = init.expression;
             if (isWrapped(expression, 'mediaSrc') || isWrittenAbsolute(expression)) continue;
-            if (ts.isIdentifier(expression) && bundled.has(expression.text)) continue;
+            if (ts.isIdentifier(expression) && (bundled.has(expression.text) || prepared.has(expression.text))) continue;
             offenders.push(`${where(sf, attribute)}: <${node.tagName.text} ${attribute.name.getText(sf)}={${expression.getText(sf)}}>`);
           }
         }

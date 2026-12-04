@@ -4,6 +4,7 @@
  */
 
 import { isPublicSeller, type PublicSeller } from '../content/legal/sellerCopy';
+import { platformUrl } from './platform';
 
 export const LEGAL_SELLER_PATH = '/api/legal-seller';
 
@@ -15,14 +16,14 @@ export const EMPTY_SELLER: PublicSeller = {
 };
 
 export async function readLegalSeller(): Promise<PublicSeller | null> {
-  const response = await fetch(LEGAL_SELLER_PATH, { headers: { Accept: 'application/json' } });
+  const response = await fetch(platformUrl(LEGAL_SELLER_PATH), { headers: { Accept: 'application/json' } });
   if (!response.ok) return null;
   const data: unknown = await response.json().catch(() => null);
   return isPublicSeller(data) ? data : null;
 }
 
 export async function saveLegalSeller(token: string, seller: PublicSeller): Promise<void> {
-  const response = await fetch(LEGAL_SELLER_PATH, {
+  const response = await fetch(platformUrl(LEGAL_SELLER_PATH), {
     method: 'PUT',
     headers: {
       Accept: 'application/json',

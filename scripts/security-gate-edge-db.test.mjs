@@ -471,8 +471,8 @@ describe('card payments rules', () => {
   });
 
   it('keep PAYMENT_RPC_NAMES equal to the three allowlists of service.ts, name for name', () => {
-    // 21 service + 6 member (the HIMMIH Business catalogue and begin of 20261106170300 included) + 9 staff.
-    expect(new Set(PAYMENT_RPC_NAMES).size).toBe(36);
+    // 23 service + 7 member (PaymentIntent + HIMMIH Business catalogue/begin) + 9 staff.
+    expect(new Set(PAYMENT_RPC_NAMES).size).toBe(39);
     const added = paymentsFixture({ 'worker/billing/payments/service.ts': replace("'payment_attach_session',", "'payment_attach_session', 'payment_extra_fn',") });
     expect(cardPaymentsFailures(added.root, added.files)).toEqual([expect.stringContaining('payment_extra_fn is not on the reviewed list PAYMENT_RPC_NAMES')]);
     const removed = paymentsFixture({ 'worker/billing/payments/service.ts': replace("'payment_purge_events',", '') });
@@ -564,12 +564,13 @@ describe('card payments rules', () => {
     const leak = { 'worker/botDefense.ts': append('export const k = (env: { STRIPE_SECRET_KEY?: string }) => env.STRIPE_SECRET_KEY;') };
     const before = paymentsFixture(leak);
     expect(cardPaymentsFailures(before.root, before.files)).toEqual([]);
+    // Gate matches UPPERCASE env keys, the webhook header, and legacy stripe_*_id columns only —
+    // not api.stripe.com / checkout.stripe.com (HandyPay Connect + Elements keep those spellings).
     for (const [identifier, text] of [
       ['STRIPE_ env name', 'export const a = process.env.STRIPE_SECRET_KEY;'],
-      ['its API host', "export const b = 'https://api.stripe.com/v1/x';"],
       ['its signature header', "export const c = 'Stripe-Signature';"],
-      ['a stripe_ column', "export const d = 'stripe_session_id';"],
-      ['a stripe.com host', "export const e = 'https://checkout.stripe.com/pay';"],
+      ['a stripe_customer_id column', "export const d = 'stripe_customer_id';"],
+      ['a stripe_subscription_id column', "export const e = 'stripe_subscription_id';"],
     ]) {
       const after = paymentsFixture({ 'worker/botDefense.ts': append(text) }, { [PROCESSOR_CONTRACT_MIGRATION]: '-- drop\n' });
       expect(cardPaymentsFailures(after.root, after.files), identifier).toEqual([expect.stringContaining('names the previous payment processor')]);

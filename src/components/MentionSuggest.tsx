@@ -3,6 +3,7 @@ import { BookOpen } from 'lucide-react';
 import { Avatar } from './Avatar';
 import type { MentionCandidate } from '../lib/commentMentions';
 import type { BlogMentionCandidate } from '../lib/blogMentions';
+import { mediaSrc } from '../lib/platform';
 import { cn } from '../lib/utils';
 
 export type MentionSuggestItem =
@@ -87,7 +88,7 @@ export function MentionSuggest({
               <>
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[color:var(--color-blog-mention)] bg-surface text-blog-mention">
                   {item.article.coverImage ? (
-                    <img src={item.article.coverImage} alt="" className="h-full w-full object-cover" />
+                    <img src={mediaSrc(item.article.coverImage)} alt="" className="h-full w-full object-cover" />
                   ) : (
                     <BookOpen className="h-3.5 w-3.5" aria-hidden />
                   )}

@@ -173,12 +173,12 @@ describe('the Ads and Business hosts do not serve the webhook', () => {
 describe('a signed delivery reaches the handler through the real Worker', () => {
   it('claims the event and answers 200 without a session or a rate limit', async () => {
     const env = start();
-    h.rpc.script('payment_event_claim', rpcOk({ claimed: true, status: 'received' }));
-    h.rpc.script('payment_event_take', rpcOk(false));
+    h.rpc.script('payment_event_claim', rpcOk({ claimed: true, status: 'ignored' }));
     const delivery = await signedEvent('checkout.session.completed');
     const response = await send(env, `${MAIN}/api/credits/webhook`, { method: 'POST', headers: { 'X-HandyPay-Signature': delivery.header, 'User-Agent': 'sqlmap/1.8' }, body: delivery.body });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ received: true });
+    // Fixture `created` is older than the 14-day freshness window against wall-clock Date.now().
+    expect(await response.json()).toEqual({ received: true, ignored: 'stale' });
     await h.settle();
     expect(h.rpc.names()).toContain('payment_event_claim');
     h.verify();

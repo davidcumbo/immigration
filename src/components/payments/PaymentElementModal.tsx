@@ -6,6 +6,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 import type { StartEmbeddedCheckoutResponse } from '../../lib/paymentContract';
 import { confirmCardCheckout, PaymentRequestError } from '../../lib/paymentsClient';
 import { forgetPendingCheckout } from '../../lib/paymentReturn';
+import { siteUrl } from '../../lib/platform';
 import { cn } from '../../lib/utils';
 import { Modal } from '../ui/Modal';
 
@@ -88,8 +89,8 @@ function PaymentForm({
         elements,
         redirect: 'if_required',
         confirmParams: {
-          // Same-origin return if a redirect method is chosen; confirm still settles ownership server-side.
-          return_url: `${window.location.origin}/credits?checkout_id=${encodeURIComponent(checkoutId)}`,
+          // Site return if a redirect method is chosen; confirm still settles ownership server-side.
+          return_url: siteUrl(`/credits?checkout_id=${encodeURIComponent(checkoutId)}`),
         },
       });
       if (result.error) {
