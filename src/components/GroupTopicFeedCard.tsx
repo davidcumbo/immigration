@@ -11,6 +11,7 @@ import {
   markGroupTopicFeedSeen,
   type GroupTopicFeedCard as TopicCard,
 } from '../lib/groupTopicFeed';
+import { groupTopicFeedLabelKey } from '../lib/groupTopicFeedLabel';
 
 interface GroupTopicFeedCardProps {
   topic: TopicCard;
@@ -20,8 +21,9 @@ interface GroupTopicFeedCardProps {
 }
 
 /**
- * One group theme in the Home Feed: the coloured face is the topic itself; the
- * group name sits under the card. The CTA opens the group chat on that topic.
+ * One group theme in the Home Feed: a short coloured face with the topic name
+ * in the centre. Under it, the group name and the access CTA sit on one row.
+ * The eyebrow follows the ranking signal (featured / trending / suggested).
  */
 export function GroupTopicFeedCard({
   topic,
@@ -32,6 +34,7 @@ export function GroupTopicFeedCard({
   const reduceMotion = usePlatformReducedMotion();
   const { t } = useLanguage();
   const fill = topicListFill(topic.color);
+  const labelKey = groupTopicFeedLabelKey(topic);
 
   useEffect(() => {
     if (viewerId) markGroupTopicFeedSeen(viewerId);
@@ -50,35 +53,37 @@ export function GroupTopicFeedCard({
     >
       <Link
         to={groupTopicChatHref(topic)}
-        className="block overflow-hidden rounded-sm border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        style={{ backgroundColor: fill.background, color: fill.color }}
+        className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         aria-label={`${topic.name}${topic.group_name ? ` — ${topic.group_name}` : ''}`}
       >
-        <div className="flex min-h-[7.5rem] flex-col justify-between gap-4 p-4 sm:min-h-[8.5rem] sm:p-5">
-          <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-wide opacity-80">
-              {t('groupTopicFeedLabel')}
+        <div
+          className="overflow-hidden rounded-sm border border-border px-3 py-3 text-center sm:px-4 sm:py-3.5"
+          style={{ backgroundColor: fill.background, color: fill.color }}
+        >
+          <p className="text-[0.65rem] font-bold uppercase tracking-wide opacity-75 sm:text-xs">
+            {t(labelKey)}
+          </p>
+          <p className="mt-1 break-words text-2xl font-black leading-none tracking-tight sm:text-3xl">
+            {topic.name}
+          </p>
+        </div>
+        <div className="mt-2 flex items-center justify-center gap-3 px-0.5">
+          {topic.group_name ? (
+            <p className="min-w-0 truncate text-center text-sm font-semibold text-muted-foreground">
+              {topic.group_name}
             </p>
-            <p className="mt-1 break-words text-xl font-black leading-tight sm:text-2xl">
-              {topic.name}
-            </p>
-          </div>
+          ) : null}
           <span
-            className="inline-flex w-fit items-center justify-center rounded-sm px-3 py-1.5 text-sm font-black"
+            className="inline-flex shrink-0 items-center justify-center rounded-sm px-3 py-1 text-sm font-black"
             style={{
-              backgroundColor: fill.color,
-              color: fill.background,
+              backgroundColor: fill.background,
+              color: fill.color,
             }}
           >
             {t('groupTopicFeedAccess')}
           </span>
         </div>
       </Link>
-      {topic.group_name ? (
-        <p className="mt-2 px-0.5 text-sm font-semibold text-muted-foreground truncate">
-          {topic.group_name}
-        </p>
-      ) : null}
     </motion.div>
   );
 }

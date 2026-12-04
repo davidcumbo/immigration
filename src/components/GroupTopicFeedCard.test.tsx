@@ -46,7 +46,7 @@ const topic = {
 };
 
 describe('GroupTopicFeedCard', () => {
-  it('paints the topic colour and puts the group name under the card', () => {
+  it('centres a short coloured face and keeps the CTA beside the group name', () => {
     act(() => {
       root.render(
         <MemoryRouter>
@@ -58,11 +58,27 @@ describe('GroupTopicFeedCard', () => {
     expect(link?.getAttribute('href')).toBe(
       `/chat-group/${topic.group_id}?topic=${topic.id}`,
     );
-    expect(link?.getAttribute('style') || '').toMatch(/background-color:\s*rgb\(29,\s*155,\s*240\)/i);
+    expect(link?.getAttribute('style') || '').not.toMatch(/background-color/);
+    const face = link?.querySelector('div');
+    expect(face?.getAttribute('style') || '').toMatch(/background-color:\s*rgb\(29,\s*155,\s*240\)/i);
+    expect(face?.className).toMatch(/text-center/);
     expect(host.textContent).toContain('Visa tips');
+    expect(host.textContent).toContain('groupTopicFeedLabelFeatured');
     expect(host.textContent).toContain('groupTopicFeedAccess');
-    const under = host.querySelector('p.text-muted-foreground');
-    expect(under?.textContent).toBe('Lisboa Community');
-    expect(link?.contains(under)).toBe(false);
+    const under = [...host.querySelectorAll('p')].find((p) => p.textContent === 'Lisboa Community');
+    expect(under).toBeTruthy();
+    expect(face?.contains(under!)).toBe(false);
+    expect(under?.parentElement?.textContent).toContain('groupTopicFeedAccess');
+  });
+
+  it('uses a trending eyebrow for sparse non-member topics', () => {
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <GroupTopicFeedCard topic={{ ...topic, is_member: false, viral: true }} />
+        </MemoryRouter>,
+      );
+    });
+    expect(host.textContent).toContain('groupTopicFeedLabelTrending');
   });
 });
