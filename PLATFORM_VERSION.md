@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.304** |
-| **Name** | **No contour on sequence thumbs** |
+| **Version** | **1.0.305** |
+| **Name** | **Calm profile open fade** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.305 contents
+
+- Opening a profile skips the platform route spring; calm opacity fade only (no bounce)
+- Profile tab switches also fade without a spring
 
 ## 1.0.304 contents
 
