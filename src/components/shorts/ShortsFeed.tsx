@@ -15,7 +15,6 @@ import { ShortAdSlide } from '../ads/ShortAdSlide';
 import { ShortPeopleSuggestions, ShortCommunitySuggestions } from './ShortSuggestions';
 import { useCommunitySuggestionFrequency } from '../../hooks/useCommunitySuggestionFrequency';
 import { useCommunitySuggestions } from '../../hooks/useCommunitySuggestions';
-import { useSuggestionRailFocus } from '../../hooks/useSuggestionRailFocus';
 import { prefersReducedMotion as platformPrefersReducedMotion } from '../../lib/reduceMotion';
 import { shortsAutoAdvance, shortsStartWithSound, subscribePlayback, usePlaybackMuted } from '../../lib/playbackPrefs';
 
@@ -124,10 +123,11 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
 
   const { session, profile } = useAuth();
   const viewerId = session?.user.id;
-  const railFocus = useSuggestionRailFocus(viewerId);
-  const visit = usePeopleSuggestionFrequency(viewerId, Boolean(viewerId) && railFocus === 'people');
+  // People and communities each follow their own cadence — no XOR focus (a topics
+  // lock used to blank Shorts entirely because Shorts has no topic placements).
+  const visit = usePeopleSuggestionFrequency(viewerId, Boolean(viewerId));
   const suggestions = usePeopleSuggestions(Boolean(viewerId) && visit.enabled && items.length >= 3, 'shorts');
-  const communityVisit = useCommunitySuggestionFrequency(viewerId, Boolean(viewerId) && railFocus === 'communities');
+  const communityVisit = useCommunitySuggestionFrequency(viewerId, Boolean(viewerId));
   const groups = useCommunitySuggestions(Boolean(viewerId) && communityVisit.enabled && items.length >= 8, 'shorts');
   const [placements, setPlacements] = useState<ShortSuggestionPlacement[]>([]);
   // Sponsored Shorts (HIMMIH Ads, placement SHORTS): the ads engine's slots every few Shorts,

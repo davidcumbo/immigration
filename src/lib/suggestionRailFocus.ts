@@ -1,9 +1,9 @@
 /**
- * People, community and theme (topic) suggestion rails never show together.
+ * Optional next-visit preference for suggestion rails (sessionStorage).
  *
- * Each visit locks one focus for the whole session (Home, Search, Shorts rails that
- * share this helper). When that rail is actually seen, the next kind is stored for
- * the following visit — so the three always alternate.
+ * Rails no longer XOR-gate on this focus (that blanked Shorts/Search/Feed when the
+ * locked kind had nothing to show). `markSuggestionRailShown` still advances the
+ * stored preference when a rail is seen, for analytics / future cadence hints.
  */
 
 export type SuggestionRailFocus = 'people' | 'communities' | 'topics';

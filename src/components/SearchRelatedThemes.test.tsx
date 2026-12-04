@@ -23,9 +23,6 @@ vi.mock('../lib/AuthContext', () => ({
 vi.mock('../hooks/useTopicSuggestionFrequency', () => ({
   useTopicSuggestionFrequency: (_viewer: string | undefined, enabled: boolean) => ({ enabled }),
 }));
-vi.mock('../hooks/useSuggestionRailFocus', () => ({
-  useSuggestionRailFocus: () => 'topics',
-}));
 vi.mock('../hooks/useGroupTopicFeed', () => ({
   useGroupTopicFeed: () => ({ topics: topics.list, loading: false }),
 }));

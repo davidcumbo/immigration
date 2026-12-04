@@ -13,7 +13,6 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useGroupTopicFeed } from '../hooks/useGroupTopicFeed';
 import { useTopicSuggestionFrequency } from '../hooks/useTopicSuggestionFrequency';
-import { useSuggestionRailFocus } from '../hooks/useSuggestionRailFocus';
 import { groupTopicChatHref, markGroupTopicFeedSeen, TOPICS_PER_SLOT, type GroupTopicFeedCard } from '../lib/groupTopicFeed';
 import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 import type { SearchResult } from '../lib/searchClient';
@@ -47,9 +46,7 @@ export function SearchRelatedThemes({
   const { t } = useLanguage();
   const { session } = useAuth();
   const viewerId = session?.user?.id;
-  // Themes never share the search column with people / community rails.
-  const railFocus = useSuggestionRailFocus(viewerId);
-  const visit = useTopicSuggestionFrequency(viewerId, Boolean(viewerId) && railFocus === 'topics');
+  const visit = useTopicSuggestionFrequency(viewerId, Boolean(viewerId));
   const topics = useGroupTopicFeed(visit.enabled);
 
   const tokens = useMemo(() => queryTokens(query), [query]);
@@ -62,17 +59,15 @@ export function SearchRelatedThemes({
     return [...matched, ...rest].slice(0, RELATED_TOPIC_CAP);
   }, [topics.topics, tokens, visit.enabled]);
 
-  // Related community chips stay with the themes visit only — never beside people rails.
-  const communityChips = railFocus === 'topics' ? communities.slice(0, RELATED_COMMUNITY_CAP) : [];
+  const communityChips = communities.slice(0, RELATED_COMMUNITY_CAP);
 
   useEffect(() => {
-    if (!viewerId || railFocus !== 'topics') return;
+    if (!viewerId) return;
     if (!relatedTopics.length && !communityChips.length) return;
     markGroupTopicFeedSeen(viewerId);
     markSuggestionRailShown(viewerId, 'topics');
-  }, [viewerId, railFocus, relatedTopics.length, communityChips.length]);
+  }, [viewerId, relatedTopics.length, communityChips.length]);
 
-  if (railFocus !== 'topics') return null;
   if (!relatedTopics.length && !communityChips.length) return null;
 
   return (
