@@ -12,6 +12,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 ## 1.0.301 contents
 
 - Profile story sequence fetches the first 4 thumbs on open; more pages load as the filmstrip (or open viewer) approaches the end
+- Sequence row sits higher, flush under the profile toolbar
 
 ## 1.0.300 contents
 

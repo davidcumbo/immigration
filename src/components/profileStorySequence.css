@@ -7,8 +7,8 @@
   width: 100%;
   max-width: min(100%, 26rem);
   margin: 0 auto;
-  /* Pull into the toolbar's lower band so the row sits near the header. */
-  margin-top: -4px;
+  /* Climb into the toolbar's 18px gap so the row sits flush under the header. */
+  margin-top: -16px;
   position: relative;
   z-index: 1;
 }

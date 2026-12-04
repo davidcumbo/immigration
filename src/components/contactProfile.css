@@ -276,9 +276,9 @@
   padding-top: 96px;
   text-align: center;
 }
-/* Story sequence sits tight under the toolbar; Mensagem may overlap its top-right. */
+/* Story sequence sits under the toolbar; Mensagem may overlap its top-right. */
 .contact-profile-identity:has(.profile-story-sequence) {
-  padding-top: 6px;
+  padding-top: 0;
   gap: 10px;
 }
 .contact-profile-avatar {
