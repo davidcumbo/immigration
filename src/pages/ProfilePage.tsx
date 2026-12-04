@@ -1506,7 +1506,13 @@ export function ProfilePage() {
               name={profileDisplayName(profile)}
               userId={profile.id}
               avatar={profile.avatar_url}
-              aboveAvatar={profileStories.length > 0 ? <ProfileStorySequence stories={profileStories} /> : null}
+              aboveAvatar={profileStories.length > 0 ? (
+                <ProfileStorySequence
+                  stories={profileStories}
+                  authorName={profileDisplayName(profile)}
+                  authorAvatar={profile.avatar_url}
+                />
+              ) : null}
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || null}
               seal={profileSeal}
               backLabel={t('back') || 'Voltar'}

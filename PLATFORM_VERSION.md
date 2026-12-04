@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.298** |
-| **Name** | **Profile sequence up + story ring** |
+| **Version** | **1.0.299** |
+| **Name** | **Profile sequence opens feed story viewer** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.299 contents
+
+- Profile story sequence opens StoryLightbox with the full tray (same viewer as the Home feed sequence)
 
 ## 1.0.298 contents
 
