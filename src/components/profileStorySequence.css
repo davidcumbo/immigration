@@ -4,13 +4,17 @@
  * that tile so neighbours never share a wash behind the row.
  */
 .profile-story-sequence {
+  /* Same horizontal delimitation as the profile cover (`main` / poster width). */
   width: 100%;
-  max-width: min(100%, 26rem);
-  margin: 0 auto;
+  max-width: 100%;
+  margin: 0;
   /* Climb into the toolbar's 18px gap so the row sits flush under the header. */
   margin-top: -16px;
   position: relative;
   z-index: 1;
+  box-sizing: border-box;
+  /* Thumbs scroll inside; nothing paints past the cover edges. */
+  overflow: hidden;
 }
 .profile-story-sequence-track {
   display: flex;
@@ -20,7 +24,8 @@
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
-  padding: 0.25rem 0.5rem;
+  /* No side inset — edges match the cover. A little vertical room for the ring. */
+  padding: 0.25rem 0;
   scrollbar-width: none;
 }
 .profile-story-sequence-track::-webkit-scrollbar {
