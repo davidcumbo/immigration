@@ -178,6 +178,43 @@ describe('/api/upload — images are stored by what they measure', () => {
   });
 });
 
+function uploadRaw(bytes: Uint8Array, type: string, name: string, fields: { bucket: string; visibility?: string }) {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${TOKEN}`,
+    'Content-Type': type,
+    'X-Upload-Bucket': fields.bucket,
+    'X-Upload-Filename': name,
+  };
+  if (fields.visibility) headers['X-Upload-Visibility'] = fields.visibility;
+  return new Request('https://immitrip.com/api/upload', { method: 'POST', headers, body: bytes });
+}
+
+describe('/api/upload — raw body (no multipart) is the browser path', () => {
+  it('stores an in-profile WebP sent as a raw body with X-Upload-Bucket', async () => {
+    stubAuth();
+    const { env, stored, transform } = makeEnv({ images: 'ok' });
+    const source = webp(1600, 1200);
+    const response = await send(uploadRaw(source, 'image/webp', 'photo.webp', { bucket: 'stories' }), env);
+    expect(response.status).toBe(200);
+    expect(stored).toHaveLength(1);
+    expect(stored[0].key.startsWith(`stories/${USER_ID}/`)).toBe(true);
+    expect(Array.from(stored[0].bytes)).toEqual(Array.from(source));
+    expect(transform).not.toHaveBeenCalled();
+  });
+
+  it('returns JSON (not an HTML 500) when R2 refuses the put', async () => {
+    stubAuth();
+    const { env } = makeEnv({ images: 'ok' });
+    env.MEDIA.put = async () => {
+      throw new Error('Please enable R2 through the Cloudflare Dashboard (10042)');
+    };
+    const response = await send(uploadRaw(webp(800, 600), 'image/webp', 'x.webp', { bucket: 'avatars' }), env);
+    expect(response.status).toBe(503);
+    expect(response.headers.get('content-type')).toMatch(/application\/json/);
+    expect(await response.json()).toMatchObject({ code: 'storage_unavailable' });
+  });
+});
+
 describe('/api/upload — video cannot use this route to skip the delivery profile', () => {
   it('refuses WebM, which the server cannot measure', async () => {
     stubAuth();

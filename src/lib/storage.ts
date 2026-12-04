@@ -243,20 +243,41 @@ export async function uploadToR2(
     }
   }
 
-  const form = new FormData();
-  form.append('file', file, prepared.name);
-  form.append('bucket', bucket);
-  if (options.private) form.append('visibility', 'private');
+  // Raw body (not multipart): the zone's managed WAF / bot challenge has answered HTML for
+  // multipart /api/upload before the Worker ran — zero Worker metrics for days while raw
+  // story-video parts on /api/stories/upload/* still succeeded. Headers carry bucket/visibility.
+  const contentType = (file instanceof File ? file.type : (file as Blob).type) || 'application/octet-stream';
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': contentType,
+    'X-Upload-Bucket': bucket,
+    'X-Upload-Filename': prepared.name || 'upload',
+  };
+  if (options.private) headers['X-Upload-Visibility'] = 'private';
 
   const res = await fetch(platformUrl('/api/upload'), {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: form,
+    headers,
+    body: file,
   });
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { error?: string; code?: string };
-    const message = err.error || 'Upload failed.';
+    const responseType = (res.headers.get('content-type') || '').toLowerCase();
+    const mitigated = res.headers.get('cf-mitigated');
+    const err = responseType.includes('application/json')
+      ? await res.json().catch(() => ({})) as { error?: string; code?: string }
+      : ({} as { error?: string; code?: string });
+    // HTML / challenge pages have no JSON `error` — never collapse them to the opaque English
+    // "Upload failed." that hid the edge block for story photos.
+    if (mitigated || responseType.includes('text/html') || (!err.error && !err.code)) {
+      throw new MediaUploadError(
+        'A proteção da rede bloqueou o envio. Atualiza a página e tenta de novo.',
+        mitigated || responseType.includes('text/html') ? 'edge_blocked' : 'upload_failed',
+        false,
+        res.status,
+      );
+    }
+    const message = err.error || 'Não foi possível enviar o ficheiro.';
     const code = err.code || undefined;
     // Preserve storage entitlement failures so the UI can say storage is down, not the photo.
     if (code === 'storage_unavailable' || /storage|R2|10042/i.test(message)) {

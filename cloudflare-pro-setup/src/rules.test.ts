@@ -26,6 +26,7 @@ import {
   ssoRateLimitRule,
   stripeWebhookRule,
   nativeAppApiRule,
+  mediaUploadRule,
   wellKnownAssociationRule,
   type Rule,
 } from './rules.ts';
@@ -113,6 +114,19 @@ describe('custom rules', () => {
 
     const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
     assert.equal(merged[4]?.description, CUSTOM.nativeAppApi, 'fetch() in the WebView cannot solve a challenge');
+  });
+
+  test('media upload paths skip managed WAF only (Worker still measures bytes)', () => {
+    const rule = mediaUploadRule();
+    assert.equal(rule.action, 'skip');
+    assert.deepEqual(rule.action_parameters, { phases: ['http_request_firewall_managed'] });
+    assert.match(rule.expression, /\/api\/upload/);
+    assert.match(rule.expression, /\/api\/stories\/upload\//);
+    assert.match(rule.expression, /\/api\/shorts\/upload\//);
+    assert.deepEqual(rule.logging, { enabled: true });
+
+    const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
+    assert.equal(merged[5]?.description, CUSTOM.mediaUpload, 'after native-app SBFM skip; before link-preview skip');
   });
 
   test('merge keeps every rule it does not own, in order, and drops stale rules of ours', () => {
@@ -299,8 +313,8 @@ describe('comparing with live', () => {
     const ours = desiredCustomRules(BOT_RULES).rules;
     const current = [live({ ...ours[0]!, expression: 'true' }, 1), live({ description: `${MARKER} 9 retired`, action: 'block', expression: 'true' }, 2), ...BOT_RULES];
     const marks = describeChanges(mergeOursFirst(current, ours), current).map((l) => l.mark);
-    // ours = Stripe (changed), feed, edge-db, well-known, native-app api, previews, countries, admin → 1 change + 7 adds.
-    assert.deepEqual(marks, ['change', 'add', 'add', 'add', 'add', 'add', 'add', 'add', 'keep', 'keep', 'keep', 'keep', 'keep', 'remove']);
+    // ours = Stripe (changed), feed, edge-db, well-known, native-app api, media-upload, previews, countries, admin → 1 change + 8 adds.
+    assert.deepEqual(marks, ['change', 'add', 'add', 'add', 'add', 'add', 'add', 'add', 'add', 'keep', 'keep', 'keep', 'keep', 'keep', 'remove']);
   });
 });
 

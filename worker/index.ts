@@ -4950,8 +4950,34 @@ async function callServiceRoleRpc(
   return { ok: r.ok, status: r.status, data };
 }
 
-// --- Uploads: multipart form { file, bucket, visibility? } → R2 → { key, url } ---
+/**
+ * Uploads: bytes → R2 → { key, url }.
+ *
+ * Two wire shapes (same measurement rules either way):
+ *   1. RAW body (preferred): `Content-Type` is the media type, `X-Upload-Bucket` names the
+ *      prefix, optional `X-Upload-Visibility` / `X-Upload-Filename`. Used by the browser so
+ *      the request is not multipart — OWASP managed rules on Free/Pro routinely false-positive
+ *      on multipart image uploads and answer HTML before this Worker runs (measured: zero
+ *      `/api/upload` hits for days while story video raw parts still succeeded).
+ *   2. multipart/form-data `{ file, bucket, visibility? }` — kept for older clients and tests.
+ *
+ * Failures always return JSON. An uncaught throw becomes Cloudflare's HTML 500 / challenge
+ * page, which the tray surfaces as the opaque English "Upload failed."
+ */
 async function handleUpload(request: Request, env: Env, origin: string): Promise<Response> {
+  try {
+    return await handleUploadInner(request, env, origin);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Upload route failed:", message);
+    if (/10042|enable R2|NotEntitled/i.test(message)) {
+      return json({ error: "Media storage is temporarily unavailable.", code: "storage_unavailable" }, 503);
+    }
+    return json({ error: "Upload could not be stored.", code: "upload_failed" }, 500);
+  }
+}
+
+async function handleUploadInner(request: Request, env: Env, origin: string): Promise<Response> {
   const token = getBearerToken(request);
   // Storage is spent here: confirmed with Auth whatever AUTH_REMOTE_CHECK says.
   const userId = await getUserIdFresh(token, env);
@@ -4961,18 +4987,37 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   if (contentLengthExceeds(request, MAX_UPLOAD_BYTES + 1024 * 1024)) {
     return json({ error: "Upload too large." }, 413);
   }
-  let form: FormData;
+
+  const declaredType = request.headers.get("Content-Type") || "";
+  const isMultipart = /multipart\/form-data/i.test(declaredType);
+
+  let file: File;
+  let bucket: string;
+  let isPrivate: boolean;
+
   try {
-    const body = await readBoundedBody(request, MAX_UPLOAD_BYTES + 1024 * 1024);
-    form = await new Response(body, {
-      headers: { "Content-Type": request.headers.get("Content-Type") || "" },
-    }).formData();
+    const raw = await readBoundedBody(request, MAX_UPLOAD_BYTES + 1024 * 1024);
+    if (isMultipart) {
+      const form = await new Response(raw, {
+        headers: { "Content-Type": declaredType },
+      }).formData();
+      const part = form.get("file");
+      if (!(part instanceof File)) return json({ error: "Missing file." }, 400);
+      file = part;
+      bucket = String(form.get("bucket") || "");
+      isPrivate = String(form.get("visibility") || "public") === "private";
+    } else {
+      // Raw body: bucket/visibility travel as headers so WAF never parses multipart.
+      const url = new URL(request.url);
+      bucket = (request.headers.get("X-Upload-Bucket") || url.searchParams.get("bucket") || "").trim();
+      isPrivate = (request.headers.get("X-Upload-Visibility") || "public").toLowerCase() === "private";
+      const filename = (request.headers.get("X-Upload-Filename") || "upload").slice(0, 180);
+      const mediaType = normalizeUploadType(declaredType);
+      file = new File([raw], filename, { type: mediaType || "application/octet-stream" });
+    }
   } catch (error) {
     return json({ error: error instanceof RangeError ? "Upload too large." : "Invalid upload body." }, error instanceof RangeError ? 413 : 400);
   }
-  const file = form.get("file");
-  const bucket = String(form.get("bucket") || "");
-  const isPrivate = String(form.get("visibility") || "public") === "private";
 
   // A locked account may upload exactly one thing: the public avatar copy of the
   // forced camera capture. Everything else would be free R2 storage for a user
@@ -4981,7 +5026,6 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
     return json({ error: COMPLIANCE_LOCK_MESSAGE }, 423);
   }
 
-  if (!(file instanceof File)) return json({ error: "Missing file." }, 400);
   if (!ALLOWED_UPLOAD_BUCKETS.has(bucket)) return json({ error: "Unsupported upload bucket." }, 400);
   if (file.size > MAX_UPLOAD_BYTES) return json({ error: "File too large (max 25MB)." }, 413);
   // The declared type is matched WITHOUT its parameters: a browser's MediaRecorder reports
@@ -5060,11 +5104,11 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     // Cloudflare R2 10042: the account has no R2 entitlement (dashboard must enable the product).
+    console.error("R2 put failed for upload:", message);
     if (/10042|enable R2|NotEntitled/i.test(message)) {
-      console.error("R2 unavailable for upload:", message);
       return json({ error: "Media storage is temporarily unavailable.", code: "storage_unavailable" }, 503);
     }
-    throw error;
+    return json({ error: "Media storage is temporarily unavailable.", code: "storage_unavailable" }, 503);
   }
 
   // VIDEO through this route gets the same delivery profile as a Short or a story — it used

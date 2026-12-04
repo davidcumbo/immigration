@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.276** |
-| **Name** | **Group topic card — short face, dynamic eyebrow** |
+| **Version** | **1.0.281** |
+| **Name** | **Story photo upload — raw body past edge WAF** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.281 contents
+
+- Story/image uploads use a raw `POST /api/upload` body (headers for bucket) so multipart OWASP false positives at the edge cannot hide the Worker
+- Upload route always answers JSON on failure (no opaque English "Upload failed." from HTML challenge/500 pages)
+- Client detects `cf-mitigated` / HTML responses and surfaces a clear edge-block message
+- Cloudflare Pro setup: custom rule skips managed WAF on media upload paths (apply when the zone is Pro again)
 
 ## 1.0.276 contents
 
