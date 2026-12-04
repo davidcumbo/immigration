@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.319** |
-| **Name** | **Ads CTA opens directly without ad detail page** |
+| **Version** | **1.0.320** |
+| **Name** | **Direct ad CTAs and full story sequences in feed** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.320 contents
+
+- Ad CTA surfaces now open the real destination directly (message inbox or advertiser site)
+- Feed story rows now complete the author sequence from the profile stories Worker route, so all unexpired photos appear instead of the first page fragment only
 
 ## 1.0.319 contents
 

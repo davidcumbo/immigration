@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Eye, Heart, MessageCircle, Play, Send } from 'lucide-react';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -8,9 +9,13 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
 import { CommentSection } from './CommentSection';
+import { PROFILE_STORIES_LIMIT, fetchProfileStories } from '../lib/profileStoriesClient';
+import { queryKeys } from '../lib/queryKeys';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { shareSheet } from '../lib/shareSheet';
+import { filterActiveStories } from '../lib/storyExpiry';
 
 interface TurismoPost {
   id: string;
@@ -38,6 +43,28 @@ interface TurismoFeedCardProps {
   priority?: boolean;
 }
 
+export function mergeFeedAuthorStories(base: TurismoPost[], extra: Array<Pick<TurismoPost, 'id' | 'user_id' | 'media_url' | 'expires_at' | 'description' | 'media_type'> & { created_at?: string | null }>): TurismoPost[] {
+  if (extra.length === 0) return base;
+  const seed = base[0];
+  const byId = new Map(base.map((story) => [story.id, story]));
+  for (const story of extra) {
+    if (!story?.id || !story.user_id || !story.media_url || !story.created_at || byId.has(story.id)) continue;
+    byId.set(story.id, {
+      ...story,
+      created_at: story.created_at,
+      full_name: seed?.full_name ?? null,
+      avatar_url: seed?.avatar_url ?? null,
+      reactions_count: 0,
+      views_count: 0,
+      video_path: null,
+      duration_seconds: null,
+      background_id: null,
+      help_request_id: null,
+    });
+  }
+  return Array.from(byId.values()).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+}
+
 export function TurismoFeedCard({ posts, session, className, priority = false }: TurismoFeedCardProps) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
@@ -49,15 +76,6 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
   const [commentStoryId, setCommentStoryId] = useState<string | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const lightboxStories = useMemo<LightboxStory[]>(() => posts.map((post) => ({
-    ...post,
-    description: post.description ?? null,
-    expires_at: post.expires_at ?? null,
-    full_name: post.full_name ?? null,
-    avatar_url: post.avatar_url ?? null,
-    reactions_count: post.reactions_count ?? 0,
-    views_count: post.views_count ?? 0,
-  })), [posts]);
 
   const updateScrollState = () => {
     const element = scrollRef.current;
@@ -125,13 +143,34 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
     setOpenId(post.id);
   };
 
-  if (!posts || posts.length === 0) return null;
-
   // Feed guarantees this already; repeat the rule defensively for an old cache.
-  const authorId = posts[0].user_id;
-  const authorStories = posts
-    .filter((post) => post.user_id === authorId)
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  const authorId = posts[0]?.user_id ?? '';
+  const seededAuthorStories = useMemo(
+    () => posts
+      .filter((post) => post.user_id === authorId)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+    [posts, authorId],
+  );
+  const { data: fullAuthorStories = [] } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.profiles.stories(authorId, PROFILE_STORIES_LIMIT),
+    queryFn: () => fetchProfileStories(authorId, PROFILE_STORIES_LIMIT),
+    enabled: Boolean(authorId) && seededAuthorStories.length < PROFILE_STORIES_LIMIT,
+  });
+  const authorStories = useMemo(
+    () => filterActiveStories(mergeFeedAuthorStories(seededAuthorStories, fullAuthorStories)),
+    [seededAuthorStories, fullAuthorStories],
+  );
+  const lightboxStories = useMemo<LightboxStory[]>(() => authorStories.map((post) => ({
+    ...post,
+    description: post.description ?? null,
+    expires_at: post.expires_at ?? null,
+    full_name: post.full_name ?? null,
+    avatar_url: post.avatar_url ?? null,
+    reactions_count: post.reactions_count ?? 0,
+    views_count: post.views_count ?? 0,
+  })), [authorStories]);
+  if (authorStories.length === 0) return null;
   const author = authorStories[0];
   const totalReactions = authorStories.reduce((total, post) => total + (post.reactions_count || 0), 0);
   const reactionDelta = authorStories.reduce((total, post) => total + Math.max(
