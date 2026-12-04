@@ -53,21 +53,20 @@ export function withoutTurismoJourneys(value: unknown): FeedPagePayload | null {
   return isFeedPagePayload(candidate) ? (candidate as FeedPagePayload) : null;
 }
 
-/** The page with no staff-only field on any of its posts (sharedPostRow.ts); the very page when none had one. */
-function withoutStaffPostFields(payload: FeedPagePayload): FeedPagePayload {
-  const posts = stripEach(payload.posts, withoutStaffFields);
-  return posts === payload.posts ? payload : { ...payload, posts };
-}
-
-function prepareFeedPagePayload(value: unknown): FeedPagePayload {
-  const stripped = withoutTurismoJourneys(value);
-  if (!stripped) throw new Error('feed_page_rpc_shape');
-  return normalizeFeedPagePayload(withoutStaffPostFields(stripped));
-}
-
 /** Fills the optional list so every caller sees the same shape. */
 export function normalizeFeedPagePayload(payload: FeedPagePayload): FeedPagePayload {
   return Array.isArray(payload.help) ? payload : { ...payload, help: [] };
+}
+
+/**
+ * The page with no staff-only field on any of its posts (sharedPostRow.ts); the very page when
+ * none had one. Also drops a legacy `journeys` key so old cache entries never leave the Worker.
+ */
+function withoutStaffPostFields(payload: FeedPagePayload): FeedPagePayload {
+  payload = withoutTurismoJourneys(payload) ?? payload;
+  const posts = stripEach(payload.posts, withoutStaffFields);
+  const cleaned = posts === payload.posts ? payload : { ...payload, posts };
+  return normalizeFeedPagePayload(cleaned);
 }
 
 export async function loadFeedPage(
@@ -81,13 +80,15 @@ export async function loadFeedPage(
     ttlSeconds: TTL.FEED_PAGE,
     resource: 'feed_page',
     validate: (value) => withoutTurismoJourneys(value) !== null,
-    strip: (value) => prepareFeedPagePayload(value),
+    strip: withoutStaffPostFields,
     load: async () => {
       const fresh = await callJsonRpc(env, token, 'get_cached_feed_page', {
         p_page: page,
         p_turismo_cursor: turismoCursor,
       }, 'feed_page');
-      return prepareFeedPagePayload(fresh);
+      const stripped = withoutTurismoJourneys(fresh);
+      if (!stripped) throw new Error('feed_page_rpc_shape');
+      return normalizeFeedPagePayload(stripped);
     },
   });
   return normalizeFeedPagePayload(payload);

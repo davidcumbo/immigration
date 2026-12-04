@@ -50,20 +50,14 @@ function repostWithoutStaffFields(repost: Record<string, unknown>): Record<strin
 
 /**
  * The view with no staff-only field on any post row it carries — the profile's own and the
- * reposted ones (sharedPostRow.ts); the very view when none had one.
+ * reposted ones (sharedPostRow.ts); the very view when none had one. Also drops a legacy
+ * `journeys` key so old cache entries never leave the Worker.
  */
 function withoutStaffPostFields(payload: ProfileViewPayload): ProfileViewPayload {
+  payload = withoutProfileJourneys(payload) ?? payload;
   const posts = stripEach(payload.posts, withoutStaffFields);
   const reposts = stripEach(payload.reposts, repostWithoutStaffFields);
   return posts === payload.posts && reposts === payload.reposts ? payload : { ...payload, posts, reposts };
-}
-
-function prepareProfileViewPayload(value: unknown): ProfileViewPayload {
-  const stripped = withoutProfileJourneys(value);
-  if (!stripped) throw new Error('profile_view_rpc_shape');
-  const withoutStaff = withoutStaffPostFields(stripped);
-  if (withoutStaff === stripped && stripped === value) return value as ProfileViewPayload;
-  return withoutStaff;
 }
 
 export function loadProfileView(
@@ -76,12 +70,14 @@ export function loadProfileView(
     ttlSeconds: TTL.PROFILE_VIEW,
     resource: 'profile_view',
     validate: (value) => withoutProfileJourneys(value) !== null,
-    strip: (value) => prepareProfileViewPayload(value),
+    strip: withoutStaffPostFields,
     load: async () => {
       const payload = await callJsonRpc(env, token, 'get_cached_profile_view', {
         p_profile_id: profileId,
       }, 'profile_view');
-      return prepareProfileViewPayload(payload);
+      const stripped = withoutProfileJourneys(payload);
+      if (!stripped) throw new Error('profile_view_rpc_shape');
+      return stripped;
     },
   });
 }
