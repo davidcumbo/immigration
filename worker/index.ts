@@ -249,6 +249,7 @@ import { runDatabaseJobs } from './jobs/dbJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
 import { GROUP_STORIES_ROUTE, handleGroupStories } from './groups/stories';
+import { PROFILE_STORIES_ROUTE, handleProfileStories } from './profile/stories';
 import { CONFIG_BUNDLE_ROUTE, handleConfigBundle, type ConfigBundleEnv } from './configBundle';
 import { SESSION_PULSE_ROUTE, handleSessionPulse, sessionPulseEdgeOn, type SessionPulseEnv } from './session/pulse';
 import { invalidatePulseAfterSend } from './events/pulseEvents';
@@ -607,6 +608,7 @@ const GET_API_PATHS = new Set([
   CHAT_HISTORY_ROUTE,
   "/api/feed/page",
   "/api/profile/view",
+  PROFILE_STORIES_ROUTE,
   "/api/social/story-comments",
   "/api/business/suggestions",
   ORG_PAGE_ROUTE,
@@ -8156,6 +8158,14 @@ const handlers = {
       }
       if (pathname === "/api/profile/view" && request.method === "GET") {
         return await handleProfileView(request, url, env);
+      }
+      if (pathname === PROFILE_STORIES_ROUTE && request.method === "GET") {
+        return await handleProfileStories(request, url, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        });
       }
       if (pathname === "/api/social/story-comments" && request.method === "GET") {
         return await handleStoryComments(request, url, env);

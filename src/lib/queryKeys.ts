@@ -220,6 +220,8 @@ export const queryKeys = {
     saved: (viewerId: ViewerId) => viewerScoped(['profiles', 'saved'], viewerId),
     joinedGroups: (viewerId: ViewerId) => viewerScoped(['profiles', 'joined-groups'], viewerId),
     businessSummary: (profileId: string) => ['profiles', 'business-summary', profileId] as const,
+    /** Live turismo stories of this member (Worker /api/profile/stories). */
+    stories: (profileId: string) => ['profiles', 'stories', profileId] as const,
   },
 
   /**

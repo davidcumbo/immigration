@@ -6235,6 +6235,7 @@ const pt: Record<string, string> = {
   "searchKeywordFallback": "A mostrar resultados por palavra-chave.",
   "destinationTBD": "Destino por definir",
   "stories": "Histórias",
+  "profileStorySequence": "Histórias",
   "jnyPlaceCountOne": "{n} local",
   "jnyPlaceCountMany": "{n} locais",
   "jnyMomentCountOne": "{n} momento",

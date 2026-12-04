@@ -4,6 +4,9 @@ import { User, Users, MapPin, Calendar, Pencil, Grid, Share, Shield, Loader2, Br
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { HOME_FEED_LAYOUT } from '../components/HomeFeedShell';
 import { ContactProfileHeader, ContactProfileAction, type AvatarAccompany } from '../components/ContactProfileHeader';
+import { ProfileStorySequence } from '../components/ProfileStorySequence';
+import { fetchProfileStories, PROFILE_STORIES_LIMIT } from '../lib/profileStoriesClient';
+import { filterActiveStories } from '../lib/storyExpiry';
 import { livePinnedTopic } from '../lib/pinnedTopic';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -420,6 +423,16 @@ export function ProfilePage() {
   }, [isOwnProfile, effectiveId, queryClient]);
   const rating = specialist?.rating ?? ownReviewSummary?.rating ?? null;
   const reviewsCount = specialist?.reviews ?? ownReviewSummary?.reviews ?? 0;
+
+  // Live story sequence above the avatar (Worker /api/profile/stories) — feed shape, slightly smaller.
+  const { data: profileStoriesRaw = [] } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.profiles.stories(effectiveId || ''),
+    queryFn: () => fetchProfileStories(effectiveId as string, PROFILE_STORIES_LIMIT),
+    enabled: Boolean(effectiveId),
+    staleTime: 45_000,
+  });
+  const profileStories = useMemo(() => filterActiveStories(profileStoriesRaw), [profileStoriesRaw]);
 
   /**
    * One grid tile's data from a posts row — the same shape for the posts and the reposts tab.
@@ -1493,6 +1506,7 @@ export function ProfilePage() {
               name={profileDisplayName(profile)}
               userId={profile.id}
               avatar={profile.avatar_url}
+              aboveAvatar={profileStories.length > 0 ? <ProfileStorySequence stories={profileStories} /> : null}
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || null}
               seal={profileSeal}
               backLabel={t('back') || 'Voltar'}

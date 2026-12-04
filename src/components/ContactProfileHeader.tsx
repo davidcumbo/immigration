@@ -23,6 +23,11 @@ interface ContactProfileHeaderProps {
   /** Member id — live-story ring on the profile photo. */
   userId?: string | null;
   avatar?: string | null;
+  /**
+   * Optional strip above the avatar (the member's live story sequence).
+   * Rendered only when the caller passes content — no empty reserved height.
+   */
+  aboveAvatar?: React.ReactNode;
   backgroundImage?: string | null;
   /**
    * The seal on the avatar: blue for a verified profile, grey for a specialist not yet verified;
@@ -60,7 +65,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, userId, avatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, accompany, openTab, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, userId, avatar, aboveAvatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, accompany, openTab, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
@@ -188,6 +193,7 @@ export function ContactProfileHeader({ name, userId, avatar, backgroundImage, se
         </div>
       </div>
       <div className="contact-profile-identity">
+        {aboveAvatar}
         <ProfileAvatar name={name} userId={userId} avatar={avatar} seal={seal} accompany={accompany} />
         <h1 ref={title}>{name}</h1>
         {subtitle && <div className="contact-profile-subtitle">{subtitle}</div>}

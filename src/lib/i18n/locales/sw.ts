@@ -6215,6 +6215,7 @@ const sw: Record<string, string> = {
   "searchKeywordFallback": "Inaonyesha matokeo ya maneno muhimu.",
   "destinationTBD": "Mahali pa kwenda bado hapajawekwa",
   "stories": "Hadithi",
+  "profileStorySequence": "Hadithi",
   "jnyPlaceCountOne": "Mahali {n}",
   "jnyPlaceCountMany": "Mahali {n}",
   "jnyMomentCountOne": "Tukio {n}",
