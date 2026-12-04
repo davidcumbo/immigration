@@ -453,7 +453,7 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   CONFIG_RATE_LIMIT?: RateLimit;
 }
 
-export type ModerationContentType = "comment" | "journey_comment";
+export type ModerationContentType = "comment";
 
 // Versioned so the consumer can reject a shape it doesn't recognize instead of guessing.
 export interface ModerationJobV1 {
@@ -549,13 +549,9 @@ const POST_API_PATHS = new Set([
   "/api/social/short-save",
   "/api/social/short-repost",
   "/api/social/comment-like",
-  "/api/social/journey-comment-like",
   "/api/social/comment-dislike",
-  "/api/social/journey-comment-dislike",
   "/api/social/comment",
-  "/api/social/journey-comment",
   "/api/social/comment-delete",
-  "/api/social/journey-comment-delete",
   "/api/social/message",
   "/api/social/admin-message",
   "/api/social/group-message",
@@ -1717,9 +1713,7 @@ const SOCIAL_TOGGLE_LIMITS = {
   // A Short's repost: the same pace as a post's (2026-10-24).
   shortRepost: { burst: [15, 10], sustained: [60, 60] },
   commentLike: { burst: [20, 10], sustained: [90, 60] },
-  journeyCommentLike: { burst: [20, 10], sustained: [90, 60] },
   commentDislike: { burst: [20, 10], sustained: [90, 60] },
-  journeyCommentDislike: { burst: [20, 10], sustained: [90, 60] },
 } as const satisfies Record<string, { burst: readonly [number, number]; sustained: readonly [number, number] }>;
 
 type SocialToggleKind = keyof typeof SOCIAL_TOGGLE_LIMITS;
@@ -1771,9 +1765,7 @@ const TOGGLE_TABLES: Record<SocialToggleKind, ToggleTableConfig> = {
   // A Short's repost (2026-10-24): its own table, the same rules as a Short's like.
   shortRepost: { table: "short_reposts", idField: "short_id", ownerField: "user_id", gateCompliance: true },
   commentLike: { table: "comment_likes", idField: "comment_id", ownerField: "author_id" },
-  journeyCommentLike: { table: "turismo_journey_comment_likes", idField: "comment_id", ownerField: "author_id" },
   commentDislike: { table: "comment_dislikes", idField: "comment_id", ownerField: "author_id" },
-  journeyCommentDislike: { table: "turismo_journey_comment_dislikes", idField: "comment_id", ownerField: "author_id" },
 };
 
 /**
@@ -1825,8 +1817,8 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
     : kind === "repost" ? "post_reposts"
     : kind === "shortLike" ? "short_likes"
     : kind === "shortRepost" ? "short_reposts"
-    : kind === "commentLike" || kind === "journeyCommentLike" ? "comment_likes"
-    : kind === "commentDislike" || kind === "journeyCommentDislike" ? "comment_dislikes"
+    : kind === "commentLike" ? "comment_likes"
+    : kind === "commentDislike" ? "comment_dislikes"
     : null;
   if (counterKind) {
     await bumpCounter(env, counterKind, entityId, desiredState ? 1 : -1).catch(() => null);
@@ -1912,8 +1904,6 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
     const opposite =
       kind === "commentLike" ? { table: "comment_dislikes", idField: "comment_id", ownerField: "author_id" }
       : kind === "commentDislike" ? { table: "comment_likes", idField: "comment_id", ownerField: "author_id" }
-      : kind === "journeyCommentLike" ? { table: "turismo_journey_comment_dislikes", idField: "comment_id", ownerField: "author_id" }
-      : kind === "journeyCommentDislike" ? { table: "turismo_journey_comment_likes", idField: "comment_id", ownerField: "author_id" }
       : null;
     if (opposite) {
       const params = new URLSearchParams({
@@ -2125,20 +2115,16 @@ const handleSocialShortLike = (request: Request, env: Env) => handleSocialToggle
 const handleSocialShortSave = (request: Request, env: Env) => handleSocialToggle(request, env, "shortSave", "shortId");
 const handleSocialShortRepost = (request: Request, env: Env) => handleSocialToggle(request, env, "shortRepost", "shortId");
 const handleSocialCommentLike = (request: Request, env: Env) => handleSocialToggle(request, env, "commentLike", "commentId");
-const handleSocialJourneyCommentLike = (request: Request, env: Env) => handleSocialToggle(request, env, "journeyCommentLike", "commentId");
 const handleSocialCommentDislike = (request: Request, env: Env) => handleSocialToggle(request, env, "commentDislike", "commentId");
-const handleSocialJourneyCommentDislike = (request: Request, env: Env) => handleSocialToggle(request, env, "journeyCommentDislike", "commentId");
 
 // =====================================================================================
-// Production hardening — comment writes (posts, shorts and Turismo journeys).
+// Production hardening — comment writes (posts and shorts).
 //
 // Unlike the toggles above, a comment is HIGH abuse risk: it is public content, not a
 // private flag, so a spam/harassment flood here is far more damaging than an extra like.
 // The rate limiter therefore fails CLOSED (same choice as the AI/checkout limits, opposite
 // of the toggles' fail-open), and the max length mirrors the real product limit already
-// enforced by comments_content_length_check in the database (turismo_journey_comments has
-// no such constraint today — 5000 is applied here as the same conservative default rather
-// than leaving it unbounded).
+// enforced by comments_content_length_check in the database.
 //
 // The client-generated id is preserved end to end (same pattern CommentSection.tsx already
 // relied on before this migration): the caller may supply its own `id`, and a retried send
@@ -2206,11 +2192,6 @@ function resolvePostOrShortTarget(body: Record<string, unknown>): { column: stri
   if (postValid) return { column: "post_id", value: postId as string };
   if (shortValid) return { column: "short_id", value: shortId as string };
   return { column: "story_id", value: storyId as string };
-}
-
-function resolveJourneyTarget(body: Record<string, unknown>): { column: string; value: string } | null {
-  const journeyId = body.journeyId;
-  return typeof journeyId === "string" && UUID_RE.test(journeyId) ? { column: "journey_id", value: journeyId } : null;
 }
 
 async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionContext, cfg: CommentCreateConfig): Promise<Response> {
@@ -2303,8 +2284,6 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
 
 const handleComment = (request: Request, env: Env, ctx: ExecutionContext) =>
   handleCommentCreate(request, env, ctx, { table: "comments", contentType: "comment", gateCompliance: true, resolveTarget: resolvePostOrShortTarget });
-const handleJourneyComment = (request: Request, env: Env, ctx: ExecutionContext) =>
-  handleCommentCreate(request, env, ctx, { table: "turismo_journey_comments", contentType: "journey_comment", resolveTarget: resolveJourneyTarget });
 
 /**
  * Deletes a comment the caller owns. No rate limit: deleting your own content is
@@ -2332,8 +2311,7 @@ async function handleCommentDelete(request: Request, env: Env, ctx: ExecutionCon
 
   const params = new URLSearchParams({ id: `eq.${commentId}`, author_id: `eq.${userId}` });
   // `return=representation` only matters for the "comments" table, so a story comment's
-  // deletion can be told apart from a post/short one and invalidate the right cache entry —
-  // but it costs nothing extra for turismo_journey_comments, so it is not worth a branch.
+  // deletion can be told apart from a post/short one and invalidate the right cache entry.
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${table}?${params.toString()}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY, Prefer: "return=representation" },
@@ -2353,8 +2331,6 @@ async function handleCommentDelete(request: Request, env: Env, ctx: ExecutionCon
 
 const handleCommentDeleteRoute = (request: Request, env: Env, ctx: ExecutionContext) =>
   handleCommentDelete(request, env, ctx, "comments");
-const handleJourneyCommentDeleteRoute = (request: Request, env: Env, ctx: ExecutionContext) =>
-  handleCommentDelete(request, env, ctx, "turismo_journey_comments");
 
 // =====================================================================================
 // Production hardening — direct message writes.
@@ -5533,7 +5509,7 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
     if (!blockCheck.ok || typeof blockCheck.data !== "boolean") return blockCheckUnavailable();
     if (blockCheck.data) {
       return json(
-        { profile: null, posts: [], reposts: [], journeys: [], businessProfile: null },
+        { profile: null, posts: [], reposts: [], businessProfile: null },
         200,
         { "Cache-Control": "private, max-age=60", "Vary": "Authorization" },
       );
@@ -8055,26 +8031,14 @@ const handlers = {
       if (pathname === "/api/social/comment-like" && request.method === "POST") {
         return await handleSocialCommentLike(request, env);
       }
-      if (pathname === "/api/social/journey-comment-like" && request.method === "POST") {
-        return await handleSocialJourneyCommentLike(request, env);
-      }
       if (pathname === "/api/social/comment-dislike" && request.method === "POST") {
         return await handleSocialCommentDislike(request, env);
-      }
-      if (pathname === "/api/social/journey-comment-dislike" && request.method === "POST") {
-        return await handleSocialJourneyCommentDislike(request, env);
       }
       if (pathname === "/api/social/comment" && request.method === "POST") {
         return await handleComment(request, env, ctx);
       }
-      if (pathname === "/api/social/journey-comment" && request.method === "POST") {
-        return await handleJourneyComment(request, env, ctx);
-      }
       if (pathname === "/api/social/comment-delete" && request.method === "POST") {
         return await handleCommentDeleteRoute(request, env, ctx);
-      }
-      if (pathname === "/api/social/journey-comment-delete" && request.method === "POST") {
-        return await handleJourneyCommentDeleteRoute(request, env, ctx);
       }
       if (pathname === "/api/social/message" && request.method === "POST") {
         return await handleDirectMessage(request, env, ctx);

@@ -175,35 +175,6 @@ function turismoRow(index, offsetMinutes = 0) {
 }
 
 /**
- * One published journey (turismo_journeys row + the author's profile projection).
- * @param {number} page
- * @param {number} index
- * @param {string} [userId]
- */
-function journeyRow(page, index, userId) {
-  const id = deterministicUuid(`fixture:journey:${page}:${index}:${userId ?? ''}`);
-  const user = userId ?? FIXTURE_POST_AUTHOR_IDS[(page * 5 + index) % FIXTURE_POST_AUTHOR_IDS.length];
-  const country = pick(COUNTRIES, `${id}:country`);
-  return {
-    id,
-    user_id: user,
-    title: `A minha jornada para ${country.name}`,
-    description: pick(POST_BODIES, `${id}:desc`),
-    status: 'published',
-    origin_country: 'Portugal',
-    destination_country: country.name,
-    destination_city: pick(CITIES, `${id}:city`),
-    cover_image_url: `https://media.immitrip.com/journeys/${id}.webp`,
-    stage: pick(['planning', 'arrived', 'settled'], `${id}:stage`),
-    likes_count: (index * 13) % 70,
-    comments_count: (index * 5) % 20,
-    created_at: iso(EPOCH - (page * 5 + index) * 6 * HOUR),
-    updated_at: iso(EPOCH - (page * 5 + index) * 5 * HOUR),
-    profiles: { full_name: personName(user), avatar_url: avatarUrl(user), role: 'user' },
-  };
-}
-
-/**
  * @param {number} page
  * @param {number} index
  */
@@ -362,13 +333,12 @@ function uuidList(value) {
 
 /**
  * @param {number} page
- * @returns {{ posts: object[], turismo: object[], journeys: object[], events: object[], help: object[] }}
+ * @returns {{ posts: object[], turismo: object[], events: object[], help: object[] }}
  */
 export function feedPagePayload(page) {
   return memoized(`feed:${page}`, () => ({
     posts: Array.from({ length: 20 }, (_u, i) => postRow(page, i)),
     turismo: Array.from({ length: 10 }, (_u, i) => turismoRow(i)),
-    journeys: Array.from({ length: 5 }, (_u, i) => journeyRow(page, i)),
     events: Array.from({ length: 5 }, (_u, i) => eventRow(page, i)),
     help: Array.from({ length: 2 }, (_u, i) => helpRow(i)),
   }));
@@ -383,7 +353,6 @@ export function profileViewPayload(profileId) {
     posts: Array.from({ length: 12 }, (_u, i) => postRow(0, i, profileId)),
     postsCount: 12,
     reposts: [],
-    journeys: [journeyRow(0, 0, profileId)],
     businessProfile: null,
   }));
 }

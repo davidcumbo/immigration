@@ -25,18 +25,10 @@ import {
   homeAggregatorState,
   homeFirstPageSent,
   isLatestHomeFirstPage,
-  journeyAnswerOf,
   overlayAnswerOf,
   settleHomeFirstPage,
   type HomePagePayload,
 } from '../lib/homeAggregatorClient';
-import {
-  applyJourneyState,
-  fetchJourneyViewerState,
-  journeyIdsForState,
-  uncoveredJourneyIds,
-  withJourneyAnswer,
-} from '../lib/journeyViewerState';
 import { primePlaybackTokens } from '../lib/shortsClient';
 import { datedAnswer, knownBlockedAt, knownBlocks, noteBlocked, sessionBlocks } from '../lib/recommendations/blocking';
 import { HOME_STRIP_LIMIT, homeStripAuthorIds } from '../lib/homeStrips';
@@ -69,10 +61,6 @@ import { platformUrl } from '../lib/platform';
  *   - the personal layer: one request, `feed_viewer_overlay()` (lib/feedOverlayClient.ts) —
  *     the viewer's likes, reposts and saves on the page, blocked authors, and on the first page
  *     the post and story rankings. It replaced six requests that each repainted the feed.
- *   - the journey cards' state (stamped / reposted / saved): carried by the aggregator's answer,
- *     or ONE `journey_viewer_state()` request for the page's journeys (lib/journeyViewerState.ts).
- *     Each card used to make three requests of its own.
- *
  * The page waits for its personal layer (briefly — OVERLAY_TIMEOUT_MS) so it is drawn ONCE,
  * complete. What is drawn, and when it may change, is decided in lib/homeFeed.ts.
  *
@@ -116,23 +104,19 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** The ids on a page the personal layer answers for: its posts, its journeys, and every account behind its content. */
-function overlayIdsOf(page: HomeFeedPage): { postIds: string[]; authorIds: string[]; journeyIds: string[] } {
+/** The ids on a page the personal layer answers for: its posts and every account behind its content. */
+function overlayIdsOf(page: HomeFeedPage): { postIds: string[]; authorIds: string[] } {
   const postIds: string[] = [];
-  const journeyIds: string[] = [];
   const authors = new Set<string>();
   for (const item of page.items) {
     if (item.type === 'post') {
       postIds.push(item.id);
       if (item.authorUserId) authors.add(item.authorUserId);
-    } else if (item.type === 'turismo_journey') {
-      journeyIds.push(item.id);
-      if (item.author?.id) authors.add(item.author.id);
     } else if (item.type === 'turismo_group') {
       (item.posts ?? []).forEach((story: { user_id?: string }) => { if (story.user_id) authors.add(story.user_id); });
     }
   }
-  return { postIds, authorIds: [...authors], journeyIds: journeyIdsForState(journeyIds) };
+  return { postIds, authorIds: [...authors] };
 }
 
 type FeedData = InfiniteData<HomeFeedPage, FeedPageParam>;
@@ -317,26 +301,6 @@ export function useHomeFeed({
    * be drawn complete; a late answer still lands (likes light up then) but a ranking that
    * arrives after its page was drawn is never applied to it (see homeFeed.ts, rule 2).
    */
-  /**
-   * The viewer's state on a page's journey cards: ONE request for all of them
-   * (lib/journeyViewerState.ts), folded into the personal layer once `after` — the page's own
-   * post answer, which is what creates the layer — has settled. Started at once all the same.
-   */
-  const attachJourneyState = useCallback(async (
-    journeyIds: readonly string[],
-    authoritative: boolean,
-    after: Promise<unknown> = Promise.resolve(),
-  ) => {
-    if (!viewerId || journeyIds.length === 0) return;
-    const asked = [...journeyIds];
-    try {
-      const [answer] = await Promise.all([fetchJourneyViewerState(viewerId, asked), after]);
-      queryClient.setQueryData<FeedOverlay>(overlayKey, (current) => withJourneyAnswer(current, answer, asked, authoritative));
-    } catch {
-      // The cards draw without it, as unstamped; the next page or the recovery below asks again.
-    }
-  }, [overlayKey, queryClient, viewerId]);
-
   const attachOverlay = useCallback(async (
     page: HomeFeedPage,
     { authoritative, rank, storyRank }: { authoritative: boolean; rank: boolean; storyRank: boolean },
@@ -345,20 +309,16 @@ export function useHomeFeed({
     const ids = overlayIdsOf(page);
     const previous = queryClient.getQueryData<FeedOverlay>(overlayKey);
     const ask = authoritative ? ids : uncoveredFeedIds(previous, ids.postIds, ids.authorIds);
-    const journeyAsk = authoritative ? ids.journeyIds : uncoveredJourneyIds(previous?.journeys, ids.journeyIds);
     const askPosts = ask.postIds.length > 0 || ask.authorIds.length > 0 || rank || storyRank;
-    if (!askPosts && journeyAsk.length === 0) return;
-    const request = askPosts
-      ? fetchFeedOverlay({ viewerId, postIds: ask.postIds, authorIds: ask.authorIds, rank, storyRank })
-        .then((answer) => {
-          queryClient.setQueryData<FeedOverlay>(overlayKey, (current) =>
-            mergeFeedOverlay(current, answer, { ...ask, generation: page.generation, authoritative }));
-        })
-        .catch(() => undefined)
-      : Promise.resolve();
-    const journeys = attachJourneyState(journeyAsk, authoritative, request);
-    await Promise.race([Promise.all([request, journeys]), delay(OVERLAY_TIMEOUT_MS)]);
-  }, [attachJourneyState, overlayKey, queryClient, viewerId]);
+    if (!askPosts) return;
+    const request = fetchFeedOverlay({ viewerId, postIds: ask.postIds, authorIds: ask.authorIds, rank, storyRank })
+      .then((answer) => {
+        queryClient.setQueryData<FeedOverlay>(overlayKey, (current) =>
+          mergeFeedOverlay(current, answer, { ...ask, generation: page.generation, authoritative }));
+      })
+      .catch(() => undefined);
+    await Promise.race([request, delay(OVERLAY_TIMEOUT_MS)]);
+  }, [overlayKey, queryClient, viewerId]);
 
   /**
    * One feed page: the shared part (the Worker's edge-cached route, or the direct reads below
@@ -390,11 +350,10 @@ export function useHomeFeed({
 
     let postsData: any[] | null = null;
     let turismoData: any[] | null = null;
-    let journeysData: any[] | null = null;
     let eventsData: any[] | null = null;
     let helpData: any[] | null = null;
 
-    // Backend-ranked session for posts. Only POSTS come from it; turismo/journeys/events keep
+    // Backend-ranked session for posts. Only POSTS come from it; turismo/events keep
     // using the worker-cache or direct-fetch paths below.
     let postsFromSession = false;
     const postsProjection = `
@@ -474,7 +433,6 @@ export function useHomeFeed({
           aggregated = outcome.payload;
           postsData = aggregated.page.posts;
           turismoData = aggregated.page.turismo;
-          journeysData = aggregated.page.journeys;
           eventsData = aggregated.page.events;
           helpData = aggregated.page.help;
           // A first page a newer one has replaced seeds nothing: it was assembled earlier.
@@ -501,7 +459,6 @@ export function useHomeFeed({
             // are plain chronological and must not overwrite them.
             if (!postsFromSession) postsData = cached.posts;
             turismoData = cached.turismo;
-            journeysData = cached.journeys;
             eventsData = cached.events;
             helpData = cached.help;
           }
@@ -516,7 +473,7 @@ export function useHomeFeed({
     if (stripsEpoch !== null) settleHomeFirstPage(stripsEpoch, 'skipped');
 
     // Keyed on turismoData rather than postsData: session mode can leave postsData already
-    // filled while turismo/journeys/events still need their normal fetch.
+    // filled while turismo/events still need their normal fetch.
     if (turismoData === null) {
       // posts.youtube_url stays excluded from this feed: a post carrying a pasted external video link
       // belongs to the Vídeos tab, which lists exactly those rows.
@@ -527,26 +484,13 @@ export function useHomeFeed({
         .order('created_at', { ascending: false })
         .range(page * PAGE_SIZE_POSTS, (page + 1) * PAGE_SIZE_POSTS - 1);
 
-      const [postsRes, turismoRes, journeysRes, eventsRes, helpRes] = await Promise.all([
+      const [postsRes, turismoRes, eventsRes, helpRes] = await Promise.all([
         // Already have session-ranked posts for this page: skip the redundant chronological fetch.
         postsFromSession ? Promise.resolve({ data: null, error: null }) : postsQuery,
         supabase.rpc('get_paginated_turismo_posts', {
           p_limit: 10,
           p_cursor: turismoCursor,
         }),
-        supabase
-          .from('turismo_journeys')
-          .select(`
-            *,
-            profiles:user_id (
-              full_name,
-              avatar_url,
-              role
-            )
-          `)
-          .or('status.eq.published,status.is.null')
-          .order('created_at', { ascending: false })
-          .range(page * 5, (page + 1) * 5 - 1),
         supabase
           .from('events')
           .select('id, title, description, category, city, event_date, start_time, max_participants, participant_count, created_at, countries(name)')
@@ -563,7 +507,6 @@ export function useHomeFeed({
         postsData = postsD;
       }
       turismoData = turismoRes.data;
-      journeysData = journeysRes.data;
       eventsData = eventsRes.data;
       helpData = helpRes.data;
     }
@@ -614,29 +557,6 @@ export function useHomeFeed({
         isStamped: false,
         isReposted: false,
         isSaved: false,
-      };
-    });
-
-    const formattedJourneys = (journeysData || []).map((j: any) => {
-      const authorName = j.profiles?.full_name || t('anonymous') || t('userSingular');
-      return {
-        id: j.id,
-        type: 'turismo_journey',
-        author: {
-          id: j.user_id,
-          name: authorName,
-          handle: `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`,
-          avatar: j.profiles?.avatar_url || '',
-          isVerified: j.profiles?.role === 'admin',
-        },
-        title: j.title,
-        description: j.description,
-        objective: j.objective,
-        image: j.media_url,
-        likes: j.likes_count || 0,
-        comments: j.comments_count || 0,
-        reposts: j.reposts_count || 0,
-        timestamp: j.created_at,
       };
     });
 
@@ -692,7 +612,6 @@ export function useHomeFeed({
 
     const items: HomeFeedItem[] = [
       ...formattedPosts,
-      ...formattedJourneys,
       ...(eventGroup ? [eventGroup] : []),
       ...(helpGroup ? [helpGroup] : []),
       ...storyItems,
@@ -722,23 +641,11 @@ export function useHomeFeed({
       // its own slots exactly as it does for a ranking fetched the old way.
       const ids = overlayIdsOf(feedPage);
       const answer = overlayAnswerOf(aggregated);
-      // The journey cards' state rides the same answer (worker/feed/aggregator.ts) — or not.
-      const journeyAnswer = journeyAnswerOf(aggregated, ids.journeyIds);
       const previous = rankingForGeneration(queryClient.getQueryData<FeedOverlay>(overlayKey), generation);
       const order = page === 0 ? answer.order : [...(previous?.order ?? []), ...(answer.order ?? [])];
       const storyOrder = page === 0 ? answer.storyOrder : previous?.storyOrder ?? null;
-      queryClient.setQueryData<FeedOverlay>(overlayKey, (current) => {
-        const merged = mergeFeedOverlay(current, { ...answer, order, storyOrder }, { ...ids, generation, authoritative: page === 0 });
-        return journeyAnswer ? withJourneyAnswer(merged, journeyAnswer, ids.journeyIds, page === 0) : merged;
-      });
-      // Not carried (an older Worker, or migration 20261009271000 not applied yet): ONE request
-      // for the page's journey cards, never one per card.
-      if (!journeyAnswer && withOverlay && ids.journeyIds.length > 0) {
-        const journeyAsk = page === 0
-          ? ids.journeyIds
-          : uncoveredJourneyIds(queryClient.getQueryData<FeedOverlay>(overlayKey)?.journeys, ids.journeyIds);
-        await Promise.race([attachJourneyState(journeyAsk, page === 0), delay(OVERLAY_TIMEOUT_MS)]);
-      }
+      queryClient.setQueryData<FeedOverlay>(overlayKey, (current) =>
+        mergeFeedOverlay(current, { ...answer, order, storyOrder }, { ...ids, generation, authoritative: page === 0 }));
     } else if (withOverlay) {
       // A first page asks again about everything on it (and for the rankings); a later page
       // only about what is new. Session-ranked posts are never re-ranked on the device.
@@ -922,7 +829,7 @@ export function useHomeFeed({
     [view.shown, view.ranking, overlay?.blocked],
   );
   const items = useMemo(
-    () => applyJourneyState(mergeFeedInteractions(composed, overlay ?? undefined), overlay?.journeys),
+    () => mergeFeedInteractions(composed, overlay ?? undefined),
     [composed, overlay],
   );
 

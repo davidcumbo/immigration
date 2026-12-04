@@ -176,7 +176,7 @@ const TOKEN = { exp: 4_102_444_800, sig: 'sig' };
 
 const HOME_PAYLOAD: HomePagePayload = {
   cursor: null,
-  page: { posts: [], turismo: [], journeys: [], events: [], help: [] },
+  page: { posts: [], turismo: [], events: [], help: [] },
   overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: [], story_order: ['s1'] },
   stories: [{ id: 's1', user_id: 'u1', media_url: 'https://cdn.example/s1.webp', full_name: 'Ana', created_at: '2026-10-09T10:00:00Z', expires_at: FUTURE }],
   shorts: { rows: [{ id: 'sh1', author_user_id: 'uS', poster_path: 'p/sh1.webp', video_path: 'v/sh1.mp4', page_name: 'Page', likes_count: 3 }], tokens: { sh1: TOKEN }, ttl: 1800 },

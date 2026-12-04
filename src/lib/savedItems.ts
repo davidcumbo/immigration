@@ -7,16 +7,16 @@ import { getExternalVideoId } from './utils';
  * What a row of `saved_items` is, and how to show it.
  *
  * One table holds every kind of thing a person can bookmark — a post, a Short, a job, a stay,
- * a journey, a group message, a direct message, a market product — with exactly one target
+ * a group message, a direct message, a market product — with exactly one target
  * column set per row (the `single_item_check` constraint). The Guardados page, its collections
  * and the "Guardar em" sheet all read it through this module, so the joined select and the way
  * a row becomes a tile exist once (they used to live inline in ProfilePage).
  */
 
-export type SavedItemType = 'post' | 'short' | 'job' | 'accommodation' | 'journey' | 'message' | 'direct_message' | 'market_item';
+export type SavedItemType = 'post' | 'short' | 'job' | 'accommodation' | 'message' | 'direct_message' | 'market_item';
 
 export const SAVED_ITEM_TYPES: readonly SavedItemType[] = [
-  'post', 'short', 'job', 'accommodation', 'journey', 'message', 'direct_message', 'market_item',
+  'post', 'short', 'job', 'accommodation', 'message', 'direct_message', 'market_item',
 ];
 
 export function isSavedItemType(value: unknown): value is SavedItemType {
@@ -29,7 +29,6 @@ export const SAVED_TARGET_COLUMN: Record<SavedItemType, string> = {
   short: 'short_id',
   job: 'job_id',
   accommodation: 'accommodation_id',
-  journey: 'journey_id',
   message: 'message_id',
   direct_message: 'direct_message_id',
   market_item: 'market_item_id',
@@ -42,7 +41,7 @@ export interface SavedItemRef {
 }
 
 /** The filter chips on the Guardados grid. A chip is a group of types, not always one. */
-export const SAVED_FILTERS = ['all', 'posts', 'videos', 'products', 'jobs', 'stays', 'journeys', 'messages'] as const;
+export const SAVED_FILTERS = ['all', 'posts', 'videos', 'products', 'jobs', 'stays', 'messages'] as const;
 export type SavedFilter = (typeof SAVED_FILTERS)[number];
 
 export const SAVED_FILTER_TYPES: Record<Exclude<SavedFilter, 'all'>, SavedItemType[]> = {
@@ -51,7 +50,6 @@ export const SAVED_FILTER_TYPES: Record<Exclude<SavedFilter, 'all'>, SavedItemTy
   products: ['market_item'],
   jobs: ['job'],
   stays: ['accommodation'],
-  journeys: ['journey'],
   messages: ['message', 'direct_message'],
 };
 
@@ -69,13 +67,12 @@ export function isSavedFilter(value: unknown): value is SavedFilter {
  */
 export const SAVED_ITEM_SELECT = `
   id, item_type, created_at,
-  post_id, short_id, job_id, accommodation_id, journey_id, message_id, direct_message_id, market_item_id,
+  post_id, short_id, job_id, accommodation_id, message_id, direct_message_id, market_item_id,
   post:posts(id, title, content, image_url, youtube_url, background_id,
     author:profiles!posts_author_id_fkey(full_name)),
   short:shorts(id, caption, poster_path),
   job:talent_jobs!saved_items_job_id_fkey(id, title, description, city, country_code),
   accommodation:accommodations(id, title, description, images, location_city, location_country),
-  journey:turismo_journeys(id, title, description, media_url),
   message:messages(id, group_id, body, text, image_url, media_url, type,
     sender:profiles!messages_sender_id_fkey(full_name)),
   direct_message:direct_messages(id, content, sender_id, receiver_id,
@@ -92,7 +89,6 @@ export interface SavedItemRow {
   short_id?: string | null;
   job_id?: string | null;
   accommodation_id?: string | null;
-  journey_id?: string | null;
   message_id?: string | null;
   direct_message_id?: string | null;
   market_item_id?: string | null;
@@ -100,7 +96,6 @@ export interface SavedItemRow {
   short?: any;
   job?: any;
   accommodation?: any;
-  journey?: any;
   message?: any;
   direct_message?: any;
   market_item?: any;
@@ -180,7 +175,23 @@ export function savedTargetId(row: SavedItemRow): string | null {
 
 /** Turns one joined saved_items row into what a tile draws. `viewerId` picks a DM's other side. */
 export function presentSavedItem(row: SavedItemRow, viewerId?: string | null): SavedItemView {
-  const type: SavedItemType = isSavedItemType(row.item_type) ? row.item_type : 'post';
+  if (!isSavedItemType(row.item_type)) {
+    return {
+      id: row.id,
+      type: 'post',
+      targetId: null,
+      createdAt: row.created_at,
+      available: false,
+      title: '',
+      text: '',
+      context: '',
+      image: '',
+      canvasId: null,
+      shortPosterPath: null,
+      destination: null,
+    };
+  }
+  const type = row.item_type;
   const targetId = savedTargetId(row);
   const base = {
     id: row.id,
@@ -244,18 +255,6 @@ export function presentSavedItem(row: SavedItemRow, viewerId?: string | null): S
         context: [first(stay?.location_city), first(stay?.location_country)].filter(Boolean).join(', '),
         image: safeImage(photo),
         destination: targetId ? `/accommodations/${targetId}` : null,
-      };
-    }
-    case 'journey': {
-      const journey = row.journey;
-      return {
-        ...base,
-        available: !!journey,
-        title: first(journey?.title),
-        text: toPlainText(journey?.description),
-        context: '',
-        image: safeImage(journey?.media_url),
-        destination: targetId ? `/turismo/jornada/${targetId}` : null,
       };
     }
     case 'message': {

@@ -32,7 +32,6 @@ describe('followed classification', () => {
   });
 
   it('treats journeys like posts and everything ownerless as neither', () => {
-    expect(isFollowed({ type: 'turismo_journey', id: 'j', author: { id: 'friend' } })).toBe(true);
     expect(isFollowed({ type: 'event_group', id: 'e' })).toBe(false);
     expect(isOwnedFeedItem({ type: 'event_group', id: 'e' })).toBe(false);
     expect(isOwnedFeedItem({ type: 'help_request_group', id: 'h' })).toBe(false);

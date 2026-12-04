@@ -12,7 +12,6 @@ export interface ProfileViewPayload {
   profile: Record<string, unknown> | null;
   posts: Record<string, unknown>[];
   reposts: Record<string, unknown>[];
-  journeys: Record<string, unknown>[];
   businessProfile: Record<string, unknown> | null;
 }
 
@@ -28,8 +27,18 @@ export function isProfileViewPayload(value: unknown): value is ProfileViewPayloa
   if (typeof value !== 'object' || value === null) return false;
   const payload = value as Record<string, unknown>;
   if (payload.profile !== null && typeof payload.profile !== 'object') return false;
-  if (!isRecordArray(payload.posts) || !isRecordArray(payload.reposts) || !isRecordArray(payload.journeys)) return false;
+  if (!isRecordArray(payload.posts) || !isRecordArray(payload.reposts)) return false;
   return payload.businessProfile === null || typeof payload.businessProfile === 'object';
+}
+
+/** Drops turismo journey rows the RPC or an old cache entry may still carry. */
+export function withoutProfileJourneys(value: unknown): ProfileViewPayload | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const record = value as Record<string, unknown>;
+  const candidate = 'journeys' in record
+    ? (({ journeys: _journeys, ...rest }) => rest)(record)
+    : record;
+  return isProfileViewPayload(candidate) ? (candidate as ProfileViewPayload) : null;
 }
 
 /** A repost without a staff-only field on its post — absent or null when the post is gone. */
@@ -41,9 +50,11 @@ function repostWithoutStaffFields(repost: Record<string, unknown>): Record<strin
 
 /**
  * The view with no staff-only field on any post row it carries — the profile's own and the
- * reposted ones (sharedPostRow.ts); the very view when none had one.
+ * reposted ones (sharedPostRow.ts); the very view when none had one. Also drops a legacy
+ * `journeys` key so old cache entries never leave the Worker.
  */
 function withoutStaffPostFields(payload: ProfileViewPayload): ProfileViewPayload {
+  payload = withoutProfileJourneys(payload) ?? payload;
   const posts = stripEach(payload.posts, withoutStaffFields);
   const reposts = stripEach(payload.reposts, repostWithoutStaffFields);
   return posts === payload.posts && reposts === payload.reposts ? payload : { ...payload, posts, reposts };
@@ -58,14 +69,15 @@ export function loadProfileView(
     key: cacheKeys.profileView(profileId),
     ttlSeconds: TTL.PROFILE_VIEW,
     resource: 'profile_view',
-    validate: isProfileViewPayload,
+    validate: (value): value is ProfileViewPayload => withoutProfileJourneys(value) !== null,
     strip: withoutStaffPostFields,
     load: async () => {
       const payload = await callJsonRpc(env, token, 'get_cached_profile_view', {
         p_profile_id: profileId,
       }, 'profile_view');
-      if (!isProfileViewPayload(payload)) throw new Error('profile_view_rpc_shape');
-      return payload;
+      const stripped = withoutProfileJourneys(payload);
+      if (!stripped) throw new Error('profile_view_rpc_shape');
+      return stripped;
     },
   });
 }

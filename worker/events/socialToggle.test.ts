@@ -27,7 +27,6 @@ describe('socialToggle message contract (himmih-social-toggles)', () => {
   it('accepts pipeline kinds and rejects shortRepost (sync fallback)', () => {
     expect(isSocialToggleKind('stamp')).toBe(true);
     expect(isSocialToggleKind('commentDislike')).toBe(true);
-    expect(isSocialToggleKind('journeyCommentDislike')).toBe(true);
     expect(isSocialToggleKind('shortRepost')).toBe(false);
   });
 });

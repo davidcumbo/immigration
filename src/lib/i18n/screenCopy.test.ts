@@ -17,19 +17,13 @@ const SCREENS = [
   'src/components/journey/JourneyPrepTab.tsx',
   'src/components/journey/JourneyProgramsTab.tsx',
   'src/components/journey/JourneyDocumentParts.tsx',
-  'src/components/TurismoJourneyEditor.tsx',
-  'src/components/TurismoJourneyList.tsx',
-  'src/components/TurismoJourneyMap.tsx',
-  'src/components/TurismoJourneyFeedCard.tsx',
   'src/components/TurismoFeedCard.tsx',
-  'src/components/JourneyShareModal.tsx',
   'src/pages/SearchPage.tsx',
 ];
 
 /** Files that name keys without calling t() on a literal: the maps from a stored value, or a number, to its key. */
 const KEY_MAPS = [
   'src/components/journey/journeyOptions.ts',
-  'src/types/turismo.ts',
 ];
 
 const dictionaries = { pt, en, es, fr } as const;
@@ -40,7 +34,7 @@ const keysUsedBy = (file: string, source: string) => {
   const called = [...source.matchAll(/\bt\(\s*['"]([A-Za-z][A-Za-z0-9_]*)['"]\s*\)/g)].map((match) => match[1]);
   const mapped = file.endsWith('journeyOptions.ts')
     ? [...source.matchAll(/:\s*'([A-Za-z][A-Za-z0-9]*)',/g)].map((match) => match[1])
-    : [...source.matchAll(/['"]((?:rel|jny)[A-Z][A-Za-z0-9]*)['"]/g)].map((match) => match[1]);
+    : [];
   return [...new Set([...called, ...mapped])];
 };
 

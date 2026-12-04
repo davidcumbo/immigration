@@ -231,7 +231,7 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
       if (failed.status === 404) return failed;
       return deps.json({
         cursor: null,
-        page: { posts: [], turismo: [], journeys: [], events: [], help: [] },
+        page: { posts: [], turismo: [], events: [], help: [] },
         overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: [], story_order: [] },
         stories: [],
         shorts: { rows: [], tokens: {}, ttl: 60 },

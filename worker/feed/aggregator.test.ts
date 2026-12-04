@@ -29,7 +29,7 @@ vi.mock('../db/hyperdrive', () => ({
 }));
 
 import {
-  assembleHomePage, assembleHomePageLite, clearHomeLiteShellForTests, FOLLOWING_MERGE_MAX, HOME_LITE_SESSION_ID, HOME_LITE_SESSION_MAX_IDS, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, JOURNEY_OVERLOAD_RECHECK_MS, peekLitePage0Response, resetJourneyOverloadForTests,
+  assembleHomePage, assembleHomePageLite, clearHomeLiteShellForTests, FOLLOWING_MERGE_MAX, HOME_LITE_SESSION_ID, HOME_LITE_SESSION_MAX_IDS, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, peekLitePage0Response,
 } from './aggregator';
 import { handleHomePage, homeAggregatorServes, HOME_ASSEMBLE_MAX_IN_FLIGHT, resetHomeAssembleInFlightForTests } from './api';
 import { LeafUnavailable, POOL_SIZES, clearIsolateSharedLeavesForTests, invalidateViewerVector, refreshFeedPools } from './leaves';
@@ -85,7 +85,7 @@ function fakeSupabase(overrides: Partial<Record<string, (body: any) => unknown>>
     feed_viewer_vector: () => VECTOR,
     feed_hydrate_posts: (body) => body.p_ids.map((id: string) => ({ id, created_at: hoursAgo(1), author_id: uuid(1), title: `post ${id}` })),
     feed_viewer_overlay: (body) => ({ stamped: body.p_post_ids.slice(0, 1), reposted: [], saved: [], blocked: [] }),
-    get_cached_feed_page: () => ({ posts: [{ id: uuid(9999) }], turismo: [{ id: uuid(600), created_at: hoursAgo(2), user_id: uuid(2001) }], journeys: [], events: [], help: [] }),
+    get_cached_feed_page: () => ({ posts: [{ id: uuid(9999) }], turismo: [{ id: uuid(600), created_at: hoursAgo(2), user_id: uuid(2001) }], events: [], help: [] }),
     shorts_playback_facts: (body) => body.p_ids.map((id: string) => ({ id, author_user_id: uuid(1) })),
     // Home Shorts mint fails closed without this; empty = nobody blocked.
     rec_blocked_among: () => [],
@@ -140,7 +140,6 @@ beforeEach(() => {
   clearHomeLiteShellForTests();
   resetHomeAssembleInFlightForTests();
   resetEdgeTransportForTests();
-  resetJourneyOverloadForTests();
   edgeDbCall.mockReset();
   // The request path and the PostgREST refresh must never reach the edge: fail loudly if they do.
   edgeDbCall.mockImplementation(async () => { throw new Error('edgeDbCall reached on a PostgREST path'); });
@@ -228,153 +227,12 @@ describe('live counters', () => {
   });
 });
 
-describe('journey cards ride the one overlay call (20261009271000)', () => {
-  const J1 = uuid(651);
-  const J2 = uuid(652);
-  const J3 = uuid(653);
-  const OTHER_VIEWERS_JOURNEY = uuid(659);
-  const pageWithJourneys = () => ({
-    posts: [],
-    journeys: [
-      { id: J1, user_id: uuid(6001), created_at: hoursAgo(3), likes_count: 1, comments_count: 0, reposts_count: 0 },
-      { id: J2, user_id: uuid(6002), created_at: hoursAgo(4), likes_count: 0, comments_count: 0, reposts_count: 0 },
-      { id: J3, user_id: uuid(6003), created_at: hoursAgo(5), likes_count: 9, comments_count: 9, reposts_count: 9 },
-      { id: J1, user_id: uuid(6001), created_at: hoursAgo(3) }, // a repeated row is asked about once
-      { id: 'not-a-uuid', user_id: uuid(6004), created_at: hoursAgo(6) },
-    ],
-    turismo: [], events: [], help: [],
-  });
-  /** The viewer's rows, as the tables hold them; the fake answers only about what it is asked, like the SQL. */
-  const STAMPED = new Set([J1, OTHER_VIEWERS_JOURNEY]);
-  const SAVED = new Set([J2]);
-  const LIVE: Record<string, [number, number, number]> = { [J1]: [5, 2, 1], [J2]: [7, 0, 3] }; // J3: not readable (a draft)
-  const lists = { stamped: [] as string[], reposted: [] as string[], saved: [] as string[], blocked: [] as string[] };
-  const journeyState = (asked: string[]) => ({
-    stamped: asked.filter((id) => STAMPED.has(id)),
-    reposted: [],
-    saved: asked.filter((id) => SAVED.has(id)),
-    counts: asked.filter((id) => LIVE[id]).map((id) => ({ id, likes_count: LIVE[id][0], comments_count: LIVE[id][1], reposts_count: LIVE[id][2] })),
-  });
-  /** The two overloads as PostgREST resolves them: by the argument names sent. */
-  const overloads = (sent: Array<Record<string, unknown>>, threeArgs: 'deployed' | 'missing' | ((asked: string[]) => unknown) = 'deployed') =>
-    (body: any) => {
-      sent.push(body);
-      const page = { ...lists, counts: [] };
-      if (!('p_journey_ids' in body)) return page;
-      if (threeArgs === 'missing') return Response.json({ code: 'PGRST202', message: 'Could not find the function public.feed_page_overlay(p_author_ids, p_journey_ids, p_post_ids)' }, { status: 404 });
-      return { ...page, journeys: threeArgs === 'deployed' ? journeyState(body.p_journey_ids) : threeArgs(body.p_journey_ids) };
-    };
-  const assemble = () => assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
-
-  it('asks ONCE, with the page’s journey ids, and carries the viewer’s journey state and their live counters', async () => {
-    const sent: Array<Record<string, unknown>> = [];
-    const { calls, fetchMock } = fakeSupabase({ get_cached_feed_page: pageWithJourneys, feed_page_overlay: overloads(sent) });
-    vi.stubGlobal('fetch', fetchMock);
-    const payload = await assemble();
-
-    expect(calls.filter((c) => c === 'feed_page_overlay')).toHaveLength(1);
-    expect(calls).not.toContain('feed_viewer_overlay');
-    expect(calls).not.toContain('journey_viewer_state'); // the overlay answered it: no second call
-    expect(sent[0].p_journey_ids).toEqual([J1, J2, J3]); // uuids only, each once
-    expect(payload.overlay.journeys).toEqual({ stamped: [J1], reposted: [], saved: [J2] });
-    const byId = new Map(payload.page.journeys.map((row) => [row.id, row]));
-    expect(byId.get(J1)).toMatchObject({ likes_count: 5, comments_count: 2, reposts_count: 1 });
-    expect(byId.get(J2)).toMatchObject({ likes_count: 7, comments_count: 0, reposts_count: 3 });
-    expect(byId.get(J3)).toMatchObject({ likes_count: 9, comments_count: 9, reposts_count: 9 }); // no live answer: as cached
-  });
-
-  it('keeps an answer to the ids it asked about — a stray id in a list is dropped', async () => {
-    const sent: Array<Record<string, unknown>> = [];
-    const { fetchMock } = fakeSupabase({
-      get_cached_feed_page: pageWithJourneys,
-      feed_page_overlay: overloads(sent, (asked) => ({ ...journeyState(asked), stamped: [...asked.filter((id) => STAMPED.has(id)), OTHER_VIEWERS_JOURNEY] })),
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const payload = await assemble();
-    expect(payload.overlay.journeys?.stamped).toEqual([J1]);
-  });
-
-  it('a page without journeys calls the two-argument function exactly as before', async () => {
-    const sent: Array<Record<string, unknown>> = [];
-    const { calls, fetchMock } = fakeSupabase({ feed_page_overlay: overloads(sent) });
-    vi.stubGlobal('fetch', fetchMock);
-    const payload = await assemble();
-    expect(calls.filter((c) => c === 'feed_page_overlay')).toHaveLength(1);
-    expect(Object.keys(sent[0]).sort()).toEqual(['p_author_ids', 'p_post_ids']);
-    expect(payload.overlay).not.toHaveProperty('journeys');
-  });
-
-  it('before the overload is deployed (404): the two-argument call, the page served, its journeys left for the client to ask about', async () => {
-    const sent: Array<Record<string, unknown>> = [];
-    const { calls, fetchMock } = fakeSupabase({ get_cached_feed_page: pageWithJourneys, feed_page_overlay: overloads(sent, 'missing') });
-    vi.stubGlobal('fetch', fetchMock);
-    const payload = await assemble();
-    expect(sent.map((body) => Object.keys(body).sort().join(','))).toEqual(['p_author_ids,p_journey_ids,p_post_ids', 'p_author_ids,p_post_ids']);
-    expect(calls).not.toContain('feed_viewer_overlay');
-    expect(payload.overlay).not.toHaveProperty('journeys');
-    expect(payload.page.journeys.find((row) => row.id === J1)).toMatchObject({ likes_count: 1 }); // as cached
-  });
-
-  it('a 404 of the overload is remembered for a while: the next pages make ONE call, then it is tried again', async () => {
-    const sent: Array<Record<string, unknown>> = [];
-    const { fetchMock } = fakeSupabase({ get_cached_feed_page: pageWithJourneys, feed_page_overlay: overloads(sent, 'missing') });
-    vi.stubGlobal('fetch', fetchMock);
-    const start = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
-    await assemble();
-    expect(sent).toHaveLength(2);
-    await assemble();
-    expect(sent.slice(2).map((body) => 'p_journey_ids' in body)).toEqual([false]); // one call, no 404 first
-    clock.mockReturnValue(start + JOURNEY_OVERLOAD_RECHECK_MS);
-    await assemble();
-    expect(sent.slice(3).map((body) => 'p_journey_ids' in body)).toEqual([true, false]); // tried again
-  });
-
-  const MALFORMED: Array<[string, unknown]> = [
-    ['missing', undefined],
-    ['null', null],
-    ['a list', []],
-    ['stamped not a list', { stamped: J1, reposted: [], saved: [], counts: [] }],
-    ['saved missing', { stamped: [], reposted: [], counts: [] }],
-    ['stamped not strings', { stamped: [1], reposted: [], saved: [], counts: [] }],
-    ['counts missing', { stamped: [J1], reposted: [], saved: [] }],
-  ];
-  for (const [label, journeys] of MALFORMED) {
-    it(`journeys ${label}: left out (the client asks), never an empty state and never a refused page`, async () => {
-      const { fetchMock } = fakeSupabase({
-        get_cached_feed_page: pageWithJourneys,
-        feed_page_overlay: (body) => ({ ...lists, counts: [], ...('p_journey_ids' in body && journeys !== undefined ? { journeys } : {}) }),
-      });
-      vi.stubGlobal('fetch', fetchMock);
-      const payload = await assemble();
-      expect(payload.overlay).not.toHaveProperty('journeys');
-      expect(payload.page.journeys.find((row) => row.id === J1)).toMatchObject({ likes_count: 1 });
-    });
-  }
-
-  it('the block check degrades when the page has journeys: a broken answer uses vector blocks, not a refused page', async () => {
-    const sent: Array<Record<string, unknown>> = [];
-    const { fetchMock } = fakeSupabase({
-      get_cached_feed_page: pageWithJourneys,
-      feed_page_overlay: (body) => { sent.push(body); return { stamped: [], reposted: [], saved: [], counts: [], journeys: journeyState(body.p_journey_ids ?? []) }; },
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const broken = await assemble();
-    expect(sent).toHaveLength(1); // a 200 with no block list is a failure, not "the overload is missing"
-    expect(broken.overlay.blocked).toEqual(expect.arrayContaining(VECTOR.excludedUsers));
-
-    const { fetchMock: down } = fakeSupabase({ get_cached_feed_page: pageWithJourneys, feed_page_overlay: () => new Response('boom', { status: 500 }) });
-    vi.stubGlobal('fetch', down);
-    const downed = await assemble();
-    expect(downed.overlay.blocked).toEqual(expect.arrayContaining(VECTOR.excludedUsers));
-  });
-});
-
 describe('the block check (feed_page_overlay) covers the whole payload and fails closed', () => {
-  const JOURNEY_AUTHOR = uuid(6001);
+  const TURISMO_AUTHOR = uuid(6001);
   const sharedPage = () => ({
-    posts: [], journeys: [{ id: uuid(650), user_id: JOURNEY_AUTHOR, created_at: hoursAgo(3) }],
-    turismo: [{ id: uuid(600), created_at: hoursAgo(2), user_id: uuid(2101) }], events: [], help: [],
+    posts: [],
+    turismo: [{ id: uuid(600), created_at: hoursAgo(2), user_id: TURISMO_AUTHOR }, { id: uuid(601), created_at: hoursAgo(2), user_id: uuid(2101) }],
+    events: [], help: [],
   });
   const lists = { stamped: [], reposted: [], saved: [] };
   const run = (overlay: (body: any) => unknown, extra: Partial<Record<string, (body: any) => unknown>> = {}) => {
@@ -389,7 +247,7 @@ describe('the block check (feed_page_overlay) covers the whole payload and fails
   };
   const assemble = () => assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
 
-  it('sends EVERY account behind the content — posts, inline stories, journeys, the stories strip, the Shorts row', async () => {
+  it('sends EVERY account behind the content — posts, inline stories, turismo, the stories strip, the Shorts row', async () => {
     const { sent } = run(() => ({ ...lists, blocked: [], counts: [] }));
     const payload = await assemble();
     expect(sent).toHaveLength(1);
@@ -397,24 +255,23 @@ describe('the block check (feed_page_overlay) covers the whole payload and fails
     const carried = [
       ...payload.page.posts.map((card) => card.author_id),
       ...payload.page.turismo.map((row) => row.user_id),
-      ...payload.page.journeys.map((row) => row.user_id),
       ...payload.stories.map((story) => story.user_id),
       ...payload.shorts.rows.map((short) => short.author_user_id),
     ].filter((id): id is string => typeof id === 'string');
-    expect(carried).toContain(JOURNEY_AUTHOR);
+    expect(carried).toContain(TURISMO_AUTHOR);
     expect(carried).toContain(uuid(2101));
     expect(carried).toContain(uuid(4001));
     expect(carried.filter((id) => !asked.has(id))).toEqual([]);
   });
 
-  it('a block that only the live answer knows removes that author’s Short and story, and reaches the client for its posts and journeys', async () => {
+  it('a block that only the live answer knows removes that author’s Short and story, and reaches the client for its posts and turismo', async () => {
     // Like rec_blocked_among: only ever answers about the ids it was asked.
-    const blockedNow = new Set([uuid(4002), uuid(2002), JOURNEY_AUTHOR]);
+    const blockedNow = new Set([uuid(4002), uuid(2002), TURISMO_AUTHOR]);
     run((body) => ({ ...lists, blocked: body.p_author_ids.filter((id: string) => blockedNow.has(id)), counts: [] }));
     const payload = await assemble();
     expect(payload.shorts.rows.map((r) => r.id)).not.toContain(uuid(702));
     expect(payload.stories.map((s) => s.id)).not.toContain(uuid(502));
-    expect(payload.overlay.blocked).toEqual(expect.arrayContaining([uuid(4002), uuid(2002), JOURNEY_AUTHOR]));
+    expect(payload.overlay.blocked).toEqual(expect.arrayContaining([uuid(4002), uuid(2002), TURISMO_AUTHOR]));
   });
 
   const FAILURES: Array<[string, (body: any) => unknown]> = [
@@ -467,9 +324,9 @@ describe('the block check (feed_page_overlay) covers the whole payload and fails
   });
 
   it('more authors than the functions read is refused, never checked in part', async () => {
-    const many = Array.from({ length: 501 }, (_, i) => ({ id: uuid(90_000 + i), user_id: uuid(80_000 + i), created_at: hoursAgo(3) }));
+    const manyTurismo = Array.from({ length: 501 }, (_, i) => ({ id: uuid(90_000 + i), user_id: uuid(80_000 + i), created_at: hoursAgo(3) }));
     const { sent } = run(() => ({ ...lists, blocked: [], counts: [] }), {
-      get_cached_feed_page: () => ({ ...sharedPage(), journeys: many }),
+      get_cached_feed_page: () => ({ ...sharedPage(), turismo: manyTurismo }),
     });
     await expect(assemble()).rejects.toMatchObject({ reason: 'failed', leaf: 'overlay' });
     expect(sent).toEqual([]); // refused before asking

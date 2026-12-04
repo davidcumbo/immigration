@@ -33,7 +33,6 @@ const Feed = lazy(importFeed);
 const SpecialistsPage = lazy(routeImporters['/specialists']);
 const RegisterBusinessPage = lazy(() => import('./pages/RegisterBusinessPage').then(m => ({ default: m.RegisterBusinessPage })));
 const TurismoPage = lazy(() => import('./pages/TurismoPage').then(m => ({ default: m.TurismoPage })));
-const TurismoJourneyDetailPage = lazy(() => import('./pages/TurismoJourneyDetailPage').then(m => ({ default: m.TurismoJourneyDetailPage })));
 const CountriesPage = lazy(() => import('./pages/CountriesPage').then(m => ({ default: m.CountriesPage })));
 const CountryDetailPage = lazy(() => import('./pages/CountryDetailPage').then(m => ({ default: m.CountryDetailPage })));
 const PathPage = lazy(() => import('./pages/PathPage').then(m => ({ default: m.PathPage })));
@@ -563,7 +562,6 @@ function AppContent() {
               <Route path="/specialists" element={<SpecialistsPage />} />
               <Route path="/register-business" element={<RegisterBusinessPage />} />
               <Route path="/turismo" element={<TurismoPage />} />
-              <Route path="/turismo/jornada/:id" element={<TurismoJourneyDetailPage />} />
               <Route path="/chat-group/:id" element={session ? <ChatGroupPage /> : <Navigate to="/auth" replace />} />
               <Route path="/messages" element={session ? <MessagesPage /> : <Navigate to="/auth" replace />} />
               <Route path="/specialists/:id" element={<SpecialistRedirect />} />

@@ -17,15 +17,6 @@ describe('words over a photo do not follow the look', () => {
     expect(cover).toMatch(/<p className="ui-row-title !text-white [^"]*">\s*\{title\}/);
   });
 
-  it('the journey card\'s panel is a dark veil with white words, not a card inside a card', () => {
-    const card = read('src/components/TurismoJourneyFeedCard.tsx');
-    const start = card.indexOf('<div data-always-dark');
-    expect(start).toBeGreaterThan(0);
-    const panel = card.slice(start, card.indexOf('{journey.objective}”', start));
-    expect(panel).toMatch(/bg-black\/\d+/);
-    expect(panel).not.toMatch(/\bui-card\b|bg-background|text-foreground|text-accent\b/);
-    expect(panel).toContain('ui-row-title !text-white');
-  });
 
   it('a blog article\'s title on its cover photo is white in every look', () => {
     const blog = read('src/pages/BlogPage.tsx');

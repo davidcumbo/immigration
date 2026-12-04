@@ -190,15 +190,15 @@ describe('samePageItems', () => {
   it('compares type and id in order, nothing else', () => {
     expect(samePageItems(page(1, [post('a'), post('b')]), page(2, [post('a', 'u-a', { likes: 9 }), post('b')]))).toBe(true);
     expect(samePageItems(page(1, [post('a'), post('b')]), page(2, [post('b'), post('a')]))).toBe(false);
-    expect(samePageItems(page(1, [post('a')]), page(2, [{ id: 'a', type: 'turismo_journey' }]))).toBe(false);
+    expect(samePageItems(page(1, [post('a')]), page(2, [{ id: 'a', type: 'event_group' }]))).toBe(false);
   });
 });
 
 describe('reorderPostsInPlace', () => {
-  const journey = { id: 'j', type: 'turismo_journey' };
+  const storyCarousel = { id: 'tg-1', type: 'turismo_group', posts: [], timestamp: '2026-01-01' };
   it('moves posts only within the slots posts occupy', () => {
-    const items = [post('a'), journey, post('b'), post('c')];
-    expect(reorderPostsInPlace(items, ['c', 'a']).map((item) => item.id)).toEqual(['c', 'j', 'a', 'b']);
+    const items = [post('a'), storyCarousel, post('b'), post('c')];
+    expect(reorderPostsInPlace(items, ['c', 'a']).map((item) => item.id)).toEqual(['c', 'tg-1', 'a', 'b']);
   });
   it('returns the same array when the ranking changes nothing, or is absent', () => {
     const items = [post('a'), post('b')];
@@ -214,11 +214,10 @@ describe('composeHomeFeed', () => {
   const storyRow = (user: string, stories: any[]): HomeFeedItem =>
     ({ id: `turismo-group-${user}`, type: 'turismo_group', authorId: user, posts: stories, timestamp: stories[0].created_at });
 
-  it('leaves out what a block hides: posts, journeys and stories by blocked accounts', () => {
+  it('leaves out what a block hides: posts and stories by blocked accounts', () => {
     const items: HomeFeedItem[] = [
       post('p1', 'blocked'),
       post('p2', 'ok'),
-      { id: 'j1', type: 'turismo_journey', author: { id: 'blocked' } },
       storyRow('blocked', [story('s1', 'blocked', '2026-01-02')]),
       { id: 'e', type: 'event_group', events: [{ id: 'e1' }] },
     ];

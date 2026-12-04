@@ -105,7 +105,6 @@ vi.mock('../lib/supabase', () => {
       case 'posts': return { data: [], count: 0, error: null };
       case 'events': return { data: [{ id: 'e1', title: 'Encontro', city: 'Lisboa', venue_name: null, event_date: '2099-01-01', start_time: null, category: null }], error: null };
       case 'reposts':
-      case 'turismo_journeys':
       case 'market_items':
       case 'bookings':
       case 'reviews':
@@ -603,7 +602,6 @@ describe('someone else\'s specialist profile, signed in', () => {
       posts: [],
       postsCount: 0,
       reposts: [],
-      journeys: [],
       businessProfile: OTHER_PAGE_VIEW,
     });
     await mount(`/profile/${OTHER}`);
@@ -742,7 +740,6 @@ describe('someone else\'s profile, with the Worker\'s view answering', () => {
         created_at: '2026-10-01T00:00:00Z',
         post: { id: 'post-r1', author_id: 'cccccccc-0000-4000-8000-000000000003', content: 'Reposted words', created_at: '2026-09-01T00:00:00Z', author: { name: 'Third' } },
       }],
-      journeys: [],
       businessProfile: null,
     });
     await mount(`/profile/${OTHER}`);

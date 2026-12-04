@@ -39,7 +39,7 @@ const CALLER_TOKEN = `${encodeTestJwtPart({ alg: 'ES256', kid: 'legacy-test', ty
 
 const PROFILE = { id: PROFILE_ID, username: 'maria', full_name: 'Maria' };
 const POSTS = [{ id: 'p-1', author_id: PROFILE_ID, status: 'approved' }];
-const VIEW = { profile: PROFILE, posts: POSTS, reposts: [], journeys: [], businessProfile: null };
+const VIEW = { profile: PROFILE, posts: POSTS, reposts: [], businessProfile: null };
 /** The view's live body, provided migrations are the source of truth. */
 const PROFILE_VIEW_SQL = latestMigrationDefinition(/create or replace function public\.get_cached_profile_view\(/i, /\n\$\$;/);
 
@@ -203,12 +203,6 @@ describe('GET /api/profile/view — the RLS-leak-prevention filter', () => {
     expect(calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_profile_view'))).toHaveLength(1);
   });
 
-  it('forces the published-or-null filter on the profile\'s journeys regardless of who is asking', async () => {
-    stubUpstream();
-    await get(PROFILE_ID, NO_CACHE_ENV, authed());
-    expect(PROFILE_VIEW_SQL).toMatch(/j\.status = 'published' or j\.status is null/);
-  });
-
   it('reads with the CALLER\'S OWN token, never a service-role credential', async () => {
     const calls = stubUpstream();
     await get(PROFILE_ID, NO_CACHE_ENV, authed());
@@ -228,7 +222,6 @@ describe('GET /api/profile/view — Redis behaviour', () => {
       profile: PROFILE,
       posts: POSTS,
       reposts: [],
-      journeys: [],
       businessProfile: null,
     });
     const calls = stubUpstream();
@@ -275,14 +268,14 @@ describe('GET /api/profile/view — Redis behaviour', () => {
 });
 
 describe('GET /api/profile/view — the block check fails closed', () => {
-  const CACHED_PAYLOAD = { profile: PROFILE, posts: POSTS, reposts: [], journeys: [], businessProfile: null };
+  const CACHED_PAYLOAD = { profile: PROFILE, posts: POSTS, reposts: [], businessProfile: null };
 
   it('a block in either direction answers the empty view', async () => {
     redis.get.mockResolvedValue(CACHED_PAYLOAD);
     stubUpstream(true);
     const response = await get(PROFILE_ID, CACHED_ENV, authed());
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ profile: null, posts: [], reposts: [], journeys: [], businessProfile: null });
+    expect(await response.json()).toEqual({ profile: null, posts: [], reposts: [], businessProfile: null });
   });
 
   it.each([

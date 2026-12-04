@@ -104,10 +104,10 @@ describe('Feed content is fetched from the cached Worker route, with a direct-re
     expect(block).toMatch(/if \(turismoData === null\) \{/);
   });
 
-  it('still runs the original posts/turismo/journeys/events Supabase queries as the fallback path', () => {
+  it('still runs the original posts/turismo/events Supabase queries as the fallback path', () => {
     expect(FEED_SOURCE).toMatch(/from\(['"]posts['"]\)/);
     expect(FEED_SOURCE).toContain("supabase.rpc('get_paginated_turismo_posts'");
-    expect(FEED_SOURCE).toMatch(/from\(['"]turismo_journeys['"]\)/);
+    expect(FEED_SOURCE).not.toMatch(/from\(['"]turismo_journeys['"]\)/);
     expect(FEED_SOURCE).toMatch(/from\(['"]events['"]\)/);
   });
 });

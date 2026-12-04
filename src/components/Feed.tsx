@@ -24,7 +24,6 @@ import { PublishBar } from './publish/PublishBar';
 import { StoryComposer } from './StoryComposer';
 import { CreatePostModal } from './CreatePostModal';
 import { TurismoFeedCard } from './TurismoFeedCard';
-import { TurismoJourneyFeedCard } from './TurismoJourneyFeedCard';
 import { EventFeedCard } from './EventFeedCard';
 import { CommunityHelpFeedCard } from './CommunityHelpFeedCard';
 import { GroupTopicFeedCard } from './GroupTopicFeedCard';
@@ -832,11 +831,6 @@ export function Feed() {
                           }}
                         />
                       </Reveal>
-                    );
-                  }
-                  if (item.type === 'turismo_journey') {
-                    return (
-                      <TurismoJourneyFeedCard priority={priority} key={item.id} journey={item} session={session} className="mb-0" />
                     );
                   }
                   if (item.type === 'turismo_group' && item.posts?.length > 0) {

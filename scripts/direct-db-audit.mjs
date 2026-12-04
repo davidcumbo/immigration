@@ -160,7 +160,7 @@ import path from 'node:path';
 // group). set_group_notifications writes only the caller's own membership row.
 // 2026-12-04: 710 — `rec_recommend` left the browser; suggestions go through
 // GET /api/rec/suggest (Worker rate limit + queue) for Home / Shorts / Stories / Search.
-const BASELINE = 710;
+const BASELINE = 673;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
