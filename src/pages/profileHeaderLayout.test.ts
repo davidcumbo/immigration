@@ -309,6 +309,14 @@ describe('contact profile header', () => {
     expect(source).not.toMatch(/shownTab[\s\S]{0,200}type:\s*'spring'/);
   });
 
+  it('keeps the verification seal above the avatar face so it is not cut by the photo', () => {
+    const css = readSource('src/components/contactProfile.css');
+    expect(css).toMatch(/\.contact-profile-verified \{[^}]*z-index:\s*5;/);
+    expect(css).toMatch(/\.contact-profile-avatar \{[^}]*overflow:\s*visible;/);
+    // Sequence cover clip must not live on identity (that forced overflow-y clip on the seal).
+    expect(css).not.toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?overflow-x:\s*clip/);
+  });
+
   // Every read path the profile page uses must carry the cartaz columns. They were added to
   // the table (poster_url 2026-09-17, poster_background_id 2026-09-25) and only the owner's
   // direct select kept up: visitors read through get_profile_by_id and the Worker-cached

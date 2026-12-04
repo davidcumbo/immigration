@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.305** |
-| **Name** | **Calm profile open fade** |
+| **Version** | **1.0.306** |
+| **Name** | **Profile verification seal unclipped** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.306 contents
+
+- Verification seal sits above the avatar face (full circle, not cut by the photo rim)
 
 ## 1.0.305 contents
 

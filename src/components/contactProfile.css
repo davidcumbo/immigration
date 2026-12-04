@@ -277,12 +277,13 @@
   text-align: center;
 }
 /* Story sequence sits under the toolbar; Mensagem may overlap its top-right.
-   Width stays the cover's (`main`): no child may paint past those edges. */
+   Width stays the cover's (`main`). Do not clip here — that also clips the
+   verification seal on the avatar (overflow-x:clip forces overflow-y to clip).
+   The sequence itself already overflow:hidden. */
 .contact-profile-identity:has(.profile-story-sequence) {
   padding-top: 0;
   gap: 10px;
   max-width: 100%;
-  overflow-x: clip;
 }
 .contact-profile-avatar {
   position: relative;
@@ -291,6 +292,8 @@
   /* A ring of liquid glass round the photo (`ui-liquid`): the old 5px + 1px border, as 6px. */
   padding: 6px;
   border-radius: 50%;
+  /* Seal sits on the rim — never clip it. */
+  overflow: visible;
 }
 .contact-profile-avatar > div { background: rgba(108, 108, 110, 0.44); }
 .contact-profile-avatar > div > svg {
@@ -315,6 +318,9 @@
   display: grid;
   place-items: center;
   transform: translate(-50%, -50%);
+  /* Above the photo / live-story face (z-[1]) — otherwise only the crescent outside the
+     circle shows and the seal looks cut by the avatar rim. */
+  z-index: 5;
   pointer-events: none;
 }
 .contact-profile-verified .verified-badge {
