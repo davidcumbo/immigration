@@ -46,7 +46,7 @@ function response(ids: string[], cursor: string | null): HomePageOutcome {
         id, author_id: `author-${id}`, author: { name: id }, content: id,
         created_at: '2026-10-12T00:00:00Z',
       })),
-      turismo: [], journeys: [], events: [], help: [],
+      turismo: [], events: [], help: [],
     },
     overlay: { stamped: ids.slice(0, 1), saved: [], reposted: [], blocked: [], order: ids, story_order: [] },
     stories: [], shorts: { rows: [], tokens: {}, ttl: 60 }, reasons: {},
@@ -264,7 +264,7 @@ describe('which feeds may be written to the device', () => {
   it('the shared page from the Worker\'s edge cache, the same for every viewer', async () => {
     mocks.page.mockResolvedValue({ kind: 'unavailable' });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-      posts: [approved('edge-post')], turismo: [], journeys: [], events: [], help: [],
+      posts: [approved('edge-post')], turismo: [], events: [], help: [],
     }), { status: 200 })));
     await render(true);
     await until(() => current.status === 'ready');

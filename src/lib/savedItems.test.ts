@@ -81,7 +81,7 @@ describe('presentSavedItem', () => {
   });
 
   it('legacy journey rows read as unavailable', () => {
-    const view = presentSavedItem(row({ item_type: 'journey', journey_id: POST }));
+    const view = presentSavedItem(row({ item_type: 'journey' }));
     expect(view.available).toBe(false);
     expect(view.destination).toBeNull();
   });
