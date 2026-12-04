@@ -21,11 +21,14 @@ describe('suggestionRailFocus', () => {
     expect(suggestionRailFocusForVisit('alice')).toBe('people');
   });
 
-  it('opens the next visit on communities after people were shown', () => {
+  it('cycles people → communities → topics → people across visits', () => {
     markSuggestionRailShown('alice', 'people');
     resetSuggestionRailFocusForTests();
     expect(suggestionRailFocusForVisit('alice')).toBe('communities');
     markSuggestionRailShown('alice', 'communities');
+    resetSuggestionRailFocusForTests();
+    expect(suggestionRailFocusForVisit('alice')).toBe('topics');
+    markSuggestionRailShown('alice', 'topics');
     resetSuggestionRailFocusForTests();
     expect(suggestionRailFocusForVisit('alice')).toBe('people');
   });

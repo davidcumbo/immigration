@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.294** |
-| **Name** | **Profile story sequence REST fallback** |
+| **Version** | **1.0.295** |
+| **Name** | **Search theme alternation + borderless Aceder** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.295 contents
+
+- Search / Home suggestion rails cycle people → communities → themes — never two kinds in the same visit
+- Theme card **Aceder** is plain type like the group name (no pill, border or fill)
 
 ## 1.0.294 contents
 

@@ -1,16 +1,22 @@
 /**
- * People vs community suggestion rails never show together.
+ * People, community and theme (topic) suggestion rails never show together.
  *
  * Each visit locks one focus for the whole session (Home, Search, Shorts rails that
- * share this helper). When that rail is actually seen, the opposite is stored for the
- * next visit — so the two rows always alternate.
+ * share this helper). When that rail is actually seen, the next kind is stored for
+ * the following visit — so the three always alternate.
  */
 
-export type SuggestionRailFocus = 'people' | 'communities';
+export type SuggestionRailFocus = 'people' | 'communities' | 'topics';
 
 const storageKey = (viewerId: string) => `suggestion-rail-focus:${viewerId}`;
 
-/** Visit-stable lock so a mid-scroll markSeen cannot flip the other rail into the feed. */
+const NEXT_FOCUS: Record<SuggestionRailFocus, SuggestionRailFocus> = {
+  people: 'communities',
+  communities: 'topics',
+  topics: 'people',
+};
+
+/** Visit-stable lock so a mid-scroll markSeen cannot flip another rail into the feed. */
 let visitFocus: SuggestionRailFocus | null = null;
 let visitViewer: string | undefined;
 
@@ -19,11 +25,15 @@ export function resetSuggestionRailFocusForTests(): void {
   visitViewer = undefined;
 }
 
+function parseFocus(raw: string | null): SuggestionRailFocus {
+  if (raw === 'communities' || raw === 'topics') return raw;
+  return 'people';
+}
+
 export function readSuggestionRailFocus(viewerId: string | undefined): SuggestionRailFocus {
   if (!viewerId) return 'people';
   try {
-    const raw = sessionStorage.getItem(storageKey(viewerId));
-    return raw === 'communities' ? 'communities' : 'people';
+    return parseFocus(sessionStorage.getItem(storageKey(viewerId)));
   } catch {
     return 'people';
   }
@@ -38,11 +48,11 @@ export function suggestionRailFocusForVisit(viewerId: string | undefined): Sugge
   return visitFocus;
 }
 
-/** After a rail was shown, queue the other kind for the next visit. */
+/** After a rail was shown, queue the next kind for the following visit. */
 export function markSuggestionRailShown(viewerId: string | undefined, shown: SuggestionRailFocus): void {
   if (!viewerId) return;
   try {
-    sessionStorage.setItem(storageKey(viewerId), shown === 'people' ? 'communities' : 'people');
+    sessionStorage.setItem(storageKey(viewerId), NEXT_FOCUS[shown]);
   } catch {
     /* Storage is optional. */
   }

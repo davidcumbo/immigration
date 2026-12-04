@@ -5,8 +5,8 @@
  * shared hooks). Cadence is the same discovery budget / cooldown as Home and Shorts —
  * one account cannot flood the queue.
  *
- * People and community rails never show together (owner 2026-12-04): one visit locks
- * one focus, the next visit gets the other.
+ * People, communities and themes never show together (owner 2026-12-04): one visit
+ * locks one focus, the next visit gets the next kind in the cycle.
  */
 
 import React from 'react';
@@ -28,7 +28,7 @@ export function SearchDiscoveryRails({ viewerId }: { viewerId: string | undefine
   const railFocus = useSuggestionRailFocus(viewerId);
   const peopleVisit = usePeopleSuggestionFrequency(viewerId, Boolean(viewerId) && railFocus === 'people');
   const communityVisit = useCommunitySuggestionFrequency(viewerId, Boolean(viewerId) && railFocus === 'communities');
-  const topicVisit = useTopicSuggestionFrequency(viewerId, Boolean(viewerId));
+  const topicVisit = useTopicSuggestionFrequency(viewerId, Boolean(viewerId) && railFocus === 'topics');
   const people = usePeopleSuggestions(peopleVisit.enabled, 'search');
   const communities = useCommunitySuggestions(communityVisit.enabled, 'search');
   const topics = useGroupTopicFeed(topicVisit.enabled);

@@ -80,6 +80,11 @@ describe('GroupTopicFeedCard', () => {
     expect(under).toBeTruthy();
     expect(face?.contains(under!)).toBe(false);
     expect(under?.parentElement?.textContent).toContain('groupTopicFeedAccess');
+    const access = [...host.querySelectorAll('span')].find((el) => el.textContent === 'groupTopicFeedAccess');
+    expect(access).toBeTruthy();
+    expect(access?.className).toMatch(/bg-transparent/);
+    expect(access?.className).toMatch(/border-0/);
+    expect(access?.getAttribute('style') || '').not.toMatch(/background-color/);
   });
 
   it('uses a trending eyebrow for sparse non-member topics', () => {
