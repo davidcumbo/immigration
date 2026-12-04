@@ -17,8 +17,8 @@ export interface CommunitySuggestionActions {
   joiningId?: string;
 }
 
-export function SuggestedCommunityCard({ community, compact = false, borderless = false, surface = compact ? 'communities' : 'home_feed', active = true, priority = false, ...actions }: {
-  community: SuggestedCommunity; compact?: boolean; borderless?: boolean; surface?: string; active?: boolean; priority?: boolean;
+export function SuggestedCommunityCard({ community, compact = false, borderless = false, feedStyle = 'mini', surface = compact ? 'communities' : 'home_feed', active = true, priority = false, ...actions }: {
+  community: SuggestedCommunity; compact?: boolean; borderless?: boolean; feedStyle?: 'mini' | 'card'; surface?: string; active?: boolean; priority?: boolean;
 } & CommunitySuggestionActions) {
   const { t, language } = useLanguage();
   const cardRef = useRef<HTMLLIElement>(null);
@@ -76,8 +76,8 @@ export function SuggestedCommunityCard({ community, compact = false, borderless 
     ? 'text-white/75 hover:bg-white/15 hover:text-white'
     : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground';
 
-  // Home / Search: avatar + name only — no members, reason, dismiss or Aderir.
-  if (!borderless) {
+  // Search keeps the mini rail; Home can opt back into the full card.
+  if (!borderless && feedStyle === 'mini') {
     return (
       <li ref={cardRef} className="suggestion-card suggestion-card--rail suggestion-card--feed suggestion-card--mini relative flex w-[88px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-0 text-left shadow-none outline-none ring-0">
         <Link
@@ -126,14 +126,33 @@ export function SuggestedCommunityCard({ community, compact = false, borderless 
     </button>
   );
 
-  const join = () => (
+  const joinClass =
+    'suggestion-card-action flex w-full min-w-0 max-w-full items-center justify-center gap-1 border-0 bg-accent font-bold tracking-normal text-black hover:bg-accent-hover disabled:opacity-50';
+
+  const join = (extraClass = '') => (
     <button type="button" onClick={() => actions.onJoin(community.id)} disabled={actions.busy} data-guide="community-join"
       aria-label={`${t('communitySuggestionJoin')}: ${community.name}`}
-      className="suggestion-card-action flex w-full min-w-0 max-w-full items-center justify-center gap-1 border-0 bg-accent font-bold tracking-normal text-black hover:bg-accent-hover disabled:opacity-50">
+      className={`${joinClass}${extraClass ? ` ${extraClass}` : ''}`}>
       {actions.joiningId === community.id && <Loader2 size={16} className="shrink-0 animate-spin" />}
       <span className="min-w-0">{t('communitySuggestionJoin')}</span>
     </button>
   );
+
+  // Feed can still use the full card shape with the action tucked under the face curve.
+  if (!borderless) {
+    return (
+      <li ref={cardRef} className="suggestion-card suggestion-card--rail suggestion-card--feed relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-stretch overflow-hidden border-0 bg-transparent p-0 text-foreground shadow-none outline-none ring-0">
+        <div className="suggestion-card-face relative z-[1] flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden rounded-[var(--ui-radius)] bg-surface-2 p-3">
+          {dismiss}
+          {avatar}
+          {copy}
+        </div>
+        <div className="suggestion-card-action-slot relative z-0 w-full shrink-0">
+          {join('suggestion-card-action--comment')}
+        </div>
+      </li>
+    );
+  }
 
   // Shorts glass tiles keep the taller portrait + Aderir.
   return (
@@ -146,8 +165,8 @@ export function SuggestedCommunityCard({ community, compact = false, borderless 
   );
 }
 
-export function CommunitySuggestions({ communities, viewerId, priority = false, ...actions }: {
-  communities: SuggestedCommunity[]; viewerId?: string; priority?: boolean;
+export function CommunitySuggestions({ communities, viewerId, priority = false, feedStyle = 'mini', ...actions }: {
+  communities: SuggestedCommunity[]; viewerId?: string; priority?: boolean; feedStyle?: 'mini' | 'card';
 } & CommunitySuggestionActions) {
   const { t } = useLanguage();
   const titleId = useId();
@@ -172,7 +191,7 @@ export function CommunitySuggestions({ communities, viewerId, priority = false, 
         <Link to="/discover-communities" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>
       </div>
       <ul className="suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:gap-3 sm:px-4">
-        {communities.map((community, index) => <SuggestedCommunityCard key={community.id} community={community} priority={priority && index < 3} {...actions} />)}
+        {communities.map((community, index) => <SuggestedCommunityCard key={community.id} community={community} priority={priority && index < 3} feedStyle={feedStyle} {...actions} />)}
       </ul>
     </section>
   );

@@ -72,6 +72,22 @@ describe('community suggestion cards', () => {
     expect(host.querySelector('button[aria-label^="communitySuggestionJoin"]')).toBeNull();
     expect(host.querySelector('button[aria-label^="communitySuggestionDismiss"]')).toBeNull();
   });
+  it('can restore the full feed card with the tucked join band', () => {
+    render(React.createElement(CommunitySuggestions, {
+      communities: [{ ...community, members: 40, bannerUrl: '/group-cover.webp' }],
+      feedStyle: 'card',
+      onDismiss: vi.fn(),
+      onJoin: vi.fn(),
+      busy: false,
+    }));
+    const card = host.querySelector('.suggestion-card--feed') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.className).not.toContain('suggestion-card--mini');
+    expect(host.querySelector('.suggestion-card-face')).not.toBeNull();
+    expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
+    expect(host.querySelector('.suggestion-card-action--comment')).not.toBeNull();
+    expect(host.textContent).toContain('members');
+  });
   it('keeps a safe banner fallback for a group without a flag', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedCommunityCard, {
       community: { ...community, bannerUrl: '/group-cover.webp' },

@@ -94,6 +94,20 @@ describe('people suggestions controls', () => {
     expect(card?.className).not.toContain('h-[318px]');
     expect(card?.className).not.toContain('w-[212px]');
   });
+  it('can restore the full feed card with the tucked follow band', () => {
+    render(React.createElement(PeopleSuggestions, {
+      people: [person],
+      onDismiss: vi.fn(),
+      feedStyle: 'card',
+    }));
+    const card = host.querySelector('.suggestion-card--feed') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.className).not.toContain('suggestion-card--mini');
+    expect(host.querySelector('.suggestion-card-face')).not.toBeNull();
+    expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
+    expect(host.querySelector('.suggestion-card-action--comment')).not.toBeNull();
+    expect(host.querySelector('.suggestion-reason')).not.toBeNull();
+  });
   it('keeps Acompanhar on glass Shorts tiles with the feed tuck band', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
       person, borderless: true, onDismiss: vi.fn(),
