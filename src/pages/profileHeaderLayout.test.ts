@@ -381,9 +381,10 @@ describe('contact profile header', () => {
     const source = readSource('src/components/ContactProfileHeader.tsx');
     // The "…" menu floats over the page: the darker floating variant, so its words stay sharp.
     expect(source).toContain('className="contact-profile-options-panel ui-liquid ui-liquid--float"');
-    for (const surface of ['contact-profile-control', 'contact-profile-avatar', 'contact-profile-action']) {
-      expect(source).toContain(`className="${surface} ui-liquid"`);
-    }
+    expect(source).toContain('className="contact-profile-control ui-liquid"');
+    expect(source).toContain('className="contact-profile-action ui-liquid"');
+    // Avatar keeps liquid glass only when there is no live story; a live ring replaces it.
+    expect(source).toContain("ring === 'none' ? 'ui-liquid' : 'contact-profile-avatar--live-story'");
   });
 
   // A stand-in IntersectionObserver: records each observer so a test can say what the page did.

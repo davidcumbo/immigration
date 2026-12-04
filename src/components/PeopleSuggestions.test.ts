@@ -107,11 +107,10 @@ describe('people suggestions controls', () => {
     expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
     expect(host.querySelector('.suggestion-card-action--comment')).not.toBeNull();
   });
-  it('draws the colourful live-story ring on glass Shorts suggestion avatars', () => {
+  it('does not force a live-story ring on glass Shorts tiles without active stories', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
       person, borderless: true, onDismiss: vi.fn(),
     })));
-    expect(host.querySelector('[data-story-ring="unseen"]')).not.toBeNull();
-    expect(host.querySelector('.avatar-story-ring--unseen')).not.toBeNull();
+    expect(host.querySelector('[data-story-ring]')).toBeNull();
   });
 });

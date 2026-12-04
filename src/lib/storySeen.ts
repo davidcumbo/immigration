@@ -78,6 +78,21 @@ export function seenStoryIds(): ReadonlySet<string> {
   );
 }
 
+export type StoryRingState = 'none' | 'unseen' | 'seen';
+
+/**
+ * Live-story ring for one author: colourful (`unseen`) until THIS device has opened
+ * every id in `storyIds`. Mute only when the set is non-empty and fully seen.
+ * Opening one story of many must leave the ring colourful.
+ */
+export function ringStateForStoryIds(
+  storyIds: readonly string[] | null | undefined,
+  seen: ReadonlySet<string> = seenStoryIds(),
+): StoryRingState {
+  if (!storyIds?.length) return 'none';
+  return storyIds.every((id) => seen.has(id)) ? 'seen' : 'unseen';
+}
+
 /**
  * The story the strip opens on: the newest one not in `seen`, or the newest of all once every
  * one has been seen. `undefined` only for an empty list.

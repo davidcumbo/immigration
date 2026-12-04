@@ -11,9 +11,15 @@ import { useAuth } from './AuthContext';
 import { queryKeys } from './queryKeys';
 import { sensitiveQueryOptions } from './queryOptions';
 import { fetchActiveStoryAuthors } from './activeStoryAuthors';
-import { getStorySeenEpoch, seenStoryIds, subscribeStorySeen } from './storySeen';
+import {
+  getStorySeenEpoch,
+  ringStateForStoryIds,
+  seenStoryIds,
+  subscribeStorySeen,
+  type StoryRingState,
+} from './storySeen';
 
-export type StoryRingState = 'none' | 'unseen' | 'seen';
+export type { StoryRingState };
 
 type ActiveStoryAuthorsValue = {
   storyRingState: (userId: string | null | undefined) => StoryRingState;
@@ -42,10 +48,8 @@ export function ActiveStoryAuthorsProvider({ children }: { children: React.React
     return {
       storyRingState: (userId) => {
         if (!userId) return 'none';
-        const storyIds = byAuthor.get(userId);
-        if (!storyIds?.length) return 'none';
-        const seen = seenStoryIds();
-        return storyIds.every((id) => seen.has(id)) ? 'seen' : 'unseen';
+        // Colourful until every live id for this author was opened on this device.
+        return ringStateForStoryIds(byAuthor.get(userId), seenStoryIds());
       },
     };
   }, [query.data, seenEpoch]);
