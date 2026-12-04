@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.295** |
-| **Name** | **Search theme alternation + borderless Aceder** |
+| **Version** | **1.0.296** |
+| **Name** | **Mini community suggestion cards** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.296 contents
+
+- Home / Search community suggestion tiles match people: mini avatar + name only (no members, reason or Aderir)
+- Shorts glass community tiles keep Aderir
 
 ## 1.0.295 contents
 

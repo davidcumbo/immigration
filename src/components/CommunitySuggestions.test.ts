@@ -44,23 +44,33 @@ describe('community suggestion cards', () => {
     const img = host.querySelector('img')!;
     expect(img.getAttribute('src')).toBe('https://flagcdn.com/w160/ao.png');
     expect(img.getAttribute('srcset')).toBe('https://flagcdn.com/w320/ao.png 2x');
-    // Same face as ChatGroupPage: flag fills the circle (object-cover), never letterboxed.
     expect(img.className).toContain('object-cover');
     expect(img.className).not.toContain('object-contain');
     if (!compact) {
       const face = img.parentElement as HTMLElement;
-      expect(face.className).toContain('h-[160px]');
-      expect(face.className).toContain('w-[160px]');
+      expect(face.className).toContain('h-14');
+      expect(face.className).toContain('w-14');
       const card = host.querySelector('.suggestion-card--feed') as HTMLElement;
-      expect(card?.className).toContain('w-[212px]');
-      expect(card?.className).toContain('h-[318px]');
-      expect(card?.className).not.toContain('min-h-[318px]');
-      expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
-      expect(host.querySelector('.suggestion-card-action--comment')).not.toBeNull();
+      expect(card?.className).toContain('suggestion-card--mini');
+      expect(card?.className).toContain('w-[88px]');
+      expect(card?.className).not.toContain('h-[318px]');
+      expect(host.querySelector('.suggestion-card-action-slot')).toBeNull();
+      expect(host.querySelector('.suggestion-reason')).toBeNull();
     }
     act(() => img.dispatchEvent(new Event('error')));
     expect(host.querySelector('img')).toBeNull();
     expect(host.textContent).toContain('\u{1f1e6}\u{1f1f4}');
+  });
+  it('shows only the avatar and name on feed tiles', () => {
+    render(React.createElement('ul', null, React.createElement(SuggestedCommunityCard, {
+      community: { ...community, members: 40, bannerUrl: '/group-cover.webp' },
+      onJoin: vi.fn(), onDismiss: vi.fn(), busy: false,
+    })));
+    expect(host.querySelector('p.suggestion-name')?.textContent).toBe(community.name);
+    expect(host.textContent).not.toContain('members');
+    expect(host.querySelector('.suggestion-reason')).toBeNull();
+    expect(host.querySelector('button[aria-label^="communitySuggestionJoin"]')).toBeNull();
+    expect(host.querySelector('button[aria-label^="communitySuggestionDismiss"]')).toBeNull();
   });
   it('keeps a safe banner fallback for a group without a flag', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedCommunityCard, {
@@ -73,7 +83,7 @@ describe('community suggestion cards', () => {
     render(React.createElement(CommunitySuggestions, { communities: [], onDismiss: vi.fn(), onJoin: vi.fn(), busy: false }));
     expect(host.querySelector('section')).toBeNull();
   });
-  it('stacks glass Shorts tiles without the feed tuck', () => {
+  it('keeps Aderir on glass Shorts tiles', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedCommunityCard, {
       community, borderless: true, onJoin: vi.fn(), onDismiss: vi.fn(), busy: false,
     })));
@@ -82,7 +92,6 @@ describe('community suggestion cards', () => {
     expect(card.className).not.toContain('suggestion-card--feed');
     expect(host.querySelector('.suggestion-avatar')).not.toBeNull();
     expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
-    expect(host.querySelector('.suggestion-card-action--comment')).toBeNull();
     expect(host.querySelector('.suggestion-card-face')).toBeNull();
   });
 });

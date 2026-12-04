@@ -76,13 +76,37 @@ export function SuggestedCommunityCard({ community, compact = false, borderless 
     ? 'text-white/75 hover:bg-white/15 hover:text-white'
     : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground';
 
+  // Home / Search: avatar + name only — no members, reason, dismiss or Aderir.
+  if (!borderless) {
+    return (
+      <li ref={cardRef} className="suggestion-card suggestion-card--rail suggestion-card--feed suggestion-card--mini relative flex w-[88px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-0 text-left shadow-none outline-none ring-0">
+        <Link
+          to={target}
+          onClick={open}
+          aria-label={community.name}
+          className="suggestion-card-face flex w-full flex-col items-center gap-1.5"
+        >
+          <span className={`suggestion-avatar flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full sm:h-16 sm:w-16 ${avatarTone}`}>
+            {imageUrl && failedImage !== imageUrl
+              ? <img src={mediaSrc(imageUrl)} srcSet={flagCode ? `https://flagcdn.com/w320/${flagCode}.png 2x` : undefined} alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" referrerPolicy="no-referrer" className="suggestion-avatar-face h-full w-full object-cover" onError={() => setFailedImage(imageUrl)} />
+              : community.flag ? <span aria-hidden="true" className="max-w-full text-2xl leading-none sm:text-3xl">{community.flag}</span>
+              : <Users size={28} className="text-muted-foreground" />}
+          </span>
+          <p className={`suggestion-name w-full text-center text-[length:calc(0.6875rem*var(--a11y-text,1))] font-bold leading-tight ${nameTone}`}>
+            {community.name}
+          </p>
+        </Link>
+      </li>
+    );
+  }
+
   const avatar = (
     <Link to={target} onClick={open} aria-label={community.name}
       className={`suggestion-avatar mt-4 mb-2 flex h-[160px] w-[160px] shrink-0 items-center justify-center overflow-hidden rounded-full ${avatarTone}`}>
       {imageUrl && failedImage !== imageUrl
         ? <img src={mediaSrc(imageUrl)} srcSet={flagCode ? `https://flagcdn.com/w320/${flagCode}.png 2x` : undefined} alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" referrerPolicy="no-referrer" className="suggestion-avatar-face h-full w-full object-cover" onError={() => setFailedImage(imageUrl)} />
         : community.flag ? <span aria-hidden="true" className="max-w-full text-6xl leading-none">{community.flag}</span>
-        : <Users size={64} className={`h-16 w-16 ${borderless ? 'text-white/65' : 'text-muted-foreground'}`} />}
+        : <Users size={64} className="h-16 w-16 text-white/65" />}
     </Link>
   );
 
@@ -102,41 +126,22 @@ export function SuggestedCommunityCard({ community, compact = false, borderless 
     </button>
   );
 
-  const joinClass =
-    'suggestion-card-action flex w-full min-w-0 max-w-full items-center justify-center gap-1 border-0 bg-accent font-bold tracking-normal text-black hover:bg-accent-hover disabled:opacity-50';
-
-  const join = (extraClass = '') => (
+  const join = () => (
     <button type="button" onClick={() => actions.onJoin(community.id)} disabled={actions.busy} data-guide="community-join"
       aria-label={`${t('communitySuggestionJoin')}: ${community.name}`}
-      className={`${joinClass}${extraClass ? ` ${extraClass}` : ''}`}>
+      className="suggestion-card-action flex w-full min-w-0 max-w-full items-center justify-center gap-1 border-0 bg-accent font-bold tracking-normal text-black hover:bg-accent-hover disabled:opacity-50">
       {actions.joiningId === community.id && <Loader2 size={16} className="shrink-0 animate-spin" />}
       <span className="min-w-0">{t('communitySuggestionJoin')}</span>
     </button>
   );
 
-  // Shorts glass tiles: stacked face + action, no tuck under the radius.
-  if (borderless) {
-    return (
-      <li ref={cardRef} className="suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-3 shadow-none outline-none ring-0">
-        {dismiss}
-        {avatar}
-        {copy}
-        <div className="suggestion-card-action-slot mt-auto w-full shrink-0">{join()}</div>
-      </li>
-    );
-  }
-
-  // Face + Aderir tucked like comment field; fixed 212×318; large flag avatar; ellipsis.
+  // Shorts glass tiles keep the taller portrait + Aderir.
   return (
-    <li ref={cardRef} className="suggestion-card suggestion-card--rail suggestion-card--feed relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-stretch overflow-hidden border-0 bg-transparent p-0 text-foreground shadow-none outline-none ring-0">
-      <div className="suggestion-card-face relative z-[1] flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden rounded-[var(--ui-radius)] bg-surface-2 p-3">
-        {dismiss}
-        {avatar}
-        {copy}
-      </div>
-      <div className="suggestion-card-action-slot relative z-0 w-full shrink-0">
-        {join('suggestion-card-action--comment')}
-      </div>
+    <li ref={cardRef} className="suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-3 shadow-none outline-none ring-0">
+      {dismiss}
+      {avatar}
+      {copy}
+      <div className="suggestion-card-action-slot mt-auto w-full shrink-0">{join()}</div>
     </li>
   );
 }
@@ -162,11 +167,11 @@ export function CommunitySuggestions({ communities, viewerId, priority = false, 
   if (!communities.length) return null;
   return (
     <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-xl bg-background py-3 text-foreground">
-      <div className="mb-3 flex items-center justify-between gap-3 px-3 sm:px-4">
+      <div className="mb-2 flex items-center justify-between gap-3 px-3 sm:px-4">
         <h2 id={titleId} className="text-base font-bold">{t('communitySuggestionsTitle')}</h2>
         <Link to="/discover-communities" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>
       </div>
-      <ul className="suggestion-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:px-4">
+      <ul className="suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:gap-3 sm:px-4">
         {communities.map((community, index) => <SuggestedCommunityCard key={community.id} community={community} priority={priority && index < 3} {...actions} />)}
       </ul>
     </section>
