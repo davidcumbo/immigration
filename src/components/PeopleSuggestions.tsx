@@ -173,8 +173,9 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
         {body}
       </div>
       <div className="suggestion-card-action-slot relative z-0 w-full shrink-0">
+        {/* Same tucked accent band as community Aderir: block shell, not inline-block pill. */}
         <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
-          className="suggestion-card-action suggestion-card-action--comment w-full min-w-0 [&>button]:border-0 [&>button]:bg-accent [&>button]:font-bold [&>button]:tracking-normal [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden" />
+          className="suggestion-card-action suggestion-card-action--comment !block w-full min-w-0 [&>button]:border-0 [&>button]:bg-accent [&>button]:font-bold [&>button]:tracking-normal [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden" />
       </div>
     </li>
   );

@@ -108,7 +108,10 @@ describe('people suggestions controls', () => {
     expect(face.className).toContain('bg-surface-2');
     expect(face.className).toContain('rounded-[var(--ui-radius)]');
     expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
-    expect(host.querySelector('.suggestion-card-action--comment')).not.toBeNull();
+    const action = host.querySelector('.suggestion-card-action--comment') as HTMLElement;
+    expect(action).not.toBeNull();
+    expect(action.className).toMatch(/!block|block/);
+    expect(action.className).toMatch(/\bw-full\b/);
     expect(host.querySelector('.suggestion-reason')).not.toBeNull();
     expect(host.querySelector('section')?.className).toContain('rounded-xl');
   });
