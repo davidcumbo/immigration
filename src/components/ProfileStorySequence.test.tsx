@@ -136,6 +136,16 @@ describe('ProfileStorySequence', () => {
     expect(source).not.toContain('avatar-story-ring');
   });
 
+  it('shows desktop side arrows on hover so the filmstrip can be slid with the cursor', () => {
+    const css = readSource('src/components/profileStorySequence.css');
+    const source = readSource('src/components/ProfileStorySequence.tsx');
+    expect(source).toContain('profile-story-sequence-arrow--prev');
+    expect(source).toContain('profile-story-sequence-arrow--next');
+    expect(source).toContain('sequenceScrollStep');
+    expect(css).toContain('@media (hover: hover) and (pointer: fine)');
+    expect(css).toContain('.profile-story-sequence:hover .profile-story-sequence-arrow:not(:disabled)');
+  });
+
   it('renders nothing when there are no stories', () => {
     act(() => {
       root.render(<ProfileStorySequence stories={[]} />);
