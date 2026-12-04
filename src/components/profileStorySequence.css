@@ -14,7 +14,7 @@
 }
 .profile-story-sequence-track {
   display: flex;
-  gap: 0.55rem;
+  gap: 0.28rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
