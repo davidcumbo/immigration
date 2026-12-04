@@ -1212,10 +1212,8 @@ export function StoryLightbox({
               top: box.top,
               width: box.width,
               height: box.height,
-              // The black band the phone's own status bar (clock/battery) sits over. The
-              // photo card below never reaches up into it — exactly like the reference,
-              // where the story is a rounded card BETWEEN two black strips rather than a
-              // full-bleed image with chrome floating on top of it.
+              // Clear the phone status bar; the mirrored wash fills the card below and
+              // every chrome layer (header, caption, actions) floats ON that wash.
               //
               // `max(..., 1.75rem)` because the inset cannot be trusted to be reported:
               // installed on a phone with no notch, this app runs full-bleed under the
@@ -1227,10 +1225,8 @@ export function StoryLightbox({
             }}
             className="flex flex-col bg-black"
           >
-            {/* The photo itself: a rounded card, delimited top and bottom by the same
-                ultra-dark line the feed's comment card uses between its glass chrome and
-                its content. The progress bar and the header ride ON this card, over the
-                photo — not on a strip above it. */}
+            {/* Full-height story card: reflective wash edge to edge; user row, captions and
+                the action bar sit over that wash — never on a black strip below it. */}
             <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-black/90">
             {/* The paging surface keeps a slot for every story and mounts content only
                 near the active slide, on a scroll-snap list. The
@@ -1429,9 +1425,10 @@ export function StoryLightbox({
                         row, and everything else sitting directly on the photo under one
                         top/bottom scrim — no frame around the panel and no surfaces of its
                         own, so growing one into the other stays continuous. */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/10 pointer-events-none" />
+                    {/* Soft scrims so header + foot chrome stay readable over the mirror. */}
+                    <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-b from-black/55 via-transparent to-black/55" />
 
-                    {/* Straight onto the photo, near the card's own top edge — the card
+                    {/* Straight onto the wash, near the card's own top edge — the card
                         already starts below the status bar (see the panel's paddingTop), so
                         nothing here needs its own safe-area offset. */}
                     <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex gap-1">
@@ -1452,27 +1449,27 @@ export function StoryLightbox({
                       ))}
                     </div>
 
-                    <div className="absolute inset-x-3 top-6 flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                    <div className="absolute inset-x-3 top-6 z-10 flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
                         <button
                           onClick={() => goToProfile(s.user_id)}
-                          className="flex items-center gap-2 min-w-0"
+                          className="flex min-w-0 items-center gap-2"
                         >
                           <Avatar
                             src={s.avatar_url}
                             userId={s.user_id}
-                            className="w-8 h-8 rounded-full border border-white/25 overflow-hidden shrink-0"
+                            className="h-8 w-8 shrink-0 rounded-full border border-white/25"
                           />
-                          <span className="text-sm font-bold text-white truncate hover:underline">
+                          <span className="truncate text-sm font-bold text-white hover:underline">
                             {s.full_name || t('anonymous')}
                           </span>
                         </button>
-                        <span className="text-xs font-semibold text-white/70 shrink-0">
+                        <span className="shrink-0 text-xs font-semibold text-white/70">
                           {formatRelativeTime(s.created_at, language)}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="flex shrink-0 items-center gap-2.5">
                         {slideIsVideo && slideIsActive && (
                           <button
                             onClick={() => setMuted((m) => !m)}
@@ -1512,16 +1509,13 @@ export function StoryLightbox({
                       </div>
                     </div>
 
-                    {/* Caption and the help CTA stay ON the photo — they belong to the story
-                        itself. The reply row does NOT: it is chrome, and in the reference it
-                        lives in the black bar BELOW the card, so it is rendered once there
-                        rather than per slide. */}
-                    <div className="absolute inset-x-3 bottom-4 flex flex-col gap-3">
+                    {/* Caption and help CTA sit on the wash, above the floating action bar. */}
+                    <div className="absolute inset-x-3 bottom-[4.75rem] z-10 flex flex-col gap-3 pb-[env(safe-area-inset-bottom)]">
                       {/* Not for a text or poll story: there `description`/the question IS the
                           story, already filling the panel above, and repeating it as a caption
                           would show it twice. */}
                       {s.description && !slideIsText && !slideIsPoll && (
-                        <p className="text-sm font-bold text-white leading-tight max-h-24 overflow-y-auto scrollbar-hide">
+                        <p className="scrollbar-hide max-h-24 overflow-y-auto text-sm font-bold leading-tight text-white">
                           <RichTextBody
                             text={s.description}
                             blogMentions={blogMentionsFromPlainText(s.description)}
@@ -1584,13 +1578,13 @@ export function StoryLightbox({
                 has to stay in the same spot regardless of scroll position. Clicking one
                 scrolls the container (see `go`) rather than jumping straight to a
                 different activeId, so a click settles exactly like a real swipe would. */}
-            {/* The story's latest comment, over its lower left corner, when it has one — tap
+            {/* The story's latest comment, over the wash above the action bar — tap
                 it for the full thread (the owner's reference, 2026-10-09). */}
             {!atEnd && !adSlide && lastComment && (
               <button
                 type="button"
                 onClick={() => setCommentsOpen(true)}
-                className="absolute bottom-3 left-3 z-[45] flex max-w-[78%] items-center gap-2 text-left"
+                className="absolute bottom-[4.75rem] left-3 z-[45] mb-[env(safe-area-inset-bottom)] flex max-w-[78%] items-center gap-2 text-left"
               >
                 <Avatar
                   src={lastComment.avatar_url}
@@ -1621,22 +1615,14 @@ export function StoryLightbox({
                 </button>
               </>
             )}
-            </div>
 
-            {/* The black bar below the card, holding the reply row — chrome, not part of the
-                story, so it is rendered once for the active story rather than per slide.
-                Counts stay hidden here: the owner swipes up for them,
-                which is also what keeps the viewers query deferred. */}
+            {/* Action row floats over the mirrored wash (once for the active story).
+                Fixed height so owner/visitor chrome never resizes the snap card. */}
             <div
-              className="shrink-0 border-t border-black/90 bg-black/25 px-3 backdrop-blur-xl"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-[46] px-3"
               style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
             >
-              {/* Fixed height, NOT content height: the owner's chevron and the reply row are
-                  different sizes, so letting this bar size itself would change the card's
-                  height every time the reader crossed from their own story into someone
-                  else's — and a changed card height is exactly what leaves `scrollTop`
-                  pointing between two slides (see the ResizeObserver above). */}
-              <div className="flex h-16 items-center">
+              <div className="pointer-events-auto flex h-16 items-center">
               {atEnd ? (
                 // The end page's "share a story": here, where a story's comment field sits, and
                 // drawn like it (the owner, 2026-10-09). Both open the device's own picker.
@@ -1761,6 +1747,7 @@ export function StoryLightbox({
                 </div>
               )}
               </div>
+            </div>
             </div>
 
           {/* Owner-only: who viewed this story. Slides up over the photo

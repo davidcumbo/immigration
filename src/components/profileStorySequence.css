@@ -89,3 +89,63 @@
   line-height: 1;
   padding: 0.24rem 0.4rem;
 }
+
+/* Desktop only: side arrows while the pointer is over the strip (CoverflowGallery pattern). */
+.profile-story-sequence-arrow {
+  display: none;
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  transform: translateY(-50%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 160ms ease-out, visibility 0s linear 160ms, background-color 150ms, transform 150ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.profile-story-sequence-arrow--prev { left: 6px; }
+.profile-story-sequence-arrow--next { right: 6px; }
+.profile-story-sequence-arrow:disabled {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .profile-story-sequence-arrow { display: grid; place-items: center; }
+  .profile-story-sequence:hover .profile-story-sequence-arrow:not(:disabled) {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 160ms ease-out, visibility 0s, background-color 150ms, transform 150ms;
+  }
+  .profile-story-sequence-arrow:not(:disabled):hover {
+    background: rgba(0, 0, 0, 0.72);
+  }
+  .profile-story-sequence-arrow:not(:disabled):active {
+    transform: translateY(-50%) scale(0.94);
+  }
+}
+.profile-story-sequence-arrow:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  opacity: 1;
+  visibility: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-story-sequence-arrow,
+  .profile-story-sequence:hover .profile-story-sequence-arrow:not(:disabled) {
+    transition: none;
+  }
+  .profile-story-sequence-arrow:not(:disabled):active {
+    transform: translateY(-50%);
+  }
+}

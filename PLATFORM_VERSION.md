@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.308** |
-| **Name** | **Story publish closes card; sequence returns** |
+| **Version** | **1.0.309** |
+| **Name** | **Story chrome over mirror; sequence desktop arrows** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.309 contents
+
+- Story viewer: user row, captions and action buttons float over the reflective wash (no black strip below)
+- Profile story sequence: desktop hover side arrows to slide the filmstrip with the cursor
 
 ## 1.0.308 contents
 

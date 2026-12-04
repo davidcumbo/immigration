@@ -4,10 +4,12 @@
  * Opening a thumb uses StoryLightbox with the loaded tray (same viewer as the feed).
  * Only the first page of thumbs is processed on profile open; more arrive as the
  * filmstrip (or the open viewer) approaches the end.
+ * On a computer, side arrows appear while the pointer is over the strip so the
+ * filmstrip can be slid with the cursor.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import { mediaSrc } from '../lib/platform';
 import { PROFILE_STORIES_PAGE, type ProfileStory } from '../lib/profileStoriesClient';
 import { useLanguage } from '../lib/LanguageContext';
@@ -38,6 +40,11 @@ export function sequenceTrackNeedsMore(el: HTMLElement, thresholdPx = 80): boole
   return el.scrollLeft + el.clientWidth >= el.scrollWidth - thresholdPx;
 }
 
+/** How far a desktop side-arrow nudge moves the filmstrip. */
+export function sequenceScrollStep(el: HTMLElement): number {
+  return Math.max(el.clientWidth * 0.7, 120);
+}
+
 export function ProfileStorySequence({
   stories,
   authorName,
@@ -55,6 +62,8 @@ export function ProfileStorySequence({
   const { t } = useLanguage();
   const [openId, setOpenId] = useState<string | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
   const asking = useRef(false);
   const trackRef = useRef<HTMLDivElement | null>(null);
 
@@ -69,6 +78,23 @@ export function ProfileStorySequence({
     onNeedMore();
   };
 
+  const updateNav = () => {
+    const el = trackRef.current;
+    if (!el) {
+      setCanPrev(false);
+      setCanNext(false);
+      return;
+    }
+    setCanPrev(el.scrollLeft > 2);
+    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  };
+
+  const scrollTrack = (direction: -1 | 1) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * sequenceScrollStep(el), behavior: 'smooth' });
+  };
+
   // A finished fetch clears the latch so the next slide can ask again.
   useEffect(() => {
     asking.current = false;
@@ -81,7 +107,19 @@ export function ProfileStorySequence({
     if (index >= 0 && index >= stories.length - 2) askMore();
   }, [openId, stories, hasMore, onNeedMore]);
 
+  // Keep the desktop side arrows honest as the strip grows or the window resizes.
+  useEffect(() => {
+    updateNav();
+    const el = trackRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => updateNav());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [stories.length]);
+
   if (stories.length === 0) return null;
+
+  const showDesktopNav = stories.length > 1 || hasMore || canPrev || canNext;
 
   return (
     <>
@@ -94,6 +132,7 @@ export function ProfileStorySequence({
           ref={trackRef}
           className="profile-story-sequence-track"
           onScroll={(event) => {
+            updateNav();
             if (sequenceTrackNeedsMore(event.currentTarget)) askMore();
           }}
         >
@@ -128,6 +167,33 @@ export function ProfileStorySequence({
             </button>
           ))}
         </div>
+
+        {showDesktopNav && (
+          <>
+            <button
+              type="button"
+              className="profile-story-sequence-arrow profile-story-sequence-arrow--prev"
+              aria-label={t('previous') || 'Anterior'}
+              disabled={!canPrev}
+              onClick={() => scrollTrack(-1)}
+            >
+              <ChevronLeft size={18} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="profile-story-sequence-arrow profile-story-sequence-arrow--next"
+              aria-label={t('next') || 'Seguinte'}
+              disabled={!canNext}
+              onClick={() => {
+                scrollTrack(1);
+                const el = trackRef.current;
+                if (el && sequenceTrackNeedsMore(el)) askMore();
+              }}
+            >
+              <ChevronRight size={18} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
 
       <StoryLightbox
