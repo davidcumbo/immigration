@@ -325,6 +325,14 @@ export function StoryLightbox({
   ) {
     // Ads-only strip: no organic id — keep an empty freeze so the original story path is untouched.
     frozenStories.current = adsOnlyPreview ? [] : groupedLive;
+  } else if (
+    !adsOnlyPreview
+    && groupedLive.some((s) => s.id === activeId)
+    && groupedLive.length > frozenStories.current.length
+    && frozenStories.current.every((s, index) => groupedLive[index]?.id === s.id)
+  ) {
+    // Prefix-stable growth (profile sequence paging while a story is open): adopt the longer tray.
+    frozenStories.current = groupedLive;
   }
   // Frozen against everything but a block (lightboxStoriesAllowed).
   const frozen = frozenStories.current;

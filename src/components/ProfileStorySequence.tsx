@@ -1,13 +1,15 @@
 /**
  * The profile owner's live story sequence — same language as the Home feed
  * TurismoFeedCard thumbs, slightly smaller, with the live-story conic ring.
- * Opening a thumb uses StoryLightbox with the whole sequence (same viewer as the feed).
+ * Opening a thumb uses StoryLightbox with the loaded tray (same viewer as the feed).
+ * Only the first page of thumbs is processed on profile open; more arrive as the
+ * filmstrip (or the open viewer) approaches the end.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { mediaSrc } from '../lib/platform';
-import type { ProfileStory } from '../lib/profileStoriesClient';
+import { PROFILE_STORIES_PAGE, type ProfileStory } from '../lib/profileStoriesClient';
 import { useLanguage } from '../lib/LanguageContext';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
 import './profileStorySequence.css';
@@ -31,23 +33,53 @@ function toLightboxStory(
   };
 }
 
+/** True when the filmstrip has scrolled near its trailing edge. */
+export function sequenceTrackNeedsMore(el: HTMLElement, thresholdPx = 80): boolean {
+  return el.scrollLeft + el.clientWidth >= el.scrollWidth - thresholdPx;
+}
+
 export function ProfileStorySequence({
   stories,
   authorName,
   authorAvatar,
+  hasMore = false,
+  onNeedMore,
 }: {
   stories: readonly ProfileStory[];
   authorName?: string | null;
   authorAvatar?: string | null;
+  /** More pages may exist beyond the thumbs already held. */
+  hasMore?: boolean;
+  onNeedMore?: () => void;
 }) {
   const { t } = useLanguage();
   const [openId, setOpenId] = useState<string | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
+  const asking = useRef(false);
+  const trackRef = useRef<HTMLDivElement | null>(null);
 
   const lightboxStories = useMemo(
     () => stories.map((story) => toLightboxStory(story, { name: authorName, avatar: authorAvatar })),
     [stories, authorName, authorAvatar],
   );
+
+  const askMore = () => {
+    if (!hasMore || !onNeedMore || asking.current) return;
+    asking.current = true;
+    onNeedMore();
+  };
+
+  // A finished fetch clears the latch so the next slide can ask again.
+  useEffect(() => {
+    asking.current = false;
+  }, [stories.length, hasMore]);
+
+  // Near the end of the open viewer — fetch the next page before the reader runs out.
+  useEffect(() => {
+    if (!openId || !hasMore) return;
+    const index = stories.findIndex((story) => story.id === openId);
+    if (index >= 0 && index >= stories.length - 2) askMore();
+  }, [openId, stories, hasMore, onNeedMore]);
 
   if (stories.length === 0) return null;
 
@@ -58,7 +90,13 @@ export function ProfileStorySequence({
         role="list"
         aria-label={t('profileStorySequence') || 'Stories'}
       >
-        <div className="profile-story-sequence-track">
+        <div
+          ref={trackRef}
+          className="profile-story-sequence-track"
+          onScroll={(event) => {
+            if (sequenceTrackNeedsMore(event.currentTarget)) askMore();
+          }}
+        >
           {stories.map((story, index) => (
             <button
               key={story.id}
@@ -77,7 +115,7 @@ export function ProfileStorySequence({
                   src={mediaSrc(story.media_url)}
                   alt=""
                   className="profile-story-sequence-media"
-                  loading={index < 3 ? 'eager' : 'lazy'}
+                  loading={index < PROFILE_STORIES_PAGE ? 'eager' : 'lazy'}
                   decoding="async"
                   referrerPolicy="no-referrer"
                 />
@@ -87,7 +125,7 @@ export function ProfileStorySequence({
                   </span>
                 )}
                 <span className="profile-story-sequence-count">
-                  {index + 1}/{stories.length}
+                  {index + 1}/{stories.length}{hasMore ? '+' : ''}
                 </span>
               </span>
             </button>

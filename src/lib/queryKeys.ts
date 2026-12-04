@@ -220,8 +220,12 @@ export const queryKeys = {
     saved: (viewerId: ViewerId) => viewerScoped(['profiles', 'saved'], viewerId),
     joinedGroups: (viewerId: ViewerId) => viewerScoped(['profiles', 'joined-groups'], viewerId),
     businessSummary: (profileId: string) => ['profiles', 'business-summary', profileId] as const,
-    /** Live turismo stories of this member (Worker /api/profile/stories). */
-    stories: (profileId: string) => ['profiles', 'stories', profileId] as const,
+    /** Live turismo stories of this member (Worker /api/profile/stories). Limit is the page size asked. */
+    stories: (profileId: string, limit?: number) => (
+      limit === undefined
+        ? (['profiles', 'stories', profileId] as const)
+        : (['profiles', 'stories', profileId, limit] as const)
+    ),
   },
 
   /**

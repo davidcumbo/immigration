@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.300** |
-| **Name** | **Per-tile profile sequence ring** |
+| **Version** | **1.0.301** |
+| **Name** | **Profile sequence lazy page** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.301 contents
+
+- Profile story sequence fetches the first 4 thumbs on open; more pages load as the filmstrip (or open viewer) approaches the end
 
 ## 1.0.300 contents
 
