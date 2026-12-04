@@ -274,6 +274,7 @@ const sw: Record<string, string> = {
   "communitySuggestionsLoadFailed": "Imeshindikana kupakia jumuiya.",
   "communityBrowseAll": "Chunguza jumuiya",
   "peopleSuggestionsContinueShorts": "Endelea kutazama Shorts",
+  "peopleSuggestionsContinueStories": "Endelea kutazama Stories",
   "peopleSuggestionsTitle": "Mapendekezo kwa ajili yako",
   "similarAfterAccompanyTitle": "Watu wanaofanana",
   "similarAfterAccompanyTitleNamed": "Wanaofanana na {{name}}",

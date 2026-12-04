@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.316** |
-| **Name** | **Shorts top-aligned above comment** |
+| **Version** | **1.0.319** |
+| **Name** | **Turismo story suggestion slides** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.319 contents
+
+- People, community and topic suggestion slides return between authors in the turismo Stories viewer (`StoryLightbox`)
+- Same discovery cadence as Shorts/Search; inserts only after the story being read
 
 ## 1.0.316 contents
 
