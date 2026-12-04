@@ -549,6 +549,10 @@ describe('Short card sideways pull: a tap on a control stays a tap, a real pull 
     expect(commentBar.className).not.toContain('bottom-[calc(3.875rem+env(safe-area-inset-bottom))]');
     expect(rail().className).toContain('bottom-[calc(4rem+env(safe-area-inset-bottom))]');
     expect(rail().className).not.toContain('bottom-[calc(9.125rem+env(safe-area-inset-bottom))]');
+    const stage = host.querySelector('[data-testid="short-media-stage"]')!;
+    expect(stage.className).toContain('top-0');
+    expect(stage.className).toContain('bottom-[calc(3.5rem+env(safe-area-inset-bottom))]');
+    expect(stage.className).not.toContain('bottom-[calc(7.125rem+env(safe-area-inset-bottom))]');
   });
 
   it('keeps BottomNav clearance when opened on a normal page without the viewer flag', async () => {
@@ -571,5 +575,7 @@ describe('Short card sideways pull: a tap on a control stays a tap, a real pull 
     });
     const commentBar = host.querySelector('button[aria-label^="Comentários"]')!;
     expect(commentBar.className).toContain('bottom-[calc(3.875rem+env(safe-area-inset-bottom))]');
+    const stage = host.querySelector('[data-testid="short-media-stage"]')!;
+    expect(stage.className).toContain('bottom-[calc(7.125rem+env(safe-area-inset-bottom))]');
   });
 });
