@@ -1,5 +1,8 @@
 /** @vitest-environment jsdom */
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +10,8 @@ import { Avatar } from './Avatar';
 import { markStorySeen } from '../lib/storySeen';
 
 const ringState = vi.fn((_userId: string | null | undefined) => 'none' as 'none' | 'unseen' | 'seen');
+const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../index.css'), 'utf8');
+const avatarSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './Avatar.tsx'), 'utf8');
 
 vi.mock('../lib/ActiveStoryAuthorsContext', () => ({
   useStoryRingState: (userId: string | null | undefined) => ringState(userId),
@@ -50,6 +55,8 @@ describe('Avatar story ring', () => {
     const ring = host.querySelector('[data-story-ring="unseen"]');
     expect(ring).toBeTruthy();
     expect(ring?.className).toContain('avatar-story-ring--unseen');
+    expect(host.querySelector('.avatar-story-ring-gap')).toBeTruthy();
+    expect(host.querySelector('.avatar-story-ring-face')).toBeTruthy();
     expect(host.querySelector('img')?.className).toContain('h-full');
   });
 
@@ -59,6 +66,18 @@ describe('Avatar story ring', () => {
       root.render(<Avatar src={null} userId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" className="h-8 w-8 rounded-full" />);
     });
     expect(host.querySelector('[data-story-ring="seen"]')?.className).toContain('avatar-story-ring--seen');
+  });
+
+  it('keeps a thin static rim with a clear gap — never a spinning disc over the face', () => {
+    expect(css).toContain('--story-ring-width: 2px');
+    expect(css).toContain('--story-ring-gap: 3px');
+    expect(css).toContain('.avatar-story-ring-gap');
+    expect(css).not.toContain('avatar-story-ring-spin');
+    expect(css).not.toMatch(/\.avatar-story-ring--unseen::before \{[^}]*animation:/);
+    expect(avatarSource).toContain('avatar-story-ring-gap');
+    // Shorts tiles must not force the face to the ring's outer size (that painted over the band).
+    expect(css).toContain('.suggestion-avatar .avatar-story-ring-face');
+    expect(css).toMatch(/\.suggestion-avatar \{[^}]*overflow:\s*visible/);
   });
 });
 
