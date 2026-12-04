@@ -14,6 +14,7 @@ import { storyPlaybackWindow } from '../lib/storyPlaybackWindow';
 import { StoryVideo } from './StoryVideo';
 import { StoryText } from './StoryText';
 import { StoryPoll } from './StoryPoll';
+import { ReflectiveMediaWash } from './media/ReflectiveMediaWash';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
@@ -1399,13 +1400,16 @@ export function StoryLightbox({
                         holdPaused={holding || offSlide !== null}
                       />
                     ) : (
-                      <img
-                        src={mediaSrc(s.media_url)}
-                        decoding="async"
-                        alt={s.description || t('storyAlt')}
-                        referrerPolicy="no-referrer"
-                        className="absolute inset-0 w-full h-full object-contain bg-black"
-                      />
+                      <>
+                        <ReflectiveMediaWash src={s.media_url} />
+                        <img
+                          src={mediaSrc(s.media_url)}
+                          decoding="async"
+                          alt={s.description || t('storyAlt')}
+                          referrerPolicy="no-referrer"
+                          className="absolute left-1/2 top-1/2 z-[1] h-auto w-auto max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain"
+                        />
+                      </>
                     )}
 
                     {/* From here down each slide is dressed as a full-screen story

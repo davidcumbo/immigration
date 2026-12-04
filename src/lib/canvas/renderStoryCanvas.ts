@@ -4,7 +4,7 @@
  *
  * Three backgrounds, matching what the composer can show behind the text:
  *   photo    — the author's own picture (an object URL), `contain`-fitted inside the card
- *              (full image visible, letterboxed; never cropped — owner 2026-12-04);
+ *              (full image visible; leftover bands are a frosted reflection — owner 2026-12-04);
  *   canvas   — a photo from the static Canvas library, `cover`-fitted with its build-time scrim;
  *   gradient — a legacy preset (storyBackgrounds.ts), the "clean" choice in the picker.
  *
@@ -41,9 +41,9 @@ function drawCover(context: CanvasRenderingContext2D, img: HTMLImageElement, wid
 }
 
 /**
- * `contain`-fits `img` into the canvas: the whole picture stays visible inside the card,
- * letterboxed on the black ground. Used for author photos so text near the edges is never
- * cropped (owner 2026-12-04). Does not enlarge past 1× — a small original stays its size.
+ * `contain`-fits `img` into the canvas: the whole picture stays visible inside the card.
+ * Used for author photos so text near the edges is never cropped (owner 2026-12-04).
+ * Does not enlarge past 1× — a small original stays its size.
  */
 export function drawContain(
   context: CanvasRenderingContext2D,
@@ -57,6 +57,25 @@ export function drawContain(
   const drawWidth = naturalW * scale;
   const drawHeight = naturalH * scale;
   context.drawImage(img, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+}
+
+/**
+ * Author photo into the story card: frosted reflection fills leftover bands, then the
+ * sharp photo is contain-fitted without upscaling (same look as the live editor/viewer).
+ */
+export function drawReflectiveContain(
+  context: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  width: number,
+  height: number,
+) {
+  context.save();
+  context.filter = 'blur(48px) brightness(0.72) saturate(1.5)';
+  drawCover(context, img, width, height);
+  context.restore();
+  context.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  context.fillRect(0, 0, width, height);
+  drawContain(context, img, width, height);
 }
 
 /**
@@ -87,13 +106,13 @@ export async function renderStoryCompositionToBlob(
     const context = canvas.getContext('2d');
     if (!context) return null;
 
-    // Black under everything: letterboxing for contain-fitted photos, and a photo that
-    // fails to decode (0×0) never posts as transparent pixels (JPEG would invent a colour).
+    // Black under everything: a photo that fails to decode (0×0) never posts as transparent
+    // pixels (JPEG would invent a colour). Reflective contain covers the letterbox bands.
     context.fillStyle = '#000000';
     context.fillRect(0, 0, width, height);
 
     if (background.kind === 'photo') {
-      drawContain(context, await loadImage(background.src), width, height);
+      drawReflectiveContain(context, await loadImage(background.src), width, height);
     } else if (background.kind === 'canvas') {
       // `full`, not `preview`: the export is 1080px wide and preview tops out at 960.
       // Library plates are authored for the 9:16 card — cover keeps them edge-to-edge.

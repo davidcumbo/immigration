@@ -695,6 +695,8 @@ const pt: Record<string, string> = {
   "storySequenceHint": "Até 8 fotos de uma vez, em sequência.",
   "storySequenceLabel": "Sequência de fotos",
   "storySequenceCount": "{current} de {total}",
+  "storySequenceCollapse": "Encolher sequência",
+  "storySequenceExpand": "Mostrar sequência",
   "storySequenceTooMany": "Só as primeiras 8 fotos foram adicionadas.",
   "storySequenceMixed": "Escolhe só fotos (até 8), ou um único vídeo.",
   "storySequenceEmpty": "Escolhe pelo menos uma foto ou um vídeo.",

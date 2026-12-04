@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.284** |
-| **Name** | **Shorts suggestion cards — compact avatars** |
+| **Version** | **1.0.286** |
+| **Name** | **Story sequence filmstrip — raise, collapse, hide for caption** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.286 contents
+
+- Story multi-photo filmstrip sits higher above the caption / publish foot
+- Collapse control tucks the thumbs; focusing the caption hides the strip until blur
+- Expand chip shows "{current} de {total}" while collapsed
+- Leftover bands **inside** the 9:16 story card are a frosted reflection of the photo/video (editor, viewer, painted export) — not a black letterbox
 
 ## 1.0.284 contents
 

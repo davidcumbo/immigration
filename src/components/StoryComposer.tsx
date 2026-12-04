@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle, ArrowRight, BarChart3, ImagePlus, Loader2, Type, Volume2, VolumeX, Wallpaper, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, BarChart3, ChevronDown, ChevronUp, ImagePlus, Loader2, Type, Volume2, VolumeX, Wallpaper, X } from 'lucide-react';
 import {
   STORY_VIDEO_FORMAT,
   StoryUploadError,
@@ -47,6 +47,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
 import { Avatar } from './Avatar';
+import { ReflectiveMediaWash } from './media/ReflectiveMediaWash';
 import { MentionSuggest } from './MentionSuggest';
 import { StoryTextLayer } from './story/StoryTextLayer';
 import { StoryTextEditor, type StoryEditorBox } from './story/StoryTextEditor';
@@ -166,6 +167,8 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const [muted, setMuted] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [captionFocused, setCaptionFocused] = useState(false);
+  /** Multi-photo filmstrip tucked away until the author asks for it again. */
+  const [sequenceCollapsed, setSequenceCollapsed] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // The moment between "publish" and the editor closing: a picture story is painted here
   // (the canvas lives in this page), then handed to the background publisher.
@@ -320,6 +323,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     setMuted(true);
     setDragging(false);
     setCaptionFocused(false);
+    setSequenceCollapsed(false);
     setConfirmDiscard(false);
     setHandingOff(false);
     setError(null);
@@ -777,21 +781,40 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const renderBackground = () => {
     if (mode === 'photo' && mediaUrl) {
       // Full photo inside the card — never cropped, never enlarged past natural pixels.
-      return <img src={mediaSrc(mediaUrl)} alt={t('previewAlt')} className="story-ed-fill story-ed-fill--photo" draggable={false} />;
+      // Leftover bands inside the 9:16 card are a frosted reflection of the same photo.
+      return (
+        <>
+          <ReflectiveMediaWash src={mediaUrl} />
+          <img src={mediaSrc(mediaUrl)} alt={t('previewAlt')} className="story-ed-fill story-ed-fill--photo" draggable={false} />
+        </>
+      );
     }
     if (mode === 'video' && mediaUrl) {
-      // `contain`: a story video is never cropped, so a clip that is not 9:16 is letterboxed.
+      // `contain` + no upscale past natural size; leftover bands reflect the clip.
       return (
-        <video
-          ref={videoRef}
-          src={mediaSrc(mediaUrl)}
-          className="story-ed-fill story-ed-fill--contain"
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="auto"
-        />
+        <>
+          <video
+            src={mediaSrc(mediaUrl)}
+            aria-hidden="true"
+            muted
+            playsInline
+            loop
+            autoPlay
+            preload="metadata"
+            className="story-ed-fill story-ed-fill--reflect-wash"
+          />
+          <div className="story-ed-reflect-frost" aria-hidden="true" />
+          <video
+            ref={videoRef}
+            src={mediaSrc(mediaUrl)}
+            className="story-ed-fill story-ed-fill--photo"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+          />
+        </>
       );
     }
     if (mode === 'canvas') {
@@ -1037,36 +1060,67 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                   </div>
                 )}
 
-                {mode === 'photo' && sequence.length > 1 && (
+                {mode === 'photo' && sequence.length > 1 && !captionFocused && (
                   <div
                     className="story-ed-sequence story-ed-chrome"
-                    role="listbox"
+                    data-collapsed={sequenceCollapsed ? 'true' : undefined}
+                    role="group"
                     aria-label={t('storySequenceLabel') || 'Sequência de fotos'}
                   >
-                    <div className="story-ed-sequence-track">
-                      {sequence.map((slide, index) => (
-                        <button
-                          key={slide.id}
-                          type="button"
-                          role="option"
-                          aria-selected={index === sequenceIndex}
-                          className="story-ed-sequence-thumb"
-                          data-active={index === sequenceIndex ? 'true' : undefined}
-                          disabled={busy}
-                          onClick={() => selectSequenceSlide(index)}
-                          aria-label={(t('storySequenceCount') || '{current} de {total}')
-                            .replace('{current}', String(index + 1))
+                    {sequenceCollapsed ? (
+                      <button
+                        type="button"
+                        className="story-ed-sequence-toggle"
+                        disabled={busy}
+                        onClick={() => setSequenceCollapsed(false)}
+                        aria-expanded={false}
+                        aria-label={t('storySequenceExpand') || 'Mostrar sequência'}
+                      >
+                        <ChevronUp size={16} strokeWidth={2.4} aria-hidden="true" />
+                        <span>
+                          {(t('storySequenceCount') || '{current} de {total}')
+                            .replace('{current}', String(sequenceIndex + 1))
                             .replace('{total}', String(sequence.length))}
+                        </span>
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="story-ed-sequence-toggle story-ed-sequence-toggle--collapse"
+                          disabled={busy}
+                          onClick={() => setSequenceCollapsed(true)}
+                          aria-expanded={true}
+                          aria-label={t('storySequenceCollapse') || 'Encolher sequência'}
                         >
-                          <img src={mediaSrc(slide.url)} alt="" draggable={false} />
+                          <ChevronDown size={16} strokeWidth={2.4} aria-hidden="true" />
                         </button>
-                      ))}
-                    </div>
-                    <span className="story-ed-sequence-count">
-                      {(t('storySequenceCount') || '{current} de {total}')
-                        .replace('{current}', String(sequenceIndex + 1))
-                        .replace('{total}', String(sequence.length))}
-                    </span>
+                        <div className="story-ed-sequence-track" role="listbox" aria-label={t('storySequenceLabel') || 'Sequência de fotos'}>
+                          {sequence.map((slide, index) => (
+                            <button
+                              key={slide.id}
+                              type="button"
+                              role="option"
+                              aria-selected={index === sequenceIndex}
+                              className="story-ed-sequence-thumb"
+                              data-active={index === sequenceIndex ? 'true' : undefined}
+                              disabled={busy}
+                              onClick={() => selectSequenceSlide(index)}
+                              aria-label={(t('storySequenceCount') || '{current} de {total}')
+                                .replace('{current}', String(index + 1))
+                                .replace('{total}', String(sequence.length))}
+                            >
+                              <img src={mediaSrc(slide.url)} alt="" draggable={false} />
+                            </button>
+                          ))}
+                        </div>
+                        <span className="story-ed-sequence-count">
+                          {(t('storySequenceCount') || '{current} de {total}')
+                            .replace('{current}', String(sequenceIndex + 1))
+                            .replace('{total}', String(sequence.length))}
+                        </span>
+                      </>
+                    )}
                   </div>
                 )}
 
