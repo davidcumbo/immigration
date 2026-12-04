@@ -6,6 +6,7 @@
 import { freshAccessToken } from './freshAccessToken';
 import { topicIsViral } from './groupTopicViral';
 import { platformUrl } from './platform';
+import { safeHref } from './safeUrl';
 import { normalizeUserText } from './textSecurity';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,6 +15,8 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 export const GROUP_TOPIC_FEED_LIMIT = 12;
 /** One coloured card per discovery slot. */
 export const TOPICS_PER_SLOT = 1;
+/** Mutual-companion faces shown on the card (same stack as people suggestions). */
+export const TOPIC_PARTICIPANT_AVATARS_MAX = 3;
 
 export interface GroupTopicFeedCard {
   id: string;
@@ -21,6 +24,10 @@ export interface GroupTopicFeedCard {
   color: string;
   group_id: string;
   group_name: string;
+  /** Group cover/banner when present (same source as community suggestion cards). */
+  group_banner_url: string | null;
+  /** Group flag emoji — used when there is no banner (flagcdn / glyph fallback). */
+  group_flag: string;
   expires_at: string;
   created_at: string | null;
   is_member: boolean;
@@ -28,6 +35,21 @@ export interface GroupTopicFeedCard {
   message_count: number;
   /** True while the sparse-message viral term still applies. */
   viral: boolean;
+  /** Mutual companions who wrote in the topic or belong to its group (up to 3). */
+  participant_avatars: string[];
+  /** How many mutual-companion faces the ranking counted (may exceed the stack). */
+  participant_count: number;
+}
+
+function normalizeParticipantAvatars(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const entry of raw) {
+    const href = safeHref(entry, { allowRelative: true });
+    if (href && !out.includes(href)) out.push(href);
+    if (out.length >= TOPIC_PARTICIPANT_AVATARS_MAX) break;
+  }
+  return out;
 }
 
 export function groupTopicChatHref(topic: Pick<GroupTopicFeedCard, 'group_id' | 'id'>): string {
@@ -53,6 +75,23 @@ export function normalizeGroupTopicFeedItems(rows: unknown, now = Date.now()): G
     const messageCount = typeof r.message_count === 'number' && Number.isFinite(r.message_count)
       ? Math.max(0, Math.floor(r.message_count))
       : 0;
+    const participantAvatars = normalizeParticipantAvatars(
+      r.participant_avatars ?? r.participantAvatars,
+    );
+    const participantCountRaw = Number(r.participant_count ?? r.participantCount);
+    const participantCount = Number.isFinite(participantCountRaw)
+      ? Math.max(0, Math.floor(participantCountRaw))
+      : participantAvatars.length;
+    const bannerRaw = r.group_banner_url ?? r.groupBannerUrl;
+    const groupBannerUrl = typeof bannerRaw === 'string'
+      ? (safeHref(bannerRaw, { allowRelative: true }) ?? null)
+      : null;
+    const groupFlag = normalizeUserText(
+      typeof (r.group_flag ?? r.groupFlag) === 'string'
+        ? String(r.group_flag ?? r.groupFlag)
+        : '',
+      32,
+    ).trim();
     seen.add(r.id);
     out.push({
       id: r.id,
@@ -60,11 +99,15 @@ export function normalizeGroupTopicFeedItems(rows: unknown, now = Date.now()): G
       color,
       group_id: r.group_id,
       group_name: normalizeUserText(typeof r.group_name === 'string' ? r.group_name : '', 120).trim(),
+      group_banner_url: groupBannerUrl,
+      group_flag: groupFlag,
       expires_at: typeof r.expires_at === 'string' ? r.expires_at : '',
       created_at: typeof r.created_at === 'string' ? r.created_at : null,
       is_member: r.is_member === true,
       message_count: messageCount,
       viral: r.viral === true || (r.viral !== false && topicIsViral(messageCount)),
+      participant_avatars: participantAvatars,
+      participant_count: Math.max(participantCount, participantAvatars.length),
     });
   }
   return out;

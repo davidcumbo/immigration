@@ -1,16 +1,20 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { topicListFill } from '../lib/topicPalette';
+import { mediaSrc } from '../lib/platform';
+import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import {
   groupTopicChatHref,
   markGroupTopicFeedSeen,
   type GroupTopicFeedCard as TopicCard,
 } from '../lib/groupTopicFeed';
+import { groupTopicFeedLabelKey } from '../lib/groupTopicFeedLabel';
 
 interface GroupTopicFeedCardProps {
   topic: TopicCard;
@@ -19,9 +23,25 @@ interface GroupTopicFeedCardProps {
   viewerId?: string;
 }
 
+/** Same face order as community suggestion cards: flagcdn → banner → emoji → Users. */
+function groupAvatarParts(topic: TopicCard): {
+  imageUrl: string | undefined;
+  flagCode: string | null;
+  flagGlyph: string;
+} {
+  const flagCode = flagEmojiToCountryCode(topic.group_flag || '');
+  const imageUrl = flagCode
+    ? `https://flagcdn.com/w160/${flagCode}.png`
+    : topic.group_flag
+      ? undefined
+      : (topic.group_banner_url ?? undefined);
+  return { imageUrl, flagCode, flagGlyph: topic.group_flag || '' };
+}
+
 /**
- * One group theme in the Home Feed: the coloured face is the topic itself; the
- * group name sits under the card. The CTA opens the group chat on that topic.
+ * One group theme in the Home Feed: a short coloured face with the group's
+ * avatar pinned top-left over the card, the topic name centred, optional
+ * mutual-companion faces, and the group name + access CTA on one row.
  */
 export function GroupTopicFeedCard({
   topic,
@@ -32,6 +52,10 @@ export function GroupTopicFeedCard({
   const reduceMotion = usePlatformReducedMotion();
   const { t } = useLanguage();
   const fill = topicListFill(topic.color);
+  const labelKey = groupTopicFeedLabelKey(topic);
+  const faces = topic.participant_avatars ?? [];
+  const { imageUrl, flagCode, flagGlyph } = groupAvatarParts(topic);
+  const [failedImage, setFailedImage] = useState<string>();
 
   useEffect(() => {
     if (viewerId) markGroupTopicFeedSeen(viewerId);
@@ -50,35 +74,82 @@ export function GroupTopicFeedCard({
     >
       <Link
         to={groupTopicChatHref(topic)}
-        className="block overflow-hidden rounded-sm border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        style={{ backgroundColor: fill.background, color: fill.color }}
+        className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         aria-label={`${topic.name}${topic.group_name ? ` — ${topic.group_name}` : ''}`}
       >
-        <div className="flex min-h-[7.5rem] flex-col justify-between gap-4 p-4 sm:min-h-[8.5rem] sm:p-5">
-          <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-wide opacity-80">
-              {t('groupTopicFeedLabel')}
-            </p>
-            <p className="mt-1 break-words text-xl font-black leading-tight sm:text-2xl">
-              {topic.name}
-            </p>
-          </div>
+        <div
+          className="relative overflow-visible rounded-sm border border-border px-3 pb-3 pt-3.5 text-center sm:px-4 sm:pb-3.5 sm:pt-4"
+          style={{ backgroundColor: fill.background, color: fill.color }}
+        >
           <span
-            className="inline-flex w-fit items-center justify-center rounded-sm px-3 py-1.5 text-sm font-black"
+            className="absolute -left-1 -top-1 z-[1] flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-surface-2 shadow-sm ring-2 sm:h-11 sm:w-11"
+            style={{ boxShadow: `0 0 0 2px ${fill.background}` }}
+            aria-hidden="true"
+          >
+            {imageUrl && failedImage !== imageUrl ? (
+              <img
+                src={mediaSrc(imageUrl)}
+                srcSet={flagCode ? `https://flagcdn.com/w320/${flagCode}.png 2x` : undefined}
+                alt=""
+                loading={priority ? 'eager' : 'lazy'}
+                fetchPriority={priority ? 'high' : 'auto'}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+                onError={() => setFailedImage(imageUrl)}
+              />
+            ) : flagGlyph ? (
+              <span className="max-w-full text-xl leading-none sm:text-2xl">{flagGlyph}</span>
+            ) : (
+              <Users size={20} className="text-muted-foreground" />
+            )}
+          </span>
+          <p className="px-8 text-[0.65rem] font-bold uppercase tracking-wide opacity-75 sm:text-xs">
+            {t(labelKey)}
+          </p>
+          <p className="mt-1 break-words px-6 text-2xl font-black leading-none tracking-tight sm:text-3xl">
+            {topic.name}
+          </p>
+          {faces.length > 0 ? (
+            <span
+              className="mt-2.5 inline-flex items-center justify-center"
+              aria-hidden="true"
+            >
+              {faces.map((src, index) => (
+                <img
+                  key={`${src}-${index}`}
+                  src={mediaSrc(src)}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className={cn(
+                    'h-6 w-6 rounded-full object-cover',
+                    index > 0 && '-ml-2',
+                  )}
+                  style={{ boxShadow: `0 0 0 2px ${fill.background}` }}
+                />
+              ))}
+            </span>
+          ) : null}
+        </div>
+        <div className="mt-2 flex items-center justify-center gap-3 px-0.5">
+          {topic.group_name ? (
+            <p className="min-w-0 truncate text-center text-sm font-semibold text-muted-foreground">
+              {topic.group_name}
+            </p>
+          ) : null}
+          <span
+            className="inline-flex shrink-0 items-center justify-center rounded-sm px-3 py-1 text-sm font-black"
             style={{
-              backgroundColor: fill.color,
-              color: fill.background,
+              backgroundColor: fill.background,
+              color: fill.color,
             }}
           >
             {t('groupTopicFeedAccess')}
           </span>
         </div>
       </Link>
-      {topic.group_name ? (
-        <p className="mt-2 px-0.5 text-sm font-semibold text-muted-foreground truncate">
-          {topic.group_name}
-        </p>
-      ) : null}
     </motion.div>
   );
 }

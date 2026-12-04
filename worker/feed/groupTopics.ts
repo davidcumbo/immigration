@@ -39,12 +39,33 @@ export type GroupTopicFeedItem = {
   color: string;
   group_id: string;
   group_name: string;
+  group_banner_url: string | null;
+  group_flag: string;
   expires_at: string;
   created_at: string | null;
   is_member: boolean;
   message_count: number;
   viral: boolean;
+  participant_avatars: string[];
+  participant_count: number;
 };
+
+const AVATAR_MAX = 3;
+
+function normalizeParticipantAvatars(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== 'string') continue;
+    const href = entry.trim();
+    if (!href || href.length > 2048) continue;
+    if (!(href.startsWith('/') || /^https?:\/\//i.test(href))) continue;
+    if (href.includes('\\') || href.startsWith('//')) continue;
+    if (!out.includes(href)) out.push(href);
+    if (out.length >= AVATAR_MAX) break;
+  }
+  return out;
+}
 
 function empty() {
   return { items: [] as GroupTopicFeedItem[] };
@@ -74,6 +95,29 @@ export function normalizeGroupTopicRows(data: unknown, now = Date.now()): GroupT
     const messageCount = typeof r.message_count === 'number' && Number.isFinite(r.message_count)
       ? Math.max(0, Math.floor(r.message_count))
       : 0;
+    const participantAvatars = normalizeParticipantAvatars(
+      r.participant_avatars ?? r.participantAvatars,
+    );
+    const participantCountRaw = Number(r.participant_count ?? r.participantCount);
+    const participantCount = Number.isFinite(participantCountRaw)
+      ? Math.max(0, Math.floor(participantCountRaw))
+      : participantAvatars.length;
+    const bannerRaw = r.group_banner_url ?? r.groupBannerUrl;
+    let groupBannerUrl: string | null = null;
+    if (typeof bannerRaw === 'string') {
+      const href = bannerRaw.trim();
+      if (
+        href
+        && href.length <= 2048
+        && !href.includes('\\')
+        && !href.startsWith('//')
+        && (href.startsWith('/') || /^https?:\/\//i.test(href))
+      ) {
+        groupBannerUrl = href;
+      }
+    }
+    const flagRaw = r.group_flag ?? r.groupFlag;
+    const groupFlag = typeof flagRaw === 'string' ? flagRaw.trim().slice(0, 32) : '';
     seen.add(r.id);
     out.push({
       id: r.id,
@@ -81,11 +125,15 @@ export function normalizeGroupTopicRows(data: unknown, now = Date.now()): GroupT
       color,
       group_id: r.group_id,
       group_name: typeof r.group_name === 'string' ? r.group_name.trim().slice(0, 120) : '',
+      group_banner_url: groupBannerUrl,
+      group_flag: groupFlag,
       expires_at: typeof r.expires_at === 'string' ? r.expires_at : '',
       created_at: typeof r.created_at === 'string' ? r.created_at : null,
       is_member: r.is_member === true,
       message_count: messageCount,
       viral: r.viral === true || (r.viral !== false && messageCount < 30),
+      participant_avatars: participantAvatars,
+      participant_count: Math.max(participantCount, participantAvatars.length),
     });
   }
   return out;

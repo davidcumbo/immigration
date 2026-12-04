@@ -74,6 +74,25 @@ describe('group topics feed route', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.color).toBe('#1d9bf0');
     expect(rows[0]?.group_name).toBe('Lisboa');
+    expect(rows[0]?.participant_avatars).toEqual([]);
+    expect(rows[0]?.participant_count).toBe(0);
+  });
+
+  it('keeps mutual-companion participant avatars (capped, safe hrefs only)', () => {
+    const rows = normalizeGroupTopicRows({
+      items: [{
+        id: TOPIC,
+        name: 'Visa tips',
+        color: '#1d9bf0',
+        group_id: GROUP,
+        group_name: 'Lisboa',
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+        participant_avatars: ['/a.webp', 'javascript:alert(1)', 'https://cdn.example/b.webp', '/c.webp', '/d.webp'],
+        participant_count: 9,
+      }],
+    });
+    expect(rows[0]?.participant_avatars).toEqual(['/a.webp', 'https://cdn.example/b.webp', '/c.webp']);
+    expect(rows[0]?.participant_count).toBe(9);
   });
 
   it('refuses a missing session', async () => {
