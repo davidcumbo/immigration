@@ -12,8 +12,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const STORIES_ACTIVE_AUTHORS_ROUTE = '/api/stories/active-authors';
 export const FEED_POOL_STORIES_RPC = 'feed_pool_stories';
-/** Enough for a busy day of live stories without starving the pool. */
-export const ACTIVE_AUTHORS_POOL_LIMIT = 200;
+/** Match feed_pool_stories ceiling so one author's full live set stays in the ring map. */
+export const ACTIVE_AUTHORS_POOL_LIMIT = 400;
 
 export type ActiveAuthorsJson = (
   body: unknown,

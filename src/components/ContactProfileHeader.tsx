@@ -1,9 +1,17 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, MoreHorizontal } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { VerifiedBadge } from './VerifiedBadge';
 import { rowDockProgress, rowDockedScale, rowScaleAt } from '../lib/profileRowDock';
 import { stuckScrollTop } from '../lib/stickyHold';
+import { useStoryRingState } from '../lib/ActiveStoryAuthorsContext';
+import {
+  getStorySeenEpoch,
+  ringStateForStoryIds,
+  seenStoryIds,
+  subscribeStorySeen,
+} from '../lib/storySeen';
+import { cn } from '../lib/utils';
 import './contactProfile.css';
 import { mediaSrc } from '../lib/platform';
 
@@ -23,6 +31,12 @@ interface ContactProfileHeaderProps {
   /** Member id — live-story ring on the profile photo. */
   userId?: string | null;
   avatar?: string | null;
+  /**
+   * Live story ids for this profile (from `/api/profile/stories`). When set, the ring
+   * uses this complete set — colourful until every id was opened on this device; absent
+   * when the list is empty (no ring). Falls back to the shared active-authors map.
+   */
+  liveStoryIds?: readonly string[];
   /**
    * Optional strip above the avatar (the member's live story sequence).
    * Rendered only when the caller passes content — no empty reserved height.
@@ -65,7 +79,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, userId, avatar, aboveAvatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, accompany, openTab, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, userId, avatar, liveStoryIds, aboveAvatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, accompany, openTab, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
@@ -194,7 +208,7 @@ export function ContactProfileHeader({ name, userId, avatar, aboveAvatar, backgr
       </div>
       <div className="contact-profile-identity">
         {aboveAvatar}
-        <ProfileAvatar name={name} userId={userId} avatar={avatar} seal={seal} accompany={accompany} />
+        <ProfileAvatar name={name} userId={userId} avatar={avatar} liveStoryIds={liveStoryIds} seal={seal} accompany={accompany} />
         <h1 ref={title}>{name}</h1>
         {subtitle && <div className="contact-profile-subtitle">{subtitle}</div>}
       </div>
@@ -371,7 +385,14 @@ const THANKS_CHECK_PATH = 'm7.4 12.3 3.1 3.1 6.1-6.3';
  * never for someone already accompanied on arrival — and leave on a timer, so they leave too where
  * motion is reduced and nothing animates.
  */
-function ProfileAvatar({ name, userId, avatar, seal, accompany }: { name: string; userId?: string | null; avatar?: string | null; seal?: { verified: boolean; label: string }; accompany?: AvatarAccompany }) {
+function ProfileAvatar({ name, userId, avatar, liveStoryIds, seal, accompany }: {
+  name: string;
+  userId?: string | null;
+  avatar?: string | null;
+  liveStoryIds?: readonly string[];
+  seal?: { verified: boolean; label: string };
+  accompany?: AvatarAccompany;
+}) {
   // The moment a tap plays — starting ("on") or stopping ("off") — counted, so a second tap
   // within it plays it afresh. It shows only while the relationship agrees with it.
   const [moment, setMoment] = useState<{ count: number; on: boolean } | null>(null);
@@ -381,9 +402,47 @@ function ProfileAvatar({ name, userId, avatar, seal, accompany }: { name: string
     return () => window.clearTimeout(timer);
   }, [moment]);
 
-  const photo = <Avatar key={avatar} src={avatar} alt={name} userId={userId} className="h-full w-full rounded-full object-cover" />;
+  // Ring only when this account has a live story. Prefer the profile's own id list so
+  // opening one story of many keeps the rim colourful until every live id is opened.
+  const fromAuthors = useStoryRingState(userId);
+  const seenEpoch = useSyncExternalStore(subscribeStorySeen, getStorySeenEpoch, () => 0);
+  const ring = liveStoryIds
+    ? ringStateForStoryIds(liveStoryIds, seenStoryIds())
+    : fromAuthors;
+  void seenEpoch;
+
+  // Avatar itself skips the ring (storyRing="none"); the shell owns the rim so the large
+  // profile face does not nest two rings inside the liquid glass padding.
+  const face = (
+    <Avatar
+      key={avatar}
+      src={avatar}
+      alt={name}
+      userId={userId}
+      storyRing="none"
+      className="h-full w-full rounded-full object-cover"
+    />
+  );
+  const photo = ring === 'none' ? face : (
+    <span
+      className={cn(
+        'avatar-story-ring relative inline-flex h-full w-full shrink-0 overflow-visible rounded-full',
+        ring === 'seen' ? 'avatar-story-ring--seen' : 'avatar-story-ring--unseen',
+      )}
+      data-story-ring={ring}
+      data-testid="profile-story-ring"
+    >
+      <span className="avatar-story-ring-gap">
+        <span className="avatar-story-ring-face">{face}</span>
+      </span>
+    </span>
+  );
   const sealMark = seal && <span className="contact-profile-verified"><VerifiedBadge ring unverified={!seal.verified} label={seal.label} /></span>;
-  if (!accompany) return <div className="contact-profile-avatar ui-liquid">{photo}{sealMark}</div>;
+  const shellClass = cn(
+    'contact-profile-avatar',
+    ring === 'none' ? 'ui-liquid' : 'contact-profile-avatar--live-story',
+  );
+  if (!accompany) return <div className={shellClass}>{photo}{sealMark}</div>;
 
   const toggle = () => {
     if (accompany.busy) return;
@@ -394,7 +453,7 @@ function ProfileAvatar({ name, userId, avatar, seal, accompany }: { name: string
   return (
     <button
       type="button"
-      className={accompany.on ? 'contact-profile-avatar ui-liquid contact-profile-avatar--on' : 'contact-profile-avatar ui-liquid'}
+      className={cn(shellClass, accompany.on && 'contact-profile-avatar--on')}
       aria-pressed={accompany.on}
       aria-busy={accompany.busy || undefined}
       aria-label={accompany.label}

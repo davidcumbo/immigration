@@ -11,14 +11,15 @@ interface AvatarProps {
   iconClassName?: string;
   priority?: boolean;
   /**
-   * When set, a live-story ring wraps this face (Worker active-authors set).
-   * Ultra-colourful while unread; muted once every live story was opened on this device.
-   * The ring is a thin static band with a clear gap around the photo — never a disc over it.
+   * When set, a live-story ring wraps this face only if that member has an active story
+   * (Worker active-authors set). Ultra-colourful while any of their live stories are still
+   * unread on this device; muted once every live story was opened. No live story → no ring.
+   * Thin static band with a clear gap around the photo — never a disc over it.
    */
   userId?: string | null;
   /**
-   * Force a ring state (e.g. colourful rim on Shorts suggestion tiles). When omitted,
-   * the shared active-authors map decides from `userId`.
+   * Force a ring state. Use `"none"` to suppress the ring (e.g. profile shell owns it).
+   * When omitted, the shared active-authors map decides from `userId`.
    */
   storyRing?: StoryRingState;
 }

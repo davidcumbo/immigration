@@ -47,7 +47,7 @@ describe('Avatar story ring', () => {
     expect(host.querySelector('img')?.className).toContain('h-10');
   });
 
-  it('honours an explicit storyRing override (Shorts suggestion tiles)', () => {
+  it('honours an explicit storyRing override when the shell owns the rim', () => {
     ringState.mockReturnValue('none');
     act(() => {
       root.render(

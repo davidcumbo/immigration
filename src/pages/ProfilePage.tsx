@@ -1522,6 +1522,7 @@ export function ProfilePage() {
               name={profileDisplayName(profile)}
               userId={profile.id}
               avatar={profile.avatar_url}
+              liveStoryIds={profileStories.map((story) => story.id)}
               aboveAvatar={profileStories.length > 0 ? (
                 <ProfileStorySequence
                   stories={profileStories}

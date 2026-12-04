@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.314** |
-| **Name** | **Shorts full-bleed and comment pill** |
+| **Version** | **1.0.315** |
+| **Name** | **Story ring only while live stories remain** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.315 contents
+
+- Live-story ring appears only for accounts with an active story
+- Ring stays colourful until every live story of that author was opened on this device
+- Profile avatar uses the member’s full live story list for that rule
 
 ## 1.0.314 contents
 

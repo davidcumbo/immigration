@@ -295,6 +295,27 @@
   /* Seal sits on the rim — never clip it. */
   overflow: visible;
 }
+/* Live story: the colourful (or muted) rim replaces liquid glass — only when this
+   account has an active story. Slightly thicker than feed avatars so it reads on the
+   large profile face. */
+.contact-profile-avatar--live-story {
+  padding: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.contact-profile-avatar--live-story .avatar-story-ring {
+  --story-ring-width: 3px;
+  --story-ring-gap: 4px;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+.contact-profile-avatar--live-story .avatar-story-ring-gap,
+.contact-profile-avatar--live-story .avatar-story-ring-face {
+  background: #000000;
+}
 .contact-profile-avatar > div { background: rgba(108, 108, 110, 0.44); }
 .contact-profile-avatar > div > svg {
   width: 68%;

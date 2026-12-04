@@ -31,7 +31,8 @@ describe('suggestion Acompanhar tuck curve', () => {
     );
   });
 
-  it('forces the colourful live-story ring on glass Shorts suggestion avatars', () => {
-    expect(people).toContain('storyRing="unseen"');
+  it('lets Avatar decide the ring from live stories (never forced on every tile)', () => {
+    expect(people).not.toContain('storyRing="unseen"');
+    expect(people).toContain('userId={person.id}');
   });
 });
