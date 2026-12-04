@@ -1,19 +1,21 @@
 /*
  * Profile story sequence — feed TurismoFeedCard shape, tighter under the toolbar,
- * no contour on the thumbs. Same horizontal delimitation as the profile cover.
+ * no contour on the thumbs. Bleeds into the page gutters so side thumbs are not
+ * sliced by the cover's horizontal edge.
  */
 .profile-story-sequence {
-  /* Same horizontal delimitation as the profile cover (`main` / poster width). */
-  width: 100%;
-  max-width: 100%;
-  margin: 0;
+  /* Break past `main` into the layout gutters — cover stays inset; the filmstrip does not. */
+  width: calc(100% + (2 * var(--contact-gutter)));
+  max-width: none;
+  margin-left: calc(var(--contact-gutter) * -1);
+  margin-right: calc(var(--contact-gutter) * -1);
   /* Climb into the toolbar's 18px gap so the row sits flush under the header. */
   margin-top: -16px;
   position: relative;
   z-index: 1;
   box-sizing: border-box;
-  /* Thumbs scroll inside; nothing paints past the cover edges. */
-  overflow: hidden;
+  /* Do not clip side thumbs at the cover edge — the track scrolls; the page clips the window. */
+  overflow: visible;
 }
 .profile-story-sequence-track {
   display: flex;
@@ -23,7 +25,8 @@
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
-  padding: 0;
+  /* Side inset keeps the first/last full thumb clear of the hard page clip. */
+  padding: 0 var(--contact-gutter);
   scrollbar-width: none;
 }
 .profile-story-sequence-track::-webkit-scrollbar {
