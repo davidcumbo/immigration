@@ -91,11 +91,14 @@ describe('ProfileStorySequence', () => {
     expect(source).toContain('endPrompt');
   });
 
-  it('sits tight under the toolbar and keeps tiles under the previous size', () => {
+  it('sits tight under the toolbar; each tile clips its own ring (no shared wash)', () => {
     const layout = readSource('src/components/contactProfile.css');
     const css = readSource('src/components/profileStorySequence.css');
     expect(layout).toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?padding-top:\s*6px/);
     expect(css).toContain('width: min(30vw, 104px)');
+    expect(css).toContain('overflow: hidden');
+    expect(css).toContain('contain: paint');
+    expect(css).toMatch(/\.profile-story-sequence-item\.avatar-story-ring--unseen::before[\s\S]*?animation:\s*none/);
   });
 
   it('renders nothing when there are no stories', () => {
