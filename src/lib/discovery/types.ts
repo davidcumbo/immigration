@@ -47,9 +47,9 @@
 export const DISCOVERY_MIX_ENABLED = true;
 
 /** A thing the mix can insert between the stream's items. Posts are mixed, not inserted. */
-export type DiscoveryKind = 'people' | 'communities' | 'stories' | 'shorts';
+export type DiscoveryKind = 'people' | 'communities' | 'stories' | 'shorts' | 'topics';
 
-export const DISCOVERY_KINDS: readonly DiscoveryKind[] = ['people', 'stories', 'communities', 'shorts'];
+export const DISCOVERY_KINDS: readonly DiscoveryKind[] = ['people', 'stories', 'communities', 'shorts', 'topics'];
 
 /** How much of each kind is available to place right now. Zero means "nothing loaded (yet)". */
 export type DiscoveryAvailability = Readonly<Record<DiscoveryKind, number>>;

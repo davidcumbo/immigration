@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.274** |
-| **Name** | **Upload progress flat on the page canvas** |
-| **Declared** | 2026-11-30 |
+| **Version** | **1.0.275** |
+| **Name** | **Group topics in the Home Feed** |
+| **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.275 contents
+
+- Live group topics appear between posts in the Home discovery mix (theme colour, CTA to the group chat, group name under the card)
+- Sparse threads get a platform-wide viral boost that fades as people write; membership and affinity stay primary
+- Worker `GET /api/feed/group-topics` + SQL `feed_group_topics` (no new browser DB calls)
 
 ## 1.0.274 contents
 

@@ -118,7 +118,9 @@ function gapFor(seed: number, total: number, minGap: number): number {
 
 /**
  * Weighted kind order for this slot. People stay aggressive (double weight) but no longer
- * monopolise every free slot — stories/shorts/communities still rotate in.
+ * monopolise every free slot — stories / shorts / communities / topics still rotate in.
+ * Topics stay single-weight so membership and affinity ranking decide WHICH theme, while
+ * the planner's gaps decide WHERE it lands between posts.
  */
 function kindOrder(seed: number, total: number): DiscoveryKind[] {
   const offset = Math.abs(seed + total * 3) % DISCOVERY_KINDS.length;

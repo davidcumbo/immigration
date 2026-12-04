@@ -140,6 +140,11 @@ import { handleRuntimeMemberTool } from './panfilo/runtimeTools';
 import { runRuntimeBusinessRead } from './panfilo/runtimeBusinessTools';
 import { buildRpcRequest, callUserRpc, callUserSelect, shouldUseReplicaGet } from './supabaseRpc';
 import { handleSimilarTo, similarToDeps, SIMILAR_TO_ROUTE } from './similarTo';
+import {
+  GROUP_TOPICS_FEED_ROUTE,
+  groupTopicsFeedDeps,
+  handleGroupTopicsFeed,
+} from './feed/groupTopics';
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
@@ -588,6 +593,7 @@ const GET_API_PATHS = new Set([
   SESSION_PULSE_ROUTE,
   "/api/search/suggestions",
   SIMILAR_TO_ROUTE,
+  GROUP_TOPICS_FEED_ROUTE,
   "/api/reference/geo",
   "/api/home/sidebar",
   HOME_PAGE_ROUTE,
@@ -8030,6 +8036,14 @@ const handlers = {
       }
       if (pathname === SIMILAR_TO_ROUTE && request.method === "GET") {
         return await handleSimilarTo(request, url, similarToDeps(env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        }));
+      }
+      if (pathname === GROUP_TOPICS_FEED_ROUTE && request.method === "GET") {
+        return await handleGroupTopicsFeed(request, url, groupTopicsFeedDeps(env, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),

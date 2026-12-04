@@ -27,6 +27,7 @@ import { TurismoFeedCard } from './TurismoFeedCard';
 import { TurismoJourneyFeedCard } from './TurismoJourneyFeedCard';
 import { EventFeedCard } from './EventFeedCard';
 import { CommunityHelpFeedCard } from './CommunityHelpFeedCard';
+import { GroupTopicFeedCard } from './GroupTopicFeedCard';
 import { PollFeedCard } from './PollFeedCard';
 import { AdFeedCard } from './AdFeedCard';
 import { PeopleSuggestions } from './PeopleSuggestions';
@@ -35,6 +36,8 @@ import { useCommunitySuggestions } from '../hooks/useCommunitySuggestions';
 import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
 import { PEOPLE_PER_RAIL } from '../lib/peopleSuggestions';
+import { useGroupTopicFeed } from '../hooks/useGroupTopicFeed';
+import { TOPICS_PER_SLOT } from '../lib/groupTopicFeed';
 import { useDiscoveryMix } from '../hooks/useDiscoveryMix';
 import { composeDiscoveryMix, prepareDiscoveryStream } from '../lib/discovery/compose';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
@@ -319,7 +322,7 @@ export function Feed() {
    * does — 7 067 calls at 74 ms over 36 days, 28 % of all query time — so asking for one the
    * reader is not going to be shown is the one cost not worth paying for a faster first page.
    */
-  const railsWanted = (surface: 'people' | 'communities') => mixEnabled && mix.cooldownReady(surface);
+  const railsWanted = (surface: 'people' | 'communities' | 'topics') => mixEnabled && mix.cooldownReady(surface);
   // From MOUNT, not from "the feed has N items": that is the very render in which the first page
   // is composed and its positions committed, so a rail asked for then could only ever land on page
   // two. Asked for at mount, it races the feed's own first paint (page + personal layer, two round
@@ -327,6 +330,7 @@ export function Feed() {
   // goes before the third item, and the gap does the rest.
   const suggestedPeople = usePeopleSuggestions(railsWanted('people'));
   const suggestedCommunities = useCommunitySuggestions(railsWanted('communities'));
+  const suggestedTopics = useGroupTopicFeed(railsWanted('topics'));
   // Whether followed can be told from suggested at all (hooks/useDiscoveryMix.ts): the read
   // resolved, the reader did not opt out of personalization, and their follow set fits the
   // payload's cap. Until then the feed is composed exactly as it arrives.
@@ -356,7 +360,8 @@ export function Feed() {
   // While a wanted rail is still loading, the planner must not lock page-one misses as null —
   // that used to blank people recommendations for the whole visit (laps never create new slots).
   const railsPending = (railsWanted('people') && suggestedPeople.loading)
-    || (railsWanted('communities') && suggestedCommunities.loading);
+    || (railsWanted('communities') && suggestedCommunities.loading)
+    || (railsWanted('topics') && suggestedTopics.loading);
   // Step 2: the blocks, and the sponsored cards, between the stream’s items.
   const visibleItems = useMemo(
     () => composeDiscoveryMix(prepared, {
@@ -364,14 +369,16 @@ export function Feed() {
       planner: mix.planner,
       availablePeople: mix.cooldownReady('people') ? suggestedPeople.people.length : 0,
       availableCommunities: mix.cooldownReady('communities') ? suggestedCommunities.communities.length : 0,
+      availableTopics: mix.cooldownReady('topics') ? suggestedTopics.topics.length : 0,
       peoplePerRail: PEOPLE_PER_RAIL,
       communitiesPerRail: COMMUNITIES_PER_RAIL,
+      topicsPerSlot: TOPICS_PER_SLOT,
       adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
       railsPending,
     }),
     // The planner is stable for the lifetime of this feed and the budget is memoised, so this
     // recomputes when the stream, the ads or the cadence actually change, not on every render.
-    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities, railsPending],
+    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, railsPending],
   );
 
   /**
@@ -775,6 +782,20 @@ export function Feed() {
                           dismissingId={suggestedCommunities.dismissingId}
                           joiningId={suggestedCommunities.joiningId}
                           viewerId={session?.user.id}
+                        />
+                      </Reveal>
+                    );
+                  }
+                  if (item.type === 'group_topic') {
+                    const topic = suggestedTopics.topics[item.slot * TOPICS_PER_SLOT];
+                    if (!topic) return null;
+                    return (
+                      <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
+                        <GroupTopicFeedCard
+                          priority={priority}
+                          topic={topic}
+                          viewerId={session?.user.id}
+                          className="mb-0"
                         />
                       </Reveal>
                     );
