@@ -1,11 +1,15 @@
 /**
- * Story viewer chrome (user row, captions, actions) must sit over the reflective
- * wash — never on a black strip below the mirrored card.
+ * Story viewer: reflective wash fills the card edge to edge, but always under the
+ * sharp media and chrome (avatar, name, captions, actions) — never painted over them.
  */
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const source = readFileSync(new URL('./StoryLightbox.tsx', import.meta.url), 'utf8');
+const here = dirname(fileURLToPath(import.meta.url));
+const source = readFileSync(join(here, './StoryLightbox.tsx'), 'utf8');
+const wash = readFileSync(join(here, './media/ReflectiveMediaWash.tsx'), 'utf8');
 
 describe('StoryLightbox chrome over mirror', () => {
   it('floats the action row over the wash instead of a black bar below the card', () => {
@@ -18,5 +22,12 @@ describe('StoryLightbox chrome over mirror', () => {
   it('keeps header, caption and comment peek above the floating action bar', () => {
     expect(source).toContain('bottom-[4.75rem]');
     expect(source).toContain('from-black/55 via-transparent to-black/55');
+  });
+
+  it('pins the reflective wash under the sharp media and chrome', () => {
+    expect(wash).toContain('absolute inset-0 z-0 isolate overflow-hidden');
+    expect(wash).toContain('data-testid="reflective-media-wash-root"');
+    expect(source).toContain('z-20 flex items-start justify-between');
+    expect(source).toContain('bottom-[4.75rem] z-20');
   });
 });
