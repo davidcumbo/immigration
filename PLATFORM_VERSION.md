@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.307** |
-| **Name** | **Profile sequence side thumbs unclipped** |
+| **Version** | **1.0.308** |
+| **Name** | **Story publish closes card; sequence returns** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.308 contents
+
+- Desktop story editor closes as soon as Publish is pressed (paint continues in the tray)
+- After writing a caption, tapping the photo center or the bottom-left avatar brings the sequence back
 
 ## 1.0.307 contents
 

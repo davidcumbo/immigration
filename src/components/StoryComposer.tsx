@@ -199,6 +199,8 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   // and arrives seconds later; an object URL shows the picture immediately.
   const objectUrl = useRef<string | null>(null);
   const sequenceUrls = useRef<string[]>([]);
+  /** Blocks a double tap from enqueueing the same story twice before the editor closes. */
+  const publishStarted = useRef(false);
 
   const layout = useStoryLayout(rootRef, open);
   const { data: manifest } = useCanvasManifest();
@@ -326,6 +328,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     setSequenceCollapsed(false);
     setConfirmDiscard(false);
     setHandingOff(false);
+    publishStarted.current = false;
     setError(null);
     stopPreparing();
   };
@@ -333,6 +336,13 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const close = () => {
     reset();
     onClose();
+  };
+
+  /** After the caption, bring the multi-photo filmstrip back (center tap or avatar). */
+  const revealSequenceChrome = () => {
+    captionRef.current?.blur();
+    setCaptionFocused(false);
+    setSequenceCollapsed(false);
   };
 
   const busy = handingOff;
@@ -594,12 +604,12 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   };
 
   /**
-   * Hands the story to the background publisher and closes, like the camera apps: the creator
-   * is back in the app at once, and the tray shows it being sent and then published — or why
-   * not. A video still being prepared is handed over as it is, not restarted.
+   * Hands the story to the background publisher and closes at once — on a computer the card
+   * must leave the screen when Publish is pressed (no lingering "A publicar…" panel). The tray
+   * shows send progress; a video still being prepared is handed over unfinished.
    */
   const publish = async () => {
-    if (!canPublish || !user?.id) return;
+    if (!canPublish || !user?.id || publishStarted.current) return;
     setError(null);
 
     if (mode === 'photo') {
@@ -622,34 +632,33 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         reportError(t('storySecurityTextControls'));
         return;
       }
-      setHandingOff(true);
-      try {
-        // Reverse so the first pick is the newest row — newest-first trays open on it
-        // and advance through the sequence the author chose.
-        for (const slide of storySequencePublishOrder(slides)) {
-          const main = await renderPicture({ src: slide.url, overlays: slide.overlays });
-          const paintedOk = await checkPickedImage(main);
-          if (paintedOk) {
-            setHandingOff(false);
-            reportError(t('storyPhotoUndecodable') || t('authErrPhotoCorrupt'));
-            return;
-          }
-          enqueueStoryPublish({
-            userId: user.id,
-            type: 'image',
-            description: slide.caption.trim().slice(0, STORY_TEXT_MAX_LENGTH),
-            main,
-          });
-        }
-      } catch (err) {
-        setHandingOff(false);
-        const message = err instanceof Error && err.message ? err.message : '';
-        reportError(
-          message.includes('failed to load') || message.includes('decode')
-            ? (t('storyPhotoUndecodable') || t('authErrPhotoCorrupt'))
-            : (message || t('errorPostingTourismPhoto')),
-        );
-        return;
+      publishStarted.current = true;
+      // Paint each slide in the background publisher so the editor can close immediately.
+      // Object URLs from the editor are revoked on close — prepare reads from the File.
+      const paintPhoto = renderPicture;
+      const undecodable = t('storyPhotoUndecodable') || t('authErrPhotoCorrupt');
+      for (const slide of storySequencePublishOrder(slides)) {
+        const sourceFile = slide.file;
+        const slideOverlays = slide.overlays;
+        enqueueStoryPublish({
+          userId: user.id,
+          type: 'image',
+          description: slide.caption.trim().slice(0, STORY_TEXT_MAX_LENGTH),
+          thumbnailFrom: sourceFile,
+          prepare: async ({ signal }) => {
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            const src = URL.createObjectURL(sourceFile);
+            try {
+              const main = await paintPhoto({ src, overlays: slideOverlays });
+              if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+              const paintedOk = await checkPickedImage(main);
+              if (paintedOk) throw new Error(undecodable);
+              return { main };
+            } finally {
+              URL.revokeObjectURL(src);
+            }
+          },
+        });
       }
       onPosted?.();
       guideSignal('story-published');
@@ -668,9 +677,13 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       reportError(t('storySecurityTextControls'));
       return;
     }
+    publishStarted.current = true;
     if (mode === 'video') {
       const run = prepRun.current;
-      if (!run) return;
+      if (!run) {
+        publishStarted.current = false;
+        return;
+      }
       prepRun.current = null; // the publisher owns it now: closing the editor must not stop it
       enqueueStoryPublish({
         userId: user.id,
@@ -685,26 +698,27 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         },
       });
     } else {
-      setHandingOff(true);
-      try {
-        const main = await renderPicture();
-        enqueueStoryPublish({
-          userId: user.id,
-          type: mode === 'poll' ? 'poll' : 'image',
-          description,
-          main,
-          poll: mode === 'poll' ? toCreatePollParams(pollDraft) : null,
-        });
-      } catch (err) {
-        setHandingOff(false);
-        const message = err instanceof Error && err.message ? err.message : '';
-        reportError(
-          message.includes('failed to load') || message.includes('decode')
-            ? (t('storyPhotoUndecodable') || t('authErrPhotoCorrupt'))
-            : (message || t('errorPostingTourismPhoto')),
-        );
-        return;
-      }
+      // Canvas / poll: paint in the tray so the desktop card closes on the same click.
+      const paint = renderPicture;
+      const pollParams = mode === 'poll' ? toCreatePollParams(pollDraft) : null;
+      const storyType = mode === 'poll' ? 'poll' as const : 'image' as const;
+      const undecodable = t('storyPhotoUndecodable') || t('authErrPhotoCorrupt');
+      enqueueStoryPublish({
+        userId: user.id,
+        type: storyType,
+        description,
+        poll: pollParams,
+        prepare: async ({ signal }) => {
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          const main = await paint();
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          if (storyType === 'image') {
+            const paintedOk = await checkPickedImage(main);
+            if (paintedOk) throw new Error(undecodable);
+          }
+          return { main };
+        },
+      });
     }
     onPosted?.();
     guideSignal('story-published');
@@ -901,6 +915,15 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                 data-mode={mode}
                 data-sequence={mode === 'photo' && sequence.length > 1 ? 'true' : undefined}
                 style={{ left: frameLeft, top: frameTop, width: frameW, height: frameH }}
+                onPointerDown={(event) => {
+                  if (busy) return;
+                  const target = event.target as HTMLElement | null;
+                  // Center of the editor (the photo) — not tools, text blocks, or the caption.
+                  if (target?.closest('.story-ed-chrome, .story-ed-block, .story-ed-textedit, .story-ed-poll, .story-ed-start, .story-ed-caption-wrap, button, a, input, textarea, label')) {
+                    return;
+                  }
+                  if (captionFocused || sequenceCollapsed) revealSequenceChrome();
+                }}
               >
                 {renderBackground()}
                 {captionAllowed && <div className="story-ed-caption-scrim" />}
@@ -1222,17 +1245,30 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                 className="story-ed-bar story-ed-chrome"
                 style={{ left: frameLeft, top: frameTop + frameH + STORY_BAR_GAP, width: frameW, height: STORY_BAR_HEIGHT }}
               >
-                <button
-                  type="button"
+                <div
                   className="story-ed-pill"
-                  onClick={() => void publish()}
-                  disabled={!canPublish}
                   data-idle={!canPublish && !busy ? 'true' : undefined}
-                  aria-label={`${t('publish')} — ${t('storyYourStory') || 'A sua história'}`}
                 >
-                  <Avatar src={profile?.avatar_url} alt="" userId={profile?.id} className="story-ed-avatar" />
-                  <span className="story-ed-pill-label">{pillLabel}</span>
-                </button>
+                  <button
+                    type="button"
+                    className="story-ed-pill-avatar"
+                    onClick={revealSequenceChrome}
+                    disabled={busy}
+                    aria-label={t('storySequenceExpand') || 'Mostrar sequência'}
+                    title={t('storySequenceExpand') || 'Mostrar sequência'}
+                  >
+                    <Avatar src={profile?.avatar_url} alt="" userId={profile?.id} className="story-ed-avatar" />
+                  </button>
+                  <button
+                    type="button"
+                    className="story-ed-pill-action"
+                    onClick={() => void publish()}
+                    disabled={!canPublish}
+                    aria-label={`${t('publish')} — ${t('storyYourStory') || 'A sua história'}`}
+                  >
+                    <span className="story-ed-pill-label">{pillLabel}</span>
+                  </button>
+                </div>
                 <button
                   type="button"
                   className="story-ed-send"

@@ -429,6 +429,8 @@ export function enqueueStoryPublish(input: {
   poll?: StoryPublishDraft['poll'];
   main?: File;
   prepare?: PrepareStep;
+  /** Tray thumb while `prepare` still paints the final picture. */
+  thumbnailFrom?: File | null;
 }): string {
   const record = newRecord('story', input.userId);
   record.story = {
@@ -444,7 +446,11 @@ export function enqueueStoryPublish(input: {
     pollDone: false,
     posterUploaded: false,
   };
-  return enqueue(record, { main: input.main ?? null, prepare: input.prepare ?? null });
+  return enqueue(record, {
+    main: input.main ?? null,
+    prepare: input.prepare ?? null,
+    thumbnailFrom: input.thumbnailFrom ?? null,
+  });
 }
 
 /** Stops a job and releases what the server holds for it. */
