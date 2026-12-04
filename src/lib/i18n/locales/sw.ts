@@ -2411,6 +2411,8 @@ const sw: Record<string, string> = {
   "startDiscussion": "Anzisha Mjadala",
   "viewRules": "Tazama Kanuni",
   "joinCommunity": "Jiunge na Jumuiya",
+  "groupTopicFeedLabel": "Mada ya kikundi",
+  "groupTopicFeedAccess": "Fungua gumzo",
   "groupTopics": "Mada za Kikundi",
   "generalLabel": "Jumla",
   "createNewTopic": "Unda Mada Mpya",

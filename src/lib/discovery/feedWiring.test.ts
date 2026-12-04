@@ -17,21 +17,24 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     // reader will not be shown must never be requested "optimistically" while the cadence read
     // is still in flight.
     expect(FEED).toContain(
-      "const railsWanted = (surface: 'people' | 'communities') => mixEnabled && mix.cooldownReady(surface);",
+      "const railsWanted = (surface: 'people' | 'communities' | 'topics') => mixEnabled && mix.cooldownReady(surface);",
     );
     expect(FEED).toContain("usePeopleSuggestions(railsWanted('people')");
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities')");
+    expect(FEED).toContain("useGroupTopicFeed(railsWanted('topics')");
     // And it must NOT wait for the profile read, nor for the feed to have N items, before asking:
     // the render in which the feed first has items is the render in which page one's positions
     // are committed, so a rail asked for then can only ever land on page two.
     expect(FEED).not.toContain('railsReady && mix.cooldownReady');
     expect(FEED).toContain("usePeopleSuggestions(railsWanted('people'));");
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities'));");
-    expect(FEED).not.toMatch(/railsWanted\('(people|communities)'\) && feedItems\.length/);
+    expect(FEED).toContain("useGroupTopicFeed(railsWanted('topics'));");
+    expect(FEED).not.toMatch(/railsWanted\('(people|communities|topics)'\) && feedItems\.length/);
     // While those fetches are in flight, compose must pass railsPending so the planner does
     // not lock page-one misses as null forever.
     expect(FEED).toContain('railsPending');
     expect(FEED).toContain('suggestedPeople.loading');
+    expect(FEED).toContain('suggestedTopics.loading');
   });
 
   it('keys the planners on the feed generation, not on the first item', () => {

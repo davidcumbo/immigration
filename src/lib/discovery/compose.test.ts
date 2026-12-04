@@ -38,8 +38,10 @@ function feed(budget: DiscoveryBudget = wide(), seed = 3) {
     planner,
     availablePeople: 30,
     availableCommunities: 30,
+    availableTopics: 12,
     peoplePerRail: 10,
     communitiesPerRail: 6,
+    topicsPerSlot: 1,
     adFor: () => undefined,
     ...options,
   });

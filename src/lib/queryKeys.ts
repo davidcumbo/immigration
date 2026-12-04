@@ -127,6 +127,9 @@ export const queryKeys = {
      * row. The marker is also what keeps it off the device, though its root is persisted.
      */
     shortsGrid: (viewerId: ViewerId) => viewerScoped(['feed', 'shorts-grid'], viewerId),
+    /** Live group themes for the discovery mix (Worker /api/feed/group-topics). */
+    groupTopics: (viewerId: ViewerId, limit: number) =>
+      [...viewerScoped(['feed', 'group-topics'], viewerId), limit] as const,
   },
 
   /**

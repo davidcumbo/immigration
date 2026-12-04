@@ -2417,6 +2417,8 @@ const fr: Record<string, string> = {
   "startDiscussion": "Lancer une discussion",
   "viewRules": "Voir les règles",
   "joinCommunity": "Rejoindre la communauté",
+  "groupTopicFeedLabel": "Thème du groupe",
+  "groupTopicFeedAccess": "Accéder au chat",
   "groupTopics": "Sujets du groupe",
   "generalLabel": "Général",
   "createNewTopic": "Créer un nouveau sujet",
