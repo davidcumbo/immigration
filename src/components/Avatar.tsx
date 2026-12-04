@@ -13,6 +13,7 @@ interface AvatarProps {
   /**
    * When set, a live-story ring wraps this face (Worker active-authors set).
    * Ultra-colourful while unread; muted once every live story was opened on this device.
+   * The ring is a thin static band with a clear gap around the photo — never a disc over it.
    */
   userId?: string | null;
 }
@@ -31,7 +32,8 @@ function faceClasses(className: string | undefined, withRing: boolean): string {
 
 function ringClasses(className: string | undefined, state: StoryRingState): string {
   return cn(
-    'avatar-story-ring relative inline-flex shrink-0 overflow-visible rounded-full p-[2.5px]',
+    // Outer padding = thin coloured rim only; the gap layer sits inside.
+    'avatar-story-ring relative inline-flex shrink-0 overflow-visible rounded-full',
     state === 'seen' ? 'avatar-story-ring--seen' : 'avatar-story-ring--unseen',
     className,
   );
@@ -41,8 +43,11 @@ function wrapStoryRing(state: StoryRingState, face: React.ReactNode, className?:
   if (state === 'none') return face;
   return (
     <span className={ringClasses(className, state)} data-story-ring={state}>
-      <span className="avatar-story-ring-face relative z-[1] inline-flex h-full w-full min-h-0 min-w-0 overflow-hidden rounded-full bg-background">
-        {face}
+      {/* Opaque gap between the photo and the coloured rim (reference live-story contour). */}
+      <span className="avatar-story-ring-gap">
+        <span className="avatar-story-ring-face">
+          {face}
+        </span>
       </span>
     </span>
   );

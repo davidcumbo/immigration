@@ -1529,7 +1529,8 @@ body.no-nav main {
     background: rgba(30, 30, 32, 0.92);
   }
 }
-/* Compact avatar — beat the rail's 160px utilities; keep the circle inside the tile. */
+/* Compact avatar — beat the rail's 160px utilities; keep the circle inside the tile.
+   overflow:visible so a live-story ring band is not clipped; the face itself stays round. */
 :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar {
   display: flex !important;
   flex: 0 0 auto !important;
@@ -1539,16 +1540,35 @@ body.no-nav main {
   height: var(--suggestion-avatar) !important;
   max-width: 100%;
   margin: 2px auto 0 !important;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 999px;
 }
-:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar .avatar-story-ring,
-:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar-face,
+/* Ring wrapper owns the box size; the face fills only the inner disc (never the wash). */
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar .avatar-story-ring {
+  width: var(--suggestion-avatar) !important;
+  height: var(--suggestion-avatar) !important;
+  max-width: 100%;
+  max-height: 100%;
+  box-sizing: border-box;
+  border-radius: 999px;
+}
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar > .suggestion-avatar-face,
 :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar > :is(img, div) {
   width: var(--suggestion-avatar) !important;
   height: var(--suggestion-avatar) !important;
   max-width: 100%;
   max-height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+}
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar .avatar-story-ring-gap,
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar .avatar-story-ring-face,
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar .avatar-story-ring .suggestion-avatar-face,
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar .avatar-story-ring :is(img, div) {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+  max-height: none;
   border-radius: 999px;
   object-fit: cover;
 }
@@ -1632,12 +1652,18 @@ body.no-nav main {
 }
 
 /*
- * Live-story ring on Avatar (owner 2026-12-04): ultra-colourful conic band when the
- * member has an unread live story; muted once every live story was opened on this
- * device. Content colour — not a brand accent — so every look keeps the same signal.
- * The wash lives on ::before so the face is never hue-rotated.
+ * Live-story ring on Avatar (owner 2026-12-04, tightened 2026-12-04): thin static conic
+ * rim when the member has an unread live story; muted once every live story was opened
+ * on this device. Anatomy matches the platform's reference contour:
+ *   [thin colourful rim ~2px] [opaque gap ~3px] [face]
+ * Never a disc over the photo, never animated — a spinning wash costs the feed for no signal.
+ * Content colour (not a brand accent) so every look keeps the same signal.
  */
 .avatar-story-ring {
+  --story-ring-width: 2px;
+  --story-ring-gap: 3px;
+  box-sizing: border-box;
+  padding: var(--story-ring-width);
   background: transparent;
 }
 .avatar-story-ring::before {
@@ -1663,15 +1689,39 @@ body.no-nav main {
 .avatar-story-ring--seen::before {
   background: color-mix(in srgb, var(--color-muted-foreground, #818384) 55%, transparent);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .avatar-story-ring--unseen::before {
-    animation: avatar-story-ring-spin 10s linear infinite;
-  }
+/* Opaque spacer: covers the centre of the conic so only the thin outer rim shows, and
+   keeps a clear band between that rim and the photo. */
+.avatar-story-ring-gap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--story-ring-gap);
+  border-radius: inherit;
+  background: var(--color-background, #000000);
 }
-@keyframes avatar-story-ring-spin {
-  to { transform: rotate(360deg); }
+.avatar-story-ring-face {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--color-background, #000000);
 }
 :root[data-mode="mono"] .avatar-story-ring--unseen::before {
   background: conic-gradient(from 210deg, #f0f0f0, #888, #222, #888, #f0f0f0);
-  animation: none;
+}
+/* Shorts / dark glass cards: the gap must read as the dark tile, not the page canvas. */
+:is(#root, body) .shorts-suggestion-page .suggestion-card .avatar-story-ring-gap,
+:is(#root, body) .shorts-suggestion-page .suggestion-card .avatar-story-ring-face {
+  background: #000000;
 }

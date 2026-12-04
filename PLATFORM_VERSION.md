@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.309** |
-| **Name** | **Story chrome over mirror; sequence desktop arrows** |
+| **Version** | **1.0.310** |
+| **Name** | **Static story ring around avatar** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.310 contents
+
+- Live-story indicator is a thin static coloured rim with a clear gap around the avatar (never a spinning disc over the face)
+- Shorts suggestion tiles keep the face visible inside that contour
 
 ## 1.0.309 contents
 
