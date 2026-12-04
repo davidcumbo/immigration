@@ -256,9 +256,9 @@ export const DEFAULT_SHORTS_CONFIG: ShortsConfig = Object.freeze({
  *
  * Owner 2026-12-04: no zoom/cover crop. The frame is `contain` — whole clip visible at
  * its real proportions. The media stage reaches the top of the screen and stops above
- * the comment field (ShortCard); the video is top-aligned and width-first so sides stay
- * filled when the clip is tall enough, and a shorter clip shows its real height (wash
- * below, never stretched). Camera viewfinder still uses `cover`.
+ * the comment field (ShortCard). Tall clips still fill width; short/landscape clips sit
+ * vertically centred in the stage (wash above and below), never stretched. Camera
+ * viewfinder still uses `cover`.
  */
 export function shortFitMode(width: number | null, height: number | null): 'cover' | 'contain' {
   void width;
@@ -269,12 +269,13 @@ export function shortFitMode(width: number | null, height: number | null): 'cove
 /**
  * Layout classes for the video / poster inside the Shorts canvas.
  *
- * `contain` = top-aligned, whole frame, real height (playback default).
+ * `contain` = centred, whole frame, real height (playback default — short clips float
+ * mid-stage instead of sticking to the top).
  * `cover` = full-bleed fill (camera viewfinder).
  */
 export function shortFitMediaClass(fit: 'cover' | 'contain' = shortFitMode(null, null)): string {
   if (fit === 'cover') return 'absolute inset-0 h-full w-full object-cover';
-  return 'absolute inset-x-0 top-0 h-full w-full object-contain object-top';
+  return 'absolute inset-0 h-full w-full object-contain object-center';
 }
 
 /** Human-readable duration for a caption row: 42 -> "0:42". */

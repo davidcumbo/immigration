@@ -755,7 +755,7 @@ export function ShortPlayer({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
-      {/* Top-aligned contain: wash fills leftover bands; sharp poster keeps real height. */}
+      {/* Centred contain: wash fills leftover bands; short clips sit mid-stage. */}
       {isNear && posterUrl ? (
         <>
           <ShortMediaReflectWash src={posterUrl} />

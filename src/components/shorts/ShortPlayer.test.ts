@@ -149,18 +149,18 @@ describe('ShortPlayer', () => {
     expect(host.querySelector('img')).not.toBeNull();
   });
 
-  it('top-aligns contain so the frame keeps real height with a reflective wash', async () => {
+  it('centres contain so the frame keeps real height with a reflective wash', async () => {
     await render();
     const wash = host.querySelector('[data-testid="short-reflect-wash"]')!;
     const sharpPoster = Array.from(host.querySelectorAll('img')).find((img) => img.className.includes('object-contain'))!;
     expect(wash.className).toContain('object-cover');
     expect(wash.className).toContain('blur-2xl');
     expect(video()!.className).toContain('object-contain');
-    expect(video()!.className).toContain('object-top');
+    expect(video()!.className).toContain('object-center');
     expect(video()!.className).toContain('w-full');
     expect(video()!.className).not.toContain('object-cover');
     expect(sharpPoster.className).toContain('object-contain');
-    expect(sharpPoster.className).toContain('object-top');
+    expect(sharpPoster.className).toContain('object-center');
   });
 
   it('sets src on the element itself, so a failed request is reported to the player', async () => {
@@ -510,7 +510,7 @@ describe('ShortPlayer', () => {
       expect(video()!.getAttribute('aria-label')).toBe('Estude em Lisboa');
       // Sponsored clips keep real height the same way as organic Shorts.
       expect(video()!.className).toContain('object-contain');
-      expect(video()!.className).toContain('object-top');
+      expect(video()!.className).toContain('object-center');
     });
 
     it('records nothing for the Shorts ranking — no impression, view, progress or completion', async () => {

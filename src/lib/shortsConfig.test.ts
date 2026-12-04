@@ -62,13 +62,14 @@ describe('shortFitMode', () => {
 });
 
 describe('shortFitMediaClass', () => {
-  it('top-aligns contain so the frame reaches the top and keeps real height', () => {
+  it('centres contain so short clips sit mid-stage at real height', () => {
     const cls = shortFitMediaClass('contain');
     expect(cls).toContain('object-contain');
-    expect(cls).toContain('object-top');
+    expect(cls).toContain('object-center');
+    expect(cls).toContain('inset-0');
     expect(cls).toContain('w-full');
     expect(cls).toContain('h-full');
-    expect(cls).toContain('top-0');
+    expect(cls).not.toContain('object-top');
     expect(cls).not.toContain('object-cover');
   });
 
