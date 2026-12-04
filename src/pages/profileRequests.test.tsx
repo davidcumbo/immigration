@@ -105,7 +105,6 @@ vi.mock('../lib/supabase', () => {
       case 'posts': return { data: [], count: 0, error: null };
       case 'events': return { data: [{ id: 'e1', title: 'Encontro', city: 'Lisboa', venue_name: null, event_date: '2099-01-01', start_time: null, category: null }], error: null };
       case 'reposts':
-      case 'turismo_journeys':
       case 'market_items':
       case 'bookings':
       case 'reviews':

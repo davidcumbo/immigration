@@ -90,7 +90,7 @@ const CATEGORY_TABS: readonly CategoryTab[] = [
   { id: 'events', labelKey: 'events', types: ['event'] },
   // Scholarships + institutions (business pages) + practical guides.
   { id: 'education', labelKey: 'education', types: ['scholarship', 'business', 'organization', 'blog_post'] },
-  { id: 'content', labelKey: 'contentLabel', types: ['post', 'short', 'blog_post', 'turismo_journey'] },
+  { id: 'content', labelKey: 'contentLabel', types: ['post', 'short', 'blog_post'] },
   { id: 'help', labelKey: 'help', types: ['help_request'] },
 ];
 
@@ -107,7 +107,7 @@ const INITIAL_REVEALED_GENRES = 1;
 const GENRE_FALLBACK_ORDER: readonly SearchEntityType[] = [
   'profile', 'post', 'business', 'blog_post', 'accommodation', 'job',
   'organization', 'service', 'market_item', 'community_group', 'event',
-  'scholarship', 'country', 'help_request', 'turismo_journey', 'short',
+  'scholarship', 'country', 'help_request', 'short',
 ];
 
 const TYPE_LABEL_KEYS: Record<SearchEntityType, string> = {
@@ -125,7 +125,6 @@ const TYPE_LABEL_KEYS: Record<SearchEntityType, string> = {
   post: 'postLabel',
   blog_post: 'articleLabel',
   help_request: 'help',
-  turismo_journey: 'travel',
   country: 'destination',
 };
 
@@ -147,7 +146,6 @@ function ResultIcon({ type }: { type: SearchEntityType }) {
     case 'short': return <Video size={18} className={className} />;
     case 'blog_post': return <Newspaper size={18} className={className} />;
     case 'help_request': return <HeartHandshake size={18} className={className} />;
-    case 'turismo_journey': return <Compass size={18} className={className} />;
     default: return <SearchIcon size={18} className="text-muted-foreground" />;
   }
 }
@@ -368,7 +366,7 @@ export function SearchPage() {
         return Boolean(meta?.posterPath || meta?.videoPath);
       }
       return Boolean(result.thumbnail)
-        && (result.type === 'post' || result.type === 'blog_post' || result.type === 'turismo_journey'
+        && (result.type === 'post' || result.type === 'blog_post'
           || result.type === 'market_item' || result.type === 'accommodation' || result.type === 'event');
     });
     // Shorts lead the strip when the algorithm ranked them; otherwise keep score order.

@@ -28,7 +28,7 @@ type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw';
 
 // Compact relative timestamps ("agora mesmo", "há 2min", "há 1 dia", "há 1 sem",
 // "há 2 meses", "há 2 anos"), always lowercase. Centralized here because the same logic
-// used to be copy-pasted (and buggy) in PostCard and TurismoJourneyFeedCard.
+// used to be copy-pasted (and buggy) in feed cards.
 const relativeTimeUnits: Record<RelativeTimeLanguage, {
   justNow: string;
   minute: (n: number) => string;

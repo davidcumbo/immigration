@@ -81,12 +81,11 @@ interface CommentSectionProps {
   session: Session | null;
   onClose: () => void;
   /**
-   * Which entity the thread hangs off. 'journey' swaps to the journey-specific social
-   * tables; 'short' and 'story' stay on public.comments and target their own nullable
-   * column (short_id / story_id) instead of post_id. The UI is identical for all four —
+   * Which entity the thread hangs off. 'short' and 'story' stay on public.comments and target
+   * their own nullable column (short_id / story_id) instead of post_id. The UI is identical —
    * 'story' only differs in HOW it reads the thread (see fetchComments below).
    */
-  resourceType?: 'post' | 'journey' | 'short' | 'story';
+  resourceType?: 'post' | 'short' | 'story';
   /** Lets the post card keep its own comment count in step the moment an add/delete lands, without waiting on a refetch. */
   onCommentCountChange?: (delta: number) => void;
   /** Optional per-story thread selector. Only the selected thread is fetched. */
@@ -444,22 +443,19 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const listRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const loadingMoreRef = useRef(false);
-  const isJourney = resourceType === 'journey';
   // Shorts reuse this table outright: public.comments gained a nullable short_id
   // alongside post_id (the same polymorphic shape reports/saved_items already use), so
   // threading, comment_likes and this whole sheet work unchanged. Only the target column
   // differs.
-  const commentsTable = isJourney ? 'turismo_journey_comments' : 'comments';
-  const commentLikesTable = isJourney ? 'turismo_journey_comment_likes' : 'comment_likes';
-  const commentDislikesTable = isJourney ? 'turismo_journey_comment_dislikes' : 'comment_dislikes';
-  const commentMentionsTable = isJourney ? 'turismo_journey_comment_mentions' : 'comment_mentions';
-  const resourceColumn = isJourney
-    ? 'journey_id'
-    : resourceType === 'short'
-      ? 'short_id'
-      : resourceType === 'story'
-        ? 'story_id'
-        : 'post_id';
+  const commentsTable = 'comments';
+  const commentLikesTable = 'comment_likes';
+  const commentDislikesTable = 'comment_dislikes';
+  const commentMentionsTable = 'comment_mentions';
+  const resourceColumn = resourceType === 'short'
+    ? 'short_id'
+    : resourceType === 'story'
+      ? 'story_id'
+      : 'post_id';
 
   const [mentionCandidates, setMentionCandidates] = useState<MentionCandidate[]>([]);
   const [mentionSuggest, setMentionSuggest] = useState<MentionSuggestItem[]>([]);
@@ -609,9 +605,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         // Disambiguate author→profiles: comment_mentions also links comments↔profiles
         // (many-to-many), so a bare `profiles(...)` embed returns PostgREST 300 (PGRST201)
         // and the sheet shows empty.
-        const authorEmbed = isJourney
-          ? 'author:profiles!turismo_journey_comments_author_id_fkey(full_name, avatar_url)'
-          : 'author:profiles!comments_author_id_fkey(full_name, avatar_url)';
+        const authorEmbed = 'author:profiles!comments_author_id_fkey(full_name, avatar_url)';
         const { data, error } = await (supabase as any)
           .from(commentsTable)
           .select(`*, ${authorEmbed}`)
@@ -652,9 +646,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       if (pageRows.length > 0) {
         const commentIds = pageRows.map((c) => c.id);
         try {
-          const mentionProfileEmbed = isJourney
-            ? 'profile:profiles!turismo_journey_comment_mentions_mentioned_user_id_fkey(username, full_name)'
-            : 'profile:profiles!comment_mentions_mentioned_user_id_fkey(username, full_name)';
+          const mentionProfileEmbed = 'profile:profiles!comment_mentions_mentioned_user_id_fkey(username, full_name)';
           const { data: mentionRows, error: mentionError } = await (supabase as any)
             .from(commentMentionsTable)
             .select(`comment_id, mentioned_user_id, ${mentionProfileEmbed}`)
@@ -680,12 +672,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           console.error('Error fetching comment mentions:', mentionErr);
         }
         try {
-          const blogTable = isJourney
-            ? 'turismo_journey_comment_blog_mentions'
-            : 'comment_blog_mentions';
-          const blogEmbed = isJourney
-            ? 'article:blog_posts!turismo_journey_comment_blog_mentions_article_id_fkey(title, slug)'
-            : 'article:blog_posts!comment_blog_mentions_article_id_fkey(title, slug)';
+          const blogTable = 'comment_blog_mentions';
+          const blogEmbed = 'article:blog_posts!comment_blog_mentions_article_id_fkey(title, slug)';
           const { data: blogRows, error: blogError } = await (supabase as any)
             .from(blogTable)
             .select(`comment_id, article_id, ${blogEmbed}`)
@@ -785,9 +773,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       return;
     }
 
-    const authorEmbed = isJourney
-      ? 'author:profiles!turismo_journey_comments_author_id_fkey(full_name, avatar_url)'
-      : 'author:profiles!comments_author_id_fkey(full_name, avatar_url)';
+    const authorEmbed = 'author:profiles!comments_author_id_fkey(full_name, avatar_url)';
 
     focusInFlightRef.current = true;
     void (async () => {
@@ -839,7 +825,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       }
     })();
   }, [
-    loading, focusCommentId, comments, hasMore, session, isJourney, commentsTable,
+    loading, focusCommentId, comments, hasMore, session, commentsTable,
     commentLikesTable, commentDislikesTable, resourceColumn, resourceType, postId,
   ]);
 
@@ -955,13 +941,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     }
 
     try {
-      const data = isJourney
-        ? await commentApi.createOnJourney(tempId, postId, parentId, content)
-        : resourceType === 'short'
-          ? await commentApi.createOnShort(tempId, postId, parentId, content)
-          : resourceType === 'story'
-            ? await commentApi.createOnStory(tempId, postId, parentId, content)
-            : await commentApi.createOnPost(tempId, postId, parentId, content);
+      const data = resourceType === 'short'
+        ? await commentApi.createOnShort(tempId, postId, parentId, content)
+        : resourceType === 'story'
+          ? await commentApi.createOnStory(tempId, postId, parentId, content)
+          : await commentApi.createOnPost(tempId, postId, parentId, content);
 
       setComments((prev) =>
         updateCommentInTree(prev, tempId, (c) => ({
@@ -977,7 +961,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           p_comment_id: tempId,
           p_mentioned_ids: mentionIds,
           p_link_path: mentionNotificationPath(resourceType, postId, tempId),
-          p_journey: isJourney,
+          p_journey: false,
         }).then(({ error }: { error: unknown }) => {
           if (error) console.error('Error registering comment mentions:', error);
         });
@@ -986,7 +970,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         void (supabase as any).rpc('register_comment_blog_mentions', {
           p_comment_id: tempId,
           p_article_ids: blogArticleIds,
-          p_journey: isJourney,
+          p_journey: false,
         }).then(({ error }: { error: unknown }) => {
           if (error) console.error('Error registering comment blog mentions:', error);
         });
@@ -1028,8 +1012,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     if (removed > 0) onCommentCountChange?.(-removed);
 
     try {
-      if (isJourney) await commentApi.deleteOnJourney(commentId);
-      else await commentApi.deleteOnPostOrShort(commentId);
+      await commentApi.deleteOnPostOrShort(commentId);
     } catch (err) {
       console.error('Error deleting comment:', err);
       // Delete didn't actually happen server-side — put it back.
@@ -1058,8 +1041,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     );
 
     try {
-      if (isJourney) await socialApi.journeyCommentLike(comment.id, nextLiked);
-      else await socialApi.commentLike(comment.id, nextLiked);
+      await socialApi.commentLike(comment.id, nextLiked);
     } catch (err) {
       console.error('Error toggling comment like:', err);
       setComments((prev) =>
@@ -1099,8 +1081,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     );
 
     try {
-      if (isJourney) await socialApi.journeyCommentDislike(comment.id, nextDisliked);
-      else await socialApi.commentDislike(comment.id, nextDisliked);
+      await socialApi.commentDislike(comment.id, nextDisliked);
     } catch (err) {
       console.error('Error toggling comment dislike:', err);
       setComments((prev) =>

@@ -80,9 +80,10 @@ describe('presentSavedItem', () => {
     expect(view).toMatchObject({ image: 'https://immitrip.com/media/s.jpg', context: 'Porto, Portugal', destination: `/accommodations/${STAY}` });
   });
 
-  it("never uses a journey's video file as a picture", () => {
-    const view = presentSavedItem(row({ item_type: 'journey', journey_id: POST, journey: { title: 'Rota', media_url: 'https://immitrip.com/media/v.mp4' } }));
-    expect(view.image).toBe('');
+  it('legacy journey rows read as unavailable', () => {
+    const view = presentSavedItem(row({ item_type: 'journey', journey_id: POST }));
+    expect(view.available).toBe(false);
+    expect(view.destination).toBeNull();
   });
 
   it('opens a group message in its group, and a direct message with the other person', () => {

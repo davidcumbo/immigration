@@ -47,7 +47,6 @@ const FILTER_LABEL_KEY: Record<SavedFilter, string> = {
   products: 'savedFilterProducts',
   jobs: 'savedFilterJobs',
   stays: 'savedFilterStays',
-  journeys: 'savedFilterJourneys',
   messages: 'savedFilterMessages',
 };
 

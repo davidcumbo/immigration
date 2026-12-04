@@ -25,7 +25,7 @@ export function commentIdFromSearch(value: string | null | undefined): string | 
  * grow a stable deep link.
  */
 export function mentionNotificationPath(
-  resourceType: 'post' | 'journey' | 'short' | 'story',
+  resourceType: 'post' | 'short' | 'story',
   resourceId: string,
   commentId: string,
 ): string | null {

@@ -141,7 +141,7 @@ export function separateEventAndHelpGroups(items: readonly HomeFeedItem[]): Home
     let inserted = false;
     for (let index = result.length - 1; index >= 0; index -= 1) {
       const here = result[index]!;
-      if (here.type !== 'post' && here.type !== 'turismo_journey' && here.type !== 'turismo_group') continue;
+      if (here.type !== 'post' && here.type !== 'turismo_group') continue;
       const after = result[index + 1];
       if (after && isEventHelpPair(item.type, after.type)) continue;
       if (isEventHelpPair(here.type, item.type)) continue;
@@ -281,7 +281,6 @@ export interface ComposeContext {
 
 function itemAuthor(item: HomeFeedItem): string | null {
   if (item.type === 'post') return item.authorUserId ?? null;
-  if (item.type === 'turismo_journey') return item.author?.id ?? null;
   return null;
 }
 

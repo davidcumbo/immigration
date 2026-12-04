@@ -11,7 +11,6 @@ import {
   homeFirstPageAnswer,
   homeStripsVerdict,
   isLatestHomeFirstPage,
-  journeyAnswerOf,
   overlayAnswerOf,
   resetHomeAggregator,
   settleHomeFirstPage,
@@ -169,33 +168,6 @@ describe('fetchHomePage', () => {
   it('maps the overlay into the feed\'s answer shape', () => {
     expect(overlayAnswerOf(PAYLOAD)).toEqual({ stamped: ['p1'], reposted: [], saved: [], blocked: ['u9'], order: ['p1'], storyOrder: ['s1'] });
     expect(overlayAnswerOf({ ...PAYLOAD, overlay: { ...PAYLOAD.overlay, order: [], story_order: [] } })).toMatchObject({ order: null, storyOrder: null });
-  });
-});
-
-describe('journeyAnswerOf — the journey cards\' state the aggregator carried', () => {
-  const J1 = '00000000-0000-4000-8000-000000000001';
-  const J2 = '00000000-0000-4000-8000-000000000002';
-  const carrying = (journeys: unknown) => ({ ...PAYLOAD, overlay: { ...PAYLOAD.overlay, journeys } }) as HomePagePayload;
-
-  it('reads it, kept to the journeys on the page — the counters are on the rows, not here', () => {
-    const answer = journeyAnswerOf(carrying({ stamped: [J1, 'p1'], reposted: [], saved: [J2] }), [J1, J2]);
-    expect(answer).toEqual({ stamped: [J1], reposted: [], saved: [J2], counts: new Map() });
-  });
-
-  it('not carried (an older Worker, the migration not applied) is null: the Feed asks once for the page', () => {
-    expect(journeyAnswerOf(PAYLOAD, [J1])).toBeNull();
-    expect(journeyAnswerOf(carrying(null), [J1])).toBeNull();
-  });
-
-  it('a shape not to trust is null too — never an empty answer that unstamps everything', () => {
-    for (const journeys of [[], 'x', { stamped: [J1] }, { stamped: J1, reposted: [], saved: [] }, { stamped: [1], reposted: [], saved: [] }]) {
-      expect(journeyAnswerOf(carrying(journeys), [J1])).toBeNull();
-    }
-  });
-
-  it('a payload without it is still a served page', async () => {
-    expect((await fetchHomePage('jwt', null, [], transport(200, PAYLOAD))).kind).toBe('served');
-    expect((await fetchHomePage('jwt', null, [], transport(200, carrying({ stamped: [], reposted: [], saved: [] })))).kind).toBe('served');
   });
 });
 

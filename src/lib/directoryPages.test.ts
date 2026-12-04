@@ -13,7 +13,6 @@ vi.mock('./supabase', () => ({ supabase: { from: (table: string) => { calls.push
 
 import { SCHOLARSHIP_COLUMNS, fetchScholarshipsPage, matchesLevel } from './scholarshipsDirectory';
 import { ACCOMMODATION_CARD_COLUMNS, ACCOMMODATION_PAGE_COLUMNS, fetchAccommodationsPage, matchesType } from './accommodationsDirectory';
-import { JOURNEY_COLUMNS, fetchJourney, fetchJourneysPage } from './journeysDirectory';
 import { readSource } from '../test/readSource';
 
 beforeEach(() => { calls.length = 0; rows = []; });
@@ -82,28 +81,3 @@ describe('accommodations, a page at a time', () => {
   });
 });
 
-describe('journeys, a page at a time', () => {
-  const LIST = readSource('src/components/TurismoJourneyList.tsx');
-
-  it('newest first, by range, with their authors', async () => {
-    expect(JOURNEY_COLUMNS).toContain('profiles:user_id(full_name, avatar_url)');
-    rows = [{ id: 'j1', user_id: 'u1', title: 'Lisboa', description: null, objective: null, media_url: null, status: 'published', created_at: null, updated_at: null, profiles: { full_name: 'Ana', avatar_url: null } }];
-    const [journey] = await fetchJourneysPage({ from: 0, to: 23 });
-    expect(journey).toMatchObject({ id: 'j1', user_name: 'Ana' });
-    expect(calls).toContainEqual(['order', ['created_at', { ascending: false }]]);
-    expect(calls).toContainEqual(['range', [0, 23]]);
-  });
-
-  it('a linked journey is read by its id', async () => {
-    rows = [];
-    expect(await fetchJourney('j9')).toBeNull();
-    expect(calls).toContainEqual(['eq', ['id', 'j9']]);
-  });
-
-  it('the grid: viewer-scoped (it holds the reader\'s drafts), cards while loading, no whole-table read', () => {
-    expect(LIST).toContain('queryKey: queryKeys.turismo.journeys(currentUserId),');
-    expect(LIST).not.toContain('const fetchJourneys = async');
-    expect(LIST).not.toContain('<Loader2 className="animate-spin text-accent" size={32} />');
-    expect(LIST).toContain('<DirectoryFooter {...directory} />');
-  });
-});

@@ -36,7 +36,6 @@ describe('the save prompt store', () => {
     for (const file of [
       'src/components/PostCard.tsx',
       'src/components/shorts/ShortCard.tsx',
-      'src/components/TurismoJourneyFeedCard.tsx',
       'src/pages/JobsPage.tsx',
       'src/pages/AccommodationsPage.tsx',
     ]) {

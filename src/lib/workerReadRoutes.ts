@@ -64,7 +64,6 @@ export const WORKER_READ_ROUTES_ENABLED = true;
  *
  * LIVE POLICY AUDIT COMPLETED, project aqntoiismiwfjnknjhyk, 2026-09-01:
  *   posts: approved OR author OR admin/staff       -> SQL forces approved
- *   turismo_journeys: published OR owner           -> SQL forces published/null
  *   business_profiles/services: active OR owner/admin/staff -> SQL forces active
  *   community_groups/events/countries: invariant SELECT
  *   event_participants: viewer/admin/organizer/permission dependent

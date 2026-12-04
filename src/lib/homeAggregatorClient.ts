@@ -21,7 +21,6 @@
  */
 
 import type { FeedOverlayAnswer } from './feedOverlay';
-import { parseJourneyViewerState, type JourneyViewerAnswer } from './journeyViewerState';
 import { platformUrl } from './platform';
 
 export const HOME_PAGE_ROUTE = '/api/home/page';
@@ -59,8 +58,6 @@ export interface HomePagePayload {
   };
   overlay: {
     stamped: string[]; reposted: string[]; saved: string[]; blocked: string[]; order: string[]; story_order: string[];
-    /** The viewer's state on the page's journey cards, when the Worker carried it (worker/feed/aggregator.ts). */
-    journeys?: { stamped: string[]; reposted: string[]; saved: string[] };
   };
   stories: Array<Record<string, unknown> & { id: string; user_id: string }>;
   /**
@@ -378,22 +375,6 @@ export async function fetchHomePage(
     return { kind: 'served', payload: body };
   } finally {
     clearTimeout(timer);
-  }
-}
-
-/**
- * The viewer's state on the page's journey cards, as the aggregator carried it — or null when it
- * did not (an older Worker, migration 20261009271000 not applied) or not in a shape to trust: the
- * Feed then asks journey_viewer_state once for the page. Kept to the ids asked about. The live
- * counters are not here: the Worker laid them on the journey rows themselves.
- */
-export function journeyAnswerOf(payload: HomePagePayload, askedIds: readonly string[]): JourneyViewerAnswer | null {
-  const carried: unknown = payload.overlay.journeys;
-  if (carried === undefined || carried === null) return null;
-  try {
-    return parseJourneyViewerState(carried, askedIds);
-  } catch {
-    return null;
   }
 }
 

@@ -40,8 +40,6 @@ import { PostCarousel } from '../components/PostCarousel';
 import { ShareMenu } from '../components/ShareMenu';
 import { UserActionMenu } from '../components/UserActionMenu';
 import { CompanionsListSheet } from '../components/CompanionsListSheet';
-import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
-import { applyJourneyState, journeyViewerStateQueryOptions } from '../lib/journeyViewerState';
 import { useAuth } from '../lib/AuthContext';
 import { useAccompanyRelationship } from '../hooks/useAccompanyRelationship';
 import { fetchProfileView } from '../lib/profileViewClient';
@@ -654,101 +652,6 @@ export function ProfilePage() {
     staleTime: 1000 * 60,
   });
   const pageShortTokens = useShortPosterTokens(pageShorts);
-
-  const { data: userJourneys, isLoading: loadingJourneys } = useQuery({
-    ...publicContentQueryOptions(),
-    queryKey: queryKeys.profiles.journeys(effectiveId),
-    queryFn: async ({ signal }) => {
-      if (!effectiveId) return [];
-      let data: any[] | null = (await readProfileView())?.journeys ?? null;
-      if (data === null) {
-        // Cancelled if the visitor navigates away before this resolves — a
-        // profile visit that immediately bounces to another page no longer
-        // leaves this fetch running to completion for a component that has
-        // already unmounted. postgrest-js supports this directly.
-        let journeyQuery = supabase
-          .from('turismo_journeys')
-          .select(`
-            *,
-            profiles:user_id (
-              full_name,
-              avatar_url,
-              role
-            )
-          `)
-          .eq('user_id', effectiveId)
-          .abortSignal(signal);
-
-        // SECURITY FIX: this used to fetch every journey regardless of viewer —
-        // drafts included — and rely ENTIRELY on filteredJourneys below to hide
-        // them from anyone but the owner. The filter ran only in the render, so
-        // the raw, unfiltered response (another user's unpublished drafts) still
-        // reached and sat in every visitor's browser and React Query cache,
-        // reachable by inspecting either one — the data was transmitted and
-        // cached, merely not painted. Filtering here means a draft never leaves
-        // the database for a visitor who is not its owner. Matches
-        // filteredJourneys' exact predicate: `status === 'published' || !status`.
-        if (!isOwnProfile) {
-          journeyQuery = journeyQuery.or('status.eq.published,status.is.null');
-        }
-
-        const res = await journeyQuery.order('created_at', { ascending: false });
-        if (res.error) throw res.error;
-        data = res.data;
-      }
-
-      return (data || []).map((j: any) => {
-        const authorName = j.profiles?.full_name || t('anonymous') || t('userSingular');
-        const handle = `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`;
-        return {
-          id: j.id,
-          type: 'turismo_journey',
-          author: {
-            id: j.user_id,
-            name: authorName,
-            handle: handle,
-            avatar: j.profiles?.avatar_url || '',
-            isVerified: j.profiles?.role === 'admin',
-          },
-          title: j.title,
-          description: j.description,
-          objective: j.objective,
-          image: j.media_url,
-          // The row already carries its counters: the card used to read them again, one
-          // request per card. journey_viewer_state's live numbers replace these when it answers.
-          likes: j.likes_count || 0,
-          comments: j.comments_count || 0,
-          reposts: j.reposts_count || 0,
-          timestamp: j.created_at,
-          status: j.status
-        };
-      });
-    },
-    enabled: !!effectiveId && !!sessionUser,
-  });
-
-  const filteredJourneys = React.useMemo(() => {
-    if (!userJourneys) return [];
-    if (isOwnProfile) return userJourneys;
-    return userJourneys.filter((j: any) => j.status === 'published' || !j.status);
-  }, [userJourneys, isOwnProfile]);
-
-  // The viewer's stamps/reposts/saves on these journeys and their live counters: ONE request for
-  // the whole list (lib/journeyViewerState.ts), and only once the journey tab is on screen — the
-  // cards read nothing of their own, where each used to make four requests when it mounted.
-  const journeyStateQuery = journeyViewerStateQueryOptions(
-    session?.user?.id,
-    effectiveId,
-    filteredJourneys.map((journey: any) => journey.id),
-  );
-  const { data: journeyState } = useQuery({
-    ...journeyStateQuery,
-    enabled: journeyStateQuery.enabled && shownTab === 'journey',
-  });
-  const journeysWithState = React.useMemo(
-    () => applyJourneyState(filteredJourneys, journeyState),
-    [filteredJourneys, journeyState],
-  );
 
   // "My CV": the id of this member's Professional Profile, only when they made it public
   // (talent_profile_public_cv). Anything else — private, recruiters only, none — hides the button.
@@ -1809,7 +1712,7 @@ export function ProfilePage() {
                 )}
                 {shownTab === 'journey' && (
                   <div className="space-y-6">
-                    {isOwnProfile && (
+                    {!sessionUser ? signInBlock : isOwnProfile ? (
                       <div className="contact-profile-tab-cards">
                         <UiSectionLabel>{t('journeyWithPanfilo')}</UiSectionLabel>
                         <section className="ui-card ui-card--padded ui-card--flush ui-liquid">
@@ -1824,44 +1727,12 @@ export function ProfilePage() {
                           </div>
                         </section>
                       </div>
-                    )}
-                    {/* Journeys List */}
-                    {!sessionUser ? signInBlock : (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-center border-b border-border pb-3">
-                        <h3 className="w-full text-center text-sm font-bold text-foreground">
-                          {isOwnProfile ? 'As Minhas Jornadas Interativas' : 'Jornadas Interativas / Experiências'}
-                        </h3>
-                      </div>
-
-                      {loadingJourneys ? (
-                        <div className="space-y-4">
-                          <Skeleton className="h-40 w-full rounded-sm" />
-                          <Skeleton className="h-40 w-full rounded-sm" />
-                        </div>
-                      ) : filteredJourneys.length > 0 ? (
-                        <div className="flex flex-col gap-1 sm:gap-[10px]">
-                          {journeysWithState.map((journey: any) => (
-                            <div key={journey.id} className="relative">
-                              {isOwnProfile && journey.status === 'draft' && (
-                                <div className="absolute top-2.5 right-2.5 z-20 bg-surface border border-border text-muted-foreground text-xs font-semibold px-2 py-0.5 rounded-sm">
-                                  {t('draft')}
-                                </div>
-                              )}
-                              <TurismoJourneyFeedCard journey={journey} session={session} className="mb-0" />
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <UiEmptyState
-                          className="ui-card--flush ui-liquid"
-                          icon={<Compass size={26} />}
-                          title={isOwnProfile
-                            ? 'Ainda não publicou nenhuma teia interativa ou experiência.'
-                            : 'Este usuário ainda não publicou nenhuma teia interativa ou experiência.'}
-                        />
-                      )}
-                    </div>
+                    ) : (
+                      <UiEmptyState
+                        className="ui-card--flush ui-liquid"
+                        icon={<Compass size={26} />}
+                        title={t('journeyPanfiloDescription') || 'O Painel de Viagem deste membro é privado.'}
+                      />
                     )}
                   </div>
                 )}

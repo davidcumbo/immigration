@@ -29,7 +29,7 @@ import { readSearchCache, searchCacheKey, writeSearchCache } from './searchResul
 export type SearchEntityType =
   | 'profile' | 'post' | 'community_group' | 'business' | 'organization' | 'service' | 'job'
   | 'accommodation' | 'scholarship' | 'event' | 'market_item' | 'short'
-  | 'blog_post' | 'help_request' | 'turismo_journey' | 'country';
+  | 'blog_post' | 'help_request' | 'country';
 
 export type SearchGroup =
   | 'people' | 'communities' | 'opportunities' | 'commerce' | 'places' | 'events' | 'content' | 'help';

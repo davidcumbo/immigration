@@ -178,11 +178,6 @@ export const queryKeys = {
     config: (viewerId: ViewerId) => viewerScoped(['shorts', 'config'], viewerId),
   },
 
-  /** The journeys grid: published journeys and the reader's own drafts, so viewer-scoped. */
-  turismo: {
-    journeys: (viewerId: ViewerId) => viewerScoped(['turismo', 'journeys'], viewerId),
-  },
-
   messages: {
     all: ['messages'] as const,
     supportContact: () => ['messages', 'support-contact'] as const,
@@ -203,19 +198,8 @@ export const queryKeys = {
     posts: (profileId: string) => ['profiles', 'posts', profileId] as const,
     reposts: (profileId: string) => ['profiles', 'reposts', profileId] as const,
     repostedShorts: (profileId: string) => ['profiles', 'reposted-shorts', profileId] as const,
-    journeys: (profileId: string) => ['profiles', 'journeys', profileId] as const,
     /** The upcoming events of a country, by the name a profile stores — a profile's cover slides. */
     coverEvents: (countryName: string) => ['profiles', 'cover-events', countryName] as const,
-    /**
-     * The viewer's stamps/reposts/saves on a profile's journey cards, and their counters
-     * (lib/journeyViewerState.ts). Viewer-scoped — it is a statement about this viewer — with
-     * the profile and the ids after the viewer, so a toggle can write through every list this
-     * viewer holds by the `journeyStateForViewer` prefix. Never persisted ('profiles' is not on
-     * the allowlist).
-     */
-    journeyStateForViewer: (viewerId: ViewerId) => viewerScoped(['profiles', 'journey-state'], viewerId),
-    journeyState: (viewerId: ViewerId, profileId: string, journeyIds: readonly string[]) =>
-      [...viewerScoped(['profiles', 'journey-state'], viewerId), profileId, journeyIds.join(',')] as const,
     /** Private to the viewer, never persisted. */
     saved: (viewerId: ViewerId) => viewerScoped(['profiles', 'saved'], viewerId),
     joinedGroups: (viewerId: ViewerId) => viewerScoped(['profiles', 'joined-groups'], viewerId),

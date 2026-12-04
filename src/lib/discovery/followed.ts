@@ -42,8 +42,6 @@ export function createFollowedTest(
         const author = item.authorId ?? item.posts?.[0]?.user_id ?? null;
         return Boolean(author && users.has(author));
       }
-      case 'turismo_journey':
-        return Boolean(item.author?.id && users.has(item.author.id));
       default:
         // Events, help requests and the platform's own rails belong to nobody in particular:
         // they are not discovery and not followed, and the budget ignores them.
@@ -52,18 +50,17 @@ export function createFollowedTest(
   };
 }
 
-/** The reader's own posts, journeys and story rows. */
+/** The reader's own posts and story rows. */
 export function createOwnTest(viewerId: string | undefined): (item: FeedItemLike) => boolean {
   if (!viewerId) return () => false;
   return (item) => {
     if (!item) return false;
     if (item.type === 'turismo_group') return (item.authorId ?? item.posts?.[0]?.user_id) === viewerId;
-    if (item.type === 'turismo_journey') return item.author?.id === viewerId;
     return item.authorUserId === viewerId;
   };
 }
 
 /** The item kinds the inventory is measured over — the ones that have an owner. */
 export function isOwnedFeedItem(item: FeedItemLike): boolean {
-  return item.type === 'post' || item.type === 'turismo_group' || item.type === 'turismo_journey';
+  return item.type === 'post' || item.type === 'turismo_group';
 }

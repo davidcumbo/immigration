@@ -138,12 +138,8 @@ export const socialApi = {
     authedWorkerPost<ToggleResult>('/api/social/short-repost', { shortId, desiredState }),
   commentLike: (commentId: string, desiredState: boolean) =>
     authedWorkerPost<ToggleResult>('/api/social/comment-like', { commentId, desiredState }),
-  journeyCommentLike: (commentId: string, desiredState: boolean) =>
-    authedWorkerPost<ToggleResult>('/api/social/journey-comment-like', { commentId, desiredState }),
   commentDislike: (commentId: string, desiredState: boolean) =>
     authedWorkerPost<ToggleResult>('/api/social/comment-dislike', { commentId, desiredState }),
-  journeyCommentDislike: (commentId: string, desiredState: boolean) =>
-    authedWorkerPost<ToggleResult>('/api/social/journey-comment-dislike', { commentId, desiredState }),
 };
 
 export interface CommentCreateResult {
@@ -164,12 +160,8 @@ export const commentApi = {
     authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, shortId, parentId, content }),
   createOnStory: (id: string, storyId: string, parentId: string | null, content: string) =>
     authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, storyId, parentId, content }),
-  createOnJourney: (id: string, journeyId: string, parentId: string | null, content: string) =>
-    authedWorkerPost<CommentCreateResult>('/api/social/journey-comment', { id, journeyId, parentId, content }),
   deleteOnPostOrShort: (commentId: string) =>
     authedWorkerPost<{ success: true }>('/api/social/comment-delete', { commentId }),
-  deleteOnJourney: (commentId: string) =>
-    authedWorkerPost<{ success: true }>('/api/social/journey-comment-delete', { commentId }),
 };
 
 export interface MessageSendResult {
