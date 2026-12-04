@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.316** |
-| **Name** | **Shorts top-aligned above comment** |
+| **Version** | **1.0.318** |
+| **Name** | **Shorts width-first, no cover zoom** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.318 contents
+
+- Shorts use width-first contain: sides flush to the phone edges, no cover zoom
+- Short/landscape clips sit vertically centred at real height; wash fills leftover bands
 
 ## 1.0.316 contents
 
