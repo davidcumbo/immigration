@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.299** |
-| **Name** | **Profile sequence opens feed story viewer** |
+| **Version** | **1.0.300** |
+| **Name** | **Per-tile profile sequence ring** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.300 contents
+
+- Live-story conic ring is clipped to each sequence thumb (independent contour, no shared wash behind the row)
 
 ## 1.0.299 contents
 
