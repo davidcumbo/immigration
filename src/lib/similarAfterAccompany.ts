@@ -19,7 +19,7 @@
  */
 
 import { platformUrl } from './platform';
-import { supabase } from './supabase';
+import { freshAccessToken } from './freshAccessToken';
 import { normalizePeopleSuggestions, PEOPLE_SUGGESTIONS_LIMIT, type SuggestedPerson } from './peopleSuggestions';
 import { fetchRecommendations } from './recommendations/client';
 import type { RecItem } from './recommendations/types';
@@ -118,11 +118,10 @@ function isRecItem(value: unknown): value is RecItem {
   );
 }
 
-async function resolveAccessToken(passed?: string | null): Promise<string | null> {
+async function resolveAccessToken(passed?: string | null, viewerId?: string | null): Promise<string | null> {
   if (passed) return passed;
   try {
-    const { data } = await supabase.auth.getSession();
-    return data.session?.access_token ?? null;
+    return await freshAccessToken(viewerId ?? undefined);
   } catch {
     return null;
   }
@@ -162,7 +161,7 @@ async function loadSimilarToSeed(
   viewerId: string,
   limit = SIMILAR_AFTER_LIMIT,
 ): Promise<SuggestedPerson[]> {
-  const token = await resolveAccessToken(accessToken);
+  const token = await resolveAccessToken(accessToken, viewerId);
   try {
     if (token) {
       const similar = await fetchSimilarFromWorker(seedId, token, viewerId, limit);

@@ -404,14 +404,14 @@ describe('Short card author: the person, followed through the one accompany rela
 
   it('asks the shared hook about the author, seeded with the row\'s own answer, and offers no badge while accompanying', async () => {
     await render();
-    expect(mocks.accompanyArgs).toEqual(['author', 'for_you', { includeCounts: false, seed: { following: true } }]);
+    expect(mocks.accompanyArgs).toEqual(['author', 'for_you', { includeCounts: false, seed: { following: true }, displayName: 'Visto Fácil' }]);
     expect(button('accompany')).toBeNull();
   });
 
   it('the badge accompanies the author through the hook and reports the follow as engagement', async () => {
     mocks.accompany = { isAccompanying: false, busy: false, accompany: vi.fn(async () => undefined) };
     await render({ overrides: { viewer_following: false } });
-    expect(mocks.accompanyArgs[2]).toEqual({ includeCounts: false, seed: { following: false } });
+    expect(mocks.accompanyArgs[2]).toEqual({ includeCounts: false, seed: { following: false }, displayName: 'Visto Fácil' });
     act(() => button('accompany')!.click());
     await flush();
     expect(mocks.accompany.accompany).toHaveBeenCalledTimes(1);
@@ -430,10 +430,12 @@ describe('Short card caption: never changes under a finger', () => {
     .find((node) => node.textContent === 'Visto Fácil')!
     .closest('div.absolute')!;
 
-  it('draws the name bold and the description in regular weight', async () => {
+  it('draws the Business page name in regular weight and the description in regular weight', async () => {
     await render({ overrides: { caption: 'Como tirar o visto' } });
     const name = [...host.querySelectorAll('a[href="/profile/author"] span')].find((node) => node.textContent === 'Visto Fácil')!;
-    expect(name.className).toContain('font-bold');
+    // Organic Shorts: Business page name is smaller and not bold (owner, 2026-11-15).
+    expect(name.className).toContain('font-normal');
+    expect(name.className).not.toMatch(/font-(semibold|bold|black)/);
     const description = [...host.querySelectorAll('p')].find((node) => node.textContent === 'Como tirar o visto')!;
     expect(description.className).toContain('font-normal');
     expect(description.className).not.toMatch(/font-(semibold|bold|black)/);

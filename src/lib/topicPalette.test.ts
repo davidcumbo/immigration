@@ -44,10 +44,13 @@ describe('topic colours', () => {
     expect(skin['--topic-fill']).toBe('#e11d48');
     expect(skin['--topic-fill-ink']).toBe('#ffffff');
     const page = readFileSync('src/pages/ChatGroupPage.tsx', 'utf8');
-    expect(page).toContain('className="topic-search ');
+    // Topic find uses the shared SearchField (filled), not a one-off topic-search input.
+    expect(page).toContain('variant="filled"');
+    expect(page).toContain('searchMessagesInTopicPlaceholder');
     expect(page).not.toContain('bg-background border border-border rounded-xl px-3 py-1.5');
     const css = readFileSync('src/pages/topicChatSkin.css', 'utf8');
-    expect(css).toContain('background: var(--topic-fill)');
+    // Reply bar (and related chrome) mix the topic fill with its ink — never a white box.
+    expect(css).toContain('background: color-mix(in srgb, var(--topic-fill) 82%, var(--topic-fill-ink))');
     expect(css).toContain('box-shadow: 0 100px 0 100px var(--topic-bg)');
     expect(css).toContain('min-height: 48px');
     expect(css).toContain('border-radius: 18px');

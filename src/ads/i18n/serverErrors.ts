@@ -184,6 +184,15 @@ export const SERVER_MESSAGES: readonly string[] = [
   'the video is longer than allowed',
   'the poster must be an image uploaded to this account',
   'upload an image or a video for this ad',
+  // Money boost / leads / pixel retarget (20261115020000)
+  'promote post is switched off',
+  'invalid name',
+  'invalid email',
+  'invalid phone',
+  'invalid placement',
+  'this ad is not collecting leads',
+  'not available',
+  'invalid engaged page id',
   // ── Worker (worker/ads) ──
   'Card payments are not configured yet.',
   'Card payment is not available for this account.',
@@ -213,6 +222,7 @@ export const SERVER_MESSAGES: readonly string[] = [
   'The video could not be read.',
   'The video could not be read. Upload an MP4 (H.264) video.',
   'This video is not prepared for delivery (H.264/AAC, up to 720p and 30 fps). Choose it again in the Manager so it is prepared before upload.',
+  'A thumbnail is required for every video ad.',
 ];
 
 /** `server.<words_joined_by_underscores>` — stable, readable, and identical for the SQL "not found"

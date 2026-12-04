@@ -79,6 +79,7 @@ beforeEach(() => {
   HTMLMediaElement.prototype.pause = vi.fn();
   HTMLMediaElement.prototype.load = vi.fn();
   localStorage.removeItem('himmih-data-saver');
+  localStorage.removeItem('himmih-data-auto');
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -100,6 +101,9 @@ describe('ShortPlayer', () => {
     } finally { vi.unstubAllGlobals(); }
   });
   it('buffers one second of the next Short on 3G, then stops fetching', async () => {
+    // Automatic data management would treat 3G as saver-on (no next card). Turn it off so
+    // this asserts the opening-second buffer path itself.
+    localStorage.setItem('himmih-data-auto', 'false');
     vi.stubGlobal('navigator', Object.create(navigator, { connection: { value: { effectiveType: '3g', downlink: 1 } } }));
     try {
       await render({ isActive: false, isNext: true });
@@ -113,6 +117,8 @@ describe('ShortPlayer', () => {
   });
 
   it('does not autoplay while data saver is on, and a tap still starts it', async () => {
+    // Member switch only applies when automatic management is off.
+    localStorage.setItem('himmih-data-auto', 'false');
     localStorage.setItem('himmih-data-saver', 'true');
     const play = vi.fn(() => Promise.resolve());
     HTMLMediaElement.prototype.play = play;

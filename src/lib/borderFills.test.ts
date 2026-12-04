@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
  * the few shapes below that hold no words.
  */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const LINE = /(?:^|[\s'"`])(?:h-px|w-px|h-\[1px\]|w-\[1px\]|h-0\.5|h-1|gap-\[[\d.]+px\])(?=[\s'"`]|$)/;
+const LINE = /(?:^|[\s'"`])(?:h-px|w-px|h-\[1px\]|w-\[1px\]|h-0\.5|w-0\.5|h-1|gap-\[[\d.]+px\])(?=[\s'"`]|$)/;
 const ALLOWED: Array<[file: string, snippet: string, why: string]> = [
   ['src/components/ui/Switch.tsx', "'bg-border'", 'the track of an unchecked switch: it must show, in high contrast too'],
   ['src/components/Avatar.tsx', 'flex items-center justify-center bg-border', 'the no-photo disc around a glyph (coverflowGallery.css restates its colour)'],

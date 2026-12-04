@@ -62,11 +62,13 @@ describe('one Home shape before and after the data', () => {
   });
 
   it('the stories gallery draws inside the shared frame, with the shared skeleton cards', () => {
-    expect(COVERFLOW).toContain('<StoriesStripFrame empty={ready && slides.length === 0 && blockAnswer !== undefined}>');
+    expect(COVERFLOW).toMatch(/<StoriesStripFrame\s+empty=\{ready && slides\.length === 0 && blockAnswer !== undefined\}\s+collapsed=\{idleCollapsed\}\s*>/);
     expect(COVERFLOW).toContain('<StoriesStripSkeletonCards />');
     // No stories (the owner, 2026-10-24): on a phone the band keeps only the mode bar's 48px, and
     // its "no stories" message shows from `sm` up only.
-    expect(SHELL).toContain("empty ? 'h-[54px] sm:h-[172px]' : 'h-[140px] sm:h-[172px]'");
+    // Empty or idle-collapsed both shrink to the mode-bar height on a phone.
+    expect(SHELL).toContain("const shrink = empty || collapsed;");
+    expect(SHELL).toContain("shrink ? 'h-[54px] sm:h-[172px]' : 'h-[140px] sm:h-[172px]'");
     expect(COVERFLOW).toContain('className="home-stories-empty w-full h-full hidden sm:flex flex-col items-center justify-center gap-2 sm:gap-3"');
     expect(SHELL).toMatch(/<StoriesStripFrame>\s*<StoriesStripSkeletonCards \/>/);
   });

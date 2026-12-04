@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { DashCard, DashGrid } from '../dashboard/DashKit';
-import { useAuth } from '../lib/AuthContext';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { EMPTY_SELLER, readLegalSeller, saveLegalSeller } from '../lib/legalSellerClient';
 import type { PublicSeller } from '../content/legal/sellerCopy';
 
@@ -16,7 +16,6 @@ const FIELDS: Array<{ key: keyof PublicSeller; label: string; placeholder: strin
  * Saving is disabled until the current row has loaded, so a failed read cannot wipe a name.
  */
 export function AdminSellerSection() {
-  const { session } = useAuth();
   const [seller, setSeller] = useState<PublicSeller>(EMPTY_SELLER);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -42,7 +41,7 @@ export function AdminSellerSection() {
   }, []);
 
   const onSave = async () => {
-    const token = session?.access_token;
+    const token = await freshAccessToken();
     if (!token || !loaded) return;
     setSaving(true);
     setError('');
