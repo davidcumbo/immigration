@@ -298,11 +298,15 @@ describe('contact profile header', () => {
   // bug. The page may fade in; it may never animate a transform (scale, x, y, rotate).
   it('fades the profile page in without a transform, so the fixed cartaz is never re-parented', () => {
     const source = readSource('src/pages/ProfilePage.tsx');
-    const wrapper = source.match(/<motion\.div[^>]*contact-profile-page[^>]*>/)?.[0];
+    const wrapper = source.match(/<motion\.div[\s\S]*?contact-profile-page[^>]*>/)?.[0]
+      ?? source.match(/<motion\.div[^>]*contact-profile-page[\s\S]*?>/)?.[0];
     expect(wrapper, 'page wrapper').toBeTruthy();
+    expect(wrapper).toContain('data-motion="off"');
     const animated = [...wrapper!.matchAll(/(?:initial|animate|exit)=\{\{([^}]*)\}\}/g)].map((match) => match[1].trim());
     expect(animated.length, 'animated props').toBeGreaterThan(0);
     for (const props of animated) expect(props).toMatch(/^opacity: [\d.]+$/);
+    // Tab panes also fade — no spring bounce on open or tab change.
+    expect(source).not.toMatch(/shownTab[\s\S]{0,200}type:\s*'spring'/);
   });
 
   // Every read path the profile page uses must carry the cartaz columns. They were added to

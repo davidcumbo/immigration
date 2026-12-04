@@ -1499,9 +1499,12 @@ export function ProfilePage() {
       // when the spring settled, motion wrote `transform: none`, the poster snapped back to
       // the viewport and the photo visibly shrank. The same scaled frame also fed
       // ContactProfileHeader's alignPoster() a 95%-wide main on desktop.
+      // `data-motion="off"`: skip the platform route spring (scale/translate bounce). Opening
+      // a profile is a calm fade only — short, no overshoot.
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.2, ease: 'easeOut' }}
+      transition={{ duration: 0.18, ease: [0.25, 0.1, 0.25, 1] }}
+      data-motion="off"
       className="contact-profile-page min-h-screen"
     >
       <div className="contact-profile-layout">
@@ -1730,10 +1733,10 @@ export function ProfilePage() {
               <AnimatePresence mode="wait">
                 <motion.div
                   key={shownTab}
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.16, ease: [0.25, 0.1, 0.25, 1] }}
                 >
                 {shownTab === 'posts' && (
                   <div className="space-y-6">
