@@ -73,7 +73,7 @@ export function GroupTopicFeedCard({
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.14 }}
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
-      className={cn('mb-4', className)}
+      className={cn('mb-4 w-full min-w-0', className)}
     >
       <Link
         to={groupTopicChatHref(topic)}

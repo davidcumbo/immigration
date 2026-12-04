@@ -68,6 +68,12 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain('feedStyle="card"');
   });
 
+  it('wraps group topic cards in the same gutter shell as Search discovery', () => {
+    expect(FEED).toContain('GROUP_TOPIC_DISCOVERY_GUTTER');
+    expect(FEED).toContain('<div className={GROUP_TOPIC_DISCOVERY_GUTTER}>');
+    expect(FEED).toContain('<GroupTopicFeedCard');
+  });
+
   it('counts impressions over what is drawn, not over what was loaded', () => {
     // A story row held back for a discovery slot has been seen by nobody, and the engine's
     // 7-day record is what the cadence reads back.

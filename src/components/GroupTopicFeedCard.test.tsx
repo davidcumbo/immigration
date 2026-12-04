@@ -58,6 +58,9 @@ describe('GroupTopicFeedCard', () => {
         </MemoryRouter>,
       );
     });
+    const cardRoot = host.firstElementChild as HTMLElement;
+    expect(cardRoot?.className).toMatch(/\bw-full\b/);
+    expect(cardRoot?.className).toMatch(/\bmin-w-0\b/);
     const link = host.querySelector('a');
     expect(link?.getAttribute('href')).toBe(
       `/chat-group/${topic.group_id}?topic=${topic.id}`,
