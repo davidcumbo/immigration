@@ -45,6 +45,7 @@ describe('groupTopicFeed', () => {
       created_at: null,
       is_member: true,
       message_count: 0,
+      recent_message_count: 0,
       viral: true,
       participant_avatars: [],
       participant_count: 0,

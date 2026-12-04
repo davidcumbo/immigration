@@ -33,7 +33,9 @@ export interface GroupTopicFeedCard {
   is_member: boolean;
   /** Messages already in the topic — sparse ones carry the viral boost. */
   message_count: number;
-  /** True while the sparse-message viral term still applies. */
+  /** Messages in the recent conversation window (conversation heat). */
+  recent_message_count: number;
+  /** True while sparse and/or conversation heat still push the topic. */
   viral: boolean;
   /** Mutual companions who wrote in the topic or belong to its group (up to 3). */
   participant_avatars: string[];
@@ -75,6 +77,10 @@ export function normalizeGroupTopicFeedItems(rows: unknown, now = Date.now()): G
     const messageCount = typeof r.message_count === 'number' && Number.isFinite(r.message_count)
       ? Math.max(0, Math.floor(r.message_count))
       : 0;
+    const recentRaw = Number(r.recent_message_count ?? r.recentMessageCount);
+    const recentMessageCount = Number.isFinite(recentRaw)
+      ? Math.max(0, Math.floor(recentRaw))
+      : 0;
     const participantAvatars = normalizeParticipantAvatars(
       r.participant_avatars ?? r.participantAvatars,
     );
@@ -105,7 +111,9 @@ export function normalizeGroupTopicFeedItems(rows: unknown, now = Date.now()): G
       created_at: typeof r.created_at === 'string' ? r.created_at : null,
       is_member: r.is_member === true,
       message_count: messageCount,
-      viral: r.viral === true || (r.viral !== false && topicIsViral(messageCount)),
+      recent_message_count: recentMessageCount,
+      viral: r.viral === true
+        || (r.viral !== false && topicIsViral(messageCount, recentMessageCount)),
       participant_avatars: participantAvatars,
       participant_count: Math.max(participantCount, participantAvatars.length),
     });
