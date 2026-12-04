@@ -1343,21 +1343,27 @@ body.no-nav main {
   letter-spacing: normal;
   white-space: nowrap;
 }
-/* Feed Acompanhar / Aderir: same tuck as feed-post-face + group-content-comment.
+/* Feed + Shorts glass Acompanhar: same tuck as feed-post-face + group-content-comment.
    Face sits above; action rises under the face curve so the TOP seam matches the
    comment field (flat top under the radius, visible band below). Accent fill kept. */
-:is(#root, body) .suggestion-card--feed .suggestion-card-face {
+:is(#root, body) .suggestion-card--feed .suggestion-card-face,
+:is(#root, body) .suggestion-card--on-glass .suggestion-card-face {
   position: relative;
   z-index: 1;
   margin-bottom: 0;
 }
-:is(#root, body) .suggestion-card--feed .suggestion-card-action-slot {
+:is(#root, body) .suggestion-card--feed .suggestion-card-action-slot,
+:is(#root, body) .suggestion-card--on-glass .suggestion-card-action-slot {
   position: relative;
   z-index: 0;
   margin-top: calc(-1 * var(--ui-radius, 14px));
   width: 100%;
 }
 :is(#root, body) .suggestion-card--feed :is(
+  button.suggestion-card-action--comment,
+  .suggestion-card-action--comment > button
+),
+:is(#root, body) .suggestion-card--on-glass :is(
   button.suggestion-card-action--comment,
   .suggestion-card-action--comment > button
 ) {
@@ -1384,7 +1390,8 @@ body.no-nav main {
   align-items: center;
   justify-content: center;
 }
-:is(#root, body) .suggestion-card--feed .suggestion-card-action--comment {
+:is(#root, body) .suggestion-card--feed .suggestion-card-action--comment,
+:is(#root, body) .suggestion-card--on-glass .suggestion-card-action--comment {
   display: block;
   width: 100%;
   height: auto;
@@ -1393,7 +1400,8 @@ body.no-nav main {
   padding: 0;
   border-radius: 0;
 }
-:is(#root, body) .suggestion-card--feed .suggestion-card-action--comment > button {
+:is(#root, body) .suggestion-card--feed .suggestion-card-action--comment > button,
+:is(#root, body) .suggestion-card--on-glass .suggestion-card-action--comment > button {
   width: 100%;
 }
 @media (min-width: 640px) {
@@ -1510,8 +1518,9 @@ body.no-nav main {
   flex-direction: column !important;
   align-items: center !important;
   justify-content: flex-start;
-  gap: 6px;
-  padding: 10px 10px 8px;
+  gap: 0;
+  /* No bottom pad — Acompanhar is the feed tuck band flush with the tile foot. */
+  padding: 0;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   overflow: hidden !important;
@@ -1523,6 +1532,7 @@ body.no-nav main {
   scroll-snap-align: unset;
   --suggestion-avatar: min(56px, 16vw);
   --suggestion-action-height: 32px; --suggestion-action-size: 12px;
+  --ui-radius: 18px;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :is(#root, body) .shorts-suggestion-page .suggestion-card {
@@ -1581,7 +1591,15 @@ body.no-nav main {
   height: calc(var(--suggestion-avatar) * 0.45) !important;
 }
 /* Name + reason stay above the CTA; allow shrink so the button never tucks over copy. */
-:is(#root, body) .shorts-suggestion-page .suggestion-card > a:not(.suggestion-avatar) {
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-card-face {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  min-height: 0;
+  width: 100%;
+}
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-card-face > a:not(.suggestion-avatar) {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -1598,20 +1616,21 @@ body.no-nav main {
 :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-proof {
   font-size: calc(11px * var(--a11y-text, 1)); margin-top: 4px; color: #d7dadc;
 }
-:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-card-action-slot,
-:is(#root, body) .shorts-suggestion-page .suggestion-card > .suggestion-card-action {
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-card-action-slot {
   display: block !important;
   flex: 0 0 auto !important;
   width: 100% !important;
   max-width: 100%;
-  margin-top: auto !important;
+  margin-top: calc(-1 * var(--ui-radius, 18px)) !important;
   margin-bottom: 0 !important;
   position: relative !important;
-  z-index: 1;
+  z-index: 0;
 }
+/* Flat pill only for non-tuck actions (community Aderir still uses it). Acompanhar
+   uses the feed comment-tuck band and must keep that geometry. */
 :is(#root, body) .shorts-suggestion-page .suggestion-card :is(
-  button.suggestion-card-action,
-  .suggestion-card-action > button
+  button.suggestion-card-action:not(.suggestion-card-action--comment),
+  .suggestion-card-action:not(.suggestion-card-action--comment) > button
 ) {
   display: flex !important;
   width: 100% !important;
@@ -1620,6 +1639,20 @@ body.no-nav main {
   max-height: var(--suggestion-action-height) !important;
   border-radius: 8px !important;
   padding: 0 8px !important;
+}
+:is(#root, body) .shorts-suggestion-page .suggestion-card :is(
+  button.suggestion-card-action--comment,
+  .suggestion-card-action--comment > button
+) {
+  height: calc(32px + var(--ui-radius, 18px)) !important;
+  min-height: calc(32px + var(--ui-radius, 18px)) !important;
+  max-height: none !important;
+  border-radius: 0 0 var(--ui-radius, 18px) var(--ui-radius, 18px) !important;
+  padding-top: calc(4px + var(--ui-radius, 18px)) !important;
+  padding-right: 10px !important;
+  padding-bottom: 4px !important;
+  padding-left: 10px !important;
+  font-size: calc(13px * var(--a11y-text, 1)) !important;
 }
 .shorts-suggestion-dots {
   display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 12px;
@@ -1639,10 +1672,13 @@ body.no-nav main {
   .shorts-people-suggestions { padding-top: 56px; padding-bottom: 12px; gap: 8px; }
   .shorts-suggestion-board { max-height: none; gap: 8px; }
   :is(#root, body) .shorts-suggestion-page .suggestion-card {
-    padding: 8px;
-    gap: 4px;
+    padding: 0;
+    gap: 0;
     --suggestion-avatar: min(44px, 14vw);
     --suggestion-action-height: 28px;
+  }
+  :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-card-face {
+    padding: 6px 6px 8px;
   }
 }
 
