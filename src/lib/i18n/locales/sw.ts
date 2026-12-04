@@ -689,6 +689,8 @@ const sw: Record<string, string> = {
   "storySequenceHint": "Hadithi hadi picha 8 kwa wakati mmoja, kama mfululizo.",
   "storySequenceLabel": "Mfululizo wa picha",
   "storySequenceCount": "{current} kati ya {total}",
+  "storySequenceCollapse": "Funga mfululizo",
+  "storySequenceExpand": "Onyesha mfululizo",
   "storySequenceTooMany": "Picha 8 za kwanza pekee zimeongezwa.",
   "storySequenceMixed": "Chagua picha pekee (hadi 8), au video moja.",
   "storySequenceEmpty": "Chagua angalau picha au video moja.",

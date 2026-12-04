@@ -459,13 +459,46 @@
   position: absolute;
   left: 10px;
   right: 10px;
-  bottom: 14px;
+  /* Raised above the caption + publish foot so thumbs clear "Adicione uma legenda…". */
+  bottom: 72px;
   z-index: 7;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
   pointer-events: none;
+}
+.story-ed-sequence[data-collapsed="true"] {
+  bottom: 56px;
+}
+.story-ed-sequence-toggle {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.story-ed-sequence-toggle--collapse {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.story-ed-sequence-toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .story-ed-sequence-track {
   display: flex;
@@ -527,7 +560,7 @@
   color: #ffffff;
 }
 .story-ed-frame[data-sequence] .story-ed-banner {
-  bottom: 118px;
+  bottom: 168px;
 }
 .story-ed-banner p {
   flex: 1;
