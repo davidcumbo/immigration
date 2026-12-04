@@ -1,14 +1,10 @@
 import { mediaSrc } from '../../lib/platform';
 
-const WASH =
-  'pointer-events-none absolute inset-0 h-full w-full scale-[1.35] object-cover blur-2xl brightness-[0.72] saturate-150';
-const FROST =
-  'pointer-events-none absolute inset-0 bg-black/30 backdrop-blur-md backdrop-saturate-150';
-
 /**
  * Frosted wash that fills leftover bands when media is fitted with `contain` and never
- * upscaled past natural size (stories card, Shorts canvas, feed photos). Same look as
- * `ReflectivePhoto` — never a flat black letterbox inside the frame.
+ * upscaled past natural size (stories card, Shorts canvas, feed photos). Same recipe as
+ * `StoryEndSlide`'s backdrop: oversized cover + heavy blur so soft blur edges never leave
+ * a black rim inside the card — the wash reaches the card's own rounded delimitations.
  *
  * Always the bottom layer of its frame (`z-0`, clipped): the sharp media and every chrome
  * row (avatar, name, captions, actions) must paint above it — never the other way around.
@@ -29,9 +25,12 @@ export function ReflectiveMediaWash({ src }: { src: string | null | undefined })
         draggable={false}
         referrerPolicy="no-referrer"
         data-testid="reflective-media-wash"
-        className={WASH}
+        className="pointer-events-none absolute -inset-[12%] h-[124%] w-[124%] max-w-none object-cover brightness-[0.62] saturate-125 blur-[48px]"
       />
-      <div className={FROST} aria-hidden="true" />
+      <div
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/20 via-black/10 to-black/60"
+        aria-hidden="true"
+      />
     </div>
   );
 }

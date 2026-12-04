@@ -30,4 +30,14 @@ describe('StoryLightbox chrome over mirror', () => {
     expect(source).toContain('z-20 flex items-start justify-between');
     expect(source).toContain('bottom-[4.75rem] z-20');
   });
+
+  it('fills the card edge to edge like StoryEnd backdrop (oversized cover + heavy blur)', () => {
+    expect(wash).toContain('-inset-[12%]');
+    expect(wash).toContain('h-[124%]');
+    expect(wash).toContain('w-[124%]');
+    expect(wash).toContain('blur-[48px]');
+    expect(wash).toContain('from-black/20 via-black/10 to-black/60');
+    expect(wash).not.toContain('scale-[1.35]');
+    expect(wash).not.toContain('blur-2xl');
+  });
 });
