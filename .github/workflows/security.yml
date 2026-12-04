@@ -22,6 +22,9 @@ jobs:
     env:
       VITE_SUPABASE_URL: https://ci.supabase.invalid
       VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+      # tsc + vite on this tree exceed Node's default ~2 GiB heap on ubuntu-latest
+      # (7 GiB host RAM). Keep under the runner ceiling so the process, not the VM, OOMs.
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - name: Checkout
         uses: actions/checkout@v4
