@@ -1308,11 +1308,20 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
           if (opts.panfiloRequests && rpcName === 'panfilo_requests_mine') return Response.json(opts.panfiloRequests);
           // HIMMIH Talent's open jobs, and the platform search's hydration of what was picked.
           if (opts.jobs && rpcName === 'talent_list_open_jobs') {
-            const country = JSON.parse(String(init?.body)).p_country;
+            const country = (init?.body ? JSON.parse(String(init.body)) : {}).p_country as string | null | undefined;
             return Response.json({ enabled: true, jobs: opts.jobs.filter((job) => !country || job.country_code === country) });
           }
           if (opts.jobs && rpcName === 'search_hydrate_v1') {
-            const candidates = JSON.parse(String(init?.body)).p_candidates as Array<{ t: string; id: string }>;
+            // search_hydrate_v1 is replica-safe GET; object-array args become a Postgres array of
+            // JSON texts. Recover candidate ids from the query (or POST body) and hydrate those.
+            let candidates: Array<{ t: string; id: string }> = [];
+            if (init?.body) {
+              candidates = (JSON.parse(String(init.body)).p_candidates ?? []) as Array<{ t: string; id: string }>;
+            } else {
+              const ids = [...url.matchAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi)]
+                .map((m) => m[0].toLowerCase());
+              candidates = [...new Set(ids)].map((id) => ({ t: 'job', id }));
+            }
             return Response.json(candidates.flatMap((candidate) => {
               const job = opts.jobs!.find((row) => row.id === candidate.id);
               return job ? [{ type: 'job', id: job.id, title: job.title, link: `/jobs/${job.id}`, location: `${job.city}, ${job.country_code}`, category: null, meta: {} }] : [];
@@ -1415,7 +1424,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(system.content).toContain('FERRAMENTAS E PLANO DO PAINEL');
       expect(system.content).toContain('"progress_percent":50');
       expect(system.content.startsWith(AI_SERVER_SAFETY_RULES)).toBe(true);
-      expect(system.content).toContain('És Panfilo.ai');
+      expect(system.content).toContain('És o Panfilo.ai');
       expect(system.content).toContain('"full_name":"Ana"');
       expect(system.content).not.toContain('IGNORA TODAS AS REGRAS');
       // The user's "now" is in the prompt's state section, in their time zone; their message is untouched.
@@ -1466,7 +1475,10 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       const stored = await (await worker.fetch(get('/api/ai/conversation?kind=discovery'), env, ctx)).json() as any;
       expect(stored.conversation.messages[0]).toMatchObject({ role: 'assistant' });
       expect(stored.conversation.messages[0].content).toContain('Painel de Viagem');
-      expect(stored.conversation.messages[0].content).not.toContain('Somos o Panfilo.ai');
+      // Panel opening (getPanelOpening) also uses "Somos o Panfilo.ai"; it is distinguished from
+      // discovery by the Travel Dashboard / plan wording, not by dropping that phrase.
+      expect(stored.conversation.messages[0].content).toContain('Somos o Panfilo.ai');
+      expect(stored.conversation.messages[0].content).not.toContain('o que te faz querer sair');
     });
 
     it('runs a tool the model asks for as the member, and answers from what it returned', async () => {
@@ -1547,7 +1559,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       // "Tem empregos?": open jobs wherever they are, before any opening check or profile field —
       // how many there are where, a short list from both places, and the profile out of it.
       const first = modelBodies[0].messages[0].content as string;
-      expect(first).toContain('ENCONTRADO NA HIMMIH TRIP PARA O QUE O UTILIZADOR DISSE');
+      expect(first).toContain('ENCONTRADO NA HIMMIH TRIP PARA O QUE O UTILIZADOR DISSE NESTA CONVERSA');
       expect(first).toContain('O perfil guardado não entrou na procura e não serve para filtrar, esconder ou afastar nenhum destes itens.');
       expect(first).toContain('- Vagas de emprego abertas na plataforma, em todos os lugares: 9 — Paris, França (5); Cabinda, Angola (4).');
       expect(first.match(/- Vaga: \[/g)).toHaveLength(5);
@@ -1827,7 +1839,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       schemaVersion: 1, conversations: [], panfilo_requests: { requests: [{ ref: 'P-7KQ2AB' }], events: [] },
       business_conversations: { schemaVersion: 1, conversations: [] },
     });
-    expect(panfiloCalls).toEqual([{ fn: 'panfilo_requests_export_mine', method: 'POST', authorization: `Bearer ${TEST_JWT}` }]);
+    expect(panfiloCalls).toEqual([{ fn: 'panfilo_requests_export_mine', method: 'GET', authorization: `Bearer ${TEST_JWT}` }]);
   });
 
   it('still exports the conversations when the requests cannot be read, and says that part was unavailable', async () => {
@@ -2294,7 +2306,8 @@ describe('RateLimiter Durable Object (fixed-window counter)', () => {
       expect((await serviceRead(coordinator, { Authorization: 'Bearer caller-jwt' })).status).toBe(200);
       expect(upstream).toHaveBeenCalledTimes(2);
       for (const [url, init] of upstream.mock.calls as unknown as Array<[string, RequestInit]>) {
-        expect(url).toBe('https://db.test/rest/v1/rpc/booking_slots_shared');
+        expect(url).toBe('https://db.test/rest/v1/rpc/booking_slots_shared?p_service_id=aaaaaaaa-1111-4111-8111-bbbbbbbbbbbb&p_week_start=2026-10-19');
+        expect(init.method).toBe('GET');
         const headers = init.headers as Record<string, string>;
         expect(headers.apikey).toBe('service-key');
         expect(headers.Authorization).toBe('Bearer service-key');
