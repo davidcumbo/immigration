@@ -52,7 +52,6 @@ export interface HomePagePayload {
   page: {
     posts: Record<string, unknown>[];
     turismo: Record<string, unknown>[];
-    journeys: Record<string, unknown>[];
     events: Record<string, unknown>[];
     help: Record<string, unknown>[];
   };
@@ -304,7 +303,7 @@ function isPayload(value: unknown): value is HomePagePayload {
   const page = v.page as Record<string, unknown> | undefined;
   const overlay = v.overlay as Record<string, unknown> | undefined;
   const shorts = v.shorts as Record<string, unknown> | undefined;
-  return !!page && Array.isArray(page.posts) && Array.isArray(page.turismo) && Array.isArray(page.journeys)
+  return !!page && Array.isArray(page.posts) && Array.isArray(page.turismo)
     && Array.isArray(page.events) && Array.isArray(page.help)
     && !!overlay && isIdList(overlay.order) && isIdList(overlay.story_order) && isIdList(overlay.blocked)
     && isIdList(overlay.stamped) && isIdList(overlay.reposted) && isIdList(overlay.saved)
@@ -320,8 +319,8 @@ function isPayload(value: unknown): value is HomePagePayload {
  * (status became ready on an empty page). Treat it as unavailable so today's direct reads run.
  */
 export function isEmptyDegradedHomePage(payload: HomePagePayload): boolean {
-  const { posts, turismo, journeys, events, help } = payload.page;
-  return posts.length === 0 && turismo.length === 0 && journeys.length === 0
+  const { posts, turismo, events, help } = payload.page;
+  return posts.length === 0 && turismo.length === 0
     && events.length === 0 && help.length === 0
     && payload.stories.length === 0;
 }

@@ -602,7 +602,6 @@ describe('someone else\'s specialist profile, signed in', () => {
       posts: [],
       postsCount: 0,
       reposts: [],
-      journeys: [],
       businessProfile: OTHER_PAGE_VIEW,
     });
     await mount(`/profile/${OTHER}`);
@@ -741,7 +740,6 @@ describe('someone else\'s profile, with the Worker\'s view answering', () => {
         created_at: '2026-10-01T00:00:00Z',
         post: { id: 'post-r1', author_id: 'cccccccc-0000-4000-8000-000000000003', content: 'Reposted words', created_at: '2026-09-01T00:00:00Z', author: { name: 'Third' } },
       }],
-      journeys: [],
       businessProfile: null,
     });
     await mount(`/profile/${OTHER}`);

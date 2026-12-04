@@ -187,7 +187,7 @@ export const SOCIAL_CHAPTERS: readonly GuideChapter[] = [
   {
     name: 'turismo',
     route: /^\/turismo\/?$/,
-    steps: [step(target(marker('turismo-create'), 'guideTurismoCreate', 'Partilhe a sua experiência de viagem.'), 'pill')],
+    steps: [step(target(marker('turismo-create'), 'guideTurismoCreate', 'Partilhe uma história de viagem aqui.'), 'pill')],
   },
   {
     name: 'accessibility',

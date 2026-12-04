@@ -25,7 +25,6 @@ export const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/countries', 'destinations'],
   ['/specialists', 'specialists'],
   ['/register-business', 'registerBusinessTitle'],
-  ['/turismo/jornada', 'interactiveJourney'],
   ['/turismo', 'turismo'],
   ['/chat-group', 'messages'],
   ['/process', 'process'],

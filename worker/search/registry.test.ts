@@ -34,12 +34,15 @@ describe('searchable content registry', () => {
     const sqlTypes = new Set(mapped);
 
     expect(sqlTypes.size).toBeGreaterThan(0);
-    // Turismo interactive journeys are being removed from the Worker before the SQL projection drops them.
+    // Drop migration 20261204231000 removes turismo_journey from search_project_entity; the
+    // trigger map in older files may still list it until that tip is what production applies.
     const workerTypes = new Set(SEARCH_ENTITY_TYPES);
+    const dropSql = readMigration('20261204231000_drop_turismo_experience_journeys.sql');
+    expect(dropSql).toContain('search_project_entity');
+    expect(dropSql).not.toMatch(/WHEN 'turismo_journey' THEN/);
+    expect(workerTypes.has('turismo_journey' as typeof SEARCH_ENTITY_TYPES[number])).toBe(false);
     const sqlForWorker = new Set([...sqlTypes].filter((type) => type !== 'turismo_journey'));
     expect([...sqlForWorker].sort()).toEqual([...workerTypes].sort());
-    expect(sqlTypes.has('turismo_journey')).toBe(true);
-    expect(workerTypes.has('turismo_journey' as typeof SEARCH_ENTITY_TYPES[number])).toBe(false);
   });
 
   it('gives every type a hydration branch in the RPC', () => {

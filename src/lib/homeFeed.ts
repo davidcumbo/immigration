@@ -106,7 +106,7 @@ function isEventHelpPair(a: string | undefined, b: string | undefined): boolean 
 /**
  * Event carousels and Community Help carousels must never sit next to each other (owner
  * 2026-11-26). Deterministic: a conflicting card is held until a non-promo item lands, then
- * flushed; leftovers are slotted after the nearest earlier post/journey/story row.
+ * flushed; leftovers are slotted after the nearest earlier post/story row.
  */
 export function separateEventAndHelpGroups(items: readonly HomeFeedItem[]): HomeFeedItem[] {
   if (items.length < 2) return items as HomeFeedItem[];
@@ -286,7 +286,7 @@ function itemAuthor(item: HomeFeedItem): string | null {
 
 /**
  * Reorders posts within the slots they already occupy. Everything else stays where it is, so
- * the interleaving of journeys, events and stories holds. Posts the ranking does not mention
+ * the interleaving of events and stories holds. Posts the ranking does not mention
  * keep their relative order after the ranked ones. Returns the SAME array when nothing moves.
  */
 export function reorderPostsInPlace<T extends { id: string; type: string }>(items: readonly T[], order: readonly string[] | null): T[] {
@@ -313,7 +313,7 @@ export function reorderPostsInPlace<T extends { id: string; type: string }>(item
 /**
  * The shown pages, flattened into what the reader sees.
  *
- *   - Blocked authors' posts, journeys and stories are left out (blocking hides discovery, not
+ *   - Blocked authors' posts and stories are left out (blocking hides discovery, not
  *     the historical record — see 20260911090000_block_hides_content.sql).
  *   - Help requests already shown on an earlier page are not repeated. The source has no offset
  *     of its own, so every page used to carry the same carousel again.

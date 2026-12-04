@@ -35,14 +35,14 @@ describe('dialog anatomy', () => {
   it('leaves content a dialog only shows (ui-embed) in its own design', () => {
     const embedOptOuts = surface.match(/:not\(\.ui-embed, \.ui-embed \*\)/g) ?? [];
     expect(embedOptOuts.length).toBeGreaterThanOrEqual(15);
-    expect(readSource('src/components/JourneyShareModal.tsx')).toContain('ui-embed relative bg-background');
+    expect(readSource('src/components/talentProfile/CvPreviewDialog.tsx')).toContain('ui-embed overflow-hidden');
   });
 
   it('uses no red or amber inside the dialogs it cleaned up (AGENTS.md)', () => {
     for (const file of [
       'src/components/TurismoStories.tsx',
-      'src/components/JourneyShareModal.tsx',
       'src/components/spatial/CreatePinModal.tsx',
+      'src/components/talentProfile/CvPreviewDialog.tsx',
     ]) {
       expect(readSource(file)).not.toMatch(/\b(?:bg|text|border|ring|hover:bg)-(?:red|amber)-\d/);
     }

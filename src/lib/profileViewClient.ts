@@ -2,8 +2,8 @@
  * Client for the cached "someone else is viewing this profile" Worker route
  * (`GET /api/profile/view`, see worker/cache/profileView.ts).
  *
- * ProfilePage.tsx fires independent public queries for profile, business summary, posts,
- * reposts and journeys. They can share one Worker response. Without
+ * ProfilePage.tsx fires independent public queries for profile, business summary, posts
+ * and reposts. They can share one Worker response. Without
  * de-duplication here, several queryFns each calling
  * `fetch(platformUrl('/api/profile/view?...'))` on mount would just turn 6 direct-to-Postgres round trips
  * into 6 direct-to-Worker round trips — this module collapses concurrent callers for the same
@@ -22,7 +22,6 @@ export interface ProfileViewPayload {
   /** How many approved posts there are in all. Absent from a payload cached before 20261005336000. */
   postsCount?: number;
   reposts: Record<string, unknown>[];
-  journeys: Record<string, unknown>[];
   businessProfile: Record<string, unknown> | null;
 }
 

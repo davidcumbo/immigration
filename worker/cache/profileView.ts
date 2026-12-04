@@ -61,7 +61,9 @@ function withoutStaffPostFields(payload: ProfileViewPayload): ProfileViewPayload
 function prepareProfileViewPayload(value: unknown): ProfileViewPayload {
   const stripped = withoutProfileJourneys(value);
   if (!stripped) throw new Error('profile_view_rpc_shape');
-  return withoutStaffPostFields(stripped);
+  const withoutStaff = withoutStaffPostFields(stripped);
+  if (withoutStaff === stripped && stripped === value) return value as ProfileViewPayload;
+  return withoutStaff;
 }
 
 export function loadProfileView(

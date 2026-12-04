@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search as SearchIcon, Users, Briefcase, ArrowLeft, FileText, GraduationCap, Home, User,
-  ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, ChevronRight,
+  ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, ChevronRight,
   AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard, Play,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';

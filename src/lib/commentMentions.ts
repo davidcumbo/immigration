@@ -21,8 +21,7 @@ export function commentIdFromSearch(value: string | null | undefined): string | 
 
 /**
  * In-app path stored on the mention notification. Opens the resource and the
- * exact comment (`?comment=`). Journey/story stay null until those surfaces
- * grow a stable deep link.
+ * exact comment (`?comment=`). Story stays null until that surface grows a stable deep link.
  */
 export function mentionNotificationPath(
   resourceType: 'post' | 'short' | 'story',

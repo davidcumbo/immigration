@@ -20,7 +20,7 @@ import {
 
 const PAYLOAD: HomePagePayload = {
   cursor: 'abc',
-  page: { posts: [{ id: 'p1' }], turismo: [], journeys: [], events: [], help: [] },
+  page: { posts: [{ id: 'p1' }], turismo: [], events: [], help: [] },
   overlay: { stamped: ['p1'], reposted: [], saved: [], blocked: ['u9'], order: ['p1'], story_order: ['s1'] },
   stories: [{ id: 's1', user_id: 'u1' }],
   shorts: { rows: [{ id: 'sh1' }], tokens: { sh1: { exp: 9_999_999_999, sig: 'x' } }, ttl: 1800 },
@@ -47,7 +47,7 @@ function transport(
 
 const EMPTY_PAGE: HomePagePayload = {
   cursor: null,
-  page: { posts: [], turismo: [], journeys: [], events: [], help: [] },
+  page: { posts: [], turismo: [], events: [], help: [] },
   overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: [], story_order: [] },
   stories: [],
   shorts: { rows: [], tokens: {}, ttl: 60 },

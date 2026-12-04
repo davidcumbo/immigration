@@ -4,7 +4,7 @@
  *   browser ── GET /api/home/page?cursor= ──▶ aggregator
  *                                              │ in parallel: ranker settings, the viewer's
  *                                              │ vector, the three pools, the shared page
- *                                              │ (stories/journeys/events/help — KV), and on a
+ *                                              │ (stories/events/help — KV), and on a
  *                                              │ new session the viewer's following list (Redis)
  *                                              ├─ rank the candidates for THIS viewer, in memory
  *                                              │  (page 0 freezes the order into a session the
@@ -28,10 +28,8 @@
  * counters are not — they come back with the overlay call (feed_page_overlay) and are laid over
  * the card. Nobody invalidates a card because someone liked it.
  *
- * JOURNEY CARDS RIDE THE SAME CALL. A page with journeys asks the three-argument
- * feed_page_overlay (20261009271000): the same answer plus the viewer's stamps/reposts/saves on
- * those journeys and their live counters. Each journey card used to read its own state from the
- * browser — three requests per card — and now reads none (src/lib/journeyViewerState.ts).
+ * Turismo interactive journey cards are gone: the shared page no longer carries them, and
+ * feed_page_overlay is the two-argument form (posts + authors only).
  *
  * THE VIEWER'S OWN STRUCTURES (Redis, FEED_FOLLOWING_LIST "on"). The following list — posts by
  * accounts the viewer follows, placed there ON WRITE by worker/events/fanout.ts — adds what the

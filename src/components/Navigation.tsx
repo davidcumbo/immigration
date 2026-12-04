@@ -68,10 +68,6 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       navigate(-1);
       return;
     }
-    if (location.pathname.startsWith('/turismo/jornada/')) {
-      navigate('/turismo');
-      return;
-    }
     const segments = location.pathname.split('/').filter(Boolean);
     navigate(segments.length > 1 ? `/${segments.slice(0, -1).join('/')}` : '/');
   };
