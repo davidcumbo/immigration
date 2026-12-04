@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
+import { useNavigate, type NavigateFunction } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import {
   getPublishJobs, isActiveJob, subscribePublishJobs,
@@ -9,9 +9,7 @@ import {
   dismissPublish, restorePublishJobs,
 } from '../../lib/publishQueue/engine';
 import { mediaSrc } from '../../lib/platform';
-import { requestNotificationPermission } from '../../lib/permissionAsk';
 import { openStory } from '../../lib/storyOpen';
-import { PublishBar } from './PublishBar';
 
 /** How long a success stays on screen once the creator can actually see it (no close button). */
 const SUCCESS_VISIBLE_MS = 4_000;
@@ -43,18 +41,16 @@ function viewPublished(job: PublishJob, navigate: NavigateFunction) {
 const notificationsSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 
 /**
- * Side effects for the publish queue (restore, wake lock, notifications, auto-dismiss)
- * plus the progress strip off Home. On `/`, Feed mounts `PublishBar` under the stories
- * band so uploads are not a floating modal.
+ * Side effects for the publish queue (restore, wake lock, notifications, auto-dismiss).
+ * The progress strip itself lives only on Home — `Feed` mounts `PublishBar` under the
+ * mode bar. It must not float on profile or any other page (owner 2026-12-04).
  */
 export default function PublishTray({ userId, restore }: { userId: string; restore: boolean }) {
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const location = useLocation();
-  const onHome = location.pathname === '/';
   const jobs = useSyncExternalStore(subscribePublishJobs, getPublishJobs, getPublishJobs);
   const active = jobs.some(isActiveJob);
-  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
+  const [permission] = useState<NotificationPermission | 'unsupported'>(
     () => (notificationsSupported() ? Notification.permission : 'unsupported'),
   );
 
@@ -146,18 +142,6 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
     timers.current.clear();
   }, []);
 
-  if (jobs.length === 0) return null;
-  // Home draws the bar under the mode bar (Feed.tsx). Effects still run here.
-  if (onHome) return null;
-
-  return (
-    <PublishBar
-      placement="float"
-      permission={permission}
-      onAskNotifications={() => {
-        if (!notificationsSupported()) return;
-        void requestNotificationPermission().then(setPermission).catch(() => undefined);
-      }}
-    />
-  );
+  // Effects only — never draw the progress card here. Feed owns the strip on `/`.
+  return null;
 }

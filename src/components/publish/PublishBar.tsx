@@ -52,7 +52,7 @@ export type PublishBarPlacement = 'home' | 'float';
  * Full-width strip on the flat page canvas (no glass): thumbnail + keep-open + %.
  * Success clears itself after a few seconds. Failure keeps retry + close until the
  * creator starts another upload (engine dismisses failed cards on enqueue).
- * `home` sits below the Home mode bar with a gap; `float` is the sticky fallback off Home.
+ * Mounted only from Home (`Feed` → `placement="home"`). Do not float this on other pages.
  */
 export function PublishBar({
   placement,

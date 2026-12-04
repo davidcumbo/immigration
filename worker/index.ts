@@ -4955,10 +4955,11 @@ async function callServiceRoleRpc(
  *
  * Two wire shapes (same measurement rules either way):
  *   1. RAW body (preferred): `Content-Type` is the media type, `X-Upload-Bucket` names the
- *      prefix, optional `X-Upload-Visibility` / `X-Upload-Filename`. Used by the browser so
- *      the request is not multipart — OWASP managed rules on Free/Pro routinely false-positive
- *      on multipart image uploads and answer HTML before this Worker runs (measured: zero
- *      `/api/upload` hits for days while story video raw parts still succeeded).
+ *      prefix, optional `X-Upload-Visibility` / `X-Upload-Filename`. Same security as multipart
+ *      — signature check, image profile (`measureImage` / `judgeImage` / re-encode), rate
+ *      limits, compliance lock, R2 put. Raw avoids edge HTML challenges that never reached
+ *      this Worker for multipart story photos (measured: zero `/api/upload` hits for days
+ *      while story-video raw parts still succeeded).
  *   2. multipart/form-data `{ file, bucket, visibility? }` — kept for older clients and tests.
  *
  * Failures always return JSON. An uncaught throw becomes Cloudflare's HTML 500 / challenge

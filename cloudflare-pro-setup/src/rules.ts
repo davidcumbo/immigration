@@ -65,7 +65,6 @@ export const CUSTOM = {
   edgeDbTunnel: `${MARKER} 1c Edge-db tunnel hostname (Hyperdrive, Access service token in front): skip bot checks, managed rules and rate limits`,
   wellKnown: `${MARKER} 1d Native app /.well-known/ (AASA, assetlinks, ACME): skip bot checks, managed rules and rate limits`,
   nativeAppApi: `${MARKER} 1e Native app WebView Origin: skip Super Bot Fight Mode on /api/`,
-  mediaUpload: `${MARKER} 1f Media uploads: skip managed WAF (OWASP false positives on binary POSTs)`,
   previews: `${MARKER} 2 Link previews: skip Super Bot Fight Mode on pages and images (never /api/)`,
   countries: `${MARKER} 3 Block unwanted countries (verified crawlers exempt)`,
   admin: `${MARKER} 4 Challenge direct loads of the admin area`,
@@ -176,32 +175,6 @@ export function nativeAppApiRule(): Rule {
 }
 
 /**
- * Authenticated media writes. OWASP CRS on multipart / binary POSTs routinely scores past the
- * anomaly threshold and answers HTML before the Worker — story photos via /api/upload went
- * dark for days while raw /api/stories/upload/part kept working. Worker auth + image/video
- * profile measurement stay the control; managed rules add no extra safety here.
- */
-export function mediaUploadRule(): Rule {
-  return {
-    description: CUSTOM.mediaUpload,
-    action: 'skip',
-    action_parameters: {
-      phases: ['http_request_firewall_managed'],
-    },
-    expression:
-      '(http.request.method eq "POST" and (' +
-      'http.request.uri.path eq "/api/upload" or ' +
-      'starts_with(http.request.uri.path, "/api/stories/upload/") or ' +
-      'starts_with(http.request.uri.path, "/api/shorts/upload/") or ' +
-      'http.request.uri.path eq "/api/stories/poster" or ' +
-      'http.request.uri.path eq "/api/shorts/poster"' +
-      '))',
-    enabled: true,
-    logging: { enabled: true },
-  };
-}
-
-/**
  * Several chat apps' preview fetchers (one runs on the sender's phone) are not verified
  * bots, so SBFM would challenge them and a shared link would preview as "Just a moment...".
  * Only SBFM is skipped, only for GET/HEAD, never under /api/ — the User-Agent can be spoofed, so
@@ -280,7 +253,6 @@ export function desiredCustomRules(live: Rule[]): { rules: Rule[]; coveredBy?: R
     edgeDbTunnelRule(),
     wellKnownAssociationRule(),
     nativeAppApiRule(),
-    mediaUploadRule(),
     linkPreviewRule(),
     countryRule(),
     adminRule(),
