@@ -43,6 +43,8 @@ const topic = {
   is_member: true,
   message_count: 2,
   viral: true,
+  participant_avatars: ['/a1.webp', '/a2.webp'],
+  participant_count: 2,
 };
 
 describe('GroupTopicFeedCard', () => {
@@ -65,6 +67,9 @@ describe('GroupTopicFeedCard', () => {
     expect(host.textContent).toContain('Visa tips');
     expect(host.textContent).toContain('groupTopicFeedLabelFeatured');
     expect(host.textContent).toContain('groupTopicFeedAccess');
+    const avatars = [...host.querySelectorAll('img')];
+    expect(avatars).toHaveLength(2);
+    expect(avatars.every((img) => face?.contains(img))).toBe(true);
     const under = [...host.querySelectorAll('p')].find((p) => p.textContent === 'Lisboa Community');
     expect(under).toBeTruthy();
     expect(face?.contains(under!)).toBe(false);

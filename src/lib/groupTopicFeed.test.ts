@@ -44,6 +44,22 @@ describe('groupTopicFeed', () => {
       is_member: true,
       message_count: 0,
       viral: true,
+      participant_avatars: [],
+      participant_count: 0,
     }]);
+  });
+
+  it('keeps mutual-companion participant avatars', () => {
+    const items = normalizeGroupTopicFeedItems([{
+      id: TOPIC,
+      name: 'Housing',
+      color: '#1d9bf0',
+      group_id: GROUP,
+      expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      participant_avatars: ['/a.webp', 'javascript:x', 'https://cdn.example/b.webp'],
+      participant_count: 5,
+    }]);
+    expect(items[0]?.participant_avatars).toEqual(['/a.webp', 'https://cdn.example/b.webp']);
+    expect(items[0]?.participant_count).toBe(5);
   });
 });

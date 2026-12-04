@@ -6,6 +6,7 @@
 import { freshAccessToken } from './freshAccessToken';
 import { topicIsViral } from './groupTopicViral';
 import { platformUrl } from './platform';
+import { safeHref } from './safeUrl';
 import { normalizeUserText } from './textSecurity';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,6 +15,8 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 export const GROUP_TOPIC_FEED_LIMIT = 12;
 /** One coloured card per discovery slot. */
 export const TOPICS_PER_SLOT = 1;
+/** Mutual-companion faces shown on the card (same stack as people suggestions). */
+export const TOPIC_PARTICIPANT_AVATARS_MAX = 3;
 
 export interface GroupTopicFeedCard {
   id: string;
@@ -28,6 +31,21 @@ export interface GroupTopicFeedCard {
   message_count: number;
   /** True while the sparse-message viral term still applies. */
   viral: boolean;
+  /** Mutual companions who wrote in the topic or belong to its group (up to 3). */
+  participant_avatars: string[];
+  /** How many mutual-companion faces the ranking counted (may exceed the stack). */
+  participant_count: number;
+}
+
+function normalizeParticipantAvatars(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const entry of raw) {
+    const href = safeHref(entry, { allowRelative: true });
+    if (href && !out.includes(href)) out.push(href);
+    if (out.length >= TOPIC_PARTICIPANT_AVATARS_MAX) break;
+  }
+  return out;
 }
 
 export function groupTopicChatHref(topic: Pick<GroupTopicFeedCard, 'group_id' | 'id'>): string {
@@ -53,6 +71,13 @@ export function normalizeGroupTopicFeedItems(rows: unknown, now = Date.now()): G
     const messageCount = typeof r.message_count === 'number' && Number.isFinite(r.message_count)
       ? Math.max(0, Math.floor(r.message_count))
       : 0;
+    const participantAvatars = normalizeParticipantAvatars(
+      r.participant_avatars ?? r.participantAvatars,
+    );
+    const participantCountRaw = Number(r.participant_count ?? r.participantCount);
+    const participantCount = Number.isFinite(participantCountRaw)
+      ? Math.max(0, Math.floor(participantCountRaw))
+      : participantAvatars.length;
     seen.add(r.id);
     out.push({
       id: r.id,
@@ -65,6 +90,8 @@ export function normalizeGroupTopicFeedItems(rows: unknown, now = Date.now()): G
       is_member: r.is_member === true,
       message_count: messageCount,
       viral: r.viral === true || (r.viral !== false && topicIsViral(messageCount)),
+      participant_avatars: participantAvatars,
+      participant_count: Math.max(participantCount, participantAvatars.length),
     });
   }
   return out;

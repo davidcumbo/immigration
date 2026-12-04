@@ -6,6 +6,7 @@ import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { topicListFill } from '../lib/topicPalette';
+import { mediaSrc } from '../lib/platform';
 import {
   groupTopicChatHref,
   markGroupTopicFeedSeen,
@@ -22,8 +23,8 @@ interface GroupTopicFeedCardProps {
 
 /**
  * One group theme in the Home Feed: a short coloured face with the topic name
- * in the centre. Under it, the group name and the access CTA sit on one row.
- * The eyebrow follows the ranking signal (featured / trending / suggested).
+ * in the centre, optional mutual-companion faces under it, and the group name
+ * + access CTA on one row. Eyebrow follows ranking (featured / trending / suggested).
  */
 export function GroupTopicFeedCard({
   topic,
@@ -35,6 +36,7 @@ export function GroupTopicFeedCard({
   const { t } = useLanguage();
   const fill = topicListFill(topic.color);
   const labelKey = groupTopicFeedLabelKey(topic);
+  const faces = topic.participant_avatars ?? [];
 
   useEffect(() => {
     if (viewerId) markGroupTopicFeedSeen(viewerId);
@@ -66,6 +68,28 @@ export function GroupTopicFeedCard({
           <p className="mt-1 break-words text-2xl font-black leading-none tracking-tight sm:text-3xl">
             {topic.name}
           </p>
+          {faces.length > 0 ? (
+            <span
+              className="mt-2.5 inline-flex items-center justify-center"
+              aria-hidden="true"
+            >
+              {faces.map((src, index) => (
+                <img
+                  key={`${src}-${index}`}
+                  src={mediaSrc(src)}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className={cn(
+                    'h-6 w-6 rounded-full object-cover',
+                    index > 0 && '-ml-2',
+                  )}
+                  style={{ boxShadow: `0 0 0 2px ${fill.background}` }}
+                />
+              ))}
+            </span>
+          ) : null}
         </div>
         <div className="mt-2 flex items-center justify-center gap-3 px-0.5">
           {topic.group_name ? (
