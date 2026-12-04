@@ -139,13 +139,8 @@ export function GroupTopicFeedCard({
               {topic.group_name}
             </p>
           ) : null}
-          <span
-            className="inline-flex shrink-0 items-center justify-center rounded-sm px-3 py-1 text-sm font-black"
-            style={{
-              backgroundColor: fill.background,
-              color: fill.color,
-            }}
-          >
+          {/* Same plain type as the group name — no fill, border or outline (owner 2026-12-04). */}
+          <span className="shrink-0 text-sm font-semibold text-muted-foreground">
             {t('groupTopicFeedAccess')}
           </span>
         </div>

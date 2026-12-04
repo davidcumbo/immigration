@@ -80,6 +80,12 @@ describe('GroupTopicFeedCard', () => {
     expect(under).toBeTruthy();
     expect(face?.contains(under!)).toBe(false);
     expect(under?.parentElement?.textContent).toContain('groupTopicFeedAccess');
+    // Access CTA is plain type like the group name — no fill, border or outline.
+    const access = [...(under?.parentElement?.querySelectorAll('span') ?? [])]
+      .find((el) => el.textContent === 'groupTopicFeedAccess');
+    expect(access?.className).toMatch(/text-muted-foreground/);
+    expect(access?.className).toMatch(/font-semibold/);
+    expect(access?.getAttribute('style') || '').not.toMatch(/background/i);
   });
 
   it('uses a trending eyebrow for sparse non-member topics', () => {

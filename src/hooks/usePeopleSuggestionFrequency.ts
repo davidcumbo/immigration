@@ -8,8 +8,8 @@ import { useDiscoveryMix } from './useDiscoveryMix';
  * the whole platform (hooks/useDiscoveryMix.ts) — the rail asks, and the budget decides, from
  * the same inputs that place suggested posts, story rows and the Shorts strip.
  *
- * Kept as its own hook because two surfaces ask the question (the Home Feed and the Shorts
- * player) and neither should have to know how it is answered.
+ * Kept as its own hook because Home, Shorts, Stories and Search all ask the question and
+ * none should have to know how it is answered.
  */
 export function usePeopleSuggestionFrequency(viewerId: string | undefined, enabled: boolean) {
   const mix = useDiscoveryMix({ viewerId, enabled });

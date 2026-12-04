@@ -277,6 +277,7 @@ const es: Record<string, string> = {
   "communitySuggestionsLoadFailed": "No se pudieron cargar las comunidades.",
   "communityBrowseAll": "Explorar comunidades",
   "peopleSuggestionsContinueShorts": "Seguir viendo Shorts",
+  "peopleSuggestionsContinueStories": "Seguir viendo Stories",
   "peopleSuggestionsTitle": "Sugerencias para ti",
   "similarAfterAccompanyTitle": "Personas similares",
   "similarAfterAccompanyTitleNamed": "Similares a {{name}}",

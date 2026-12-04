@@ -22,6 +22,8 @@ const VIEWER = 'aaaaaaaa-0000-4000-8000-000000000001';
 
 const net = vi.hoisted(() => ({
   rpc: [] as Array<{ name: string; args: Record<string, unknown> }>,
+  /** Surfaces asked through Worker GET /api/rec/suggest. */
+  suggest: [] as string[],
   tables: [] as string[],
   /** Who rec_surface_people offers. */
   people: [] as string[],
@@ -35,22 +37,50 @@ const net = vi.hoisted(() => ({
   statusFails: false,
 }));
 
+vi.mock('../lib/freshAccessToken', () => ({
+  freshAccessToken: async () => 'test-token',
+}));
+vi.mock('../lib/platform', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/platform')>();
+  return { ...actual, platformUrl: (path: string) => path };
+});
+
+vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+  const url = String(input);
+  if (!url.includes('/api/rec/suggest')) {
+    return new Response(JSON.stringify({ error: `unexpected fetch ${url}` }), { status: 500 });
+  }
+  const parsed = new URL(url, 'https://immitrip.com');
+  const surface = parsed.searchParams.get('surface') || '';
+  net.suggest.push(surface);
+  if (surface === 'people') {
+    const items = net.people.filter((id) => !net.followed.has(id))
+      .map((id) => ({ id, score: 1, reason: 'same_city', display: { fullName: `Person ${id}` } }));
+    const body = { surface: 'people', personalized: true, items };
+    if (net.peopleGate) await net.peopleGate;
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  if (surface === 'communities') {
+    const items = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6']
+      .map((id) => ({ id, score: 1, reason: 'country', display: { name: `Group ${id}` } }));
+    return new Response(JSON.stringify({ surface: 'communities', personalized: true, items }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  return new Response(JSON.stringify({ surface, personalized: false, items: [] }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+});
+
 vi.mock('../lib/supabase', () => ({
   supabase: {
     rpc: (name: string, args: Record<string, unknown> = {}) => {
       net.rpc.push({ name, args });
       const ok = (data: unknown) => Promise.resolve({ data, error: null });
-      if (name === 'rec_recommend' && args.p_surface === 'people') {
-        // As rec_surface_people answers: never someone the viewer already accompanies.
-        const items = net.people.filter((id) => !net.followed.has(id))
-          .map((id) => ({ id, score: 1, reason: 'same_city', display: { fullName: `Person ${id}` } }));
-        const answer = { data: { surface: 'people', personalized: true, items }, error: null };
-        return net.peopleGate ? net.peopleGate.then(() => answer) : Promise.resolve(answer);
-      }
-      if (name === 'rec_recommend' && args.p_surface === 'communities') {
-        const items = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6']
-          .map((id) => ({ id, score: 1, reason: 'country', display: { name: `Group ${id}` } }));
-        return ok({ surface: 'communities', personalized: true, items });
+      if (name === 'rec_recommend') {
+        return Promise.resolve({ data: null, error: { message: 'rec_recommend must go through /api/rec/suggest' } });
       }
       if (name === 'rec_accompany_status') {
         if (net.statusFails) {
@@ -181,6 +211,7 @@ async function mountHome() {
 
 beforeEach(() => {
   net.rpc = [];
+  net.suggest = [];
   net.tables = [];
   net.people = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
   net.followed = new Set();
@@ -196,11 +227,11 @@ afterEach(() => {
 });
 
 describe('Home cold open with both rails eligible', () => {
-  it('asks the ranking twice and nothing else: no status batch, no per-card status, no membership read', async () => {
+  it('asks the Worker ranking twice and nothing else: no status batch, no per-card status, no membership read', async () => {
     await mountHome();
 
-    expect(net.rpc.map((call) => `${call.name}:${String(call.args.p_surface)}`).sort())
-      .toEqual(['rec_recommend:communities', 'rec_recommend:people']);
+    expect([...net.suggest].sort()).toEqual(['communities', 'people']);
+    expect(calls('rec_recommend')).toBe(0);
     expect(calls('rec_accompany_status_batch')).toBe(0);
     expect(calls('rec_accompany_status')).toBe(0);
     expect(net.tables).toEqual([]);
@@ -261,7 +292,7 @@ describe('a list answered after a follow settled never undoes it either', () => 
     let releaseRail!: () => void;
     net.peopleGate = new Promise<void>((resolve) => { releaseRail = resolve; });
     await act(async () => root.render(<QueryClientProvider client={client}><MemoryRouter><HomeRails /></MemoryRouter></QueryClientProvider>));
-    await until(() => net.rpc.some((call) => call.name === 'rec_recommend' && call.args.p_surface === 'people'));
+    await until(() => net.suggest.includes('people'));
 
     // The follow settles while no button for p1 is mounted: nothing reads its status back.
     act(() => net.releaseFollow!());
@@ -299,11 +330,12 @@ describe('a status read that fails in a brownout, under the app\'s retry policy'
 });
 
 describe('a block made while the rails are on screen', () => {
-  const ranking = () => net.rpc.filter((call) => call.name === 'rec_recommend').map((call) => String(call.args.p_surface)).sort();
+  const ranking = () => [...net.suggest].sort();
 
   it('costs the rails\' own refetch, which seeds their cards again — not one status read per card', async () => {
     await mountHome();
     net.rpc = [];
+    net.suggest = [];
 
     // A post author elsewhere on the Home is blocked, as UserActionMenu does after block_user.
     act(() => invalidateAfterBlockChange(client, VIEWER, 'feed-author'));
@@ -321,6 +353,7 @@ describe('a block made while the rails are on screen', () => {
   it('reads back only the status with the blocked account itself — the one edge a block tears down', async () => {
     await mountHome();
     net.rpc = [];
+    net.suggest = [];
 
     act(() => invalidateAfterBlockChange(client, VIEWER, 'p1'));
     await settle(120);

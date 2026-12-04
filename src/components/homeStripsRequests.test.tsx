@@ -89,8 +89,8 @@ vi.mock('../lib/supabase', () => ({
       net.asked.push(entry);
       const reply = (value: unknown, ms: number) => answerAfter(entry, () => value, ms);
       if (name === 'rec_recommend') {
-        const items = args.p_surface === 'stories' ? net.storyOrder.map((id) => ({ id, score: 1, reason: 'popular' })) : [];
-        return reply({ data: { items, personalized: false }, error: null }, net.latency.ranking);
+        // Ranking moved to Worker GET /api/rec/suggest — strips must not hit this RPC.
+        return reply({ data: null, error: { message: 'use /api/rec/suggest' } }, net.latency.ranking);
       }
       if (name === 'rec_blocked_among') {
         const ids = Array.isArray(args.p_ids) ? (args.p_ids as string[]) : [];
@@ -257,15 +257,19 @@ const fakeFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
   if (url.startsWith('/api/feed/page')) return reply({ error: 'nope' }, 503, net.latency.other);
   if (url.startsWith('/api/shorts/viral')) return reply([{ id: 'sh2', author_user_id: 'uS2', poster_path: 'p/sh2.webp', video_path: 'v/sh2.mp4' }], 200, net.latency.shorts);
   if (url.startsWith('/api/shorts/playback-token')) return reply({ tokens: { sh2: { exp: 4_102_444_800, sig: 'minted' } } }, 200, net.latency.tokens);
+  if (url.startsWith('/api/rec/suggest')) {
+    const surface = new URL(url, 'https://immitrip.com').searchParams.get('surface');
+    const items = surface === 'stories' ? net.storyOrder.map((id) => ({ id, score: 1, reason: 'popular' })) : [];
+    return reply({ surface, personalized: false, items }, 200, net.latency.ranking);
+  }
   return reply({}, 404, net.latency.other);
 });
 
 /** A strip's own request, by kind. */
 function ownKind({ name, args }: Asked): string | null {
   if (name === 'get_paginated_turismo_posts') return args.p_limit === HOME_STRIP_LIMIT ? 'rpc:get_paginated_turismo_posts' : null;
-  if (name === 'rec_recommend') return args.p_surface === 'stories' ? 'rpc:rec_recommend' : null;
   if (name === 'rec_blocked_among' || name === 'shorts_viral_feed') return `rpc:${name}`;
-  if (name === 'fetch:/api/shorts/viral' || name === 'fetch:/api/shorts/playback-token') return name;
+  if (name === 'fetch:/api/shorts/viral' || name === 'fetch:/api/shorts/playback-token' || name === 'fetch:/api/rec/suggest') return name;
   return null;
 }
 
@@ -501,14 +505,14 @@ afterEach(() => {
 });
 
 const OWN_FETCHES = [
+  'fetch:/api/rec/suggest',
   'fetch:/api/shorts/playback-token',
   'fetch:/api/shorts/viral',
   'rpc:get_paginated_turismo_posts',
   'rpc:rec_blocked_among',
-  'rpc:rec_recommend',
 ];
 /** What the strips ask at once when they fetch on their own, before any of it has answered. */
-const FIRST_WAVE = ['fetch:/api/shorts/viral', 'rpc:get_paginated_turismo_posts', 'rpc:rec_recommend'];
+const FIRST_WAVE = ['fetch:/api/rec/suggest', 'fetch:/api/shorts/viral', 'rpc:get_paginated_turismo_posts'];
 
 describe('the Home strips on a cold open (nothing remembered about the aggregator)', () => {
   it('with the aggregator serving, make zero requests of their own and draw what it answered', async () => {
@@ -580,7 +584,7 @@ describe('the strips\' deadline, at realistic latencies around it', () => {
     // The rows and the Shorts answered at 1.35 s, so their block check and tokens followed; the
     // ranking (350 ms) was still on its way when the page landed: its answer was dropped.
     expect(stripRequests()).toEqual(OWN_FETCHES);
-    expect(inFlightWhenPageLanded()).toEqual(['rpc:rec_recommend']);
+    expect(inFlightWhenPageLanded()).toEqual(['fetch:/api/rec/suggest']);
     // The page's strip, not theirs.
     expect(drawn('s1')).toBe(true);
     expect(drawn('s9')).toBe(false);
@@ -1542,7 +1546,7 @@ describe('the story viewer, open over the strip: the same rule as the strip, for
     net.asked = [];
     act(() => { void client!.invalidateQueries({ queryKey: queryKeys.recommendations.surface(VIEWER, 'stories', HOME_STRIP_LIMIT) }); });
     await advance(600);
-    expect(stripRequests()).toEqual(['rpc:rec_recommend']);
+    expect(stripRequests()).toEqual(['fetch:/api/rec/suggest']);
     expect(drawn('sX')).toBe(false);
   }
 
@@ -1726,7 +1730,7 @@ describe('round 7: what the strip knew of a block is never lost, and a ranking d
     expect(drawn('sX')).toBe(false);
     expect(inViewer()).toBeNull();
     expect(await everDrawn('sX', 60_000)).toBe(false);
-    expect(stripRequests()).toEqual(['rpc:rec_recommend']);
+    expect(stripRequests()).toEqual(['fetch:/api/rec/suggest']);
   });
 });
 
@@ -1763,7 +1767,7 @@ describe('round 7, the residual edge: a clearance by author does not outweigh a 
     expect(inTheViewer).toBe(false);
     expect(drawn('s1')).toBe(true);
     expect(inViewer()).toEqual(['s1']);
-    expect(stripRequests()).toEqual(['rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among', 'rpc:rec_recommend']);
+    expect(stripRequests()).toEqual(['fetch:/api/rec/suggest', 'rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among']);
   });
 });
 describe('round 8: an answer is as old as its question, and belongs to the account that asked it', () => {
