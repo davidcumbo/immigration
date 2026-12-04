@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Version** | **1.0.318** |
-| **Name** | **Shorts centre short clips** |
+| **Name** | **Shorts width-first, no cover zoom** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
@@ -11,8 +11,8 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.318 contents
 
-- Short/landscape Shorts sit vertically centred in the media stage (contain + object-center)
-- Tall clips still fill width without cover zoom; wash fills leftover bands above and below
+- Shorts use width-first contain: sides flush to the phone edges, no cover zoom
+- Short/landscape clips sit vertically centred at real height; wash fills leftover bands
 
 ## 1.0.316 contents
 
