@@ -1416,11 +1416,22 @@ describe('back on the Home after a while away (the seed is kept as long as the s
   });
 
   it.each([2, 6])('when the page had no stories (%i minutes away, a like in the last one): "no stories yet", not an endless skeleton, asking nothing', async (minutes) => {
-    // A quiet platform: every story has expired (two days), so the page seeded an empty strip.
+    // A quiet Stories strip: every story has expired (two days), so the page seeds an empty strip.
+    // Keep at least one feed post so page-0 is not treated as empty-degraded/unavailable
+    // (isEmptyDegradedHomePage): that path never seeds the strip.
     rememberServing();
-    net.payload = { ...HOME_PAYLOAD, overlay: { ...HOME_PAYLOAD.overlay, story_order: [] }, stories: [] };
+    net.payload = {
+      ...HOME_PAYLOAD,
+      overlay: { ...HOME_PAYLOAD.overlay, story_order: [] },
+      stories: [],
+      page: {
+        ...HOME_PAYLOAD.page,
+        posts: [{ id: 'p1', author_id: 'u1', content: 'held', created_at: '2026-10-09T10:00:00Z' }],
+      },
+    };
     await openHome(undefined, appClient());
-    await advance(500);
+    // Past STRIP_READY_DEADLINE_MS (1200): empty seed only says "no stories yet" once ready.
+    await advance(2000);
     expect(text()).toContain('noStoriesYet');
     leaveHome();
     timePasses(minutes);
@@ -1428,7 +1439,7 @@ describe('back on the Home after a while away (the seed is kept as long as the s
     net.asked = [];
 
     await returnHome();
-    await advance(1500); // past the strip's deadline
+    await advance(2000); // past the strip's deadline
     expect(skeleton()).toBe(false);
     expect(text()).toContain('noStoriesYet');
     expect(homePages()).toHaveLength(0);

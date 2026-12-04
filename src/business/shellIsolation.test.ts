@@ -124,6 +124,18 @@ describe('module graph isolation', () => {
       'src/lib/openSafeExternalUrl.ts',
       // Panfilo.ai's face in the shared chat (src/panfiloChat/PanfiloFace.tsx).
       'src/assets/images/panfilo-avatar.webp',
+      // Platform version footer (Settings / Business / Ads) and its version string helper.
+      'src/lib/PlatformVersionFooter.tsx',
+      'src/lib/platformVersion.ts',
+      // Shared assistant / Panfilo proposal helpers and data-usage preference (framework-free).
+      'src/lib/assistantRuntime.ts',
+      'src/lib/panfiloProposals.ts',
+      'src/lib/dataUsage.ts',
+      // Landing airport scene shared for Business boot splash atmosphere (no social shell).
+      'src/lib/landing/LandingAirportScene.tsx',
+      'src/lib/landing/sky.ts',
+      // Card-kind constants the Business Panfilo Worker and client share (no DOM, no Supabase).
+      'worker/business/panfilo/chatCardKinds.ts',
     ]);
     // The Professional Profile CV templates and HIMMIH BUY's vocabulary are shared with immitrip.com
     // on purpose: framework-free (no Supabase client, no app dictionary), and held to this same graph rule.

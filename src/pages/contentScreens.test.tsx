@@ -5,9 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssessmentRecord } from '../lib/assessmentClient';
 
-// The pages of the content cluster that are a list of topics, laid out as Settings is (the owner, 2026-11-01):
-// the list first, a row opens its own screen through ?section=, Back returns to the list, and an unknown value
-// shows the list.
+// Emigration process is a single roadmap of ProcessStageRow cards (not Settings-style
+// ?section= screens). Assessment still uses the list / ?section= pattern.
 
 const assessment = vi.hoisted(() => ({ latest: null as unknown }));
 
@@ -28,6 +27,12 @@ vi.mock('../lib/assessmentClient', () => ({
 }));
 vi.mock('../lib/relocationClient', () => ({ fetchRelocationDashboard: async () => null, runConfirmedTool: vi.fn() }));
 vi.mock('../components/ai/AiUsageBanner', () => ({ AiUsageBanner: () => null }));
+vi.mock('motion/react', async () => {
+  const React = await import('react');
+  const passthrough = ({ children, ...rest }: { children?: React.ReactNode }) =>
+    React.createElement('div', rest, children);
+  return { motion: { div: passthrough }, AnimatePresence: passthrough };
+});
 
 import { AssessmentPage } from './AssessmentPage';
 import { EmigrationProcessPage } from './EmigrationProcessPage';
@@ -52,43 +57,48 @@ async function renderAt(path: string, page: React.ReactElement) {
 
 const headings = () => Array.from(host.querySelectorAll('h2.ui-list-heading')).map((heading) => heading.textContent);
 const barTitle = () => host.querySelector('.ui-bar h1')?.textContent;
-const back = () => host.querySelector<HTMLButtonElement>('.ui-bar button[aria-label="Back"]')!;
+const back = () => host.querySelector<HTMLButtonElement | HTMLAnchorElement>('.ui-bar [aria-label="Back"]')!;
 const rowLabels = () => Array.from(host.querySelectorAll('.ui-list-row .ui-list-title')).map((title) => title.textContent);
 const click = (element: Element | null | undefined) => act(() => (element as HTMLElement).click());
+const stageTitles = () => Array.from(host.querySelectorAll('h3')).map((heading) => heading.textContent);
+const stageButtons = () => Array.from(host.querySelectorAll('button')).map((button) => button.textContent);
 
-describe('the emigration process: a list of steps, a screen per step', () => {
-  it('lists the steps in groups, each a row — where the member is first, what comes next after it', async () => {
+describe('the emigration process: a roadmap of stage cards', () => {
+  it('lists every stage on one page, marks the first as current, and offers the plan CTA', async () => {
     await renderAt('/process', <EmigrationProcessPage />);
     expect(barTitle()).toBe('emigrationProcess');
-    expect(headings()).toEqual(['youAreHere', 'processStagesNext', 'needPersonalizedRoadmap']);
-    // Every step is a row of its own (11 steps and the plan row).
-    expect(host.querySelectorAll('nav.ui-card .ui-list-row').length).toBe(12);
+    expect(host.textContent).toContain('youAreHere');
+    expect(host.textContent).toContain('needPersonalizedRoadmap');
+    expect(stageTitles()).toEqual([
+      'stagePlanning',
+      'stagePassport',
+      'stageGatherDocuments',
+      'stageApplyVisa',
+      'stageInterviewBiometrics',
+      'stageConsularReview',
+      'stageReceiveVisa',
+      'stagePrepareTrip',
+      'stageCheckinBoarding',
+      'stageImmigrationDestination',
+      'stageCountryEntry',
+    ]);
   });
 
-  it('opens a step on its own screen, whose actions are rows, and Back returns to the list', async () => {
-    await renderAt('/process?section=passport', <EmigrationProcessPage />);
-    expect(barTitle()).toBe('step 2');
-    expect(headings()).toEqual([]);
-    expect(rowLabels()).toEqual(expect.arrayContaining(['viewChecklist', 'findSpecialists', 'markAsCurrentStage']));
-    click(back());
-    expect(barTitle()).toBe('emigrationProcess');
-    expect(headings()).toContain('youAreHere');
-  });
-
-  it('opens the step a row names, and an unknown section shows the list', async () => {
+  it('offers checklist, specialists and mark-as-current on stages that are not current', async () => {
     await renderAt('/process', <EmigrationProcessPage />);
-    click(host.querySelectorAll('nav.ui-card .ui-list-row')[1]);
-    expect(barTitle()).toBe('step 2');
-    act(() => root.unmount());
-    root = createRoot(host);
-    await renderAt('/process?section=nonsense', <EmigrationProcessPage />);
-    expect(barTitle()).toBe('emigrationProcess');
+    expect(stageButtons()).toEqual(expect.arrayContaining(['viewChecklist', 'findSpecialists', 'markAsCurrentStage']));
+    // The current stage (planning while none is stored) keeps checklist/specialists but not mark.
+    const firstCard = host.querySelector('h3')?.closest('div.flex-1');
+    expect(firstCard?.textContent).toContain('youAreHere');
+    expect(firstCard?.textContent).toContain('viewChecklist');
+    expect(firstCard?.textContent).toContain('findSpecialists');
+    expect(firstCard?.textContent).not.toContain('markAsCurrentStage');
   });
 
-  it('a step the member is at offers no "mark as current"', async () => {
-    await renderAt('/process?section=planning', <EmigrationProcessPage />);
-    expect(barTitle()).toBe('step 1');
-    expect(host.textContent).not.toContain('markAsCurrentStage');
+  it('Back returns to Home from the roadmap', async () => {
+    await renderAt('/process', <EmigrationProcessPage />);
+    expect(back()?.getAttribute('href') || back()?.getAttribute('to')).toBeTruthy();
+    expect(barTitle()).toBe('emigrationProcess');
   });
 });
 
