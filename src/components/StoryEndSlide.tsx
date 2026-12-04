@@ -14,7 +14,7 @@ export interface StoryEndPerson {
 
 interface StoryEndSlideProps {
   /** The member reading — the story they are invited to post is theirs. */
-  me: { name: string; avatarUrl: string | null };
+  me: { id?: string | null; name: string; avatarUrl: string | null };
   /** A few of the people who accompany them: the ones waiting for that story. */
   companions: StoryEndPerson[];
   /** True while this slide is the one on screen: the reactions float and the messages turn only then. */
@@ -164,14 +164,14 @@ export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: St
           <span className="story-end-bubble-dot story-end-bubble-dot--small" aria-hidden="true" />
         </div>
         <div ref={photoRef} className="story-end-photo">
-          <Avatar src={me.avatarUrl} alt={me.name} className="rounded-full" iconClassName="w-2/5 h-2/5" />
+          <Avatar src={me.avatarUrl} alt={me.name} userId={me.id} className="rounded-full" iconClassName="w-2/5 h-2/5" />
         </div>
         {companions.length > 0 && (
           <div className="story-end-waiting">
             <span className="story-end-faces">
               {companions.map((c) => (
                 <span key={c.id} className="story-end-face" title={c.name ?? undefined}>
-                  <Avatar src={c.avatarUrl} alt={c.name ?? ''} className="rounded-full" />
+                  <Avatar src={c.avatarUrl} alt={c.name ?? ''} userId={c.id} className="rounded-full" />
                 </span>
               ))}
             </span>

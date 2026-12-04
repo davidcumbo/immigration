@@ -84,7 +84,7 @@ export function PollDetailView({ post, session }: PollDetailViewProps) {
       <div className="ui-list-page content-page">
         <section className="ui-card">
           <div className="ui-list-row">
-            <span className="settings-avatar"><Avatar src={post.author.avatar} className="h-full w-full" /></span>
+            <span className="settings-avatar"><Avatar src={post.author.avatar} userId={post.author.id} className="h-full w-full" /></span>
             <span className="ui-list-main">
               {/* The bar above carries the page's only h1, as on the reference; the question
                   is this poll's content, so it is the card's heading, not the page's. */}

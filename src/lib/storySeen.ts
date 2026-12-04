@@ -14,6 +14,27 @@ const KEY = 'himmih.stories.seen.v1';
 const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
 const MAX_IDS = 500;
 
+/** Bumps when this device marks a story seen — Avatar rings subscribe. */
+let seenEpoch = 0;
+const seenListeners = new Set<() => void>();
+
+function bumpSeenEpoch(): void {
+  seenEpoch += 1;
+  for (const listener of seenListeners) listener();
+}
+
+/** React `useSyncExternalStore` — re-draw rings when a story is opened on this device. */
+export function subscribeStorySeen(onStoreChange: () => void): () => void {
+  seenListeners.add(onStoreChange);
+  return () => {
+    seenListeners.delete(onStoreChange);
+  };
+}
+
+export function getStorySeenEpoch(): number {
+  return seenEpoch;
+}
+
 function readSeen(): Record<string, number> {
   try {
     const raw = window.localStorage.getItem(KEY);
@@ -41,6 +62,7 @@ export function markStorySeen(id: string): void {
       .sort((a, b) => b[1] - a[1])
       .slice(0, MAX_IDS);
     window.localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(kept)));
+    bumpSeenEpoch();
   } catch {
     // Storage unavailable or full: the strip then simply opens on the newest story.
   }

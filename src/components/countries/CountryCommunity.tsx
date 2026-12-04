@@ -74,7 +74,7 @@ export function CountryCommunity({ code, countryName, text }: { code: string; co
       {community.leader && (
         <div className="ui-card">
           <button type="button" onClick={() => navigate(`/profile/${community.leader!.id}`)} className="ui-list-row">
-            <Avatar src={community.leader.avatar_url} className="h-10 w-10 shrink-0 rounded-full" iconClassName="h-5 w-5" />
+            <Avatar src={community.leader.avatar_url} userId={community.leader.id} className="h-10 w-10 shrink-0 rounded-full" iconClassName="h-5 w-5" />
             <span className="ui-list-main">
               <span className="ui-list-title">{community.leader.full_name || '—'}</span>
               <span className="ui-list-desc flex items-center gap-1.5"><Crown size={12} className="text-accent" aria-hidden="true" /> {t('officialNationalLeaderBadge')}</span>

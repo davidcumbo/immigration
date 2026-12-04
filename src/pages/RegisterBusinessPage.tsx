@@ -207,7 +207,7 @@ export function RegisterBusinessPage() {
   /** The profile's own name, picture, profession and cartaz, as the page will show them. */
   const identityRow = (
     <div className="ui-list-row">
-      <span className="settings-avatar"><Avatar src={profile?.avatar_url} alt={profile?.full_name || ''} className="w-full h-full" /></span>
+      <span className="settings-avatar"><Avatar src={profile?.avatar_url} alt={profile?.full_name || ''} userId={profile?.id} className="w-full h-full" /></span>
       <span className="ui-list-main">
         <span className="ui-list-title settings-name">{profile?.full_name || ''}</span>
         {profile?.profession && <span className="ui-list-desc">{profile.profession}</span>}
@@ -295,7 +295,7 @@ export function RegisterBusinessPage() {
 
             <section className="ui-card">
               <button type="button" className="ui-list-row" onClick={() => open('identity')}>
-                <span className="settings-avatar"><Avatar src={profile?.avatar_url} alt={profile?.full_name || ''} className="w-full h-full" /></span>
+                <span className="settings-avatar"><Avatar src={profile?.avatar_url} alt={profile?.full_name || ''} userId={profile?.id} className="w-full h-full" /></span>
                 <span className="ui-list-main">
                   <span className="ui-list-title settings-name">{profile?.full_name || ''}</span>
                   <span className="ui-list-desc">{profile?.profession || stepLabels.identity}</span>

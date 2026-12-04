@@ -145,7 +145,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
                         onClick={() => setSelectedUser(user)}
                         className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-border transition-all text-left"
                       >
-                        <Avatar src={user.avatar_url} alt={user.full_name || ''} className="w-9 h-9 rounded-full shrink-0" />
+                        <Avatar src={user.avatar_url} alt={user.full_name || ''} userId={user.id} className="w-9 h-9 rounded-full shrink-0" />
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold text-foreground truncate">{user.full_name || user.username}</p>
                           {roleHint(user) && (
@@ -160,7 +160,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
             ) : (
               <div className="space-y-6">
                 <div className="flex items-center gap-3 p-4 bg-surface-2 rounded-xl">
-                  <Avatar src={selectedUser.avatar_url} alt={selectedUser.full_name || ''} className="w-10 h-10 rounded-full shrink-0" />
+                  <Avatar src={selectedUser.avatar_url} alt={selectedUser.full_name || ''} userId={selectedUser.id} className="w-10 h-10 rounded-full shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-foreground truncate">{selectedUser.full_name || selectedUser.username}</p>
                     {roleHint(selectedUser) && (

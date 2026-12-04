@@ -1527,6 +1527,7 @@ body.no-nav main {
   overflow: hidden;
   border-radius: 999px;
 }
+:is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar .avatar-story-ring,
 :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar-face,
 :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-avatar > :is(img, div) {
   width: var(--suggestion-avatar) !important;
@@ -1613,4 +1614,49 @@ body.no-nav main {
 /* Settings › Qualidade dos conteúdos. Only the exact attribute this module writes is read. */
 :root[data-hdr="off"] :is(img, video, canvas) {
   dynamic-range-limit: standard;
+}
+
+/*
+ * Live-story ring on Avatar (owner 2026-12-04): ultra-colourful conic band when the
+ * member has an unread live story; muted once every live story was opened on this
+ * device. Content colour — not a brand accent — so every look keeps the same signal.
+ * The wash lives on ::before so the face is never hue-rotated.
+ */
+.avatar-story-ring {
+  background: transparent;
+}
+.avatar-story-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 0;
+  pointer-events: none;
+}
+.avatar-story-ring--unseen::before {
+  background: conic-gradient(
+    from 210deg,
+    #f58529 0deg,
+    #feda77 40deg,
+    #dd2a7b 110deg,
+    #8134af 180deg,
+    #515bd4 250deg,
+    #f58529 320deg,
+    #feda77 360deg
+  );
+}
+.avatar-story-ring--seen::before {
+  background: color-mix(in srgb, var(--color-muted-foreground, #818384) 55%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .avatar-story-ring--unseen::before {
+    animation: avatar-story-ring-spin 10s linear infinite;
+  }
+}
+@keyframes avatar-story-ring-spin {
+  to { transform: rotate(360deg); }
+}
+:root[data-mode="mono"] .avatar-story-ring--unseen::before {
+  background: conic-gradient(from 210deg, #f0f0f0, #888, #222, #888, #f0f0f0);
+  animation: none;
 }

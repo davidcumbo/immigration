@@ -83,6 +83,7 @@ export function ExternalVideoGrid({
             title={video.title?.trim() || videoLabel}
             authorName={video.author?.full_name || anonymousLabel}
             authorPath={'/profile/' + video.author_id}
+            authorId={video.author_id}
             avatarUrl={video.author?.avatar_url || ''}
             createdAt={video.created_at}
             tap={{ to: '/post/' + video.id, state: watchState }}

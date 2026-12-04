@@ -409,8 +409,12 @@ export function StoryLightbox({
   // story — one small read (list_companions, block-filtered server-side), only while a viewer
   // with that page is open, per viewer, never persisted.
   const endMe = useMemo(
-    () => ({ name: profile?.full_name || t('user'), avatarUrl: (profile?.avatar_url as string | null | undefined) ?? null }),
-    [profile?.full_name, profile?.avatar_url, t],
+    () => ({
+      id: user?.id ?? null,
+      name: profile?.full_name || t('user'),
+      avatarUrl: (profile?.avatar_url as string | null | undefined) ?? null,
+    }),
+    [user?.id, profile?.full_name, profile?.avatar_url, t],
   );
   const { data: endCompanionRows } = useQuery({
     ...sensitiveQueryOptions(),
@@ -1448,6 +1452,7 @@ export function StoryLightbox({
                         >
                           <Avatar
                             src={s.avatar_url}
+                            userId={s.user_id}
                             className="w-8 h-8 rounded-full border border-white/25 overflow-hidden shrink-0"
                           />
                           <span className="text-sm font-bold text-white truncate hover:underline">
@@ -1581,6 +1586,7 @@ export function StoryLightbox({
               >
                 <Avatar
                   src={lastComment.avatar_url}
+                  userId={lastComment.author_id}
                   className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-white/25"
                 />
                 <span className="min-w-0 truncate rounded-[20px] rounded-bl-[6px] bg-black/55 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md">
@@ -1826,6 +1832,7 @@ export function StoryLightbox({
                           >
                             <Avatar
                               src={v.avatar_url}
+                              userId={v.viewer_id}
                               className="w-9 h-9 rounded-full overflow-hidden border border-border shrink-0"
                             />
                             <p className="min-w-0 flex-1 text-sm font-semibold text-foreground truncate">

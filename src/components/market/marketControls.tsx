@@ -104,7 +104,7 @@ export function MarketSearchBar({ value, onChange, onSubmit, label }: { value: s
   return (
     <div role="search" className="market-search">
       <div className="market-search-avatar" aria-hidden="true">
-        <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
+        <Avatar src={session?.user.user_metadata.avatar_url} userId={session?.user.id} className="w-full h-full" />
       </div>
       <input
         type="text"

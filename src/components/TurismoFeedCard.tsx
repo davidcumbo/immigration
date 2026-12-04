@@ -157,6 +157,7 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
         >
           <Avatar
             src={author.avatar_url}
+            userId={author.user_id}
             className="h-full w-full rounded-full"
             iconClassName="h-3 w-3 text-muted-foreground"
           />

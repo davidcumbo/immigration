@@ -89,7 +89,7 @@ export function BlockedAccounts() {
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
-              <Avatar src={entry.avatarUrl ?? ''} className="h-full w-full object-cover" />
+              <Avatar src={entry.avatarUrl ?? ''} userId={entry.id} className="h-full w-full object-cover" />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium text-foreground">

@@ -628,7 +628,7 @@ export function Feed() {
                   )}
                 </Link>
                 <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control ui-control--liquid overflow-hidden">
-                  <Avatar src={profile?.avatar_url} className="w-full h-full" />
+                  <Avatar src={profile?.avatar_url} userId={session?.user?.id} className="w-full h-full" />
                 </Link>
 
                 <button

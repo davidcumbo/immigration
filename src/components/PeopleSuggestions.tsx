@@ -48,7 +48,7 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     return (
       <li ref={cardRef} className="suggestion-card suggestion-card--row flex min-w-0 items-center gap-2 py-3 sm:gap-3">
         <Link to={`/profile/${encodeURIComponent(person.id)}`} onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)} className="shrink-0">
-          <Avatar priority={priority} src={person.avatarUrl} alt={person.name} className="h-12 w-12 rounded-full sm:h-16 sm:w-16" />
+          <Avatar priority={priority} src={person.avatarUrl} alt={person.name} userId={person.id} className="h-12 w-12 rounded-full sm:h-16 sm:w-16" />
         </Link>
         <Link to={`/profile/${encodeURIComponent(person.id)}`} onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)} className="min-w-0 flex-1">
           <p className="truncate text-[length:calc(clamp(0.75rem,3.3vw,0.875rem)*var(--a11y-text,1))] font-bold leading-tight text-foreground sm:text-base" title={person.name}>{person.name}</p>
@@ -89,6 +89,7 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
           priority={priority}
           src={person.avatarUrl}
           alt={person.name}
+          userId={person.id}
           iconClassName={`h-1/2 w-1/2 ${borderless ? 'text-white/65' : 'text-muted-foreground'}`}
           className={`suggestion-avatar-face h-[160px] w-[160px] rounded-full ${avatarTone}`}
         />

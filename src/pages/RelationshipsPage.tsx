@@ -204,7 +204,7 @@ function PersonRow({ person, action, contacts }: { person: Candidate; action?: R
   const interests = person.interests.slice(0, 4).map((tag) => `#${tag}`).join(' ') + (person.interests.length > 4 ? ` +${person.interests.length - 4}` : '');
   return (
     <div className="ui-list-row ui-list-row--top">
-      <span className="settings-avatar"><Avatar src={person.avatar} alt={name} className="w-full h-full" /></span>
+      <span className="settings-avatar"><Avatar src={person.avatar} alt={name} userId={person.id} className="w-full h-full" /></span>
       <span className="ui-list-main">
         <span className="ui-list-title">{name}{person.age ? `, ${person.age}` : ''}</span>
         {place && <span className="ui-list-desc">{place}</span>}
@@ -274,6 +274,7 @@ export function RelationshipsPage() {
     const currentLocation = [profile?.current_city, profile?.country].filter(Boolean).join(', ');
     const origin = [profile?.origin_city, profile?.origin_country].filter(Boolean).join(', ');
     return {
+      id: profile?.id,
       name: profile?.full_name || t('relYourName'),
       age: calculateAge(profile?.birth_date),
       gender: toGender(profile?.gender),
@@ -557,7 +558,7 @@ export function RelationshipsPage() {
 
             <section className="ui-card">
               <button type="button" className="ui-list-row" onClick={() => openScreen('details')}>
-                <span className="settings-avatar"><Avatar src={accountProfile.avatar} alt={accountProfile.name} className="w-full h-full" /></span>
+                <span className="settings-avatar"><Avatar src={accountProfile.avatar} alt={accountProfile.name} userId={accountProfile.id} className="w-full h-full" /></span>
                 <span className="ui-list-main">
                   <span className="ui-list-title settings-name">{accountProfile.name}</span>
                   <span className="ui-list-desc">{visibilityLabel}</span>

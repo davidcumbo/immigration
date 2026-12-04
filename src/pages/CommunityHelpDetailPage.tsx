@@ -141,7 +141,7 @@ export function CommunityHelpDetailPage() {
           </div>
           <Link to={`/profile/${row.requester_id}`} className="ui-list-row">
             <span className="ui-row-thumb ui-row-thumb--round shrink-0">
-              <Avatar src={row.requester_avatar_url} className="h-full w-full" iconClassName="h-5 w-5" />
+              <Avatar src={row.requester_avatar_url} userId={row.requester_id} className="h-full w-full" iconClassName="h-5 w-5" />
             </span>
             <span className="ui-list-main">
               <span className="ui-list-title">{row.requester_name || row.requester_username || '—'}</span>

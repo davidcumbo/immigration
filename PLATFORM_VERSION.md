@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.286** |
-| **Name** | **Story sequence filmstrip — raise, collapse, hide for caption** |
+| **Version** | **1.0.288** |
+| **Name** | **Live-story ring on every Avatar** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.288 contents
+
+- When a member has a live story, their Avatar shows an ultra-colourful ring everywhere on the platform (Worker `/api/stories/active-authors`)
+- Ring mutes after every live story was opened on this device; one shared cache for all faces
+- Publish updates the active-authors set so the poster's own ring appears at once
 
 ## 1.0.286 contents
 

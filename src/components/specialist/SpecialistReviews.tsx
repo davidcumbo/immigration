@@ -161,7 +161,7 @@ export function SpecialistReviews({ businessId, isOwner, specialistName, viewerI
             <article key={review.id} className="review-item">
               <div className="review-item-head">
                 <span className="ui-row-thumb ui-row-thumb--round review-item-avatar">
-                  <Avatar src={review.author.avatarUrl} className="w-full h-full" />
+                  <Avatar src={review.author.avatarUrl} userId={review.author.id} className="w-full h-full" />
                 </span>
                 <div className="min-w-0">
                   <p className="review-item-name">{review.author.name || t('user')}</p>

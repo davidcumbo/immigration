@@ -2383,6 +2383,7 @@ export function ChatGroupPage() {
                                 title={post.title?.trim() || t('video') || 'Vídeo'}
                                 authorName={post.author_name || t('anonymous') || 'Anónimo'}
                                 authorPath={'/profile/' + post.author_id}
+                                authorId={post.author_id}
                                 avatarUrl={post.author_avatar || ''}
                                 createdAt={post.created_at ?? null}
                                 tap={{ onOpen: () => setSelectedVideo({
@@ -2743,7 +2744,7 @@ export function ChatGroupPage() {
                             }}
                             aria-label={msg.senderName}
                           >
-                            <Avatar src={msg.isAnonymous ? null : msg.senderAvatar} alt="" className="h-8 w-8 rounded-full" />
+                            <Avatar src={msg.isAnonymous ? null : msg.senderAvatar} alt="" userId={msg.isAnonymous ? null : msg.senderId} className="h-8 w-8 rounded-full" />
                           </button>
                           <div className={cn('group/msg relative flex min-w-0 flex-col', msg.isMe ? 'items-end' : 'items-start')}>
                           {!msg.isMe && (

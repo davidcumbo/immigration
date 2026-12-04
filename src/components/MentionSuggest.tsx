@@ -75,7 +75,7 @@ export function MentionSuggest({
             {item.kind === 'person' ? (
               <>
                 <span className="h-7 w-7 shrink-0 overflow-hidden rounded-full border border-border bg-surface">
-                  <Avatar src={item.person.avatarUrl} className="h-full w-full" />
+                  <Avatar src={item.person.avatarUrl} userId={item.person.id} className="h-full w-full" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold text-foreground">

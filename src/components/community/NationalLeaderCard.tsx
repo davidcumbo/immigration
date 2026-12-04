@@ -15,7 +15,7 @@ export function NationalLeaderCard({ leader, countryName }: { leader: NationalLe
   return (
     <Link to={`/profile/${leader.id}`} data-testid="national-leader" className="ui-card ui-list-row">
       <span className="ui-row-thumb ui-row-thumb--round shrink-0">
-        <Avatar src={leader.avatar_url} alt={leader.full_name || ''} className="h-full w-full" iconClassName="h-5 w-5" />
+        <Avatar src={leader.avatar_url} alt={leader.full_name || ''} userId={leader.id} className="h-full w-full" iconClassName="h-5 w-5" />
       </span>
       <span className="ui-list-main">
         <span className="ui-list-title">{leader.full_name || '—'}</span>

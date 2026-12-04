@@ -817,6 +817,7 @@ const PostCardImpl: React.FC<{
               >
                 <Avatar
                   src={post.author.avatar}
+                  userId={post.author.id}
                   className="w-full h-full rounded-full"
                   iconClassName="w-3 h-3 text-muted-foreground"
                 />

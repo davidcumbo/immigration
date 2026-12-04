@@ -519,7 +519,7 @@ export function EventManagePage() {
                     return (
                       <div key={p.id} className="ui-list-row">
                         <Link to={`/profile/${p.user_id}`} className="ui-row-thumb ui-row-thumb--round shrink-0" aria-label={p.profiles?.full_name || p.profiles?.username || ''}>
-                          <Avatar src={p.profiles?.avatar_url} className="h-full w-full" iconClassName="h-5 w-5" />
+                          <Avatar src={p.profiles?.avatar_url} userId={p.user_id} className="h-full w-full" iconClassName="h-5 w-5" />
                         </Link>
                         <span className="ui-list-main">
                           <Link to={`/profile/${p.user_id}`} className="ui-list-title text-inherit">{p.profiles?.full_name || p.profiles?.username}</Link>

@@ -204,7 +204,7 @@ function SpecialistCard({ specialist }: { specialist: Specialist }) {
     <article className="specialist-card">
       <div className="specialist-card-figure">
         <Link to={href} onClick={viewed} className="specialist-card-media">
-          <Avatar src={specialist.avatar} alt="" className="specialist-card-photo" iconClassName="h-1/3 w-1/3" />
+          <Avatar src={specialist.avatar} alt="" userId={specialist.ownerId} className="specialist-card-photo" iconClassName="h-1/3 w-1/3" />
           <span className="specialist-card-shade bg-gradient-to-t from-surface via-transparent to-black/40" aria-hidden="true" />
           <span className="specialist-card-name">{specialist.name}</span>
         </Link>

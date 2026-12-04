@@ -899,7 +899,7 @@ function PersonRow({ result, onOpen, t, awaitingAccompany }: {
   return (
     <div className="ui-list-row">
       <Link to={result.link} onClick={() => onOpen(result)} className="settings-avatar" aria-label={result.title || t('user')}>
-        <Avatar src={result.thumbnail} className="h-full w-full object-cover" />
+        <Avatar src={result.thumbnail} userId={result.id} className="h-full w-full object-cover" />
       </Link>
       <Link to={result.link} onClick={() => onOpen(result)} className="ui-list-main">
         <span className="ui-list-title">{result.title || t('user')}</span>

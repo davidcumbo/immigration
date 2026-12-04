@@ -458,7 +458,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
           <div className="flex items-center justify-between gap-3 mb-2 sm:mb-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
-                <Avatar src={avatarUrl} className="w-full h-full" />
+                <Avatar src={avatarUrl} userId={sessionUser?.id} className="w-full h-full" />
               </div>
               <div className="min-w-0">
                 <h3 className="ui-section-label truncate">

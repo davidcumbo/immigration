@@ -2848,7 +2848,7 @@ export function MyJourneyPage() {
             >
               <section className="ui-card">
                 <button type="button" className="ui-list-row" onClick={handleOpenProfileWizard}>
-                  <span className="settings-avatar"><Avatar src={account?.avatar_url ?? ''} className="w-full h-full" /></span>
+                  <span className="settings-avatar"><Avatar src={account?.avatar_url ?? ''} userId={account?.id} className="w-full h-full" /></span>
                   <span className="ui-list-main">
                     <span className="ui-list-title settings-name">{user?.user_metadata.full_name || t('mockUserName')}</span>
                     <span className="ui-list-desc">{`${profile?.origin_country || t('originTBD')} — ${profile?.destination_country || t('destinationTBD')}`}</span>

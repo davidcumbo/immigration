@@ -473,7 +473,7 @@ export function ProfileEditPage() {
 
         <section className="profile-edit-identity">
           <div className="profile-edit-avatar">
-            <Avatar src={form.avatar_url} alt={form.full_name} className="h-full w-full rounded-full object-cover" />
+            <Avatar src={form.avatar_url} alt={form.full_name} userId={user?.id} className="h-full w-full rounded-full object-cover" />
             {uploading === 'avatar' && <div className="profile-edit-avatar-busy"><Loader2 size={24} className="animate-spin" /></div>}
           </div>
           <button type="button" className="ui-pill" onClick={() => setPicker('avatar')}>

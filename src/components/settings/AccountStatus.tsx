@@ -94,7 +94,7 @@ export function AccountStatus() {
     <>
       <div className="settings-hero">
         <div className="settings-hero-avatar">
-          <span className="settings-hero-avatar-picture"><Avatar src={profile?.avatar_url ?? ''} className="w-full h-full" /></span>
+          <span className="settings-hero-avatar-picture"><Avatar src={profile?.avatar_url ?? ''} userId={profile?.id} className="w-full h-full" /></span>
           <span className={cn('settings-hero-badge', restricted && 'settings-hero-badge--warn')} aria-hidden="true">
             {restricted ? <AlertCircle size={20} /> : <CheckCircle2 size={20} />}
           </span>

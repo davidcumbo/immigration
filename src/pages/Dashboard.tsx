@@ -237,7 +237,7 @@ export function Dashboard() {
             <p className="content-intro">{t('manageJourney')}</p>
             <section className="ui-card">
               <button type="button" className="ui-list-row" onClick={() => navigate('/profile/edit')}>
-                <span className="settings-avatar"><Avatar src={profile?.avatar_url ?? ''} className="w-full h-full" /></span>
+                <span className="settings-avatar"><Avatar src={profile?.avatar_url ?? ''} userId={profile?.id ?? user?.id} className="w-full h-full" /></span>
                 <span className="ui-list-main">
                   <span className="ui-list-title settings-name">{profile?.full_name || t('user')}</span>
                   <span className="ui-list-desc">{t('editProfile')}</span>
