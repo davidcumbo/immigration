@@ -58,6 +58,16 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain("const mixEnabled = !isAnonymous && feedMode === 'text';");
   });
 
+  it('renders community rails in the feed with the full card surface', () => {
+    expect(FEED).toContain('<CommunitySuggestions priority={priority}');
+    expect(FEED).toContain('feedStyle="card"');
+  });
+
+  it('renders people rails in the feed with the full card surface', () => {
+    expect(FEED).toContain('<PeopleSuggestions priority={priority}');
+    expect(FEED).toContain('feedStyle="card"');
+  });
+
   it('counts impressions over what is drawn, not over what was loaded', () => {
     // A story row held back for a discovery slot has been seen by nobody, and the engine's
     // 7-day record is what the cadence reads back.

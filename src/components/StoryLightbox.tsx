@@ -32,6 +32,18 @@ import {
   type StorySlide,
 } from '../lib/ads/storiesPlan';
 import {
+  interleaveStorySuggestionSlides,
+  type StoryTrayWithSuggestions,
+} from '../lib/ads/storySuggestions';
+import { usePeopleSuggestionFrequency } from '../hooks/usePeopleSuggestionFrequency';
+import { useCommunitySuggestionFrequency } from '../hooks/useCommunitySuggestionFrequency';
+import { useTopicSuggestionFrequency } from '../hooks/useTopicSuggestionFrequency';
+import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
+import { useCommunitySuggestions } from '../hooks/useCommunitySuggestions';
+import { useGroupTopicFeed } from '../hooks/useGroupTopicFeed';
+import { ShortPeopleSuggestions, ShortCommunitySuggestions } from './shorts/ShortSuggestions';
+import { GroupTopicFeedCard } from './GroupTopicFeedCard';
+import {
   applyPageCommands,
   beginPageTurn,
   finishPageTurn,
@@ -364,9 +376,24 @@ export function StoryLightbox({
   const adsEnabled = !!session && (endPrompt || activeId !== null);
   const { inventory: adInventory } = useAdInventory(adsEnabled);
   const adViewer = useAdViewer(adsEnabled);
+  // People / community / topic rails between authors — same discovery cadence as
+  // Shorts/Search; ranking is Worker-queued (`/api/rec/suggest`, `/api/feed/group-topics`).
+  const suggestionsEnabled = Boolean(user?.id) && activeId !== null && !adsOnlyPreview;
+  const peopleVisit = usePeopleSuggestionFrequency(user?.id, suggestionsEnabled);
+  const communityVisit = useCommunitySuggestionFrequency(user?.id, suggestionsEnabled);
+  const topicVisit = useTopicSuggestionFrequency(user?.id, suggestionsEnabled);
+  const peopleSuggestions = usePeopleSuggestions(peopleVisit.enabled, 'stories');
+  const communitySuggestions = useCommunitySuggestions(communityVisit.enabled, 'stories');
+  const topicSuggestions = useGroupTopicFeed(topicVisit.enabled);
+  const suggestionPeopleRef = useRef(peopleSuggestions.people);
+  const suggestionCommunitiesRef = useRef(communitySuggestions.communities);
+  const suggestionTopicsRef = useRef(topicSuggestions.topics);
+  suggestionPeopleRef.current = peopleSuggestions.people;
+  suggestionCommunitiesRef.current = communitySuggestions.communities;
+  suggestionTopicsRef.current = topicSuggestions.topics;
   const slidesRef = useRef<{
     forStories: LightboxStory[];
-    slides: StorySlide<LightboxStory>[];
+    slides: StoryTrayWithSuggestions<LightboxStory>[];
     adsReady: boolean;
     seedKey: string;
   } | null>(null);
@@ -392,15 +419,23 @@ export function StoryLightbox({
       built = buildStorySlides(stories, adInventory, adViewer, Date.now());
       if (seedAd) built = seedStoryAdSlide(built, seedAd, activeId);
     }
+    const withSuggestions = seedStripTray?.length || adsOnlyPreview
+      ? built
+      : interleaveStorySuggestionSlides(
+        built,
+        suggestionPeopleRef.current,
+        suggestionCommunitiesRef.current,
+        { onlyAfterStoryId: activeId, topics: suggestionTopicsRef.current },
+      );
     slidesRef.current = {
       forStories: stories,
-      slides: built,
+      slides: withSuggestions,
       adsReady: !!seedStripTray?.length || adsOnlyPreview || (!!adInventory && !!adViewer),
       seedKey,
     };
   }
   const [, setSlidesVersion] = useState(0);
-  const slides: StorySlide<LightboxStory>[] = slidesRef.current?.slides
+  const slides: StoryTrayWithSuggestions<LightboxStory>[] = slidesRef.current?.slides
     ?? stories.map((story) => ({ kind: 'story' as const, key: story.id, story }));
   const slideIndexById = useMemo(() => {
     const map = new Map<string, number>();
@@ -663,7 +698,8 @@ export function StoryLightbox({
       const kindAt = (index: number): 'story' | 'ad' | 'end' => {
         const item = index >= 0 ? slides[index] : undefined;
         if (!item) return 'end';
-        return item.kind === 'ad' ? 'ad' : 'story';
+        // People / community rails are their own author group — cube on the seam like ads.
+        return item.kind === 'story' ? 'story' : 'ad';
       };
       const flat = Math.abs(d) < 0.002 || !storySeamCubes(kindAt(k), kindAt(seamNeighbour), authorAt(k), authorAt(seamNeighbour));
       if (flat) {
@@ -723,6 +759,12 @@ export function StoryLightbox({
   }, [!!story, adsOnlyPreview]);
   const atEnd = endPrompt && offSlide === slides.length;
   const adSlide = offSlide !== null && offSlide < slides.length && slides[offSlide]?.kind === 'ad' ? slides[offSlide] : null;
+  const suggestionSlide = offSlide !== null && offSlide < slides.length
+    && (slides[offSlide]?.kind === 'people'
+      || slides[offSlide]?.kind === 'communities'
+      || slides[offSlide]?.kind === 'topic')
+    ? slides[offSlide]
+    : null;
 
   // The ad data arrived after the viewer opened: add sponsored slides, but only after the story
   // being read — the slides up to and including it keep their places, so the scroll position
@@ -735,14 +777,41 @@ export function StoryLightbox({
     if (at < 0) return;
     let built = buildStorySlides(current.forStories, adInventory, adViewer, Date.now(), { onlyAfterStoryIndex: at });
     if (seedAd) built = seedStoryAdSlide(built, seedAd, activeId);
+    const withSuggestions = interleaveStorySuggestionSlides(
+      built,
+      suggestionPeopleRef.current,
+      suggestionCommunitiesRef.current,
+      { onlyAfterStoryId: activeId, topics: suggestionTopicsRef.current },
+    );
     slidesRef.current = {
       forStories: current.forStories,
-      slides: built,
+      slides: withSuggestions,
       adsReady: true,
       seedKey,
     };
     setSlidesVersion((v) => v + 1);
   }, [adInventory, adViewer, activeId, adsOnlyPreview, seedAd, seedKey]);
+
+  // Suggestion rails arrived after open: insert only ahead of the story being read.
+  useEffect(() => {
+    const current = slidesRef.current;
+    if (!current || activeId === null || adsOnlyPreview || seedStripTray?.length) return;
+    if (offSlideRef.current !== null) return;
+    const base = current.slides.filter((slide): slide is StorySlide<LightboxStory> => (
+      slide.kind === 'story' || slide.kind === 'ad'
+    ));
+    const next = interleaveStorySuggestionSlides(
+      base,
+      peopleSuggestions.people,
+      communitySuggestions.communities,
+      { onlyAfterStoryId: activeId, topics: topicSuggestions.topics },
+    );
+    const prevKeys = current.slides.map((slide) => slide.key).join('|');
+    const nextKeys = next.map((slide) => slide.key).join('|');
+    if (prevKeys === nextKeys) return;
+    slidesRef.current = { ...current, slides: next };
+    setSlidesVersion((v) => v + 1);
+  }, [peopleSuggestions.people, communitySuggestions.communities, topicSuggestions.topics, activeId, adsOnlyPreview, seedStripTray]);
 
   // Strip opened on an ad: land once on that StoryAdSlide. Token is the unit only — if it
   // included activeId, paging onto the next turismo story would re-land on the ad (yank back).
@@ -844,7 +913,12 @@ export function StoryLightbox({
       if (endPrompt && at >= slides.length) setOffSlide(slides.length);
       return;
     }
-    if (slide.kind === 'ad') {
+    if (
+      slide.kind === 'ad'
+      || slide.kind === 'people'
+      || slide.kind === 'communities'
+      || slide.kind === 'topic'
+    ) {
       setOffSlide(at);
       return;
     }
@@ -944,7 +1018,7 @@ export function StoryLightbox({
   // Paused for any reason a person is doing something OTHER than reading the current
   // slide: a sheet/menu/dialog is open over it, or they are typing a reply, or the tab
   // isn't even visible.
-  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden || holding || commentsOpen || atEnd || composerOpen || adMenuOpen;
+  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden || holding || commentsOpen || atEnd || composerOpen || adMenuOpen || !!suggestionSlide;
 
   const onAd = !!adSlide;
   const adIsVideo = !!(adSlide && adSlide.choice.unit.video);
@@ -1331,7 +1405,7 @@ export function StoryLightbox({
               {slides.map((slide, slideIndex) => {
                 // Preserve snap geometry; only the current slide and neighbours mount media/UI.
                 // Ad slots retain their exposure lifecycle: revisiting must not count twice.
-                if (slide.kind !== 'ad' && Math.abs(slideIndex - (offSlide ?? storySlide)) > 1) return <div key={slide.key}
+                if (slide.kind === 'story' && Math.abs(slideIndex - (offSlide ?? storySlide)) > 1) return <div key={slide.key}
                   style={slideHeight ? { height: slideHeight } : undefined}
                   className="relative h-full w-full snap-start" aria-hidden="true" />;
                 if (slide.kind === 'ad') {
@@ -1353,6 +1427,64 @@ export function StoryLightbox({
                       onVideoProgress={setAdVideoProgress}
                       onVideoEnded={advanceOrClose}
                     />
+                  );
+                }
+                if (slide.kind === 'people' || slide.kind === 'communities' || slide.kind === 'topic') {
+                  const active = offSlide === slideIndex;
+                  const continueNext = () => go(1);
+                  const peopleForSlide = slide.kind === 'people'
+                    ? peopleSuggestions.people.filter((person) => slide.ids.includes(person.id))
+                    : [];
+                  const communitiesForSlide = slide.kind === 'communities'
+                    ? communitySuggestions.communities.filter((community) => slide.ids.includes(community.id))
+                    : [];
+                  return (
+                    <div
+                      key={slide.key}
+                      style={slideHeight ? { height: slideHeight } : undefined}
+                      className="relative h-full w-full snap-start bg-black"
+                    >
+                      <div className="absolute inset-0 flex flex-col justify-center">
+                        {slide.kind === 'people' && user?.id ? (
+                          <ShortPeopleSuggestions
+                            people={peopleForSlide}
+                            viewerId={user.id}
+                            active={active}
+                            onDismiss={peopleSuggestions.dismiss}
+                            dismissingId={peopleSuggestions.dismissingId}
+                            onContinue={continueNext}
+                            surface="stories"
+                            continueLabel="peopleSuggestionsContinueStories"
+                            borderless
+                          />
+                        ) : slide.kind === 'communities' && user?.id ? (
+                          <ShortCommunitySuggestions
+                            communities={communitiesForSlide}
+                            viewerId={user.id}
+                            active={active}
+                            onContinue={continueNext}
+                            surface="stories"
+                            continueLabel="peopleSuggestionsContinueStories"
+                            onDismiss={communitySuggestions.dismiss}
+                            onJoin={communitySuggestions.join}
+                            busy={communitySuggestions.busy}
+                            dismissingId={communitySuggestions.dismissingId}
+                            joiningId={communitySuggestions.joiningId}
+                          />
+                        ) : slide.kind === 'topic' ? (
+                          <div className="mx-auto w-full max-w-md px-5">
+                            <GroupTopicFeedCard topic={slide.topic} viewerId={user?.id} priority={active} />
+                            <button
+                              type="button"
+                              onClick={continueNext}
+                              className="mx-auto mt-4 flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-white hover:bg-white/10"
+                            >
+                              {t('peopleSuggestionsContinueStories')}
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
                   );
                 }
                 const s = slide.story;

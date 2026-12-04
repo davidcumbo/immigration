@@ -2,12 +2,22 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.320** |
-| **Name** | **Direct ad CTAs and full story sequences in feed** |
+| **Version** | **1.0.322** |
+| **Name** | **Restore feed cards and story suggestion slides** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.322 contents
+
+- Feed suggestion rails for people and communities use the full card surface again instead of the mini avatar-only tiles
+- Turismo story viewer now interleaves people, community and topic suggestion slides in the same story-style presentation between author groups
+
+## 1.0.321 contents
+
+- Feed suggestion rails for people and communities use the full card surface again instead of the mini avatar-only tiles
+- Search can keep the compact mini rail presentation without changing the feed card shape
 
 ## 1.0.320 contents
 
@@ -28,7 +38,6 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 - People, community and topic suggestion rails each follow their own cooldown again
 - Removed the visit XOR focus that blanked Shorts (no topic placements), Search and Feed when the locked kind was empty
-
 ## 1.0.316 contents
 
 - Shorts no longer use cover zoom: contain, top-aligned, real height for shorter clips

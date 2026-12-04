@@ -17,8 +17,8 @@ interface SuggestionsProps {
   priority?: boolean;
 }
 
-export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact = false, borderless = false, surface = compact ? 'people' : 'home_feed', active = true, priority = false }: {
-  person: SuggestedPerson; compact?: boolean; borderless?: boolean; surface?: string; active?: boolean;
+export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact = false, borderless = false, feedStyle = 'mini', surface = compact ? 'people' : 'home_feed', active = true, priority = false }: {
+  person: SuggestedPerson; compact?: boolean; borderless?: boolean; feedStyle?: 'mini' | 'card'; surface?: string; active?: boolean;
 } & Omit<SuggestionsProps, 'people'>) {
   const { t } = useLanguage();
   const reason = recommendationReasonText(person.reason, t) || t('peopleSuggestionsTitle');
@@ -43,7 +43,9 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
   // Home / Search feed tiles are mini: avatar + name only (owner 2026-12-04).
   const railShell = borderless
     ? 'suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-0 shadow-none outline-none ring-0'
-    : 'suggestion-card suggestion-card--rail suggestion-card--feed suggestion-card--mini relative flex w-[88px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-0 text-left shadow-none outline-none ring-0';
+    : feedStyle === 'mini'
+      ? 'suggestion-card suggestion-card--rail suggestion-card--feed suggestion-card--mini relative flex w-[88px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-0 text-left shadow-none outline-none ring-0'
+      : 'suggestion-card suggestion-card--rail suggestion-card--feed relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-stretch overflow-hidden border-0 bg-transparent p-0 text-foreground shadow-none outline-none ring-0';
 
   if (compact) {
     return (
@@ -73,8 +75,8 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     ? 'text-white/75 hover:bg-white/15 hover:text-white'
     : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground';
 
-  // Home / Search: avatar + name only — no reason, proof, dismiss or Acompanhar.
-  if (!borderless) {
+  // Search keeps the mini rail; Home can opt back into the full card.
+  if (!borderless && feedStyle === 'mini') {
     return (
       <li ref={cardRef} className={railShell}>
         <Link
@@ -174,7 +176,7 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
   );
 }
 
-export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, priority = false }: SuggestionsProps & { viewerId?: string }) {
+export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, priority = false, feedStyle = 'mini' }: SuggestionsProps & { viewerId?: string; feedStyle?: 'mini' | 'card' }) {
   const { t } = useLanguage();
   const titleId = useId();
   const railRef = useRef<HTMLElement>(null);
@@ -198,7 +200,7 @@ export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, p
         <Link to="/people" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>
       </div>
       <ul className="suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:gap-3 sm:px-4">
-        {people.map((person, index) => <SuggestedPersonCard key={person.id} person={person} priority={priority && index < 3} onDismiss={onDismiss} dismissingId={dismissingId} />)}
+        {people.map((person, index) => <SuggestedPersonCard key={person.id} person={person} priority={priority && index < 3} feedStyle={feedStyle} onDismiss={onDismiss} dismissingId={dismissingId} />)}
       </ul>
     </section>
   );

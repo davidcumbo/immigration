@@ -779,6 +779,7 @@ export function Feed() {
                     return (
                       <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
                         <CommunitySuggestions priority={priority}
+                          feedStyle="card"
                           communities={suggestedCommunities.communities.slice(item.slot * COMMUNITIES_PER_RAIL, (item.slot + 1) * COMMUNITIES_PER_RAIL)}
                           onDismiss={suggestedCommunities.dismiss}
                           onJoin={suggestedCommunities.join}
@@ -808,6 +809,7 @@ export function Feed() {
                     return (
                       <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
                         <PeopleSuggestions priority={priority}
+                          feedStyle="card"
                           people={suggestedPeople.people.slice(item.slot * PEOPLE_PER_RAIL, (item.slot + 1) * PEOPLE_PER_RAIL)}
                           onDismiss={suggestedPeople.dismiss}
                           dismissingId={suggestedPeople.dismissingId}
