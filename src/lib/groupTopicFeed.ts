@@ -4,6 +4,7 @@
  */
 
 import { freshAccessToken } from './freshAccessToken';
+import { topicIsViral } from './groupTopicViral';
 import { platformUrl } from './platform';
 import { normalizeUserText } from './textSecurity';
 
@@ -23,6 +24,10 @@ export interface GroupTopicFeedCard {
   expires_at: string;
   created_at: string | null;
   is_member: boolean;
+  /** Messages already in the topic — sparse ones carry the viral boost. */
+  message_count: number;
+  /** True while the sparse-message viral term still applies. */
+  viral: boolean;
 }
 
 export function groupTopicChatHref(topic: Pick<GroupTopicFeedCard, 'group_id' | 'id'>): string {
@@ -45,6 +50,9 @@ export function normalizeGroupTopicFeedItems(rows: unknown, now = Date.now()): G
       if (Number.isFinite(expires) && expires <= now) continue;
     }
     const color = typeof r.color === 'string' && COLOR.test(r.color) ? r.color.toLowerCase() : '#000000';
+    const messageCount = typeof r.message_count === 'number' && Number.isFinite(r.message_count)
+      ? Math.max(0, Math.floor(r.message_count))
+      : 0;
     seen.add(r.id);
     out.push({
       id: r.id,
@@ -55,6 +63,8 @@ export function normalizeGroupTopicFeedItems(rows: unknown, now = Date.now()): G
       expires_at: typeof r.expires_at === 'string' ? r.expires_at : '',
       created_at: typeof r.created_at === 'string' ? r.created_at : null,
       is_member: r.is_member === true,
+      message_count: messageCount,
+      viral: r.viral === true || (r.viral !== false && topicIsViral(messageCount)),
     });
   }
   return out;

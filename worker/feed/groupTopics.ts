@@ -42,6 +42,8 @@ export type GroupTopicFeedItem = {
   expires_at: string;
   created_at: string | null;
   is_member: boolean;
+  message_count: number;
+  viral: boolean;
 };
 
 function empty() {
@@ -69,6 +71,9 @@ export function normalizeGroupTopicRows(data: unknown, now = Date.now()): GroupT
       if (Number.isFinite(expires) && expires <= now) continue;
     }
     const color = typeof r.color === 'string' && COLOR_RE.test(r.color) ? r.color.toLowerCase() : '#000000';
+    const messageCount = typeof r.message_count === 'number' && Number.isFinite(r.message_count)
+      ? Math.max(0, Math.floor(r.message_count))
+      : 0;
     seen.add(r.id);
     out.push({
       id: r.id,
@@ -79,6 +84,8 @@ export function normalizeGroupTopicRows(data: unknown, now = Date.now()): GroupT
       expires_at: typeof r.expires_at === 'string' ? r.expires_at : '',
       created_at: typeof r.created_at === 'string' ? r.created_at : null,
       is_member: r.is_member === true,
+      message_count: messageCount,
+      viral: r.viral === true || (r.viral !== false && messageCount < 30),
     });
   }
   return out;

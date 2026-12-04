@@ -1,6 +1,12 @@
 -- Live group topics for the Home Feed, ranked for the viewer.
--- Member groups first; then groups that share origin / host / destination with the
--- profile; recency and size break ties. Soft-empty when there is no session.
+-- Primary order follows the existing affinity mix (member groups, then origin /
+-- host / destination). Sparse threads get an extra platform-wide viral boost
+-- (few messages → many people can still jump in) that fades as the chat fills.
+-- Constants mirror src/lib/groupTopicViral.ts.
+
+create index if not exists messages_topic_id_idx
+  on public.messages (topic_id)
+  where topic_id is not null;
 
 create or replace function public.feed_group_topics(p_limit integer default 12)
 returns jsonb
@@ -16,6 +22,9 @@ declare
   v_here text;
   v_dest text;
   v_items jsonb;
+  -- Sparse → viral. Cap and max must stay in step with groupTopicViral.ts.
+  v_viral_max numeric := 420;
+  v_viral_cap integer := 30;
 begin
   if v_uid is null then
     return jsonb_build_object('items', '[]'::jsonb);
@@ -37,7 +46,9 @@ begin
       s.group_name,
       s.expires_at,
       s.created_at,
-      s.is_member
+      s.is_member,
+      s.message_count,
+      s.viral
     from (
       select
         t.id,
@@ -56,7 +67,10 @@ begin
           where gm.group_id = t.group_id
             and gm.user_id = v_uid
         ) as is_member,
+        coalesce(mc.message_count, 0)::integer as message_count,
+        (coalesce(mc.message_count, 0) < v_viral_cap) as viral,
         (
+          -- Existing priority: own groups first, then affinity, size, recency.
           case when exists (
             select 1 from public.group_members gm
             where gm.group_id = t.group_id and gm.user_id = v_uid
@@ -69,9 +83,22 @@ begin
               0,
               48 - floor(extract(epoch from (now() - coalesce(t.created_at, now()))) / 3600)::integer
             )
+          -- Platform viral term: few messages → push to every viewer; fades as people write.
+          + greatest(
+              0,
+              round(
+                v_viral_max
+                - (coalesce(mc.message_count, 0)::numeric * (v_viral_max / v_viral_cap))
+              )
+            )
         )::numeric as score
       from public.group_topics t
       join public.community_groups g on g.id = t.group_id
+      left join lateral (
+        select count(*)::bigint as message_count
+        from public.messages m
+        where m.topic_id = t.id
+      ) mc on true
       where t.deleted_at is null
         and t.expires_at > now()
         and length(trim(t.name)) > 0
@@ -85,7 +112,7 @@ end;
 $$;
 
 comment on function public.feed_group_topics(integer) is
-  'Ranked live group topics for the Home Feed: member groups, then affinity by origin/host/destination.';
+  'Ranked live group topics for the Home Feed: existing affinity first, plus a sparse-message viral boost so quiet themes reach the whole platform.';
 
 revoke all on function public.feed_group_topics(integer) from public, anon;
 grant execute on function public.feed_group_topics(integer) to authenticated;

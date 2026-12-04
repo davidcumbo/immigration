@@ -42,6 +42,8 @@ describe('groupTopicFeed', () => {
       expires_at: expect.any(String),
       created_at: null,
       is_member: true,
+      message_count: 0,
+      viral: true,
     }]);
   });
 });
