@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.320** |
-| **Name** | **Direct ad CTAs and full story sequences in feed** |
+| **Version** | **1.0.321** |
+| **Name** | **Restore full feed suggestion cards** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.321 contents
+
+- Feed suggestion rails for people and communities use the full card surface again instead of the mini avatar-only tiles
+- Search can keep the compact mini rail presentation without changing the feed card shape
 
 ## 1.0.320 contents
 
