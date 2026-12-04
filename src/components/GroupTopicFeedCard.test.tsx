@@ -74,8 +74,9 @@ describe('GroupTopicFeedCard', () => {
     const participantImgs = imgs.filter((img) => (img.getAttribute('src') || '').includes('/a'));
     expect(participantImgs).toHaveLength(2);
     expect(participantImgs.every((img) => face?.contains(img))).toBe(true);
-    // Group avatar sits over the coloured face (top-left).
-    expect(face?.querySelector('.absolute.-left-1.-top-1')).toBeTruthy();
+    // Group avatar stays inside the coloured face (top-left inset).
+    expect(face?.className).toMatch(/overflow-hidden/);
+    expect(face?.querySelector('.absolute.left-2.top-2')).toBeTruthy();
     const under = [...host.querySelectorAll('p')].find((p) => p.textContent === 'Lisboa Community');
     expect(under).toBeTruthy();
     expect(face?.contains(under!)).toBe(false);
