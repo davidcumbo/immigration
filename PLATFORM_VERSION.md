@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.296** |
-| **Name** | **Mini community suggestion cards** |
+| **Version** | **1.0.297** |
+| **Name** | **Search suggest dedupe + lupa** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.297 contents
+
+- Autocomplete drops a duplicate name (profile + specialist page for the same person)
+- Search field shows a clickable lupa at the end once the user has typed
 
 ## 1.0.296 contents
 

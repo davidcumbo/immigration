@@ -632,8 +632,8 @@ export function SearchPage() {
             between the bar and the results. Once a search has run, the types and the order are the
             funnel's, in the bar's corner, in the sheet every page's filters open in (the owner,
             2026-10-30: "no canto superior dentro do botão de filtro e abrir em modal como os outros").
-            Enter, or the keyboard's search key, runs the search; the page's name is the bar's heading
-            for screen readers. */}
+            Enter, the keyboard's search key, or the lupa at the end of the field (once typing), runs
+            the search; the page's name is the bar's heading for screen readers. */}
         <header className="ui-bar search-bar">
           <button type="button" className="ui-control" onClick={goBack} aria-label={t('back') || 'Voltar'}>
             <ArrowLeft size={20} />
@@ -647,6 +647,11 @@ export function SearchPage() {
                 setInputValue(value);
                 setSuggestOpen(true);
               }}
+              onSubmit={() => {
+                setSuggestOpen(false);
+                submit(inputValue);
+              }}
+              submitLabel={t('search')}
               placeholder={t('searchPlaceholder')}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
