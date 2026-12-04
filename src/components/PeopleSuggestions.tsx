@@ -163,9 +163,13 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
 
   // Same Acompanhar as the feed suggestion tile: face above, accent band tucked under
   // the face curve (suggestion-card-action--comment), not a flat pill floating in the card.
+  const faceShell = borderless
+    ? 'suggestion-card-face relative z-[1] flex min-h-0 w-full flex-1 flex-col items-center px-2.5 pb-3 pt-2.5'
+    : 'suggestion-card-face relative z-[1] flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden rounded-[var(--ui-radius)] bg-surface-2 p-3';
+
   return (
     <li ref={cardRef} className={railShell}>
-      <div className="suggestion-card-face relative z-[1] flex min-h-0 w-full flex-1 flex-col items-center px-2.5 pb-3 pt-2.5">
+      <div className={faceShell}>
         {body}
       </div>
       <div className="suggestion-card-action-slot relative z-0 w-full shrink-0">
@@ -194,7 +198,7 @@ export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, p
   }, [viewerId, people.length]);
   if (!people.length) return null;
   return (
-    <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden bg-background py-3 text-foreground">
+    <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-xl bg-background py-3 text-foreground">
       <div className="mb-2 flex items-center justify-between gap-3 px-3 sm:px-4">
         <h2 id={titleId} className="text-base font-bold">{t('peopleSuggestionsTitle')}</h2>
         <Link to="/people" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>

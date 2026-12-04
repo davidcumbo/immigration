@@ -103,10 +103,14 @@ describe('people suggestions controls', () => {
     const card = host.querySelector('.suggestion-card--feed') as HTMLElement;
     expect(card).not.toBeNull();
     expect(card.className).not.toContain('suggestion-card--mini');
-    expect(host.querySelector('.suggestion-card-face')).not.toBeNull();
+    const face = host.querySelector('.suggestion-card-face') as HTMLElement;
+    expect(face).not.toBeNull();
+    expect(face.className).toContain('bg-surface-2');
+    expect(face.className).toContain('rounded-[var(--ui-radius)]');
     expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
     expect(host.querySelector('.suggestion-card-action--comment')).not.toBeNull();
     expect(host.querySelector('.suggestion-reason')).not.toBeNull();
+    expect(host.querySelector('section')?.className).toContain('rounded-xl');
   });
   it('keeps Acompanhar on glass Shorts tiles with the feed tuck band', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
