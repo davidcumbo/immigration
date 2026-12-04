@@ -98,6 +98,6 @@ export function storiesActiveAuthorsDeps(
 ): ActiveAuthorsDeps {
   return {
     ...deps,
-    callUserRpc: (fn, args, token) => callUserRpc(env, fn, args, token),
+    callUserRpc: (fn, args, token) => callUserRpc(fn, args, token, env),
   };
 }
