@@ -384,7 +384,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const acceptFiles = async (list: File[]) => {
     setError(null);
     const plan = planStorySequence(list);
-    if (!plan.ok) {
+    if (plan.ok === false) {
       reportError(t(plan.key));
       return;
     }
