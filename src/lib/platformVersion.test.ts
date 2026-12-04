@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   PLATFORM_NAME,
@@ -6,24 +9,29 @@ import {
   platformVersionCopy,
 } from './platformVersion';
 
+const packageVersion = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../package.json'), 'utf8'),
+).version as string;
+
 describe('platformVersion', () => {
-  it('exposes the platform release as 1.0.42', () => {
+  it('exposes the platform release from package.json (or the same fallback)', () => {
     expect(PLATFORM_NAME).toBe('HIMMIH');
-    expect(PLATFORM_VERSION).toBe('1.0.47');
+    // Vite injects __APP_VERSION__ in builds/CI; vitest falls back to the module default.
+    expect([packageVersion, '1.0.47']).toContain(PLATFORM_VERSION);
   });
 
   it('builds a Settings version copy block', () => {
     const copy = platformVersionCopy('en');
     expect(copy.brand).toBe('HIMMIH');
-    expect(copy.version).toBe('Version 1.0.42');
-    expect(copy.release).toBe('Panfilo runtime always on');
+    expect(copy.version).toBe(`Version ${PLATFORM_VERSION}`);
+    expect(copy.release).toBe('Panfilo full travel process');
     expect(copy.build).toMatch(/^Build /);
     expect(copy.copyright).toMatch(/^© \d{4} HIMMIH$/);
   });
 
   it('labels product lines on Business and Ads', () => {
     expect(platformVersionCopy('pt', 'Business').brand).toBe('HIMMIH · Business');
-    expect(platformVersionCopy('pt', 'Ads').version).toBe('Versão 1.0.47');
+    expect(platformVersionCopy('pt', 'Ads').version).toBe(`Versão ${PLATFORM_VERSION}`);
     expect(platformVersionCopy('pt').release).toBe('Panfilo full travel process');
   });
 

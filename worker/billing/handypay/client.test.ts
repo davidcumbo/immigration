@@ -91,10 +91,12 @@ describe('createHandyPayClient: construction', () => {
     const { client } = setup();
     expect(Object.keys(client).sort()).toEqual([
       'cancelSubscription',
+      'createPaymentIntent',
       'createPaymentSession',
       'createRefund',
       'createSubscriptionSession',
       'getDispute',
+      'getPaymentIntent',
       'getPaymentSession',
       'getSubscription',
       'listSubscriptions',
@@ -373,7 +375,7 @@ describe('the happy paths, against the in-memory HandyPay', () => {
 
   it('webhook health: lists each endpoint\'s isActive and consecutiveFailures, and sees a deactivation', async () => {
     const { client, fake } = setup();
-    expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: true, consecutiveFailures: 0, events: ['checkout.session.completed', 'customer.subscription.updated'] }]);
+    expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: true, consecutiveFailures: 0, events: ['checkout.session.completed', 'customer.subscription.updated', 'payment_intent.succeeded'] }]);
     fake.setWebhookEndpoints([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', events: [], isActive: false, consecutiveFailures: 10 }]);
     expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: false, consecutiveFailures: 10, events: [] }]);
   });
