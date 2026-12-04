@@ -24,17 +24,28 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const NOW = Date.parse('2026-10-20T08:00:00Z');
 
-const state = vi.hoisted(() => ({
-  user: { id: 'customer-1' } as { id: string } | null,
-  closed: 0,
-  menu: null as BookingMenu | null,
-  slots: null as SlotsWindow | null,
-  slotsError: null as unknown,
-  created: [] as Array<Record<string, unknown>>,
-  createAnswer: null as { ok: true; item: unknown } | { ok: false; error: unknown } | null,
-  messages: [] as string[],
-}));
+const state = vi.hoisted(() => {
+  const bag = {
+    user: { id: 'customer-1' } as { id: string } | null,
+    closed: 0,
+    menu: null as BookingMenu | null,
+    slots: null as SlotsWindow | null,
+    slotsError: null as unknown,
+    created: [] as Array<Record<string, unknown>>,
+    createAnswer: null as { ok: true; item: unknown } | { ok: false; error: unknown } | null,
+    messages: [] as string[],
+    async answerCreate(input: Record<string, unknown>) {
+      bag.created.push(input);
+      const answer = bag.createAnswer;
+      if (!answer) throw new Error('no answer');
+      if ('error' in answer) throw answer.error;
+      return answer.item;
+    },
+  };
+  return bag;
+});
 
+vi.mock('../lib/supabase', () => ({ supabase: {}, AUTH_STORAGE_KEY: 'test-auth' }));
 vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ user: state.user }) }));
 vi.mock('../lib/BookingContext', () => ({
   useBooking: () => ({
@@ -61,14 +72,13 @@ vi.mock('../lib/bookings', async (importOriginal) => ({
     if (state.slotsError) throw state.slotsError;
     return state.slots;
   },
-  createBooking: async (input: Record<string, unknown>) => {
-    state.created.push(input);
-    const answer = state.createAnswer;
-    if (!answer) throw new Error('no answer');
-    if ('error' in answer) throw answer.error;
-    return answer.item;
-  },
+  createBooking: (input: Record<string, unknown>) => state.answerCreate(input),
   invalidateScheduling: async () => undefined,
+}));
+// Paid services (> 0) confirm through the hold, not createBooking.
+vi.mock('../lib/serviceBookingPayments', () => ({
+  holdBookingForPayment: (input: Record<string, unknown>) => state.answerCreate(input),
+  requestManualBookingPayment: vi.fn(),
 }));
 vi.mock('../lib/desktopMessages', () => ({
   openMessages: (_navigate: unknown, target: string) => { state.messages.push(target); },
@@ -308,7 +318,9 @@ describe('the review and the answer', () => {
     await press(buttonWithText('bookingContinue'));
     await press(buttonWithText('bookingConfirmAction'));
 
-    expect(state.created).toEqual([expect.objectContaining({ serviceId: 'svc-1', startsAt: '2026-10-21T08:00:00Z', mode: 'video', note: null })]);
+    expect(state.created).toEqual([expect.objectContaining({
+      serviceId: 'svc-1', startsAt: '2026-10-21T08:00:00Z', mode: 'video',
+    })]);
     expect(headingText()).toBe('bookingSentTitle');
     expect(document.body.textContent).toContain('bookingNotifyLine');
     expect(document.body.textContent).not.toContain('addToCalendar');

@@ -9,6 +9,7 @@
  */
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackTokenBatch } from '../../lib/shortsClient';
@@ -25,6 +26,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('../../lib/supabase', () => ({ supabase: {}, AUTH_STORAGE_KEY: 'test-auth' }));
 vi.mock('../../lib/socialApi', () => ({ socialApi: {} }));
+vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 // The real token helpers (usability by stamp, the URL by scope); only the network is ours.
 vi.mock('../../lib/shortsClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/shortsClient')>();
@@ -112,9 +114,14 @@ const button = (text: string) => Array.from(host.querySelectorAll('button')).fin
 
 let observers: Array<{ callback: IntersectionObserverCallback; nodes: Set<Element> }>;
 let root: ReturnType<typeof createRoot>, host: HTMLDivElement;
+let queryClient: QueryClient;
 async function render(props: Partial<React.ComponentProps<typeof ShortsFeed>> = {}) {
   await act(async () => {
-    root.render(<ShortsFeed surface="for_you" resetKey="stream" loadPage={loadPage} emptyMessage="empty" {...props} />);
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <ShortsFeed surface="for_you" resetKey="stream" loadPage={loadPage} emptyMessage="empty" {...props} />
+      </QueryClientProvider>,
+    );
   });
 }
 function activate(index: number) {
@@ -161,12 +168,14 @@ beforeEach(() => {
   });
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   HTMLElement.prototype.scrollIntoView = () => undefined;
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
 });
 afterEach(() => {
   act(() => root.unmount());
+  queryClient.clear();
   host.remove();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShortsFeed } from './ShortsFeed';
 import type { ShortFeedItem } from '../../lib/shortsClient';
 import { discoveryBudget } from '../../lib/discovery/budget';
 import { EMPTY_DISCOVERY_INVENTORY, EMPTY_DISCOVERY_SESSION, UNKNOWN_DISCOVERY_PROFILE } from '../../lib/discovery/types';
+import { setShortsAutoAdvance } from '../../lib/playbackPrefs';
 
 /**
  * The cadence the rails below are planned with is the REAL one: the budget a reader who
@@ -20,6 +22,8 @@ const railBudget = () => discoveryBudget({
   personalized: true,
 });
 const mocks = vi.hoisted(() => ({ viewer: 'alice' as string | undefined, enabled: true, people: [] as any[], groups: [] as any[], tokens: vi.fn(), scroll: vi.fn(), ad: vi.fn() }));
+vi.mock('../../lib/supabase', () => ({ supabase: {}, AUTH_STORAGE_KEY: 'test-auth' }));
+vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ session: mocks.viewer ? { user: { id: mocks.viewer } } : null, profile: { accompanying_count: 0 } }) }));
 // The cadence itself is the real one (lib/discovery/budget.ts): these two hooks only answer
 // whether the rail may be shown, and with which budget it is planned.
@@ -28,6 +32,7 @@ vi.mock('../../hooks/usePeopleSuggestions', () => ({ usePeopleSuggestions: () =>
 vi.mock('../../hooks/useCommunitySuggestionFrequency', () => ({ useCommunitySuggestionFrequency: () => ({ enabled: mocks.enabled, budget: railBudget() }) }));
 vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions: () => ({ communities: mocks.groups, join: vi.fn(), dismiss: vi.fn(), busy: false }) }));
 // The ads engine is stood in for: adAt(n) is 'the ad after the n-th Short', the placement rule is real.
+// useShortsAdOverlays stays real and needs QueryClientProvider around the feed.
 vi.mock('../../lib/sponsoredShorts', async () => ({ ...(await vi.importActual<object>('../../lib/sponsoredShorts')), useSponsoredShorts: () => ({ adAt: (n: number) => mocks.ad(n) }) }));
 vi.mock('../ads/ShortAdSlide', () => ({ ShortAdSlide: (p: any) => <button data-ad={p.choice.unit.id} data-active={p.isActive} onClick={p.onPlaybackComplete}>ad</button> }));
 // A test answers a mint with the token map alone (as the Worker did before the verdict
@@ -48,9 +53,18 @@ vi.mock('./ShortSuggestions', () => ({ ShortPeopleSuggestions: (p: any) => <butt
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let observers: Array<{ callback: IntersectionObserverCallback; nodes: Set<Element> }>;
 let root: ReturnType<typeof createRoot>, host: HTMLDivElement;
+let queryClient: QueryClient;
 const videos = Array.from({ length: 30 }, (_, i) => ({ id: 'video-' + i, published_at: '2026-10-04T00:00:00Z' } as ShortFeedItem));
 const loadPage = vi.fn(async () => videos);
-async function render(resetKey = 'stream') { await act(async () => { root.render(<ShortsFeed surface="for_you" resetKey={resetKey} loadPage={loadPage} emptyMessage="empty" />); }); }
+async function render(resetKey = 'stream') {
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <ShortsFeed surface="for_you" resetKey={resetKey} loadPage={loadPage} emptyMessage="empty" />
+      </QueryClientProvider>,
+    );
+  });
+}
 function activate(index: number) {
   const node = host.querySelector('[data-index="' + index + '"]')!;
   act(() => { for (const observer of [...observers]) if (observer.nodes.has(node)) observer.callback([{ target: node, isIntersecting: true, intersectionRatio: 1 } as IntersectionObserverEntry], {} as IntersectionObserver); });
@@ -68,19 +82,27 @@ beforeEach(() => {
   });
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   HTMLElement.prototype.scrollIntoView = function () { mocks.scroll(this.getAttribute('data-index')); };
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  act(() => root.unmount());
+  queryClient.clear();
+  host.remove();
+  setShortsAutoAdvance(false);
+  vi.unstubAllGlobals();
+});
 describe('Shorts suggestion playback integration', () => {
   it('pauses all videos on a suggestion and continues to the correct video', async () => {
-    await render(); activate(5);
+    // First people rail sits after video-2 → timeline index 3 under the live discovery budget.
+    await render(); activate(3);
     expect(host.querySelector('[data-suggestions]')?.getAttribute('data-active')).toBe('true');
     expect(host.querySelector('[data-player][data-active="true"]')).toBeNull();
-    expect(host.querySelector('[data-player="video-5"]')?.getAttribute('data-next')).toBe('true');
+    expect(host.querySelector('[data-player="video-3"]')?.getAttribute('data-next')).toBe('true');
     act(() => (host.querySelector('[data-suggestions]') as HTMLButtonElement).click());
-    expect(mocks.scroll).toHaveBeenLastCalledWith('6');
-    activate(6);
-    expect(host.querySelector('[data-player="video-5"]')?.getAttribute('data-active')).toBe('true');
+    expect(mocks.scroll).toHaveBeenLastCalledWith('4');
+    activate(4);
+    expect(host.querySelector('[data-player="video-3"]')?.getAttribute('data-active')).toBe('true');
     expect(mocks.tokens.mock.calls.flatMap(call => call[0]).every((id: string) => id.startsWith('video-'))).toBe(true);
   });
   it('does not shift an active video when recommendations arrive late', async () => {
@@ -94,7 +116,7 @@ describe('Shorts suggestion playback integration', () => {
     expect(rails.every((index) => index > 15)).toBe(true);
   });
   it('keeps the active slide stable when profiles are removed and resets between streams', async () => {
-    await render(); activate(5); mocks.people = []; await render();
+    await render(); activate(3); mocks.people = []; await render();
     expect(host.querySelector('[data-suggestions]')?.getAttribute('data-active')).toBe('true');
     await render('new-stream');
     expect(host.querySelector('[data-player="video-0"]')?.getAttribute('data-active')).toBe('true');
@@ -102,15 +124,18 @@ describe('Shorts suggestion playback integration', () => {
   });
   it('pauses on community suggestions and continues to the next raw video', async () => {
     mocks.groups = mocks.people.map(person => ({ ...person, flag: '', description: '', members: 3 }));
-    await render(); activate(11);
+    // First communities rail after video-5 → timeline index 7 when people also alternate.
+    await render(); activate(7);
     expect(host.querySelector('[data-groups]')?.getAttribute('data-active')).toBe('true');
     expect(host.querySelector('[data-player][data-active="true"]')).toBeNull();
     act(() => (host.querySelector('[data-groups]') as HTMLButtonElement).click());
-    expect(mocks.scroll).toHaveBeenLastCalledWith('12');
-    activate(12); expect(host.querySelector('[data-player="video-10"]')?.getAttribute('data-active')).toBe('true');
+    expect(mocks.scroll).toHaveBeenLastCalledWith('8');
+    activate(8); expect(host.querySelector('[data-player="video-6"]')?.getAttribute('data-active')).toBe('true');
   });
   const sponsored = (id: string) => ({ unit: { id }, placement: 'SHORTS', reasons: [], slotKey: 'SHORTS:for_you#' + id, preview: false });
   it('puts a sponsored Short in the slot the ads engine picks, as one more card', async () => {
+    // Hands-free advance is off by default; turn it on so a finished ad clip can move on.
+    setShortsAutoAdvance(true);
     mocks.enabled = false; mocks.ad.mockImplementation((n: number) => (n === 6 ? sponsored('unit-a') : undefined));
     await render();
     const order = [...host.querySelectorAll('[data-index]')].slice(0, 8).map((node) => node.getAttribute('data-kind'));
@@ -121,6 +146,7 @@ describe('Shorts suggestion playback integration', () => {
     // Its clip ended: on to the next Short, as after any Short.
     act(() => (host.querySelector('[data-ad=unit-a]') as HTMLButtonElement).click());
     expect(mocks.scroll).toHaveBeenLastCalledWith('7');
+    setShortsAutoAdvance(false);
   });
   it('never puts an ad behind the viewer, and never moves the video being watched', async () => {
     mocks.enabled = false; await render(); activate(10);

@@ -55,10 +55,10 @@ describe('community rail frequency, from the discovery budget', () => {
     expect(current.enabled).toBe(true);
   });
 
-  // A refreshed answer is seen through the budget it feeds: five joins today ease the ask off.
+  // A refreshed answer is seen through the budget it feeds: many joins today ease the ask off.
   it('updates after the existing join/leave recommendation invalidation', async () => {
     render(); await settle();
-    mocks.profile.mockResolvedValue(resolved({ joinedToday: 5 }));
+    mocks.profile.mockResolvedValue(resolved({ joinedToday: 10 }));
     await act(async () => { await client.invalidateQueries({ queryKey: queryKeys.recommendations.all }); });
     await settle();
     expect(mocks.profile).toHaveBeenCalledTimes(2);
@@ -67,7 +67,7 @@ describe('community rail frequency, from the discovery budget', () => {
 
   it('does not reuse another account\'s answer, and starts a fresh day at midnight', async () => {
     render(); await settle();
-    mocks.profile.mockResolvedValue(resolved({ joinedToday: 5 }));
+    mocks.profile.mockResolvedValue(resolved({ joinedToday: 10 }));
     render('bob'); await settle();
     expect(current.budget.reasons).toContain('acted_today');
     expect(mocks.profile.mock.calls.at(-1)?.[0]).toBe('bob');

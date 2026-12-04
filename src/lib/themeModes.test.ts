@@ -211,13 +211,16 @@ describe('high contrast keeps words off translucent and line-coloured fills', ()
     expect(css).toMatch(/:root\[data-contrast="high"\] body \.ui-liquid-dialog \{\s*background: var\(--lg-solid\);\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/);
     const surface = read('src/components/ui/surface.css');
     const solids = [...surface.matchAll(/--lg-solid: rgba\((\d+), (\d+), (\d+), ([\d.]+)\);/g)].map((m) => m.slice(1).map(Number));
-    expect(solids).toHaveLength(2);
-    const [dark, light] = solids.map(([r, g, b, a], i) => {
-      const under = i === 0 ? 0 : 255;
-      return '#' + [r, g, b].map((c) => Math.round(c * a + under * (1 - a)).toString(16).padStart(2, '0')).join('');
-    });
+    // Dark theme, light theme, and the always-dark media/frost panel override.
+    expect(solids).toHaveLength(3);
+    const composite = ([r, g, b, a]: number[], under: number) =>
+      '#' + [r, g, b].map((c) => Math.round(c * a + under * (1 - a)).toString(16).padStart(2, '0')).join('');
+    const dark = composite(solids[0], 0);
+    const light = composite(solids[1], 255);
+    const frostDark = composite(solids[2], 0);
     expect(contrast(looks[0][1]['--theme-foreground'], dark)).toBeGreaterThanOrEqual(7);
     expect(contrast(looks[1][1]['--theme-foreground'], light)).toBeGreaterThanOrEqual(7);
     expect(contrast(looks[2][1]['--theme-foreground'], light)).toBeGreaterThanOrEqual(7);
+    expect(contrast(looks[0][1]['--theme-foreground'], frostDark)).toBeGreaterThanOrEqual(7);
   });
 });
