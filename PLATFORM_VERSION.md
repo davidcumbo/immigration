@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.291** |
-| **Name** | **Shorts contain + frosted reflection** |
+| **Version** | **1.0.292** |
+| **Name** | **Search related themes + quiet recommended scroll** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.292 contents
+
+- Search shows **temas relacionados** (group topics + matching communities) and recommended people/community rails (Worker `/api/rec/suggest`)
+- More related genres and rails appear while scrolling without a processing ring — quiet skeleton or silent sentinel only
+- `rec_recommend` left the browser (BASELINE 710); suggestions share the Worker queue with Home / Shorts
 
 ## 1.0.291 contents
 
@@ -47,6 +53,11 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Shorts videos fit inside the canvas (`contain`, no upscale)
 - Leftover bands use a frosted reflection of the video (not a black letterbox)
 - Ads Shorts preview uses the shared reflective wash (shell isolation OK)
+## 1.0.287 contents
+
+- Search shows **temas relacionados** (group topics + matching communities) and recommended people/community rails (Worker `/api/rec/suggest`)
+- More related genres and rails appear while scrolling without a processing ring — quiet skeleton or silent sentinel only
+- `rec_recommend` left the browser (BASELINE 710); suggestions share the Worker queue with Home / Shorts
 
 ## 1.0.286 contents
 

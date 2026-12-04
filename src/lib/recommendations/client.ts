@@ -1,11 +1,15 @@
 /**
- * Unified recommendation engine — Supabase RPC wrappers.
+ * Unified recommendation engine — Worker-backed reads, soft-empty on miss.
  *
  * CONTRACT: every read here is OPTIONAL enrichment of a page that must work without it.
  * So nothing in this module throws for a missing, disabled or failed recommendation — it
  * returns the empty-but-valid shape and lets the caller render its ordinary experience.
  * The same discipline src/lib/paths/pathsClient.ts already follows, for the same reason:
  * a ranking failure must never be visible as a broken page (§38).
+ *
+ * Ranked suggestions go through `GET /api/rec/suggest` (Worker rate limit + queue) so the
+ * browser never calls `rec_recommend` directly. Writes (preferences, dismiss) still use
+ * the existing RPCs until those move too.
  *
  * The exceptions are the two deliberate user ACTIONS — saving preferences and dismissing
  * something — which do surface failures, because silently discarding a choice someone
@@ -14,6 +18,8 @@
 
 import { supabase } from '../supabase';
 import { loadConfigPart } from '../configBundle';
+import { freshAccessToken } from '../freshAccessToken';
+import { platformUrl } from '../platform';
 import {
   DEFAULT_REC_CONFIG,
   DEFAULT_REC_PREFERENCES,
@@ -49,9 +55,9 @@ function isRecItem(value: unknown): value is RecItem {
 /**
  * Ranked candidates for one surface.
  *
- * `personalized: false` in the response is a normal answer, not a failure — it means the
- * viewer opted out, the surface is switched off, or the profile is too thin to rank with.
- * The items are still real and still safe to render.
+ * Served by the Worker (`/api/rec/suggest`) so Home, Shorts, Stories and Search share one
+ * rate-limited queue. `personalized: false` is a normal answer, not a failure — the viewer
+ * opted out, the surface is off, or the profile is too thin. Soft-empty on any miss.
  */
 export async function fetchRecommendations(
   surface: RecSurface,
@@ -59,13 +65,18 @@ export async function fetchRecommendations(
   offset = 0
 ): Promise<RecResult> {
   try {
-    const { data, error } = await supabase.rpc('rec_recommend', {
-      p_surface: surface,
-      p_limit: limit,
-      p_offset: offset,
+    const token = await freshAccessToken();
+    if (!token) return emptyResult(surface);
+    const params = new URLSearchParams({
+      surface,
+      limit: String(Math.max(1, Math.min(80, Math.trunc(limit) || 12))),
+      offset: String(Math.max(0, Math.min(500, Math.trunc(offset) || 0))),
     });
-    if (error || !data) return emptyResult(surface);
-    const payload = data as unknown as Partial<RecResult>;
+    const response = await fetch(platformUrl(`/api/rec/suggest?${params}`), {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    });
+    if (!response.ok) return emptyResult(surface);
+    const payload = (await response.json()) as Partial<RecResult>;
     const items = Array.isArray(payload.items) ? payload.items.filter(isRecItem) : [];
     return {
       surface,
