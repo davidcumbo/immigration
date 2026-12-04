@@ -1,7 +1,6 @@
 /*
- * Profile story sequence — feed TurismoFeedCard shape, tighter under the toolbar.
- * Each thumb carries its OWN live-story conic ring (same wash as Avatar), clipped to
- * that tile so neighbours never share a wash behind the row.
+ * Profile story sequence — feed TurismoFeedCard shape, tighter under the toolbar,
+ * no contour on the thumbs. Same horizontal delimitation as the profile cover.
  */
 .profile-story-sequence {
   /* Same horizontal delimitation as the profile cover (`main` / poster width). */
@@ -24,8 +23,7 @@
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
-  /* No side inset — edges match the cover. A little vertical room for the ring. */
-  padding: 0.25rem 0;
+  padding: 0;
   scrollbar-width: none;
 }
 .profile-story-sequence-track::-webkit-scrollbar {
@@ -38,18 +36,11 @@
   width: min(30vw, 104px);
   max-width: 104px;
   scroll-snap-align: start;
-  /* Band width = the visible contour around THIS image only. */
-  padding: 3px;
-  /*
-   * Clip the Avatar ring's ::before to this tile. With overflow:visible a rotated
-   * rectangular conic spills into a shared wash behind the whole sequence.
-   */
+  padding: 0;
   overflow: hidden;
-  isolation: isolate;
-  contain: paint;
   border: 0;
   border-radius: 16px;
-  background: transparent;
+  background: #0a0a0b;
   outline: none;
   box-shadow: none;
   -webkit-tap-highlight-color: transparent;
@@ -61,28 +52,9 @@
     border-radius: 18px;
   }
 }
-/* Keep the colourful band; do not spin a rectangle (spin is for round avatars). */
-.profile-story-sequence-item.avatar-story-ring--unseen::before {
-  animation: none;
-}
 .profile-story-sequence-item:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
-}
-.profile-story-sequence-face {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 13px;
-  background: #0a0a0b;
-}
-@media (min-width: 640px) {
-  .profile-story-sequence-face {
-    border-radius: 15px;
-  }
 }
 .profile-story-sequence-media {
   display: block;
