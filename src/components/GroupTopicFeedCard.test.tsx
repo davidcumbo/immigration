@@ -41,6 +41,8 @@ const topic = {
   expires_at: new Date(Date.now() + 86_400_000).toISOString(),
   created_at: new Date().toISOString(),
   is_member: true,
+  message_count: 2,
+  viral: true,
 };
 
 describe('GroupTopicFeedCard', () => {
