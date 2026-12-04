@@ -1,30 +1,29 @@
 ---
-description: When a ship is large, merge and deploy one feature at a time (never parallel CI/deploy storms)
+description: Always ship one feature at a time (never parallel CI/deploy storms)
 alwaysApply: true
 ---
 
-# Deploy in parts when the batch is large (locked 2026-12-04)
+# Ship parte por parte — always (locked 2026-12-04)
 
-Owner: whenever the work is **enormous** — several open PRs, many features, or Worker + Pages + migrations in one session — ship **parte por parte**. Do not run every rebase, CI run, merge and deploy in parallel.
-
-## Why
-
-Parallel pushes and queued Actions jobs (especially Native/iOS) hit the GitHub spending limit and stall every check. One live tip at a time keeps spend and production predictable.
+Owner: **sempre parte por parte** — one feature through the finish line before the next. Do not open, rebase, push or deploy several shippable tips in the same burst. Parallel Actions (especially Native/iOS) hit the GitHub spending limit and stall every check.
 
 ## Hard stops
 
-1. **One feature through the finish line before the next.** Order: rebase onto `origin/main` → merge that PR → deploy Workers that changed → `pages:deploy` (`immi7`) → apply that feature’s Supabase migrations if any → smoke → only then start the next PR.
-2. **Do not** rebase/push the remaining feature branches “to keep them green” while the current one is still merging or deploying — that starts more CI.
-3. **Do not** open a stack of merge-async / Pages deploys for unrelated tips in the same burst.
-4. If Actions is already failing on billing/spending, stop starting new runs; finish the current tip with an allowed merge path and deploy from that tip only.
-5. Still obey `production-deploy-path.mdc`, `version-sync-three-sites.mdc`, and `no-erase-other-sessions.mdc` — parts never skip GitHub tip sync or deploy.
+1. **One feature at a time.** Order: rebase onto `origin/main` → merge that PR → deploy Workers that changed → `pages:deploy` (`immi7`) → apply that feature’s Supabase migrations if any → smoke → only then start the next PR or the next owner ask.
+2. **Do not** open a second shippable PR (or push another feature branch) while the current one still needs CI, merge or deploy — that starts more Actions.
+3. **Do not** rebase/push the remaining feature branches “to keep them green” while the current one is still merging or deploying.
+4. **Do not** open a stack of merge-async / Pages deploys for unrelated tips in the same burst.
+5. If Actions is already failing on billing/spending, **stop starting new runs**; finish the current tip only (allowed merge path + deploy from that tip).
+6. Still obey `production-deploy-path.mdc`, `version-sync-three-sites.mdc`, and `no-erase-other-sessions.mdc` — parts never skip GitHub tip sync or deploy.
 
-## Size heuristic (“enorme”)
+## When several asks arrive in one session
 
-Treat as large when any of these hold:
+Queue them. Implement and land **ask 1** completely (PR → merge → deploy → smoke), then **ask 2**, then **ask 3**. A single small PR with one deploy stays a single pass; several UX fixes in the same chat are still one-after-another, not parallel.
+
+## Size heuristic (extra caution)
+
+Treat as large — and never parallelise — when any of these hold:
 
 - More than one shippable PR waiting to land
 - More than one production surface changes (Worker + Pages + console, or multiple Workers)
 - A migration must land with the Worker for the feature to work
-
-A single small PR with one deploy stays a single pass.
