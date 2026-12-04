@@ -14,4 +14,11 @@ describe('notification row', () => {
     expect(text).toBeGreaterThan(remove);
     expect(page.match(/aria-label=\{removeLabel\}/g)).toHaveLength(1);
   });
+
+  // Owner 2026-12-04: no chevron on the row; long copy ellipsises.
+  it('has no row chevron and clamps long notification text', () => {
+    const page = readSource('src/pages/NotificationsPage.tsx');
+    expect(page).not.toMatch(/ChevronRight/);
+    expect(page).toMatch(/line-clamp-2/);
+  });
 });
