@@ -92,6 +92,8 @@ export const REPLICA_SAFE_READ_RPCS: ReadonlySet<string> = new Set([
   'panfilo_requests_export_mine',
   'talent_list_open_jobs',
   'messages_inbox',
+  'group_stories_page',
+  'group_content_page',
 ]);
 
 /** Whether this RPC should use GET against the `-all` load balancer. */

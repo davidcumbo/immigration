@@ -248,6 +248,7 @@ import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { runDatabaseJobs } from './jobs/dbJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
+import { GROUP_STORIES_ROUTE, handleGroupStories } from './groups/stories';
 import { CONFIG_BUNDLE_ROUTE, handleConfigBundle, type ConfigBundleEnv } from './configBundle';
 import { SESSION_PULSE_ROUTE, handleSessionPulse, sessionPulseEdgeOn, type SessionPulseEnv } from './session/pulse';
 import { invalidatePulseAfterSend } from './events/pulseEvents';
@@ -609,6 +610,7 @@ const GET_API_PATHS = new Set([
   "/api/social/story-comments",
   "/api/business/suggestions",
   ORG_PAGE_ROUTE,
+  GROUP_STORIES_ROUTE,
   "/api/paths/short-hub",
   "/api/ai/conversations",
   "/api/ai/conversation",
@@ -8164,6 +8166,15 @@ const handlers = {
           getUserId: (token) => getUserId(token, env),
           allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
           json,
+        });
+      }
+      if (pathname === GROUP_STORIES_ROUTE && request.method === "GET") {
+        return await handleGroupStories(request, url, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+          clientIp: (req) => req.headers.get("CF-Connecting-IP") ?? "anon",
         });
       }
       if (pathname === "/api/business/suggestions" && request.method === "GET") {

@@ -2200,6 +2200,7 @@ const en: Record<string, string> = {
   "noVideosInCommunity": "No videos published in this community yet",
   "groupContentEmpty": "No posts from members of this group yet",
   "groupContentMore": "See more",
+  "groupCoverStories": "Member stories",
   "moreOptions": "More options",
   "messageOptions": "Message options",
   "deleteRecording": "Delete recording",

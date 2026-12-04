@@ -2,18 +2,29 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.288** |
-| **Name** | **Live-story ring on every Avatar** |
+| **Version** | **1.0.289** |
+| **Name** | **Group cover member stories** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.289 contents
+
+- Group cover shows live turismo stories of group members as a light horizontal queue under the banner
+- Worker `GET /api/groups/stories` + RPC `group_stories_page` (one story per member, capped; no new browser DB call)
+- Deferred load; taps open via the shared story host
 
 ## 1.0.288 contents
 
 - When a member has a live story, their Avatar shows an ultra-colourful ring everywhere on the platform (Worker `/api/stories/active-authors`)
 - Ring mutes after every live story was opened on this device; one shared cache for all faces
 - Publish updates the active-authors set so the poster's own ring appears at once
+## 1.0.289 contents
+
+- Group cover shows live turismo stories of group members as a light horizontal queue under the banner
+- Worker `GET /api/groups/stories` + RPC `group_stories_page` (one story per member, capped; no new browser DB call)
+- Deferred load; taps open via the shared story host
 
 ## 1.0.286 contents
 
