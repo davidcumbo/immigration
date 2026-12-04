@@ -10,6 +10,8 @@ function people(n: number): SuggestedPerson[] {
     name: `Person ${i}`,
     avatarUrl: '',
     reason: 'same_city' as const,
+    proofCount: 0,
+    proofAvatars: [],
   }));
 }
 

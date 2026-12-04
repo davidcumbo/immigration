@@ -901,7 +901,12 @@ export function StoryLightbox({
       if (endPrompt && at >= slides.length) setOffSlide(slides.length);
       return;
     }
-    if (slide.kind === 'ad') {
+    if (
+      slide.kind === 'ad'
+      || slide.kind === 'people'
+      || slide.kind === 'communities'
+      || slide.kind === 'topic'
+    ) {
       setOffSlide(at);
       return;
     }
