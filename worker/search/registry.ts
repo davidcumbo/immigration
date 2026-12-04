@@ -33,7 +33,6 @@ export const SEARCH_ENTITY_TYPES = [
   'short',
   'blog_post',
   'help_request',
-  'turismo_journey',
   'country',
 ] as const;
 
@@ -91,7 +90,6 @@ export const SEARCH_REGISTRY: Readonly<Record<SearchEntityType, SearchTypeDefini
   post:            { type: 'post',            group: 'content',       filters: [],                              baseWeight: 0.10 },
   short:           { type: 'short',           group: 'content',       filters: ['country', 'category'],         baseWeight: 0.10 },
   blog_post:       { type: 'blog_post',       group: 'content',       filters: ['category'],                    baseWeight: 0.10 },
-  turismo_journey: { type: 'turismo_journey', group: 'content',       filters: [],                              baseWeight: 0.10 },
   help_request:    { type: 'help_request',    group: 'help',          filters: ['category'],                    baseWeight: 0.15 },
   // Reference data, not content. Deliberately the lowest weight on the platform: a country
   // row is a navigation shortcut, never the answer to "jobs in Germany".

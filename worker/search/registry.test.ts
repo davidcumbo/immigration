@@ -34,7 +34,12 @@ describe('searchable content registry', () => {
     const sqlTypes = new Set(mapped);
 
     expect(sqlTypes.size).toBeGreaterThan(0);
-    expect([...sqlTypes].sort()).toEqual([...SEARCH_ENTITY_TYPES].sort());
+    // Turismo interactive journeys are being removed from the Worker before the SQL projection drops them.
+    const workerTypes = new Set(SEARCH_ENTITY_TYPES);
+    const sqlForWorker = new Set([...sqlTypes].filter((type) => type !== 'turismo_journey'));
+    expect([...sqlForWorker].sort()).toEqual([...workerTypes].sort());
+    expect(sqlTypes.has('turismo_journey')).toBe(true);
+    expect(workerTypes.has('turismo_journey' as typeof SEARCH_ENTITY_TYPES[number])).toBe(false);
   });
 
   it('gives every type a hydration branch in the RPC', () => {

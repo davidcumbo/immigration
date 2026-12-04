@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Tests for GET /api/feed/page — the Feed's shared content (posts/turismo/journeys/events),
+ * Tests for GET /api/feed/page — the Feed's shared content (posts/turismo/events/help),
  * now servable from a shared Redis cache (see worker/cache/feed.ts).
  *
  * The property that matters most here is NOT covered by the homeSidebar precedent: the live
- * RLS on `posts` and `turismo_journeys` is NOT identical for every caller (an author sees their
+ * RLS on `posts` is NOT identical for every caller (an author sees their
  * own pending post, an admin sees the moderation queue) — see worker/cache/feed.ts's module
  * comment. A cache built on that RLS alone would leak: the FIRST caller to warm a page's cache
  * entry determines what every OTHER caller sees for the rest of the TTL. These tests assert the
@@ -43,7 +43,6 @@ const encodeTestJwtPart = (value: unknown) =>
 const CALLER_TOKEN = `${encodeTestJwtPart({ alg: 'ES256', kid: 'legacy-test', typ: 'JWT' })}.${encodeTestJwtPart({ sub: USER_ID, exp: 4_102_444_800 })}.AA`;
 
 const POSTS = [{ id: 'p-1', title: 'Olá', content: 'texto', created_at: '2026-08-30T00:00:00Z', author_id: USER_ID }];
-const JOURNEYS = [{ id: 'j-1', title: 'Viagem', created_at: '2026-08-30T00:00:00Z', user_id: USER_ID }];
 const EVENTS = [{ id: 'e-1', title: 'Evento', created_at: '2026-08-30T00:00:00Z' }];
 const HELP = [{ id: 'h-1', title: 'Ajuda', created_at: '2026-08-30T00:00:00Z' }];
 const MIGRATION = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/20260901133000_cached_shared_read_rpcs.sql'), 'utf8');
@@ -130,7 +129,7 @@ function stubUpstream(blockAnswer: string[] | (() => Response) = [], posts: Reco
       });
     }
     if (url.includes('/rest/v1/rpc/get_cached_feed_page')) {
-      return new Response(JSON.stringify({ posts, turismo: [], journeys: JOURNEYS, events: EVENTS, help: HELP }), {
+      return new Response(JSON.stringify({ posts, turismo: [], journeys: [], events: EVENTS, help: HELP }), {
         status: 200, headers: { 'Content-Type': 'application/json' },
       });
     }
@@ -244,12 +243,6 @@ describe('GET /api/feed/page — the RLS-leak-prevention filters', () => {
     expect(calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_feed_page'))).toHaveLength(1);
   });
 
-  it('forces the published-or-null filter on turismo_journeys regardless of who is asking', async () => {
-    stubUpstream();
-    await get(NO_CACHE_ENV, authed());
-    expect(MIGRATION).toMatch(/tj\.status = 'published' or tj\.status is null/);
-  });
-
   it('reads with the CALLER\'S OWN token, never a service-role credential', async () => {
     const calls = stubUpstream();
     await get(NO_CACHE_ENV, authed());
@@ -265,7 +258,7 @@ describe('GET /api/feed/page — the RLS-leak-prevention filters', () => {
 
 describe('GET /api/feed/page — Redis behaviour', () => {
   it('serves a cached feed page without re-querying Postgres for it, but still checks blocks and verifies the session', async () => {
-    redis.get.mockResolvedValue({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS, help: HELP });
+    redis.get.mockResolvedValue({ posts: POSTS, turismo: [], events: EVENTS, help: HELP });
     const calls = stubUpstream();
 
     const response = await get(CACHED_ENV, authed());
@@ -310,7 +303,7 @@ describe('GET /api/feed/page — the block check fails closed', () => {
   const CACHED = {
     posts: [...POSTS, { id: 'p-2', title: 'Outro', content: 'x', created_at: '2026-08-30T00:00:00Z', author_id: OTHER }],
     turismo: [{ id: 's-1', user_id: OTHER, created_at: '2026-08-30T00:00:00Z' }],
-    journeys: JOURNEYS, events: EVENTS, help: HELP,
+    events: EVENTS, help: HELP,
   };
 
   it('leaves out a blocked author\'s posts and stories', async () => {
@@ -363,10 +356,12 @@ describe('GET /api/feed/page — the SQL and the Worker agree on the payload', (
 
   it('the newest definition returns every list the Worker reads, including help', () => {
     const { file, sql } = newestFeedPageMigration();
-    const finalObject = sql.slice(sql.lastIndexOf('jsonb_build_object('));
-    for (const key of ['posts', 'turismo', 'journeys', 'events', 'help']) {
-      expect(finalObject, `${file} must build '${key}'`).toContain(`'${key}'`);
+    const feedReturn = sql.match(/select jsonb_build_object\([\s\S]*?from feed_posts,\s*turismo,\s*feed_events,\s*feed_help;/i)?.[0];
+    expect(feedReturn, `${file} must return get_cached_feed_page json`).toBeTruthy();
+    for (const key of ['posts', 'turismo', 'events', 'help']) {
+      expect(feedReturn!, `${file} must build '${key}'`).toContain(`'${key}'`);
     }
+    expect(feedReturn!).not.toContain(`'journeys'`);
   });
 
   function stubWithoutHelp(payload: Record<string, unknown>) {
@@ -380,7 +375,7 @@ describe('GET /api/feed/page — the SQL and the Worker agree on the payload', (
   }
 
   it('serves a page whose RPC answer has no help list — the shape production returned', async () => {
-    stubWithoutHelp({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS });
+    stubWithoutHelp({ posts: POSTS, turismo: [], events: EVENTS });
     const response = await get(NO_CACHE_ENV, authed());
     expect(response.status).toBe(200);
     const body = await response.json() as Record<string, unknown>;
@@ -389,10 +384,23 @@ describe('GET /api/feed/page — the SQL and the Worker agree on the payload', (
   });
 
   it('still refuses an answer that is missing one of the core lists', async () => {
-    stubWithoutHelp({ posts: POSTS, turismo: [], journeys: JOURNEYS });
+    stubWithoutHelp({ posts: POSTS, turismo: [] });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const response = await get(NO_CACHE_ENV, authed());
     expect(response.status).not.toBe(200);
+  });
+
+  it('strips turismo journeys when the RPC still returns them', async () => {
+    stubWithoutHelp({
+      posts: POSTS,
+      turismo: [],
+      journeys: [{ id: 'j-1', title: 'Viagem', created_at: '2026-08-30T00:00:00Z', user_id: USER_ID }],
+      events: EVENTS,
+    });
+    const response = await get(NO_CACHE_ENV, authed());
+    expect(response.status).toBe(200);
+    const body = await response.json() as Record<string, unknown>;
+    expect(body).not.toHaveProperty('journeys');
   });
 });
 
@@ -406,7 +414,7 @@ describe('GET /api/feed/page — the SQL and the Worker agree on the payload', (
 describe('GET /api/feed/page — staff-only fields never travel in the shared entry', () => {
   const NOTE = { moderation_note: 'nota-privada', moderated_by: USER_ID, moderated_at: '2026-10-01T00:00:00Z' };
   const EMPTY_NOTE = { moderation_note: null, moderated_by: null, moderated_at: null };
-  const page = (posts: Record<string, unknown>[]) => ({ posts, turismo: [], journeys: JOURNEYS, events: EVENTS, help: HELP });
+  const page = (posts: Record<string, unknown>[]) => ({ posts, turismo: [], events: EVENTS, help: HELP });
   const KEY = cacheKeys.feedPage(0, null);
   const pageRpcCalls = (calls: { url: string }[]) => calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_feed_page'));
 

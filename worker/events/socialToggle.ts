@@ -12,9 +12,7 @@ export const SOCIAL_TOGGLE_KINDS = [
   'shortLike',
   'shortSave',
   'commentLike',
-  'journeyCommentLike',
   'commentDislike',
-  'journeyCommentDislike',
 ] as const;
 
 export type SocialToggleKindMsg = (typeof SOCIAL_TOGGLE_KINDS)[number];

@@ -116,13 +116,6 @@ export function followingListEnabled(
   );
 }
 
-/** The viewer's own state on the page's journey cards. */
-export interface HomeJourneyOverlay {
-  stamped: string[];
-  reposted: string[];
-  saved: string[];
-}
-
 export interface HomeOverlay {
   stamped: string[];
   reposted: string[];
@@ -132,13 +125,6 @@ export interface HomeOverlay {
   order: string[];
   /** The strip's story ids in rank order. */
   story_order: string[];
-  /**
-   * The viewer's state on the page's journey cards (feed_page_overlay with p_journey_ids,
-   * 20261009271000). ABSENT when the database did not answer it — the overload not deployed yet,
-   * or an answer not in a shape to trust: the client then asks journey_viewer_state itself, once
-   * for the page. It decides no visibility, so its absence never refuses the page.
-   */
-  journeys?: HomeJourneyOverlay;
 }
 
 export interface HomePagePayload {
@@ -172,16 +158,14 @@ export interface AssembleInput {
   warmOnly?: boolean;
 }
 
-const EMPTY_PAGE: FeedPagePayload = { posts: [], turismo: [], journeys: [], events: [], help: [] };
+const EMPTY_PAGE: FeedPagePayload = { posts: [], turismo: [], events: [], help: [] };
 
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 interface PostCounts { likes_count: number; comments_count: number; reposts_count: number }
-type OverlayLists = Omit<HomeOverlay, 'order' | 'story_order' | 'journeys'>;
-/** The journey part of the overlay answer, with the journeys' live counters. */
-type JourneyAnswer = HomeJourneyOverlay & { counts: Map<string, PostCounts> };
+type OverlayLists = Omit<HomeOverlay, 'order' | 'story_order'>;
 
 /**
  * feed_page_overlay, feed_viewer_overlay and rec_blocked_among all read the first 500 author
@@ -189,20 +173,6 @@ type JourneyAnswer = HomeJourneyOverlay & { counts: Map<string, PostCounts> };
  * so more means something is wrong — and a block check over part of the list is no check.
  */
 export const OVERLAY_AUTHORS_MAX = 500;
-/**
- * journey_viewer_state refuses more than 200 ids (it never cuts a list). A shared page carries
- * five journeys; past this the journeys are simply not asked about here and the client asks.
- */
-export const OVERLAY_JOURNEYS_MAX = 200;
-
-/** How long this isolate skips the three-argument overload after PostgREST said it is missing. */
-export const JOURNEY_OVERLOAD_RECHECK_MS = 5 * 60_000;
-let journeyOverloadMissingUntil = 0;
-
-/** Test-only: forget a remembered 404 of the three-argument overload. */
-export function resetJourneyOverloadForTests(): void {
-  journeyOverloadMissingUntil = 0;
-}
 
 /**
  * Shared cold-ranked Home shell for the busy path. Built once per isolate TTL so dozens of
@@ -377,7 +347,7 @@ function page0PayloadFromShell(shell: Omit<HomeLiteShell, 'page0Json' | 'page0Et
   const reasonWindow = Object.fromEntries(shell.ranked.slice(0, 20).map((item) => [item.id, item.reason]));
   return {
     cursor: cursor ? encodeCursor(cursor) : null,
-    page: { ...shell.shared, posts, journeys: shell.shared.journeys },
+    page: { ...shell.shared, posts },
     overlay: {
       stamped: [], reposted: [], saved: [], blocked: [],
       order: posts.map((card) => card.id),
@@ -558,7 +528,7 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
         : null;
       return {
         cursor: archiveCursor ? encodeCursor(archiveCursor) : null,
-        page: { posts, turismo: [], journeys: [], events: [], help: [] },
+        page: { posts, turismo: [], events: [], help: [] },
         overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: posts.map((card) => card.id), story_order: [] },
         stories: [],
         shorts: { rows: [], tokens: {}, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
@@ -593,7 +563,7 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
     const reasonWindow = Object.fromEntries(shell.ranked.slice(0, 20).map((item) => [item.id, item.reason]));
     return {
       cursor: cursor ? encodeCursor(cursor) : null,
-      page: { ...shared, posts, journeys: shared.journeys },
+      page: { ...shared, posts },
       overlay: {
         stamped: [], reposted: [], saved: [], blocked: [],
         order: posts.map((card) => card.id),
@@ -623,16 +593,9 @@ export async function assembleHomePageLite(input: AssembleInput): Promise<HomePa
   return postsUnseenByViewer(env, token, input.userId, withShorts);
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The account ids in `key` of shared rows the page carries (story/journey `user_id`), uuids only. */
+/** The account ids in `key` of shared rows the page carries (story `user_id`), uuids only. */
 function accountIdsOf(rows: readonly Record<string, unknown>[], key: string): string[] {
   return rows.map((row) => row[key]).filter((id): id is string => typeof id === 'string' && id.length > 0);
-}
-
-/** The journey ids the shared page carries: uuids only, each once. */
-function journeyIdsOf(rows: readonly Record<string, unknown>[]): string[] {
-  return Array.from(new Set(rows.map((row) => row.id).filter((id): id is string => typeof id === 'string' && UUID_RE.test(id))));
 }
 
 /** One `{id, likes_count, comments_count, reposts_count}` list into a map; malformed entries are skipped. */
@@ -651,21 +614,6 @@ function countsOf(value: unknown, wanted?: ReadonlySet<string>): Map<string, Pos
 }
 
 /**
- * The `journeys` key of a three-argument feed_page_overlay answer, read POSITIVELY: an object
- * whose three lists are lists of strings. Anything else is null — the client then asks for the
- * journeys' state itself — never an empty answer that would show stamped journeys as unstamped.
- * Kept to the ids asked about, as the SQL answers.
- */
-function journeyAnswerOf(value: unknown, asked: readonly string[]): JourneyAnswer | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const row = value as Record<string, unknown>;
-  if (!isStringList(row.stamped) || !isStringList(row.reposted) || !isStringList(row.saved) || !Array.isArray(row.counts)) return null;
-  const wanted = new Set(asked);
-  const only = (ids: string[]) => Array.from(new Set(ids.filter((id) => wanted.has(id))));
-  return { stamped: only(row.stamped), reposted: only(row.reposted), saved: only(row.saved), counts: countsOf(row.counts, wanted) };
-}
-
-/**
  * The viewer's likes/saves/blocks for the page, and the posts' live counters — ONE call.
  *
  * Block safety: never serve with an *empty* block list when the live check failed. Under DB
@@ -674,48 +622,31 @@ function journeyAnswerOf(value: unknown, asked: readonly string[]): JourneyAnswe
  * excluded/suppressed authors as blocked (TTL-stale, never empty-unsafe) and empty stamps/saves
  * so the client can re-check engagement. A missing function (404 both paths) still disables the
  * aggregator. authorIds > OVERLAY_AUTHORS_MAX still throws (would be a partial block check).
- *
- * The journey part decides no visibility: when missing/malformed it is left out and the client asks.
  */
 async function viewerOverlay(
   env: AggregatorEnv,
   token: string,
   postIds: string[],
   authorIds: string[],
-  journeyIds: string[],
   fallbackBlocked: readonly string[],
-): Promise<OverlayLists & { counts: Map<string, PostCounts>; journeys: JourneyAnswer | null }> {
+): Promise<OverlayLists & { counts: Map<string, PostCounts> }> {
   const degraded = {
     stamped: [] as string[],
     reposted: [] as string[],
     saved: [] as string[],
     blocked: Array.from(new Set(fallbackBlocked.filter((id) => typeof id === 'string' && id.length > 0))),
     counts: new Map<string, PostCounts>(),
-    journeys: null as JourneyAnswer | null,
   };
-  if (postIds.length === 0 && authorIds.length === 0 && journeyIds.length === 0) {
+  if (postIds.length === 0 && authorIds.length === 0) {
     return { ...degraded, blocked: [] };
   }
   if (authorIds.length > OVERLAY_AUTHORS_MAX) throw new LeafUnavailable('failed', 'overlay');
   const failed = { ok: false, status: 0, data: null as unknown };
   const pageArgs = { p_post_ids: postIds, p_author_ids: authorIds };
-  // A page with journeys asks the three-argument overload (20261009271000): the same answer plus
-  // the journeys' state and counters. Until it is deployed PostgREST answers 404 (from its schema
-  // cache — no database work) and the two-argument call below is made exactly as before.
-  // A 404 is remembered for JOURNEY_OVERLOAD_RECHECK_MS in this isolate, so a page does not pay
-  // that extra round trip every time before the migration is applied.
-  const askJourneys = journeyIds.length > 0 && journeyIds.length <= OVERLAY_JOURNEYS_MAX
-    && Date.now() >= journeyOverloadMissingUntil;
-  let result = askJourneys
-    ? await callUserRpc('feed_page_overlay', { ...pageArgs, p_journey_ids: journeyIds }, token, env, { get: true }).catch(() => failed)
-    : null;
-  if (result?.status === 404) journeyOverloadMissingUntil = Date.now() + JOURNEY_OVERLOAD_RECHECK_MS;
   // feed_page_overlay (20261007120000) answers the lists AND the posts' live counters. While it
   // is absent (404) the function the Feed already calls per page answers the lists alone — rank
   // limits 0, because the ranking is the Worker's now. Neither there: nothing can be served.
-  if (result === null || result.status === 404) {
-    result = await callUserRpc('feed_page_overlay', pageArgs, token, env, { get: true }).catch(() => failed);
-  }
+  let result = await callUserRpc('feed_page_overlay', pageArgs, token, env, { get: true }).catch(() => failed);
   if (result.status === 404) {
     result = await callUserRpc('feed_viewer_overlay', {
       p_post_ids: postIds, p_author_ids: authorIds, p_rank_limit: 0, p_story_rank_limit: 0,
@@ -729,8 +660,7 @@ async function viewerOverlay(
     return degraded;
   }
   const counts = countsOf(row.counts);
-  const journeys = askJourneys ? journeyAnswerOf(row.journeys, journeyIds) : null;
-  return { stamped: row.stamped, reposted: row.reposted, saved: row.saved, blocked: row.blocked, counts, journeys };
+  return { stamped: row.stamped, reposted: row.reposted, saved: row.saved, blocked: row.blocked, counts };
 }
 
 /** Playback tokens for the row, from the shared playback facts; a Short the facts refuse gets none. */
@@ -896,7 +826,6 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   const authorIds = Array.from(new Set([
     ...posts.map((card) => card.author_id).filter((id): id is string => typeof id === 'string'),
     ...accountIdsOf(shared.turismo, 'user_id'),
-    ...accountIdsOf(shared.journeys, 'user_id'),
     ...storyAuthorIds,
     ...rankedShorts.map((short) => short.author_user_id).filter((id): id is string => typeof id === 'string'),
   ]));
@@ -905,22 +834,12 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
     token,
     posts.map((card) => card.id),
     authorIds,
-    journeyIdsOf(shared.journeys),
     [...vector.excludedUsers, ...vector.suppressedAuthors],
   );
   // Live counters over the cached card: the card may be hours old, its numbers are from now.
   if (overlay.counts.size > 0) {
     posts = posts.map((card) => { const fresh = overlay.counts.get(card.id); return fresh ? { ...card, ...fresh } : card; });
   }
-  // The same for the shared page's journeys (up to TTL.FEED_PAGE old). New rows for THIS
-  // response only: the shared page itself is never touched.
-  const journeyCounts = overlay.journeys?.counts;
-  const journeys = journeyCounts && journeyCounts.size > 0
-    ? shared.journeys.map((row) => {
-      const fresh = typeof row.id === 'string' ? journeyCounts.get(row.id) : undefined;
-      return fresh ? { ...row, ...fresh } : row;
-    })
-    : shared.journeys;
 
   const blocked = new Set([...overlay.blocked, ...vector.excludedUsers]);
   const stories = storyOrder
@@ -953,13 +872,10 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
 
   return {
     cursor: cursor ? encodeCursor(cursor) : null,
-    page: { ...pageShared, posts, journeys: continuingArchive ? [] : journeys },
+    page: { ...pageShared, posts },
     overlay: {
       stamped: overlay.stamped, reposted: overlay.reposted, saved: overlay.saved, blocked: overlay.blocked,
       order: posts.map((card) => card.id), story_order: pageStories.map((story) => story.id),
-      ...(overlay.journeys
-        ? { journeys: { stamped: overlay.journeys.stamped, reposted: overlay.journeys.reposted, saved: overlay.journeys.saved } }
-        : {}),
     },
     stories: pageStories,
     shorts: { rows: pageShorts, tokens: continuingArchive ? {} : tokens, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },

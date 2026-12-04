@@ -468,7 +468,7 @@ describe('enqueueModeration (moderacao producer)', () => {
   it('does not throw when the queue send fails', async () => {
     const send = vi.fn(async () => { throw new Error('queue unavailable'); });
     await expect(
-      enqueueModeration({ MODERACAO: { send } } as any, 'user-1', 'journey_comment', 'id', 'text')
+      enqueueModeration({ MODERACAO: { send } } as any, 'user-1', 'comment', 'id', 'text')
     ).resolves.toBeUndefined();
   });
 
@@ -2224,7 +2224,7 @@ describe('RateLimiter Durable Object (fixed-window counter)', () => {
       maxActive = Math.max(maxActive, active);
       await new Promise((resolve) => setTimeout(resolve, 10));
       active -= 1;
-      return Response.json({ posts: [], turismo: [], journeys: [], events: [] });
+      return Response.json({ posts: [], turismo: [], events: [], help: [] });
     });
     vi.stubGlobal('fetch', upstream);
 
@@ -3211,14 +3211,6 @@ describe('Comment writes (production hardening)', () => {
     const deleteCall = calls.find((c) => c.method === 'DELETE');
     expect(deleteCall?.url).toContain(`id=eq.${COMMENT_ID}`);
     expect(deleteCall?.url).toContain('author_id=eq.user-1');
-  });
-
-  it('creates a journey comment against turismo_journey_comments, no compliance gate', async () => {
-    const calls = stubCommentFetch({ userId: 'user-1', hasPendingCompliance: true });
-    const response = await post('/api/social/journey-comment', { journeyId: POST_ID, content: 'bonita jornada' });
-    expect(response.status).toBe(200);
-    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/turismo_journey_comments'));
-    expect(insertCall).toBeTruthy();
   });
 
   it('toggles a comment like via the shared toggle machinery', async () => {
