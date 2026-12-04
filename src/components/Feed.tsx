@@ -795,7 +795,7 @@ export function Feed() {
                     const topic = suggestedTopics.topics[item.slot * TOPICS_PER_SLOT];
                     if (!topic) return null;
                     return (
-                      <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
+                      <Reveal immediate={priority} key={item.id} className="mb-0 w-full min-w-0 empty:hidden">
                         <div className={GROUP_TOPIC_DISCOVERY_GUTTER}>
                           <GroupTopicFeedCard
                             priority={priority}

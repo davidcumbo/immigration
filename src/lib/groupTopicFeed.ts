@@ -16,12 +16,11 @@ export const GROUP_TOPIC_FEED_LIMIT = 12;
 /** One coloured card per discovery slot. */
 export const TOPICS_PER_SLOT = 1;
 /**
- * Horizontal shell for a ranked theme card on Search and in the Home feed column — the same
- * `px-1 sm:px-0` gutter SearchDiscoveryRails uses. `pt-1` on small viewports leaves room for the
- * group avatar that hangs `-top-1` while the feed list keeps `overflow-hidden`.
+ * Shared width shell for a ranked theme card on Search and in the Home feed column.
+ * Full column width (same as PostCard) — the group avatar sits inside the coloured face,
+ * so there is no side/top gutter for an overhang.
  */
-export const GROUP_TOPIC_DISCOVERY_GUTTER =
-  'w-full min-w-0 overflow-visible px-1 pt-1 sm:px-0 sm:pt-0';
+export const GROUP_TOPIC_DISCOVERY_GUTTER = 'w-full min-w-0';
 /** Search stacks multiple discovery kinds; Home uses {@link GROUP_TOPIC_DISCOVERY_GUTTER} per slot. */
 export const GROUP_TOPIC_DISCOVERY_SHELL = `${GROUP_TOPIC_DISCOVERY_GUTTER} flex flex-col gap-3 pb-3`;
 /** Mutual-companion faces shown on the card (same stack as people suggestions). */

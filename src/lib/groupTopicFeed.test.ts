@@ -11,9 +11,9 @@ const GROUP = '33333333-3333-4333-8333-333333333333';
 
 describe('groupTopicFeed', () => {
   it('keeps Search and Home theme cards on the same discovery gutter', () => {
-    expect(GROUP_TOPIC_DISCOVERY_GUTTER).toMatch(/px-1/);
-    expect(GROUP_TOPIC_DISCOVERY_GUTTER).toMatch(/sm:px-0/);
     expect(GROUP_TOPIC_DISCOVERY_GUTTER).toMatch(/w-full/);
+    expect(GROUP_TOPIC_DISCOVERY_GUTTER).toMatch(/min-w-0/);
+    expect(GROUP_TOPIC_DISCOVERY_GUTTER).not.toMatch(/px-1/);
     expect(GROUP_TOPIC_DISCOVERY_SHELL).toContain(GROUP_TOPIC_DISCOVERY_GUTTER);
     expect(GROUP_TOPIC_DISCOVERY_SHELL).toMatch(/flex flex-col gap-3/);
   });

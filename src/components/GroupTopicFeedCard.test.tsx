@@ -77,11 +77,15 @@ describe('GroupTopicFeedCard', () => {
     const participantImgs = imgs.filter((img) => (img.getAttribute('src') || '').includes('/a'));
     expect(participantImgs).toHaveLength(2);
     expect(participantImgs.every((img) => face?.contains(img))).toBe(true);
-    // Group avatar sits over the coloured face (top-left).
-    expect(face?.querySelector('.absolute.-left-1.-top-1')).toBeTruthy();
+    // Group avatar sits inside the coloured face (top-left), so Home/Search share one full-column width.
+    expect(face?.querySelector('.absolute.left-2.top-2')).toBeTruthy();
+    const shell = host.querySelector('[data-motion-reveal]') as HTMLElement | null;
+    expect(shell?.className).toMatch(/\bw-full\b/);
+    expect(shell?.className).toMatch(/\bmin-w-0\b/);
     const under = [...host.querySelectorAll('p')].find((p) => p.textContent === 'Lisboa Community');
     expect(under).toBeTruthy();
     expect(face?.contains(under!)).toBe(false);
+    expect(under?.parentElement?.className).toMatch(/justify-between/);
     expect(under?.parentElement?.textContent).toContain('groupTopicFeedAccess');
     const access = [...host.querySelectorAll('span')].find((el) => el.textContent === 'groupTopicFeedAccess');
     expect(access).toBeTruthy();
