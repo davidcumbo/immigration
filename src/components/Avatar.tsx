@@ -16,6 +16,11 @@ interface AvatarProps {
    * The ring is a thin static band with a clear gap around the photo — never a disc over it.
    */
   userId?: string | null;
+  /**
+   * Force a ring state (e.g. colourful rim on Shorts suggestion tiles). When omitted,
+   * the shared active-authors map decides from `userId`.
+   */
+  storyRing?: StoryRingState;
 }
 
 function faceClasses(className: string | undefined, withRing: boolean): string {
@@ -60,9 +65,11 @@ export function Avatar({
   iconClassName,
   priority = false,
   userId,
+  storyRing,
 }: AvatarProps) {
   const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
-  const ring = useStoryRingState(userId);
+  const fromAuthors = useStoryRingState(userId);
+  const ring = storyRing ?? fromAuthors;
   const withRing = ring !== 'none';
 
   // Associate a failure with the URL that failed. A newly saved avatar gets a fresh

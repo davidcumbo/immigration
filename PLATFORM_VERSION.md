@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.312** |
-| **Name** | **Story mirror under chrome** |
+| **Version** | **1.0.313** |
+| **Name** | **Shorts suggestion curve and ring** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.313 contents
+
+- Shorts suggestion Acompanhar top follows the card curve (opaque face + feed tuck), matching the feed comment band
+- Shorts suggestion avatars carry the colourful live-story ring
 
 ## 1.0.312 contents
 
