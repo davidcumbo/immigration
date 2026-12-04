@@ -88,13 +88,13 @@ describe('jwt.mjs — ES256 tokens the Worker accepts', () => {
 
 // ════════════════════════════════════════════════════════════════════════════════════════════
 describe('fixtures.mjs — shapes the Worker validators accept', () => {
-  it('get_cached_feed_page returns the five lists in the sizes the SQL produces', () => {
+  it('get_cached_feed_page returns the four lists in the sizes the SQL produces', () => {
     const page0 = rpc.get_cached_feed_page({ p_page: 0, p_turismo_cursor: null }, /** @type {any} */ ({}));
     expect(isFeedPagePayload(page0)).toBe(true);
     const payload = /** @type {ReturnType<typeof feedPagePayload>} */ (page0);
     expect(payload.posts).toHaveLength(20);
     expect(payload.turismo).toHaveLength(10);
-    expect(payload.journeys).toHaveLength(5);
+    expect(payload).not.toHaveProperty('journeys');
     expect(payload.events).toHaveLength(5);
     expect(payload.help).toHaveLength(2);
     for (const post of payload.posts) {
