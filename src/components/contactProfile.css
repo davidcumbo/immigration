@@ -277,13 +277,13 @@
   text-align: center;
 }
 /* Story sequence sits under the toolbar; Mensagem may overlap its top-right.
-   Width stays the cover's (`main`). Do not clip here — that also clips the
-   verification seal on the avatar (overflow-x:clip forces overflow-y to clip).
-   The sequence itself already overflow:hidden. */
+   Do not clip here — overflow-x:clip forces overflow-y to clip and cuts the
+   verification seal. The filmstrip bleeds into the gutters on its own. */
 .contact-profile-identity:has(.profile-story-sequence) {
   padding-top: 0;
   gap: 10px;
   max-width: 100%;
+  overflow: visible;
 }
 .contact-profile-avatar {
   position: relative;

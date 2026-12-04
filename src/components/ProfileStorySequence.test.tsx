@@ -119,7 +119,7 @@ describe('ProfileStorySequence', () => {
     expect(onNeedMore).toHaveBeenCalledTimes(1);
   });
 
-  it('sits tight under the toolbar within cover bounds, with no image contour', () => {
+  it('sits tight under the toolbar, bleeds past cover edges, with no image contour', () => {
     const layout = readSource('src/components/contactProfile.css');
     const css = readSource('src/components/profileStorySequence.css');
     const source = readSource('src/components/ProfileStorySequence.tsx');
@@ -127,9 +127,11 @@ describe('ProfileStorySequence', () => {
     expect(layout).not.toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?overflow-x:\s*clip/);
     expect(css).toContain('width: min(30vw, 104px)');
     expect(css).toContain('gap: 0.28rem');
-    expect(css).toContain('max-width: 100%');
+    expect(css).toContain('width: calc(100% + (2 * var(--contact-gutter)))');
+    expect(css).toContain('overflow: visible');
+    expect(css).toContain('padding: 0 var(--contact-gutter)');
     expect(css).not.toContain('26rem');
-    expect(css).toContain('overflow: hidden');
+    expect(css).not.toMatch(/\.profile-story-sequence \{[^}]*overflow:\s*hidden/);
     expect(css).not.toContain('avatar-story-ring');
     expect(source).not.toContain('avatar-story-ring');
   });
