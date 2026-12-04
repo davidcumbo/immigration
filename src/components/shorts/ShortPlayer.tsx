@@ -755,11 +755,10 @@ export function ShortPlayer({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
-      {/* Full-bleed sharp poster under the pooled <video>. Wash only when a surface still
-          asks for contain; cover playback paints the poster edge-to-edge. */}
+      {/* Top-aligned contain: wash fills leftover bands; sharp poster keeps real height. */}
       {isNear && posterUrl ? (
         <>
-          {fit === 'contain' ? <ShortMediaReflectWash src={posterUrl} /> : null}
+          <ShortMediaReflectWash src={posterUrl} />
           <img
             src={mediaSrc(posterUrl)}
             alt=""

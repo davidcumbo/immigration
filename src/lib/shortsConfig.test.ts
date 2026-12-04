@@ -46,38 +46,37 @@ describe('planUploadParts', () => {
 });
 
 describe('shortFitMode', () => {
-  it('fills the canvas edge-to-edge (cover) for every Short shape', () => {
-    expect(shortFitMode(1080, 1920)).toBe('cover'); // 9:16
-    expect(shortFitMode(720, 1280)).toBe('cover');
-    expect(shortFitMode(886, 1920)).toBe('cover'); // 9:19.5
-    expect(shortFitMode(1920, 1080)).toBe('cover');
-    expect(shortFitMode(1080, 1080)).toBe('cover');
-    expect(shortFitMode(1080, 1350)).toBe('cover'); // 4:5
+  it('keeps every Short whole (contain) — no cover zoom', () => {
+    expect(shortFitMode(1080, 1920)).toBe('contain'); // 9:16
+    expect(shortFitMode(720, 1280)).toBe('contain');
+    expect(shortFitMode(886, 1920)).toBe('contain'); // 9:19.5
+    expect(shortFitMode(1920, 1080)).toBe('contain');
+    expect(shortFitMode(1080, 1080)).toBe('contain');
+    expect(shortFitMode(1080, 1350)).toBe('contain'); // 4:5
   });
 
-  it('still covers when dimensions are unknown', () => {
-    expect(shortFitMode(null, null)).toBe('cover');
-    expect(shortFitMode(0, 0)).toBe('cover');
+  it('still contains when dimensions are unknown', () => {
+    expect(shortFitMode(null, null)).toBe('contain');
+    expect(shortFitMode(0, 0)).toBe('contain');
   });
 });
 
 describe('shortFitMediaClass', () => {
-  it('keeps cover as a full-bleed fill (playback default)', () => {
+  it('top-aligns contain so the frame reaches the top and keeps real height', () => {
+    const cls = shortFitMediaClass('contain');
+    expect(cls).toContain('object-contain');
+    expect(cls).toContain('object-top');
+    expect(cls).toContain('w-full');
+    expect(cls).toContain('h-full');
+    expect(cls).toContain('top-0');
+    expect(cls).not.toContain('object-cover');
+  });
+
+  it('keeps cover for surfaces that still fill every edge (camera)', () => {
     const cls = shortFitMediaClass('cover');
     expect(cls).toContain('object-cover');
     expect(cls).toContain('inset-0');
-    expect(cls).toContain('h-full');
-    expect(cls).toContain('w-full');
     expect(cls).not.toContain('object-contain');
-  });
-
-  it('keeps contain as width-first when a surface asks for the whole frame', () => {
-    const cls = shortFitMediaClass('contain');
-    expect(cls).toContain('object-contain');
-    expect(cls).toContain('w-full');
-    expect(cls).toContain('h-auto');
-    expect(cls).not.toContain('object-cover');
-    expect(cls).not.toContain('inset-0');
   });
 });
 

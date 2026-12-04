@@ -711,26 +711,39 @@ export function ShortCard({
       onPointerCancel={onPointerUp}
     >
       <ApprovedStamp active={short.viewer_liked} replays={stampReplays} />
-      <ShortPlayer
-        short={short}
-        token={token}
-        tokenFailed={tokenFailed}
-        tokenRefused={tokenRefused}
-        tokenStalled={tokenStalled}
-        tokenUndecided={tokenUndecided}
-        onRetryToken={onRetryToken}
-        onPlaybackError={onPlaybackError}
-        onTokenStall={onTokenStall}
-        isActive={isActive}
-        isNear={isNear}
-        isNext={isNext}
-        muted={muted}
-        surface={surface}
-        // Pause the video while any overlay steals focus. Same principle as when the
-        // comment sheet is open: the reader is no longer looking at the video.
-        pauseOverride={pathDrawer || comments}
-        onPlaybackComplete={onPlaybackComplete}
-      />
+      {/* Media stage: top of the screen down to just above the comment pill — never behind it. */}
+      <div
+        data-testid="short-media-stage"
+        className={cn(
+          'absolute inset-x-0 top-0 z-0 overflow-hidden bg-black',
+          // 3.5rem ≈ comment pill + hair of margin; 7.125rem also clears BottomNav.
+          immersive
+            ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'
+            : 'bottom-[calc(7.125rem+env(safe-area-inset-bottom))]',
+          'md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
+        )}
+      >
+        <ShortPlayer
+          short={short}
+          token={token}
+          tokenFailed={tokenFailed}
+          tokenRefused={tokenRefused}
+          tokenStalled={tokenStalled}
+          tokenUndecided={tokenUndecided}
+          onRetryToken={onRetryToken}
+          onPlaybackError={onPlaybackError}
+          onTokenStall={onTokenStall}
+          isActive={isActive}
+          isNear={isNear}
+          isNext={isNext}
+          muted={muted}
+          surface={surface}
+          // Pause the video while any overlay steals focus. Same principle as when the
+          // comment sheet is open: the reader is no longer looking at the video.
+          pauseOverride={pathDrawer || comments}
+          onPlaybackComplete={onPlaybackComplete}
+        />
+      </div>
 
       {/* Right-hand action rail. Bottom offset clears the floating BottomNav pill
           (mobile only — it's `md:hidden`) plus the safe-area inset on top of that;

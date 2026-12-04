@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.315** |
-| **Name** | **Story ring only while live stories remain** |
+| **Version** | **1.0.316** |
+| **Name** | **Shorts top-aligned above comment** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.316 contents
+
+- Shorts no longer use cover zoom: contain, top-aligned, real height for shorter clips
+- Media stage reaches the top of the screen and stops above the comment field
 
 ## 1.0.315 contents
 

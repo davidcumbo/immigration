@@ -254,27 +254,27 @@ export const DEFAULT_SHORTS_CONFIG: ShortsConfig = Object.freeze({
 /**
  * How a Short's frame sits in the player.
  *
- * Owner 2026-12-04: every Short fills the canvas edge-to-edge — left, right, top and
- * bottom — like the reference viewer (no side gutters, no pillarbox wash). `cover` keeps
- * aspect and may crop the long edges of a clip that is not the canvas shape; sides are
- * never left empty. Every playback surface (player, composer preview, Ads placement)
- * answers through this. The camera viewfinder uses the same fill.
+ * Owner 2026-12-04: no zoom/cover crop. The frame is `contain` — whole clip visible at
+ * its real proportions. The media stage reaches the top of the screen and stops above
+ * the comment field (ShortCard); the video is top-aligned and width-first so sides stay
+ * filled when the clip is tall enough, and a shorter clip shows its real height (wash
+ * below, never stretched). Camera viewfinder still uses `cover`.
  */
 export function shortFitMode(width: number | null, height: number | null): 'cover' | 'contain' {
   void width;
   void height;
-  return 'cover';
+  return 'contain';
 }
 
 /**
  * Layout classes for the video / poster inside the Shorts canvas.
  *
- * `cover` = full-bleed fill (playback default). `contain` stays available for width-first
- * previews that must show the whole frame without cropping.
+ * `contain` = top-aligned, whole frame, real height (playback default).
+ * `cover` = full-bleed fill (camera viewfinder).
  */
 export function shortFitMediaClass(fit: 'cover' | 'contain' = shortFitMode(null, null)): string {
   if (fit === 'cover') return 'absolute inset-0 h-full w-full object-cover';
-  return 'absolute left-1/2 top-1/2 h-auto w-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain';
+  return 'absolute inset-x-0 top-0 h-full w-full object-contain object-top';
 }
 
 /** Human-readable duration for a caption row: 42 -> "0:42". */
