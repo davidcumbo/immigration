@@ -144,7 +144,13 @@ function FeedPreview({ image, video, advertiser, headline, body, cta, host, spon
 function StoriesPreview({ image, video, advertiser, headline, body, cta, host, sponsored }: View) {
   return (
     <div className="relative aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-[18px] bg-black">
-      {image && <img src={image} alt="" className="absolute inset-0 h-full w-full object-contain" loading="lazy" decoding="async" />}
+      {image && (
+        <>
+          <img src={image} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full scale-[1.35] object-cover blur-2xl brightness-[0.72] saturate-150" loading="lazy" decoding="async" />
+          <div className="pointer-events-none absolute inset-0 bg-black/30" aria-hidden="true" />
+          <img src={image} alt="" className="absolute left-1/2 top-1/2 z-[1] h-auto w-auto max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain" loading="lazy" decoding="async" />
+        </>
+      )}
       {/* The same black scrim the app's story viewer lays over every story, for legible text. */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/60" />
       <div className="absolute inset-x-2 top-2 h-0.5 overflow-hidden rounded-full bg-white/30"><div className="h-full w-2/5 bg-white" /></div>

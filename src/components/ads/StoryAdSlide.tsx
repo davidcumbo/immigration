@@ -12,6 +12,7 @@ import {
 } from '../../lib/ads/readerState';
 import type { AdSlotChoice } from '../../lib/ads/types';
 import { StoryVideo } from '../StoryVideo';
+import { ReflectiveMediaWash } from '../media/ReflectiveMediaWash';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './adCopy';
 import { AdShareButton } from './AdShareButton';
 import { mediaSrc } from '../../lib/platform';
@@ -126,15 +127,18 @@ export function StoryAdSlide({
                 retryLabel={t('retry')}
               />
             ) : unit.image && (
-              <img
-                src={mediaSrc(unit.image.url)}
-                alt={unit.headline}
-                width={unit.image.width ?? undefined}
-                height={unit.image.height ?? undefined}
-                decoding="async"
-                draggable={false}
-                className="absolute inset-0 h-full w-full object-contain"
-              />
+              <>
+                <ReflectiveMediaWash src={unit.image.url} />
+                <img
+                  src={mediaSrc(unit.image.url)}
+                  alt={unit.headline}
+                  width={unit.image.width ?? undefined}
+                  height={unit.image.height ?? undefined}
+                  decoding="async"
+                  draggable={false}
+                  className="absolute left-1/2 top-1/2 z-[1] h-auto w-auto max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain"
+                />
+              </>
             )}
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/60" />
           </>

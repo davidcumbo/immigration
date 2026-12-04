@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { storyVideoUrl, type StoryPlaybackToken } from '../lib/storyVideoUpload';
 import { mediaSrc } from '../lib/platform';
+import { ReflectiveMediaWash } from './media/ReflectiveMediaWash';
+import { cn } from '../lib/utils';
 
 /** Waits before each automatic reload of a story video that errored; then it asks. */
 const RETRY_DELAYS_MS = [400, 1500, 4000];
@@ -74,9 +76,8 @@ interface StoryVideoProps {
  * start — the gesture is what browsers require, and muting was only ever there to get past
  * autoplay policy. The viewers' mute controls stay, defaulting to sound on.
  *
- * `object-contain` throughout: a story video is never cropped. A clip that is not 9:16 is
- * letterboxed rather than having its subject cut in half — the composer does not crop it
- * either, so cropping here would show the user something different from what they posted.
+ * Fit with `contain` and never upscale past natural pixels: a story video is never cropped.
+ * Leftover bands inside the 9:16 card are a frosted reflection of the poster (owner 2026-12-04).
  */
 export function StoryVideo({
   storyId,
@@ -87,7 +88,7 @@ export function StoryVideo({
   onError,
   alt,
   playLabel,
-  className = 'absolute inset-0 w-full h-full object-contain',
+  className = 'absolute left-1/2 top-1/2 z-[1] h-auto w-auto max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain',
   onProgress,
   onEnded,
   holdPaused = false,
@@ -269,14 +270,18 @@ export function StoryVideo({
   // degrades to "the story, not moving" rather than to a broken tile.
   if (!active || !src) {
     return posterUrl ? (
-      <img src={mediaSrc(posterUrl)} alt={alt} referrerPolicy="no-referrer" className={className} />
+      <>
+        <ReflectiveMediaWash src={posterUrl} />
+        <img src={mediaSrc(posterUrl)} alt={alt} referrerPolicy="no-referrer" className={className} />
+      </>
     ) : (
-      <div className={className} aria-label={alt} />
+      <div className={cn(className, 'bg-black')} aria-label={alt} />
     );
   }
 
   return (
     <>
+      <ReflectiveMediaWash src={posterUrl} />
       <video
         ref={videoRef}
         key={storyId}

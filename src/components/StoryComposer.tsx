@@ -47,6 +47,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
 import { Avatar } from './Avatar';
+import { ReflectiveMediaWash } from './media/ReflectiveMediaWash';
 import { MentionSuggest } from './MentionSuggest';
 import { StoryTextLayer } from './story/StoryTextLayer';
 import { StoryTextEditor, type StoryEditorBox } from './story/StoryTextEditor';
@@ -780,21 +781,40 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const renderBackground = () => {
     if (mode === 'photo' && mediaUrl) {
       // Full photo inside the card — never cropped, never enlarged past natural pixels.
-      return <img src={mediaSrc(mediaUrl)} alt={t('previewAlt')} className="story-ed-fill story-ed-fill--photo" draggable={false} />;
+      // Leftover bands inside the 9:16 card are a frosted reflection of the same photo.
+      return (
+        <>
+          <ReflectiveMediaWash src={mediaUrl} />
+          <img src={mediaSrc(mediaUrl)} alt={t('previewAlt')} className="story-ed-fill story-ed-fill--photo" draggable={false} />
+        </>
+      );
     }
     if (mode === 'video' && mediaUrl) {
-      // `contain`: a story video is never cropped, so a clip that is not 9:16 is letterboxed.
+      // `contain` + no upscale past natural size; leftover bands reflect the clip.
       return (
-        <video
-          ref={videoRef}
-          src={mediaSrc(mediaUrl)}
-          className="story-ed-fill story-ed-fill--contain"
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="auto"
-        />
+        <>
+          <video
+            src={mediaSrc(mediaUrl)}
+            aria-hidden="true"
+            muted
+            playsInline
+            loop
+            autoPlay
+            preload="metadata"
+            className="story-ed-fill story-ed-fill--reflect-wash"
+          />
+          <div className="story-ed-reflect-frost" aria-hidden="true" />
+          <video
+            ref={videoRef}
+            src={mediaSrc(mediaUrl)}
+            className="story-ed-fill story-ed-fill--photo"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+          />
+        </>
       );
     }
     if (mode === 'canvas') {

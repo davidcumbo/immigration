@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { drawContain } from './renderStoryCanvas';
+import { drawContain, drawReflectiveContain } from './renderStoryCanvas';
 
 function fakeImage(width: number, height: number): HTMLImageElement {
   return { naturalWidth: width, naturalHeight: height } as HTMLImageElement;
@@ -35,5 +35,28 @@ describe('drawContain', () => {
     expect(h).toBe(300);
     expect(x).toBe((1080 - 400) / 2);
     expect(y).toBe((1920 - 300) / 2);
+  });
+});
+
+describe('drawReflectiveContain', () => {
+  it('paints a blurred cover wash under the sharp contain photo', () => {
+    const calls: unknown[][] = [];
+    const context = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      filter: 'none',
+      fillStyle: '',
+      fillRect: vi.fn(),
+      drawImage: (...args: unknown[]) => { calls.push(args); },
+    } as unknown as CanvasRenderingContext2D;
+    drawReflectiveContain(context, fakeImage(400, 300), 1080, 1920);
+    expect(context.save).toHaveBeenCalled();
+    expect(context.restore).toHaveBeenCalled();
+    expect(context.fillRect).toHaveBeenCalledWith(0, 0, 1080, 1920);
+    // Cover wash + sharp contain.
+    expect(calls).toHaveLength(2);
+    const [, , , sharpW, sharpH] = calls[1] as [unknown, number, number, number, number];
+    expect(sharpW).toBe(400);
+    expect(sharpH).toBe(300);
   });
 });
