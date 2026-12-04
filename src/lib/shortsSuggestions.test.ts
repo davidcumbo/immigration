@@ -13,7 +13,14 @@ const wide = () => discoveryBudget({
 });
 const narrow = () => neutralDiscoveryBudget();
 const videos = (count: number) => Array.from({ length: count }, (_, i) => ({ id: 'video-' + i } as ShortFeedItem));
-const people = Array.from({ length: 50 }, (_, i) => ({ id: 'person-' + i, name: 'Person ' + i, avatarUrl: undefined, reason: 'recent' as const }));
+const people = Array.from({ length: 50 }, (_, i) => ({
+  id: 'person-' + i,
+  name: 'Person ' + i,
+  avatarUrl: '',
+  reason: 'recent' as const,
+  proofCount: 0,
+  proofAvatars: [] as string[],
+}));
 describe('algorithmic people suggestions between Shorts', () => {
   it('uses the discovery budget, ranked order and caps without repeating profiles', () => {
     const items = videos(100), slots = planShortSuggestions([], items, people, 0, wide());

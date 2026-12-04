@@ -150,7 +150,7 @@ export function saveAccountContentQuality(prefs: AccountContentQuality): void {
     stories_sound: prefs.stories_sound !== false,
     shorts_advance: prefs.shorts_advance === true,
   };
-  void supabase.rpc('account_set_content_quality', { p_prefs: body }).then(({ error }) => {
+  void supabase.rpc('account_set_content_quality', { p_prefs: body as never }).then(({ error }) => {
     if (error) console.debug('Could not save content quality to the account');
   });
 }

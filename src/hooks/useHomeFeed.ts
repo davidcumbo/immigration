@@ -194,7 +194,7 @@ function seedHomeStrips(
   // A cached first page can be older than a story this member just posted. Keep theirs on the
   // carousel (with the ads) instead of wiping the strip back to that stale page.
   const previousStrip = queryClient.getQueryData<LightboxStory[]>(['turismo-stories-strip']);
-  const strip = keepViewerStoriesInStrip(stories as LightboxStory[], previousStrip, viewerId, HOME_STRIP_LIMIT);
+  const strip = keepViewerStoriesInStrip(stories as unknown as LightboxStory[], previousStrip, viewerId, HOME_STRIP_LIMIT);
   const ownIds = strip.filter((row) => row.user_id === viewerId).map((row) => row.id);
   queryClient.setQueryData(['turismo-stories-strip'], strip);
   // Dated as old as the page may be, not as the moment it landed: the order vouches for a story only

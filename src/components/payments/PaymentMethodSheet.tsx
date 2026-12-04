@@ -135,7 +135,7 @@ export function PaymentMethodSheet({
         return;
       }
       // Hosted redirect: busy stays set until the page is gone (or comes back from the cache).
-      if (navigateToCheckout(started.url)) return;
+      if (started.mode === 'hosted' && navigateToCheckout(started.url)) return;
       forgetPendingCheckout();
       setFailureKey('payCardFailed');
     } catch (error) {

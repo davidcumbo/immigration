@@ -53,6 +53,7 @@ const PURPOSE_LABELS: Record<PaymentPurpose, string> = {
   credit_pack: 'adminCardPurposePacks', ai_plan: 'adminCardPurposePlans', ad_deposit: 'adminCardPurposeAds',
   // HIMMIH Business: switched on here and nowhere else (the Business plans and Panfilo.ai credits have no per-item switch).
   business_plan: 'adminCardPurposeBusinessPlans', business_credits: 'adminCardPurposeBusinessCredits',
+  service_booking: 'adminCardPurposeServiceBooking',
 };
 const ITEM_PURPOSES: readonly AdminItemRow['purpose'][] = ['credit_pack', 'ai_plan'];
 

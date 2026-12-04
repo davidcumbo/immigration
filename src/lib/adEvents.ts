@@ -26,7 +26,7 @@ const MAX_ATTEMPTS = 3;
 /** A reader offline for a long time must not grow this without bound. */
 const MAX_QUEUE = 200;
 
-export type AdEventType = 'IMPRESSION' | 'VIEWABLE' | 'CLICK' | 'LINK_CLICK' | 'VIDEO_COMPLETE' | 'NOT_RELEVANT';
+export type AdEventType = 'IMPRESSION' | 'VIEWABLE' | 'CLICK' | 'LINK_CLICK' | 'VIDEO_COMPLETE' | 'NOT_RELEVANT' | 'CONVERSION';
 
 export interface AdEventInput {
   /** The signed-in reader the event belongs to. */

@@ -98,7 +98,7 @@ export interface CardSubscriptionState {
   cancel_at_period_end: boolean | null;
 }
 export interface MethodsResponse {
-  purpose: 'credit_pack' | 'ai_plan';
+  purpose: 'credit_pack' | 'ai_plan' | 'service_booking';
   card: { open: boolean; items: Record<string, CardItemQuote> };   // only items that are open
   subscription?: CardSubscriptionState;                            // ai_plan only
   reasons?: Record<string, string>;                                // platform admins only (the database returns nothing else)

@@ -47,8 +47,8 @@ export async function openNotificationChannel(userId: string) {
   }
   return supabase
     .channel(topic, { config: { private: true } })
-    .on('broadcast', { event: 'INSERT' }, (message) => {
-      const id = notificationIdFromBroadcast(message);
+    .on('broadcast', { event: 'INSERT' }, (message: { payload?: unknown }) => {
+      const id = notificationIdFromBroadcast(message as never);
       if (id) announce(id);
     })
     .subscribe();

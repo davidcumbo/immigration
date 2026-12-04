@@ -20,7 +20,7 @@ export function ReflectivePhoto({
   eager?: boolean;
 }) {
   const saver = useDataSaver();
-  const safe = mediaSrc(src);
+  const safe = mediaSrc(typeof src === 'string' ? src : null);
   const [opened, setOpened] = useState(false);
   useEffect(() => { setOpened(false); }, [safe]);
 

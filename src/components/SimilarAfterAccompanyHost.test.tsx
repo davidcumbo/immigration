@@ -17,7 +17,7 @@ vi.mock('../lib/LanguageContext', () => ({
   useLanguage: () => ({ t: (key: string) => key }),
 }));
 vi.mock('../lib/similarAfterAccompany', () => ({
-  fetchSimilarToSeed: (...args: unknown[]) => mocks.fetchSimilar(...args),
+  fetchSimilarToSeed: (...args: unknown[]) => mocks.fetchSimilar(...(args as [])),
   clearSimilarAfterAccompany: () => mocks.clear(),
   subscribeSimilarAfterAccompany: (listen: (seed: { id: string; name?: string | null }) => void) => {
     mocks.open = listen;

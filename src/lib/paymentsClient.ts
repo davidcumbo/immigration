@@ -245,7 +245,7 @@ function parseMethods(body: unknown, purpose: MethodsResponse['purpose']): Metho
  * of not knowing: no session, a timeout, a non-200, an answer that is not the contract. The caller then
  * shows today's manual-only screen, with no banner and no dead button.
  */
-export async function getCardMethods(purpose: 'credit_pack' | 'ai_plan', userId: string | undefined): Promise<MethodsResponse | null> {
+export async function getCardMethods(purpose: 'credit_pack' | 'ai_plan' | 'service_booking', userId: string | undefined): Promise<MethodsResponse | null> {
   try {
     return await callPayments({
       method: 'GET',

@@ -17,7 +17,14 @@ function mount(child: React.ReactNode) {
   act(() => root!.render(<MemoryRouter>{child}</MemoryRouter>));
 }
 afterEach(() => { act(() => root?.unmount()); root = undefined; host?.remove(); mocks.peopleSeen.mockClear(); mocks.groupsSeen.mockClear(); });
-const person = { id: 'one', name: 'Person', avatarUrl: undefined, reason: 'recent' as const };
+const person = {
+  id: 'one',
+  name: 'Person',
+  avatarUrl: '',
+  reason: 'recent' as const,
+  proofCount: 0,
+  proofAvatars: [] as string[],
+};
 describe('Shorts suggestion slides', () => {
   it('records people exposure only on the active slide and links discovery', () => {
     const render = (active: boolean) => mount(<ShortPeopleSuggestions people={[person]} viewerId="alice" active={active} onDismiss={vi.fn()} onContinue={vi.fn()} />);

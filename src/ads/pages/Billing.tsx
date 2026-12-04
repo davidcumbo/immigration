@@ -100,7 +100,7 @@ function AddFundsDialog({ open, onClose, accountId, currency, min, max, suggeste
         // Remembered before leaving: a sign-in in between can drop the return link's query.
         rememberPendingCheckout({ checkoutId: started.checkout_id, purpose: 'ad_deposit' });
         // On success the page is leaving, so the dialog stays busy.
-        if (!navigateToCheckout(started.url)) {
+        if (started.mode !== 'hosted' || !navigateToCheckout(started.url)) {
           forgetPendingCheckout();
           setError(t('billing.checkoutBlocked'));
           release();

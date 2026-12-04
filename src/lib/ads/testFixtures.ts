@@ -12,9 +12,16 @@ export function testId(n: number): string {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
 
-export function testUnit(overrides: Partial<AdUnit> = {}): AdUnit {
+/** Partial nested targeting/advertiser so tests can omit new fields without rewriting every fixture. */
+export type TestUnitOverrides = Omit<Partial<AdUnit>, 'targeting' | 'advertiser'> & {
+  targeting?: Partial<AdUnit['targeting']>;
+  advertiser?: Partial<AdUnit['advertiser']>;
+};
+
+export function testUnit(overrides: TestUnitOverrides = {}): AdUnit {
   next += 1;
   const id = overrides.id ?? testId(1000 + next);
+  const { targeting: targetingOverride, advertiser: advertiserOverride, ...rest } = overrides;
   return {
     id,
     adSetId: overrides.adSetId ?? testId(2000 + next),
@@ -25,6 +32,7 @@ export function testUnit(overrides: Partial<AdUnit> = {}): AdUnit {
       avatarUrl: null,
       pageId: null,
       messageUserId: null,
+      ...advertiserOverride,
     },
     format: 'IMAGE',
     objective: null,
@@ -39,13 +47,20 @@ export function testUnit(overrides: Partial<AdUnit> = {}): AdUnit {
     billingEvent: 'CPM',
     bidCents: 500,
     frequencyCapPerDay: 3,
-    targeting: { destinations: [], viewerCountries: [], languages: [], contexts: [], engagedPageIds: [] },
+    targeting: {
+      destinations: [],
+      viewerCountries: [],
+      languages: [],
+      contexts: [],
+      engagedPageIds: [],
+      ...targetingOverride,
+    },
     highRisk: false,
     preview: false,
     stats: { impressions: 0, clicks: 0 },
     pacing: null,
     openReports: 0,
-    ...overrides,
+    ...rest,
   };
 }
 

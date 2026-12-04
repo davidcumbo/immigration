@@ -1727,7 +1727,6 @@ export type Database = {
           name: string
           price_cents: number
           sort_order: number
-          stripe_price_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1740,7 +1739,6 @@ export type Database = {
           name: string
           price_cents: number
           sort_order?: number
-          stripe_price_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1752,7 +1750,6 @@ export type Database = {
           name?: string
           price_cents?: number
           sort_order?: number
-          stripe_price_id?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -2133,7 +2130,6 @@ export type Database = {
           session_limit: number
           session_window_hours: number
           sort_order: number
-          stripe_price_id: string | null
           updated_at: string
           weekly_advanced_limit: number
           weekly_limit: number
@@ -2157,7 +2153,6 @@ export type Database = {
           session_limit?: number
           session_window_hours?: number
           sort_order?: number
-          stripe_price_id?: string | null
           updated_at?: string
           weekly_advanced_limit?: number
           weekly_limit?: number
@@ -2180,7 +2175,6 @@ export type Database = {
           session_limit?: number
           session_window_hours?: number
           sort_order?: number
-          stripe_price_id?: string | null
           updated_at?: string
           weekly_advanced_limit?: number
           weekly_limit?: number
@@ -2315,7 +2309,6 @@ export type Database = {
           plan_id: string
           session_id: string
           status: string
-          stripe_subscription_id: string | null
           updated_at: string
           user_id: string
         }
@@ -2325,7 +2318,6 @@ export type Database = {
           plan_id: string
           session_id: string
           status?: string
-          stripe_subscription_id?: string | null
           updated_at?: string
           user_id: string
         }
@@ -2334,7 +2326,6 @@ export type Database = {
           plan_id?: string
           session_id?: string
           status?: string
-          stripe_subscription_id?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -2475,8 +2466,6 @@ export type Database = {
           source: string
           started_at: string
           status: string
-          stripe_customer_id: string | null
-          stripe_subscription_id: string | null
           updated_at: string
           user_id: string
         }
@@ -2501,8 +2490,6 @@ export type Database = {
           source?: string
           started_at?: string
           status?: string
-          stripe_customer_id?: string | null
-          stripe_subscription_id?: string | null
           updated_at?: string
           user_id: string
         }
@@ -2526,8 +2513,6 @@ export type Database = {
           source?: string
           started_at?: string
           status?: string
-          stripe_customer_id?: string | null
-          stripe_subscription_id?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -20718,7 +20703,6 @@ export type Database = {
           session_limit: number
           session_window_hours: number
           sort_order: number
-          stripe_price_id: string | null
           updated_at: string
           weekly_advanced_limit: number
           weekly_limit: number
