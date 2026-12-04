@@ -153,6 +153,26 @@ describe('composing the feed with the discovery mix', () => {
     expect(rails.map((rail) => rail.slot)).toEqual(rails.map((_, index) => index));
   });
 
+  it('places group topic cards between stream posts, never as a stacked block of their own', () => {
+    // Force a topics-only inventory so the planner must pick them once people/communities are empty.
+    const composed = feed(wide(), 3).run(
+      Array.from({ length: 40 }, (_, index) => post(`p${index}`)),
+      true,
+      { availablePeople: 0, availableCommunities: 0, availableTopics: 8, topicsPerSlot: 1 },
+    );
+    const types = kinds(composed);
+    const topicIndexes = types
+      .map((type, index) => (type === 'group_topic' ? index : -1))
+      .filter((index) => index >= 0);
+    expect(topicIndexes.length).toBeGreaterThan(0);
+    for (const index of topicIndexes) {
+      // Every topic slot is inserted AFTER a stream item (a post), by composeDiscoveryMix.
+      expect(types[index - 1]).toBe('post');
+      // And never two topic cards glued together — the planner's minGap sits between blocks.
+      expect(types[index + 1]).not.toBe('group_topic');
+    }
+  });
+
   it('stops offering a rail once its loaded people are spent', () => {
     const composed = feed().run(
       Array.from({ length: 60 }, (_, index) => post(`p${index}`)),
