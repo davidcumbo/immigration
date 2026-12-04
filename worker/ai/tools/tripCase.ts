@@ -149,7 +149,7 @@ async function queue(deps: Parameters<NonNullable<ToolDefinition["run"]>>[1], to
 }
 
 /** Ordered Trip Agent tools. Existing plan tools stay in the registry ahead of these. */
-export const TRIP_CASE_TOOLS: readonly ToolDefinition[] = Object.freeze([
+export const TRIP_CASE_TOOLS = Object.freeze([
   {
     name: "get_case",
     description: "The member's open emigration case: status, destination, checklist, tasks, document statuses and pending approvals. Read-only. No file contents.",
@@ -515,4 +515,4 @@ export const TRIP_CASE_TOOLS: readonly ToolDefinition[] = Object.freeze([
       return { pending: true, adapter: "unavailable", payment_link: null, message: "No payment provider is connected." };
     },
   },
-]);
+] as ToolDefinition[]);

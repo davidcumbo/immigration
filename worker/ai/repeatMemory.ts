@@ -43,7 +43,7 @@ export function repeatedSimpleAnswer(history: readonly TurnHistoryMessage[], mes
     const next = history[i + 1];
     if (current.role !== "user" || questionKey(current.content) !== key) continue;
     if (next.role !== "assistant" || !next.content.trim()) continue;
-    if (next.toolNotes || (next.proposals && next.proposals.length > 0)) continue;
+    if (next.toolNotes || (next.openProposals && next.openProposals.length > 0)) continue;
     found = next.content;
   }
   return found;

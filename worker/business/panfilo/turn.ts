@@ -241,7 +241,7 @@ export function businessPanfiloPlan(input: { language: string; now: string; orgI
                   ? "Je n’ai pas pu générer la carte de confirmation. Redites ce qu’il faut enregistrer et je réessaie — la carte doit apparaître dans ce chat avant toute sauvegarde."
                   : "I could not mint the confirmation card in this answer. Say again what to save (campaign name, budget, countries) and I will retry — the card must appear in this chat before anything is stored.";
             return {
-              upstream: syntheticUpstream(sorry),
+              upstream: syntheticUpstream(sorry, null),
               stage: "tools:card_missing",
               modelId: d.modelId,
               events: [],

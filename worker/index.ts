@@ -111,7 +111,7 @@ import {
   loadReviewDocument,
   logBrainUsage,
 } from './ai/journeyContext';
-import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/documentReview';
+import { REVIEW_MAX_FILE_BYTES, REVIEW_MAX_OUTPUT_TOKENS, runDocumentReview, type VisionCall } from './ai/documentReview';
 import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './ai/platformContext';
 import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn';
 import { panelPlan } from './ai/panelTurn';
@@ -371,8 +371,6 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   PANFILO_RUNTIME?: string;
   /** Shared with apps/ai. The runtime uses it to run member read tools during an open turn. */
   AI_RUNTIME_SHARED_SECRET?: string;
-  /** Service binding to immigration-ai (admin runtime health). Prefer this over workers.dev. */
-  AI_RUNTIME?: Fetcher;
   /** Service binding to immigration-ai (admin runtime health). Prefer this over workers.dev. */
   AI_RUNTIME?: Fetcher;
   /** Apify account token for source actors. Absent: those tools say the source is not connected. */
@@ -1842,7 +1840,8 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
       }));
     }
     if (enqueued) {
-      if (kind === "shortLike" || kind === "shortSave" || kind === "shortRepost") {
+      // shortRepost stays on the sync path (not in SOCIAL_TOGGLE_KINDS); queue kinds only.
+      if (kind === "shortLike" || kind === "shortSave") {
         await invalidateViewerVector(env, userId).catch(() => undefined);
       }
       return json({ success: true, state: desiredState, queued: true });

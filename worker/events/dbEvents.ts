@@ -38,8 +38,6 @@ import { cacheKeys } from '../cache/keys';
 import { applyAuthDenyEvent, isAuthDenyEventBody, parseAuthDenyEvent } from './authDenyEvents';
 import { applyPulseEvent, isPulseEventBody, parsePulseEvent } from './pulseEvents';
 import { applyPushEvent, isPushEventBody, parsePushEvent, type PushEventsDeps, type PushEventsEnv } from './pushEvents';
-import type { AuthDenyKv } from '../auth/denylist';
-
 export const DB_EVENT_ROUTE = '/api/internal/db-event';
 export const DB_EVENT_MAX_BODY_BYTES = 16 * 1024;
 /** How far a signed timestamp may be from now before the call is treated as a replay. */
@@ -86,8 +84,6 @@ export interface DbEventsEnv extends LeavesEnv, PushEventsEnv {
   FEED_QUEUE?: Queue<FeedEventV1>;
   /** The pool refresher Durable Object. Optional: without it pools refresh on the cron. */
   FEED_REFRESHER?: DurableObjectNamespace;
-  /** Auth denylist (ban / unban) — same CACHE_KV as shared auth verdicts. */
-  CACHE_KV?: AuthDenyKv;
 }
 
 export interface DbEventsDeps {

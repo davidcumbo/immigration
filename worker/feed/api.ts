@@ -177,7 +177,7 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
     }
   }
 
-  let payload: HomePagePayload;
+  let payload!: HomePagePayload;
   let degraded: 'lite' | null = null;
   const assembleArgs = {
     env, token, userId, cursor: cursorRaw || null, excludeShorts, waitUntil: deps.waitUntil, now: deps.now,
@@ -269,25 +269,21 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
   const etag = degraded === 'lite'
     ? `"lite-${payload.page.posts[0]?.id ?? '0'}-${payload.overlay.order.length}"`
     : await homePageEtag(payload);
+  const responseHeaders: Record<string, string> = {
+    ETag: etag,
+    'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
+    Vary: 'Authorization',
+  };
+  if (degraded) responseHeaders['X-Home-Degraded'] = degraded;
   const ifNoneMatch = request.headers.get('If-None-Match');
   if (ifNoneMatch && ifNoneMatch === etag) {
     return new Response(null, {
       status: 304,
-      headers: {
-        ETag: etag,
-        'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
-        Vary: 'Authorization',
-        ...(degraded ? { 'X-Home-Degraded': degraded } : {}),
-      },
+      headers: responseHeaders,
     });
   }
 
-  const response = deps.json(payload, 200, {
-    'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
-    Vary: 'Authorization',
-    ETag: etag,
-    ...(degraded ? { 'X-Home-Degraded': degraded } : {}),
-  });
+  const response = deps.json(payload, 200, responseHeaders);
   // Personalized full pages only — lite shells are shared cold rank; do not pin them per viewer.
   if (cache && key && !degraded) {
     const copy = new Response(JSON.stringify(payload), {
