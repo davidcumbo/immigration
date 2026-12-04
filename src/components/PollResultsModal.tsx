@@ -146,7 +146,7 @@ export function PollResultsModal({ pollId, viewerId, onClose, onDeleted }: PollR
                               option.voters.map((voter) => (
                                 <div key={voter.id} className="flex items-center gap-2 px-2 py-1">
                                   <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-border bg-surface">
-                                    <Avatar src={voter.avatarUrl} className="h-full w-full" />
+                                    <Avatar src={voter.avatarUrl} userId={voter.id} className="h-full w-full" />
                                   </div>
                                   <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
                                     {voter.fullName || t('unknownUser') || 'Utilizador'}

@@ -64,7 +64,7 @@ export function PollFeedCard({ post, session, className, priority = false }: Pol
       >
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-6 h-6 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
-            <Avatar priority={priority} src={post.author.avatar} className="w-full h-full" />
+            <Avatar priority={priority} src={post.author.avatar} userId={post.author.id} className="w-full h-full" />
           </div>
           <span className="font-semibold text-sm text-foreground truncate min-w-0">{post.author.name}</span>
           <span className="text-muted-foreground text-xs shrink-0">•</span>

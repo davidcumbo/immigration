@@ -470,7 +470,7 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
         <section className="ui-card ui-card--padded mt-4 space-y-4">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 overflow-hidden rounded-sm border border-border bg-surface-2">
-              <Avatar src={accommodation.profiles?.avatar_url} className="h-full w-full" />
+              <Avatar src={accommodation.profiles?.avatar_url} userId={accommodation.owner_id} className="h-full w-full" />
             </div>
             <div>
               <p className="text-sm font-semibold text-foreground">{accommodation.profiles?.full_name}</p>

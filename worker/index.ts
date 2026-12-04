@@ -141,6 +141,11 @@ import { runRuntimeBusinessRead } from './panfilo/runtimeBusinessTools';
 import { buildRpcRequest, callUserRpc, callUserSelect, shouldUseReplicaGet } from './supabaseRpc';
 import { handleSimilarTo, similarToDeps, SIMILAR_TO_ROUTE } from './similarTo';
 import {
+  handleStoriesActiveAuthors,
+  storiesActiveAuthorsDeps,
+  STORIES_ACTIVE_AUTHORS_ROUTE,
+} from './storiesActiveAuthors';
+import {
   GROUP_TOPICS_FEED_ROUTE,
   groupTopicsFeedDeps,
   handleGroupTopicsFeed,
@@ -593,6 +598,7 @@ const GET_API_PATHS = new Set([
   SESSION_PULSE_ROUTE,
   "/api/search/suggestions",
   SIMILAR_TO_ROUTE,
+  STORIES_ACTIVE_AUTHORS_ROUTE,
   GROUP_TOPICS_FEED_ROUTE,
   "/api/reference/geo",
   "/api/home/sidebar",
@@ -8081,6 +8087,14 @@ const handlers = {
       }
       if (pathname === SIMILAR_TO_ROUTE && request.method === "GET") {
         return await handleSimilarTo(request, url, similarToDeps(env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        }));
+      }
+      if (pathname === STORIES_ACTIVE_AUTHORS_ROUTE && request.method === "GET") {
+        return await handleStoriesActiveAuthors(request, storiesActiveAuthorsDeps(env, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),

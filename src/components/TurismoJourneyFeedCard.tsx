@@ -191,7 +191,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
                 className="h-6 w-6 overflow-hidden rounded-full border border-border bg-surface-2 cursor-pointer"
                 onClick={handleAuthorClick}
               >
-                <Avatar src={journey.author.avatar} className="w-full h-full rounded-full" iconClassName="w-3 h-3 text-muted-foreground" />
+                <Avatar src={journey.author.avatar} userId={journey.author.id} className="w-full h-full rounded-full" iconClassName="w-3 h-3 text-muted-foreground" />
               </div>
             </div>
             <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">

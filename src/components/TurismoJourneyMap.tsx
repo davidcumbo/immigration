@@ -651,7 +651,7 @@ export function TurismoJourneyMap({
           className="ui-chip min-w-0"
           aria-label={`${t('createdByLabel')} ${journey.user_name || t('unknownUser')}`}
         >
-          <Avatar src={journey.user_avatar} className="h-4 w-4 shrink-0 rounded-full" />
+          <Avatar src={journey.user_avatar} userId={journey.user_id} className="h-4 w-4 shrink-0 rounded-full" />
           <span className="max-w-36 truncate">{journey.user_name || t('unknownUser')}</span>
         </button>
 
@@ -991,7 +991,7 @@ export function TurismoJourneyMap({
                   <div className="flex items-center gap-1.5 pt-1.5 border-t border-border w-full">
                     <span className="font-semibold text-muted-foreground" style={{ fontSize: `${Math.max(9, Math.round(9 * timelineScale))}px` }}>{t('byShort')}</span>
                     <div className="ui-chip ui-chip--sm min-w-0">
-                      <Avatar src={journey.user_avatar} className="w-3.5 h-3.5 rounded-full border border-border" />
+                      <Avatar src={journey.user_avatar} userId={journey.user_id} className="w-3.5 h-3.5 rounded-full border border-border" />
                       <span 
                         className="max-w-32 truncate font-bold text-foreground"
                         style={{ fontSize: `${Math.max(9, Math.round(9 * timelineScale))}px` }}

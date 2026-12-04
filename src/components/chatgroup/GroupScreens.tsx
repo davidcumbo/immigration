@@ -201,7 +201,7 @@ export function GroupMembersScreen({ members, loading, loadingMore, hasMore, cre
                   onClick={() => { if (member.user_id) onOpenProfile(member.user_id); }}
                 >
                   <span className="ui-row-thumb ui-row-thumb--round shrink-0">
-                    <Avatar src={member.profile?.avatar_url} alt={name} className="h-full w-full" />
+                    <Avatar src={member.profile?.avatar_url} alt={name} userId={member.user_id} className="h-full w-full" />
                   </span>
                   <span className="ui-list-main">
                     <span className="ui-list-title">

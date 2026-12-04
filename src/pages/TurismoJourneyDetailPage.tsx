@@ -209,7 +209,7 @@ export function TurismoJourneyDetailPage() {
               {journey.status === 'draft' && <span className="ui-chip ui-chip--sm">{t('draft')}</span>}
             </div>
             <button type="button" className="ui-list-row" onClick={() => navigate(`/profile/${journey.user_id}`)}>
-              <span className="settings-avatar"><Avatar src={journey.user_avatar} className="h-full w-full" /></span>
+              <span className="settings-avatar"><Avatar src={journey.user_avatar} userId={journey.user_id} className="h-full w-full" /></span>
               <span className="ui-list-main">
                 <span className="ui-list-desc">{t('createdByLabel')}</span>
                 <span className="ui-list-title">{journey.user_name || t('user')}</span>

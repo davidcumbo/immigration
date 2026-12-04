@@ -39,7 +39,7 @@ export function PinBubble({ pin, onOpen }: PinBubbleProps) {
       >
         <div className="flex items-start gap-2">
           {pin.author_avatar_url
-            ? <Avatar src={pin.author_avatar_url} alt={pin.author_name || ''} className="w-8 h-8 rounded-full shrink-0 border border-black/25" />
+            ? <Avatar src={pin.author_avatar_url} alt={pin.author_name || ''} userId={pin.user_id} className="w-8 h-8 rounded-full shrink-0 border border-black/25" />
             : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/20"><MapPin size={14} /></span>}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold leading-snug line-clamp-3">{pin.message || pin.title}</p>

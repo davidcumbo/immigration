@@ -2,6 +2,7 @@ import React from 'react';
 import { User } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { mediaSrc } from '../lib/platform';
+import { useStoryRingState, type StoryRingState } from '../lib/ActiveStoryAuthorsContext';
 
 interface AvatarProps {
   src?: string | null;
@@ -9,38 +10,85 @@ interface AvatarProps {
   className?: string;
   iconClassName?: string;
   priority?: boolean;
+  /**
+   * When set, a live-story ring wraps this face (Worker active-authors set).
+   * Ultra-colourful while unread; muted once every live story was opened on this device.
+   */
+  userId?: string | null;
 }
 
-export function Avatar({ src, alt = "Avatar", className, iconClassName, priority = false }: AvatarProps) {
+function faceClasses(className: string | undefined, withRing: boolean): string {
+  if (!withRing) return cn('object-cover shrink-0', className);
+  // Size / shape stay on the ring; the face fills the inner disc.
+  return cn(
+    'h-full w-full min-h-0 min-w-0 object-cover',
+    className
+      ?.split(/\s+/)
+      .filter((token) => token && !/^(w-|h-|min-w-|min-h-|max-w-|max-h-|sm:w-|sm:h-|md:w-|md:h-|lg:w-|lg:h-|xl:w-|xl:h-|rounded)/.test(token))
+      .join(' '),
+  );
+}
+
+function ringClasses(className: string | undefined, state: StoryRingState): string {
+  return cn(
+    'avatar-story-ring relative inline-flex shrink-0 overflow-visible rounded-full p-[2.5px]',
+    state === 'seen' ? 'avatar-story-ring--seen' : 'avatar-story-ring--unseen',
+    className,
+  );
+}
+
+function wrapStoryRing(state: StoryRingState, face: React.ReactNode, className?: string) {
+  if (state === 'none') return face;
+  return (
+    <span className={ringClasses(className, state)} data-story-ring={state}>
+      <span className="avatar-story-ring-face relative z-[1] inline-flex h-full w-full min-h-0 min-w-0 overflow-hidden rounded-full bg-background">
+        {face}
+      </span>
+    </span>
+  );
+}
+
+export function Avatar({
+  src,
+  alt = 'Avatar',
+  className,
+  iconClassName,
+  priority = false,
+  userId,
+}: AvatarProps) {
   const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
+  const ring = useStoryRingState(userId);
+  const withRing = ring !== 'none';
 
   // Associate a failure with the URL that failed. A newly saved avatar gets a fresh
   // load attempt instead of inheriting a transient error from the previous image.
   if (!src || failedSrc === src) {
-    return (
-      <div 
+    const face = (
+      <div
         className={cn(
-          "flex items-center justify-center bg-border overflow-hidden shrink-0", 
-          className
+          'flex items-center justify-center bg-border overflow-hidden shrink-0',
+          withRing ? faceClasses(className, true) : className,
         )}
       >
-        <User 
-          className={cn("text-muted-foreground", iconClassName || "w-1/2 h-1/2")} 
+        <User
+          className={cn('text-muted-foreground', iconClassName || 'w-1/2 h-1/2')}
           strokeWidth={1.5}
         />
       </div>
     );
+    return wrapStoryRing(ring, face, className);
   }
 
-  return (
+  const face = (
     <img
       src={mediaSrc(src)}
       alt={alt}
-      className={cn("object-cover shrink-0", className)}
+      className={faceClasses(className, withRing)}
       referrerPolicy="no-referrer"
       loading={priority ? 'eager' : undefined}
       fetchPriority={priority ? 'high' : undefined}
       onError={() => setFailedSrc(src)}
     />
   );
+  return wrapStoryRing(ring, face, className);
 }

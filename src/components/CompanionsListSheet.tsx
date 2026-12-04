@@ -176,6 +176,7 @@ export function CompanionsListSheet({
                       >
                         <Avatar
                           src={row.avatarUrl}
+                          userId={row.id}
                           className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-border"
                         />
                         <span className="min-w-0 flex-1">

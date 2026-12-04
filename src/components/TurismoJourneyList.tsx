@@ -582,7 +582,7 @@ export function TurismoJourneyList({
                     onClick={() => navigate(`/profile/${activeJourney.user_id}`)}
                     className="ui-chip ui-chip--sm cursor-pointer"
                   >
-                    <Avatar src={activeJourney.user_avatar} className="w-3.5 h-3.5 rounded-full" />
+                    <Avatar src={activeJourney.user_avatar} userId={activeJourney.user_id} className="w-3.5 h-3.5 rounded-full" />
                     <span className="normal-case tracking-normal text-sm font-bold text-foreground">
                       {(() => {
                         const clean = (activeJourney.user_name || t('unknownUser')).replace(/\s+/g, '');
@@ -991,7 +991,7 @@ export function TurismoJourneyList({
                       <div className="space-y-1.5 text-left">
                         {/* Author info */}
                         <div className="ui-row-desc mb-1 flex items-center gap-1.5">
-                          <Avatar src={journey.user_avatar} className="h-4 w-4 rounded-full" />
+                          <Avatar src={journey.user_avatar} userId={journey.user_id} className="h-4 w-4 rounded-full" />
                           <span className="max-w-[150px] truncate">{journey.user_name || t('userSingular')}</span>
                         </div>
 

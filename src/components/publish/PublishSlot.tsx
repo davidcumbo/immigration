@@ -60,6 +60,24 @@ export function PublishSlot({ userId }: { userId: string }) {
 
     // Soft sync for the /turismo grid only. The strip must not wait on this.
     void queryClient.invalidateQueries({ queryKey: ['turismo-posts'] });
+    // Avatar rings everywhere — prepend this publisher into the active-authors set.
+    queryClient.setQueryData(
+      queryKeys.feed.activeStoryAuthors(userId),
+      (held: { id: string; storyIds: string[] }[] | undefined) => {
+        const rows = held ? [...held] : [];
+        const idx = rows.findIndex((row) => row.id === job.userId);
+        if (idx >= 0) {
+          const storyIds = rows[idx].storyIds.includes(result.id)
+            ? rows[idx].storyIds
+            : [result.id, ...rows[idx].storyIds];
+          rows[idx] = { id: job.userId, storyIds };
+        } else {
+          rows.unshift({ id: job.userId, storyIds: [result.id] });
+        }
+        return rows;
+      },
+    );
+    void queryClient.invalidateQueries({ queryKey: queryKeys.feed.activeStoryAuthors(userId) });
 
     // Durable row (R2 URL, name). Replaces a blob thumbnail before the tray dismisses it.
     void queryClient.fetchQuery(storyByIdQuery(result.id, { justPublished: true })).then((story) => {

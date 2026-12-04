@@ -80,7 +80,7 @@ export function WalletPage() {
           <div className="ui-list-page">
             <section className="ui-card">
               <div className="ui-list-row">
-                <span className="settings-avatar"><Avatar src={profile?.avatar_url ?? ''} className="w-full h-full" /></span>
+                <span className="settings-avatar"><Avatar src={profile?.avatar_url ?? ''} userId={profile?.id} className="w-full h-full" /></span>
                 <span className="ui-list-main">
                   <span className="ui-list-title settings-name">{profile?.full_name || t('user')}</span>
                   <span className="ui-list-desc">{t('walletPageSubtitle')}</span>

@@ -25,6 +25,8 @@ interface VideoCardProps {
   title: string;
   authorName: string;
   authorPath: string;
+  /** Member id for the live-story ring on the author's face. */
+  authorId?: string | null;
   avatarUrl: string;
   createdAt: string | null;
   /**
@@ -40,7 +42,7 @@ interface VideoCardProps {
  * — see components/video/ExternalVideoPlayer for the page or the panel a tap opens.
  */
 export function VideoCard({
-  videoId, title, authorName, authorPath, avatarUrl, createdAt, tap,
+  videoId, title, authorName, authorPath, authorId, avatarUrl, createdAt, tap,
 }: VideoCardProps) {
   const { language } = useLanguage();
 
@@ -70,7 +72,7 @@ export function VideoCard({
       ), title)}
       <div className={INFO_ROW}>
         <Link to={authorPath} className={cn(AVATAR, 'overflow-hidden border border-border')} aria-label={authorName}>
-          <Avatar src={avatarUrl} className="h-full w-full object-cover" />
+          <Avatar src={avatarUrl} userId={authorId} className="h-full w-full object-cover" />
         </Link>
         <div className="min-w-0 flex-1">
           {opener('block text-foreground hover:text-accent', (

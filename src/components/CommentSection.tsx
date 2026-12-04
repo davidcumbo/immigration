@@ -219,7 +219,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
       {/* Name sits on the same row as the avatar (bold + clickable). */}
       <div className={cn('flex items-center', isReply ? 'gap-2.5' : 'gap-3')}>
         <div className={cn('shrink-0 overflow-hidden rounded-full border border-border bg-surface-2', avatarSize)}>
-          <Avatar src={comment.author.avatar_url} className="h-full w-full" />
+          <Avatar src={comment.author.avatar_url} userId={comment.author_id} className="h-full w-full" />
         </div>
         <Link
           to={`/profile/${comment.author_id}`}
@@ -1256,7 +1256,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               />
               <div className="flex items-center gap-2">
                 <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
-                  <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
+                  <Avatar src={session?.user.user_metadata.avatar_url} userId={session?.user.id} className="w-full h-full" />
                 </div>
                 <input
                   type="text"

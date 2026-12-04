@@ -161,8 +161,8 @@ function chatSeparator(iso: string, locale: string, todayLabel: string): string 
 }
 
 /** A contact's avatar when it has no photo: their initial on the gradient, else the silhouette. */
-function AvatarFace({ src, name, big }: { src?: string; name: string; big?: boolean }) {
-  if (src) return <Avatar src={src} className="h-full w-full object-cover" />;
+function AvatarFace({ src, name, big, userId }: { src?: string; name: string; big?: boolean; userId?: string | null }) {
+  if (src) return <Avatar src={src} userId={userId} className="h-full w-full object-cover" />;
   const initial = name.trim().charAt(0);
   return /\p{L}/u.test(initial) ? <>{initial.toUpperCase()}</> : <UserIcon size={big ? 32 : 24} fill="currentColor" strokeWidth={0} />;
 }
@@ -1390,7 +1390,7 @@ export function MessagesPage({
                   </span>
                 )}
                 <span className="imsg-avatar">
-                  <AvatarFace src={conv.avatar} name={conv.name} />
+                  <AvatarFace src={conv.avatar} name={conv.name} userId={conv.type === 'user' ? conv.id : null} />
                 </span>
                 <span className="imsg-rowbody">
                   <span className="imsg-rowhead">
@@ -1470,7 +1470,7 @@ export function MessagesPage({
                     if (selectedConv.type === 'user') navigate(`/profile/${selectedConv.id}`);
                   }}
                 >
-                  <AvatarFace src={selectedConv.avatar} name={selectedConv.name} big />
+                  <AvatarFace src={selectedConv.avatar} name={selectedConv.name} big userId={selectedConv.type === 'user' ? selectedConv.id : null} />
                 </div>
                 <div
                   className="imsg-headname imsg-glass"

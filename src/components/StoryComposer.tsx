@@ -1230,7 +1230,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                   data-idle={!canPublish && !busy ? 'true' : undefined}
                   aria-label={`${t('publish')} — ${t('storyYourStory') || 'A sua história'}`}
                 >
-                  <Avatar src={profile?.avatar_url} alt="" className="story-ed-avatar" />
+                  <Avatar src={profile?.avatar_url} alt="" userId={profile?.id} className="story-ed-avatar" />
                   <span className="story-ed-pill-label">{pillLabel}</span>
                 </button>
                 <button

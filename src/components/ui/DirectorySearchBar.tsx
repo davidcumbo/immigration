@@ -26,7 +26,7 @@ export function DirectorySearchBar({ value, onChange, onSubmit, label, onKeyDown
   return (
     <div role="search" className={className ? `directory-search ${className}` : 'directory-search'} data-guide="directory-search">
       <div className="directory-search-avatar" aria-hidden="true">
-        <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
+        <Avatar src={session?.user.user_metadata.avatar_url} userId={session?.user.id} className="w-full h-full" />
       </div>
       <input
         type="text"

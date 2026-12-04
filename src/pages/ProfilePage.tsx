@@ -1491,6 +1491,7 @@ export function ProfilePage() {
                 to keep the tab bar identical for visitors. */}
             <ContactProfileHeader
               name={profileDisplayName(profile)}
+              userId={profile.id}
               avatar={profile.avatar_url}
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || null}
               seal={profileSeal}

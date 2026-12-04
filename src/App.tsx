@@ -121,6 +121,7 @@ import { Session } from '@supabase/supabase-js';
 import { LanguageProvider, useLanguage } from './lib/LanguageContext';
 import { ThemeProvider } from './lib/ThemeContext';
 import { AuthProvider, useAuth } from './lib/AuthContext';
+import { ActiveStoryAuthorsProvider } from './lib/ActiveStoryAuthorsContext';
 import { SocialGuideGate } from './guide/social/SocialGuideGate';
 import { BookingProvider, useBooking } from './lib/BookingContext';
 import { ToastProvider } from './lib/ToastContext';
@@ -716,6 +717,8 @@ export default function App() {
             {/* The bank-transfer selfie, always seen: a preview with a 3-2-1 countdown (lib/transferEvidenceCapture.ts). */}
             <TransferSelfieHost />
             <AuthProvider>
+              {/* Live-story rings on every Avatar — one Worker set for the session. */}
+              <ActiveStoryAuthorsProvider>
               {/* The account's saved theme and language, applied from the profile the
                   session already loaded — see components/AccountPreferencesSync.tsx. */}
               <AccountPreferencesSync />
@@ -724,6 +727,7 @@ export default function App() {
                   a no-op in a production build — see lib/performance/requestMetrics.ts. */}
               <RoutePerformanceProbe />
               <AppContent />
+              </ActiveStoryAuthorsProvider>
             </AuthProvider>
           </InstallPromptProvider>
         </LanguageProvider>

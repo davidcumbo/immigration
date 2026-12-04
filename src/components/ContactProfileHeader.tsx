@@ -20,6 +20,8 @@ function watchedFrom(line: number): string {
 
 interface ContactProfileHeaderProps {
   name: string;
+  /** Member id — live-story ring on the profile photo. */
+  userId?: string | null;
   avatar?: string | null;
   backgroundImage?: string | null;
   /**
@@ -58,7 +60,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, accompany, openTab, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, userId, avatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, accompany, openTab, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
@@ -186,7 +188,7 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subt
         </div>
       </div>
       <div className="contact-profile-identity">
-        <ProfileAvatar name={name} avatar={avatar} seal={seal} accompany={accompany} />
+        <ProfileAvatar name={name} userId={userId} avatar={avatar} seal={seal} accompany={accompany} />
         <h1 ref={title}>{name}</h1>
         {subtitle && <div className="contact-profile-subtitle">{subtitle}</div>}
       </div>
@@ -363,7 +365,7 @@ const THANKS_CHECK_PATH = 'm7.4 12.3 3.1 3.1 6.1-6.3';
  * never for someone already accompanied on arrival — and leave on a timer, so they leave too where
  * motion is reduced and nothing animates.
  */
-function ProfileAvatar({ name, avatar, seal, accompany }: { name: string; avatar?: string | null; seal?: { verified: boolean; label: string }; accompany?: AvatarAccompany }) {
+function ProfileAvatar({ name, userId, avatar, seal, accompany }: { name: string; userId?: string | null; avatar?: string | null; seal?: { verified: boolean; label: string }; accompany?: AvatarAccompany }) {
   // The moment a tap plays — starting ("on") or stopping ("off") — counted, so a second tap
   // within it plays it afresh. It shows only while the relationship agrees with it.
   const [moment, setMoment] = useState<{ count: number; on: boolean } | null>(null);
@@ -373,7 +375,7 @@ function ProfileAvatar({ name, avatar, seal, accompany }: { name: string; avatar
     return () => window.clearTimeout(timer);
   }, [moment]);
 
-  const photo = <Avatar key={avatar} src={avatar} alt={name} className="h-full w-full rounded-full object-cover" />;
+  const photo = <Avatar key={avatar} src={avatar} alt={name} userId={userId} className="h-full w-full rounded-full object-cover" />;
   const sealMark = seal && <span className="contact-profile-verified"><VerifiedBadge ring unverified={!seal.verified} label={seal.label} /></span>;
   if (!accompany) return <div className="contact-profile-avatar ui-liquid">{photo}{sealMark}</div>;
 

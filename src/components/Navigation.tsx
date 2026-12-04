@@ -273,7 +273,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                   </Link>
 
                   <Link to="/profile" className="w-8 h-8 rounded-full overflow-hidden border border-border hover:brightness-110 transition-all max-md:hidden">
-                    <Avatar src={profile?.avatar_url} className="w-full h-full" />
+                    <Avatar src={profile?.avatar_url} userId={session?.user?.id} className="w-full h-full" />
                   </Link>
                 </>
               )}
@@ -581,7 +581,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
             "block size-[22px] overflow-hidden rounded-full border",
             location.pathname === '/profile' ? "border-foreground" : "border-border"
           )}>
-            <Avatar src={navProfile?.avatar_url} className="h-full w-full" />
+            <Avatar src={navProfile?.avatar_url} userId={session?.user?.id} className="h-full w-full" />
           </span>
         </Link>
       </motion.nav>
