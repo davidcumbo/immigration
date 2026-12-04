@@ -6,6 +6,7 @@ import {
   formatShortCount,
   formatShortDuration,
   planUploadParts,
+  shortFitMediaClass,
   shortFitMode,
 } from './shortsConfig';
 
@@ -45,21 +46,41 @@ describe('planUploadParts', () => {
 });
 
 describe('shortFitMode', () => {
-  it('fills the phone canvas edge to edge (cover) for vertical Shorts', () => {
-    expect(shortFitMode(1080, 1920)).toBe('cover'); // 9:16
-    expect(shortFitMode(720, 1280)).toBe('cover');
-    expect(shortFitMode(886, 1920)).toBe('cover'); // 9:19.5
+  it('keeps vertical Shorts whole inside the canvas (contain)', () => {
+    expect(shortFitMode(1080, 1920)).toBe('contain'); // 9:16
+    expect(shortFitMode(720, 1280)).toBe('contain');
+    expect(shortFitMode(886, 1920)).toBe('contain'); // 9:19.5
   });
 
-  it('covers landscape and square clips the same way', () => {
-    expect(shortFitMode(1920, 1080)).toBe('cover');
-    expect(shortFitMode(1080, 1080)).toBe('cover');
-    expect(shortFitMode(1080, 1350)).toBe('cover'); // 4:5
+  it('contains landscape and square clips the same way', () => {
+    expect(shortFitMode(1920, 1080)).toBe('contain');
+    expect(shortFitMode(1080, 1080)).toBe('contain');
+    expect(shortFitMode(1080, 1350)).toBe('contain'); // 4:5
   });
 
-  it('still covers when dimensions are unknown', () => {
-    expect(shortFitMode(null, null)).toBe('cover');
-    expect(shortFitMode(0, 0)).toBe('cover');
+  it('still contains when dimensions are unknown', () => {
+    expect(shortFitMode(null, null)).toBe('contain');
+    expect(shortFitMode(0, 0)).toBe('contain');
+  });
+});
+
+describe('shortFitMediaClass', () => {
+  it('centres contain media without upscaling past natural size', () => {
+    const cls = shortFitMediaClass('contain');
+    expect(cls).toContain('object-contain');
+    expect(cls).toContain('max-h-full');
+    expect(cls).toContain('max-w-full');
+    expect(cls).toContain('h-auto');
+    expect(cls).toContain('w-auto');
+    expect(cls).not.toContain('object-cover');
+    expect(cls).not.toContain('inset-0');
+  });
+
+  it('keeps cover as a full-bleed fill when asked', () => {
+    const cls = shortFitMediaClass('cover');
+    expect(cls).toContain('object-cover');
+    expect(cls).toContain('inset-0');
+    expect(cls).not.toContain('object-contain');
   });
 });
 

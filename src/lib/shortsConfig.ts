@@ -252,19 +252,32 @@ export const DEFAULT_SHORTS_CONFIG: ShortsConfig = Object.freeze({
 });
 
 /**
- * How a Short's frame sits in the player: fill the phone edge to edge (top and sides),
- * never stretched.
+ * How a Short's frame sits in the player: whole clip visible inside the canvas, never
+ * cropped and never stretched.
  *
- * Phones are usually taller than 9:16 (~9:19.5). `contain` left black bands above and
- * below a 9:16 clip. Owner 2026-11-14: the open Short must reach the top and the sides of
- * the phone — so `cover` fills the canvas; a little may be cropped on the long edges of a
- * taller screen. Landscape / square clips are covered the same way. Every playback surface
- * (player, composer preview, Ads placement) answers through this one function.
+ * Owner 2026-12-04: same rule as story author photos — respect the original delimitation
+ * (`contain`). A clip that is not 9:16 keeps its proportions; a smaller original is not
+ * enlarged past its natural pixels (see `shortFitMediaClass`). Leftover bands are a
+ * frosted reflection of the poster (`ShortMediaReflectWash`), not a black letterbox.
+ * Every playback surface (player, composer preview, Ads placement) answers through this.
  */
 export function shortFitMode(width: number | null, height: number | null): 'cover' | 'contain' {
   void width;
   void height;
-  return 'cover';
+  return 'contain';
+}
+
+/**
+ * Layout classes for the video / poster inside the Shorts canvas.
+ *
+ * `contain` matches story author photos: centred, `max-width`/`max-height` 100%, intrinsic
+ * size otherwise — so the frame never crops and never upscales past natural resolution.
+ * `cover` remains available for surfaces that still fill edge-to-edge (e.g. the camera
+ * viewfinder).
+ */
+export function shortFitMediaClass(fit: 'cover' | 'contain' = shortFitMode(null, null)): string {
+  if (fit === 'cover') return 'absolute inset-0 h-full w-full object-cover';
+  return 'absolute left-1/2 top-1/2 h-auto w-auto max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain';
 }
 
 /** Human-readable duration for a caption row: 42 -> "0:42". */

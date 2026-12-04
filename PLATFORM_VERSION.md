@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.290** |
-| **Name** | **Profile story sequence above avatar** |
+| **Version** | **1.0.291** |
+| **Name** | **Shorts contain + frosted reflection** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.291 contents
+
+- Shorts videos fit inside the canvas (`contain`, no upscale)
+- Leftover bands use a frosted reflection of the video (not a black letterbox)
+- Ads Shorts preview uses the shared reflective wash (shell isolation OK)
 
 ## 1.0.290 contents
 
@@ -36,6 +42,11 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Group cover shows live turismo stories of group members as a light horizontal queue under the banner
 - Worker `GET /api/groups/stories` + RPC `group_stories_page` (one story per member, capped; no new browser DB call)
 - Deferred load; taps open via the shared story host
+## 1.0.291 contents
+
+- Shorts videos fit inside the canvas (`contain`, no upscale)
+- Leftover bands use a frosted reflection of the video (not a black letterbox)
+- Ads Shorts preview uses the shared reflective wash (shell isolation OK)
 
 ## 1.0.286 contents
 

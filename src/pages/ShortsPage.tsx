@@ -29,8 +29,9 @@ type Tab = 'for_you' | 'following';
  * is hidden for the whole visit (`useShortsImmersive`); controls still clear the notch
  * via `env(safe-area-inset-*)`. Navbar/BottomNav are `position: fixed` overlays elsewhere
  * and do not render on this route. `dvh` rather than `vh` so an iOS address bar collapsing
- * does not leave a card cropped or a gap under it. The video fills the canvas
- * (shortFitMode = cover): top and sides of the phone, a little crop on taller screens.
+ * does not leave a card cropped or a gap under it. The video fits inside the canvas
+ * (shortFitMode = contain): whole clip visible, never enlarged past natural size; leftover
+ * bands are a frosted reflection of the poster.
  *
  * `data-motion="off"`: the platform's route spring and scroll reveals never touch this
  * surface (lib/viewportMotion.ts). They slid the page and faded each Short in for most of

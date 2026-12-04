@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, VolumeX } from 'lucide-react';
-import { SHORTS_PLAYBACK, shortFitMode } from '../../lib/shortsConfig';
+import { SHORTS_PLAYBACK, shortFitMediaClass, shortFitMode } from '../../lib/shortsConfig';
+import { ShortMediaReflectWash } from './ShortMediaReflect';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortEngagementEvent, ShortMediaFailure, ShortPlaybackErrorReason, ShortPlaybackToken } from '../../lib/shortsClient';
 import { classifyShortMediaFailure, recordShortEngagement, recordShortEngagementOnExit, shortMediaUrl } from '../../lib/shortsClient';
@@ -263,7 +264,7 @@ export function ShortPlayer({
   const posterUrl = clip ? clip.poster : short ? shortMediaUrl(short.id, short.poster_path, token) : null;
   const fit = shortFitMode(clip ? clip.width : short?.width ?? null, clip ? clip.height : short?.height ?? null);
   const label = clip ? clip.label : short?.caption || `Short de ${short?.page_name ?? 'uma página'}`;
-  const fitClass = fit === 'cover' ? 'object-cover' : 'object-contain';
+  const fitClass = shortFitMediaClass(fit);
 
   // Only the playing card and the one after it hold an element. The card behind keeps its
   // poster and nothing else: swiping back is rare, and an element there would be a third
@@ -489,7 +490,7 @@ export function ShortPlayer({
     const video = acquireShortVideo();
     videoRef.current = video;
     elementGenerationRef.current += 1;
-    video.className = cn('absolute inset-0 h-full w-full transition-opacity duration-200', fitClass);
+    video.className = cn(fitClass, 'transition-opacity duration-200');
     video.style.opacity = '0';
     video.setAttribute('aria-label', label);
     video.muted = true;
@@ -754,19 +755,22 @@ export function ShortPlayer({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
-      {/* The poster, always underneath. `stageRef` is where the pooled <video> is attached,
-          on top of it. */}
+      {/* Reflective wash of the poster fills leftover bands; the sharp poster and the
+          pooled <video> stay at natural contain size (never cropped, never upscaled). */}
       {isNear && posterUrl ? (
-        <img
-          src={mediaSrc(posterUrl)}
-          alt=""
-          aria-hidden="true"
-          decoding="async"
-          draggable={false}
-          className={cn('absolute inset-0 h-full w-full', fitClass)}
-        />
+        <>
+          <ShortMediaReflectWash src={posterUrl} />
+          <img
+            src={mediaSrc(posterUrl)}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            draggable={false}
+            className={cn(fitClass, 'relative z-[1]')}
+          />
+        </>
       ) : null}
-      <div ref={stageRef} className="absolute inset-0" />
+      <div ref={stageRef} className="absolute inset-0 z-[2]" />
 
       {/*
         Every non-playing state that leaves the card showing nothing but a poster gets an
