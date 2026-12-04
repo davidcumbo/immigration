@@ -78,11 +78,11 @@ export function GroupTopicFeedCard({
         aria-label={`${topic.name}${topic.group_name ? ` — ${topic.group_name}` : ''}`}
       >
         <div
-          className="relative overflow-visible rounded-sm border border-border px-3 pb-3 pt-3.5 text-center sm:px-4 sm:pb-3.5 sm:pt-4"
+          className="relative overflow-hidden rounded-sm border border-border px-3 pb-3 pt-3.5 text-center sm:px-4 sm:pb-3.5 sm:pt-4"
           style={{ backgroundColor: fill.background, color: fill.color }}
         >
           <span
-            className="absolute -left-1 -top-1 z-[1] flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-surface-2 shadow-sm ring-2 sm:h-11 sm:w-11"
+            className="absolute left-2 top-2 z-[1] flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-surface-2 sm:h-10 sm:w-10"
             style={{ boxShadow: `0 0 0 2px ${fill.background}` }}
             aria-hidden="true"
           >
