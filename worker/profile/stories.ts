@@ -1,10 +1,11 @@
 /**
  * GET /api/profile/stories?id=<user>&limit= — that member's live turismo story
- * sequence (newest first). One RPC (`profile_stories_page`) as the viewer, or
- * the anon key when nobody is signed in.
+ * sequence (newest first). Prefers RPC `profile_stories_page`; if the function
+ * is not applied yet, falls back to a PostgREST table read (RLS + expire filter)
+ * so the profile sequence still appears.
  */
 
-import { callUserRpc, type SupabaseRpcEnv } from '../supabaseRpc';
+import { callUserRpc, callUserSelect, type SupabaseRpcEnv } from '../supabaseRpc';
 
 export const PROFILE_STORIES_ROUTE = '/api/profile/stories';
 
@@ -50,6 +51,58 @@ export function isProfileStoriesPage(value: unknown): boolean {
   return Array.isArray(value) && value.every(isStoryRow);
 }
 
+/** True when PostgREST says the RPC is missing (migration not applied yet). */
+export function isMissingRpc(result: { ok: boolean; status: number; data: unknown }): boolean {
+  if (result.ok) return false;
+  if (result.status === 404) return true;
+  const code = result.data && typeof result.data === 'object'
+    ? String((result.data as { code?: unknown }).code ?? '')
+    : '';
+  // PGRST202 = function not found in schema cache
+  return code === 'PGRST202' || code === '42883';
+}
+
+async function viewerIsBlocked(
+  viewerId: string,
+  profileId: string,
+  token: string,
+  env: SupabaseRpcEnv,
+): Promise<boolean> {
+  if (viewerId === profileId) return false;
+  try {
+    const result = await callUserRpc(
+      'users_are_blocked',
+      { p_a: viewerId, p_b: profileId },
+      token,
+      env,
+    );
+    return result.ok && result.data === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Table read when `profile_stories_page` is not live yet. */
+export async function loadProfileStoriesViaRest(
+  profileId: string,
+  limit: number,
+  token: string,
+  env: SupabaseRpcEnv,
+): Promise<unknown[] | null> {
+  const now = new Date().toISOString();
+  const query = [
+    `turismo_posts?user_id=eq.${encodeURIComponent(profileId)}`,
+    'status=eq.ready',
+    `or=(expires_at.is.null,expires_at.gt.${encodeURIComponent(now)})`,
+    'select=id,user_id,media_url,media_type,created_at,expires_at,description',
+    'order=created_at.desc',
+    `limit=${limit}`,
+  ].join('&');
+  const result = await callUserSelect(query, token, env);
+  if (!result.ok || !Array.isArray(result.data)) return null;
+  return result.data;
+}
+
 export async function handleProfileStories(
   request: Request,
   url: URL,
@@ -70,6 +123,11 @@ export async function handleProfileStories(
   }
 
   const unavailable = () => deps.json({ error: 'This page is temporarily unavailable.' }, 503, { 'Retry-After': '10' });
+  const okHeaders = {
+    'Cache-Control': userId ? 'private, max-age=45' : 'public, max-age=60',
+    Vary: 'Authorization',
+  };
+
   let result;
   try {
     result = await callUserRpc('profile_stories_page', {
@@ -77,18 +135,31 @@ export async function handleProfileStories(
       p_limit: input.limit,
     }, token, env);
   } catch {
-    return unavailable();
+    result = null;
   }
-  if (result.status === 401 || result.status === 403) {
+
+  if (result && (result.status === 401 || result.status === 403)) {
     return deps.json({ error: 'Invalid or expired session.' }, 401);
   }
-  if (!result.ok || !isProfileStoriesPage(result.data)) return unavailable();
-  return deps.json(
-    { stories: result.data },
-    200,
-    {
-      'Cache-Control': userId ? 'private, max-age=45' : 'public, max-age=60',
-      Vary: 'Authorization',
-    },
-  );
+
+  if (result?.ok && isProfileStoriesPage(result.data)) {
+    return deps.json({ stories: result.data }, 200, okHeaders);
+  }
+
+  // Migration not applied (or RPC briefly broken): fall back to the table under RLS.
+  if (!result || isMissingRpc(result) || !result.ok) {
+    if (userId && await viewerIsBlocked(userId, input.id, token, env)) {
+      return deps.json({ stories: [] }, 200, okHeaders);
+    }
+    try {
+      const rows = await loadProfileStoriesViaRest(input.id, input.limit, token, env);
+      if (rows && isProfileStoriesPage(rows)) {
+        return deps.json({ stories: rows }, 200, okHeaders);
+      }
+    } catch {
+      /* fall through */
+    }
+  }
+
+  return unavailable();
 }
