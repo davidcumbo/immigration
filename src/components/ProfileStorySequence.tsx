@@ -1,6 +1,6 @@
 /**
  * The profile owner's live story sequence — same language as the Home feed
- * TurismoFeedCard thumbs, slightly smaller, with the live-story conic ring.
+ * TurismoFeedCard thumbs, slightly smaller, no contour on the images.
  * Opening a thumb uses StoryLightbox with the loaded tray (same viewer as the feed).
  * Only the first page of thumbs is processed on profile open; more arrive as the
  * filmstrip (or the open viewer) approaches the end.
@@ -102,31 +102,28 @@ export function ProfileStorySequence({
               key={story.id}
               type="button"
               role="listitem"
-              className="profile-story-sequence-item avatar-story-ring avatar-story-ring--unseen"
-              data-story-ring="unseen"
+              className="profile-story-sequence-item"
               onClick={(event) => {
                 setOriginRect(event.currentTarget.getBoundingClientRect());
                 setOpenId(story.id);
               }}
               aria-label={story.description || `${t('stories') || 'Story'} ${index + 1}`}
             >
-              <span className="profile-story-sequence-face">
-                <img
-                  src={mediaSrc(story.media_url)}
-                  alt=""
-                  className="profile-story-sequence-media"
-                  loading={index < PROFILE_STORIES_PAGE ? 'eager' : 'lazy'}
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                />
-                {story.media_type === 'video' && (
-                  <span className="profile-story-sequence-play" aria-hidden="true">
-                    <Play size={12} fill="currentColor" />
-                  </span>
-                )}
-                <span className="profile-story-sequence-count">
-                  {index + 1}/{stories.length}{hasMore ? '+' : ''}
+              <img
+                src={mediaSrc(story.media_url)}
+                alt=""
+                className="profile-story-sequence-media"
+                loading={index < PROFILE_STORIES_PAGE ? 'eager' : 'lazy'}
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
+              {story.media_type === 'video' && (
+                <span className="profile-story-sequence-play" aria-hidden="true">
+                  <Play size={12} fill="currentColor" />
                 </span>
+              )}
+              <span className="profile-story-sequence-count">
+                {index + 1}/{stories.length}{hasMore ? '+' : ''}
               </span>
             </button>
           ))}

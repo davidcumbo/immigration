@@ -59,14 +59,15 @@ const STORIES = [
 ] as const;
 
 describe('ProfileStorySequence', () => {
-  it('renders compact thumbs with the live-story conic ring', () => {
+  it('renders compact thumbs with no story-ring contour', () => {
     act(() => {
       root.render(<ProfileStorySequence stories={[...STORIES]} />);
     });
     const items = host.querySelectorAll('.profile-story-sequence-item');
     expect(items).toHaveLength(2);
     for (const item of items) {
-      expect(item.className).toContain('avatar-story-ring--unseen');
+      expect(item.className).not.toContain('avatar-story-ring');
+      expect(item.getAttribute('data-story-ring')).toBeNull();
     }
     expect(host.querySelector('.profile-story-sequence-play')).toBeTruthy();
     expect(host.textContent).toContain('1/2');
@@ -118,9 +119,10 @@ describe('ProfileStorySequence', () => {
     expect(onNeedMore).toHaveBeenCalledTimes(1);
   });
 
-  it('sits tight under the toolbar; each tile clips its own ring (no shared wash)', () => {
+  it('sits tight under the toolbar within cover bounds, with no image contour', () => {
     const layout = readSource('src/components/contactProfile.css');
     const css = readSource('src/components/profileStorySequence.css');
+    const source = readSource('src/components/ProfileStorySequence.tsx');
     expect(layout).toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?padding-top:\s*0/);
     expect(layout).toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?overflow-x:\s*clip/);
     expect(css).toContain('width: min(30vw, 104px)');
@@ -128,8 +130,8 @@ describe('ProfileStorySequence', () => {
     expect(css).toContain('max-width: 100%');
     expect(css).not.toContain('26rem');
     expect(css).toContain('overflow: hidden');
-    expect(css).toContain('contain: paint');
-    expect(css).toMatch(/\.profile-story-sequence-item\.avatar-story-ring--unseen::before[\s\S]*?animation:\s*none/);
+    expect(css).not.toContain('avatar-story-ring');
+    expect(source).not.toContain('avatar-story-ring');
   });
 
   it('renders nothing when there are no stories', () => {
