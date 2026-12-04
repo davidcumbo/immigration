@@ -121,4 +121,17 @@ describe('people suggestions controls', () => {
     expect(proof.querySelectorAll('img')[0]?.className).toContain('w-4');
     expect(proof.textContent).toContain('recProofMutual');
   });
+  it('stacks glass Shorts tiles without the feed tuck', () => {
+    render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {
+      person, borderless: true, onDismiss: vi.fn(),
+    })));
+    const card = host.querySelector('.suggestion-card--on-glass') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.className).not.toContain('suggestion-card--feed');
+    expect(host.querySelector('.suggestion-avatar')).not.toBeNull();
+    expect(host.querySelector('.suggestion-avatar-face')).not.toBeNull();
+    expect(host.querySelector('.suggestion-card-action-slot')).not.toBeNull();
+    expect(host.querySelector('.suggestion-card-action--comment')).toBeNull();
+    expect(host.querySelector('.suggestion-card-face')).toBeNull();
+  });
 });

@@ -83,14 +83,14 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
       <Link
         to={`/profile/${encodeURIComponent(person.id)}`}
         onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)}
-        className="mt-4 mb-2 flex shrink-0 justify-center"
+        className="suggestion-avatar mt-4 mb-2 flex shrink-0 justify-center"
       >
         <Avatar
           priority={priority}
           src={person.avatarUrl}
           alt={person.name}
           iconClassName={`h-1/2 w-1/2 ${borderless ? 'text-white/65' : 'text-muted-foreground'}`}
-          className={`h-[160px] w-[160px] rounded-full ${avatarTone}`}
+          className={`suggestion-avatar-face h-[160px] w-[160px] rounded-full ${avatarTone}`}
         />
       </Link>
 
@@ -134,8 +134,10 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     return (
       <li ref={cardRef} className={railShell}>
         {body}
-        <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
-          className="suggestion-card-action mt-auto w-full min-w-0 shrink-0 [&>button]:min-h-9 [&>button]:w-full [&>button]:rounded-[var(--ui-radius)] [&>button]:border-0 [&>button]:bg-accent [&>button]:px-2 [&>button]:font-bold [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden" />
+        <div className="suggestion-card-action-slot mt-auto w-full shrink-0">
+          <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
+            className="suggestion-card-action w-full min-w-0 [&>button]:min-h-9 [&>button]:w-full [&>button]:rounded-[var(--ui-radius)] [&>button]:border-0 [&>button]:bg-accent [&>button]:px-2 [&>button]:font-bold [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden" />
+        </div>
       </li>
     );
   }
