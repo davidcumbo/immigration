@@ -122,8 +122,11 @@ describe('ProfileStorySequence', () => {
     const layout = readSource('src/components/contactProfile.css');
     const css = readSource('src/components/profileStorySequence.css');
     expect(layout).toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?padding-top:\s*0/);
+    expect(layout).toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?overflow-x:\s*clip/);
     expect(css).toContain('width: min(30vw, 104px)');
     expect(css).toContain('gap: 0.28rem');
+    expect(css).toContain('max-width: 100%');
+    expect(css).not.toContain('26rem');
     expect(css).toContain('overflow: hidden');
     expect(css).toContain('contain: paint');
     expect(css).toMatch(/\.profile-story-sequence-item\.avatar-story-ring--unseen::before[\s\S]*?animation:\s*none/);

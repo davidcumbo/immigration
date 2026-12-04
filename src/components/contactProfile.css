@@ -276,10 +276,13 @@
   padding-top: 96px;
   text-align: center;
 }
-/* Story sequence sits under the toolbar; Mensagem may overlap its top-right. */
+/* Story sequence sits under the toolbar; Mensagem may overlap its top-right.
+   Width stays the cover's (`main`): no child may paint past those edges. */
 .contact-profile-identity:has(.profile-story-sequence) {
   padding-top: 0;
   gap: 10px;
+  max-width: 100%;
+  overflow-x: clip;
 }
 .contact-profile-avatar {
   position: relative;

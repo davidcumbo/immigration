@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.302** |
-| **Name** | **Tighter profile sequence gaps** |
+| **Version** | **1.0.303** |
+| **Name** | **Sequence matches cover bounds** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.303 contents
+
+- Profile story sequence uses the same horizontal delimitation as the cover (`main` / poster); thumbs scroll inside, nothing paints past those edges
 
 ## 1.0.302 contents
 
