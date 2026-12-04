@@ -20,6 +20,9 @@ import './topicChatSkin.css';
 import { parseHex, TOPIC_COLORS, topicListFill, topicPalette, topicSkinStyle } from '../lib/topicPalette';
 import { livePinnedTopic, topicIdFromSearch } from '../lib/pinnedTopic';
 import { saveOwnPreferences } from '../lib/ownPreferences';
+import { fetchGroupStories, GROUP_STORIES_LIMIT, type GroupCoverStory } from '../lib/groupStoriesClient';
+import { filterActiveStories } from '../lib/storyExpiry';
+import { openStory } from '../lib/storyOpen';
 
 /** Expanded chat covers the screen, the way an open Short does, instead of sitting under the site header. */
 function FullChatFrame({ full, children }: { full: boolean; children: React.ReactNode }) {
@@ -395,8 +398,12 @@ export function ChatGroupPage() {
   const [groupContentCursor, setGroupContentCursor] = useState<{ at: string; id: string } | null>(null);
   const [groupContentHasMore, setGroupContentHasMore] = useState(false);
   const [commentAdjust, setCommentAdjust] = useState<Record<string, number>>({});
+  // Cover fila: live turismo stories by current members (Worker → group_stories_page), deferred.
+  const [coverStories, setCoverStories] = useState<GroupCoverStory[]>([]);
   const groupIdRef = useRef(id);
   groupIdRef.current = id;
+  const liveCoverStories = useMemo(() => filterActiveStories(coverStories), [coverStories]);
+  const coverHasStories = liveCoverStories.length > 0;
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const selectedVideoId = externalVideoIdOf(selectedVideo?.youtube_url);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -1074,6 +1081,33 @@ export function ChatGroupPage() {
   }, [activeTopic, isAdmin, isCreator, currentUserId]);
 
   /**
+   * Cover fila: live ready stories by people who belong to this group. Deferred so opening
+   * the group (topics, membership, chat) is never blocked. Opens through the shared story
+   * host — this page does not mount the heavy viewer.
+   */
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    setCoverStories([]);
+    const load = () => {
+      void (async () => {
+        const rows = await fetchGroupStories(id, GROUP_STORIES_LIMIT);
+        if (cancelled || groupIdRef.current !== id) return;
+        setCoverStories(rows);
+      })();
+    };
+    const idle = typeof window !== 'undefined' && 'requestIdleCallback' in window
+      ? window.requestIdleCallback(load, { timeout: 1800 })
+      : null;
+    const timer = idle == null ? window.setTimeout(load, 250) : null;
+    return () => {
+      cancelled = true;
+      if (idle != null && 'cancelIdleCallback' in window) window.cancelIdleCallback(idle);
+      if (timer != null) window.clearTimeout(timer);
+    };
+  }, [id]);
+
+  /**
    * Conteúdo: one page of approved posts by people who belong to this group (a user or a
    * specialist — both publish as themselves). Nothing is copied onto the group. The first
    * page runs only after the tab is opened; "Ver mais" asks for the next page.
@@ -1153,7 +1187,7 @@ export function ChatGroupPage() {
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [id, screen]);
+  }, [id, screen, coverHasStories]);
 
   /**
    * Maps a raw `messages` row into the shape this page renders.
@@ -2244,8 +2278,40 @@ export function ChatGroupPage() {
           />
         )}
       </div>
+      {coverHasStories && (
+        <div
+          className="group-cover-fila"
+          role="list"
+          aria-label={t('groupCoverStories') || 'Stories from members'}
+        >
+          {liveCoverStories.map((story) => (
+            <button
+              key={story.id}
+              type="button"
+              role="listitem"
+              className="group-cover-fila-item"
+              onClick={() => openStory(story.id)}
+              aria-label={story.full_name || t('storyAlt') || 'Story'}
+            >
+              <img
+                src={mediaSrc(story.media_url)}
+                alt=""
+                className="group-cover-fila-media"
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
+              {story.media_type === 'video' && (
+                <span className="group-cover-fila-play" aria-hidden="true">
+                  <Play size={10} fill="currentColor" />
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
       </div>
-      <div className="group-cover-spacer" aria-hidden="true" />
+      <div className={cn('group-cover-spacer', coverHasStories && 'group-cover-spacer--fila')} aria-hidden="true" />
       <div className="group-mast">
         <div className="group-mast-row">
           <div

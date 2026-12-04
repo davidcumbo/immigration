@@ -4,6 +4,7 @@ import { readSource } from '../test/readSource';
 /**
  * Conteúdo reads posts by the group's members, and only once that tab is open.
  * It used to read every post ever shared to the group on every open of the group.
+ * Cover stories are a separate Worker path — never a new direct rpc from this page.
  */
 const PAGE = readSource('src/pages/ChatGroupPage.tsx');
 const OPEN = PAGE.slice(PAGE.indexOf('Everything that belongs to the GROUP'), PAGE.indexOf('const handleGlobalClick'));
@@ -24,5 +25,10 @@ describe('the group content tab', () => {
     expect(PAGE).not.toContain(".from('post_community_groups')");
     expect(PAGE).not.toContain("count: 'exact'");
     expect(PAGE).not.toContain('groupVideosTotal');
+  });
+
+  it('does not add a direct group_stories_page call (Worker only)', () => {
+    expect(PAGE).not.toContain("rpc('group_stories_page'");
+    expect(PAGE).toContain('fetchGroupStories');
   });
 });
