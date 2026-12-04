@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.317** |
-| **Name** | **Restore people and community suggestion rails** |
+| **Version** | **1.0.318** |
+| **Name** | **Story mirror fills the card edge to edge** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.318 contents
+
+- Story reflective wash uses the same oversized cover + heavy blur as the end card backdrop
+- Soft blur edges no longer leave a black rim inside the story card delimitations
 
 ## 1.0.317 contents
 
