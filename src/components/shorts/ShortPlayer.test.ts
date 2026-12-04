@@ -149,13 +149,18 @@ describe('ShortPlayer', () => {
     expect(host.querySelector('img')).not.toBeNull();
   });
 
-  it('fills the canvas edge to edge (cover) for video and poster alike', async () => {
+  it('fits video and poster inside the canvas (contain, no upscale) with a reflective wash', async () => {
     await render();
-    const poster = host.querySelector('img')!;
-    expect(video()!.className).toContain('object-cover');
-    expect(video()!.className).not.toContain('object-contain');
-    expect(poster.className).toContain('object-cover');
-    expect(poster.className).not.toContain('object-contain');
+    const wash = host.querySelector('[data-testid="short-reflect-wash"]')!;
+    const sharpPoster = Array.from(host.querySelectorAll('img')).find((img) => img.className.includes('object-contain'))!;
+    expect(wash.className).toContain('object-cover');
+    expect(wash.className).toContain('blur-2xl');
+    expect(video()!.className).toContain('object-contain');
+    expect(video()!.className).toContain('max-h-full');
+    expect(video()!.className).toContain('max-w-full');
+    expect(video()!.className).not.toContain('object-cover');
+    expect(sharpPoster.className).toContain('object-contain');
+    expect(sharpPoster.className).not.toMatch(/(?:^|\s)object-cover(?:\s|$)/);
   });
 
   it('sets src on the element itself, so a failed request is reported to the player', async () => {
@@ -503,8 +508,8 @@ describe('ShortPlayer', () => {
       // Only the pool's own elements carry this: sound unlocked once is kept from card to card.
       expect(video()!.hasAttribute('webkit-playsinline')).toBe(true);
       expect(video()!.getAttribute('aria-label')).toBe('Estude em Lisboa');
-      // Sponsored 9:16 clips follow the same edge-to-edge cover rule.
-      expect(video()!.className).toContain('object-cover');
+      // Sponsored 9:16 clips follow the same contain / no-upscale rule.
+      expect(video()!.className).toContain('object-contain');
     });
 
     it('records nothing for the Shorts ranking — no impression, view, progress or completion', async () => {

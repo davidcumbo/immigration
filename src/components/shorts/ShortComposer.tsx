@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useAuth } from '../../lib/AuthContext';
-import { SHORTS_FORMAT, formatShortDuration, shortFitMode } from '../../lib/shortsConfig';
+import { SHORTS_FORMAT, formatShortDuration, shortFitMediaClass, shortFitMode } from '../../lib/shortsConfig';
 import type { ShortsConfig } from '../../lib/shortsConfig';
 import { ShortUploadError, inspectVideoFile } from '../../lib/shortsUpload';
 import { preloadShortCompression, prepareShortForUpload } from '../../lib/shortsCompression';
@@ -19,7 +19,7 @@ import { MentionSuggest } from '../MentionSuggest';
 import { ContentTagFields } from '../paths/ContentTagFields';
 import { cleanRoutePhrase, hashtagsError, parseHashtags, routePhraseError } from '../../lib/paths/contentTags';
 import type { RecordedClip } from './ShortCamera';
-import { mediaSrc } from '../../lib/platform';
+import { ShortMediaReflect } from './ShortMediaReflect';
 
 // The camera is its own chunk, fetched only when someone actually opens it.
 const ShortCamera = lazy(() => import('./ShortCamera'));
@@ -464,17 +464,20 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
       <div className="flex min-h-0 flex-1 justify-center px-2 pt-[calc(env(safe-area-inset-top)+8px)]">
         <div className="relative aspect-[9/16] h-full max-w-full overflow-hidden rounded-2xl bg-[#131315]">
           {previewUrl && (
-            <video
-              ref={videoRef}
-              src={mediaSrc(previewUrl)}
-              className={cn('absolute inset-0 h-full w-full', fit === 'cover' ? 'object-cover' : 'object-contain')}
-              autoPlay
-              muted={muted}
-              loop
-              playsInline
-              preload="metadata"
-              onPlay={() => setPlaying(true)}
-              onPause={() => setPlaying(false)}
+            <ShortMediaReflect
+              as="video"
+              src={previewUrl}
+              sharpClassName={shortFitMediaClass(fit)}
+              videoRef={videoRef}
+              videoProps={{
+                autoPlay: true,
+                muted,
+                loop: true,
+                playsInline: true,
+                preload: 'metadata',
+                onPlay: () => setPlaying(true),
+                onPause: () => setPlaying(false),
+              }}
             />
           )}
           {stage === 'details' && (

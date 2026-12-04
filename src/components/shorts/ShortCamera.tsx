@@ -311,8 +311,8 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
       data-testid="short-camera">
       {/* A size container, so the grid below can work out the shown frame's size in CSS. */}
       <div className="relative min-h-0 flex-1 overflow-hidden [container-type:size]">
-        {/* Same cover fill as playback (shortFitMode): reaches the phone top and sides.
-            What is recorded is still the full sensor frame; the preview matches how viewers see it. */}
+        {/* Viewfinder fills the frame (cover) so the author can aim. Playback uses contain
+            via shortFitMode — the recorded clip is never cropped for the viewer. */}
         <video
           ref={videoRef}
           className={cn('h-full w-full object-cover', facing === 'user' && '-scale-x-100')}

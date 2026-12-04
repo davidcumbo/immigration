@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { MoreHorizontal, MoreVertical, VolumeX, X } from 'lucide-react';
 import { CTA_LABELS } from './format';
 import { useAdsT } from './i18n';
-import { shortFitMode } from '../lib/shortsConfig';
+import { shortFitMediaClass, shortFitMode } from '../lib/shortsConfig';
+import { ReflectiveMediaWash } from '../components/media/ReflectiveMediaWash';
 import { creativeStillUrl, VideoBadge, type PreviewCreative } from './ui';
 
 /** Every placement a creative can be previewed on, in the Manager's order. */
@@ -187,7 +188,12 @@ function StoriesPreview({ image, video, advertiser, headline, body, cta, host, s
 function ShortsPreview({ image, fit, advertiser, headline, body, cta, sponsored, video }: View) {
   return (
     <div className="relative aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-[18px] bg-black">
-      {image && <img src={image} alt="" className={`absolute inset-0 h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`} loading="lazy" decoding="async" />}
+      {image && (
+        <>
+          {fit === 'contain' ? <ReflectiveMediaWash src={image} /> : null}
+          <img src={image} alt="" className={`absolute inset-0 h-full w-full ${shortFitMediaClass(fit)}`} loading="lazy" decoding="async" />
+        </>
+      )}
       {video && <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
       <div aria-hidden="true" className="absolute bottom-16 right-1.5 flex flex-col items-center gap-2.5 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-white bg-ads-surface-2 fs-11 font-bold text-ads-text">
