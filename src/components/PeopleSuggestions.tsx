@@ -39,10 +39,10 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     return () => observer.disconnect();
   }, [person.id, surface, active]);
 
-  // Shorts glass tiles keep the taller portrait + Acompanhar. Home / Search feed tiles
-  // are mini: avatar + name only (owner 2026-12-04).
+  // Shorts glass tiles keep Acompanhar with the feed tile's tucked accent band.
+  // Home / Search feed tiles are mini: avatar + name only (owner 2026-12-04).
   const railShell = borderless
-    ? 'suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-3 shadow-none outline-none ring-0'
+    ? 'suggestion-card suggestion-card--rail suggestion-card--on-glass relative flex h-[318px] w-[212px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-0 shadow-none outline-none ring-0'
     : 'suggestion-card suggestion-card--rail suggestion-card--feed suggestion-card--mini relative flex w-[88px] shrink-0 snap-start flex-col items-center overflow-hidden border-0 bg-transparent p-0 text-left shadow-none outline-none ring-0';
 
   if (compact) {
@@ -159,12 +159,16 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
     </>
   );
 
+  // Same Acompanhar as the feed suggestion tile: face above, accent band tucked under
+  // the face curve (suggestion-card-action--comment), not a flat pill floating in the card.
   return (
     <li ref={cardRef} className={railShell}>
-      {body}
-      <div className="suggestion-card-action-slot mt-auto w-full shrink-0">
+      <div className="suggestion-card-face relative z-[1] flex min-h-0 w-full flex-1 flex-col items-center px-2.5 pb-3 pt-2.5">
+        {body}
+      </div>
+      <div className="suggestion-card-action-slot relative z-0 w-full shrink-0">
         <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
-          className="suggestion-card-action w-full min-w-0 [&>button]:min-h-9 [&>button]:w-full [&>button]:rounded-[var(--ui-radius)] [&>button]:border-0 [&>button]:bg-accent [&>button]:px-2 [&>button]:font-bold [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden" />
+          className="suggestion-card-action suggestion-card-action--comment w-full min-w-0 [&>button]:border-0 [&>button]:bg-accent [&>button]:font-bold [&>button]:tracking-normal [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden" />
       </div>
     </li>
   );

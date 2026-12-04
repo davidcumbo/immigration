@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.310** |
-| **Name** | **Static story ring around avatar** |
+| **Version** | **1.0.311** |
+| **Name** | **Shorts Acompanhar matches feed tile** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.311 contents
+
+- Shorts people suggestion Acompanhar uses the same tucked accent band as the feed suggestion tile
 
 ## 1.0.310 contents
 
