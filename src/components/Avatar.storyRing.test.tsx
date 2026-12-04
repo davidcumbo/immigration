@@ -47,6 +47,21 @@ describe('Avatar story ring', () => {
     expect(host.querySelector('img')?.className).toContain('h-10');
   });
 
+  it('honours an explicit storyRing override (Shorts suggestion tiles)', () => {
+    ringState.mockReturnValue('none');
+    act(() => {
+      root.render(
+        <Avatar
+          src="https://cdn.example/a.jpg"
+          userId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+          storyRing="unseen"
+          className="h-10 w-10 rounded-full"
+        />,
+      );
+    });
+    expect(host.querySelector('[data-story-ring="unseen"]')?.className).toContain('avatar-story-ring--unseen');
+  });
+
   it('draws an unseen ultra-colourful ring when stories are live', () => {
     ringState.mockReturnValue('unseen');
     act(() => {

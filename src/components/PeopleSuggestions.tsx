@@ -118,6 +118,7 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
           src={person.avatarUrl}
           alt={person.name}
           userId={person.id}
+          storyRing="unseen"
           iconClassName="h-1/2 w-1/2 text-white/65"
           className={`suggestion-avatar-face h-[160px] w-[160px] rounded-full ${avatarTone}`}
         />

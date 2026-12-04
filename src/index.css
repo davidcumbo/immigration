@@ -1352,6 +1352,14 @@ body.no-nav main {
   z-index: 1;
   margin-bottom: 0;
 }
+/* Glass tiles: face must be opaque so the tucked Acompanhar top follows the card curve
+   (transparent face left square blue corners showing through). */
+:is(#root, body) .suggestion-card--on-glass .suggestion-card-face {
+  background: rgba(32, 32, 34, 0.97);
+  border-radius: var(--ui-radius, 14px);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 :is(#root, body) .suggestion-card--feed .suggestion-card-action-slot,
 :is(#root, body) .suggestion-card--on-glass .suggestion-card-action-slot {
   position: relative;
@@ -1590,7 +1598,10 @@ body.no-nav main {
   width: calc(var(--suggestion-avatar) * 0.45) !important;
   height: calc(var(--suggestion-avatar) * 0.45) !important;
 }
-/* Name + reason stay above the CTA; allow shrink so the button never tucks over copy. */
+/* Name + reason stay above the CTA; allow shrink so the button never tucks over copy.
+   Opaque face with the card's own radius: the blue Acompanhar tucks under this curve
+   (same geometry as feed-post-face + comment field). A transparent glass face would
+   leave the blue's top corners square — that is the bug the screenshot showed. */
 :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-card-face {
   display: flex !important;
   flex: 1 1 auto !important;
@@ -1598,6 +1609,11 @@ body.no-nav main {
   align-items: center !important;
   min-height: 0;
   width: 100%;
+  background: rgba(32, 32, 34, 0.97);
+  border-radius: var(--ui-radius, 18px);
+  /* Beat any leftover glass so the tucked blue cannot show through the face. */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-card-face > a:not(.suggestion-avatar) {
   display: flex;
