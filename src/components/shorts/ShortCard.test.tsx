@@ -541,6 +541,10 @@ describe('Short card sideways pull: a tap on a control stays a tap, a real pull 
       );
     });
     const commentBar = host.querySelector('button[aria-label^="Comentários"]')!;
+    expect(commentBar.getAttribute('data-testid')).toBe('short-comment-pill');
+    expect(commentBar.textContent).toContain('Adicionar um comentário...');
+    expect(commentBar.className).toContain('rounded-full');
+    expect(commentBar.className).toContain('bg-black/55');
     expect(commentBar.className).toContain('bottom-[calc(0.25rem+env(safe-area-inset-bottom))]');
     expect(commentBar.className).not.toContain('bottom-[calc(3.875rem+env(safe-area-inset-bottom))]');
     expect(rail().className).toContain('bottom-[calc(4rem+env(safe-area-inset-bottom))]');

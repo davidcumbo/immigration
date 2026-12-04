@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.313** |
-| **Name** | **Shorts suggestion curve and ring** |
+| **Version** | **1.0.314** |
+| **Name** | **Shorts full-bleed and comment pill** |
 | **Declared** | 2026-12-04 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.314 contents
+
+- Shorts video fills the canvas edge-to-edge (cover) — no side gutters
+- Comment field is a dark translucent pill flush at the bottom over the video
 
 ## 1.0.313 contents
 

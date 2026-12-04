@@ -463,7 +463,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
       aria-label={t('shortComposerTitle')} data-testid="short-composer">
       <div className="flex min-h-0 flex-1 justify-center px-2 pt-[calc(env(safe-area-inset-top)+8px)]">
         <div className="relative aspect-[9/16] h-full max-w-full overflow-hidden rounded-2xl bg-[#131315]">
-          {previewUrl && (
+          {previewUrl && (fit === 'contain' ? (
             <ShortMediaReflect
               as="video"
               src={previewUrl}
@@ -479,7 +479,20 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
                 onPause: () => setPlaying(false),
               }}
             />
-          )}
+          ) : (
+            <video
+              ref={videoRef}
+              src={previewUrl}
+              className={`${shortFitMediaClass(fit)} relative z-[1]`}
+              autoPlay
+              muted={muted}
+              loop
+              playsInline
+              preload="metadata"
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+            />
+          ))}
           {stage === 'details' && (
             <button
               type="button"

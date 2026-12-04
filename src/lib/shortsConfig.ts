@@ -252,32 +252,29 @@ export const DEFAULT_SHORTS_CONFIG: ShortsConfig = Object.freeze({
 });
 
 /**
- * How a Short's frame sits in the player: whole clip visible inside the canvas, never
- * cropped and never stretched.
+ * How a Short's frame sits in the player.
  *
- * Owner 2026-12-04: same rule as story author photos — respect the original delimitation
- * (`contain`). A clip that is not 9:16 keeps its proportions; a smaller original is not
- * enlarged past its natural pixels (see `shortFitMediaClass`). Leftover bands are a
- * frosted reflection of the poster (`ShortMediaReflectWash`), not a black letterbox.
- * Every playback surface (player, composer preview, Ads placement) answers through this.
+ * Owner 2026-12-04: every Short fills the canvas edge-to-edge — left, right, top and
+ * bottom — like the reference viewer (no side gutters, no pillarbox wash). `cover` keeps
+ * aspect and may crop the long edges of a clip that is not the canvas shape; sides are
+ * never left empty. Every playback surface (player, composer preview, Ads placement)
+ * answers through this. The camera viewfinder uses the same fill.
  */
 export function shortFitMode(width: number | null, height: number | null): 'cover' | 'contain' {
   void width;
   void height;
-  return 'contain';
+  return 'cover';
 }
 
 /**
  * Layout classes for the video / poster inside the Shorts canvas.
  *
- * `contain` matches story author photos: centred, `max-width`/`max-height` 100%, intrinsic
- * size otherwise — so the frame never crops and never upscales past natural resolution.
- * `cover` remains available for surfaces that still fill edge-to-edge (e.g. the camera
- * viewfinder).
+ * `cover` = full-bleed fill (playback default). `contain` stays available for width-first
+ * previews that must show the whole frame without cropping.
  */
 export function shortFitMediaClass(fit: 'cover' | 'contain' = shortFitMode(null, null)): string {
   if (fit === 'cover') return 'absolute inset-0 h-full w-full object-cover';
-  return 'absolute left-1/2 top-1/2 h-auto w-auto max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain';
+  return 'absolute left-1/2 top-1/2 h-auto w-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain';
 }
 
 /** Human-readable duration for a caption row: 42 -> "0:42". */
