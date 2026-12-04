@@ -98,11 +98,12 @@ function SuggestionPages({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Slide({ title, href, empty, glowUrls, children, onContinue }: {
+function Slide({ title, href, empty, glowUrls, continueLabel, children, onContinue }: {
   title: string;
   href: string;
   empty: boolean;
   glowUrls: Array<string | null | undefined>;
+  continueLabel: string;
   children: React.ReactNode;
   onContinue: () => void;
 }) {
@@ -122,16 +123,17 @@ function Slide({ title, href, empty, glowUrls, children, onContinue }: {
           onClick={onContinue}
           className="mx-auto flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-white hover:bg-white/10"
         >
-          {t('peopleSuggestionsContinueShorts')} <ArrowDown size={18} />
+          {t(continueLabel)} <ArrowDown size={18} />
         </button>
       </div>
     </section>
   );
 }
 
-export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, dismissingId, onContinue }: {
+export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, dismissingId, onContinue, surface = 'shorts', continueLabel = 'peopleSuggestionsContinueShorts', borderless = true }: {
   people: SuggestedPerson[]; viewerId: string; active: boolean;
   onDismiss: (id: string) => void; dismissingId?: string; onContinue: () => void;
+  surface?: string; continueLabel?: string; borderless?: boolean;
 }) {
   useEffect(() => {
     if (!active || !people.length) return;
@@ -141,7 +143,7 @@ export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, di
   const pages = useMemo(() => chunkPages(people, PAGE_SIZE), [people]);
   const glowUrls = useMemo(() => people.slice(0, 4).map((person) => person.avatarUrl), [people]);
   return (
-    <Slide title="peopleSuggestionsTitle" href="/people" empty={!people.length} glowUrls={glowUrls} onContinue={onContinue}>
+    <Slide title="peopleSuggestionsTitle" href="/people" empty={!people.length} glowUrls={glowUrls} continueLabel={continueLabel} onContinue={onContinue}>
       <SuggestionPages>
         {pages.map((page, pageIndex) => (
           <ul key={pageIndex} className="shorts-suggestion-page">
@@ -149,8 +151,8 @@ export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, di
               <SuggestedPersonCard
                 key={person.id}
                 person={person}
-                surface="shorts"
-                borderless
+                surface={surface}
+                borderless={borderless}
                 active={active}
                 onDismiss={onDismiss}
                 dismissingId={dismissingId}
@@ -163,8 +165,9 @@ export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, di
   );
 }
 
-export function ShortCommunitySuggestions({ communities, viewerId, active, onContinue, ...actions }: {
+export function ShortCommunitySuggestions({ communities, viewerId, active, onContinue, surface = 'shorts', continueLabel = 'peopleSuggestionsContinueShorts', ...actions }: {
   communities: SuggestedCommunity[]; viewerId: string; active: boolean; onContinue: () => void;
+  surface?: string; continueLabel?: string;
 } & CommunitySuggestionActions) {
   useEffect(() => {
     if (!active || !communities.length) return;
@@ -174,7 +177,7 @@ export function ShortCommunitySuggestions({ communities, viewerId, active, onCon
   const pages = useMemo(() => chunkPages(communities, PAGE_SIZE), [communities]);
   const glowUrls = useMemo(() => communities.slice(0, 4).map(communityGlowUrl), [communities]);
   return (
-    <Slide title="communitySuggestionsTitle" href="/discover-communities" empty={!communities.length} glowUrls={glowUrls} onContinue={onContinue}>
+    <Slide title="communitySuggestionsTitle" href="/discover-communities" empty={!communities.length} glowUrls={glowUrls} continueLabel={continueLabel} onContinue={onContinue}>
       <SuggestionPages>
         {pages.map((page, pageIndex) => (
           <ul key={pageIndex} className="shorts-suggestion-page">
@@ -182,7 +185,7 @@ export function ShortCommunitySuggestions({ communities, viewerId, active, onCon
               <SuggestedCommunityCard
                 key={community.id}
                 community={community}
-                surface="shorts"
+                surface={surface}
                 borderless
                 active={active}
                 {...actions}
