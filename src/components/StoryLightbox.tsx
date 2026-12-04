@@ -47,8 +47,7 @@ import {
   type PageResult,
 } from '../lib/ads/storyPage';
 import { releaseUnseenSlots } from '../lib/ads/delivery';
-import { trackAdOpen } from '../lib/ads/exposure';
-import { adDetailPath, adDetailState, prefetchAdDetail } from '../lib/ads/adDetailNav';
+import { openAdTarget } from '../lib/ads/adDetailNav';
 import type { AdSlotChoice } from '../lib/ads/types';
 import { StoryAdSlide } from './ads/StoryAdSlide';
 import { markStorySeen } from '../lib/storySeen';
@@ -1000,10 +999,8 @@ export function StoryLightbox({
 
   /** The reader opened a sponsored slide's CTA: the ad's own page, out of the viewer. */
   const openAd = (choice: AdSlotChoice) => {
-    trackAdOpen(choice, user?.id ?? null);
     onClose();
-    prefetchAdDetail();
-    navigate(adDetailPath(choice.unit.id, choice.placement), { state: adDetailState(choice) });
+    openAdTarget(choice, user?.id ?? null, navigate);
   };
 
   // Deliberately does NOT toggle `no-nav` — same as StoryComposer, which this

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { motion, useInView } from 'motion/react';
 import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
@@ -9,8 +9,8 @@ import { cn } from '../lib/utils';
 import { preloadOpeningImages } from '../lib/openingMedia';
 import { useLanguage } from '../lib/LanguageContext';
 import { useDataSaver } from './media/HeldPhoto';
-import { adDetailPath, adDetailState, prefetchAdDetail } from '../lib/ads/adDetailNav';
-import { trackAdOpen, trackAdVideoComplete, useAdExposure } from '../lib/ads/exposure';
+import { openAdTarget } from '../lib/ads/adDetailNav';
+import { trackAdVideoComplete, useAdExposure } from '../lib/ads/exposure';
 import {
   isAdHidden,
   readHiddenAds,
@@ -115,6 +115,7 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
   const reduceMotion = usePlatformReducedMotion();
   const { t } = useLanguage();
   const viewerId = session?.user?.id ?? null;
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   // Kept mounted after the first open so the sheet can animate out when it closes.
   const [menuLoaded, setMenuLoaded] = useState(false);
@@ -124,6 +125,7 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
   // The card is measured whichever element it is: the link (an image ad) or the frame (a video ad).
   const measure = useCallback((element: Element | null) => { exposureRef.current = element; }, [exposureRef]);
   const { unit } = ad;
+  const openTarget = () => openAdTarget(ad, viewerId, navigate);
 
   if (hidden) {
     const undo = () => {
@@ -207,28 +209,24 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
         <div ref={measure} className="ui-card ui-card--flush flex aspect-[4/5] flex-col overflow-hidden">
           {/* The same page as the strip below; one tab stop for the card is enough. */}
           {unit.body && (
-            <Link
-              to={adDetailPath(unit.id, ad.placement)}
-              state={adDetailState(ad)}
-              onPointerDown={() => prefetchAdDetail()}
-              onClick={() => trackAdOpen(ad, viewerId)}
+            <button
+              type="button"
+              onClick={openTarget}
               tabIndex={-1}
               aria-hidden="true"
-              className="block px-[14px] pb-2 pt-[14px]"
+              className="block px-[14px] pb-2 pt-[14px] text-left"
             >
               <p className="ui-row-desc line-clamp-3 whitespace-pre-line">{unit.body}</p>
-            </Link>
+            </button>
           )}
 
           <FeedAdVideo ad={ad} viewerId={viewerId} />
 
-          <Link
-            to={adDetailPath(unit.id, ad.placement)}
-            state={adDetailState(ad)}
-            onPointerDown={() => prefetchAdDetail()}
-            onClick={() => trackAdOpen(ad, viewerId)}
+          <button
+            type="button"
+            onClick={openTarget}
             aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
-            className="flex items-center gap-3 border-t border-border px-[14px] py-3"
+            className="flex w-full items-center gap-3 border-t border-border px-[14px] py-3 text-left"
           >
             <div className="min-w-0 flex-1">
               <span className="ui-row-title line-clamp-2">{unit.headline}</span>
@@ -237,18 +235,15 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
             <span className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0">
               {adCtaLabel(t, unit.cta)}
             </span>
-          </Link>
+          </button>
         </div>
       ) : (
-      <Link
+      <button
+        type="button"
         ref={measure}
-        to={adDetailPath(unit.id, ad.placement)}
-        // The page explains "why this ad" with the reasons this slot was chosen for, when it has them.
-        state={adDetailState(ad)}
-        onPointerDown={() => prefetchAdDetail()}
-        onClick={() => trackAdOpen(ad, viewerId)}
+        onClick={openTarget}
         aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
-        className="ui-card ui-card--flush flex aspect-[4/5] flex-col overflow-hidden"
+        className="ui-card ui-card--flush flex aspect-[4/5] w-full flex-col overflow-hidden text-left"
       >
         {unit.body && (
           <div className="px-[14px] pb-2 pt-[14px]">
@@ -289,7 +284,7 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
             {adCtaLabel(t, unit.cta)}
           </span>
         </div>
-      </Link>
+      </button>
       )}
 
       {menuLoaded && (

@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { BadgeCheck, MoreHorizontal, Volume2, VolumeX, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { prefetchAdDetail } from '../../lib/ads/adDetailNav';
 import { trackAdVideoComplete, useAdExposure } from '../../lib/ads/exposure';
 import {
   isAdHidden,
@@ -215,7 +214,6 @@ export function StoryAdSlide({
             {unit.body && <span className="line-clamp-2 text-xs font-semibold text-white/80">{unit.body}</span>}
             <button
               type="button"
-              onPointerDown={() => prefetchAdDetail()}
               onClick={() => onOpen(choice)}
               className="ui-pill ui-pill--primary ui-pill--keep-label mt-1 w-full"
             >

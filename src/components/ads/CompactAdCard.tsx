@@ -1,9 +1,9 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { BadgeCheck, MoreHorizontal } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { adDetailPath, adDetailState, prefetchAdDetail } from '../../lib/ads/adDetailNav';
-import { trackAdOpen, useAdExposure } from '../../lib/ads/exposure';
+import { openAdTarget } from '../../lib/ads/adDetailNav';
+import { useAdExposure } from '../../lib/ads/exposure';
 import {
   isAdHidden,
   readHiddenAds,
@@ -37,6 +37,7 @@ export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
   onNotRelevant?: (choice: AdSlotChoice) => void;
 }) {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const { unit } = choice;
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuLoaded, setMenuLoaded] = useState(false);
@@ -66,13 +67,11 @@ export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
 
   return (
     <div ref={exposureRef} data-ad-unit={unit.id} className="relative">
-      <Link
-        to={adDetailPath(unit.id, choice.placement)}
-        state={adDetailState(choice)}
-        onPointerDown={() => prefetchAdDetail()}
-        onClick={() => trackAdOpen(choice, viewerId)}
+      <button
+        type="button"
+        onClick={() => openAdTarget(choice, viewerId, navigate)}
         aria-label={`${label ?? t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
-        className="group block rounded-sm border border-border bg-surface p-4 transition-colors hover:border-accent/40 sm:p-5"
+        className="group block w-full rounded-sm border border-border bg-surface p-4 text-left transition-colors hover:border-accent/40 sm:p-5"
       >
         <div className="flex items-start gap-4">
           {unit.image && (
@@ -118,7 +117,7 @@ export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
             </div>
           </div>
         </div>
-      </Link>
+      </button>
 
       <AdShareButton
         unitId={unit.id}

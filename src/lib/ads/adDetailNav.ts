@@ -1,14 +1,21 @@
 /**
  * Opening `/publicidade/:id` without an intermediate skeleton.
  *
- * The reader already has the unit on the card/slide that was tapped. Passing it in router
- * state lets AdDetailPage draw at once. Prefetching the page chunk before the click means
- * RouteShell never has to wait for a download either.
+ * The public ad page still exists for shares, but the normal reader flow now opens the ad's
+ * actual destination directly (message inbox or advertiser site) without the intermediate page.
+ * This module keeps the share-page helpers and the shared direct-open helper together because
+ * every ad surface already depends on it.
  */
 
 import { dataSaverOn } from '../dataUsage';
+import { openMessages } from '../desktopMessages';
+import { adEvents } from '../adEvents';
+import { openSafeExternalUrl } from '../openSafeExternalUrl';
+import { matchSignals } from './targeting';
+import { mintClickId, withHimmihClickParam } from './clickId';
 import { safeHttpsHref } from '../safeUrl';
 import { AD_CTAS, type AdPlacement, type AdSlotChoice, type AdUnit } from './types';
+import type { NavigateFunction } from 'react-router-dom';
 
 export const importAdDetailPage = () =>
   import('../../pages/AdDetailPage').then((m) => ({ default: m.AdDetailPage }));
@@ -54,4 +61,44 @@ export function unitFromAdDetailState(state: unknown, id: string | undefined): A
   if (unit.format !== 'IMAGE' && unit.format !== 'VIDEO') return null;
   if (!(AD_CTAS as readonly string[]).includes(unit.cta)) return null;
   return unit;
+}
+
+/** Opens an ad's actual destination with the same tracking the detail page used to do. */
+export function openAdTarget(
+  choice: Pick<AdSlotChoice, 'unit' | 'placement' | 'preview' | 'reasons'>,
+  viewerId: string | null,
+  navigate: NavigateFunction,
+): void {
+  const messageUserId = choice.unit.cta === 'SEND_MESSAGE' ? choice.unit.advertiser.messageUserId : null;
+  if (messageUserId) {
+    if (viewerId) {
+      adEvents.track({
+        viewerId,
+        unitId: choice.unit.id,
+        type: 'CONVERSION',
+        placement: choice.placement,
+        preview: choice.preview,
+        signals: { kind: 'message', ...matchSignals(choice.reasons) },
+      });
+      adEvents.flushNow();
+    }
+    openMessages(navigate, `/messages?type=user&id=${messageUserId}`);
+    return;
+  }
+
+  const href = safeHttpsHref(choice.unit.destinationUrl);
+  if (!href) return;
+  const clickId = mintClickId();
+  if (viewerId) {
+    adEvents.track({
+      viewerId,
+      unitId: choice.unit.id,
+      type: 'LINK_CLICK',
+      placement: choice.placement,
+      preview: choice.preview,
+      signals: { click_id: clickId, ...matchSignals(choice.reasons) },
+    });
+    adEvents.flushNow();
+  }
+  openSafeExternalUrl(withHimmihClickParam(href, clickId));
 }
