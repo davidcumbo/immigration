@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
@@ -7,6 +8,7 @@ import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { topicListFill } from '../lib/topicPalette';
 import { mediaSrc } from '../lib/platform';
+import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import {
   groupTopicChatHref,
   markGroupTopicFeedSeen,
@@ -21,10 +23,25 @@ interface GroupTopicFeedCardProps {
   viewerId?: string;
 }
 
+/** Same face order as community suggestion cards: flagcdn → banner → emoji → Users. */
+function groupAvatarParts(topic: TopicCard): {
+  imageUrl: string | undefined;
+  flagCode: string | null;
+  flagGlyph: string;
+} {
+  const flagCode = flagEmojiToCountryCode(topic.group_flag || '');
+  const imageUrl = flagCode
+    ? `https://flagcdn.com/w160/${flagCode}.png`
+    : topic.group_flag
+      ? undefined
+      : (topic.group_banner_url ?? undefined);
+  return { imageUrl, flagCode, flagGlyph: topic.group_flag || '' };
+}
+
 /**
- * One group theme in the Home Feed: a short coloured face with the topic name
- * in the centre, optional mutual-companion faces under it, and the group name
- * + access CTA on one row. Eyebrow follows ranking (featured / trending / suggested).
+ * One group theme in the Home Feed: a short coloured face with the group's
+ * avatar pinned top-left over the card, the topic name centred, optional
+ * mutual-companion faces, and the group name + access CTA on one row.
  */
 export function GroupTopicFeedCard({
   topic,
@@ -37,6 +54,8 @@ export function GroupTopicFeedCard({
   const fill = topicListFill(topic.color);
   const labelKey = groupTopicFeedLabelKey(topic);
   const faces = topic.participant_avatars ?? [];
+  const { imageUrl, flagCode, flagGlyph } = groupAvatarParts(topic);
+  const [failedImage, setFailedImage] = useState<string>();
 
   useEffect(() => {
     if (viewerId) markGroupTopicFeedSeen(viewerId);
@@ -59,13 +78,36 @@ export function GroupTopicFeedCard({
         aria-label={`${topic.name}${topic.group_name ? ` — ${topic.group_name}` : ''}`}
       >
         <div
-          className="overflow-hidden rounded-sm border border-border px-3 py-3 text-center sm:px-4 sm:py-3.5"
+          className="relative overflow-visible rounded-sm border border-border px-3 pb-3 pt-3.5 text-center sm:px-4 sm:pb-3.5 sm:pt-4"
           style={{ backgroundColor: fill.background, color: fill.color }}
         >
-          <p className="text-[0.65rem] font-bold uppercase tracking-wide opacity-75 sm:text-xs">
+          <span
+            className="absolute -left-1 -top-1 z-[1] flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-surface-2 shadow-sm ring-2 sm:h-11 sm:w-11"
+            style={{ boxShadow: `0 0 0 2px ${fill.background}` }}
+            aria-hidden="true"
+          >
+            {imageUrl && failedImage !== imageUrl ? (
+              <img
+                src={mediaSrc(imageUrl)}
+                srcSet={flagCode ? `https://flagcdn.com/w320/${flagCode}.png 2x` : undefined}
+                alt=""
+                loading={priority ? 'eager' : 'lazy'}
+                fetchPriority={priority ? 'high' : 'auto'}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+                onError={() => setFailedImage(imageUrl)}
+              />
+            ) : flagGlyph ? (
+              <span className="max-w-full text-xl leading-none sm:text-2xl">{flagGlyph}</span>
+            ) : (
+              <Users size={20} className="text-muted-foreground" />
+            )}
+          </span>
+          <p className="px-8 text-[0.65rem] font-bold uppercase tracking-wide opacity-75 sm:text-xs">
             {t(labelKey)}
           </p>
-          <p className="mt-1 break-words text-2xl font-black leading-none tracking-tight sm:text-3xl">
+          <p className="mt-1 break-words px-6 text-2xl font-black leading-none tracking-tight sm:text-3xl">
             {topic.name}
           </p>
           {faces.length > 0 ? (

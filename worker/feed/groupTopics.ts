@@ -39,6 +39,8 @@ export type GroupTopicFeedItem = {
   color: string;
   group_id: string;
   group_name: string;
+  group_banner_url: string | null;
+  group_flag: string;
   expires_at: string;
   created_at: string | null;
   is_member: boolean;
@@ -100,6 +102,22 @@ export function normalizeGroupTopicRows(data: unknown, now = Date.now()): GroupT
     const participantCount = Number.isFinite(participantCountRaw)
       ? Math.max(0, Math.floor(participantCountRaw))
       : participantAvatars.length;
+    const bannerRaw = r.group_banner_url ?? r.groupBannerUrl;
+    let groupBannerUrl: string | null = null;
+    if (typeof bannerRaw === 'string') {
+      const href = bannerRaw.trim();
+      if (
+        href
+        && href.length <= 2048
+        && !href.includes('\\')
+        && !href.startsWith('//')
+        && (href.startsWith('/') || /^https?:\/\//i.test(href))
+      ) {
+        groupBannerUrl = href;
+      }
+    }
+    const flagRaw = r.group_flag ?? r.groupFlag;
+    const groupFlag = typeof flagRaw === 'string' ? flagRaw.trim().slice(0, 32) : '';
     seen.add(r.id);
     out.push({
       id: r.id,
@@ -107,6 +125,8 @@ export function normalizeGroupTopicRows(data: unknown, now = Date.now()): GroupT
       color,
       group_id: r.group_id,
       group_name: typeof r.group_name === 'string' ? r.group_name.trim().slice(0, 120) : '',
+      group_banner_url: groupBannerUrl,
+      group_flag: groupFlag,
       expires_at: typeof r.expires_at === 'string' ? r.expires_at : '',
       created_at: typeof r.created_at === 'string' ? r.created_at : null,
       is_member: r.is_member === true,

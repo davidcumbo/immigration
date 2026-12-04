@@ -14,6 +14,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Shorter group-topic feed card; topic title centred and heavier; access CTA on one row with the group name
 - Eyebrow copy follows ranking signals: featured (member), trending (viral), or personal suggestion
 - Mutual-companion participant avatars on the card (topic writers first, then group members), scored into the ranking
+- Group avatar always pinned top-left over the coloured face (flag / banner / fallback icon)
 
 ## 1.0.275 contents
 

@@ -22,6 +22,8 @@ function topics(n: number): GroupTopicFeedCard[] {
     viral: true,
     participant_avatars: [],
     participant_count: 0,
+    group_banner_url: null,
+    group_flag: '',
   }));
 }
 

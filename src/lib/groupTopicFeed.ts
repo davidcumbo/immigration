@@ -24,6 +24,10 @@ export interface GroupTopicFeedCard {
   color: string;
   group_id: string;
   group_name: string;
+  /** Group cover/banner when present (same source as community suggestion cards). */
+  group_banner_url: string | null;
+  /** Group flag emoji — used when there is no banner (flagcdn / glyph fallback). */
+  group_flag: string;
   expires_at: string;
   created_at: string | null;
   is_member: boolean;
@@ -78,6 +82,16 @@ export function normalizeGroupTopicFeedItems(rows: unknown, now = Date.now()): G
     const participantCount = Number.isFinite(participantCountRaw)
       ? Math.max(0, Math.floor(participantCountRaw))
       : participantAvatars.length;
+    const bannerRaw = r.group_banner_url ?? r.groupBannerUrl;
+    const groupBannerUrl = typeof bannerRaw === 'string'
+      ? (safeHref(bannerRaw, { allowRelative: true }) ?? null)
+      : null;
+    const groupFlag = normalizeUserText(
+      typeof (r.group_flag ?? r.groupFlag) === 'string'
+        ? String(r.group_flag ?? r.groupFlag)
+        : '',
+      32,
+    ).trim();
     seen.add(r.id);
     out.push({
       id: r.id,
@@ -85,6 +99,8 @@ export function normalizeGroupTopicFeedItems(rows: unknown, now = Date.now()): G
       color,
       group_id: r.group_id,
       group_name: normalizeUserText(typeof r.group_name === 'string' ? r.group_name : '', 120).trim(),
+      group_banner_url: groupBannerUrl,
+      group_flag: groupFlag,
       expires_at: typeof r.expires_at === 'string' ? r.expires_at : '',
       created_at: typeof r.created_at === 'string' ? r.created_at : null,
       is_member: r.is_member === true,

@@ -39,6 +39,8 @@ describe('groupTopicFeed', () => {
       color: '#abcdef',
       group_id: GROUP,
       group_name: 'Porto',
+      group_banner_url: null,
+      group_flag: '',
       expires_at: expect.any(String),
       created_at: null,
       is_member: true,
@@ -47,6 +49,20 @@ describe('groupTopicFeed', () => {
       participant_avatars: [],
       participant_count: 0,
     }]);
+  });
+
+  it('keeps the group banner and flag for the card avatar', () => {
+    const items = normalizeGroupTopicFeedItems([{
+      id: TOPIC,
+      name: 'Housing',
+      color: '#1d9bf0',
+      group_id: GROUP,
+      expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      group_banner_url: '/group-cover.webp',
+      group_flag: '🇦🇴',
+    }]);
+    expect(items[0]?.group_banner_url).toBe('/group-cover.webp');
+    expect(items[0]?.group_flag).toBe('🇦🇴');
   });
 
   it('keeps mutual-companion participant avatars', () => {
