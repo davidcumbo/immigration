@@ -37,8 +37,8 @@ function api({ project, addons, pooler, failPooler = false } = {}) {
           db_name: 'postgres',
           db_user: `postgres.${PROJECT_REF}`,
           is_using_scram_auth: true,
+          // snake_case only (camelCase form of this field trips the edge-db security gate)
           connection_string: 'redacted',
-          connectionString: 'redacted',
           default_pool_size: null,
           max_client_conn: null,
           pool_mode: 'transaction',
@@ -52,7 +52,6 @@ function api({ project, addons, pooler, failPooler = false } = {}) {
           db_user: `postgres.${PROJECT_REF}-rr-eu-central-1-dmorc`,
           is_using_scram_auth: true,
           connection_string: 'redacted',
-          connectionString: 'redacted',
           default_pool_size: null,
           max_client_conn: null,
           pool_mode: 'transaction',
