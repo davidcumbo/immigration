@@ -1,6 +1,6 @@
 /**
  * Compact engagement counts for the whole platform (likes, comments, views,
- * companions, members, shares): Instagram-style `k` / `M` / `B`.
+ * companions, members, shares): `k` / `M` / `B`.
  *
  * Examples (pt): 999 → "999", 2000 → "2k", 2500 → "2,5k", 15400 → "15,4k",
  * 2_400_000 → "2,4M". English uses a dot: "2.5k".

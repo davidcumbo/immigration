@@ -101,7 +101,7 @@ describe('formatShortCount', () => {
     expect(formatShortCount(999)).toBe('999');
   });
 
-  it('abbreviates thousands and millions with Instagram-style k', () => {
+  it('abbreviates thousands and millions with k', () => {
     expect(formatShortCount(1234)).toBe('1,2k');
     expect(formatShortCount(2000)).toBe('2k');
     expect(formatShortCount(2500)).toBe('2,5k');

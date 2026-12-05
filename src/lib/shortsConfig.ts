@@ -285,8 +285,8 @@ export function formatShortDuration(seconds: number | null | undefined): string 
 }
 
 /**
- * Compact counter for the Shorts action rail — same Instagram-style `k`/`M`
- * rules as every other platform count (`src/lib/formatCount.ts`).
+ * Compact counter for the Shorts action rail — same `k`/`M` rules as every
+ * other platform count (`src/lib/formatCount.ts`).
  */
 export { formatCount as formatShortCount } from './formatCount';
 
