@@ -794,10 +794,10 @@
   .contact-profile-sidebar {
     color-scheme: dark;
     --theme-background: #000000;
-    --theme-surface: #131315;
-    --theme-surface-2: #272729;
-    --theme-input: #0a0a0b;
-    --theme-border: #34353a;
+    --theme-surface: #0a0a0b;
+    --theme-surface-2: #161618;
+    --theme-input: #050506;
+    --theme-border: #2a2a2e;
     --theme-foreground: #ffffff;
     --theme-muted-foreground: #9a9ca3;
     --color-background: var(--theme-background);

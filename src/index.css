@@ -149,14 +149,13 @@
   /* Pure black — matches the Shorts/Stories full-screen player background
      (bg-black), which the platform's dark mode should be as dark as. */
   --theme-background: #000000;
-  /* Cards darker than before (owner's call — every card on the platform, never
-     as dark as the pure-black background above). --theme-input drops with it,
-     from #111113, so a form field still reads as recessed *within* a card
-     instead of turning lighter than the surface around it. */
-  --theme-surface: #131315;
-  --theme-surface-2: #272729;
-  --theme-input: #0A0A0B;
-  --theme-border: #34353A;
+  /* Cards even closer to the pure-black canvas (owner's call — every card on the
+     platform, still a step above #000 so the border keeps the shape). Input stays
+     recessed *within* a card — darker than the card, never lighter. */
+  --theme-surface: #0a0a0b;
+  --theme-surface-2: #161618;
+  --theme-input: #050506;
+  --theme-border: #2a2a2e;
   --theme-foreground: #FFFFFF;
   --theme-muted-foreground: #9A9CA3;
 
@@ -331,9 +330,9 @@
    letters bloom for many eyes (astigmatism). */
 :root[data-contrast="high"] {
   --theme-background: #0D0D0E;
-  --theme-surface: #141416;
-  --theme-surface-2: #26262A;
-  --theme-input: #0D0D0E;
+  --theme-surface: #101012;
+  --theme-surface-2: #1c1c20;
+  --theme-input: #0A0A0B;
   --theme-border: #8A8A8F;
   --theme-foreground: #F2F2F2;
   --theme-muted-foreground: #CFCFCF;
