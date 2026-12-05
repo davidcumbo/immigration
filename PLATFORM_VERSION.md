@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.351** |
-| **Name** | **Places covers via MapTiler** |
+| **Version** | **1.0.352** |
+| **Name** | **Capital covers + Destinos save** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.352 — Capital covers + Destinos save
+
+- Destinos country hero prefers a high-quality capital photograph (Commons URL per ISO); MapTiler / curated local only as fallback — never another country’s city
+- CSP `img-src` names `upload.wikimedia.org` / `thumb.wikimedia.org`
+- Guardar on the country hero uses Guardados (`saved_items` country type + “Guardar em” sheet)
+- Pull down on the hero reveals the country map underneath
 
 ## 1.0.351 — Places covers via MapTiler
 

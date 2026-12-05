@@ -48,6 +48,7 @@ const FILTER_LABEL_KEY: Record<SavedFilter, string> = {
   jobs: 'savedFilterJobs',
   stays: 'savedFilterStays',
   messages: 'savedFilterMessages',
+  destinations: 'savedFilterDestinations',
 };
 
 /** One scope's items as drawable tiles, with Short posters. */

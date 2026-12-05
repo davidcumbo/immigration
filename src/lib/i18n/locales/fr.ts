@@ -143,6 +143,7 @@ const fr: Record<string, string> = {
   "savedFilterStays": "Logements",
   "savedFilterJourneys": "Parcours",
   "savedFilterMessages": "Messages",
+  "savedFilterDestinations": "Destinations",
   "savedTypePost": "Publication",
   "savedTypeShort": "Vidéo",
   "savedTypeJob": "Emploi",

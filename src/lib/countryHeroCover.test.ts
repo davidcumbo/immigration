@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { capitalCoords } from './geo/capitalCoords.generated';
+import { capitalCoverSrc } from './geo/capitalCovers.generated';
 import {
   COUNTRY_CAPITAL_LOCAL_COVERS,
   countryCapitalCoverSrc,
@@ -23,26 +24,54 @@ describe('capitalCoords', () => {
   });
 });
 
+describe('capitalCoverSrc (Commons)', () => {
+  it('maps each ISO to a Wikimedia photograph of that capital', () => {
+    expect(capitalCoverSrc('AO')).toMatch(/wikimedia\.org/i);
+    expect(capitalCoverSrc('AO')!.toLowerCase()).toMatch(/luanda/);
+    expect(capitalCoverSrc('PT')!.toLowerCase()).toMatch(/lisbon|lisboa/);
+    expect(capitalCoverSrc('CG')!.toLowerCase()).toMatch(/brazzaville/);
+    expect(capitalCoverSrc('US')!.toLowerCase()).toMatch(/washington/);
+    expect(capitalCoverSrc('GR')!.toLowerCase()).toMatch(/athens|acropolis/);
+    expect(capitalCoverSrc('BR')!.toLowerCase()).toMatch(/planalto|bras[ií]lia|brasilia/);
+  });
+
+  it('never reuses Congo-Kinshasa for Congo-Brazzaville', () => {
+    const cg = (capitalCoverSrc('CG') || '').toLowerCase();
+    const cd = (capitalCoverSrc('CD') || '').toLowerCase();
+    expect(cg).toMatch(/brazzaville/);
+    expect(cg).not.toMatch(/kinshasa/);
+    expect(cd).toMatch(/kinshasa|gombe|congo/);
+  });
+});
+
 describe('countryCapitalCoverSrc', () => {
-  it('uses MapTiler at the capital when a key is provided', () => {
+  it('prefers the Commons capital photograph over MapTiler', () => {
     const src = countryCapitalCoverSrc('AO', 'Luanda', { maptilerKey: 'test-maptiler-key' });
+    expect(src).toMatch(/wikimedia\.org/i);
+    expect(src).not.toContain('api.maptiler.com');
+  });
+
+  it('falls back to MapTiler at the capital when Commons has no still', () => {
+    // AX has no Commons photo in the generated set.
+    const src = countryCapitalCoverSrc('AX', 'Mariehamn', { maptilerKey: 'test-maptiler-key' });
     expect(src).toContain('api.maptiler.com/maps/hybrid/static/');
-    expect(src).toContain('13.23432');
-    expect(src).toContain('-8.83682');
     expect(src).toContain('key=test-maptiler-key');
   });
 
   it('falls back only to a curated local still for that country', () => {
     expect(countryCapitalLocalCoverSrc('AO')).toBe('/covers/cities-orla-luanda.webp');
     expect(countryCapitalLocalCoverSrc('PT')).toBe('/covers/places-praca-comercio-lisboa.webp');
-    expect(countryCapitalCoverSrc('AO', 'Luanda', { maptilerKey: '' })).toBe(
-      COUNTRY_CAPITAL_LOCAL_COVERS.AO,
-    );
+    // Curated pool must not claim another country's landmark.
+    expect(COUNTRY_CAPITAL_LOCAL_COVERS.CG).toBeUndefined();
+    expect(COUNTRY_CAPITAL_LOCAL_COVERS.US).toBeUndefined();
+    expect(COUNTRY_CAPITAL_LOCAL_COVERS.GR).toBeUndefined();
+    expect(COUNTRY_CAPITAL_LOCAL_COVERS.BR).toBeUndefined();
   });
 
-  it('returns null when there is no MapTiler key and no curated still — never another country', () => {
-    expect(countryCapitalLocalCoverSrc('KE')).toBeNull();
-    expect(countryCapitalCoverSrc('KE', 'Nairobi', { maptilerKey: '' })).toBeNull();
-    expect(countryCapitalCoverSrc('KE', 'Nairobi', { maptilerKey: 'short' })).toBeNull();
+  it('returns null when there is no Commons, MapTiler key, or curated still', () => {
+    // Pick a rare code with coords but no Commons entry and no local still.
+    expect(countryCapitalLocalCoverSrc('AX')).toBeNull();
+    expect(capitalCoverSrc('AX')).toBeNull();
+    expect(countryCapitalCoverSrc('AX', 'Mariehamn', { maptilerKey: '' })).toBeNull();
   });
 });

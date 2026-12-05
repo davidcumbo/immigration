@@ -38,6 +38,7 @@ describe('the save prompt store', () => {
       'src/components/shorts/ShortCard.tsx',
       'src/pages/JobsPage.tsx',
       'src/pages/AccommodationsPage.tsx',
+      'src/pages/CountryDetailPage.tsx',
     ]) {
       const source = readSource(file);
       expect(source, file).toContain('promptSaveToCollection(');

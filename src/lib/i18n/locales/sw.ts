@@ -141,6 +141,7 @@ const sw: Record<string, string> = {
   "savedFilterStays": "Malazi",
   "savedFilterJourneys": "Safari",
   "savedFilterMessages": "Ujumbe",
+  "savedFilterDestinations": "Marudio",
   "savedTypePost": "Chapisho",
   "savedTypeShort": "Video",
   "savedTypeJob": "Nafasi ya kazi",

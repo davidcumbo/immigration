@@ -20,6 +20,8 @@ import { mediaSrc, siteUrl } from '../lib/platform';
 import { countryPagePath } from '../lib/countryPaths';
 import { safeExternalHref } from '../lib/safeUrl';
 import { shareSheet } from '../lib/shareSheet';
+import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
+import { ensureSaved, fetchSavedEntry, unsaveItems } from '../lib/savedCollections';
 import { formatCount } from '../lib/formatCount';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
@@ -30,6 +32,9 @@ import { CountryMap } from '../components/countries/CountryMap';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import '../components/ui/listRows.css';
 import './countryDetail.css';
+
+const HERO_PULL_MAX = 168;
+const HERO_PULL_PIN = 96;
 
 /**
  * A country's own page (the owner, 2026-10-29: "os detalhes dos países deve ser dentro duma página
@@ -150,6 +155,22 @@ export function CountryDetailPage() {
   const hasGuide = Boolean(COUNTRY_GUIDES[code]);
   const [guideWords, setGuideWords] = React.useState<{ language: string; words: GuideWords } | null>(null);
   const [heroSaved, setHeroSaved] = React.useState(false);
+  const [saveBusy, setSaveBusy] = React.useState(false);
+  const [mapPinned, setMapPinned] = React.useState(false);
+  const [pullPx, setPullPx] = React.useState(0);
+  const pullStartY = React.useRef<number | null>(null);
+  const pullDragging = React.useRef(false);
+
+  const savedCountryQuery = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: ['saved-country', viewerId, code],
+    queryFn: async () => {
+      if (!viewerId) return null;
+      return fetchSavedEntry(viewerId, { type: 'country', targetId: code });
+    },
+    enabled: Boolean(viewerId && country && facts && code),
+  });
+
   React.useEffect(() => {
     if (!hasGuide || language === 'pt') return;
     let live = true;
@@ -158,11 +179,14 @@ export function CountryDetailPage() {
   }, [hasGuide, language]);
 
   React.useEffect(() => {
-    try {
-      setHeroSaved(sessionStorage.getItem(`country-hero-save:${code}`) === '1');
-    } catch {
-      setHeroSaved(false);
-    }
+    setHeroSaved(Boolean(savedCountryQuery.data?.savedItemId));
+  }, [savedCountryQuery.data?.savedItemId, code]);
+
+  React.useEffect(() => {
+    setMapPinned(false);
+    setPullPx(0);
+    pullStartY.current = null;
+    pullDragging.current = false;
   }, [code]);
 
   // On its own path the page owns the head (App's usePageTitle leaves /countries/<code> alone): the
@@ -210,13 +234,15 @@ export function CountryDetailPage() {
   const list = (raw: string[]) => joinList(raw.map(value), language);
   // The databases keep country names in Portuguese (jobs, accommodation), so the searches use it.
   const storedName = country.names.pt;
-  // Only a still that belongs to this country's capital (MapTiler at capital
-  // coords, or a curated local). Never a hashed pick from another city.
+  // Only a still that belongs to this country's capital (Commons photo, MapTiler
+  // at capital coords, or a curated local). Never a hashed pick from another city.
   const heroCover = countryCapitalCoverSrc(code, capital ?? facts.capital);
   const lifestyleRaw = guide?.qualityOfLife.lifestyle?.trim() || '';
   const slogan = (lifestyleRaw ? value(lifestyleRaw) : [region, continentLabel].filter(Boolean).join(' · '))
     .trim()
     .toUpperCase();
+  const mapLabel = fill(text.mapLabel, { country: name });
+  const revealPx = mapPinned ? HERO_PULL_MAX : pullPx;
   const shareCountry = async () => {
     const url = siteUrl(countryPagePath(code));
     const result = await shareSheet({ title: name, url, text: name });
@@ -228,17 +254,66 @@ export function CountryDetailPage() {
       }
     }
   };
-  const toggleSaveCountry = () => {
-    setHeroSaved((current) => {
-      const next = !current;
-      try {
-        if (next) sessionStorage.setItem(`country-hero-save:${code}`, '1');
-        else sessionStorage.removeItem(`country-hero-save:${code}`);
-      } catch {
-        /* Storage is optional. */
+  const toggleSaveCountry = async () => {
+    if (!session?.user?.id) {
+      navigate('/auth', { state: { from: location } });
+      return;
+    }
+    if (saveBusy) return;
+    const ref = { type: 'country' as const, targetId: code };
+    setSaveBusy(true);
+    try {
+      if (heroSaved) {
+        const entry = savedCountryQuery.data ?? await fetchSavedEntry(session.user.id, ref);
+        if (entry?.savedItemId) await unsaveItems(session.user.id, [entry.savedItemId]);
+        dismissSavePrompt(ref);
+        setHeroSaved(false);
+        await savedCountryQuery.refetch();
+      } else {
+        await ensureSaved(session.user.id, ref);
+        promptSaveToCollection(ref);
+        setHeroSaved(true);
+        await savedCountryQuery.refetch();
       }
-      return next;
-    });
+    } catch {
+      /* Save failures stay silent; the button keeps its prior state. */
+    } finally {
+      setSaveBusy(false);
+    }
+  };
+
+  const onHeroTouchStart = (event: React.TouchEvent) => {
+    if (event.touches.length !== 1) return;
+    pullStartY.current = event.touches[0].clientY;
+    pullDragging.current = false;
+  };
+  const onHeroTouchMove = (event: React.TouchEvent) => {
+    if (pullStartY.current == null || event.touches.length !== 1) return;
+    const delta = event.touches[0].clientY - pullStartY.current;
+    if (!mapPinned) {
+      if (delta <= 0) {
+        if (pullDragging.current) setPullPx(0);
+        return;
+      }
+      pullDragging.current = true;
+      setPullPx(Math.min(HERO_PULL_MAX, delta));
+      return;
+    }
+    // Map open: drag up to tuck the photo back over it.
+    if (delta >= 0) return;
+    pullDragging.current = true;
+    setPullPx(Math.max(0, HERO_PULL_MAX + delta));
+  };
+  const onHeroTouchEnd = () => {
+    if (!pullDragging.current) {
+      pullStartY.current = null;
+      return;
+    }
+    const nextPinned = pullPx >= HERO_PULL_PIN;
+    setMapPinned(nextPinned);
+    setPullPx(nextPinned ? HERO_PULL_MAX : 0);
+    pullStartY.current = null;
+    pullDragging.current = false;
   };
 
   const index: Array<[SectionId, string]> = [
@@ -259,31 +334,50 @@ export function CountryDetailPage() {
       <div className="country-page relative z-10 mx-auto px-1 pb-32 sm:px-4">
         <PageHeader backTo={session ? '/countries' : '/'} title={name} />
 
-        <header className="country-hero" aria-label={name}>
-          {heroCover ? (
-            <img
-              src={mediaSrc(heroCover)}
-              alt=""
-              className="country-hero-media"
-              loading="eager"
-              decoding="async"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div className="country-hero-media-fallback" aria-hidden>
-              <div className="country-hero-map-fallback">
-                <CountryMap code={code} label={fill(text.mapLabel, { country: name })} />
-              </div>
+        <header
+          className={`country-hero${mapPinned || revealPx > 0 ? ' country-hero--map-open' : ''}`}
+          aria-label={name}
+          onTouchStart={onHeroTouchStart}
+          onTouchMove={onHeroTouchMove}
+          onTouchEnd={onHeroTouchEnd}
+          onTouchCancel={onHeroTouchEnd}
+        >
+          <div className="country-hero-map-layer" aria-hidden={revealPx <= 8}>
+            <CountryMap code={code} label={mapLabel} />
+          </div>
+          <div
+            className="country-hero-photo"
+            style={{ transform: revealPx ? `translateY(${revealPx}px)` : undefined }}
+          >
+            {heroCover ? (
+              <img
+                src={mediaSrc(heroCover)}
+                alt=""
+                className="country-hero-media"
+                loading="eager"
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <div className="country-hero-media-fallback" aria-hidden />
+            )}
+            <div className="country-hero-scrim" aria-hidden />
+            <div className="country-hero-brand">
+              <span className="country-hero-flag" aria-hidden="true">
+                <CountryFlag code={code} emoji={flagEmoji(code)} size="avatar" />
+              </span>
+              <p className="country-hero-name !text-white">{name}</p>
+              {slogan ? <p className="country-hero-slogan">{slogan}</p> : null}
             </div>
-          )}
-          <div className="country-hero-scrim" aria-hidden />
+          </div>
           <div className="country-hero-actions">
             <button
               type="button"
               className="country-hero-action"
               aria-pressed={heroSaved}
               aria-label={t('save') || 'Guardar'}
-              onClick={toggleSaveCountry}
+              disabled={saveBusy}
+              onClick={() => { void toggleSaveCountry(); }}
             >
               <Bookmark size={18} aria-hidden fill={heroSaved ? 'currentColor' : 'none'} />
             </button>
@@ -295,13 +389,6 @@ export function CountryDetailPage() {
             >
               <Share2 size={18} aria-hidden />
             </button>
-          </div>
-          <div className="country-hero-brand">
-            <span className="country-hero-flag" aria-hidden="true">
-              <CountryFlag code={code} emoji={flagEmoji(code)} size="avatar" />
-            </span>
-            <p className="country-hero-name !text-white">{name}</p>
-            {slogan ? <p className="country-hero-slogan">{slogan}</p> : null}
           </div>
         </header>
         <dl className="country-quick">

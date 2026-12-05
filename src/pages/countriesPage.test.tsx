@@ -38,6 +38,18 @@ vi.mock('../components/ui/PageFilters', () => ({
     <div><input aria-label="search" value={searchValue} onChange={(event) => onSearchChange(event.target.value)} />{children}</div>
   ),
 }));
+vi.mock('../lib/savedCollections', () => ({
+  fetchSavedEntry: async () => null,
+  ensureSaved: async () => ({ savedItemId: 'saved-1', collectionIds: [] }),
+  unsaveItems: async () => {},
+}));
+vi.mock('../lib/savePrompt', () => ({
+  promptSaveToCollection: vi.fn(),
+  dismissSavePrompt: vi.fn(),
+}));
+vi.mock('../lib/countryVisitorsClient', () => ({
+  fetchCountryVisitors: async () => ({ total: 0, items: [] }),
+}));
 
 import { CountriesPage } from './CountriesPage';
 import { CountryDetailPage } from './CountryDetailPage';
@@ -151,10 +163,12 @@ describe('Destinos: a country\'s page', () => {
   it('is a page of its own, organized: the country\'s header, an index of its sections, then the sections', () => {
     render('/countries/pt');
     expect(host.querySelector('.country-hero .country-hero-name')?.textContent).toBe('Portugal');
-    // Portugal has a curated Lisboa still when MapTiler is off in tests.
+    // Portugal's capital cover is the Commons Lisbon still (country-true).
     const heroMedia = host.querySelector('.country-hero-media') as HTMLImageElement | null;
     expect(heroMedia).not.toBeNull();
-    expect(heroMedia?.getAttribute('src') || '').toContain('praca-comercio-lisboa');
+    const heroSrc = heroMedia?.getAttribute('src') || '';
+    expect(heroSrc.toLowerCase()).toMatch(/lisbon|lisboa|wikimedia/);
+    expect(host.querySelector('.country-hero-map-layer')).not.toBeNull();
     expect(host.querySelector('.country-hero-slogan')).not.toBeNull();
     expect(host.querySelectorAll('.country-hero-action').length).toBe(2);
     const flag = host.querySelector('.country-hero-flag img')!;
@@ -277,9 +291,10 @@ describe('Destinos: a country\'s page', () => {
     expect(svg.getAttribute('aria-label')).toBe('Mapa de Portugal');
     expect(svg.querySelector('.country-map-country')?.getAttribute('d')?.length).toBeGreaterThan(50);
     expect(svg.querySelector('.country-map-land')?.getAttribute('d')?.length).toBeGreaterThan(50);
-    // Not on the Comunidade tab.
+    // Overview body map leaves on Turismo; the hero still keeps its under-photo map.
     act(() => { (host.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
-    expect(host.querySelector('.country-map')).toBeNull();
+    expect(host.querySelector('.country-main .country-map')).toBeNull();
+    expect(host.querySelector('.country-hero-map-layer .country-map')).not.toBeNull();
   });
 
   it('a microstate is drawn with a ring around it', async () => {

@@ -1,3 +1,6 @@
+import { capitalCoverSrc } from './geo/capitalCovers.generated';
+import { countryByCode } from './geo/countries';
+import { countryPagePath } from './countryPaths';
 import { COIN_SYMBOL } from './panfiloCoins';
 import { safeHref } from './safeUrl';
 import { normalizeUserText } from './textSecurity';
@@ -7,16 +10,16 @@ import { getExternalVideoId } from './utils';
  * What a row of `saved_items` is, and how to show it.
  *
  * One table holds every kind of thing a person can bookmark — a post, a Short, a job, a stay,
- * a group message, a direct message, a market product — with exactly one target
+ * a group message, a direct message, a market product, a Destinos country — with exactly one target
  * column set per row (the `single_item_check` constraint). The Guardados page, its collections
  * and the "Guardar em" sheet all read it through this module, so the joined select and the way
  * a row becomes a tile exist once (they used to live inline in ProfilePage).
  */
 
-export type SavedItemType = 'post' | 'short' | 'job' | 'accommodation' | 'message' | 'direct_message' | 'market_item';
+export type SavedItemType = 'post' | 'short' | 'job' | 'accommodation' | 'message' | 'direct_message' | 'market_item' | 'country';
 
 export const SAVED_ITEM_TYPES: readonly SavedItemType[] = [
-  'post', 'short', 'job', 'accommodation', 'message', 'direct_message', 'market_item',
+  'post', 'short', 'job', 'accommodation', 'message', 'direct_message', 'market_item', 'country',
 ];
 
 export function isSavedItemType(value: unknown): value is SavedItemType {
@@ -32,6 +35,7 @@ export const SAVED_TARGET_COLUMN: Record<SavedItemType, string> = {
   message: 'message_id',
   direct_message: 'direct_message_id',
   market_item: 'market_item_id',
+  country: 'country_code',
 };
 
 /** A thing that can be saved, named by what it is rather than by its saved_items row. */
@@ -41,7 +45,7 @@ export interface SavedItemRef {
 }
 
 /** The filter chips on the Guardados grid. A chip is a group of types, not always one. */
-export const SAVED_FILTERS = ['all', 'posts', 'videos', 'products', 'jobs', 'stays', 'messages'] as const;
+export const SAVED_FILTERS = ['all', 'posts', 'videos', 'products', 'jobs', 'stays', 'messages', 'destinations'] as const;
 export type SavedFilter = (typeof SAVED_FILTERS)[number];
 
 export const SAVED_FILTER_TYPES: Record<Exclude<SavedFilter, 'all'>, SavedItemType[]> = {
@@ -51,6 +55,7 @@ export const SAVED_FILTER_TYPES: Record<Exclude<SavedFilter, 'all'>, SavedItemTy
   jobs: ['job'],
   stays: ['accommodation'],
   messages: ['message', 'direct_message'],
+  destinations: ['country'],
 };
 
 export function isSavedFilter(value: unknown): value is SavedFilter {
@@ -67,7 +72,7 @@ export function isSavedFilter(value: unknown): value is SavedFilter {
  */
 export const SAVED_ITEM_SELECT = `
   id, item_type, created_at,
-  post_id, short_id, job_id, accommodation_id, message_id, direct_message_id, market_item_id,
+  post_id, short_id, job_id, accommodation_id, message_id, direct_message_id, market_item_id, country_code,
   post:posts(id, title, content, image_url, youtube_url, background_id,
     author:profiles!posts_author_id_fkey(full_name)),
   short:shorts(id, caption, poster_path),
@@ -92,6 +97,7 @@ export interface SavedItemRow {
   message_id?: string | null;
   direct_message_id?: string | null;
   market_item_id?: string | null;
+  country_code?: string | null;
   post?: any;
   short?: any;
   job?: any;
@@ -125,6 +131,7 @@ export interface SavedItemView {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const COUNTRY_CODE_RE = /^[A-Z]{2}$/;
 const VIDEO_FILE_RE = /\.(mp4|webm|mov|m4v|m3u8)(\?|#|$)/i;
 
 const ENTITIES: Record<string, string> = {
@@ -170,7 +177,13 @@ function uuidOrNull(value: unknown): string | null {
 export function savedTargetId(row: SavedItemRow): string | null {
   const type = isSavedItemType(row.item_type) ? row.item_type : null;
   if (!type) return null;
-  return uuidOrNull((row as unknown as Record<string, unknown>)[SAVED_TARGET_COLUMN[type]]);
+  const raw = (row as unknown as Record<string, unknown>)[SAVED_TARGET_COLUMN[type]];
+  if (type === 'country') {
+    return typeof raw === 'string' && COUNTRY_CODE_RE.test(raw.trim().toUpperCase())
+      ? raw.trim().toUpperCase()
+      : null;
+  }
+  return uuidOrNull(raw);
 }
 
 /** Turns one joined saved_items row into what a tile draws. `viewerId` picks a DM's other side. */
@@ -299,6 +312,21 @@ export function presentSavedItem(row: SavedItemRow, viewerId?: string | null): S
         context: coins,
         image: safeImage(item?.image),
         destination: targetId ? `/market/${targetId}` : null,
+      };
+    }
+    case 'country': {
+      const code = targetId;
+      const country = code ? countryByCode(code) : null;
+      const title = country?.names.pt || country?.names.en || code || '';
+      const cover = code ? capitalCoverSrc(code) : null;
+      return {
+        ...base,
+        available: !!country,
+        title,
+        text: '',
+        context: code || '',
+        image: safeImage(cover),
+        destination: code ? countryPagePath(code) : null,
       };
     }
   }

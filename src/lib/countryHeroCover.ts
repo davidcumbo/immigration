@@ -1,32 +1,30 @@
 /**
  * Destinos country-page hero cover for the capital.
  *
- * Order:
- * 1. MapTiler hybrid still centred on the capital's coordinates (same
- *    `VITE_MAPTILER_KEY` the Pins map used) — always the right city.
- * 2. A local still only when it is curated for that ISO country (never a
- *    hashed pick from another capital).
- * 3. null — the page draws the country outline map / neutral wash instead
+ * Order (every step is country-true — never a hashed pick from another city):
+ * 1. Wikimedia Commons photograph of that country's capital
+ *    (`capitalCovers.generated.ts`, from the capital's Wikipedia page).
+ * 2. MapTiler hybrid still centred on the capital's coordinates (same
+ *    `VITE_MAPTILER_KEY` the Pins map used) when Commons has no still.
+ * 3. A local still only when it is curated for that ISO country.
+ * 4. null — the page draws the country outline map / neutral wash instead
  *    of a wrong city's photograph.
  */
 
+import { capitalCoverSrc } from './geo/capitalCovers.generated';
 import { capitalCoords } from './geo/capitalCoords.generated';
 import { placeFeedMapsStaticSrc } from './placeFeedCover';
 
 /**
  * Local stills that truly depict that country / capital. Adding a path here
- * for the wrong ISO is a product bug — prefer MapTiler when in doubt.
+ * for the wrong ISO is a product bug — prefer Commons / MapTiler when in doubt.
  */
 export const COUNTRY_CAPITAL_LOCAL_COVERS: Readonly<Record<string, string>> = Object.freeze({
   AO: '/covers/cities-orla-luanda.webp',
   PT: '/covers/places-praca-comercio-lisboa.webp',
   FR: '/covers/places-torre-eiffel.webp',
   IT: '/covers/places-coliseu-poente.webp',
-  BR: '/covers/places-rua-festa-brasil.webp',
   CD: '/covers/cities-skyline-kinshasa-ilustrado.webp',
-  CG: '/covers/places-monumento-kinshasa.webp',
-  US: '/covers/cities-skyline-nova-iorque-mono.webp',
-  GR: '/covers/places-santorini-poente.webp',
 });
 
 export function countryCapitalLocalCoverSrc(code: string): string | null {
@@ -45,6 +43,9 @@ export function countryCapitalCoverSrc(
 ): string | null {
   const iso = code.trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(iso)) return null;
+
+  const commons = capitalCoverSrc(iso);
+  if (commons) return commons;
 
   const coords = capitalCoords(iso);
   if (coords) {
