@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.337** |
-| **Name** | **Profile Visitas proof faces** |
+| **Version** | **1.0.338** |
+| **Name** | **Profile Visitas proof RPC definer** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.338 — Profile Visitas proof RPC definer
+
+- `profile_visits_summary` / `profile_visits_proof` are `SECURITY DEFINER` (authenticated could not read ban/status columns; anon could not call `users_are_blocked`) — left-side faces under Back were empty even when visits existed
 
 ## 1.0.337 — Profile Visitas proof faces
 
