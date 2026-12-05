@@ -66,14 +66,14 @@ describe('the HIMMIH national leader of a destination country', () => {
   });
 });
 
-describe('both pages show the same leader', () => {
-  it('the Comunidade page and "Meus Grupos" read it through this one lookup', () => {
+describe('the Comunidade page shows the national leader', () => {
+  it('reads it through this one lookup — Meus Grupos is a flat group list without leaders', () => {
     const community = readSource('src/hooks/queries/useCommunity.ts');
     expect(community).toContain('await countryIdsByDestination(Object.keys(grouped))');
     expect(community).toContain('nationalLeadersByCountryId(countryIds)');
     expect(community).not.toContain(".eq('platform_role', 'leader')");
     const myGroups = readSource('src/pages/MyGroups.tsx');
-    expect(myGroups).toContain('useNationalLeaders(allSections.map((section) => section.key))');
-    expect(myGroups).toContain('<NationalLeaderCard leader={leaders[section.key]} countryName={section.label} />');
+    expect(myGroups).not.toContain('useNationalLeaders');
+    expect(myGroups).not.toContain('NationalLeaderCard');
   });
 });

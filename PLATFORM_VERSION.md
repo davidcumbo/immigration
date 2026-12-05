@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.325** |
-| **Name** | **Remove floating BottomNav profile avatar** |
+| **Version** | **1.0.326** |
+| **Name** | **Meus Grupos: flat list, no country headers** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.326 contents
+
+- Meus Grupos shows a flat list of joined groups — no destination-country section headers or national leader cards on that page
 
 ## 1.0.325 contents
 
