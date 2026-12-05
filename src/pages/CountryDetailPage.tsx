@@ -22,6 +22,7 @@ import { safeExternalHref } from '../lib/safeUrl';
 import { shareSheet } from '../lib/shareSheet';
 import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { ensureSaved, fetchSavedEntry, unsaveItems } from '../lib/savedCollections';
+import { countryTravelPanfiloMessage, panfiloStartState } from '../lib/panfiloLaunch';
 import { formatCount } from '../lib/formatCount';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
@@ -434,14 +435,22 @@ export function CountryDetailPage() {
           </div>
         </div>
         <div className="country-globe-dock">
-          <Link
-            to={session ? '/my-journey' : '/auth'}
-            state={session ? undefined : { from: location }}
+          <button
+            type="button"
             className="country-globe-create"
+            onClick={() => {
+              const message = countryTravelPanfiloMessage(name, language);
+              const start = panfiloStartState(message);
+              if (!session) {
+                navigate('/auth', { state: { from: { pathname: '/my-journey', state: start } } });
+                return;
+              }
+              navigate('/my-journey', { state: start });
+            }}
           >
             <Plus size={18} aria-hidden />
             <span>{t('countryCreateTrip') || 'Criar uma nova viagem'}</span>
-          </Link>
+          </button>
         </div>
       </div>
     );

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { PANFILO_START_MAX_LENGTH, panfiloOpenState, panfiloStartState, readPanfiloOpen, readPanfiloStart } from './panfiloLaunch';
+import {
+  PANFILO_START_MAX_LENGTH,
+  countryTravelPanfiloMessage,
+  panfiloOpenState,
+  panfiloStartState,
+  readPanfiloOpen,
+  readPanfiloStart,
+} from './panfiloLaunch';
 import { readSource } from '../test/readSource';
 
 describe('the first words that take the member from the Home to Panfilo.ai\'s chat', () => {
@@ -28,6 +35,25 @@ describe('Panfilo.ai\'s avatar and name on the Home open the chat with nothing t
     for (const bad of [null, undefined, 'panfiloOpen', 1, {}, { panfiloOpen: 'true' }, { panfiloOpen: 1 }, { panfiloOpen: false }]) {
       expect(readPanfiloOpen(bad)).toBe(false);
     }
+  });
+});
+
+describe('Destinos "Criar uma nova viagem" opens Panfilo.ai already talking about that country', () => {
+  it('writes the travel intent in every reader language', () => {
+    expect(countryTravelPanfiloMessage('Angola', 'pt')).toBe('Quero viajar para Angola');
+    expect(countryTravelPanfiloMessage('Angola', 'en')).toBe('I want to travel to Angola');
+    expect(countryTravelPanfiloMessage('Angola', 'es')).toBe('Quiero viajar a Angola');
+    expect(countryTravelPanfiloMessage('Angola', 'fr')).toBe('Je veux voyager vers Angola');
+    expect(countryTravelPanfiloMessage('Angola', 'sw')).toBe('Ninataka kusafiri kwenda Angola');
+  });
+
+  it('is handed to the Painel de Viagem the same way as the Home box', () => {
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('countryTravelPanfiloMessage(');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('panfiloStartState(');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("navigate('/my-journey'");
+    // Signed out: /auth keeps a nested from → /my-journey with the same start state.
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("navigate('/auth'");
+    expect(readSource('src/App.tsx')).toContain('function AuthSignedInRedirect');
   });
 });
 
