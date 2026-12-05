@@ -13,6 +13,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 - Last pull on computer: cover leaves completely so the globe sits **free in the centre** (never under a card)
 - Up arrow on that last pull restores the cover all the way to the top
+- Desktop Destinos pull/globe stays **inside the country page container** (responsive column) — never fullscreen behind the sidebar
 
 ## 1.0.362 — Destinos pin declutter
 

@@ -16,31 +16,58 @@
   overflow: hidden;
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
 }
-/* Computer: map/globe under the same country page — never a separate fullscreen interface. */
-.country-page-shell--globe {
-  min-height: 100vh;
+/*
+ * Destinos page stage — on computer, same width as the country column so globe
+ * + pull never go fullscreen behind the sidebar.
+ */
+.country-page-stage {
+  position: relative;
+  width: 100%;
 }
-.country-page-shell--globe .country-pull-globe,
-.country-pull-globe--live {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: auto;
-  background: #000;
-}
-.country-page-shell--globe .country-page-card--globe {
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
-  border-radius: 24px 24px 0 0;
-}
-.country-page-shell--globe .country-globe-sheet--dragging {
-  transition: none;
-}
-/* Last pull on computer: cover gone — globe free and centred in the page. */
-.country-page-shell--globe-free .country-pull-globe--live {
-  z-index: 2;
-}
-.country-page-shell--globe-free .country-page-card--globe {
-  box-shadow: none;
+@media (min-width: 1024px) {
+  .country-page-stage {
+    max-width: 68rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .country-page-shell--globe .country-page-stage,
+  .country-page-shell--pulling .country-page-stage {
+    min-height: min(100vh, 920px);
+    overflow: hidden;
+    border-radius: 24px;
+    background: #000;
+  }
+  /* Contained globe — never position:fixed inside the desktop stage. */
+  .country-page-stage .country-pull-globe,
+  .country-page-stage .country-pull-globe--live {
+    position: absolute !important;
+    inset: 0;
+    z-index: 1;
+    pointer-events: auto;
+    background: #000;
+    border-radius: inherit;
+  }
+  .country-page-shell--globe .country-page-card--globe {
+    position: relative;
+    z-index: 2;
+    min-height: 100%;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+    border-radius: 24px 24px 0 0;
+  }
+  .country-page-shell--globe .country-globe-sheet--dragging {
+    transition: none;
+  }
+  /* Last pull: cover leaves the stage; globe free and centred inside the container. */
+  .country-page-shell--globe-free .country-page-stage {
+    min-height: min(100vh, 920px);
+  }
+  .country-page-shell--globe-free .country-pull-globe--live {
+    z-index: 2;
+    pointer-events: auto;
+  }
+  .country-page-shell--globe-free .country-page-card--globe {
+    box-shadow: none;
+  }
 }
 .country-globe-up-fab {
   position: absolute;
