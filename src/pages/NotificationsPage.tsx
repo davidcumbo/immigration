@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bell, CalendarCheck, CalendarClock, CalendarX, CheckCircle, Clock, FileText, RotateCw, Sparkles, Trash2, UserPlus } from 'lucide-react';
+import { AlertCircle, Bell, CalendarCheck, CalendarClock, CalendarX, CheckCircle, Clock, FileText, Heart, MessageCircle, MessagesSquare, RotateCw, Sparkles, Trash2, UserPlus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Skeleton } from '../components/ui/Skeleton';
 import '../components/ui/listRows.css';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -28,6 +28,8 @@ import {
 } from '../lib/notificationsList';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { useNotificationAds } from '../lib/notificationAds';
+import { fetchAccompanyStatus, followUser } from '../lib/recommendations/accompany';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
 
 type Notification = NotificationItem;
 type Period = 'today' | 'recent' | 'older';
@@ -315,6 +317,12 @@ function NotificationsSkeleton() {
   </div>;
 }
 
+function companionIdFromPath(linkPath: string | null | undefined): string | null {
+  if (!linkPath) return null;
+  const match = /^\/profile\/([0-9a-f-]{36})$/i.exec(linkPath);
+  return match?.[1] ?? null;
+}
+
 function NotificationRow({ notification, locale, removeLabel, expandLabel, collapseLabel, onOpen, onDelete }: {
   notification: Notification;
   locale: string;
@@ -324,8 +332,36 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
   onOpen: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useLanguage();
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+  const viewerId = session?.user?.id;
   const type = typeof notification.type === 'string' ? notification.type : '';
-  const Icon = type.includes('panfilo') ? Sparkles : type.includes('document') ? FileText : type.includes('reminder') ? Clock : type.includes('rejected') ? AlertCircle : type.includes('cancelled') || type.includes('expired') ? CalendarX : type === 'scheduling_setup' ? CalendarClock : type.includes('confirmed') || type.includes('approved') ? CheckCircle : type.includes('booking') || type.includes('appointment') ? CalendarCheck : type.includes('companion') ? UserPlus : Bell;
+  const companionId = type === 'new_companion' ? companionIdFromPath(notification.link_path) : null;
+  const accompanyKey = queryKeys.accompany.status(viewerId, companionId ?? '');
+  const accompanyQuery = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: accompanyKey,
+    queryFn: () => fetchAccompanyStatus(companionId as string),
+    enabled: Boolean(viewerId && companionId),
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+  const [accompanyBusy, setAccompanyBusy] = useState(false);
+  const showAccompanyBack = Boolean(companionId) && accompanyQuery.isSuccess && !accompanyQuery.data?.following;
+  const Icon = type.includes('panfilo') ? Sparkles
+    : type.includes('document') ? FileText
+    : type.includes('reminder') ? Clock
+    : type.includes('rejected') ? AlertCircle
+    : type.includes('cancelled') || type.includes('expired') ? CalendarX
+    : type === 'scheduling_setup' ? CalendarClock
+    : type.includes('confirmed') || type.includes('approved') ? CheckCircle
+    : type.includes('booking') || type.includes('appointment') ? CalendarCheck
+    : type === 'post_like' ? Heart
+    : type === 'post_comment' || type.includes('comment') ? MessageCircle
+    : type === 'group_topic_created' || type.includes('topic') ? MessagesSquare
+    : type.includes('companion') ? UserPlus
+    : Bell;
   const time = formatNotificationTime(notification.created_at, locale);
   const textRef = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -338,6 +374,23 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
     if (expanded) return;
     setOverflows(el.scrollHeight > el.clientHeight + 1);
   }, [notification.title, notification.content, expanded]);
+
+  const accompanyBack = async (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!companionId || accompanyBusy) return;
+    setAccompanyBusy(true);
+    queryClient.setQueryData(accompanyKey, { following: true });
+    try {
+      await followUser(companionId);
+      queryClient.invalidateQueries({ queryKey: accompanyKey });
+      queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
+    } catch (error) {
+      queryClient.setQueryData(accompanyKey, { following: false });
+      console.error('Acompanhar de volta failed:', error);
+    } finally {
+      setAccompanyBusy(false);
+    }
+  };
 
   return <motion.article layout exit={{ opacity: 0, x: 20 }} className={cn('group relative flex min-h-24 gap-3 px-4 py-4 sm:gap-4', notification.link_path && 'cursor-pointer')} onClick={onOpen}>
     {/* The delete button sits under the avatar (the owner, 2026-10-24). */}
@@ -366,6 +419,16 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
           }}
         >
           {expanded ? collapseLabel : expandLabel}
+        </button>
+      )}
+      {showAccompanyBack && (
+        <button
+          type="button"
+          onClick={accompanyBack}
+          disabled={accompanyBusy}
+          className="ui-pill ui-pill--primary mb-2 mt-1"
+        >
+          {t('accompanyBack') || 'Acompanhar de volta'}
         </button>
       )}
       {time && <time className="block text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}

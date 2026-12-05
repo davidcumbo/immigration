@@ -3045,6 +3045,7 @@ const sw: Record<string, string> = {
   "orWord": "au",
   "noFollowers": "Bado hakuna wandani",
   "accompany": "Andamana",
+  "accompanyBack": "Andamana tena",
   "accompanying": "Unaandamana",
   "accompanyStarted": "Umeanza kuandamana",
   "accompanyStartedNamed": "Umeanza kuandamana na {{name}}",
