@@ -2,7 +2,11 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { ReviewSummary } from '../lib/specialistReviews';
 import { User, Users, MapPin, Calendar, Pencil, Grid, Share, Shield, Loader2, Briefcase, AlertCircle, MessageCircle, Bookmark, Video, Ticket, Sparkles, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane, Star, Clapperboard, Phone, Mail, LogIn, type LucideIcon } from 'lucide-react';
 import { ProfileVisitsPanel } from '../components/profile/ProfileVisitsPanel';
-import { fetchProfileVisitsCount } from '../lib/profileVisitsClient';
+import { ProfileVisitProofStack } from '../components/profile/ProfileVisitProofStack';
+import {
+  fetchProfileVisitProof,
+  fetchProfileVisitSummary,
+} from '../lib/profileVisitProof';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { HOME_FEED_LAYOUT } from '../components/HomeFeedShell';
 import { ContactProfileHeader, ContactProfileAction, type AvatarAccompany } from '../components/ContactProfileHeader';
@@ -319,11 +323,21 @@ export function ProfilePage() {
     displayName: profile?.full_name ?? profile?.username ?? null,
   });
 
-  const { data: visitsCount = 0 } = useQuery({
+  const { data: visitsSummary } = useQuery({
     queryKey: queryKeys.profiles.visitsCount(effectiveId || ''),
-    queryFn: () => fetchProfileVisitsCount(effectiveId as string),
+    queryFn: () => fetchProfileVisitSummary(effectiveId as string),
     enabled: !!effectiveId,
     staleTime: 1000 * 60,
+  });
+  const visitsCount = visitsSummary?.count ?? 0;
+  const visitsCountryKey = visitsSummary?.countryKey ?? '';
+  // Faces only re-fetch when the country set changes (new country in Visitas).
+  const { data: visitProofFaces = [] } = useQuery({
+    queryKey: queryKeys.profiles.visitProof(effectiveId || '', visitsCountryKey),
+    queryFn: () => fetchProfileVisitProof(effectiveId as string),
+    enabled: Boolean(effectiveId && visitsCountryKey),
+    staleTime: Infinity,
+    gcTime: 1000 * 60 * 60,
   });
 
   // The cover: the soonest upcoming events in this member's country — the community's calendar
@@ -1463,6 +1477,9 @@ export function ProfilePage() {
                   <MessageCircle size={20} />
                 </button>
               )}
+              optionsAside={visitProofFaces.length > 0
+                ? <ProfileVisitProofStack faces={visitProofFaces} />
+                : null}
               optionsLabel={t('userOptions') || 'Opções'}
               onBack={goBack}
               // Under the name: the leadership badge, else a listed specialist's first category,

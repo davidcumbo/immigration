@@ -167,6 +167,10 @@ describe('contact profile header', () => {
     expect(avatar).toContain("thanks: t('accompanyThanks') || 'Obrigado por acompanhar-me!',");
     expect(avatar).toContain(".catch(() => addToast(t('recSaveFailed') || 'Não foi possível guardar', 'error'));");
     expect(profile).toMatch(/sideAction=\{!isOwnProfile && \(\s*<button type="button" className="contact-profile-control ui-liquid" onClick=\{openConversation\}/);
+    expect(profile).toContain('optionsAside={visitProofFaces.length > 0');
+    expect(profile).toContain('<ProfileVisitProofStack');
+    expect(readSource('src/components/ContactProfileHeader.tsx')).toContain('optionsAside');
+    expect(readSource('src/components/contactProfile.css')).toContain('.contact-profile-visit-proof');
     // The actions are one list, so the five-circle rule counts exactly what is drawn.
     const actions = profile.slice(profile.indexOf('const rowActions = '), profile.indexOf('const { row: rowTabs'));
     expect(actions).toMatch(/isSpecialist && specialist && \(\s*<ContactProfileAction key="book" icon=\{<Calendar \/>\}/);

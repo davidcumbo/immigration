@@ -56,6 +56,10 @@ interface ContactProfileHeaderProps {
    */
   sideAction?: React.ReactNode;
   /**
+   * Tiny vertical strip immediately left of the "…" control (Visitas social-proof faces).
+   */
+  optionsAside?: React.ReactNode;
+  /**
    * The avatar IS the Acompanhar button (the owner, 2026-10-24) for a signed-in visitor: a tap
    * accompanies — a gear turns once round the ring, which then stays a plain glass ring in HIMMIH blue,
    * and a check is drawn in the middle with "Obrigado por acompanhar-me!" and fades — and the next
@@ -79,7 +83,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, userId, avatar, liveStoryIds, aboveAvatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, accompany, openTab, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, userId, avatar, liveStoryIds, aboveAvatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, optionsAside, accompany, openTab, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
@@ -188,6 +192,7 @@ export function ContactProfileHeader({ name, userId, avatar, liveStoryIds, above
         <div ref={container} className="contact-profile-options" onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
         }}>
+          {optionsAside}
           {options ? (
             <button ref={trigger} type="button" className="contact-profile-control ui-liquid" aria-label={optionsLabel} aria-expanded={open} aria-controls={optionsId} onClick={() => setOpen(!open)}>
               <MoreHorizontal size={22} />
