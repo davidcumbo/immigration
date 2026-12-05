@@ -158,7 +158,7 @@ export function ProfileStorySequence({
               />
               {story.media_type === 'video' && (
                 <span className="profile-story-sequence-play" aria-hidden="true">
-                  <Play size={12} fill="currentColor" />
+                  <Play size={9} fill="currentColor" />
                 </span>
               )}
               <span className="profile-story-sequence-count">

@@ -674,7 +674,8 @@ describe('the quote Panfilo.ai asks the member to accept, and the adjustment and
   it('offers "Atualizar" on a card past its token\'s life, which asks the server for the card again without a model turn', async () => {
     mocks.runPanfiloTool.mockResolvedValue({ status: 'confirmation_required', name: TASK.tool, args: TASK.args, token: 'token-fresh', expiresAt: 1_900_000_000_000, summary: TASK.summary });
     await render();
-    await propose({ ...TASK, expiresAt: Date.now() - 1 });
+    // Far past the mount clock — not Date.now()-1, which can still land after the frozen "now".
+    await propose({ ...TASK, expiresAt: 1 });
     expect(button('confirm')).toBeUndefined();
     expect(host.textContent).toContain('relocProposalExpired');
     await click('refresh');
@@ -687,7 +688,7 @@ describe('the quote Panfilo.ai asks the member to accept, and the adjustment and
   it('keeps the stale card and says why when the server will not prepare it again', async () => {
     mocks.runPanfiloTool.mockResolvedValue({ status: 'error', name: TASK.tool, code: 'not_found', message: 'Essa tarefa já não está no teu plano de ação.' });
     await render();
-    await propose({ ...TASK, expiresAt: Date.now() - 1 });
+    await propose({ ...TASK, expiresAt: 1 });
     await click('refresh');
     expect(cards()).toHaveLength(1);
     expect(notice()).toBe('Essa tarefa já não está no teu plano de ação.');
