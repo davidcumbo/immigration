@@ -63,7 +63,7 @@ export function recordDiscoveryEngagement(): void {
  * their own profile, or from a chat, says nothing about suggestions at all — counting it would
  * teach the cadence that every follow on the platform was its own doing.
  */
-const DISCOVERY_SURFACES = new Set(['home_feed', 'people', 'communities', 'stories', 'shorts', 'topics']);
+const DISCOVERY_SURFACES = new Set(['home_feed', 'people', 'communities', 'stories', 'shorts', 'topics', 'places']);
 
 export function isDiscoverySurface(surface: string | undefined): boolean {
   return Boolean(surface && DISCOVERY_SURFACES.has(surface));

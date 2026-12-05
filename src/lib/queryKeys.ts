@@ -130,6 +130,9 @@ export const queryKeys = {
     /** Live group themes for the discovery mix (Worker /api/feed/group-topics). */
     groupTopics: (viewerId: ViewerId, limit: number) =>
       [...viewerScoped(['feed', 'group-topics'], viewerId), limit] as const,
+    /** Visitas country cards for the discovery mix (Worker /api/feed/places-to-visit). */
+    placesToVisit: (viewerId: ViewerId, limit: number) =>
+      [...viewerScoped(['feed', 'places-to-visit'], viewerId), limit] as const,
     /** Authors with a live story — Avatar rings (Worker /api/stories/active-authors). */
     activeStoryAuthors: (viewerId: ViewerId) =>
       viewerScoped(['feed', 'active-story-authors'], viewerId),
@@ -210,6 +213,8 @@ export const queryKeys = {
         ? (['profiles', 'stories', profileId] as const)
         : (['profiles', 'stories', profileId, limit] as const)
     ),
+    /** Public Visitas count (Worker /api/profile/visits/count). */
+    visitsCount: (profileId: string) => ['profiles', 'visits-count', profileId] as const,
   },
 
   /**
@@ -322,6 +327,9 @@ export const queryKeys = {
     country: (countryId: string) => ['reference', 'country', countryId] as const,
     /** A country's map on its Destinos page (lib/geo/countryMap.ts), by ISO code — a static file. */
     countryMap: (code: string) => ['reference', 'country-map', code] as const,
+    /** Visitas visitors on the country Turismo tab (Worker /api/country/visitors). Viewer-scoped for blocks. */
+    countryVisitors: (viewerId: ViewerId, code: string) =>
+      [...viewerScoped(['reference', 'country-visitors', code.toUpperCase()], viewerId)] as const,
   },
 
   credits: {

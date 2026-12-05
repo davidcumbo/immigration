@@ -51,7 +51,7 @@ function derive(share: number, reasons: string[]): DiscoveryBudget {
   const minGap = clamp(Math.round(1 / targetShare) - 1, 2, 10);
   const maxBlocks = clamp(Math.ceil(targetShare * VIEW_ITEMS), 4, 16);
   const caps: Record<DiscoveryKind, number> = {
-    // People own most of the discovery budget — communities / stories / shorts / topics share the rest.
+    // People own most of the discovery budget — communities / stories / shorts / topics / places share the rest.
     people: Math.max(4, Math.round(maxBlocks * 0.75)),
     stories: Math.max(1, Math.round(maxBlocks * 0.15)),
     communities: Math.max(1, Math.round(maxBlocks * 0.15)),
@@ -60,6 +60,8 @@ function derive(share: number, reasons: string[]): DiscoveryBudget {
     shorts: targetShare >= 0.28 ? 2 : 1,
     // Coloured theme cards from group chats — a few per scroll, never more than communities.
     topics: Math.max(1, Math.round(maxBlocks * 0.12)),
+    // Visitas country cards — companions / destination / groups; same band as topics.
+    places: Math.max(1, Math.round(maxBlocks * 0.12)),
   };
   // Aggressive cadence → short wait (1–8 minutes).
   const cooldownMinutes = clamp(Math.round(1 + (DISCOVERY_SHARE_MAX - targetShare) * 18), 1, 8);

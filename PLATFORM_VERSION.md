@@ -2,12 +2,22 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.332** |
-| **Name** | **Suggestion notify cron on** |
+| **Version** | **1.0.333** |
+| **Name** | **Profile Visitas check-in** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.333 — Profile Visitas check-in
+
+- Profile metric + tab **Visitas**: places grouped by country (link to País)
+- Owner **Estou aqui**: device GPS → Worker reverse-geocode → `profile_visits` (≈800 m / name dedupe)
+- Browser talks only to Worker routes; migration `20261205110000_profile_visits.sql`
+- Home Feed card **Locais para visitar em {país}**: companions / group peers / destination ranking with social-proof avatars (`feed_places_to_visit`, `/api/feed/places-to-visit`)
+- Country page **Turismo** tab (`?tab=turismo`): visitors who checked in; Visitas country rows open that tab (`country_profile_visitors`)
+- People rail virality: more Visitas → higher distribution (`w_visits`), only for clean accounts (no ban/restriction signals, no bad specialist ratings)
+- Country heat: countries with more Visitas rise in “Locais para visitar” suggestions (`feed_places_to_visit` viral term)
 
 ## 1.0.332 — Suggestion notify cron on
 

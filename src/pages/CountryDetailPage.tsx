@@ -16,6 +16,7 @@ import { COUNTRY_GUIDES, type CountryGuide } from '../data/countryGuides';
 import { guideWord, loadGuideWords, type GuideWords } from '../lib/countryGuideWords';
 import { safeExternalHref } from '../lib/safeUrl';
 import { CountryCommunity } from '../components/countries/CountryCommunity';
+import { CountryVisitors } from '../components/countries/CountryVisitors';
 import { CountryMap } from '../components/countries/CountryMap';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import '../components/ui/listRows.css';
@@ -72,8 +73,10 @@ const GUIDE_VALUE_KEYS: Readonly<Record<string, string>> = {
 };
 
 const COMMUNITY_TAB = 'comunidade';
+const TURISMO_TAB = 'turismo';
 
 type SectionId = 'essentials' | 'agreements' | 'guide' | 'recommendations' | 'sources' | 'himmih';
+type CountryTab = 'overview' | 'turismo' | 'comunidade';
 
 function FactRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -107,17 +110,19 @@ function GuideCard({ title, children }: { title: string; children: React.ReactNo
 
 export function CountryDetailPage() {
   const { id = '' } = useParams();
-  // Two tabs: the overview, and the country's Comunidade groups — in the address (`?tab=comunidade`)
-  // so a link can open the groups and Back leaves the tab where it was.
+  // Tabs: overview, Turismo (Visitas visitors), Comunidade groups — in the address (`?tab=`)
+  // so a link can open a tab and Back leaves it where it was.
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  // The page is public (it is what search engines index), but the groups are members' business: the
-  // Comunidade tab — the only part that reads the database — is drawn only with a session. Without one,
-  // the tab and every link to it ask for the login instead (the way every other members' page does).
+  // The page is public (search engines index it). Turismo visitors are public Visitas check-ins.
+  // Comunidade groups remain members-only: without a session that tab asks for login.
   const { session } = useAuth();
-  const communityRequested = searchParams.get('tab') === COMMUNITY_TAB;
+  const tabParam = searchParams.get('tab');
+  const communityRequested = tabParam === COMMUNITY_TAB;
   const communityTab = Boolean(session) && communityRequested;
+  const turismoTab = tabParam === TURISMO_TAB && !communityTab;
+  const activeTab: CountryTab = communityTab ? 'comunidade' : turismoTab ? 'turismo' : 'overview';
   const code = id.toUpperCase();
   const { t, language: appLanguage } = useLanguage();
   const language = geoLanguage(appLanguage);
@@ -217,23 +222,44 @@ export function CountryDetailPage() {
         <div className="ui-segmented ui-segmented--fill country-tabs" role="tablist" aria-label={text.tabsLabel}>
           <button
             type="button" role="tab" id="country-tab-overview" aria-controls="country-panel"
-            aria-selected={!communityTab} onClick={() => setSearchParams({}, { replace: true })}
+            aria-selected={activeTab === 'overview'} onClick={() => setSearchParams({}, { replace: true })}
           >
             {text.tabOverview}
           </button>
           <button
+            type="button" role="tab" id="country-tab-turismo" aria-controls="country-panel"
+            aria-selected={activeTab === 'turismo'}
+            onClick={() => setSearchParams({ tab: TURISMO_TAB }, { replace: true })}
+          >
+            {text.tabTurismo}
+          </button>
+          <button
             type="button" role="tab" id="country-tab-community" aria-controls="country-panel"
-            aria-selected={communityTab}
+            aria-selected={activeTab === 'comunidade'}
             onClick={() => (session ? setSearchParams({ tab: COMMUNITY_TAB }, { replace: true }) : navigate('/auth', { state: { from: location } }))}
           >
             {text.tabCommunity}
           </button>
         </div>
 
-        <div id="country-panel" role="tabpanel" aria-labelledby={communityTab ? 'country-tab-community' : 'country-tab-overview'}>
-          {communityTab ? (
+        <div
+          id="country-panel"
+          role="tabpanel"
+          aria-labelledby={
+            activeTab === 'comunidade'
+              ? 'country-tab-community'
+              : activeTab === 'turismo'
+                ? 'country-tab-turismo'
+                : 'country-tab-overview'
+          }
+        >
+          {activeTab === 'comunidade' ? (
             <div className="country-community">
               <CountryCommunity code={code} countryName={name} text={text} />
+            </div>
+          ) : activeTab === 'turismo' ? (
+            <div className="country-community">
+              <CountryVisitors code={code} countryName={name} text={text} />
             </div>
           ) : (
           <>

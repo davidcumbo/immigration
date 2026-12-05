@@ -17,5 +17,10 @@ export function countryPagePath(code: string): string {
   return `/countries/${code.toLowerCase()}`;
 }
 
+/** Country Turismo tab — Visitas visitors for this country. */
+export function countryTurismoPath(code: string): string {
+  return `${countryPagePath(code)}?tab=turismo`;
+}
+
 /** Every country of the platform's ISO list, as the lower-case codes its pages use. */
 export const COUNTRY_PAGE_CODES: readonly string[] = Object.freeze(GEO_COUNTRIES.map((country) => country.code.toLowerCase()));

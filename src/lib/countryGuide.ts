@@ -203,8 +203,10 @@ export function subregionName(facts: CountryFacts, language: GeoLanguage): strin
 // ── The page's words ───────────────────────────────────────────────────────────────────────────
 
 export interface CountryGuideText {
-  tabsLabel: string; tabOverview: string; tabCommunity: string;
+  tabsLabel: string; tabOverview: string; tabCommunity: string; tabTurismo: string;
   communityEmpty: string; communityEmptyHint: string; communityError: string; communitySeeAll: string; communityGroupsOf: string;
+  turismoEmpty: string; turismoEmptyHint: string; turismoError: string;
+  turismoVisitorsOne: string; turismoVisitorsMany: string; turismoVisitorsOf: string;
   mapLabel: string;
   sectionsNav: string; navEssentials: string; navAgreements: string; navGuide: string; navRecommendations: string; navSources: string; navHimmih: string;
   countriesCount: string; continentsCount: string; guideBadge: string; notFound: string; backToList: string;
@@ -293,7 +295,7 @@ const BLOC_TEXT: Record<GeoLanguage, CountryGuideText['blocs']> = {
 const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
   pt: {
     mapLabel: 'Mapa de {country}',
-    tabsLabel: 'Separadores do país', tabOverview: 'Visão geral', tabCommunity: 'Comunidade', communityEmpty: 'Ainda não há grupos na Comunidade para este país.', communityEmptyHint: 'Os grupos aparecem aqui assim que forem criados na Comunidade.', communityError: 'Não foi possível carregar os grupos. Tente de novo dentro de momentos.', communitySeeAll: 'Ver toda a Comunidade', communityGroupsOf: 'Grupos — {country}',
+    tabsLabel: 'Separadores do país', tabOverview: 'Visão geral', tabCommunity: 'Comunidade', tabTurismo: 'Turismo', communityEmpty: 'Ainda não há grupos na Comunidade para este país.', communityEmptyHint: 'Os grupos aparecem aqui assim que forem criados na Comunidade.', communityError: 'Não foi possível carregar os grupos. Tente de novo dentro de momentos.', communitySeeAll: 'Ver toda a Comunidade', communityGroupsOf: 'Grupos — {country}', turismoEmpty: 'Ainda ninguém registou visitas neste país.', turismoEmptyHint: 'Quando membros tocarem em Estou aqui, aparecem aqui.', turismoError: 'Não foi possível carregar os visitantes. Tente de novo dentro de momentos.', turismoVisitorsOne: '1 visitante', turismoVisitorsMany: '{count} visitantes', turismoVisitorsOf: 'Visitantes — {country}',
     sectionsNav: 'Secções da página', navEssentials: 'Essenciais', navAgreements: 'Acordos', navGuide: 'Guia prático', navRecommendations: 'Recomendações', navSources: 'Fontes oficiais', navHimmih: 'Na HIMMIH TRIP',
     countriesCount: '{n} países', continentsCount: '{n} continentes', guideBadge: 'Guia', notFound: 'Este país não existe na lista ISO da plataforma.', backToList: 'Ver todos os países',
     essentials: 'Dados essenciais', capital: 'Capital', noCapital: 'Sem capital (cidade-estado ou região)', officialLanguages: 'Línguas oficiais', currency: 'Moeda', callingCode: 'Indicativo telefónico',
@@ -315,7 +317,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
   },
   en: {
     mapLabel: 'Map of {country}',
-    tabsLabel: 'Country tabs', tabOverview: 'Overview', tabCommunity: 'Community', communityEmpty: 'There are no Community groups for this country yet.', communityEmptyHint: 'Groups appear here as soon as they are created in the Community.', communityError: 'The groups could not be loaded. Please try again shortly.', communitySeeAll: 'See the whole Community', communityGroupsOf: 'Groups — {country}',
+    tabsLabel: 'Country tabs', tabOverview: 'Overview', tabCommunity: 'Community', tabTurismo: 'Travel', communityEmpty: 'There are no Community groups for this country yet.', communityEmptyHint: 'Groups appear here as soon as they are created in the Community.', communityError: 'The groups could not be loaded. Please try again shortly.', communitySeeAll: 'See the whole Community', communityGroupsOf: 'Groups — {country}', turismoEmpty: 'No one has recorded visits in this country yet.', turismoEmptyHint: 'When members tap I’m here, they appear here.', turismoError: 'Visitors could not be loaded. Please try again shortly.', turismoVisitorsOne: '1 visitor', turismoVisitorsMany: '{count} visitors', turismoVisitorsOf: 'Visitors — {country}',
     sectionsNav: 'Page sections', navEssentials: 'Key facts', navAgreements: 'Agreements', navGuide: 'Practical guide', navRecommendations: 'Recommendations', navSources: 'Official sources', navHimmih: 'On HIMMIH TRIP',
     countriesCount: '{n} countries', continentsCount: '{n} continents', guideBadge: 'Guide', notFound: 'This country is not in the platform\'s ISO list.', backToList: 'See all countries',
     essentials: 'Key facts', capital: 'Capital', noCapital: 'No capital (city-state or territory)', officialLanguages: 'Official languages', currency: 'Currency', callingCode: 'Calling code',
@@ -337,7 +339,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
   },
   es: {
     mapLabel: 'Mapa de {country}',
-    tabsLabel: 'Pestañas del país', tabOverview: 'Resumen', tabCommunity: 'Comunidad', communityEmpty: 'Todavía no hay grupos de la Comunidad para este país.', communityEmptyHint: 'Los grupos aparecen aquí en cuanto se crean en la Comunidad.', communityError: 'No se pudieron cargar los grupos. Inténtelo de nuevo en unos momentos.', communitySeeAll: 'Ver toda la Comunidad', communityGroupsOf: 'Grupos — {country}',
+    tabsLabel: 'Pestañas del país', tabOverview: 'Resumen', tabCommunity: 'Comunidad', tabTurismo: 'Turismo', communityEmpty: 'Todavía no hay grupos de la Comunidad para este país.', communityEmptyHint: 'Los grupos aparecen aquí en cuanto se crean en la Comunidad.', communityError: 'No se pudieron cargar los grupos. Inténtelo de nuevo en unos momentos.', communitySeeAll: 'Ver toda la Comunidad', communityGroupsOf: 'Grupos — {country}', turismoEmpty: 'Todavía nadie ha registrado visitas en este país.', turismoEmptyHint: 'Cuando los miembros toquen Estoy aquí, aparecerán aquí.', turismoError: 'No se pudieron cargar los visitantes. Inténtelo de nuevo en unos momentos.', turismoVisitorsOne: '1 visitante', turismoVisitorsMany: '{count} visitantes', turismoVisitorsOf: 'Visitantes — {country}',
     sectionsNav: 'Secciones de la página', navEssentials: 'Esenciales', navAgreements: 'Acuerdos', navGuide: 'Guía práctica', navRecommendations: 'Recomendaciones', navSources: 'Fuentes oficiales', navHimmih: 'En HIMMIH TRIP',
     countriesCount: '{n} países', continentsCount: '{n} continentes', guideBadge: 'Guía', notFound: 'Este país no está en la lista ISO de la plataforma.', backToList: 'Ver todos los países',
     essentials: 'Datos esenciales', capital: 'Capital', noCapital: 'Sin capital (ciudad-estado o territorio)', officialLanguages: 'Lenguas oficiales', currency: 'Moneda', callingCode: 'Prefijo telefónico',
@@ -359,7 +361,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
   },
   fr: {
     mapLabel: 'Carte : {country}',
-    tabsLabel: 'Onglets du pays', tabOverview: 'Vue d\'ensemble', tabCommunity: 'Communauté', communityEmpty: 'Il n\'y a pas encore de groupes de la Communauté pour ce pays.', communityEmptyHint: 'Les groupes apparaissent ici dès leur création dans la Communauté.', communityError: 'Impossible de charger les groupes. Réessayez dans quelques instants.', communitySeeAll: 'Voir toute la Communauté', communityGroupsOf: 'Groupes — {country}',
+    tabsLabel: 'Onglets du pays', tabOverview: 'Vue d\'ensemble', tabCommunity: 'Communauté', tabTurismo: 'Tourisme', communityEmpty: 'Il n\'y a pas encore de groupes de la Communauté pour ce pays.', communityEmptyHint: 'Les groupes apparaissent ici dès leur création dans la Communauté.', communityError: 'Impossible de charger les groupes. Réessayez dans quelques instants.', communitySeeAll: 'Voir toute la Communauté', communityGroupsOf: 'Groupes — {country}', turismoEmpty: 'Personne n\'a encore enregistré de visites dans ce pays.', turismoEmptyHint: 'Quand des membres touchent Je suis ici, ils apparaissent ici.', turismoError: 'Impossible de charger les visiteurs. Réessayez dans quelques instants.', turismoVisitorsOne: '1 visiteur', turismoVisitorsMany: '{count} visiteurs', turismoVisitorsOf: 'Visiteurs — {country}',
     sectionsNav: 'Sections de la page', navEssentials: 'L\'essentiel', navAgreements: 'Accords', navGuide: 'Guide pratique', navRecommendations: 'Recommandations', navSources: 'Sources officielles', navHimmih: 'Sur HIMMIH TRIP',
     countriesCount: '{n} pays', continentsCount: '{n} continents', guideBadge: 'Guide', notFound: 'Ce pays ne figure pas dans la liste ISO de la plateforme.', backToList: 'Voir tous les pays',
     essentials: 'L\'essentiel', capital: 'Capitale', noCapital: 'Pas de capitale (cité-État ou territoire)', officialLanguages: 'Langues officielles', currency: 'Monnaie', callingCode: 'Indicatif téléphonique',
@@ -381,7 +383,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
   },
   sw: {
     mapLabel: 'Ramani ya {country}',
-    tabsLabel: 'Vichupo vya nchi', tabOverview: 'Muhtasari', tabCommunity: 'Jumuiya', communityEmpty: 'Bado hakuna vikundi vya Jumuiya kwa nchi hii.', communityEmptyHint: 'Vikundi vinaonekana hapa mara tu vinapoundwa katika Jumuiya.', communityError: 'Vikundi havikuweza kupakiwa. Tafadhali jaribu tena baada ya muda mfupi.', communitySeeAll: 'Tazama Jumuiya nzima', communityGroupsOf: 'Vikundi — {country}',
+    tabsLabel: 'Vichupo vya nchi', tabOverview: 'Muhtasari', tabCommunity: 'Jumuiya', tabTurismo: 'Utalii', communityEmpty: 'Bado hakuna vikundi vya Jumuiya kwa nchi hii.', communityEmptyHint: 'Vikundi vinaonekana hapa mara tu vinapoundwa katika Jumuiya.', communityError: 'Vikundi havikuweza kupakiwa. Tafadhali jaribu tena baada ya muda mfupi.', communitySeeAll: 'Tazama Jumuiya nzima', communityGroupsOf: 'Vikundi — {country}', turismoEmpty: 'Bado hakuna aliyerekodi ziara katika nchi hii.', turismoEmptyHint: 'Wanachama wakibofya Niko hapa, wataonekana hapa.', turismoError: 'Wageni hawakuweza kupakiwa. Tafadhali jaribu tena baada ya muda mfupi.', turismoVisitorsOne: 'mgeni 1', turismoVisitorsMany: 'wageni {count}', turismoVisitorsOf: 'Wageni — {country}',
     sectionsNav: 'Sehemu za ukurasa', navEssentials: 'Mambo muhimu', navAgreements: 'Mikataba', navGuide: 'Mwongozo wa vitendo', navRecommendations: 'Mapendekezo', navSources: 'Vyanzo rasmi', navHimmih: 'Kwenye HIMMIH TRIP',
     countriesCount: 'Nchi {n}', continentsCount: 'Mabara {n}', guideBadge: 'Mwongozo', notFound: 'Nchi hii haimo kwenye orodha ya ISO ya jukwaa.', backToList: 'Tazama nchi zote',
     essentials: 'Mambo muhimu', capital: 'Mji mkuu', noCapital: 'Hakuna mji mkuu (dola-jiji au eneo)', officialLanguages: 'Lugha rasmi', currency: 'Sarafu', callingCode: 'Msimbo wa simu',

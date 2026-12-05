@@ -151,6 +151,16 @@ import {
   groupTopicsFeedDeps,
   handleGroupTopicsFeed,
 } from './feed/groupTopics';
+import {
+  PLACES_TO_VISIT_FEED_ROUTE,
+  placesToVisitFeedDeps,
+  handlePlacesToVisitFeed,
+} from './feed/placesToVisit';
+import {
+  COUNTRY_VISITORS_ROUTE,
+  countryVisitorsDeps,
+  handleCountryVisitors,
+} from './country/visitors';
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
@@ -252,6 +262,14 @@ import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
 import { GROUP_STORIES_ROUTE, handleGroupStories } from './groups/stories';
 import { PROFILE_STORIES_ROUTE, handleProfileStories } from './profile/stories';
+import {
+  PROFILE_VISITS_ROUTE,
+  PROFILE_VISITS_COUNT_ROUTE,
+  PROFILE_VISITS_CHECK_IN_ROUTE,
+  handleProfileVisitsList,
+  handleProfileVisitsCount,
+  handleProfileVisitsCheckIn,
+} from './profile/visits';
 import { CONFIG_BUNDLE_ROUTE, handleConfigBundle, type ConfigBundleEnv } from './configBundle';
 import { SESSION_PULSE_ROUTE, handleSessionPulse, sessionPulseEdgeOn, type SessionPulseEnv } from './session/pulse';
 import { invalidatePulseAfterSend } from './events/pulseEvents';
@@ -580,6 +598,7 @@ const POST_API_PATHS = new Set([
   CHAT_TICKET_ROUTE,
   CHAT_REVOKE_ROUTE,
   MENTORING_JOIN_ROUTE,
+  PROFILE_VISITS_CHECK_IN_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -603,6 +622,8 @@ const GET_API_PATHS = new Set([
   STORIES_ACTIVE_AUTHORS_ROUTE,
   REC_SUGGEST_ROUTE,
   GROUP_TOPICS_FEED_ROUTE,
+  PLACES_TO_VISIT_FEED_ROUTE,
+  COUNTRY_VISITORS_ROUTE,
   "/api/reference/geo",
   "/api/home/sidebar",
   HOME_PAGE_ROUTE,
@@ -610,6 +631,8 @@ const GET_API_PATHS = new Set([
   "/api/feed/page",
   "/api/profile/view",
   PROFILE_STORIES_ROUTE,
+  PROFILE_VISITS_ROUTE,
+  PROFILE_VISITS_COUNT_ROUTE,
   "/api/social/story-comments",
   "/api/business/suggestions",
   ORG_PAGE_ROUTE,
@@ -8087,6 +8110,23 @@ const handlers = {
           json,
         }));
       }
+      if (pathname === PLACES_TO_VISIT_FEED_ROUTE && request.method === "GET") {
+        return await handlePlacesToVisitFeed(request, url, placesToVisitFeedDeps(env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        }));
+      }
+      if (pathname === COUNTRY_VISITORS_ROUTE && request.method === "GET") {
+        return await handleCountryVisitors(request, url, countryVisitorsDeps(env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+          clientIp: (req) => req.headers.get("CF-Connecting-IP") ?? "anon",
+        }));
+      }
       if (pathname === "/api/reference/geo" && request.method === "GET") {
         return await handleReferenceGeo(request, env);
       }
@@ -8119,6 +8159,15 @@ const handlers = {
       if (pathname === MENTORING_JOIN_ROUTE && request.method === "POST") {
         return await handleMentoringJoin(request, env, mentoringDeps(env, ctx));
       }
+      if (pathname === PROFILE_VISITS_CHECK_IN_ROUTE && request.method === "POST") {
+        return await handleProfileVisitsCheckIn(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+          readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+        });
+      }
       if (pathname === MENTORING_UPCOMING_ROUTE && request.method === "GET") {
         return await handleMentoringUpcoming(request, env, mentoringDeps(env, ctx));
       }
@@ -8139,6 +8188,26 @@ const handlers = {
           getUserId: (token) => getUserId(token, env),
           allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
           json,
+        });
+      }
+      if (pathname === PROFILE_VISITS_ROUTE && request.method === "GET") {
+        return await handleProfileVisitsList(request, url, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+          clientIp: (req) => req.headers.get("CF-Connecting-IP") ?? "anon",
+          readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+        });
+      }
+      if (pathname === PROFILE_VISITS_COUNT_ROUTE && request.method === "GET") {
+        return await handleProfileVisitsCount(request, url, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+          clientIp: (req) => req.headers.get("CF-Connecting-IP") ?? "anon",
+          readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
         });
       }
       if (pathname === "/api/social/story-comments" && request.method === "GET") {
