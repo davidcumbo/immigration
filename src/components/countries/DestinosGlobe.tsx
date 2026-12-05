@@ -4,6 +4,7 @@ import {
   Map as MapLibreMap,
   Marker,
   setWorkerUrl,
+  type FilterSpecification,
   type StyleSpecification,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -14,6 +15,12 @@ import type { GeoLanguage } from '../../lib/geo/types';
 import './destinosGlobe.css';
 
 setWorkerUrl(maplibreWorkerUrl);
+
+const COUNTRY_SOURCE = 'destinos-countries';
+const COUNTRY_FILL = 'destinos-country-fill';
+const COUNTRY_LINE = 'destinos-country-line';
+/** Platform accent — the viewed country is delimited in this blue on the globe. */
+const ACTIVE_COUNTRY_BLUE = '#1d9bf0';
 
 const OSM_FALLBACK_STYLE: StyleSpecification = {
   version: 8,
@@ -29,10 +36,15 @@ const OSM_FALLBACK_STYLE: StyleSpecification = {
   layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
 };
 
-function styleUrl(): string | StyleSpecification {
+function maptilerKey(): string {
   const env = (import.meta as { env?: Record<string, string | undefined> }).env;
   const key = typeof env?.VITE_MAPTILER_KEY === 'string' ? env.VITE_MAPTILER_KEY.trim() : '';
-  if (key.length < 8) return OSM_FALLBACK_STYLE;
+  return key.length >= 8 ? key : '';
+}
+
+function styleUrl(): string | StyleSpecification {
+  const key = maptilerKey();
+  if (!key) return OSM_FALLBACK_STYLE;
   return `https://api.maptiler.com/maps/hybrid/style.json?key=${encodeURIComponent(key)}`;
 }
 
@@ -47,10 +59,63 @@ function setupSky(map: MapLibreMap): void {
   });
 }
 
+function activeCountryFilter(iso: string): FilterSpecification {
+  return [
+    'all',
+    ['==', ['get', 'level'], 0],
+    ['any',
+      ['==', ['get', 'iso_a2'], iso],
+      ['==', ['downcase', ['to-string', ['get', 'iso_a2']]], iso.toLowerCase()],
+    ],
+  ];
+}
+
+/** Blue fill + outline for the country being viewed (MapTiler countries tiles). */
+function syncActiveCountryOutline(map: MapLibreMap, code: string): void {
+  const key = maptilerKey();
+  if (!key || !map.isStyleLoaded()) return;
+  const iso = code.toUpperCase();
+  const filter = activeCountryFilter(iso);
+
+  if (!map.getSource(COUNTRY_SOURCE)) {
+    map.addSource(COUNTRY_SOURCE, {
+      type: 'vector',
+      url: `https://api.maptiler.com/tiles/countries/tiles.json?key=${encodeURIComponent(key)}`,
+    });
+    map.addLayer({
+      id: COUNTRY_FILL,
+      type: 'fill',
+      source: COUNTRY_SOURCE,
+      'source-layer': 'administrative',
+      filter,
+      paint: {
+        'fill-color': ACTIVE_COUNTRY_BLUE,
+        'fill-opacity': 0.22,
+      },
+    });
+    map.addLayer({
+      id: COUNTRY_LINE,
+      type: 'line',
+      source: COUNTRY_SOURCE,
+      'source-layer': 'administrative',
+      filter,
+      paint: {
+        'line-color': ACTIVE_COUNTRY_BLUE,
+        'line-width': 2.75,
+        'line-opacity': 0.98,
+      },
+    });
+    return;
+  }
+  if (map.getLayer(COUNTRY_FILL)) map.setFilter(COUNTRY_FILL, filter);
+  if (map.getLayer(COUNTRY_LINE)) map.setFilter(COUNTRY_LINE, filter);
+}
+
 function flagPinElement(code: string, name: string, active: boolean): HTMLElement {
   const root = document.createElement('button');
   root.type = 'button';
   root.className = `destinos-globe-pin${active ? ' destinos-globe-pin--active' : ''}`;
+  root.dataset.country = code;
   root.setAttribute('aria-label', name);
 
   const flag = document.createElement('span');
@@ -84,7 +149,8 @@ export interface DestinosGlobeProps {
 
 /**
  * Destinos pull-down view: a rotatable satellite globe with flag pins at each
- * capital. MapTiler hybrid when `VITE_MAPTILER_KEY` is set; OSM raster otherwise.
+ * capital. The viewed country is outlined in the platform blue. MapTiler hybrid
+ * when `VITE_MAPTILER_KEY` is set; OSM raster otherwise.
  */
 export function DestinosGlobe({
   activeCode,
@@ -97,6 +163,8 @@ export function DestinosGlobe({
   const markersRef = useRef<Marker[]>([]);
   const onSelectRef = useRef(onSelectCountry);
   onSelectRef.current = onSelectCountry;
+  const activeCodeRef = useRef(activeCode);
+  activeCodeRef.current = activeCode;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -132,11 +200,12 @@ export function DestinosGlobe({
 
       const lang = geoLanguage(language) as GeoLanguage;
       const markers: Marker[] = [];
+      const current = activeCodeRef.current.toUpperCase();
       for (const [code, coords] of Object.entries(CAPITAL_COORDS)) {
         const country = countryByCode(code);
         if (!country) continue;
         const name = country.names[lang] || country.names.en || code;
-        const el = flagPinElement(code, name, code === activeCode.toUpperCase());
+        const el = flagPinElement(code, name, code === current);
         el.addEventListener('click', (event) => {
           event.stopPropagation();
           onSelectRef.current?.(code);
@@ -147,6 +216,12 @@ export function DestinosGlobe({
         markers.push(marker);
       }
       markersRef.current = markers;
+
+      try {
+        syncActiveCountryOutline(map, current);
+      } catch (err) {
+        console.error('[DestinosGlobe] country outline', err);
+      }
 
       if (active) {
         map.easeTo({ center: [active[1], active[0]], zoom: 3.1, duration: 900 });
@@ -163,6 +238,27 @@ export function DestinosGlobe({
     // Mount once per open — recreating would restart the globe animation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Country change while the globe stays open: move camera, retarget blue outline, refresh pins.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const iso = activeCode.toUpperCase();
+    for (const marker of markersRef.current) {
+      const el = marker.getElement();
+      const code = el.dataset.country || '';
+      el.classList.toggle('destinos-globe-pin--active', code === iso);
+    }
+    try {
+      syncActiveCountryOutline(map, iso);
+    } catch (err) {
+      console.error('[DestinosGlobe] country outline sync', err);
+    }
+    const coords = capitalCoords(iso);
+    if (coords) {
+      map.easeTo({ center: [coords[1], coords[0]], zoom: 3.1, duration: 700 });
+    }
+  }, [activeCode]);
 
   return (
     <div className={`destinos-globe${className ? ` ${className}` : ''}`}>

@@ -77,7 +77,8 @@ describe('strategic SEO surface stays public', () => {
     expect(page).toContain('const communityTab = Boolean(session) && communityRequested;');
     expect(page).toContain('if (!session && communityRequested) return <Navigate to="/auth" replace state={{ from: location }} />;');
     expect(page).toContain("navigate('/auth', { state: { from: location } })");
-    expect(page).toContain("backTo={session ? '/countries' : '/'}");
+    // Back on the capa: signed-in members return to Destinos; visitors to home.
+    expect(page).toContain("const backTo = session ? '/countries' : '/'");
   });
 
   it('keeps the blog article deep link public via its own slug check, not the bare list path', () => {

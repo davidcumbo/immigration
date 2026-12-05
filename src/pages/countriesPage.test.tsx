@@ -172,6 +172,24 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('.country-hero-slogan')).not.toBeNull();
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('DestinosGlobe');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('vertical-perspective');
+    // Capa to top; whole card translates; create-trip in footer; pin tap keeps sheet open.
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("setSheetSnap('full')");
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('keepGlobeOpenOnNavigate');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("addEventListener('touchmove'");
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-globe-sheet--full');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('SHEET_FULL_VH = 100');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('translate3d');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-globe-sheet-card');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-create-dock');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('destinos-country-line');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('#1d9bf0');
+    expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--full');
+    expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet-card');
+    expect(readSource('src/pages/countryDetail.css')).toContain('.country-create-dock');
+    expect(readSource('src/pages/countryDetail.css')).toContain('.country-hero-back');
+    expect(readSource('src/App.tsx')).toContain('isCountryDetailRoute');
+    expect(host.querySelector('.country-hero-back')).not.toBeNull();
+    expect(host.querySelector('.country-create-trip')?.textContent).toMatch(/viagem|trip|voyage|viaje/i);
     expect(host.querySelectorAll('.country-hero-action').length).toBe(2);
     const flag = host.querySelector('.country-hero-flag img')!;
     expect(flag.getAttribute('src')).toBe('https://flagcdn.com/w80/pt.png');
@@ -242,7 +260,7 @@ describe('Destinos: a country\'s page', () => {
     expect(host.textContent).toContain('Lisboa');
     expect(host.textContent).toContain('Guia prático');
     expect(host.querySelector('#country-recommendations')).not.toBeNull();
-    expect(host.querySelector('a[aria-label="Back"]')?.getAttribute('href')).toBe('/');
+    expect(host.querySelector('a.country-hero-back')?.getAttribute('href')).toBe('/');
     expect(host.querySelector('[data-testid="login"]')).toBeNull();
 
     act(() => { (tabs[2] as HTMLButtonElement).click(); });

@@ -8,6 +8,7 @@ import { applyHeadSeo } from '../lib/pageHead';
 import { removeSeoStatic } from '../lib/bootSplash';
 import { buildCountryHeadSeo } from '../lib/countryPage';
 import { PageHeader } from '../components/ui/PageHeader';
+import { hasAppHistory } from '../hooks/useGoBack';
 import { countryByCode, geoLanguage } from '../lib/geo/countries';
 import {
   CONTINENT_LABEL, capitalName, flagEmoji, countryBlocs, countryFacts, countryGuideText, countryRecommendations, currencyNames,
@@ -37,6 +38,15 @@ import './countryDetail.css';
 
 const HERO_PULL_MAX = 168;
 const HERO_PULL_OPEN = 88;
+/** Globe sheet: the whole country card translates (not height-squeezed capa). */
+const SHEET_PEEK_VH = 58;
+const SHEET_FULL_VH = 100;
+/** How far down (vh) the card sits in peek — globe shows above. */
+const SHEET_PEEK_OFFSET_VH = SHEET_FULL_VH - SHEET_PEEK_VH;
+const SHEET_CLOSE_DRAG_PX = 120;
+const SHEET_SNAP_DRAG_PX = 72;
+
+type GlobeSheetSnap = 'peek' | 'full';
 
 /**
  * A country's own page (the owner, 2026-10-29: "os detalhes dos países deve ser dentro duma página
@@ -159,9 +169,21 @@ export function CountryDetailPage() {
   const [heroSaved, setHeroSaved] = React.useState(false);
   const [saveBusy, setSaveBusy] = React.useState(false);
   const [globeOpen, setGlobeOpen] = React.useState(false);
+  const [sheetSnap, setSheetSnap] = React.useState<GlobeSheetSnap>('full');
+  /** Finger delta while dragging the card (positive = down). 0 when idle. */
+  const [sheetDragY, setSheetDragY] = React.useState(0);
   const [pullPx, setPullPx] = React.useState(0);
   const pullStartY = React.useRef<number | null>(null);
   const pullDragging = React.useRef(false);
+  const sheetStartY = React.useRef<number | null>(null);
+  const sheetDragging = React.useRef(false);
+  const sheetStartSnap = React.useRef<GlobeSheetSnap>('full');
+  const sheetBodyRef = React.useRef<HTMLDivElement | null>(null);
+  const sheetRef = React.useRef<HTMLDivElement | null>(null);
+  const sheetSnapRef = React.useRef<GlobeSheetSnap>('full');
+  /** Pin tap on the globe: keep the sheet open while the country route changes. */
+  const keepGlobeOpenOnNavigate = React.useRef(false);
+  sheetSnapRef.current = sheetSnap;
 
   const savedCountryQuery = useQuery({
     ...sensitiveQueryOptions(),
@@ -185,11 +207,91 @@ export function CountryDetailPage() {
   }, [savedCountryQuery.data?.savedItemId, code]);
 
   React.useEffect(() => {
+    if (keepGlobeOpenOnNavigate.current) {
+      keepGlobeOpenOnNavigate.current = false;
+      // Stay on the globe with the sheet open; peek so the blue outline stays visible.
+      setSheetSnap('peek');
+      setSheetDragY(0);
+      setPullPx(0);
+      sheetStartY.current = null;
+      sheetDragging.current = false;
+      return;
+    }
     setGlobeOpen(false);
+    setSheetSnap('full');
+    setSheetDragY(0);
     setPullPx(0);
     pullStartY.current = null;
     pullDragging.current = false;
+    sheetStartY.current = null;
+    sheetDragging.current = false;
   }, [code]);
+
+  // Non-passive listeners: the whole country card translates; browser must not steal the gesture as scroll.
+  // Must stay above early returns (hooks order).
+  React.useEffect(() => {
+    if (!globeOpen) return undefined;
+    const el = sheetRef.current;
+    if (!el) return undefined;
+    let lastDragY = 0;
+    const peekOffsetPx = () => (window.innerHeight * SHEET_PEEK_OFFSET_VH) / 100;
+    const baseOffsetPx = (snap: GlobeSheetSnap) => (snap === 'full' ? 0 : peekOffsetPx());
+    const onStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const body = sheetBodyRef.current;
+      if (body && event.target instanceof Node && body.contains(event.target) && body.scrollTop > 0) {
+        sheetStartY.current = null;
+        return;
+      }
+      sheetStartY.current = event.touches[0].clientY;
+      sheetDragging.current = false;
+      sheetStartSnap.current = sheetSnapRef.current;
+      lastDragY = 0;
+    };
+    const onMove = (event: TouchEvent) => {
+      if (sheetStartY.current == null || event.touches.length !== 1) return;
+      const delta = event.touches[0].clientY - sheetStartY.current;
+      if (!sheetDragging.current && Math.abs(delta) < 8) return;
+      sheetDragging.current = true;
+      // Finger down → card down; clamp so the card cannot fly above the top.
+      const start = baseOffsetPx(sheetStartSnap.current);
+      lastDragY = Math.round(Math.max(-start, delta));
+      setSheetDragY(lastDragY);
+      if (event.cancelable) event.preventDefault();
+    };
+    const onEnd = () => {
+      if (!sheetDragging.current || sheetStartY.current == null) {
+        sheetStartY.current = null;
+        sheetDragging.current = false;
+        setSheetDragY(0);
+        return;
+      }
+      // lastDragY > 0 = finger down (card lowers); < 0 = finger up (card rises).
+      const drag = lastDragY;
+      const from = sheetStartSnap.current;
+      if (from === 'peek' && drag <= -SHEET_SNAP_DRAG_PX) {
+        setSheetSnap('full');
+      } else if (from === 'full' && drag >= SHEET_SNAP_DRAG_PX && drag < SHEET_CLOSE_DRAG_PX) {
+        setSheetSnap('peek');
+      } else if (drag >= SHEET_CLOSE_DRAG_PX || (from === 'peek' && drag >= SHEET_SNAP_DRAG_PX)) {
+        setGlobeOpen(false);
+        setSheetSnap('full');
+      }
+      setSheetDragY(0);
+      sheetStartY.current = null;
+      sheetDragging.current = false;
+    };
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+    };
+  }, [globeOpen]);
 
   // On its own path the page owns the head (App's usePageTitle leaves /countries/<code> alone): the
   // same title, canonical, share card and Country data the server wrote into the static page, in the
@@ -305,6 +407,8 @@ export function CountryDetailPage() {
       return;
     }
     if (pullPx >= HERO_PULL_OPEN) {
+      setSheetSnap('full');
+      setSheetDragY(0);
       setGlobeOpen(true);
       setPullPx(0);
     } else {
@@ -313,10 +417,45 @@ export function CountryDetailPage() {
     pullStartY.current = null;
     pullDragging.current = false;
   };
+
   const closeGlobe = () => {
     setGlobeOpen(false);
+    setSheetSnap('full');
+    setSheetDragY(0);
     setPullPx(0);
   };
+
+  const backTo = session ? '/countries' : '/';
+  const goBack = (event?: React.MouseEvent) => {
+    if (globeOpen) {
+      event?.preventDefault();
+      closeGlobe();
+      return;
+    }
+    if (hasAppHistory()) {
+      event?.preventDefault();
+      navigate(-1);
+    }
+  };
+
+  const openCreateTrip = () => {
+    const message = countryTravelPanfiloMessage(name, language);
+    const start = panfiloStartState(message);
+    if (!session) {
+      navigate('/auth', { state: { from: { pathname: '/my-journey', state: start } } });
+      return;
+    }
+    navigate('/my-journey', { state: start });
+  };
+
+  // Whole country card: fixed height, translateY moves capa + facts together.
+  const liveSheetTranslateY = (() => {
+    if (!globeOpen || typeof window === 'undefined') return 0;
+    const peekPx = (window.innerHeight * SHEET_PEEK_OFFSET_VH) / 100;
+    const base = (sheetDragY !== 0 ? sheetStartSnap.current : sheetSnap) === 'full' ? 0 : peekPx;
+    if (sheetDragY === 0) return base;
+    return Math.max(0, Math.min(window.innerHeight * 1.08, base + sheetDragY));
+  })();
 
   const index: Array<[SectionId, string]> = [
     ['essentials', text.navEssentials],
@@ -330,6 +469,15 @@ export function CountryDetailPage() {
     event.preventDefault();
     document.getElementById(`country-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  const createTripDock = (
+    <div className={`country-create-dock${globeOpen ? ' country-create-dock--globe' : ''}`}>
+      <button type="button" className="country-create-trip" onClick={openCreateTrip}>
+        <Plus size={18} aria-hidden />
+        <span>{t('countryCreateTrip') || 'Criar uma nova viagem'}</span>
+      </button>
+    </div>
+  );
 
   const heroBlock = (
     <header
@@ -366,6 +514,16 @@ export function CountryDetailPage() {
           {slogan ? <p className="country-hero-slogan">{slogan}</p> : null}
         </div>
       </div>
+      {/* Back + save/share sit on the capa; create-trip stays in the footer. */}
+      <Link
+        to={globeOpen ? countryPagePath(code) : backTo}
+        replace={!globeOpen}
+        className="country-hero-back"
+        aria-label={t('back') || 'Voltar'}
+        onClick={goBack}
+      >
+        <ChevronLeft size={22} aria-hidden />
+      </Link>
       <div className="country-hero-actions">
         <button
           type="button"
@@ -390,77 +548,59 @@ export function CountryDetailPage() {
   );
 
   if (globeOpen) {
+    const sheetDraggingLive = sheetDragY !== 0;
+    const sheetNearFull = liveSheetTranslateY < 24;
     return (
       <div className="country-globe-stage" data-always-dark>
         <DestinosGlobe
           activeCode={code}
           language={language}
           onSelectCountry={(next) => {
-            if (next === code) return;
+            if (next.toUpperCase() === code.toUpperCase()) return;
+            keepGlobeOpenOnNavigate.current = true;
             navigate(countryPagePath(next));
           }}
         />
-        <button
-          type="button"
-          className="country-globe-back"
-          aria-label={t('back') || 'Voltar'}
-          onClick={closeGlobe}
+        <div
+          ref={sheetRef}
+          className={`country-globe-sheet${sheetNearFull ? ' country-globe-sheet--full' : ' country-globe-sheet--peek'}${sheetDraggingLive ? ' country-globe-sheet--dragging' : ''}`}
+          style={{ transform: `translate3d(0, ${liveSheetTranslateY}px, 0)` }}
         >
-          <ChevronLeft size={22} aria-hidden />
-        </button>
-        <div className="country-globe-sheet">
-          {heroBlock}
-          <div className="country-globe-sheet-body">
-            <dl className="country-quick">
-              <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
-              <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
-              <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
-              <div>
-                <dt>{text.visitors}</dt>
-                <dd>
-                  <button
-                    type="button"
-                    className="country-quick-visitors"
-                    onClick={() => {
-                      closeGlobe();
-                      setSearchParams({ tab: TURISMO_TAB }, { replace: true });
-                    }}
-                    aria-label={text.tabTurismo}
-                  >
-                    {formatCount(visitorsQuery.data?.total ?? 0, language)}
-                  </button>
-                </dd>
-              </div>
-            </dl>
+          <div className="country-globe-sheet-card" key={code}>
+            {heroBlock}
+            <div className="country-globe-sheet-body" ref={sheetBodyRef}>
+              <dl className="country-quick">
+                <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
+                <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
+                <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
+                <div>
+                  <dt>{text.visitors}</dt>
+                  <dd>
+                    <button
+                      type="button"
+                      className="country-quick-visitors"
+                      onClick={() => {
+                        closeGlobe();
+                        setSearchParams({ tab: TURISMO_TAB }, { replace: true });
+                      }}
+                      aria-label={text.tabTurismo}
+                    >
+                      {formatCount(visitorsQuery.data?.total ?? 0, language)}
+                    </button>
+                  </dd>
+                </div>
+              </dl>
+            </div>
           </div>
         </div>
-        <div className="country-globe-dock">
-          <button
-            type="button"
-            className="country-globe-create"
-            onClick={() => {
-              const message = countryTravelPanfiloMessage(name, language);
-              const start = panfiloStartState(message);
-              if (!session) {
-                navigate('/auth', { state: { from: { pathname: '/my-journey', state: start } } });
-                return;
-              }
-              navigate('/my-journey', { state: start });
-            }}
-          >
-            <Plus size={18} aria-hidden />
-            <span>{t('countryCreateTrip') || 'Criar uma nova viagem'}</span>
-          </button>
-        </div>
+        {createTripDock}
       </div>
     );
   }
 
   return (
-    <div className="ui-page min-h-screen bg-background text-foreground">
-      <div className="country-page relative z-10 mx-auto px-1 pb-32 sm:px-4">
-        <PageHeader backTo={session ? '/countries' : '/'} title={name} />
-
+    <div className="country-page-shell min-h-screen bg-background text-foreground">
+      <div className="country-page relative z-10 mx-auto px-1 pb-36 sm:px-4">
         {heroBlock}
         <dl className="country-quick">
           <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
@@ -680,6 +820,7 @@ export function CountryDetailPage() {
 
         <p className="country-sources">{text.sources}</p>
       </div>
+      {createTripDock}
     </div>
   );
 }
