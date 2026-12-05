@@ -204,10 +204,13 @@ describe('Destinos: a country\'s page', () => {
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('chooseVisibleDestinosPins');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('syncGlobePinVisibility');
     expect(readSource('src/lib/destinosGlobePins.ts')).toContain('minAreaForGlobeZoom');
-    // Platform-wide: POI teardrops hidden; static stills use satellite (no baked pins).
+    // Platform-wide: pure satellite, vivid/sharp raster; no POI teardrops.
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('declutterHybridStyle');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('enhanceSatelliteImagery');
     expect(readSource('src/lib/maptilerPlatform.ts')).toContain('isPlatformPoiLayerId');
+    expect(readSource('src/lib/maptilerPlatform.ts')).toContain("MAPTILER_INTERACTIVE_STYLE = 'satellite'");
     expect(readSource('src/lib/maptilerPlatform.ts')).toContain("MAPTILER_STATIC_STYLE = 'satellite'");
+    expect(readSource('src/lib/maptilerPlatform.ts')).toContain('SATELLITE_RASTER_ENHANCE');
     expect(readSource('src/lib/placeFeedCover.ts')).toContain('MAPTILER_STATIC_STYLE');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--full');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--mini');

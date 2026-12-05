@@ -22,8 +22,10 @@ import { chooseVisibleDestinosPins } from '../../lib/destinosGlobePins';
 import { SHEET_MINI_VH, SHEET_PEEK_VH } from '../../lib/destinosGlobeSheet';
 import {
   MAPTILER_INTERACTIVE_STYLE,
+  SATELLITE_RASTER_ENHANCE,
   maptilerStyleUrl,
   platformPoiLayerIds,
+  satelliteRasterLayerIds,
 } from '../../lib/maptilerPlatform';
 import { CAPITAL_COORDS, capitalCoords } from '../../lib/geo/capitalCoords.generated';
 import { countryByCode, geoLanguage } from '../../lib/geo/countries';
@@ -69,7 +71,7 @@ function maptilerKey(): string {
 function styleUrl(): string | StyleSpecification {
   const key = maptilerKey();
   if (!key) return OSM_FALLBACK_STYLE;
-  // Hybrid = high-quality satellite + place labels; POI layers are stripped below.
+  // Pure satellite — vivid imagery; no street/POI overlay.
   return maptilerStyleUrl(MAPTILER_INTERACTIVE_STYLE, key);
 }
 
@@ -95,6 +97,28 @@ function declutterHybridStyle(map: MapLibreMap): void {
       map.setLayoutProperty(id, 'visibility', 'none');
     } catch {
       /* layer may not support visibility */
+    }
+  }
+}
+
+/** Make satellite rasters sharper and more colourful (platform-wide look). */
+function enhanceSatelliteImagery(map: MapLibreMap): void {
+  const style = map.getStyle();
+  if (!style?.layers) return;
+  const ids = satelliteRasterLayerIds(style.layers);
+  const targets = ids.length > 0
+    ? ids
+    : style.layers.filter((layer) => layer.type === 'raster').map((layer) => layer.id);
+  for (const id of targets) {
+    if (!map.getLayer(id)) continue;
+    try {
+      map.setPaintProperty(id, 'raster-saturation', SATELLITE_RASTER_ENHANCE.saturation);
+      map.setPaintProperty(id, 'raster-contrast', SATELLITE_RASTER_ENHANCE.contrast);
+      map.setPaintProperty(id, 'raster-brightness-min', SATELLITE_RASTER_ENHANCE.brightnessMin);
+      map.setPaintProperty(id, 'raster-brightness-max', SATELLITE_RASTER_ENHANCE.brightnessMax);
+      map.setPaintProperty(id, 'raster-resampling', 'linear');
+    } catch {
+      /* layer may not support these paints */
     }
   }
 }
@@ -354,8 +378,8 @@ export interface DestinosGlobeProps {
  * Destinos pull-down view: a rotatable satellite globe with flag pins at
  * capitals. First open centres the country; a second pull (mini sheet) zooms
  * out to the space sphere (atmosphere + stars). The viewed country is
- * delimited only by the blue map outline (not the pin). MapTiler hybrid when
- * `VITE_MAPTILER_KEY` is set; OSM raster otherwise.
+ * delimited only by the blue map outline (not the pin). MapTiler satellite
+ * (vivid / sharp) when `VITE_MAPTILER_KEY` is set; OSM raster otherwise.
  */
 export function DestinosGlobe({
   activeCode,
@@ -390,6 +414,8 @@ export function DestinosGlobe({
       pitch: 0,
       bearing: 0,
       attributionControl: false,
+      // Retina tiles → sharper satellite on phones.
+      pixelRatio: Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 2) : 2, 3),
       // Drag the sphere; the country sheet owns vertical pull.
       dragRotate: true,
       pitchWithRotate: false,
@@ -411,6 +437,7 @@ export function DestinosGlobe({
         map.setProjection({ type: 'globe' });
         setupSky(map);
         declutterHybridStyle(map);
+        enhanceSatelliteImagery(map);
       } catch (err) {
         console.error('[DestinosGlobe] projection/sky', err);
         try {
@@ -418,6 +445,7 @@ export function DestinosGlobe({
             type: ['interpolate', ['linear'], ['zoom'], 4, 'vertical-perspective', 7, 'mercator'],
           });
           setupSky(map);
+          enhanceSatelliteImagery(map);
         } catch { /* ignore */ }
       }
 
@@ -464,9 +492,12 @@ export function DestinosGlobe({
     map.on('zoom', refreshPins);
     map.on('moveend', refreshPins);
     map.on('zoomend', refreshPins);
-    // Style can reload (token / network); keep POI layers off.
+    // Style can reload (token / network); keep POIs off and satellite vivid.
     map.on('styledata', () => {
-      try { declutterHybridStyle(map); } catch { /* ignore */ }
+      try {
+        declutterHybridStyle(map);
+        enhanceSatelliteImagery(map);
+      } catch { /* ignore */ }
     });
 
     mapRef.current = map;

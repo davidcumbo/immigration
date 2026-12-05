@@ -2,17 +2,21 @@ import { describe, expect, it } from 'vitest';
 import {
   MAPTILER_INTERACTIVE_STYLE,
   MAPTILER_STATIC_STYLE,
+  SATELLITE_RASTER_ENHANCE,
   isPlatformPoiLayerId,
   maptilerStaticStillUrl,
   maptilerStyleUrl,
   platformPoiLayerIds,
+  satelliteRasterLayerIds,
 } from './maptilerPlatform';
 
 describe('maptilerPlatform styles', () => {
-  it('keeps interactive hybrid and static satellite (no baked POIs)', () => {
-    expect(MAPTILER_INTERACTIVE_STYLE).toBe('hybrid');
+  it('uses pure satellite for interactive and static (no baked POIs)', () => {
+    expect(MAPTILER_INTERACTIVE_STYLE).toBe('satellite');
     expect(MAPTILER_STATIC_STYLE).toBe('satellite');
-    expect(maptilerStyleUrl('hybrid', 'key12345')).toContain('/maps/hybrid/style.json?key=key12345');
+    expect(maptilerStyleUrl('satellite', 'key12345')).toContain('/maps/satellite/style.json?key=key12345');
+    expect(SATELLITE_RASTER_ENHANCE.saturation).toBeGreaterThan(0);
+    expect(SATELLITE_RASTER_ENHANCE.contrast).toBeGreaterThan(0);
     expect(
       maptilerStaticStillUrl({
         style: MAPTILER_STATIC_STYLE,
@@ -26,6 +30,16 @@ describe('maptilerPlatform styles', () => {
     ).toBe(
       'https://api.maptiler.com/maps/satellite/static/-90.525000,14.691900,12/960x720@2x.webp?key=key12345',
     );
+  });
+
+  it('finds satellite raster layers to enhance', () => {
+    expect(
+      satelliteRasterLayerIds([
+        { id: 'satellite', type: 'raster' },
+        { id: 'place-city', type: 'symbol' },
+        { id: 'MapTiler Satellite', type: 'raster' },
+      ]),
+    ).toEqual(['satellite', 'MapTiler Satellite']);
   });
 });
 
