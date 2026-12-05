@@ -89,7 +89,7 @@ export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
           <div className="min-w-0 flex-1">
             {/* Room on the right for share + "…", which sit over this line. */}
             <div className="mb-1 flex min-w-0 items-center gap-2 pr-16">
-              <span className="shrink-0 rounded-sm border border-accent/20 bg-accent/10 px-1.5 py-0.5 text-xs font-bold text-accent">
+              <span className="shrink-0 rounded-sm border border-accent/20 bg-accent/15 px-1.5 py-0.5 text-xs font-bold text-accent">
                 {label ?? t('sponsored')}
               </span>
               <span className="flex min-w-0 items-center gap-1 text-xs font-bold text-muted-foreground">

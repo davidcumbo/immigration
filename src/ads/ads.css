@@ -75,10 +75,10 @@
   --ads-text: #ffffff;
   --ads-text-2: #d7dadc;
   --ads-muted: #9a9ca3;
-  --ads-accent: #1d9bf0;
-  --ads-accent-hover: #1a8cd8;
-  --ads-accent-text: #1d9bf0;
-  --ads-accent-soft: rgba(29, 155, 240, 0.14);
+  --ads-accent: #1D9BF0;
+  --ads-accent-hover: #1A8CD8;
+  --ads-accent-text: #1D9BF0;
+  --ads-accent-soft: color-mix(in srgb, var(--ads-accent) 15%, transparent);
   /* Errors and warnings only (text, icon, border — never a tinted fill: red text on a red tint
      drops below AA). 6.9:1 on --ads-bg, 6.1:1 on --ads-surface. */
   --ads-danger: #ff5a5f;
@@ -97,11 +97,11 @@
   --ads-text: #0f1419;
   --ads-text-2: #353c44;
   --ads-muted: #5c6670;
-  --ads-accent: #1d9bf0;
-  --ads-accent-hover: #1a8cd8;
-  /* #1d9bf0 is too light for small text on white; links/labels use a deeper shade of it. */
+  --ads-accent: #1D9BF0;
+  --ads-accent-hover: #1A8CD8;
+  /* #1D9BF0 is too light for small text on white; links/labels use a deeper shade of it. */
   --ads-accent-text: #0a6aad;
-  --ads-accent-soft: rgba(29, 155, 240, 0.12);
+  --ads-accent-soft: color-mix(in srgb, var(--ads-accent) 15%, transparent);
   /* Errors and warnings only. AA for small text: 5.7:1 on white, 5.2:1 on --ads-bg. */
   --ads-danger: #c81e1e;
   --ads-shadow: 0 8px 28px rgba(15, 20, 25, 0.12);
@@ -123,7 +123,7 @@
   --ads-accent: #D6337F;
   --ads-accent-hover: #E04A8C;
   --ads-accent-text: #B0125F;
-  --ads-accent-soft: rgba(214, 51, 127, 0.12);
+  --ads-accent-soft: color-mix(in srgb, var(--ads-accent) 15%, transparent);
   --ads-danger: #B3161B;
   --ads-shadow: 0 8px 28px rgba(179, 32, 95, 0.12);
 }
@@ -132,7 +132,7 @@
   --ads-accent: #B8B8B8;
   --ads-accent-hover: #A3A3A3;
   --ads-accent-text: #D0D0D0;
-  --ads-accent-soft: rgba(184, 184, 184, 0.14);
+  --ads-accent-soft: color-mix(in srgb, var(--ads-accent) 15%, transparent);
 }
 /* High contrast (Aparência e acessibilidade › Visão): near-black and soft white, stronger words and edges. */
 :root[data-contrast="high"] {
@@ -149,7 +149,7 @@
   --ads-accent: #7CC8FF;
   --ads-accent-hover: #A3D8FF;
   --ads-accent-text: #7CC8FF;
-  --ads-accent-soft: rgba(124, 200, 255, 0.16);
+  --ads-accent-soft: color-mix(in srgb, var(--ads-accent) 15%, transparent);
   --ads-danger: #FF7B7F;
   --ads-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
 }
@@ -167,7 +167,7 @@
   --ads-accent: #1A7FD0;
   --ads-accent-hover: #2A8BDB;
   --ads-accent-text: #0A55A3;
-  --ads-accent-soft: rgba(26, 127, 208, 0.12);
+  --ads-accent-soft: color-mix(in srgb, var(--ads-accent) 15%, transparent);
   --ads-danger: #B3161B;
   --ads-shadow: 0 8px 28px rgba(15, 20, 25, 0.16);
 }
@@ -185,7 +185,7 @@
   --ads-accent: #D4317D;
   --ads-accent-hover: #DE4A8C;
   --ads-accent-text: #8E0E4B;
-  --ads-accent-soft: rgba(212, 49, 125, 0.14);
+  --ads-accent-soft: color-mix(in srgb, var(--ads-accent) 15%, transparent);
   --ads-danger: #B3161B;
   --ads-shadow: 0 8px 28px rgba(179, 32, 95, 0.16);
 }
@@ -193,7 +193,7 @@
   --ads-accent: #E6E6E6;
   --ads-accent-hover: #FFFFFF;
   --ads-accent-text: #FFFFFF;
-  --ads-accent-soft: rgba(230, 230, 230, 0.16);
+  --ads-accent-soft: color-mix(in srgb, var(--ads-accent) 15%, transparent);
 }
 /* Aparência e acessibilidade (src/looks) draws in this product's colours. */
 :root {

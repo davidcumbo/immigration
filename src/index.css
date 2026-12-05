@@ -86,6 +86,7 @@
 
   --color-accent: var(--theme-accent);
   --color-accent-hover: var(--theme-accent-hover);
+  --color-accent-soft: var(--theme-accent-soft);
   --color-accent-foreground: var(--theme-accent-foreground);
   /* Words and icons IN the accent (links, "Ver tudo", a chosen tab's name, a liked heart): the
      accent itself where it reads at 4.5:1 on the look's canvas and cards, a deeper shade of it
@@ -166,18 +167,20 @@
   --theme-foreground: #FFFFFF;
   --theme-muted-foreground: #9A9CA3;
 
-  /* Brand accent — blue, as it always was. Used far beyond buttons (links, icons,
-     borders, badges, focus rings), so it stays blue; only solid CTA buttons switch to
-     the theme-inverted black/white look, via --theme-cta below. */
-  --theme-accent: #1d9bf0;
-  --theme-accent-hover: #1a8cd8;
+  /* Brand accent — #1D9BF0 (primary), hover/pressed #1A8CD8, soft badges at 15%.
+     Used far beyond buttons (links, icons, borders, badges, focus rings), so it stays
+     blue; only solid CTA buttons switch to the theme-inverted black/white look via
+     --theme-cta below. Soft uses color-mix so Pink / mono inherit their own accent. */
+  --theme-accent: #1D9BF0;
+  --theme-accent-hover: #1A8CD8;
+  --theme-accent-soft: color-mix(in srgb, var(--theme-accent) 15%, transparent);
   --theme-accent-foreground: #000000;
   /* As words: 7:1 on the black canvas, 6.2:1 on a card. */
-  --theme-accent-text: #1d9bf0;
-  --theme-accent-text-hover: #1a8cd8;
+  --theme-accent-text: #1D9BF0;
+  --theme-accent-text-hover: #1A8CD8;
   /* As words on a ground that is black in every look (surface.css `[data-always-dark]`: the Shorts
      player, the camera, dark glass, the journey's share card): 6.6:1 on #0a0b0e. Claro keeps it. */
-  --theme-accent-on-dark: #1d9bf0;
+  --theme-accent-on-dark: #1D9BF0;
 
   /* Solid CTA buttons — theme-inverted black/white (owner's call), the same look
      already established for the profile "Comunidade Presencial" badge
@@ -187,7 +190,7 @@
   --theme-cta-hover: #E5E5E5;
   --theme-cta-foreground: #000000;
 
-  --theme-success: #1d9bf0;
+  --theme-success: #1D9BF0;
   --theme-danger: #818384;
   /* Error/warning messages only — 6.9:1 on the black canvas (AA for small text). */
   --theme-error: #ff5a5f;
@@ -198,7 +201,7 @@
   /* 8.2:1 on the black canvas. */
   --theme-validated: #00ba7c;
   --theme-validated-soft: rgba(0, 186, 124, 0.12);
-  --theme-progress: #1d9bf0;
+  --theme-progress: #1D9BF0;
   --theme-ad: #E0245E;
 }
 
@@ -214,8 +217,9 @@
   --theme-muted-foreground: var(--paper-muted);
   --color-hashtag: #D6337F;
 
-  --theme-accent: #1d9bf0;
-  --theme-accent-hover: #1a8cd8;
+  --theme-accent: #1D9BF0;
+  --theme-accent-hover: #1A8CD8;
+  --theme-accent-soft: color-mix(in srgb, var(--theme-accent) 15%, transparent);
   --theme-accent-foreground: #000000;
   /* As words the blue is only 3:1 on white: links and accent words take the deeper blue HIMMIH
      Business and HIMMIH Ads already use in this theme — 5.7:1 on the canvas, 4.7:1 on a grey chip. */

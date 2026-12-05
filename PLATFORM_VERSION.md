@@ -9,11 +9,12 @@
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
-## 1.0.344 — Platform typography
+## 1.0.344 — Platform typography + accent blue
 
 - Body Manrope (`--font-body` / `--font-sans`); display Sora (`--font-display`); wordmark Grand Hotel (`--font-wordmark`)
 - Role weights/sizes for titles, body, labels, badges, buttons, tabs; micro scale 10px; html antialiased
 - Social / Business / Ads share the same faces (loaded via `loadPlatformFonts`)
+- Accent blue locked: primary `#1D9BF0`, hover/pressed `#1A8CD8`, soft badges `accent` at 15% (`--theme-accent-soft` / `bg-accent/15`)
 
 ## 1.0.343 — Locais faces + separate Exploradores slots
 

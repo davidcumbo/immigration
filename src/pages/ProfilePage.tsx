@@ -925,7 +925,7 @@ export function ProfilePage() {
             <div className="flex flex-wrap gap-1.5">
               {/* Stored as i18n keys (lib/specialistCategories.ts) — always through t(). */}
               {specialistCategories.map((key) => (
-                <span key={key} className="text-xs bg-accent/10 border border-accent/20 text-accent px-2.5 py-1 rounded-sm font-semibold">
+                <span key={key} className="text-xs bg-accent/15 border border-accent/20 text-accent px-2.5 py-1 rounded-sm font-semibold">
                   {t(key) || key}
                 </span>
               ))}
@@ -1068,7 +1068,7 @@ export function ProfilePage() {
               {/* Stored as i18n keys (e.g. "interestEmployment"), unlike
                   spoken_languages above — always render through t(). */}
               {profile.interests.map((key: string) => (
-                <span key={key} className="text-xs bg-accent/10 border border-accent/20 text-accent px-2.5 py-1 rounded-sm font-semibold">
+                <span key={key} className="text-xs bg-accent/15 border border-accent/20 text-accent px-2.5 py-1 rounded-sm font-semibold">
                   #{t(key) || key}
                 </span>
               ))}
