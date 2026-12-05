@@ -560,20 +560,27 @@ export function useHomeFeed({
       };
     });
 
-    const formattedEvents = (eventsData || []).map((e: any) => ({
-      id: e.id,
-      type: 'event',
-      title: e.title,
-      description: e.description,
-      category: e.category,
-      city: e.city,
-      country_name: e.countries?.name,
-      event_date: e.event_date,
-      start_time: e.start_time,
-      participant_count: e.participant_count,
-      max_participants: e.max_participants,
-      timestamp: e.created_at,
-    }));
+    const formattedEvents = (eventsData || []).map((e: any) => {
+      const avatarsRaw = e.participant_avatars ?? e.participantAvatars;
+      const participant_avatars = Array.isArray(avatarsRaw)
+        ? avatarsRaw.filter((url: unknown): url is string => typeof url === 'string' && url.trim().length > 0).slice(0, 3)
+        : [];
+      return {
+        id: e.id,
+        type: 'event',
+        title: e.title,
+        description: e.description,
+        category: e.category,
+        city: e.city,
+        country_name: e.countries?.name,
+        event_date: e.event_date,
+        start_time: e.start_time,
+        participant_count: e.participant_count,
+        max_participants: e.max_participants,
+        participant_avatars,
+        timestamp: e.created_at,
+      };
+    });
 
     // Events collapse into a single carousel per page. Its id comes from its content, so a
     // refreshed page with the same events is recognised as the same card.

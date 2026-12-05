@@ -3,9 +3,29 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => ({ eventFeedLabel: 'Evento' }[key] ?? key), language: 'pt' }) }));
+vi.mock('../lib/LanguageContext', () => ({
+  useLanguage: () => ({
+    t: (key: string) => ({
+      eventFeedLabel: 'Evento',
+      eventFeedGoing: '{n} a ir',
+      eventFeedBeFirst: 'Seja o primeiro',
+      eventFeedBeThere: 'Eu vou',
+      eventFeedToday: 'Hoje',
+      eventFeedTomorrow: 'Amanhã',
+      eventFeedInDays: 'Em {n}d',
+      eventFeedPast: 'Já passou',
+      share: 'Partilhar',
+      comments: 'Comentários',
+      participate: 'Participar',
+    }[key] ?? key),
+    language: 'pt',
+  }),
+}));
 vi.mock('./ui/PlatformMotion', () => ({ usePlatformReducedMotion: () => true }));
+vi.mock('../lib/shareSheet', () => ({ shareSheet: vi.fn(async () => 'unavailable') }));
 
 import { EventFeedCard } from './EventFeedCard';
 
@@ -21,30 +41,54 @@ beforeEach(() => { host = document.createElement('div'); document.body.appendChi
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const event = (extra: Record<string, unknown> = {}) => ({
-  id: 'e1', type: 'event', title: 'Bolsas em Canadá', description: 'Como candidatar-se a bolsas de estudo no Canadá: prazos, requisitos e documentos.',
-  category: 'training', city: 'Cabinda', country_name: 'Portugal', event_date: '2026-10-28', start_time: '18:00', participant_count: 3, timestamp: new Date().toISOString(), ...extra,
+  id: 'e1',
+  type: 'event',
+  title: 'Café com Rebecca',
+  description: 'Encontro para falar de vistos.',
+  category: 'networking',
+  city: 'Lisboa',
+  country_name: 'Portugal',
+  event_date: '2099-11-12',
+  start_time: '10:00',
+  participant_count: 9,
+  participant_avatars: ['/a.webp', '/b.webp', '/c.webp'],
+  timestamp: new Date().toISOString(),
+  ...extra,
 });
-const render = (events: unknown[]) => act(() => root.render(<MemoryRouter><EventFeedCard events={events as never} session={null} /></MemoryRouter>));
+
+const render = (events: unknown[]) => act(() => root.render(
+  <MemoryRouter><EventFeedCard events={events as never} session={null} /></MemoryRouter>,
+));
 
 describe('the event card in the feed', () => {
-  it('says "Evento" in bold at the top, then the title and its purpose, with no calendar icon', () => {
+  it('uses the Visitas-style photo shell with date and action divisions over the image', () => {
     render([event()]);
-    expect(host.querySelector('p.font-bold')?.textContent).toBe('Evento');
-    const title = host.querySelector('.ui-row-title')!;
-    expect(title.textContent).toBe('Bolsas em Canadá');
-    expect(title.nextElementSibling?.textContent).toBe('Como candidatar-se a bolsas de estudo no Canadá: prazos, requisitos e documentos.');
-    expect(title.nextElementSibling?.className).toContain('line-clamp-3');
-    expect(host.querySelector('.lucide-calendar')).toBeNull();
+    expect(host.querySelector('.event-feed-title')?.textContent).toBe('Evento');
+    expect(host.querySelector('.event-feed-card')).not.toBeNull();
+    expect(host.querySelector('.event-feed-media')).not.toBeNull();
+    expect(host.querySelector('.event-feed-date-rail')).not.toBeNull();
+    expect(host.querySelector('.event-feed-day')?.textContent).toBe('12');
+    expect(host.querySelector('.event-feed-name')?.textContent).toBe('Café com Rebecca');
+    expect(host.querySelector('.event-feed-actions')?.querySelectorAll('.event-feed-action')).toHaveLength(3);
+    expect(host.querySelector('.event-feed-action span')?.textContent).toBe('Eu vou');
   });
 
-  it('shows the whole place and the date, and nothing extra for an event with no description', () => {
-    render([event({ description: '   ', city: '', country_name: 'Portugal' })]);
-    const place = host.querySelector('.lucide-map-pin')!.nextElementSibling!;
-    expect(place.textContent).toBe('Portugal');
-    expect(place.className).not.toContain('truncate');
-    expect(host.querySelector('.lucide-clock')).not.toBeNull();
-    expect(host.querySelector('.ui-row-title')!.nextElementSibling?.className ?? '').not.toContain('line-clamp-3');
-    render([event({ city: 'Porto' })]);
-    expect(host.querySelector('.lucide-map-pin')!.nextElementSibling!.textContent).toBe('Porto, Portugal');
+  it('shows participant social proof from count and optional faces', () => {
+    render([event()]);
+    expect(host.querySelectorAll('.event-feed-proof-face')).toHaveLength(3);
+    expect(host.querySelector('.event-feed-proof-more')?.textContent).toBe('+6');
+    expect(host.querySelector('.event-feed-proof-label')?.textContent).toBe('9 a ir');
+    render([event({ participant_count: 0, participant_avatars: [] })]);
+    expect(host.querySelector('.event-feed-proof-label')?.textContent).toBe('Seja o primeiro');
+    expect(host.querySelector('.event-feed-proof-face')).toBeNull();
+  });
+
+  it('keeps the photo-card CSS next to the Visitas rail pattern', () => {
+    const css = readFileSync(resolve(__dirname, './eventFeed.css'), 'utf8');
+    expect(css).toContain('.event-feed-card');
+    expect(css).toContain('aspect-ratio: 4 / 3');
+    expect(css).toContain('.event-feed-date-rail');
+    expect(css).toContain('.event-feed-actions');
+    expect(css).toContain('grid-template-columns');
   });
 });
