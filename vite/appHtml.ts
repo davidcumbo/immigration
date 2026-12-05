@@ -58,7 +58,8 @@ const WEB_ONLY_ELEMENTS: readonly RegExp[] = [
   /<meta name="apple-mobile-web-app-[a-z-]+"[^>]*>/g,
   /<meta (?:property="og:|name="twitter:)[^>]*>/g,
   /<script type="application\/ld\+json">[\s\S]*?<\/script>/g,
-  /<div id="boot-splash"[\s\S]*?<\/div>/,
+  // Nested passport markup has many </div>s — strip through the whole tree up to #root.
+  /<div id="boot-splash"[\s\S]*?(?=<div id="root")/,
 ];
 
 /** index.html → the app's document. Pure, so the test can read what it does. */

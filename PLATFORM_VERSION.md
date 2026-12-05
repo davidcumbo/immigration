@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.346** |
-| **Name** | **Lock every card from sideways pan** |
+| **Version** | **1.0.347** |
+| **Name** | **Boot splash until two Home posts** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.347 — Boot splash until two Home posts
+
+- Standalone / native splash shows a flipping passport under the logo and stays until the first two Home posts are painted (or the feed settles empty/error / non-home route)
+- Avoids landing on a waiting skeleton after cold start
 
 ## 1.0.346 — Lock every card from sideways pan
 

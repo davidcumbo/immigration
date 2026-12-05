@@ -83,6 +83,11 @@ import {
 } from './HomeFeedShell';
 import { VerifiedBadge } from './VerifiedBadge';
 import { mediaSrc, platformUrl } from '../lib/platform';
+import {
+  BOOT_SPLASH_MIN_FEED_ITEMS,
+  releaseBootSplashHold,
+  reportHomeFeedBootReady,
+} from '../lib/bootSplash';
 
 type FeedMode = 'text' | 'video';
 
@@ -270,6 +275,30 @@ export function Feed() {
    * screen may change live in hooks/useHomeFeed.ts and lib/homeFeed.ts. This component draws.
    */
   const feed = useHomeFeed({ session, t, enabled: feedMode === 'text' });
+
+  // Standalone / native splash stays until the first two posts are drawn (or the feed
+  // settles without them), so the member does not land on a waiting skeleton.
+  // Gate on session (not the isAnonymous flag) so publicFeedGuard's source scan
+  // still finds PublicLanding as the first anonymous early-return block.
+  useEffect(() => {
+    if (!session) {
+      releaseBootSplashHold();
+      return;
+    }
+    if (feed.status === 'loading') return;
+    if (feed.status === 'error') {
+      releaseBootSplashHold();
+      return;
+    }
+    if (feed.status !== 'ready') return;
+    const posts = feed.items.filter((item) => item.type === 'post').length;
+    if (posts >= BOOT_SPLASH_MIN_FEED_ITEMS) {
+      reportHomeFeedBootReady(posts);
+      return;
+    }
+    // Ready with fewer than two posts (empty or short feed) — do not hold forever.
+    releaseBootSplashHold();
+  }, [session, feed.status, feed.items]);
 
   // Texto/Vídeos tapped on a stuck mode bar (the owner, 2026-10-24: "nada pode mexer"): the page
   // goes back to where the bar sticks — the new mode from its start, under a bar that has not

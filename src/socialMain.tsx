@@ -14,11 +14,10 @@ import { loadLocale } from './lib/i18n/loadLocale';
 import { startWebVitals } from './lib/performance/webVitals';
 import { installRequestMetrics } from './lib/performance/requestMetrics';
 import { registerServiceWorker } from './lib/serviceWorker';
-import { hideBootSplash, removeSeoStatic } from './lib/bootSplash';
+import { armBootSplashUntilHomeReady, removeSeoStatic } from './lib/bootSplash';
 import { installScrollLockGuard, installTouchScrollGuard } from './lib/scrollLock';
 import { loadEditorialFont } from './lib/editorialFont';
 import { loadPlatformFonts } from './lib/platformFonts';
-import { nativeBridge } from './lib/nativeBridge';
 import { NATIVE_BUILD, isNativeApp } from './lib/platform';
 import { applyThemeToDocument, storedTheme } from './lib/themeModes';
 import { startVisionPreferences } from './lib/visionPreferences';
@@ -105,15 +104,14 @@ loadLocale(resolveInitialLanguage())
         </ErrorBoundary>
       </StrictMode>,
     );
-    // Double rAF: the first fires once the browser has scheduled a frame after
-    // render()'s DOM mutations, the second confirms that frame actually
-    // painted — removing index.html's static boot splash (see bootSplash.ts)
-    // only once the real app is guaranteed to be on screen underneath it,
-    // never before, so the crossfade never dips to a blank frame.
+    // Double rAF: the shell has painted under the splash. Keep the splash (with
+    // the flipping passport under the logo) until Home has drawn the first two
+    // feed items — see bootSplash.ts / Feed.tsx — so the member never lands on
+    // a waiting skeleton.
+    // Native Capacitor splash hides on the same release. Ads/Business still use
+    // hideBootSplash() on first paint from their own entry.
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      hideBootSplash();
-      // The phone's launch screen goes at the same moment, for the same reason (src/native/ui.ts).
-      nativeBridge()?.firstPaint();
+      armBootSplashUntilHomeReady();
       // The static article of /about, /terms, ... (src/lib/staticPages.ts) normally goes when its
       // route has painted; this is the backstop for a route that never does.
       window.setTimeout(removeSeoStatic, 4000);

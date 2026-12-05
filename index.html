@@ -35,13 +35,21 @@
         color: #4A1030;
       }
       html[data-mode="mono"] { filter: grayscale(1); }
-      #boot-splash img {
+      /* Centre stack: logo, then (while waiting) the flipping passport under it. */
+      #boot-splash .boot-splash-mark {
         position: absolute;
-        top: 50%;
+        top: 46%;
         left: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+        transform: translate(-50%, -50%);
+      }
+      #boot-splash .boot-splash-mark > img {
+        display: block;
         width: 168px;
         height: auto;
-        transform: translate(-50%, -50%);
       }
       #boot-splash p {
         position: absolute;
@@ -53,6 +61,168 @@
         font: 800 17px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         letter-spacing: 0.14em;
       }
+
+      /*
+       * Processing: passport opens, then pages leaf under the logo (data-boot-waiting).
+       * Burgundy cover + cream pages + platform blue (#1D9BF0) — readable on dark,
+       * light, pink and mono (html[data-mode=mono] already greyscales).
+       */
+      #boot-splash .boot-splash-passport {
+        display: none;
+        width: 96px;
+        height: 128px;
+        perspective: 1100px;
+        -webkit-perspective: 1100px;
+      }
+      #boot-splash[data-boot-waiting] .boot-splash-passport { display: block; }
+      #boot-splash .boot-splash-passport-book {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transform-style: preserve-3d;
+        -webkit-transform-style: preserve-3d;
+        filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.5));
+      }
+      html[data-standalone-boot][data-theme="light"] #boot-splash .boot-splash-passport-book {
+        filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.2));
+      }
+      html[data-standalone-boot][data-mode="pink"] #boot-splash .boot-splash-passport-book {
+        filter: drop-shadow(0 10px 20px rgba(74, 16, 48, 0.25));
+      }
+      #boot-splash .boot-splash-passport-back,
+      #boot-splash .boot-splash-passport-page,
+      #boot-splash .boot-splash-passport-leaf,
+      #boot-splash .boot-splash-passport-cover {
+        position: absolute;
+        inset: 0;
+        border-radius: 3px 8px 8px 3px;
+        transform-origin: left center;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+      }
+      #boot-splash .boot-splash-passport-back {
+        z-index: 1;
+        background: linear-gradient(145deg, #5A1C20 0%, #3A1014 100%);
+        border: 1px solid rgba(255, 214, 140, 0.28);
+      }
+      #boot-splash .boot-splash-passport-page {
+        z-index: 2;
+        background:
+          repeating-linear-gradient(180deg, transparent 0 10px, rgba(29, 155, 240, 0.08) 10px 11px),
+          linear-gradient(180deg, #FFFDF8 0%, #F0E4D0 100%);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+      }
+      #boot-splash .boot-splash-passport-page::after {
+        content: "";
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        top: 18px;
+        height: 32px;
+        border: 1.5px solid rgba(29, 155, 240, 0.6);
+        border-radius: 2px;
+        background: rgba(29, 155, 240, 0.1);
+      }
+      #boot-splash .boot-splash-passport-leaf {
+        z-index: 3;
+        background:
+          repeating-linear-gradient(180deg, transparent 0 10px, rgba(29, 155, 240, 0.09) 10px 11px),
+          linear-gradient(180deg, #FFFDF8 0%, #EDE1CB 100%);
+        border: 1px solid rgba(0, 0, 0, 0.1);
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 255, 255, 0.75),
+          -3px 0 10px rgba(0, 0, 0, 0.14);
+        animation: boot-splash-passport-leaf 2.2s cubic-bezier(0.4, 0.05, 0.55, 0.95) 0.85s infinite;
+      }
+      #boot-splash .boot-splash-passport-leaf::before {
+        content: "";
+        position: absolute;
+        left: 13px;
+        right: 13px;
+        top: 18px;
+        height: 2.5px;
+        border-radius: 2px;
+        background: rgba(36, 36, 38, 0.2);
+        box-shadow:
+          0 9px 0 rgba(36, 36, 38, 0.16),
+          0 18px 0 rgba(36, 36, 38, 0.13),
+          0 27px 0 rgba(36, 36, 38, 0.11),
+          0 36px 0 rgba(36, 36, 38, 0.09),
+          0 52px 0 0 rgba(29, 155, 240, 0.4),
+          0 60px 0 0 rgba(29, 155, 240, 0.22);
+      }
+      #boot-splash .boot-splash-passport-cover {
+        z-index: 5;
+        background:
+          radial-gradient(ellipse 72% 58% at 50% 40%, rgba(29, 155, 240, 0.28), transparent 64%),
+          linear-gradient(155deg, #7A2A2E 0%, #4E161A 46%, #2E0C10 100%);
+        border: 1px solid rgba(255, 214, 140, 0.5);
+        box-shadow: inset 0 0 0 1px rgba(255, 214, 140, 0.14);
+        animation: boot-splash-passport-open 0.85s cubic-bezier(0.33, 0.1, 0.25, 1) forwards;
+      }
+      #boot-splash .boot-splash-passport-cover::before {
+        content: "";
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        top: 13px;
+        bottom: 13px;
+        border: 1px solid rgba(255, 214, 140, 0.58);
+        border-radius: 2px;
+        pointer-events: none;
+      }
+      #boot-splash .boot-splash-passport-cover svg {
+        position: absolute;
+        left: 50%;
+        top: 40%;
+        width: 38px;
+        height: 38px;
+        color: #F2D28A;
+        transform: translate(-50%, -50%);
+      }
+      #boot-splash .boot-splash-passport-cover-label {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 17px;
+        text-align: center;
+        font: 700 7px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        letter-spacing: 0.2em;
+        color: #F2D28A;
+        text-transform: uppercase;
+      }
+      #boot-splash .boot-splash-passport-spine {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 5px;
+        z-index: 6;
+        border-radius: 3px 0 0 3px;
+        background: linear-gradient(90deg, #1E080A, #5C1E22 60%, #3A1014);
+        pointer-events: none;
+      }
+      @keyframes boot-splash-passport-open {
+        0% { transform: rotateY(0deg); }
+        100% { transform: rotateY(-168deg); }
+      }
+      @keyframes boot-splash-passport-leaf {
+        0%, 6% { transform: rotateY(0deg); }
+        44%, 56% { transform: rotateY(-162deg); }
+        94%, 100% { transform: rotateY(0deg); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash .boot-splash-passport-cover {
+          animation: none;
+          transform: rotateY(-168deg);
+        }
+        #boot-splash .boot-splash-passport-leaf {
+          animation: none;
+          transform: rotateY(-55deg);
+        }
+      }
+
       #boot-splash.boot-splash-hidden {
         opacity: 0;
         pointer-events: none;
@@ -153,11 +323,31 @@
          browser tab never sees it: the web and the installed app split there.
          Plain static markup on purpose: it has to paint before the stylesheet,
          the fonts, or any JS has loaded, which is the whole point (replacing
-         what would otherwise be a blank flash on a cold app launch). Removed
-         (not just hidden) by src/lib/bootSplash.ts once React has painted the
-         real app, right after main.tsx's initial render. -->
+         what would otherwise be a blank flash on a cold app launch). Stays up
+         with a flipping passport under the logo until Home has drawn the first
+         two posts (src/lib/bootSplash.ts + Feed.tsx); fallback in boot-splash.js. -->
     <div id="boot-splash" aria-hidden="true">
-      <img src="/src/assets/images/himmih-icon-hd.png" alt="" width="493" height="146" />
+      <div class="boot-splash-mark">
+        <img src="/src/assets/images/himmih-icon-hd.png" alt="" width="493" height="146" />
+        <div class="boot-splash-passport" aria-hidden="true">
+          <div class="boot-splash-passport-book">
+            <div class="boot-splash-passport-back"></div>
+            <div class="boot-splash-passport-page"></div>
+            <div class="boot-splash-passport-leaf"></div>
+            <div class="boot-splash-passport-cover">
+              <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <circle cx="24" cy="24" r="15.5" stroke="currentColor" stroke-width="1.4"/>
+                <circle cx="24" cy="24" r="10.5" stroke="currentColor" stroke-width="1"/>
+                <path d="M24 8.5v31M8.5 24h31" stroke="currentColor" stroke-width="1"/>
+                <path d="M13.2 13.2c6.2 4.4 15.4 4.4 21.6 0M13.2 34.8c6.2-4.4 15.4-4.4 21.6 0" stroke="currentColor" stroke-width="1"/>
+                <circle cx="24" cy="24" r="2.2" fill="currentColor"/>
+              </svg>
+              <span class="boot-splash-passport-cover-label">Passaporte</span>
+            </div>
+            <div class="boot-splash-passport-spine"></div>
+          </div>
+        </div>
+      </div>
       <p>HIMMIH TRIP</p>
     </div>
     <div id="root"></div>

@@ -1,9 +1,9 @@
 /**
  * The phone's chrome around the page: the launch screen, the status bar and the keyboard.
  *
- * The launch screen (capacitor.config.ts: launchAutoHide off) stays until the first real screen
- * has painted — src/socialMain.tsx calls firstPaint() from the same double-rAF that removes the
- * web's boot splash — so a cold start never shows a blank page. The status bar follows the
+ * The launch screen (capacitor.config.ts: launchAutoHide off) stays until Home has drawn the
+ * first two posts (src/lib/bootSplash.ts → firstPaint via hideBootSplash) — so a cold start
+ * never lands on a waiting skeleton. The status bar follows the
  * theme the member chose (index.css's data-theme): light text on the dark theme, dark on the
  * light one. On Android the bar itself is painted the page's own ground. Shorts hide the bar
  * entirely (setStatusBarHidden) so battery/network/clock never sit over the video.

@@ -125,7 +125,7 @@ import { AccountPreferencesSync } from './components/AccountPreferencesSync';
 import { getPageTitleKey } from './lib/pageTitles';
 import { slugForPath } from './content/legal/paths';
 import { HOME_HEAD, applyHeadSeo } from './lib/pageHead';
-import { removeSeoStatic } from './lib/bootSplash';
+import { releaseBootSplashHold, removeSeoStatic } from './lib/bootSplash';
 import { communityGroupsTarget } from './lib/communityRoutes';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
@@ -392,6 +392,11 @@ function AppContent() {
   const { t } = useLanguage();
   const location = useLocation();
   usePageTitle();
+
+  // Non-home cold starts never mount Feed — release the splash hold so deep links work.
+  useEffect(() => {
+    if (location.pathname !== '/') releaseBootSplashHold();
+  }, [location.pathname]);
 
   // Second-factor gate: a session is AAL1 right after sign-in even when the user has a verified
   // TOTP factor, so we must challenge them up to AAL2 before letting them into the app. The check

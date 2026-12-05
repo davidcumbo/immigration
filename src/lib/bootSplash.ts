@@ -1,20 +1,93 @@
 /**
- * Removes index.html's static #boot-splash (see its own comment there for the
- * full rationale) once the real app has actually painted. Fades out first
- * (matches the CSS transition on .boot-splash-hidden) rather than vanishing
- * instantly, so there's a crossfade instead of a hard cut between the static
- * launch screen and the live app.
+ * index.html's static #boot-splash (standalone / native launch only).
  *
- * Safe to call more than once, and safe to call when the element was never
- * present (a plain browser tab — see index.html's <head> script, which only
- * ever adds it for standalone/home-screen launches) or already removed by its
- * own 8s fallback timeout.
+ * On HIMMIH social cold start the splash stays up with a flipping passport
+ * under the logo until the Home feed has painted at least two items (or
+ * settled empty / error / a non-home route), so the member does not land on a
+ * skeleton and wait.
+ * Ads / Business still dismiss on first paint via hideBootSplash().
+ *
+ * Safe when the element was never present (plain browser tab) or already
+ * removed by the fallback timeout in public/boot-splash.js.
+ */
+
+import { nativeBridge } from './nativeBridge';
+
+/** Visible feed cards required before the splash may leave (owner: first + second). */
+export const BOOT_SPLASH_MIN_FEED_ITEMS = 2;
+
+let holdArmed = false;
+let released = false;
+let nativePainted = false;
+
+function paintNativeOnce(): void {
+  if (nativePainted) return;
+  nativePainted = true;
+  nativeBridge()?.firstPaint();
+}
+
+/**
+ * Removes the splash (fade then DOM remove). Idempotent.
+ * Also drops the native Capacitor launch screen on the same beat.
  */
 export function hideBootSplash(): void {
+  if (released) {
+    paintNativeOnce();
+    return;
+  }
+  released = true;
+  holdArmed = false;
   const el = document.getElementById('boot-splash');
-  if (!el) return;
-  el.classList.add('boot-splash-hidden');
-  window.setTimeout(() => el.remove(), 250);
+  if (el) {
+    el.classList.add('boot-splash-hidden');
+    el.removeAttribute('data-boot-waiting');
+    window.setTimeout(() => el.remove(), 250);
+  }
+  paintNativeOnce();
+}
+
+/**
+ * Keep the splash after React's first paint and show the processing bar.
+ * No-op when there is no splash (browser tab) or it was already released.
+ */
+export function armBootSplashUntilHomeReady(): void {
+  if (released) return;
+  const el = document.getElementById('boot-splash');
+  if (!el) {
+    // No splash to hold — still release the native launch screen on first paint.
+    paintNativeOnce();
+    return;
+  }
+  holdArmed = true;
+  el.setAttribute('data-boot-waiting', '1');
+}
+
+/** True while social is waiting on the first Home feed paint. */
+export function bootSplashHoldArmed(): boolean {
+  return holdArmed && !released;
+}
+
+/**
+ * Home feed has at least two drawn items — dismiss after the browser paints them.
+ * Call from Feed once `status === 'ready'` and `items.length >= BOOT_SPLASH_MIN_FEED_ITEMS`.
+ */
+export function reportHomeFeedBootReady(visibleCount: number): void {
+  if (!holdArmed || released) return;
+  if (visibleCount < BOOT_SPLASH_MIN_FEED_ITEMS) return;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      hideBootSplash();
+    });
+  });
+}
+
+/**
+ * Home settled without two items (empty, error, anonymous landing) or the
+ * member opened a non-home route — do not leave them behind the splash.
+ */
+export function releaseBootSplashHold(): void {
+  if (!holdArmed || released) return;
+  hideBootSplash();
 }
 
 /**
