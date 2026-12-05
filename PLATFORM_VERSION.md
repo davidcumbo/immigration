@@ -11,7 +11,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.347 — Boot splash until two Home posts
 
-- Standalone / native splash shows a processing bar and stays until the first two Home posts are painted (or the feed settles empty/error / non-home route)
+- Standalone / native splash shows a flipping passport under the logo and stays until the first two Home posts are painted (or the feed settles empty/error / non-home route)
 - Avoids landing on a waiting skeleton after cold start
 
 ## 1.0.346 — Lock every card from sideways pan

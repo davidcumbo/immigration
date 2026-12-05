@@ -1,9 +1,10 @@
 /**
  * index.html's static #boot-splash (standalone / native launch only).
  *
- * On HIMMIH social cold start the splash stays up with a processing bar until
- * the Home feed has painted at least two items (or settled empty / error / a
- * non-home route), so the member does not land on a skeleton and wait.
+ * On HIMMIH social cold start the splash stays up with a flipping passport
+ * under the logo until the Home feed has painted at least two items (or
+ * settled empty / error / a non-home route), so the member does not land on a
+ * skeleton and wait.
  * Ads / Business still dismiss on first paint via hideBootSplash().
  *
  * Safe when the element was never present (plain browser tab) or already

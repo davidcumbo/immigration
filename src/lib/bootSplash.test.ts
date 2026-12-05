@@ -23,12 +23,16 @@ describe('index.html launch screen', () => {
     expect(script).toBeLessThan(html.search(/^\s*<body>/m));
     expect(headers).toMatch(/\/boot-splash\.js\n\s+Cache-Control: public, max-age=0, must-revalidate/);
   });
-  it('shows the header mark, the name HIMMIH TRIP, and a processing bar', () => {
-    const splash = /<div id="boot-splash"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
-    expect(splash).toContain('src="/src/assets/images/himmih-icon-hd.png"');
-    expect(splash).toContain('<p>HIMMIH TRIP</p>');
-    expect(splash).toContain('boot-splash-progress');
+  it('shows the header mark, the name HIMMIH TRIP, and a flipping passport under the logo', () => {
+    expect(html).toContain('boot-splash-mark');
+    expect(html).toContain('src="/src/assets/images/himmih-icon-hd.png"');
+    expect(html).toContain('<p>HIMMIH TRIP</p>');
+    expect(html).toContain('boot-splash-passport');
+    expect(html).toContain('boot-splash-passport-leaf');
+    expect(html).toContain('boot-splash-passport-cover');
     expect(html).toContain('#boot-splash[data-boot-waiting]');
+    expect(html).toContain('boot-splash-passport-leaf');
+    expect(html).not.toContain('boot-splash-progress');
   });
 });
 
@@ -81,7 +85,7 @@ describe('public/boot-splash.js', () => {
 describe('boot splash home-feed hold', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    document.body.innerHTML = '<div id="boot-splash"><div class="boot-splash-progress"><span></span></div></div>';
+    document.body.innerHTML = '<div id="boot-splash"><div class="boot-splash-passport"></div></div>';
   });
   afterEach(() => {
     vi.useRealTimers();
