@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { fetchPublicEvent } from '../lib/publicSeoDetail';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { formatCount } from '../lib/formatCount';
 import { useToast } from '../lib/ToastContext';
 import { AddToCalendarButton } from '../components/AddToCalendarButton';
 import { toCalendarEvent, CalendarError, type CalendarEvent } from '../lib/calendar';
@@ -394,7 +395,7 @@ export function EventDetailPage() {
             <div className="ui-list-row">
               <Users className="ui-list-icon" aria-hidden="true" />
               <span className="ui-list-main ui-list-title">{t('eventParticipantsStep')}</span>
-              <span className="ui-list-value">{participantCount}</span>
+              <span className="ui-list-value">{formatCount(participantCount, language)}</span>
             </div>
             <div className="ui-list-row">
               <span className="ui-list-icon" aria-hidden="true" />

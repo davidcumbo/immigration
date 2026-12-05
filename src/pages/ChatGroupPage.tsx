@@ -70,6 +70,7 @@ import { ExternalVideoPlayer } from '../components/video/ExternalVideoPlayer';
 import { VIDEO_GRID, VideoCard, VideoCardSkeleton } from '../components/video/VideoCard';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useLanguage } from '../lib/LanguageContext';
+import { formatCount } from '../lib/formatCount';
 import { supabase } from '../lib/supabase';
 import { groupMessageApi } from '../lib/socialApi';
 import { getNationalityLabel } from '../lib/communityGeo';
@@ -2325,7 +2326,7 @@ export function ChatGroupPage() {
             <h1 ref={groupNameRef} className="group-mast-name">{groupName.replace(/^r\//i, '')}</h1>
             <p className="group-mast-stats" data-testid="group-stats">
               {groupMembersCount !== null && (
-                <>{(groupMembersCount === 1 ? t('groupMembersOne') : t('groupMembersMany')).replace('{count}', groupMembersCount.toLocaleString(language))} · </>
+                <>{(groupMembersCount === 1 ? t('groupMembersOne') : t('groupMembersMany')).replace('{count}', formatCount(groupMembersCount, language))} · </>
               )}
               {(allTopics.length === 1 ? t('groupTopicsOne') : t('groupTopicsMany')).replace('{count}', String(allTopics.length))}
             </p>
@@ -2409,7 +2410,7 @@ export function ChatGroupPage() {
                               <span aria-hidden="true">·</span>
                               <span className="inline-flex shrink-0 items-center gap-1">
                                 <MessageSquare size={12} aria-hidden="true" />
-                                {(count === 1 ? t('groupMessagesOne') : t('groupMessagesMany')).replace('{count}', count.toLocaleString(language))}
+                                {(count === 1 ? t('groupMessagesOne') : t('groupMessagesMany')).replace('{count}', formatCount(count, language))}
                               </span>
                             </span>
                           </span>

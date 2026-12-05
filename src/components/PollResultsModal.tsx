@@ -5,6 +5,7 @@ import { Loader2, Trash2, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { queryKeys, type ViewerId } from '../lib/queryKeys';
 import { useLanguage } from '../lib/LanguageContext';
+import { formatCount } from '../lib/formatCount';
 import { useToast } from '../lib/ToastContext';
 import { Avatar } from './Avatar';
 import { formatRelativeTime } from '../lib/utils';
@@ -25,7 +26,7 @@ interface PollResultsModalProps {
  * identical no matter where the poll itself lives.
  */
 export function PollResultsModal({ pollId, viewerId, onClose, onDeleted }: PollResultsModalProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
@@ -132,7 +133,7 @@ export function PollResultsModal({ pollId, viewerId, onClose, onDeleted }: PollR
                           <div className="relative flex items-center justify-between gap-3 text-sm font-semibold text-foreground">
                             <span className="truncate">{option.label}</span>
                             <span className="shrink-0 tabular-nums text-muted-foreground">
-                              {option.votesCount} &middot; {option.percentage}%
+                              {formatCount(option.votesCount, language)} &middot; {option.percentage}%
                             </span>
                           </div>
                         </button>

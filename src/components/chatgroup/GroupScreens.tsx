@@ -4,6 +4,7 @@ import { Avatar } from '../Avatar';
 import { Skeleton } from '../ui/Skeleton';
 import { cn } from '../../lib/utils';
 import { useLanguage } from '../../lib/LanguageContext';
+import { formatCount } from '../../lib/formatCount';
 import '../ui/listRows.css';
 
 // The screens of a group's page, in the platform's list language (Settings, ui/listRows.css): a card of rows under a
@@ -56,10 +57,10 @@ export function GroupAboutCard({ children, membersCount, topicsCount, createdAt,
       </div>
       <GroupRow
         label={t('groupInfoMembers')}
-        value={membersCount === null ? '—' : membersCount.toLocaleString(language)}
+        value={membersCount === null ? '—' : formatCount(membersCount, language)}
         onClick={onOpenMembers}
       />
-      <GroupRow label={t('groupInfoTopics')} value={topicsCount.toLocaleString(language)} />
+      <GroupRow label={t('groupInfoTopics')} value={formatCount(topicsCount, language)} />
       {createdAt && (
         <GroupRow
           label={t('createdOn')}
@@ -92,8 +93,8 @@ export function GroupInfoScreen({ avatar, color, name, membersCount, topicsCount
 }) {
   const { t, language } = useLanguage();
   const figures = [
-    membersCount === null ? null : (membersCount === 1 ? t('groupMembersOne') : t('groupMembersMany')).replace('{count}', membersCount.toLocaleString(language)),
-    (topicsCount === 1 ? t('groupTopicsOne') : t('groupTopicsMany')).replace('{count}', topicsCount.toLocaleString(language)),
+    membersCount === null ? null : (membersCount === 1 ? t('groupMembersOne') : t('groupMembersMany')).replace('{count}', formatCount(membersCount, language)),
+    (topicsCount === 1 ? t('groupTopicsOne') : t('groupTopicsMany')).replace('{count}', formatCount(topicsCount, language)),
   ].filter(Boolean).join(' · ');
 
   return (

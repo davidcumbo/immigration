@@ -661,7 +661,7 @@
 .contact-profile-toolbar-metrics span:first-child {
   color: #ffffff;
   font-size: calc(15px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 400;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
 .contact-profile-toolbar-metrics span:last-child {

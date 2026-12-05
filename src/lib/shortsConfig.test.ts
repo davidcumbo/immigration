@@ -101,14 +101,16 @@ describe('formatShortCount', () => {
     expect(formatShortCount(999)).toBe('999');
   });
 
-  it('abbreviates thousands and millions', () => {
-    expect(formatShortCount(1234)).toBe('1,2 mil');
-    expect(formatShortCount(15400)).toBe('15 mil');
+  it('abbreviates thousands and millions with k', () => {
+    expect(formatShortCount(1234)).toBe('1,2k');
+    expect(formatShortCount(2000)).toBe('2k');
+    expect(formatShortCount(2500)).toBe('2,5k');
+    expect(formatShortCount(15400)).toBe('15,4k');
     expect(formatShortCount(2_400_000)).toBe('2,4M');
   });
 
-  it('uses the English separator and suffix when asked', () => {
-    expect(formatShortCount(1234, 'en')).toBe('1.2K');
+  it('uses the English separator when asked', () => {
+    expect(formatShortCount(1234, 'en')).toBe('1.2k');
     expect(formatShortCount(2_400_000, 'en')).toBe('2.4M');
   });
 

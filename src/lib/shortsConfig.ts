@@ -284,18 +284,11 @@ export function formatShortDuration(seconds: number | null | undefined): string 
   return `${minutes}:${String(total % 60).padStart(2, '0')}`;
 }
 
-/** Compact counter for the action rail: 1234 -> "1,2 mil". */
-export function formatShortCount(value: number | null | undefined, locale = 'pt'): string {
-  const n = Math.max(0, Number(value) || 0);
-  if (n < 1000) return String(n);
-  const thousands = n / 1000;
-  if (n < 1_000_000) {
-    const label = locale.startsWith('pt') ? ' mil' : 'K';
-    return `${thousands.toFixed(thousands < 10 ? 1 : 0).replace('.', locale.startsWith('pt') ? ',' : '.')}${label}`;
-  }
-  const millions = n / 1_000_000;
-  return `${millions.toFixed(millions < 10 ? 1 : 0).replace('.', locale.startsWith('pt') ? ',' : '.')}M`;
-}
+/**
+ * Compact counter for the Shorts action rail — same `k`/`M` rules as every
+ * other platform count (`src/lib/formatCount.ts`).
+ */
+export { formatCount as formatShortCount } from './formatCount';
 
 /**
  * Splits a source file into part boundaries. Exported so the upload logic and its tests

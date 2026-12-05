@@ -8,6 +8,7 @@ import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 import { recommendationReasonText } from '../lib/recommendations/reasons';
 import { recordImpressions, recordRecEvent } from '../lib/recommendations/signals';
 import { mediaSrc } from '../lib/platform';
+import { formatCount } from '../lib/formatCount';
 
 export interface CommunitySuggestionActions {
   onDismiss: (id: string) => void;
@@ -51,7 +52,7 @@ export function SuggestedCommunityCard({ community, compact = false, borderless 
         </Link>
         <Link to={target} onClick={open} className="min-w-0 flex-1">
           <p className="truncate text-[length:calc(clamp(0.75rem,3.3vw,0.875rem)*var(--a11y-text,1))] font-bold leading-tight text-foreground sm:text-base">{community.name}</p>
-          {community.members !== null && <p className="mt-1 truncate text-[length:calc(clamp(0.625rem,2.8vw,0.75rem)*var(--a11y-text,1))] leading-tight text-muted-foreground sm:text-xs">{community.members.toLocaleString(language)} {t('members')}</p>}
+          {community.members !== null && <p className="mt-1 truncate text-[length:calc(clamp(0.625rem,2.8vw,0.75rem)*var(--a11y-text,1))] leading-tight text-muted-foreground sm:text-xs">{formatCount(community.members, language)} {t('members')}</p>}
           <p className="mt-1 truncate text-[length:calc(clamp(0.625rem,2.8vw,0.75rem)*var(--a11y-text,1))] leading-tight text-muted-foreground sm:text-xs">{reason}</p>
         </Link>
         <button type="button" onClick={() => actions.onJoin(community.id)} disabled={actions.busy} data-guide="community-join"
@@ -113,7 +114,7 @@ export function SuggestedCommunityCard({ community, compact = false, borderless 
   const copy = (
     <Link to={target} onClick={open} className="mb-1 w-full min-w-0 shrink-0 px-0.5 text-center">
       <p className={`suggestion-name text-[length:calc(clamp(0.75rem,2.8vw,0.8125rem)*var(--a11y-text,1))] font-bold leading-5 ${nameTone}`}>{community.name}</p>
-      {community.members !== null && <p className={`mt-1 truncate text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4 ${reasonTone}`}>{community.members.toLocaleString(language)} {t('members')}</p>}
+      {community.members !== null && <p className={`mt-1 truncate text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4 ${reasonTone}`}>{formatCount(community.members, language)} {t('members')}</p>}
       <p className={`suggestion-reason mt-1 text-[length:calc(clamp(0.625rem,2.3vw,0.6875rem)*var(--a11y-text,1))] leading-4 ${reasonTone}`}>{reason}</p>
     </Link>
   );

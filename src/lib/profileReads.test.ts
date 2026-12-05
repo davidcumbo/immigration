@@ -32,7 +32,7 @@ describe('the profile grid (ProfilePage)', () => {
   });
 
   it('"N Posts" is how many there are, not how many are loaded — counted by the grid\'s own request', () => {
-    expect(PAGE).toContain('<span>{postsTotal}</span>');
+    expect(PAGE).toContain('<span>{formatCount(postsTotal, language)}</span>');
     expect(PAGE).toContain(".select(PROFILE_POST_SELECT, { count: 'exact' })");
     expect(PAGE).toContain('total: res.count ?? posts.length');
     // No second, HEAD-only request for the count.

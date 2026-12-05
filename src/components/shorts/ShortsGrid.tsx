@@ -82,7 +82,7 @@ export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect, ren
               {/* View count, the one stat this layout has room for — same placement every
                   short-video grid uses, over a flat scrim rather than a gradient (the
                   platform's design system is flat surfaces only). */}
-              <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 fs-11 font-bold text-white">
+              <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 fs-11 font-normal text-white">
                 <Eye size={11} />
                 {formatShortCount(short.views_count)}
               </span>

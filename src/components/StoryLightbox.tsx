@@ -19,6 +19,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { formatRelativeTime } from '../lib/utils';
+import { formatCount } from '../lib/formatCount';
 import { Avatar } from './Avatar';
 import { UserActionMenu } from './UserActionMenu';
 import { recordRecEvent } from '../lib/recommendations/signals';
@@ -1923,11 +1924,11 @@ export function StoryLightbox({
                     <div className="flex items-center gap-3">
                       {/* A view count is a stat beside the reaction count, not a
                           heading — same markup as its sibling. */}
-                      <span className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-                        <Eye size={13} /> {story.views_count ?? 0}
+                      <span className="flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
+                        <Eye size={13} /> {formatCount(story.views_count ?? 0, language)}
                       </span>
-                      <span className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-                        <Heart size={13} /> {(story.reactions_count ?? 0) + (bumps[story.id] ?? 0)}
+                      <span className="flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
+                        <Heart size={13} /> {formatCount((story.reactions_count ?? 0) + (bumps[story.id] ?? 0), language)}
                       </span>
                     </div>
                     <button

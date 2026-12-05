@@ -3,6 +3,7 @@ import { MessageCircle, Send } from 'lucide-react';
 import { commentApi, describeSocialNotice } from '../../lib/socialApi';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
+import { formatCount } from '../../lib/formatCount';
 
 /** Same ceiling as public.comments and the Worker comment route. */
 const COMMENT_MAX = 5000;
@@ -27,7 +28,7 @@ export function GroupContentComment({
   /** Opens the thread from the right side of the field. Omit in a group. */
   onOpen?: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
   const [text, setText] = useState('');
   const [shown, setShown] = useState(() => Math.max(0, count || 0));
@@ -66,7 +67,7 @@ export function GroupContentComment({
   const countMark = (
     <>
       <MessageCircle size={15} aria-hidden="true" />
-      <span className="text-xs font-bold tabular-nums">{shown}</span>
+      <span className="text-xs font-normal tabular-nums">{formatCount(shown, language)}</span>
     </>
   );
 
