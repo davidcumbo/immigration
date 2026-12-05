@@ -138,7 +138,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           <img src={himmihIcon} alt="" className="h-7 w-auto shrink-0 object-contain" />
           {/* On Home the name sits in the bar's right corner instead (the owner's call,
               2026-10-06); other routes keep it beside the icon from `lg`, unchanged. */}
-          {!isHome && <span className="hidden lg:block font-wordmark fs-28 leading-none tracking-tight font-normal text-foreground">HIMMIH TRIP</span>}
+          {!isHome && <span className="hidden lg:block platform-name text-foreground text-base">HIMMIH TRIP</span>}
         </Link>
       </div>
 
@@ -285,7 +285,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
         </div>
         {/* Home's name, in the right-hand corner of the bar at every width (the owner's
             call, 2026-10-06). The icon on the left is still the link home. */}
-        {isHome && <span className="font-wordmark fs-28 leading-none tracking-tight font-normal text-foreground">HIMMIH TRIP</span>}
+        {isHome && <span className="platform-name text-foreground text-base">HIMMIH TRIP</span>}
       </div>
 
     </nav>
