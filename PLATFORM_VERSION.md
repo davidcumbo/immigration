@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.324** |
-| **Name** | **Notification row: no chevron, long text ellipsis** |
-| **Declared** | 2026-12-04 |
+| **Version** | **1.0.325** |
+| **Name** | **Remove floating BottomNav profile avatar** |
+| **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.325 contents
+
+- Floating footer pill no longer ends with the member's profile avatar
+- Profile stays reachable from the feed mode bar and the top Navbar
 
 ## 1.0.324 contents
 

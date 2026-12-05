@@ -292,12 +292,8 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   );
 }
 
-export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; profile?: any }) {
+export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
   const location = useLocation();
-  // App renders this without a `profile` prop, so the avatar at the end of the bar
-  // reads the signed-in one from context; the prop still wins where it is passed.
-  const { session, profile: authProfile } = useAuth();
-  const navProfile = profile ?? authProfile;
   const { t } = useLanguage();
   const { addToast } = useToast();
   // The menu reads whether to show "Namoro & Amizade" when it opens; the press starts it.
@@ -564,22 +560,6 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
             </Link>
           );
         })}
-
-        {/* The image ends the bar with the reader's own face, and it is the one
-            destination the icons above cannot stand in for. */}
-        <Link
-          to="/profile"
-          aria-label={t('profile') || 'Perfil'}
-          aria-current={location.pathname === '/profile' ? 'page' : undefined}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full transition-all active:scale-90"
-        >
-          <span className={cn(
-            "block size-[22px] overflow-hidden rounded-full border",
-            location.pathname === '/profile' ? "border-foreground" : "border-border"
-          )}>
-            <Avatar src={navProfile?.avatar_url} userId={session?.user?.id} className="h-full w-full" />
-          </span>
-        </Link>
       </motion.nav>
     </div>
   );
