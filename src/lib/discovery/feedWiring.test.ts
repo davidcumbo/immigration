@@ -97,8 +97,9 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(places).not.toContain('placesToVisitViralEyebrow');
     expect(places).not.toContain('placesToVisitContinentViral');
     const placesCss = readSource('src/components/placesToVisitFeed.css');
-    expect(placesCss).toContain('box-shadow: none');
-    expect(placesCss).not.toMatch(/\.places-for-you-card\s*\{[^}]*box-shadow:\s*[^n]/);
+    const cardBlock = placesCss.match(/\.places-for-you-card\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(cardBlock).toContain('box-shadow: none');
+    expect(cardBlock).not.toMatch(/box-shadow:\s*(?!none\b)[^;]+/);
   });
 
   it('renders Exploradores virais as their own discovery slot, not glued to places', () => {
