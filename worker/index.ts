@@ -151,6 +151,11 @@ import {
   groupTopicsFeedDeps,
   handleGroupTopicsFeed,
 } from './feed/groupTopics';
+import {
+  PLACES_TO_VISIT_FEED_ROUTE,
+  placesToVisitFeedDeps,
+  handlePlacesToVisitFeed,
+} from './feed/placesToVisit';
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
@@ -612,6 +617,7 @@ const GET_API_PATHS = new Set([
   STORIES_ACTIVE_AUTHORS_ROUTE,
   REC_SUGGEST_ROUTE,
   GROUP_TOPICS_FEED_ROUTE,
+  PLACES_TO_VISIT_FEED_ROUTE,
   "/api/reference/geo",
   "/api/home/sidebar",
   HOME_PAGE_ROUTE,
@@ -8092,6 +8098,14 @@ const handlers = {
       }
       if (pathname === GROUP_TOPICS_FEED_ROUTE && request.method === "GET") {
         return await handleGroupTopicsFeed(request, url, groupTopicsFeedDeps(env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        }));
+      }
+      if (pathname === PLACES_TO_VISIT_FEED_ROUTE && request.method === "GET") {
+        return await handlePlacesToVisitFeed(request, url, placesToVisitFeedDeps(env, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),

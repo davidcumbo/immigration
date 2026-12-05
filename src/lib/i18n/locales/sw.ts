@@ -1028,6 +1028,8 @@ const sw: Record<string, string> = {
   "visitsRateLimited": "Maombi mengi mno. Jaribu tena baadaye.",
   "visitsCheckInFailed": "Haikuwezekana kurekodi ziara.",
   "visitsLocationDenied": "Tunahitaji eneo lako ili kurekodi ziara.",
+  "placesToVisitEyebrow": "Pendekezo",
+  "placesToVisitTitle": "Maeneo ya kutembelea katika {country}",
   "adDetailSubtitle": "Maelezo ya ofa iliyodhaminiwa.",
   "adNotAvailable": "Tangazo hili halipatikani tena.",
   "visitAdvertiser": "Jifunze zaidi",

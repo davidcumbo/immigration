@@ -10,6 +10,7 @@ import { flagEmoji } from '../../lib/countryGuide';
 import { requestCurrentPosition } from '../../lib/permissionAsk';
 import { queryKeys } from '../../lib/queryKeys';
 import {
+  checkInFailure,
   checkInProfileVisit,
   fetchProfileVisits,
   type ProfileVisitCountry,
@@ -59,21 +60,21 @@ export function ProfileVisitsPanel({
             position.coords.latitude,
             position.coords.longitude,
           );
-          if (result.ok) {
-            addToast(t('visitsCheckInOk') || 'Visita registada.', 'success');
-            await reload();
-          } else {
-            const code = result.error;
-            if (code === 'duplicate') {
+          const failure = checkInFailure(result);
+          if (failure) {
+            if (failure === 'duplicate') {
               addToast(t('visitsDuplicate') || 'Este local já está nas suas visitas.', 'info');
-            } else if (code === 'limit') {
+            } else if (failure === 'limit') {
               addToast(t('visitsLimit') || 'Limite de visitas atingido.', 'error');
-            } else if (code === 'Too many requests.') {
+            } else if (failure === 'Too many requests.') {
               addToast(t('visitsRateLimited') || 'Demasiados pedidos. Tente mais tarde.', 'error');
             } else {
               addToast(t('visitsCheckInFailed') || 'Não foi possível registar a visita.', 'error');
             }
+            return;
           }
+          addToast(t('visitsCheckInOk') || 'Visita registada.', 'success');
+          await reload();
         } finally {
           setCheckingIn(false);
         }

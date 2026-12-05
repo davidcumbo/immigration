@@ -1034,6 +1034,8 @@ const en: Record<string, string> = {
   "visitsRateLimited": "Too many requests. Try again later.",
   "visitsCheckInFailed": "Could not record the visit.",
   "visitsLocationDenied": "We need your location to record the visit.",
+  "placesToVisitEyebrow": "Suggestion",
+  "placesToVisitTitle": "Places to visit in {country}",
   "adDetailSubtitle": "Details of the sponsored offer.",
   "adNotAvailable": "This ad is no longer available.",
   "visitAdvertiser": "Learn more",

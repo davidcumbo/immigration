@@ -14,6 +14,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Profile metric + tab **Visitas**: places grouped by country (link to País)
 - Owner **Estou aqui**: device GPS → Worker reverse-geocode → `profile_visits` (≈800 m / name dedupe)
 - Browser talks only to Worker routes; migration `20261205110000_profile_visits.sql`
+- Home Feed card **Locais para visitar em {país}**: companions / group peers / destination ranking with social-proof avatars (`feed_places_to_visit`, `/api/feed/places-to-visit`)
 
 ## 1.0.332 — Suggestion notify cron on
 

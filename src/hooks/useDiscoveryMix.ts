@@ -25,6 +25,7 @@ import { QUERY_TIMING } from '../lib/queryPolicy';
 import { fetchRecConfig } from '../lib/recommendations/client';
 import { suggestionDay } from '../lib/suggestionDay';
 import { readPeopleSuggestionsSeen } from '../lib/peopleSuggestions';
+import { readPlacesToVisitFeedSeen } from '../lib/placesToVisitFeed';
 import { readCommunitySuggestionsSeen } from '../lib/communitySuggestions';
 import { readGroupTopicFeedSeen } from '../lib/groupTopicFeed';
 import { fetchDiscoveryProfile } from '../lib/discovery/client';
@@ -48,7 +49,7 @@ import {
 } from '../lib/discovery/types';
 
 /** The rails that remember when they were last shown, so a revisit does not repeat them. */
-export type RailSurface = 'people' | 'communities' | 'topics';
+export type RailSurface = 'people' | 'communities' | 'topics' | 'places';
 
 export interface DiscoveryMix {
   budget: DiscoveryBudget;
@@ -172,6 +173,7 @@ export function useDiscoveryMix(options: {
     people: readPeopleSuggestionsSeen(viewerId),
     communities: readCommunitySuggestionsSeen(viewerId),
     topics: readGroupTopicFeedSeen(viewerId),
+    places: readPlacesToVisitFeedSeen(viewerId),
   }), [viewerId, day.start]);
 
   const cooldownReady = (surface: RailSurface) => {

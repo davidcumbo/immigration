@@ -107,6 +107,13 @@ export type CheckInResult =
   | { ok: true; visit: ProfileVisit }
   | { ok: false; error: string };
 
+/** Failure code, or null when the check-in succeeded. */
+export function checkInFailure(result: CheckInResult): string | null {
+  // Prefer `in` over `ok` narrowing — project tsc does not treat the boolean discriminant here.
+  if ('visit' in result) return null;
+  return result.error;
+}
+
 /** Owner check-in: only lat/lon leave the device; the Worker names the place. */
 export async function checkInProfileVisit(lat: number, lon: number): Promise<CheckInResult> {
   try {

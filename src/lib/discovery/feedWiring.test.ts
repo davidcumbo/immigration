@@ -23,6 +23,7 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain("usePeopleSuggestions(railsWanted('people')");
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities')");
     expect(FEED).toContain("useGroupTopicFeed(railsWanted('topics')");
+    expect(FEED).toContain("usePlacesToVisitFeed(railsWanted('places')");
     // And it must NOT wait for the profile read, nor for the feed to have N items, before asking:
     // the render in which the feed first has items is the render in which page one's positions
     // are committed, so a rail asked for then can only ever land on page two.
@@ -30,12 +31,14 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain("usePeopleSuggestions(railsWanted('people'));");
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities'));");
     expect(FEED).toContain("useGroupTopicFeed(railsWanted('topics'));");
-    expect(FEED).not.toMatch(/railsWanted\('(people|communities|topics)'\) && feedItems\.length/);
+    expect(FEED).toContain("usePlacesToVisitFeed(railsWanted('places'));");
+    expect(FEED).not.toMatch(/railsWanted\('(people|communities|topics|places)'\) && feedItems\.length/);
     // While those fetches are in flight, compose must pass railsPending so the planner does
     // not lock page-one misses as null forever.
     expect(FEED).toContain('railsPending');
     expect(FEED).toContain('suggestedPeople.loading');
     expect(FEED).toContain('suggestedTopics.loading');
+    expect(FEED).toContain('suggestedPlaces.loading');
   });
 
   it('keys the planners on the feed generation, not on the first item', () => {
@@ -72,6 +75,11 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain('GROUP_TOPIC_DISCOVERY_GUTTER');
     expect(FEED).toContain('<div className={GROUP_TOPIC_DISCOVERY_GUTTER}>');
     expect(FEED).toContain('<GroupTopicFeedCard');
+  });
+
+  it('renders Visitas places-to-visit cards in the same discovery gutter', () => {
+    expect(FEED).toContain('<PlacesToVisitFeedCard');
+    expect(FEED).toContain("item.type === 'places_to_visit'");
   });
 
   it('counts impressions over what is drawn, not over what was loaded', () => {

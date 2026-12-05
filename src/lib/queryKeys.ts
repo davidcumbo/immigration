@@ -130,6 +130,9 @@ export const queryKeys = {
     /** Live group themes for the discovery mix (Worker /api/feed/group-topics). */
     groupTopics: (viewerId: ViewerId, limit: number) =>
       [...viewerScoped(['feed', 'group-topics'], viewerId), limit] as const,
+    /** Visitas country cards for the discovery mix (Worker /api/feed/places-to-visit). */
+    placesToVisit: (viewerId: ViewerId, limit: number) =>
+      [...viewerScoped(['feed', 'places-to-visit'], viewerId), limit] as const,
     /** Authors with a live story — Avatar rings (Worker /api/stories/active-authors). */
     activeStoryAuthors: (viewerId: ViewerId) =>
       viewerScoped(['feed', 'active-story-authors'], viewerId),

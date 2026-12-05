@@ -27,6 +27,7 @@ import { TurismoFeedCard } from './TurismoFeedCard';
 import { EventFeedCard } from './EventFeedCard';
 import { CommunityHelpFeedCard } from './CommunityHelpFeedCard';
 import { GroupTopicFeedCard } from './GroupTopicFeedCard';
+import { PlacesToVisitFeedCard } from './PlacesToVisitFeedCard';
 import { PollFeedCard } from './PollFeedCard';
 import { AdFeedCard } from './AdFeedCard';
 import { PeopleSuggestions } from './PeopleSuggestions';
@@ -36,7 +37,9 @@ import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
 import { PEOPLE_PER_RAIL } from '../lib/peopleSuggestions';
 import { useGroupTopicFeed } from '../hooks/useGroupTopicFeed';
+import { usePlacesToVisitFeed } from '../hooks/usePlacesToVisitFeed';
 import { GROUP_TOPIC_DISCOVERY_GUTTER, TOPICS_PER_SLOT } from '../lib/groupTopicFeed';
+import { PLACES_PER_SLOT } from '../lib/placesToVisitFeed';
 import { useDiscoveryMix } from '../hooks/useDiscoveryMix';
 import { composeDiscoveryMix, prepareDiscoveryStream } from '../lib/discovery/compose';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
@@ -324,7 +327,7 @@ export function Feed() {
   // Each rail has its own cooldown. People, communities and themes may all appear in the
   // same visit when their cadence allows — gating on a single XOR focus left Shorts and
   // Search empty whenever the locked kind had nothing to show (owner 2026-12-04).
-  const railsWanted = (surface: 'people' | 'communities' | 'topics') =>
+  const railsWanted = (surface: 'people' | 'communities' | 'topics' | 'places') =>
     mixEnabled && mix.cooldownReady(surface);
   // From MOUNT, not from "the feed has N items": that is the very render in which the first page
   // is composed and its positions committed, so a rail asked for then could only ever land on page
@@ -334,6 +337,7 @@ export function Feed() {
   const suggestedPeople = usePeopleSuggestions(railsWanted('people'));
   const suggestedCommunities = useCommunitySuggestions(railsWanted('communities'));
   const suggestedTopics = useGroupTopicFeed(railsWanted('topics'));
+  const suggestedPlaces = usePlacesToVisitFeed(railsWanted('places'));
   // Whether followed can be told from suggested at all (hooks/useDiscoveryMix.ts): the read
   // resolved, the reader did not opt out of personalization, and their follow set fits the
   // payload's cap. Until then the feed is composed exactly as it arrives.
@@ -364,7 +368,8 @@ export function Feed() {
   // that used to blank people recommendations for the whole visit (laps never create new slots).
   const railsPending = (railsWanted('people') && suggestedPeople.loading)
     || (railsWanted('communities') && suggestedCommunities.loading)
-    || (railsWanted('topics') && suggestedTopics.loading);
+    || (railsWanted('topics') && suggestedTopics.loading)
+    || (railsWanted('places') && suggestedPlaces.loading);
   // Step 2: the blocks, and the sponsored cards, between the stream’s items.
   const visibleItems = useMemo(
     () => composeDiscoveryMix(prepared, {
@@ -373,15 +378,17 @@ export function Feed() {
       availablePeople: mix.cooldownReady('people') ? suggestedPeople.people.length : 0,
       availableCommunities: mix.cooldownReady('communities') ? suggestedCommunities.communities.length : 0,
       availableTopics: mix.cooldownReady('topics') ? suggestedTopics.topics.length : 0,
+      availablePlaces: mix.cooldownReady('places') ? suggestedPlaces.countries.length : 0,
       peoplePerRail: PEOPLE_PER_RAIL,
       communitiesPerRail: COMMUNITIES_PER_RAIL,
       topicsPerSlot: TOPICS_PER_SLOT,
+      placesPerSlot: PLACES_PER_SLOT,
       adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
       railsPending,
     }),
     // The planner is stable for the lifetime of this feed and the budget is memoised, so this
     // recomputes when the stream, the ads or the cadence actually change, not on every render.
-    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, railsPending],
+    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, railsPending],
   );
 
   /**
@@ -799,6 +806,22 @@ export function Feed() {
                           <GroupTopicFeedCard
                             priority={priority}
                             topic={topic}
+                            viewerId={session?.user.id}
+                            className="mb-0"
+                          />
+                        </div>
+                      </Reveal>
+                    );
+                  }
+                  if (item.type === 'places_to_visit') {
+                    const country = suggestedPlaces.countries[item.slot * PLACES_PER_SLOT];
+                    if (!country) return null;
+                    return (
+                      <Reveal immediate={priority} key={item.id} className="mb-0 w-full min-w-0 empty:hidden">
+                        <div className={GROUP_TOPIC_DISCOVERY_GUTTER}>
+                          <PlacesToVisitFeedCard
+                            priority={priority}
+                            country={country}
                             viewerId={session?.user.id}
                             className="mb-0"
                           />
