@@ -352,12 +352,16 @@ export function AssistantProposalCards({ proposals, applying, onApply, onDismiss
 }) {
   const { t, language } = useLanguage();
   // A card the member comes back to after the token expired offers "Atualizar" instead of a button
-  // that can only fail: the clock is read every half minute, and once at mount.
+  // that can only fail: the clock is read every half minute, once at mount, and again when the
+  // proposal list changes (an already-expired card must not wait for the next tick).
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), STALE_CHECK_MS);
     return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    setNow(Date.now());
+  }, [proposals]);
   if (proposals.length === 0) return null;
   const locale = localeTag(language);
   return (
