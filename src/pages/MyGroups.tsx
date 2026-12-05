@@ -1,7 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Users, MessageSquare, Search, Pin, AlertCircle } from 'lucide-react';
+import { Users, MessageSquare, Pin, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -12,18 +12,13 @@ import { PageHeader } from '../components/ui/PageHeader';
 import '../components/ui/listRows.css';
 import { PageFilterBar } from '../components/ui/PageFilters';
 import { UiEmptyState } from '../components/ui/Surface';
-import { CountryFlag } from '../components/ui/CountryFlag';
-import { OTHER_DESTINATION_KEY } from '../lib/communityGeo';
-import { sectionsByDestination } from '../lib/groupsByDestination';
 import { fetchMemberGroups, type MemberGroup } from '../lib/memberGroups';
-import { useNationalLeaders } from '../hooks/useNationalLeaders';
-import { NationalLeaderCard } from '../components/community/NationalLeaderCard';
 
-/** The columns the page shows — host_country_code puts each group under its destination country. */
-const MY_GROUP_COLUMNS = 'id, name, flag, host_country_code';
+/** Columns this page shows — destination country is no longer used for layout. */
+const MY_GROUP_COLUMNS = 'id, name, flag';
 
 export default function MyGroups() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = React.useState('');
   const getStorageKey = (userId?: string) => userId ? `pinned_group_ids_${userId}` : 'pinned_group_ids';
@@ -113,26 +108,23 @@ export default function MyGroups() {
     }
   };
 
-  // By destination country, as the Comunidade page organizes every group (the owner, 2026-10-09:
-  // "por país (país de destino)"); pinned groups — and their country — first. The search keeps a
-  // whole country when its name matches ("Portugal"), otherwise the groups whose name does.
-  const allSections = React.useMemo(() => sectionsByDestination(groups ?? [], pinnedIds), [groups, pinnedIds]);
-  // Each country's HIMMIH national leader, as on the Comunidade page (the owner, 2026-10-09:
-  // "aparece sempre o líder nacional da HIMMIH") — for every country here, whatever the search.
-  const leaders = useNationalLeaders(allSections.map((section) => section.key));
-  const sections = React.useMemo(() => {
+  // One flat list: pinned first (pin order), then the rest by name. Search matches group name only.
+  const visibleGroups = React.useMemo(() => {
+    const list = groups ?? [];
+    const pinRank = (id: string) => {
+      const rank = pinnedIds.indexOf(id);
+      return rank === -1 ? Number.POSITIVE_INFINITY : rank;
+    };
+    const sorted = [...list].sort((a, b) => {
+      const pa = pinRank(a.id);
+      const pb = pinRank(b.id);
+      if (pa !== pb) return pa - pb;
+      return a.name.localeCompare(b.name, 'pt', { sensitivity: 'base' });
+    });
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return allSections;
-    return allSections
-      .map((section) => {
-        const countryName = section.key === OTHER_DESTINATION_KEY ? t('otherCommunities') : section.label;
-        if (countryName.toLowerCase().includes(query)) return section;
-        return { ...section, groups: section.groups.filter((group) => group.name.toLowerCase().includes(query)) };
-      })
-      .filter((section) => section.groups.length > 0);
-  }, [allSections, searchQuery, t]);
-  const groupsCountLabel = (count: number) =>
-    count === 1 ? t('communityGroupsOne') : t('communityGroupsMany').replace('{count}', count.toLocaleString(language));
+    if (!query) return sorted;
+    return sorted.filter((group) => group.name.toLowerCase().includes(query));
+  }, [groups, pinnedIds, searchQuery]);
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-20">
@@ -173,7 +165,6 @@ export default function MyGroups() {
           className="mb-6"
         />
 
-        {/* The groups, by destination country */}
         {isLoading ? (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {[1, 2, 3, 4].map(i => (
@@ -182,7 +173,7 @@ export default function MyGroups() {
           </div>
         ) : error ? (
           <UiEmptyState icon={<Users size={26} />} title={t('errorLoadingYourGroups')} />
-        ) : sections.length === 0 ? (
+        ) : visibleGroups.length === 0 ? (
           <UiEmptyState
             icon={<Users size={26} />}
             title={searchQuery ? t('noGroupsFound') : t('noGroupsJoined')}
@@ -191,59 +182,37 @@ export default function MyGroups() {
             )}
           />
         ) : (
-          <div className="space-y-6">
-            {sections.map((section) => {
-              const isOther = section.key === OTHER_DESTINATION_KEY;
-              const headingId = `my-groups-country-${section.key}`;
+          <div className="ui-card" data-guide="groups-list" data-testid="my-groups-list">
+            {visibleGroups.map((group) => {
+              const isPinned = pinnedIds.includes(group.id);
+              const pinLabel = isPinned ? 'Desfixar grupo' : 'Fixar grupo no topo (máx 4)';
               return (
-                <section key={section.key} aria-labelledby={headingId} data-testid="my-groups-country">
-                  <h2 id={headingId} className="ui-list-heading flex items-center gap-2">
-                    {isOther
-                      ? <span aria-hidden="true" className="shrink-0 leading-none">{section.flag}</span>
-                      : <CountryFlag code={section.key} emoji={section.flag} />}
-                    <span className="min-w-0 truncate">{isOther ? t('otherCommunities') : section.label}</span>
-                    <span className="ml-auto shrink-0 text-xs font-semibold text-muted-foreground">{groupsCountLabel(section.groups.length)}</span>
-                  </h2>
-                  {!isOther && leaders[section.key] && (
-                    <NationalLeaderCard leader={leaders[section.key]} countryName={section.label} />
-                  )}
-                  {/* One list per country, like a phone's settings (the owner, 2026-10-24): flag,
-                      name, "Fixado" or how to open it, and the pin. */}
-                  <div className="ui-card" data-guide="groups-list">
-                    {section.groups.map((group) => {
-                      const isPinned = pinnedIds.includes(group.id);
-                      const pinLabel = isPinned ? 'Desfixar grupo' : 'Fixar grupo no topo (máx 4)';
-                      return (
-                        <Link
-                          key={group.id}
-                          to={`/chat-group/${group.id}`}
-                          state={{ name: group.name }}
-                          data-testid="my-group-card"
-                          className="ui-list-row"
-                        >
-                          <span className="my-group-flag" aria-hidden="true">{group.flag || '🌍'}</span>
-                          <span className="ui-list-main">
-                            <span className="ui-list-title">{group.name}</span>
-                            <span className={cn('ui-list-desc flex items-center gap-1.5', isPinned && 'text-accent')}>
-                              {isPinned ? <Pin size={12} className="shrink-0" /> : <MessageSquare size={12} className="shrink-0" />}
-                              <span className="truncate">{isPinned ? t('pinned') : t('clickToChat')}</span>
-                            </span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(e) => togglePin(group.id, e)}
-                            title={pinLabel}
-                            aria-label={pinLabel}
-                            aria-pressed={isPinned}
-                            className={cn('ui-control', isPinned && 'ui-control--primary')}
-                          >
-                            <Pin size={16} className={cn(isPinned && 'fill-black')} />
-                          </button>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </section>
+                <Link
+                  key={group.id}
+                  to={`/chat-group/${group.id}`}
+                  state={{ name: group.name }}
+                  data-testid="my-group-card"
+                  className="ui-list-row"
+                >
+                  <span className="my-group-flag" aria-hidden="true">{group.flag || '🌍'}</span>
+                  <span className="ui-list-main">
+                    <span className="ui-list-title">{group.name}</span>
+                    <span className={cn('ui-list-desc flex items-center gap-1.5', isPinned && 'text-accent')}>
+                      {isPinned ? <Pin size={12} className="shrink-0" /> : <MessageSquare size={12} className="shrink-0" />}
+                      <span className="truncate">{isPinned ? t('pinned') : t('clickToChat')}</span>
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => togglePin(group.id, e)}
+                    title={pinLabel}
+                    aria-label={pinLabel}
+                    aria-pressed={isPinned}
+                    className={cn('ui-control', isPinned && 'ui-control--primary')}
+                  >
+                    <Pin size={16} className={cn(isPinned && 'fill-black')} />
+                  </button>
+                </Link>
               );
             })}
           </div>
