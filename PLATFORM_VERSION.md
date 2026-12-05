@@ -2,14 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.330** |
-| **Name** | **Notifications: likes, comments, topic, Acompanhar de volta** |
+| **Version** | **1.0.331** |
+| **Name** | **Notifications: suggestion job + tray icons** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
-## 1.0.330 contents
+## 1.0.331 contents
+
+- Worker cron can emit daily people/community suggestion notices (SUGGESTION_NOTIFY, born off until migration applied); tray icons for those types
+
 
 - Notifications for post likes, post comments, and new group topics; companion rows offer Acompanhar de volta
 

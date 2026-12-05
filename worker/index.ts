@@ -247,6 +247,7 @@ import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
 import { bumpCounter } from './cache/redisStructures';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { runDatabaseJobs } from './jobs/dbJobs';
+import { runSuggestionNotify } from './jobs/suggestionNotify';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
 import { GROUP_STORIES_ROUTE, handleGroupStories } from './groups/stories';
@@ -432,6 +433,8 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
    * counterpart: while this is off, nothing expires or completes bookings.
    */
   DB_JOBS?: string;
+  /** "off" (default) | "on": suggestion_notify_tick for people/community notices. */
+  SUGGESTION_NOTIFY?: string;
   /**
    * "off" (default) | "on": serve GET /api/shorts/viral from the edge, ranking the shared pool the
    * cron already keeps instead of letting every viewer re-run `shorts_viral_feed` in Postgres
@@ -8306,6 +8309,18 @@ const handlers = {
           if (outcome.enabled) console.log(JSON.stringify({ msg: "db_jobs", ran: outcome.ran.length, failed: outcome.failed.length }));
         },
         (error) => console.error("Database jobs failed:", (error as Error)?.message),
+      ),
+    );
+    // Suggestion notices (people + communities). Born off until 20261205080000 is applied
+    // and SUGGESTION_NOTIFY is set on (worker/jobs/suggestionNotify.ts). At most once an hour.
+    ctx.waitUntil(
+      runSuggestionNotify(env, event.scheduledTime).then(
+        (outcome) => {
+          if (outcome.enabled && outcome.status && outcome.status >= 400) {
+            console.log(JSON.stringify({ msg: "suggestion_notify", status: outcome.status }));
+          }
+        },
+        (error) => console.error("Suggestion notify failed:", (error as Error)?.name),
       ),
     );
     // Video mentoring's sessions (worker/mentoring/provision.ts): materialized, given their meeting
