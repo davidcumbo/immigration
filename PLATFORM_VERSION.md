@@ -15,6 +15,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Origin country stays a manual continent/country choice
 - When current ≠ origin, the same Visitas check-in path records the place automatically
 - `POST /api/profile/location/resolve` (geocode only; Visitas write stays on check-in)
+- Country page hero quick fact: **Visitantes** (count) replaces calling code; tap opens Turismo tab
 
 ## 1.0.333 — Profile Visitas check-in
 
