@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.340** |
-| **Name** | **Panfilo Visitas tool** |
+| **Version** | **1.0.341** |
+| **Name** | **Panfilo Visitas NOTE_RAN_ONLY gate** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.341 — Panfilo Visitas NOTE_RAN_ONLY gate
+
+- Security gate allows `get_profile_visits` in `NOTE_RAN_ONLY` (required for Pages deploy of 1.0.340)
 
 ## 1.0.340 — Panfilo Visitas tool
 
