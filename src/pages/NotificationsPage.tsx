@@ -357,7 +357,7 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
     : type === 'scheduling_setup' ? CalendarClock
     : type.includes('confirmed') || type.includes('approved') ? CheckCircle
     : type.includes('booking') || type.includes('appointment') ? CalendarCheck
-    : type === 'post_like' ? Heart
+    : type === 'post_like' || type === 'dating_solo_match' ? Heart
     : type === 'post_comment' || type.includes('comment') ? MessageCircle
     : type === 'group_topic_created' || type.includes('topic') ? MessagesSquare
     : type === 'people_suggestion' ? UserPlus

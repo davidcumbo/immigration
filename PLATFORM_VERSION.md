@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.364** |
-| **Name** | **Mobile list-row pills icon-only** |
-| **Declared** | 2026-12-05 |
+| **Version** | **1.0.365** |
+| **Name** | **Solo traveler relationships** |
+| **Declared** | 2026-12-05
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.365 — Solo traveler relationships
+
+- Preferências › O que busca?: new **Solo traveler** option
+- Requires **Interessado em** (mulher/homem) and at least **10 countries** to visit
+- Discover (when you are Solo traveler) shows other Solo travelers of that gender who share a country
+- Mutual like with a shared visit country writes an in-app **dating_solo_match** notification; contacts stay on the existing match path
 
 ## 1.0.364 — Mobile list-row pills icon-only
 
