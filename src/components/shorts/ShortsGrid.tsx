@@ -4,7 +4,6 @@ import { formatShortCount } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import { shortMediaUrl } from '../../lib/shortsClient';
 import { mediaSrc } from '../../lib/platform';
-import { useLanguage } from '../../lib/LanguageContext';
 
 interface ShortsGridProps {
   items: ShortFeedItem[];
@@ -36,7 +35,6 @@ interface ShortsGridProps {
  * screenful of thumbnails.
  */
 export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect, renderAfter }: ShortsGridProps) {
-  const { language } = useLanguage();
   if (items.length === 0) {
     return (
       <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-sm border border-border bg-surface px-6 text-center">
@@ -86,7 +84,7 @@ export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect, ren
                   platform's design system is flat surfaces only). */}
               <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 fs-11 font-normal text-white">
                 <Eye size={11} />
-                {formatShortCount(short.views_count, language)}
+                {formatShortCount(short.views_count)}
               </span>
             </button>
             {renderAfter?.(index)}

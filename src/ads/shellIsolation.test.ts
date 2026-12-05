@@ -127,6 +127,8 @@ describe('module graph isolation', () => {
       'src/lib/imageCompression.ts',
       'src/lib/shortsCompression.ts',
       'src/lib/shortsConfig.ts',
+      // Compact engagement counts (`k`/`M`) used by Shorts preview fit helpers' sibling module.
+      'src/lib/formatCount.ts',
       'src/lib/videoFile.ts',
       'src/lib/installTextInputSecurity.ts',
       'src/lib/noPageZoom.ts',

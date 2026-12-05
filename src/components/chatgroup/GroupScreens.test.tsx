@@ -45,7 +45,7 @@ describe('what the group is', () => {
     const open = vi.fn();
     render(<GroupAboutCard membersCount={1842} topicsCount={4} createdAt="2026-03-31T10:00:00Z" onOpenMembers={open}>Um espaço para angolanos</GroupAboutCard>);
     expect(host.querySelector('.ui-card .ui-list-desc')!.textContent).toBe('Um espaço para angolanos');
-    expect(row('groupInfoMembers')!.querySelector('.ui-list-value')!.textContent).toBe((1842).toLocaleString('pt'));
+    expect(row('groupInfoMembers')!.querySelector('.ui-list-value')!.textContent).toBe('1,8k');
     expect(row('groupInfoTopics')!.querySelector('.ui-list-value')!.textContent).toBe('4');
     expect(row('createdOn')!.querySelector('.ui-list-value')!.textContent).toBe('31/03/2026');
     click(row('groupInfoMembers'));
