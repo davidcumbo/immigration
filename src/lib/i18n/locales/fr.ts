@@ -1055,6 +1055,8 @@ const fr: Record<string, string> = {
   "placesToVisitNetworkOne": "1 visite sur le réseau",
   "placesToVisitNetworkMany": "{n} visites sur le réseau",
   "placesToVisitOpenMap": "Voir dans Google Maps",
+  "placesToVisitPeopleOne": "Personne qui a visité",
+  "placesToVisitPeopleMany": "Personnes qui ont visité",
   "viralExplorersTitle": "Explorateurs viraux",
   "viralExplorersHint": "Ceux qui visitent le plus montent sur la plateforme — comptes en bon état, sans restrictions ni mauvaises notes.",
   "viralExplorersTopBadge": "Top viral",

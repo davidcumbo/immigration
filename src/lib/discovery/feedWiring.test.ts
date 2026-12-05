@@ -86,9 +86,11 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     const places = readSource('src/components/PlacesToVisitFeedCard.tsx');
     expect(places).toContain('place.placeName');
     expect(places).toContain('avatarXs');
+    expect(places).toContain('ProofStack');
+    expect(places).toContain('proofAvatars');
+    expect(places).toContain('placesToVisitPeopleMany');
     expect(places).not.toContain('placesToVisitViralEyebrow');
     expect(places).not.toContain('placesToVisitContinentViral');
-    expect(places).not.toContain('ProofStack');
   });
 
   it('renders Exploradores virais before the first places card', () => {

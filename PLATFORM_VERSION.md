@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.342** |
-| **Name** | **Visitas feed card cleanup** |
+| **Version** | **1.0.343** |
+| **Name** | **Locais social-proof faces** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.343 — Locais social-proof faces
+
+- Locais para visitar feed card shows visitor avatars again in the empty lower space (companions first, then peers — from `proof_avatars`)
 
 ## 1.0.342 — Visitas feed card cleanup
 
