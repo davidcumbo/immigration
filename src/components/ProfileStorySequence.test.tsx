@@ -125,8 +125,8 @@ describe('ProfileStorySequence', () => {
     const source = readSource('src/components/ProfileStorySequence.tsx');
     expect(layout).toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?padding-top:\s*0/);
     expect(layout).not.toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?overflow-x:\s*clip/);
-    expect(css).toContain('width: min(30vw, 104px)');
-    expect(css).toContain('gap: 0.28rem');
+    expect(css).toContain('width: min(22vw, 72px)');
+    expect(css).toContain('gap: 0.22rem');
     expect(css).toContain('width: calc(100% + (2 * var(--contact-gutter)))');
     expect(css).toContain('overflow: visible');
     expect(css).toContain('padding: 0 var(--contact-gutter)');
