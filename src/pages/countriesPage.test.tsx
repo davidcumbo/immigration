@@ -192,6 +192,9 @@ describe('Destinos: a country\'s page', () => {
     // Pull-open settles at peek so the card stays lowered with the map above.
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("setSheetSnap('peek')");
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('finalY >= peekY * 0.45');
+    // Peek: facts card overlaps the capa bottom (mockup); other layouts untouched.
+    expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--peek .country-globe-sheet-body');
+    expect(readSource('src/pages/countryDetail.css')).toContain('margin-top: -3.75rem');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-page-card');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-pull-globe');
     expect(readSource('src/pages/countryDetail.css')).toContain('--country-pull-radius');

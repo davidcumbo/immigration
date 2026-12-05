@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.357** |
-| **Name** | **Destinos pull stays peek** |
+| **Version** | **1.0.358** |
+| **Name** | **Destinos peek facts over capa** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.358 — Destinos peek facts over capa
+
+- In the lowered (peek) sheet only: the quick-facts card **overlaps the bottom of the cover** so the photo keeps showing behind it (mockup)
+- Back control sits on that seam; brand lifts above the overlapping card — full sheet and the normal country page are unchanged
 
 ## 1.0.357 — Destinos pull stays peek
 
