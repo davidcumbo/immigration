@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, Bookmark, Briefcase, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Home, Plus, Route, Share2, Users } from 'lucide-react';
+import { BadgeCheck, Bookmark, Briefcase, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ExternalLink, Home, Plus, Route, Share2, Users } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { applyHeadSeo } from '../lib/pageHead';
@@ -478,6 +478,29 @@ export function CountryDetailPage() {
     setPullMapArmed(false);
   };
 
+  /** Desktop: same steps as the phone pull — page → peek → mini. */
+  const slideCoverDown = () => {
+    if (!globeOpen) {
+      setSheetSnap('peek');
+      setSheetDragY(0);
+      setPullPx(0);
+      setPullMapArmed(false);
+      setGlobeOpen(true);
+      return;
+    }
+    if (sheetSnap === 'peek') setSheetSnap('mini');
+  };
+
+  /** Desktop: reverse the pull — mini → peek → page. */
+  const slideCoverUp = () => {
+    if (!globeOpen) return;
+    if (sheetSnap === 'mini') {
+      setSheetSnap('peek');
+      return;
+    }
+    closeGlobe();
+  };
+
   const backTo = session ? '/countries' : '/';
   const goBack = (event?: React.MouseEvent) => {
     if (globeOpen) {
@@ -532,65 +555,96 @@ export function CountryDetailPage() {
     </div>
   );
 
+  const showCoverDown = !globeOpen || sheetSnap === 'peek';
+  const showCoverUp = globeOpen && (sheetSnap === 'peek' || sheetSnap === 'mini');
+
+  const coverRail = (
+    <div className="country-cover-rail" aria-label={t('destinationCountries') || 'Destinos'}>
+      {showCoverUp ? (
+        <button
+          type="button"
+          className="country-cover-rail-btn"
+          aria-label={t('back') || 'Voltar para cima'}
+          onClick={slideCoverUp}
+        >
+          <ChevronUp size={22} aria-hidden />
+        </button>
+      ) : null}
+      {showCoverDown ? (
+        <button
+          type="button"
+          className="country-cover-rail-btn"
+          aria-label={t('destinationCountries') || 'Ver mapa'}
+          onClick={slideCoverDown}
+        >
+          <ChevronDown size={22} aria-hidden />
+        </button>
+      ) : null}
+    </div>
+  );
+
   const heroBlock = (
-    <header
-      className={`country-hero${globeOpen ? ' country-hero--in-sheet' : ''}`}
-      aria-label={name}
-    >
-      {globeOpen && sheetSnap !== 'full' ? <div className="country-hero-handle" aria-hidden /> : null}
-      <div className="country-hero-photo">
-        {heroCover ? (
-          <img
-            src={mediaSrc(heroCover)}
-            alt=""
-            className="country-hero-media"
-            loading="eager"
-            decoding="async"
-            referrerPolicy="no-referrer"
-          />
-        ) : (
-          <div className="country-hero-media-fallback" aria-hidden />
-        )}
-        <div className="country-hero-scrim" aria-hidden />
-        <div className="country-hero-brand">
-          <span className="country-hero-flag" aria-hidden="true">
-            <CountryFlag code={code} emoji={flagEmoji(code)} size="avatar" />
-          </span>
-          <p className="country-hero-name !text-white">{name}</p>
-          {slogan ? <p className="country-hero-slogan">{slogan}</p> : null}
-        </div>
-      </div>
-      {/* Back + save/share sit on the capa; create-trip stays in the footer. */}
-      <Link
-        to={globeOpen ? countryPagePath(code) : backTo}
-        replace={!globeOpen}
-        className="country-hero-back"
-        aria-label={t('back') || 'Voltar'}
-        onClick={goBack}
+    <div className="country-hero-wrap">
+      <header
+        className={`country-hero${globeOpen ? ' country-hero--in-sheet' : ''}`}
+        aria-label={name}
       >
-        <ChevronLeft size={22} aria-hidden />
-      </Link>
-      <div className="country-hero-actions">
-        <button
-          type="button"
-          className="country-hero-action"
-          aria-pressed={heroSaved}
-          aria-label={t('save') || 'Guardar'}
-          disabled={saveBusy}
-          onClick={() => { void toggleSaveCountry(); }}
+        {globeOpen && sheetSnap !== 'full' ? <div className="country-hero-handle" aria-hidden /> : null}
+        <div className="country-hero-photo">
+          {heroCover ? (
+            <img
+              src={mediaSrc(heroCover)}
+              alt=""
+              className="country-hero-media"
+              loading="eager"
+              decoding="async"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="country-hero-media-fallback" aria-hidden />
+          )}
+          <div className="country-hero-scrim" aria-hidden />
+          <div className="country-hero-brand">
+            <span className="country-hero-flag" aria-hidden="true">
+              <CountryFlag code={code} emoji={flagEmoji(code)} size="avatar" />
+            </span>
+            <p className="country-hero-name !text-white">{name}</p>
+            {slogan ? <p className="country-hero-slogan">{slogan}</p> : null}
+          </div>
+        </div>
+        {/* Back + save/share sit on the capa; create-trip stays in the footer. */}
+        <Link
+          to={globeOpen ? countryPagePath(code) : backTo}
+          replace={!globeOpen}
+          className="country-hero-back"
+          aria-label={t('back') || 'Voltar'}
+          onClick={goBack}
         >
-          <Bookmark size={18} aria-hidden fill={heroSaved ? 'currentColor' : 'none'} />
-        </button>
-        <button
-          type="button"
-          className="country-hero-action"
-          aria-label={t('share') || 'Partilhar'}
-          onClick={() => { void shareCountry(); }}
-        >
-          <Share2 size={18} aria-hidden />
-        </button>
-      </div>
-    </header>
+          <ChevronLeft size={22} aria-hidden />
+        </Link>
+        <div className="country-hero-actions">
+          <button
+            type="button"
+            className="country-hero-action"
+            aria-pressed={heroSaved}
+            aria-label={t('save') || 'Guardar'}
+            disabled={saveBusy}
+            onClick={() => { void toggleSaveCountry(); }}
+          >
+            <Bookmark size={18} aria-hidden fill={heroSaved ? 'currentColor' : 'none'} />
+          </button>
+          <button
+            type="button"
+            className="country-hero-action"
+            aria-label={t('share') || 'Partilhar'}
+            onClick={() => { void shareCountry(); }}
+          >
+            <Share2 size={18} aria-hidden />
+          </button>
+        </div>
+      </header>
+      {coverRail}
+    </div>
   );
 
   // One country profile under the capa — globe sheet and page are the same surface, never two pages.
