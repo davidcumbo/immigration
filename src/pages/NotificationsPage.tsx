@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bell, CalendarCheck, CalendarClock, CalendarX, CheckCircle, Clock, FileText, Heart, MessageCircle, MessagesSquare, RotateCw, Sparkles, Trash2, UserPlus } from 'lucide-react';
+import { AlertCircle, Bell, CalendarCheck, CalendarClock, CalendarX, CheckCircle, Clock, FileText, Heart, MessageCircle, MessagesSquare, RotateCw, Sparkles, Trash2, UserPlus, UsersRound } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -360,6 +360,8 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
     : type === 'post_like' ? Heart
     : type === 'post_comment' || type.includes('comment') ? MessageCircle
     : type === 'group_topic_created' || type.includes('topic') ? MessagesSquare
+    : type === 'people_suggestion' ? UserPlus
+    : type === 'community_suggestion' ? UsersRound
     : type.includes('companion') ? UserPlus
     : Bell;
   const time = formatNotificationTime(notification.created_at, locale);

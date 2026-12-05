@@ -453,6 +453,11 @@
     // line with ran=3 on the first tick, and no new rows for jobids 5/6/51 in cron.job_run_details.
     "DB_JOBS": "on",
 
+    // Suggestion notices (worker/jobs/suggestionNotify.ts): people + community rows via
+    // suggestion_notify_tick. Born off until 20261205080000_suggestion_notifications.sql is
+    // applied; then set "on" and redeploy vars. At most one of each type per member per UTC day.
+    "SUGGESTION_NOTIFY": "off",
+
     // GET /api/shorts/viral served from the edge (worker/shortsFeed.ts): the shared pool the cron
     // already refreshes, ranked with the viewer's own cached vector, instead of every viewer
     // re-running `shorts_viral_feed` in Postgres. Measured reason, 2026-10-09: that function is
