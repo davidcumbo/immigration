@@ -23,6 +23,7 @@ import {
   mergeNotificationHead,
   nextNotificationCursor,
   olderThanFilter,
+  unreadIdsInPage,
   type NotificationItem,
 } from '../lib/notificationsList';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
@@ -33,7 +34,7 @@ type Period = 'today' | 'recent' | 'older';
 type FilterValue = 'all' | 'unread';
 
 /** Older notifications start loading this far before the reader reaches the end of the list. */
-const LOAD_MORE_MARGIN = '0px 0px 800px 0px';
+const LOAD_MORE_MARGIN = '0px 0px 400px 0px';
 
 const copy = {
   en: { filter: 'Filter', all: 'All', unread: 'Unread', today: 'Today', recent: 'Last 7 days', older: 'Earlier', clear: 'Clear notifications', emptyFiltered: 'No unread notifications', back: 'Go back', remove: 'Delete notification', loadOlderFailed: 'Older notifications could not be loaded.', retry: 'Try again', expand: 'Expand', collapse: 'Collapse' },
@@ -94,6 +95,18 @@ export function NotificationsPage() {
     return (data || []) as Notification[];
   };
 
+  /** Mark only the unread rows in a loaded page — never every unread for the account. */
+  const markPageRead = async (page: readonly Notification[]) => {
+    const ids = unreadIdsInPage(page);
+    if (!userId || ids.length === 0) return;
+    const { error } = await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('user_id', userId)
+      .in('id', ids);
+    if (error) throw error;
+  };
+
   /**
    * The newest page: on opening, when the pulse says something arrived, and back online. It
    * becomes the top of the list; what is listed below it stays (lib/notificationsList.ts).
@@ -103,14 +116,15 @@ export function NotificationsPage() {
     try {
       const head = await readPage(null);
       const merged = mergeNotificationHead(notificationsRef.current, head);
-      setNotifications(merged);
+      setNotifications(merged.map((item) => (
+        head.some((row) => row.id === item.id && !row.is_read)
+          ? { ...item, is_read: true }
+          : item
+      )));
       // A full head with nothing kept below it may go on; a short one is everything there is.
       setHasMore(head.length >= NOTIFICATIONS_PAGE_SIZE && (merged.length === head.length || hasMoreRef.current));
-      if (head.some(item => !item.is_read)) {
-        await supabase.from('notifications').update({ is_read: true }).eq('user_id', userId).eq('is_read', false);
-      }
-      // Everything unread is now on screen and marked read: the bell's dot goes out at
-      // once, without waiting for the next pulse to confirm it.
+      await markPageRead(head);
+      // The reader opened the tray: clear the bell without waiting for the next pulse.
       patchSessionPulse({ unreadNotifications: false });
     } catch (error) { console.error('Error fetching notifications:', error); }
     finally { setLoading(false); }
@@ -124,9 +138,14 @@ export function NotificationsPage() {
     setLoadingOlder(true);
     try {
       const page = await readPage(cursor);
-      setNotifications(current => appendNotificationPage(current, page));
+      setNotifications(current => appendNotificationPage(current, page).map((item) => (
+        page.some((row) => row.id === item.id && !row.is_read)
+          ? { ...item, is_read: true }
+          : item
+      )));
       setHasMore(page.length >= NOTIFICATIONS_PAGE_SIZE);
       setOlderFailed(false);
+      await markPageRead(page);
     } catch (error) {
       // Stops the automatic loading — the observer below would otherwise ask again at once,
       // and again — and offers a retry instead.
