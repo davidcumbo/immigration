@@ -37,10 +37,10 @@ describe('card containment', () => {
       expect(css, file).toMatch(new RegExp(`\\.${card}\\s*:is\\(\\.${btn}`));
       expect(css, file).toMatch(new RegExp(`\\.${card}[\\s\\S]*?white-space:\\s*normal`));
       expect(css, file).toMatch(new RegExp(`\\.${card}[\\s\\S]*?overflow-wrap:\\s*anywhere`));
-      // Icon+label inside the card → icon-only circle on a phone (no tall wrap).
+      // Icon+label anywhere → icon-only circle on a phone (card or PageHeader).
       expect(css, file).toMatch(
         new RegExp(
-          `\\.${card}\\s+:is\\(\\.${btn}[^)]*\\):has\\(>\\s*svg\\)\\s*\\{[^}]*width:\\s*2\\.375rem;[^}]*font-size:\\s*0;`,
+          `:is\\(\\.${btn}[^)]*\\):has\\(>\\s*svg\\):not\\(\\.${btn}--keep-label\\)\\s*\\{[^}]*width:\\s*2\\.375rem;[^}]*font-size:\\s*0;`,
           's',
         ),
       );

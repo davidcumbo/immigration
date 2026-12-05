@@ -264,11 +264,11 @@ body {
     padding-bottom: 0.45rem;
     box-sizing: border-box;
   }
-  /* Phone: icon+label actions inside a card become icon-only so wrapping cannot
-     stretch the pill (same rule as social .ui-list-row pills). PageHeader CTAs
-     sit outside .biz-card and keep their words. */
+  /* Phone: any icon+label biz button is icon-only — card wrap or a tight
+     PageHeader row would otherwise stretch the pill. Text-only buttons
+     (no svg) keep their words; opt out with biz-btn--keep-label. */
   @media (max-width: 639px) {
-    .biz-card :is(.biz-btn, .biz-btn-primary):has(> svg) {
+    :is(.biz-btn, .biz-btn-primary):has(> svg):not(.biz-btn--keep-label) {
       width: 2.375rem;
       height: 2.375rem;
       min-height: 2.375rem;
@@ -277,7 +277,7 @@ body {
       font-size: 0;
       white-space: nowrap;
     }
-    .biz-card :is(.biz-btn, .biz-btn-primary):has(> svg) > svg {
+    :is(.biz-btn, .biz-btn-primary):has(> svg):not(.biz-btn--keep-label) > svg {
       width: 1rem;
       height: 1rem;
       flex-shrink: 0;
