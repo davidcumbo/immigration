@@ -24,7 +24,7 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities')");
     expect(FEED).toContain("useGroupTopicFeed(railsWanted('topics')");
     expect(FEED).toContain("usePlacesToVisitFeed(railsWanted('places')");
-    expect(FEED).toContain("useViralExplorersFeed(railsWanted('places')");
+    expect(FEED).toContain("useViralExplorersFeed(railsWanted('explorers')");
     // And it must NOT wait for the profile read, nor for the feed to have N items, before asking:
     // the render in which the feed first has items is the render in which page one's positions
     // are committed, so a rail asked for then can only ever land on page two.
@@ -33,8 +33,8 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities'));");
     expect(FEED).toContain("useGroupTopicFeed(railsWanted('topics'));");
     expect(FEED).toContain("usePlacesToVisitFeed(railsWanted('places'));");
-    expect(FEED).toContain("useViralExplorersFeed(railsWanted('places'));");
-    expect(FEED).not.toMatch(/railsWanted\('(people|communities|topics|places)'\) && feedItems\.length/);
+    expect(FEED).toContain("useViralExplorersFeed(railsWanted('explorers'));");
+    expect(FEED).not.toMatch(/railsWanted\('(people|communities|topics|places|explorers)'\) && feedItems\.length/);
     // While those fetches are in flight, compose must pass railsPending so the planner does
     // not lock page-one misses as null forever.
     expect(FEED).toContain('railsPending');
@@ -86,18 +86,23 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     const places = readSource('src/components/PlacesToVisitFeedCard.tsx');
     expect(places).toContain('place.placeName');
     expect(places).toContain('avatarXs');
+    expect(places).toContain('ProofStack');
+    expect(places).toContain('proofAvatars');
+    expect(places).toContain('placesToVisitPeopleMany');
     expect(places).not.toContain('placesToVisitViralEyebrow');
     expect(places).not.toContain('placesToVisitContinentViral');
-    expect(places).not.toContain('ProofStack');
   });
 
-  it('renders Exploradores virais before the first places card', () => {
+  it('renders Exploradores virais as their own discovery slot, not glued to places', () => {
     expect(FEED).toContain('<ViralExplorersFeedCard');
-    expect(FEED).toContain('showExplorers');
-    expect(FEED).toContain('item.slot === 0 && suggestedExplorers.people.length > 0');
+    expect(FEED).toContain("item.type === 'viral_explorers'");
+    expect(FEED).toContain('availableExplorers');
+    expect(FEED).not.toContain('showExplorers');
+    expect(FEED).not.toContain('item.slot === 0 && suggestedExplorers.people.length > 0');
     const explorers = readSource('src/components/ViralExplorersFeedCard.tsx');
     expect(explorers).not.toContain('viralExplorersHint');
     expect(explorers).not.toContain('index + 1');
+    expect(explorers).toContain("markSuggestionRailShown(viewerId, 'explorers')");
   });
 
   it('counts impressions over what is drawn, not over what was loaded', () => {

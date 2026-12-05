@@ -87,3 +87,23 @@ export async function fetchViralExplorersFeed(
     return [];
   }
 }
+
+const exposureKey = (viewerId: string) => `viral-explorers-feed-seen:${viewerId}`;
+
+export function readViralExplorersFeedSeen(viewerId: string | undefined): number {
+  if (!viewerId) return 0;
+  try {
+    const value = Number(sessionStorage.getItem(exposureKey(viewerId)));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function markViralExplorersFeedSeen(viewerId: string): void {
+  try {
+    sessionStorage.setItem(exposureKey(viewerId), String(Date.now()));
+  } catch {
+    /* Storage is optional. */
+  }
+}

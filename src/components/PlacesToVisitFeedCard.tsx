@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, MapPin, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -6,6 +6,7 @@ import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
+import { mediaSrc } from '../lib/platform';
 import { countryTurismoPath } from '../lib/countryPaths';
 import { flagEmoji } from '../lib/countryGuide';
 import { countryByCode, geoLanguage } from '../lib/geo/countries';
@@ -20,10 +21,57 @@ import {
 } from '../lib/placesToVisitFeed';
 import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 
+/** Overlapping visitor faces — companions first from the Worker, then peers. */
+function ProofStack({
+  urls,
+  failed,
+  onFail,
+  priority,
+  overflow = 0,
+}: {
+  urls: string[];
+  failed?: string;
+  onFail: (url: string) => void;
+  priority?: boolean;
+  overflow?: number;
+}) {
+  const faces = urls.filter((url) => url !== failed);
+  if (faces.length === 0) return null;
+  return (
+    <span className="flex items-center" aria-hidden>
+      {faces.map((url, index) => (
+        <img
+          key={url}
+          src={mediaSrc(url)}
+          alt=""
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className={cn(
+            'h-9 w-9 rounded-full object-cover ring-2 ring-[var(--color-surface)]',
+            index > 0 && '-ml-2.5',
+          )}
+          onError={() => onFail(url)}
+        />
+      ))}
+      {overflow > 0 && (
+        <span
+          className={cn(
+            'grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-[length:calc(11px*var(--a11y-text,1))] font-extrabold text-foreground ring-2 ring-[var(--color-surface)]',
+            faces.length > 0 && '-ml-2.5',
+          )}
+        >
+          +{overflow > 99 ? 99 : overflow}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
  * Home Feed Visitas place card — place in focus; country (circular flag) as
- * the smaller description under it. No viral eyebrows, no divider between
- * country and place.
+ * the smaller description under it. Social-proof faces fill the lower card
+ * space (companions / visitors who checked in there).
  */
 export function PlacesToVisitFeedCard({
   country,
@@ -41,6 +89,7 @@ export function PlacesToVisitFeedCard({
   const lang = geoLanguage(language);
   const known = countryByCode(country.countryCode);
   const countryTitle = known?.names[lang] || country.countryName || country.countryCode;
+  const [failedAvatar, setFailedAvatar] = useState<string>();
 
   useEffect(() => {
     if (!viewerId) return;
@@ -84,6 +133,13 @@ export function PlacesToVisitFeedCard({
               lat: place.lat,
               lon: place.lon,
             });
+            const faces = place.proofAvatars.filter((url) => url !== failedAvatar);
+            const overflow = Math.max(0, place.proofCount - faces.length);
+            const peopleLabel = faces.length > 0
+              ? (overflow > 0 || place.proofCount > 1
+                ? (t('placesToVisitPeopleMany') || 'Pessoas que visitaram')
+                : (t('placesToVisitPeopleOne') || 'Pessoa que visitou'))
+              : '';
             return (
               <li key={place.placeNameNorm} className="px-4 py-3">
                 <div className="min-w-0">
@@ -124,6 +180,22 @@ export function PlacesToVisitFeedCard({
                       <ExternalLink size={12} aria-hidden />
                       {t('placesToVisitOpenMap') || 'Ver no Google Maps'}
                     </a>
+                  )}
+                  {faces.length > 0 && (
+                    <div className="mt-3 flex items-center gap-3">
+                      <ProofStack
+                        urls={place.proofAvatars}
+                        failed={failedAvatar}
+                        onFail={setFailedAvatar}
+                        priority={priority}
+                        overflow={overflow}
+                      />
+                      {peopleLabel && (
+                        <p className="min-w-0 truncate text-[length:calc(12px*var(--a11y-text,1))] text-muted-foreground">
+                          {peopleLabel}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
               </li>
