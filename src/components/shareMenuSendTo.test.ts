@@ -29,12 +29,11 @@ describe('ShareMenu send-to companions', () => {
     expect(SOURCE).toContain('text: url');
   });
 
-  it('keeps the external share targets for the vocabulary allowlist', () => {
-    expect(SOURCE).toContain("name: 'WhatsApp'");
-    expect(SOURCE).toContain("name: 'Facebook'");
-    expect(SOURCE).toContain("name: 'Instagram'");
-    expect(SOURCE).toContain("name: 'TikTok'");
-    expect(SOURCE).toContain("name: 'LinkedIn'");
-    expect(SOURCE).toContain("link.name === 'Instagram' || link.name === 'TikTok'");
+  it('keeps external share links behind safeExternalHref', () => {
+    expect(SOURCE).toContain('safeExternalHref');
+    expect(SOURCE).toContain('shareLinks.map');
+    expect(SOURCE).toContain('handleNativeShare');
+    expect(SOURCE).toContain('copyToClipboard');
   });
 });
+
