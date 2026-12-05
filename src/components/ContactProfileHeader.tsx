@@ -56,7 +56,7 @@ interface ContactProfileHeaderProps {
    */
   sideAction?: React.ReactNode;
   /**
-   * Tiny vertical strip immediately left of the "…" control (Visitas social-proof faces).
+   * Tiny vertical strip immediately under the Back control (Visitas social-proof faces).
    */
   optionsAside?: React.ReactNode;
   /**
@@ -185,14 +185,16 @@ export function ContactProfileHeader({ name, userId, avatar, liveStoryIds, above
       {/* While its menu is open the toolbar rises over the row of circles (`data-menu-open`), which
           otherwise sits over the toolbar's glass once docked on its line. */}
       <div ref={toolbar} className="contact-profile-toolbar" data-condensed={condensed ? 'true' : undefined} data-menu-open={open ? 'true' : undefined}>
-        <button type="button" className="contact-profile-control ui-liquid" onClick={onBack} aria-label={backLabel}>
-          <ArrowLeft size={20} />
-        </button>
+        <div className="contact-profile-toolbar-start">
+          <button type="button" className="contact-profile-control ui-liquid" onClick={onBack} aria-label={backLabel}>
+            <ArrowLeft size={20} />
+          </button>
+          {optionsAside}
+        </div>
         {toolbarContent && <div className="contact-profile-toolbar-content">{toolbarContent}</div>}
         <div ref={container} className="contact-profile-options" onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
         }}>
-          {optionsAside}
           {options ? (
             <button ref={trigger} type="button" className="contact-profile-control ui-liquid" aria-label={optionsLabel} aria-expanded={open} aria-controls={optionsId} onClick={() => setOpen(!open)}>
               <MoreHorizontal size={22} />

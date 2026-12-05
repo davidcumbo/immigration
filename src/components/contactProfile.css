@@ -228,22 +228,28 @@
 @media (prefers-reduced-motion: reduce) {
   .contact-profile-toolbar-content,
   .contact-profile-toolbar::before { transition: none; }
-}.contact-profile-options {
+}.contact-profile-toolbar-start {
+  position: relative;
+  z-index: 45;
+  flex: 0 0 auto;
+  width: var(--contact-control);
+}
+.contact-profile-options {
   position: relative;
   z-index: 45;
   flex: 0 0 auto;
 }
-/* Visitas social-proof faces: top → down beside "…", stop before the tab row (+ expands). */
+/* Visitas social-proof faces: under Back, top → down, stop before the tab row (+ expands). */
 .contact-profile-visit-proof {
   position: absolute;
-  top: 0;
-  right: calc(var(--contact-control) + 6px);
+  top: calc(var(--contact-control) + 6px);
+  left: 0;
+  width: var(--contact-control);
   z-index: 44;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding-top: 2px;
   pointer-events: auto;
 }
 .contact-profile-visit-proof--expanded {

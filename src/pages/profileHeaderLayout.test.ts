@@ -169,8 +169,13 @@ describe('contact profile header', () => {
     expect(profile).toMatch(/sideAction=\{!isOwnProfile && \(\s*<button type="button" className="contact-profile-control ui-liquid" onClick=\{openConversation\}/);
     expect(profile).toContain('optionsAside={visitProofFaces.length > 0');
     expect(profile).toContain('<ProfileVisitProofStack');
-    expect(readSource('src/components/ContactProfileHeader.tsx')).toContain('optionsAside');
+    const header = readSource('src/components/ContactProfileHeader.tsx');
+    expect(header).toContain('optionsAside');
+    expect(header).toContain('contact-profile-toolbar-start');
+    expect(header.indexOf('{optionsAside}')).toBeGreaterThan(header.indexOf('contact-profile-toolbar-start'));
+    expect(header.indexOf('{optionsAside}')).toBeLessThan(header.indexOf('contact-profile-options'));
     expect(readSource('src/components/contactProfile.css')).toContain('.contact-profile-visit-proof');
+    expect(readSource('src/components/contactProfile.css')).toContain('top: calc(var(--contact-control) + 6px)');
     expect(readSource('src/components/contactProfile.css')).toContain('.contact-profile-visit-proof-more');
     expect(readSource('src/components/profile/ProfileVisitProofStack.tsx')).toContain('setExpanded(true)');
     expect(readSource('src/components/profile/ProfileVisitProofStack.tsx')).toContain('contact-profile-tabs--actions');

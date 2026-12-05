@@ -11,7 +11,7 @@ const GAP_PX = 4;
 const PLUS_PX = 22;
 
 /**
- * Tiny vertical stack of Visitas social-proof faces — top → down beside "…".
+ * Tiny vertical stack of Visitas social-proof faces — under Back, top → down.
  * Stops before the profile action/tab row; leftover faces open via "+".
  */
 export function ProfileVisitProofStack({
