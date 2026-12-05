@@ -15,13 +15,13 @@ describe('notification row', () => {
     expect(page.match(/aria-label=\{removeLabel\}/g)).toHaveLength(1);
   });
 
-  // Owner 2026-12-04 / 2026-12-05: no chevron; long copy clamps at 4 lines with Ver mais.
+  // Owner 2026-12-04 / 2026-12-05: no chevron; long copy clamps at 4 lines with Expandir.
   it('has no row chevron, clamps at four lines, and expands in place', () => {
     const page = readSource('src/pages/NotificationsPage.tsx');
     expect(page).not.toMatch(/ChevronRight/);
     expect(page).toMatch(/line-clamp-4/);
-    expect(page).toMatch(/seeMore/);
-    expect(page).toMatch(/seeLess/);
+    expect(page).toMatch(/expand: 'Expandir'/);
+    expect(page).toMatch(/collapse: 'Recolher'/);
     expect(page).toMatch(/setExpanded/);
   });
 });

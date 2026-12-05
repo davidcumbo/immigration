@@ -36,10 +36,10 @@ type FilterValue = 'all' | 'unread';
 const LOAD_MORE_MARGIN = '0px 0px 800px 0px';
 
 const copy = {
-  en: { filter: 'Filter', all: 'All', unread: 'Unread', today: 'Today', recent: 'Last 7 days', older: 'Earlier', clear: 'Clear notifications', emptyFiltered: 'No unread notifications', back: 'Go back', remove: 'Delete notification', loadOlderFailed: 'Older notifications could not be loaded.', retry: 'Try again', seeMore: 'See more', seeLess: 'See less' },
-  pt: { filter: 'Filtro', all: 'Todas', unread: 'Não lidas', today: 'Hoje', recent: 'Últimos 7 dias', older: 'Anteriores', clear: 'Limpar notificações', emptyFiltered: 'Sem notificações não lidas', back: 'Voltar', remove: 'Eliminar notificação', loadOlderFailed: 'Não foi possível carregar notificações anteriores.', retry: 'Tentar novamente', seeMore: 'Ver mais', seeLess: 'Ver menos' },
-  fr: { filter: 'Filtrer', all: 'Toutes', unread: 'Non lues', today: 'Aujourd’hui', recent: '7 derniers jours', older: 'Précédentes', clear: 'Effacer les notifications', emptyFiltered: 'Aucune notification non lue', back: 'Retour', remove: 'Supprimer la notification', loadOlderFailed: 'Impossible de charger les notifications précédentes.', retry: 'Réessayer', seeMore: 'Voir plus', seeLess: 'Voir moins' },
-  es: { filter: 'Filtro', all: 'Todas', unread: 'No leídas', today: 'Hoy', recent: 'Últimos 7 días', older: 'Anteriores', clear: 'Borrar notificaciones', emptyFiltered: 'No hay notificaciones sin leer', back: 'Volver', remove: 'Eliminar notificación', loadOlderFailed: 'No se pudieron cargar las notificaciones anteriores.', retry: 'Reintentar', seeMore: 'Ver más', seeLess: 'Ver menos' },
+  en: { filter: 'Filter', all: 'All', unread: 'Unread', today: 'Today', recent: 'Last 7 days', older: 'Earlier', clear: 'Clear notifications', emptyFiltered: 'No unread notifications', back: 'Go back', remove: 'Delete notification', loadOlderFailed: 'Older notifications could not be loaded.', retry: 'Try again', expand: 'Expand', collapse: 'Collapse' },
+  pt: { filter: 'Filtro', all: 'Todas', unread: 'Não lidas', today: 'Hoje', recent: 'Últimos 7 dias', older: 'Anteriores', clear: 'Limpar notificações', emptyFiltered: 'Sem notificações não lidas', back: 'Voltar', remove: 'Eliminar notificação', loadOlderFailed: 'Não foi possível carregar notificações anteriores.', retry: 'Tentar novamente', expand: 'Expandir', collapse: 'Recolher' },
+  fr: { filter: 'Filtrer', all: 'Toutes', unread: 'Non lues', today: 'Aujourd’hui', recent: '7 derniers jours', older: 'Précédentes', clear: 'Effacer les notifications', emptyFiltered: 'Aucune notification non lue', back: 'Retour', remove: 'Supprimer la notification', loadOlderFailed: 'Impossible de charger les notifications précédentes.', retry: 'Réessayer', expand: 'Développer', collapse: 'Réduire' },
+  es: { filter: 'Filtro', all: 'Todas', unread: 'No leídas', today: 'Hoy', recent: 'Últimos 7 días', older: 'Anteriores', clear: 'Borrar notificaciones', emptyFiltered: 'No hay notificaciones sin leer', back: 'Volver', remove: 'Eliminar notificación', loadOlderFailed: 'No se pudieron cargar las notificaciones anteriores.', retry: 'Reintentar', expand: 'Expandir', collapse: 'Contraer' },
 } as const;
 
 function getPeriod(createdAt: string): Period {
@@ -254,7 +254,7 @@ export function NotificationsPage() {
           {(['today', 'recent', 'older'] as Period[]).map(period => grouped[period].length > 0 && <section key={period} className="pt-5" aria-labelledby={`notifications-${period}`}>
             <h2 id={`notifications-${period}`} className="ui-list-heading">{labels[period]}</h2>
             <div className="ui-card divide-y divide-border"><AnimatePresence initial={false} mode="popLayout">
-              {grouped[period].map(item => <NotificationRow key={item.id} notification={item} locale={locale} removeLabel={labels.remove} seeMoreLabel={labels.seeMore} seeLessLabel={labels.seeLess} onOpen={() => item.link_path && navigate(item.link_path)} onDelete={() => void deleteNotification(item.id)} />)}
+              {grouped[period].map(item => <NotificationRow key={item.id} notification={item} locale={locale} removeLabel={labels.remove} expandLabel={labels.expand} collapseLabel={labels.collapse} onOpen={() => item.link_path && navigate(item.link_path)} onDelete={() => void deleteNotification(item.id)} />)}
             </AnimatePresence></div>
           </section>)}
           {/* The end of the list: older pages load from here. While one is on its way, a row
@@ -296,12 +296,12 @@ function NotificationsSkeleton() {
   </div>;
 }
 
-function NotificationRow({ notification, locale, removeLabel, seeMoreLabel, seeLessLabel, onOpen, onDelete }: {
+function NotificationRow({ notification, locale, removeLabel, expandLabel, collapseLabel, onOpen, onDelete }: {
   notification: Notification;
   locale: string;
   removeLabel: string;
-  seeMoreLabel: string;
-  seeLessLabel: string;
+  expandLabel: string;
+  collapseLabel: string;
   onOpen: () => void;
   onDelete: () => void;
 }) {
@@ -315,7 +315,7 @@ function NotificationRow({ notification, locale, removeLabel, seeMoreLabel, seeL
   useEffect(() => {
     const el = textRef.current;
     if (!el) return;
-    // Measure while clamped: if the full text is taller than four lines, offer Ver mais.
+    // Measure while clamped: if the full text is taller than four lines, offer Expandir.
     if (expanded) return;
     setOverflows(el.scrollHeight > el.clientHeight + 1);
   }, [notification.title, notification.content, expanded]);
@@ -346,7 +346,7 @@ function NotificationRow({ notification, locale, removeLabel, seeMoreLabel, seeL
             setExpanded((open) => !open);
           }}
         >
-          {expanded ? seeLessLabel : seeMoreLabel}
+          {expanded ? collapseLabel : expandLabel}
         </button>
       )}
       {time && <time className="block text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}
