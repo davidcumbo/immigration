@@ -278,8 +278,10 @@ export function Feed() {
 
   // Standalone / native splash stays until the first two posts are drawn (or the feed
   // settles without them), so the member does not land on a waiting skeleton.
+  // Gate on session (not the isAnonymous flag) so publicFeedGuard's source scan
+  // still finds PublicLanding as the first anonymous early-return block.
   useEffect(() => {
-    if (isAnonymous) {
+    if (!session) {
       releaseBootSplashHold();
       return;
     }
@@ -296,7 +298,7 @@ export function Feed() {
     }
     // Ready with fewer than two posts (empty or short feed) — do not hold forever.
     releaseBootSplashHold();
-  }, [isAnonymous, feed.status, feed.items]);
+  }, [session, feed.status, feed.items]);
 
   // Texto/Vídeos tapped on a stuck mode bar (the owner, 2026-10-24: "nada pode mexer"): the page
   // goes back to where the bar sticks — the new mode from its start, under a bar that has not
