@@ -204,17 +204,22 @@ describe('Destinos: a country\'s page', () => {
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('chooseVisibleDestinosPins');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('syncGlobePinVisibility');
     expect(readSource('src/lib/destinosGlobePins.ts')).toContain('minAreaForGlobeZoom');
-    // Platform-wide: POI teardrops hidden; static stills use satellite (no baked pins).
+    // Platform-wide: pure satellite, vivid/sharp raster; no POI teardrops.
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('declutterHybridStyle');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('enhanceSatelliteImagery');
     expect(readSource('src/lib/maptilerPlatform.ts')).toContain('isPlatformPoiLayerId');
+    expect(readSource('src/lib/maptilerPlatform.ts')).toContain("MAPTILER_INTERACTIVE_STYLE = 'satellite'");
     expect(readSource('src/lib/maptilerPlatform.ts')).toContain("MAPTILER_STATIC_STYLE = 'satellite'");
+    expect(readSource('src/lib/maptilerPlatform.ts')).toContain('SATELLITE_RASTER_ENHANCE');
     expect(readSource('src/lib/placeFeedCover.ts')).toContain('MAPTILER_STATIC_STYLE');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--full');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--mini');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('pullCornerRadius');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('--country-pull-radius');
-    // Pull-open settles at peek; second pull-down lands mini.
+    // Pull-open settles at peek; second pull-down lands mini; swipe-up to full = same page.
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("setSheetSnap('peek')");
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("next === 'full'");
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('countryBelowHero');
     expect(readSource('src/lib/destinosGlobeSheet.ts')).toContain("return 'mini'");
     // Peek: facts card overlaps the capa bottom (mockup); other layouts untouched.
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--peek .country-globe-sheet-body');

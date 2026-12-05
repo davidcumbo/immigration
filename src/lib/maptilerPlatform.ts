@@ -1,14 +1,24 @@
 /**
  * Platform MapTiler styles — one place for interactive maps and static stills.
- * Interactive hybrid keeps place labels but never POI teardrops; static stills
- * use pure satellite so white POI pins cannot appear anywhere on the platform.
+ * Interactive Destinos map/globe and static covers both use pure satellite
+ * (no POI teardrops). Raster paint boosts keep the imagery vivid and sharp.
  */
 
-/** Interactive Destinos globe — satellite + place labels (POIs stripped at load). */
-export const MAPTILER_INTERACTIVE_STYLE = 'hybrid';
+/** Interactive Destinos globe / map — pure satellite (vivid, no street overlay). */
+export const MAPTILER_INTERACTIVE_STYLE = 'satellite';
 
-/** Static covers / heroes — pure satellite, no POI icons baked into the image. */
+/** Static covers / heroes — same pure satellite family. */
 export const MAPTILER_STATIC_STYLE = 'satellite';
+
+/** Paint boosts applied to every satellite raster layer on the platform. */
+export const SATELLITE_RASTER_ENHANCE = Object.freeze({
+  /** Richer greens / oceans without neon. */
+  saturation: 0.38,
+  /** Crisper edges on land and cloud. */
+  contrast: 0.22,
+  brightnessMin: 0.0,
+  brightnessMax: 1.0,
+});
 
 export function maptilerStyleUrl(style: string, key: string): string {
   return `https://api.maptiler.com/maps/${style}/style.json?key=${encodeURIComponent(key)}`;
@@ -58,4 +68,15 @@ export type PlatformMapLayer = { id: string; type?: string };
 /** Ids to hide on every interactive MapTiler map on the platform. */
 export function platformPoiLayerIds(layers: readonly PlatformMapLayer[]): string[] {
   return layers.filter((layer) => isPlatformPoiLayerId(layer.id)).map((layer) => layer.id);
+}
+
+/** Raster layer ids that carry satellite imagery (for vivid/sharp paint). */
+export function satelliteRasterLayerIds(layers: readonly PlatformMapLayer[]): string[] {
+  return layers
+    .filter((layer) => {
+      if (layer.type && layer.type !== 'raster') return false;
+      const id = layer.id.toLowerCase();
+      return id.includes('satellite') || id.includes('raster') || id === 'maptiler_planet';
+    })
+    .map((layer) => layer.id);
 }

@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.360** |
-| **Name** | **Destinos outline on map + auto-centre** |
+| **Version** | **1.0.361** |
+| **Name** | **Destinos vivid satellite** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.361 — Destinos vivid satellite
+
+- Map and globe use pure **satellite** (not hybrid streets)
+- Satellite rasters get higher saturation/contrast + retina pixel ratio for a sharper, more colourful look
+- Swipe up until the cover returns to the top restores the **same** country profile (capa + facts + tabs) — never a second truncated page
 
 ## 1.0.360 — Destinos outline on map + auto-centre
 
