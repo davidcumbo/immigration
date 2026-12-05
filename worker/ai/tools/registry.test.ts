@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TOOL_DEFINITIONS } from './registry';
+import { TOOL_DEFINITIONS, profileVisitsForModel } from './registry';
 import { newToolLoopState, runToolRounds, type ToolRoundsDeps } from '../toolTurn';
 import { syntheticUpstream } from '../turn';
 
@@ -62,5 +62,116 @@ describe('get_booking_status as the model reads it', () => {
 
   it('leaves an answer that is not an object as it is', () => {
     expect(bookingTool().forModel!(null)).toBeNull();
+  });
+});
+
+const visitsTool = () => TOOL_DEFINITIONS.find((tool) => tool.name === 'get_profile_visits')!;
+
+describe('get_profile_visits', () => {
+  it('is a non-consequential read of the signed-in member only', () => {
+    expect(visitsTool().kind).toBe('read');
+    expect(visitsTool().consequential).toBe(false);
+    expect(visitsTool().description.toLowerCase()).toContain('visitas');
+    expect(visitsTool().description.length).toBeLessThanOrEqual(300);
+  });
+
+  it('loads profile_visits_list for deps.userId and never takes a user id from args', async () => {
+    const rpc = vi.fn(async () => ({
+      ok: true as const,
+      data: [
+        {
+          id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+          place_name: 'Lisboa',
+          country_code: 'PT',
+          country_name: 'Portugal',
+          lat: 38.7223,
+          lon: -9.1393,
+          visited_at: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          id: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff',
+          place_name: 'Porto',
+          country_code: 'pt',
+          country_name: 'Portugal',
+          lat: 41.1579,
+          lon: -8.6291,
+          visited_at: '2026-11-20T15:30:00.000Z',
+        },
+      ],
+    }));
+    const result = await visitsTool().run(
+      { limit: 10, user_id: 'attacker-should-be-ignored', p_user_id: 'attacker' },
+      {
+        userId: '56ed26af-d66e-45b9-80b0-366df64f46c5',
+        rpc,
+      } as any,
+    );
+    expect(rpc).toHaveBeenCalledWith('profile_visits_list', {
+      p_user_id: '56ed26af-d66e-45b9-80b0-366df64f46c5',
+      p_limit: 10,
+    });
+    expect(result).toMatchObject({
+      total: 2,
+      visits: [
+        {
+          place_name: 'Lisboa',
+          country_code: 'PT',
+          country_name: 'Portugal',
+          visited_at: '2026-12-01T10:00:00.000Z',
+          lat: 38.7223,
+          lon: -9.1393,
+        },
+        {
+          place_name: 'Porto',
+          country_code: 'PT',
+          country_name: 'Portugal',
+          visited_at: '2026-11-20T15:30:00.000Z',
+        },
+      ],
+      countries: [
+        expect.objectContaining({
+          code: 'PT',
+          visit_count: 2,
+          last_visited_at: '2026-12-01T10:00:00.000Z',
+          first_visited_at: '2026-11-20T15:30:00.000Z',
+        }),
+      ],
+    });
+  });
+
+  it('forModel drops precise coordinates but keeps place, country and time', () => {
+    const runResult = {
+      total: 1,
+      visits: [{
+        place_name: 'Lisboa',
+        country_code: 'PT',
+        country_name: 'Portugal',
+        visited_at: '2026-12-01T10:00:00.000Z',
+        lat: 38.7223,
+        lon: -9.1393,
+      }],
+      countries: [{
+        code: 'PT',
+        name: 'Portugal',
+        visit_count: 1,
+        first_visited_at: '2026-12-01T10:00:00.000Z',
+        last_visited_at: '2026-12-01T10:00:00.000Z',
+        places: [{ place_name: 'Lisboa', visited_at: '2026-12-01T10:00:00.000Z' }],
+      }],
+    };
+    const view = profileVisitsForModel(runResult) as any;
+    const json = JSON.stringify(view);
+    expect(json).not.toContain('38.7223');
+    expect(json).not.toContain('-9.1393');
+    expect(json).not.toContain('"lat"');
+    expect(json).not.toContain('"lon"');
+    expect(view.visits).toEqual([{
+      place_name: 'Lisboa',
+      country_code: 'PT',
+      country_name: 'Portugal',
+      visited_at: '2026-12-01T10:00:00.000Z',
+    }]);
+    expect(visitsTool().forModel!(runResult)).toEqual(view);
+    expect(profileVisitsForModel(null)).toBeNull();
   });
 });

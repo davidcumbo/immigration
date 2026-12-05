@@ -76,7 +76,7 @@ function harness(world: World = {}) {
 describe('the registry', () => {
   it('declares every tool of the master plan, each with a closed schema the model receives', () => {
     expect(TOOL_NAMES).toEqual([
-      'get_user_profile', 'get_relocation_plan', 'get_dashboard_summary', 'get_pending_tasks', 'create_or_update_task',
+      'get_user_profile', 'get_profile_visits', 'get_relocation_plan', 'get_dashboard_summary', 'get_pending_tasks', 'create_or_update_task',
       'create_or_update_milestone', 'create_or_update_budget_item',
       'get_document_checklist', 'validate_document', 'get_budget_summary', 'search_immigration_sources', 'compare_destinations', 'search_jobs',
       'search_travel_options', 'search_accommodation', 'search_groups', 'search_specialists', 'search_products', 'search_education', 'search_mentors',

@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.339** |
-| **Name** | **Visitas country flags under Back** |
+| **Version** | **1.0.340** |
+| **Name** | **Panfilo Visitas tool** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.340 — Panfilo Visitas tool
+
+- Panfilo.ai `get_profile_visits`: member's places, countries and visit times for orientation (Worker tool; `forModel` drops coordinates)
+- Panel tool rules: read Visitas before advising destinations/routes; never invent a visit
 
 ## 1.0.339 — Visitas country flags under Back
 

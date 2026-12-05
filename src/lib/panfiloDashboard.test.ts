@@ -227,6 +227,9 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
     expect(PANEL_TOOL_RULES).toContain('validate_document');
     expect(PANEL_TOOL_RULES).toContain('Nunca o proponhas para um documento que a análise não aprovou');
     expect(PANEL_TOOL_RULES).toContain('lê get_user_profile e usa o que lá estiver');
+    expect(PANEL_TOOL_RULES).toContain('get_profile_visits');
+    expect(PANEL_TOOL_RULES).toContain('VISITAS');
+    expect(PANEL_TOOL_RULES).toContain('nunca inventes uma visita');
   });
 
   it('never tells the model to write a tool\'s technical name or JSON in an answer', () => {
