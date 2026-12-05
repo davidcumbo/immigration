@@ -181,6 +181,8 @@ export function CountryDetailPage() {
   const sheetBodyRef = React.useRef<HTMLDivElement | null>(null);
   const sheetRef = React.useRef<HTMLDivElement | null>(null);
   const sheetSnapRef = React.useRef<GlobeSheetSnap>('full');
+  /** Pin tap on the globe: keep the sheet open while the country route changes. */
+  const keepGlobeOpenOnNavigate = React.useRef(false);
   sheetSnapRef.current = sheetSnap;
 
   const savedCountryQuery = useQuery({
@@ -205,6 +207,16 @@ export function CountryDetailPage() {
   }, [savedCountryQuery.data?.savedItemId, code]);
 
   React.useEffect(() => {
+    if (keepGlobeOpenOnNavigate.current) {
+      keepGlobeOpenOnNavigate.current = false;
+      // Stay on the globe with the sheet open; peek so the blue outline stays visible.
+      setSheetSnap('peek');
+      setSheetDragY(0);
+      setPullPx(0);
+      sheetStartY.current = null;
+      sheetDragging.current = false;
+      return;
+    }
     setGlobeOpen(false);
     setSheetSnap('full');
     setSheetDragY(0);
@@ -544,7 +556,8 @@ export function CountryDetailPage() {
           activeCode={code}
           language={language}
           onSelectCountry={(next) => {
-            if (next === code) return;
+            if (next.toUpperCase() === code.toUpperCase()) return;
+            keepGlobeOpenOnNavigate.current = true;
             navigate(countryPagePath(next));
           }}
         />
@@ -553,7 +566,7 @@ export function CountryDetailPage() {
           className={`country-globe-sheet${sheetNearFull ? ' country-globe-sheet--full' : ' country-globe-sheet--peek'}${sheetDraggingLive ? ' country-globe-sheet--dragging' : ''}`}
           style={{ transform: `translate3d(0, ${liveSheetTranslateY}px, 0)` }}
         >
-          <div className="country-globe-sheet-card">
+          <div className="country-globe-sheet-card" key={code}>
             {heroBlock}
             <div className="country-globe-sheet-body" ref={sheetBodyRef}>
               <dl className="country-quick">

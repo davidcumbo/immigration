@@ -58,6 +58,7 @@
   width: 42px;
   height: 42px;
   border-color: #1d9bf0;
+  box-shadow: 0 0 0 2px rgba(29, 155, 240, 0.45);
 }
 .destinos-globe-pin-flag img {
   width: 100%;

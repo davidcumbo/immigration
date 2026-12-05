@@ -14,6 +14,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Country capa is edge-to-edge to the top of the screen (under the status bar); back + save/share sit on the photo
 - “Criar uma nova viagem” stays in the **footer** dock (mockup), not on the capa
 - Pull-down globe: the whole country profile **card** translates (`translateY`); drag snaps full ↔ peek
+- Tapping another country on the globe keeps the sheet open and swaps the profile smoothly; the viewed country is outlined in platform blue (`#1d9bf0`)
 
 ## 1.0.354 — Destinos capital thumbs 1280
 

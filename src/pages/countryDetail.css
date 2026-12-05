@@ -115,6 +115,14 @@
   overflow: hidden;
   border-radius: inherit;
   background: var(--color-background, #000);
+  animation: country-sheet-swap 280ms ease;
+}
+@keyframes country-sheet-swap {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .country-globe-sheet-card { animation: none; }
 }
 .country-globe-sheet-body {
   flex: 1 1 auto;

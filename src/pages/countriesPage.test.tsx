@@ -172,14 +172,17 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('.country-hero-slogan')).not.toBeNull();
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('DestinosGlobe');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('vertical-perspective');
-    // Capa to top; whole card translates on globe; create-trip stays in the footer.
+    // Capa to top; whole card translates; create-trip in footer; pin tap keeps sheet open.
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("setSheetSnap('full')");
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('keepGlobeOpenOnNavigate');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("addEventListener('touchmove'");
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-globe-sheet--full');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('SHEET_FULL_VH = 100');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('translate3d');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-globe-sheet-card');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-create-dock');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('destinos-country-line');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('#1d9bf0');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--full');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet-card');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-create-dock');
