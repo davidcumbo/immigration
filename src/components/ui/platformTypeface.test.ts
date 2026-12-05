@@ -35,9 +35,16 @@ describe('platform typeface', () => {
     expect(imsgFont).not.toMatch(/\bInter\b/);
   });
 
-  it('keeps primary control labels at 14px (pills and chips)', () => {
+  it('keeps primary control labels at 15px (pills and chips)', () => {
     const surface = read('components/ui/surface.css');
-    expect(surface).toMatch(/body \.ui-pill \{[\s\S]*?font-size:\s*calc\(14px/);
-    expect(surface).toMatch(/body \.ui-chip \{[\s\S]*?font-size:\s*calc\(14px/);
+    expect(surface).toMatch(/body \.ui-pill \{[\s\S]*?font-size:\s*calc\(15px/);
+    expect(surface).toMatch(/body \.ui-chip \{[\s\S]*?font-size:\s*calc\(15px/);
+  });
+
+  it('keeps the feed reading scale at 15px body / 13px meta', () => {
+    const social = read('index.css');
+    expect(social).toMatch(/\.text-base \{ font-size: calc\(0\.9375rem \* var\(--a11y-text, 1\)\)/);
+    expect(social).toMatch(/\.text-sm \{ font-size: calc\(0\.8125rem \* var\(--a11y-text, 1\)\)/);
+    expect(social).toMatch(/\.text-xl \{ font-size: calc\(clamp\(1\.125rem, 2\.9vw, 1\.25rem\)/);
   });
 });
