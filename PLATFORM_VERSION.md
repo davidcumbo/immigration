@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.327** |
-| **Name** | **Remove HIMMIH Pins** |
+| **Version** | **1.0.328** |
+| **Name** | **Meus Grupos: header search lupa** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.328 contents
+
+- Meus Grupos search is a header lupa opposite Back; tap expands a filled field like the group-topic chat bar
 
 ## 1.0.327 contents
 
