@@ -189,6 +189,9 @@ describe('Destinos: a country\'s page', () => {
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--full');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('pullCornerRadius');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('--country-pull-radius');
+    // Pull-open settles at peek so the card stays lowered with the map above.
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("setSheetSnap('peek')");
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('finalY >= peekY * 0.45');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-page-card');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-pull-globe');
     expect(readSource('src/pages/countryDetail.css')).toContain('--country-pull-radius');

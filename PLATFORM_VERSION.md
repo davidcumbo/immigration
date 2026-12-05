@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.356** |
-| **Name** | **Destinos pull whole profile** |
+| **Version** | **1.0.357** |
+| **Name** | **Destinos pull stays peek** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.357 — Destinos pull stays peek
+
+- After pull-to-open, the country card **stays lowered (peek)** with the globe visible above — it no longer jumps back to full/top on release
+- Sheet drag settles by absolute position so a lowered release remains peek
 
 ## 1.0.356 — Destinos pull whole profile
 
