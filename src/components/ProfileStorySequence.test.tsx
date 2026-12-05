@@ -104,19 +104,52 @@ describe('ProfileStorySequence', () => {
 
   it('asks for the next page when the filmstrip reaches its end', () => {
     const onNeedMore = vi.fn();
+    const third = {
+      id: '33333333-3333-4333-8333-333333333333',
+      user_id: STORIES[0].user_id,
+      media_url: 'https://cdn.example/c.jpg',
+    };
     act(() => {
       root.render(
         <ProfileStorySequence stories={[...STORIES]} hasMore onNeedMore={onNeedMore} />,
       );
     });
     const track = host.querySelector('.profile-story-sequence-track') as HTMLDivElement;
-    Object.defineProperty(track, 'scrollLeft', { configurable: true, value: 400 });
+    // Not at the end yet — clear the mount latch by growing the list without needing more.
+    Object.defineProperty(track, 'scrollLeft', { configurable: true, value: 0 });
     Object.defineProperty(track, 'clientWidth', { configurable: true, value: 300 });
-    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 700 });
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 900 });
+    act(() => {
+      root.render(
+        <ProfileStorySequence stories={[...STORIES, third]} hasMore onNeedMore={onNeedMore} />,
+      );
+    });
+    onNeedMore.mockClear();
+    Object.defineProperty(track, 'scrollLeft', { configurable: true, value: 600 });
     act(() => {
       track.dispatchEvent(new Event('scroll', { bubbles: true }));
     });
     expect(onNeedMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the next page on mount when the first page fits without scrolling', () => {
+    const onNeedMore = vi.fn();
+    act(() => {
+      root.render(
+        <ProfileStorySequence stories={[...STORIES]} hasMore onNeedMore={onNeedMore} />,
+      );
+    });
+    const track = host.querySelector('.profile-story-sequence-track') as HTMLDivElement;
+    Object.defineProperty(track, 'scrollLeft', { configurable: true, value: 0 });
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 390 });
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 300 });
+    act(() => {
+      // Re-render so the length effect re-reads the fitted track.
+      root.render(
+        <ProfileStorySequence stories={[...STORIES]} hasMore onNeedMore={onNeedMore} />,
+      );
+    });
+    expect(onNeedMore).toHaveBeenCalled();
   });
 
   it('sits tight under the toolbar, bleeds past cover edges, with no image contour', () => {
@@ -124,6 +157,7 @@ describe('ProfileStorySequence', () => {
     const css = readSource('src/components/profileStorySequence.css');
     const source = readSource('src/components/ProfileStorySequence.tsx');
     expect(layout).toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?padding-top:\s*0/);
+    expect(layout).toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?gap:\s*40px/);
     expect(layout).not.toMatch(/\.contact-profile-identity:has\(\.profile-story-sequence\)[\s\S]*?overflow-x:\s*clip/);
     expect(css).toContain('width: min(22vw, 72px)');
     expect(css).toContain('gap: 0.22rem');

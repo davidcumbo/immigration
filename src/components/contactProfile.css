@@ -382,10 +382,12 @@
 }
 /* Story sequence sits under the toolbar; Mensagem may overlap its top-right.
    Do not clip here — overflow-x:clip forces overflow-y to clip and cuts the
-   verification seal. The filmstrip bleeds into the gutters on its own. */
+   verification seal. The filmstrip bleeds into the gutters on its own.
+   Keep a clear gap under the filmstrip so the avatar sits lower again
+   (owner: distanciamento com a sequência). */
 .contact-profile-identity:has(.profile-story-sequence) {
   padding-top: 0;
-  gap: 10px;
+  gap: 40px;
   max-width: 100%;
   overflow: visible;
 }
