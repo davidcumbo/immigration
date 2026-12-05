@@ -15,10 +15,11 @@ import {
   destinosCameraDuration,
   destinosCameraEasing,
   isGlobeOverviewSheet,
+  sheetBottomPadPx,
   visibleMapPadding,
   zoomForCountryArea,
 } from '../../lib/destinosGlobeCamera';
-import { chooseVisibleDestinosPins } from '../../lib/destinosGlobePins';
+import { chooseVisibleDestinosPins, pinMinGapForZoom } from '../../lib/destinosGlobePins';
 import { SHEET_MINI_VH, SHEET_PEEK_VH } from '../../lib/destinosGlobeSheet';
 import {
   MAPTILER_INTERACTIVE_STYLE,
@@ -97,6 +98,20 @@ function declutterHybridStyle(map: MapLibreMap): void {
       map.setLayoutProperty(id, 'visibility', 'none');
     } catch {
       /* layer may not support visibility */
+    }
+  }
+  // Destinos: no base-map place/country labels under our flag pins (keeps the view clean).
+  for (const layer of style.layers) {
+    if (layer.type !== 'symbol') continue;
+    const id = layer.id.toLowerCase();
+    if (!(id.includes('place') || id.includes('country') || id.includes('label') || id.includes('admin'))) {
+      continue;
+    }
+    if (!map.getLayer(layer.id)) continue;
+    try {
+      map.setLayoutProperty(layer.id, 'visibility', 'none');
+    } catch {
+      /* ignore */
     }
   }
 }
@@ -335,10 +350,20 @@ function flagPinElement(code: string, name: string): HTMLElement {
 }
 
 /** Show only in-view, large-enough pins for this zoom (active country always). */
-function syncGlobePinVisibility(map: MapLibreMap, pins: readonly GlobePin[], activeCode: string): void {
+function syncGlobePinVisibility(
+  map: MapLibreMap,
+  pins: readonly GlobePin[],
+  activeCode: string,
+  sheetCoverVh: number,
+): void {
   if (pins.length === 0) return;
   const bounds = map.getBounds();
   const zoom = map.getZoom();
+  const center = map.getCenter();
+  const canvas = map.getCanvas();
+  const width = canvas.clientWidth || canvas.width || 0;
+  const height = canvas.clientHeight || canvas.height || 0;
+  const bottomPad = sheetBottomPadPx(sheetCoverVh, height);
   const chosen = chooseVisibleDestinosPins(
     pins.map((pin) => {
       const point = map.project(pin.lngLat);
@@ -353,6 +378,15 @@ function syncGlobePinVisibility(map: MapLibreMap, pins: readonly GlobePin[], act
       bounds: { contains: (lngLat) => bounds.contains(lngLat) },
       zoom,
       activeCode,
+      minGapPx: pinMinGapForZoom(zoom),
+      center: { lng: center.lng, lat: center.lat },
+      // Only the map above the country sheet — never pins under the card or in the status bar.
+      viewport: {
+        left: 0,
+        top: 0,
+        right: width,
+        bottom: Math.max(0, height - bottomPad),
+      },
     },
   );
   for (const pin of pins) {
@@ -424,7 +458,7 @@ export function DestinosGlobe({
     map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
 
     const refreshPins = () => {
-      syncGlobePinVisibility(map, pinsRef.current, activeCodeRef.current);
+      syncGlobePinVisibility(map, pinsRef.current, activeCodeRef.current, sheetCoverRef.current);
     };
 
     const runCamera = (durationMs: number) => {
@@ -525,7 +559,7 @@ export function DestinosGlobe({
     } catch (err) {
       console.error('[DestinosGlobe] country outline sync', err);
     }
-    syncGlobePinVisibility(map, pinsRef.current, iso);
+    syncGlobePinVisibility(map, pinsRef.current, iso, sheetCoverRef.current);
     syncCameraToSheet(map, iso, sheetCoverRef.current, 1000);
   }, [activeCode]);
 
@@ -540,6 +574,7 @@ export function DestinosGlobe({
       sheetCoverVh,
       isGlobeOverviewSheet(sheetCoverVh) ? 1200 : 1000,
     );
+    syncGlobePinVisibility(map, pinsRef.current, activeCodeRef.current, sheetCoverVh);
   }, [sheetCoverVh]);
 
   const spaceClass = isGlobeOverviewSheet(sheetCoverVh) ? ' destinos-globe--space' : '';
