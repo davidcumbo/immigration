@@ -3051,6 +3051,7 @@ const pt: Record<string, string> = {
   "orWord": "ou",
   "noFollowers": "Ainda sem companheiros",
   "accompany": "Acompanhar",
+  "accompanyBack": "Acompanhar de volta",
   "accompanying": "Acompanhando",
   "accompanyStarted": "Começaste a acompanhar",
   "accompanyStartedNamed": "Começaste a acompanhar {{name}}",

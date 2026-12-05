@@ -89,7 +89,9 @@ select pg_temp.check(public.notification_category('journey_docs') = 'journey' an
                      and public.notification_category('talent_application') = 'journey' and public.notification_category('relocation_case') = 'journey',
   'journey: documents, applications, relocation');
 select pg_temp.check(public.notification_category('community_message') = 'community' and public.notification_category('new_companion') = 'community'
-                     and public.notification_category('help_request_resolved') = 'community' and public.notification_category('event_approved') = 'community',
+                     and public.notification_category('help_request_resolved') = 'community' and public.notification_category('event_approved') = 'community'
+                     and public.notification_category('post_like') = 'community' and public.notification_category('post_comment') = 'community'
+                     and public.notification_category('group_topic_created') = 'community',
   'community: messages, companions, help requests, events');
 select pg_temp.check(public.notification_category('business_invitation') = 'business' and public.notification_category('specialist_verification_approved') = 'business'
                      and public.notification_category('market_order') = 'business' and public.notification_category('service_moderation') = 'business',
