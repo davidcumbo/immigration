@@ -41,7 +41,9 @@ describe('the groups are shown inside their communities', () => {
   it('shows each group as a compact card: its name, then its members beside a small pill', () => {
     expect(COMMUNITY).toContain('data-testid="community-group-card"');
     // A row of the country's list, its action the platform's pill (the owner, 2026-10-24).
-    expect(COMMUNITY).toContain('ui-pill ui-pill--primary ui-pill--keep-label');
+    // On a phone the pill is icon-only (no keep-label) so "Entrar no Grupo" cannot wrap tall.
+    expect(COMMUNITY).toContain("className={myGroupIds.has(group.id) ? 'ui-pill' : 'ui-pill ui-pill--primary'}");
+    expect(COMMUNITY).not.toContain('ui-pill--keep-label');
     // No more full-width button under every group.
     expect(COMMUNITY).not.toContain('w-full py-2.5 bg-cta');
   });

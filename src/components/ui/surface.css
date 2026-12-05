@@ -690,6 +690,20 @@ body .ui-pill {
   }
   :is(#root, body) .ui-pill:has(> svg):not(.ui-pill--keep-label) > svg { font-size: calc(15px * var(--a11y-text, 1)); }
   :is(#root, body) .ui-pill:has(> svg):not(.ui-pill--keep-label) .ui-pill-label { display: none; }
+  /* List-row action pills: always icon-only on a phone — keep-label + card wrap
+     stretches "Entrar no Grupo" into a tall oval. Dialogs / full-width CTAs keep
+     their labels; the feed does not use ui-list-row for those create pills. */
+  :is(#root, body) .ui-list-row .ui-pill:has(> svg) {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    white-space: nowrap;
+  }
+  :is(#root, body) .ui-list-row .ui-pill:has(> svg) > svg { font-size: calc(15px * var(--a11y-text, 1)); }
+  :is(#root, body) .ui-list-row .ui-pill:has(> svg) .ui-pill-label { display: none; }
 }
 /* The page filter trigger in the bar: the bar's own round glass control on a phone, the
    labelled pill from 640px. A trigger rendered in place (no bar to portal into) is

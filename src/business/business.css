@@ -264,6 +264,25 @@ body {
     padding-bottom: 0.45rem;
     box-sizing: border-box;
   }
+  /* Phone: icon+label actions inside a card become icon-only so wrapping cannot
+     stretch the pill (same rule as social .ui-list-row pills). PageHeader CTAs
+     sit outside .biz-card and keep their words. */
+  @media (max-width: 639px) {
+    .biz-card :is(.biz-btn, .biz-btn-primary):has(> svg) {
+      width: 2.375rem;
+      height: 2.375rem;
+      min-height: 2.375rem;
+      padding: 0;
+      gap: 0;
+      font-size: 0;
+      white-space: nowrap;
+    }
+    .biz-card :is(.biz-btn, .biz-btn-primary):has(> svg) > svg {
+      width: 1rem;
+      height: 1rem;
+      flex-shrink: 0;
+    }
+  }
 
   .biz-btn-primary {
     display: inline-flex;

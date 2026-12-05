@@ -89,11 +89,12 @@ export function CommunityPage() {
       <button
         type="button"
         onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
-        className={myGroupIds.has(group.id) ? 'ui-pill ui-pill--keep-label' : 'ui-pill ui-pill--primary ui-pill--keep-label'}
+        aria-label={myGroupIds.has(group.id) ? (t('groupOpen') || 'Abrir') : t('enterGroup')}
+        className={myGroupIds.has(group.id) ? 'ui-pill' : 'ui-pill ui-pill--primary'}
       >
         {myGroupIds.has(group.id)
-          ? <><ArrowRight size={14} /> {t('groupOpen') || 'Abrir'}</>
-          : <><UserPlus size={14} /> {t('enterGroup')}</>}
+          ? <><ArrowRight size={14} /><span className="ui-pill-label">{t('groupOpen') || 'Abrir'}</span></>
+          : <><UserPlus size={14} /><span className="ui-pill-label">{t('enterGroup')}</span></>}
       </button>
     </div>
   );
