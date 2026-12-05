@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Sparkles } from 'lucide-react';
+import { ExternalLink, MapPin, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
@@ -12,6 +12,9 @@ import { CONTINENT_LABEL, flagEmoji } from '../lib/countryGuide';
 import { countryByCode, geoLanguage } from '../lib/geo/countries';
 import { CountryFlag } from './ui/CountryFlag';
 import { formatCount } from '../lib/formatCount';
+import { placeMapHref } from '../lib/placeMapHref';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
+import { safeExternalHref } from '../lib/safeUrl';
 import {
   markPlacesToVisitFeedSeen,
   type PlacesToVisitCountry,
@@ -174,6 +177,13 @@ export function PlacesToVisitFeedCard({
                 ? (t('placesToVisitNetworkMany') || '{n} visitas na rede')
                   .replace('{n}', formatCount(place.proofCount, language))
                 : '');
+            const mapHref = placeMapHref({
+              placeName: place.placeName,
+              countryName: title,
+              lat: place.lat,
+              lon: place.lon,
+            });
+            const safeMapHref = mapHref ? safeExternalHref(mapHref) : undefined;
             return (
               <li key={place.placeNameNorm} className="px-4 py-3 flex items-center gap-3">
                 <MapPin size={18} className="shrink-0 text-[color:var(--color-validated)]" aria-hidden />
@@ -185,6 +195,22 @@ export function PlacesToVisitFeedCard({
                     <p className="text-[length:calc(12px*var(--a11y-text,1))] text-muted-foreground truncate">
                       {placeVisits}
                     </p>
+                  )}
+                  {safeMapHref && (
+                    <a
+                      href={safeMapHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1.5 inline-flex items-center gap-1 text-[length:calc(12px*var(--a11y-text,1))] font-bold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openSafeExternalUrl(safeMapHref);
+                      }}
+                    >
+                      <ExternalLink size={12} aria-hidden />
+                      {t('placesToVisitOpenMap') || 'Ver no Google Maps'}
+                    </a>
                   )}
                 </div>
                 <ProofStack

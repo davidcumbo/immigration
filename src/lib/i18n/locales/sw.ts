@@ -1046,6 +1046,7 @@ const sw: Record<string, string> = {
   "placesToVisitVisitsMany": "ziara {n}",
   "placesToVisitNetworkOne": "ziara 1 kwenye mtandao",
   "placesToVisitNetworkMany": "ziara {n} kwenye mtandao",
+  "placesToVisitOpenMap": "Fungua katika Google Maps",
   "viralExplorersTitle": "Wavumbuzi wa virali",
   "viralExplorersHint": "Anayetembelea zaidi hupanda jukwaani — akaunti zilizo sawa, bila vizuizi wala alama mbaya.",
   "viralExplorersTopBadge": "Top viral",

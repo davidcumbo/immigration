@@ -37,6 +37,8 @@ export type PlacesToVisitPlace = {
   visit_count: number;
   proof_avatars: string[];
   proof_count: number;
+  lat: number | null;
+  lon: number | null;
 };
 
 export type PlacesToVisitCountry = {
@@ -87,12 +89,18 @@ function normalizePlace(raw: unknown): PlacesToVisitPlace | null {
   const proofCount = Number.isFinite(proofRaw)
     ? Math.max(0, Math.floor(proofRaw))
     : proofAvatars.length;
+  const latRaw = Number(row.lat);
+  const lonRaw = Number(row.lon);
+  const lat = Number.isFinite(latRaw) && latRaw >= -90 && latRaw <= 90 ? latRaw : null;
+  const lon = Number.isFinite(lonRaw) && lonRaw >= -180 && lonRaw <= 180 ? lonRaw : null;
   return {
     place_name: placeName.slice(0, PLACE_NAME_MAX),
     place_name_norm: placeNorm.slice(0, PLACE_NAME_MAX),
     visit_count: visitCount,
     proof_avatars: proofAvatars,
     proof_count: Math.max(proofCount, proofAvatars.length),
+    lat,
+    lon,
   };
 }
 

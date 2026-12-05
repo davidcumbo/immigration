@@ -21,6 +21,9 @@ export interface PlacesToVisitPlace {
   visitCount: number;
   proofAvatars: string[];
   proofCount: number;
+  /** Average check-in point when the Worker includes it; otherwise the map uses the place name. */
+  lat: number | null;
+  lon: number | null;
 }
 
 export interface PlacesToVisitCountry {
@@ -66,12 +69,18 @@ function normalizePlace(raw: unknown): PlacesToVisitPlace | null {
   const proofCount = Number.isFinite(proofRaw)
     ? Math.max(0, Math.floor(proofRaw))
     : proofAvatars.length;
+  const latRaw = Number(row.lat);
+  const lonRaw = Number(row.lon);
+  const lat = Number.isFinite(latRaw) && latRaw >= -90 && latRaw <= 90 ? latRaw : null;
+  const lon = Number.isFinite(lonRaw) && lonRaw >= -180 && lonRaw <= 180 ? lonRaw : null;
   return {
     placeName,
     placeNameNorm,
     visitCount,
     proofAvatars,
     proofCount: Math.max(proofCount, proofAvatars.length),
+    lat,
+    lon,
   };
 }
 

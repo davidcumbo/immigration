@@ -13,6 +13,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 - Home Feed **Exploradores virais** leaderboard (`feed_viral_explorers`, `/api/feed/viral-explorers`) before the first places card
 - **Locais para visitar** card matches mock: section title, viral eyebrow, large country, nested places with green pin + network visits + proof faces
+- Each place has **Ver no Google Maps** (coordinates when available, otherwise place + country search)
 - Clean-account ranking only (same dampeners as people Visitas virality)
 
 ## 1.0.335 — Profile Visitas list layout

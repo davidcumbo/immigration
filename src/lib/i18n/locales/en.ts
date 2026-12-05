@@ -1052,6 +1052,7 @@ const en: Record<string, string> = {
   "placesToVisitVisitsMany": "{n} visits",
   "placesToVisitNetworkOne": "1 visit on the network",
   "placesToVisitNetworkMany": "{n} visits on the network",
+  "placesToVisitOpenMap": "Open in Google Maps",
   "viralExplorersTitle": "Viral explorers",
   "viralExplorersHint": "Who visits most rises on the platform — accounts in good standing, with no restrictions or poor ratings.",
   "viralExplorersTopBadge": "Top viral",
