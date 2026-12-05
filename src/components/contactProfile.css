@@ -228,7 +228,111 @@
 @media (prefers-reduced-motion: reduce) {
   .contact-profile-toolbar-content,
   .contact-profile-toolbar::before { transition: none; }
-}.contact-profile-options { position: relative; z-index: 45; flex: 0 0 auto; }
+}.contact-profile-toolbar-start {
+  position: relative;
+  z-index: 45;
+  flex: 0 0 auto;
+  width: var(--contact-control);
+}
+.contact-profile-options {
+  position: relative;
+  z-index: 45;
+  flex: 0 0 auto;
+}
+/* Visitas social-proof faces: under Back, top → down, stop before the tab row (+ expands). */
+.contact-profile-visit-proof {
+  position: absolute;
+  top: calc(var(--contact-control) + 6px);
+  left: 0;
+  width: var(--contact-control);
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+.contact-profile-visit-proof--expanded {
+  z-index: 55;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(10px) saturate(1.1);
+  backdrop-filter: blur(10px) saturate(1.1);
+  max-height: min(70vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.contact-profile-visit-proof-face {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+}
+.contact-profile-visit-proof-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#root .contact-profile-visit-proof-more {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+  font-size: calc(14px * var(--a11y-text, 1));
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+#root .contact-profile-visit-proof-more:hover {
+  background: rgba(0, 0, 0, 0.6);
+}
+.contact-profile-header:not(.contact-profile-header--poster) .contact-profile-visit-proof-face {
+  box-shadow: 0 0 0 1.5px var(--color-border);
+}
+.contact-profile-header:not(.contact-profile-header--poster) .contact-profile-visit-proof-more {
+  color: var(--color-foreground);
+  background: var(--color-surface-2);
+  box-shadow: 0 0 0 1.5px var(--color-border);
+}
+.contact-profile-header:not(.contact-profile-header--poster) .contact-profile-visit-proof--expanded {
+  background: var(--color-surface);
+}
+#root .contact-profile-visit-proof-count {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-size: calc(11px * var(--a11y-text, 1));
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+.contact-profile-header--poster .contact-profile-visit-proof-count {
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+}
+.contact-profile-header:not(.contact-profile-header--poster) #root .contact-profile-visit-proof-count {
+  color: var(--color-foreground);
+  text-shadow: none;
+  filter: none;
+}
 /* A visitor's "Mensagem" (the owner, 2026-10-24): a control of the "…" button's size, right under it. */
 .contact-profile-side-action {
   position: absolute;

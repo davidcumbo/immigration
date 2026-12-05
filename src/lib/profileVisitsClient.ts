@@ -103,6 +103,9 @@ export async function fetchProfileVisitsCount(userId: string): Promise<number> {
   }
 }
 
+/** Prefer this when the country set is needed to gate proof-face fetches. */
+export { fetchProfileVisitSummary } from './profileVisitProof';
+
 export type CheckInResult =
   | { ok: true; visit: ProfileVisit }
   | { ok: false; error: string };

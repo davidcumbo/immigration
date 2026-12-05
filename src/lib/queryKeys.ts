@@ -216,8 +216,14 @@ export const queryKeys = {
         ? (['profiles', 'stories', profileId] as const)
         : (['profiles', 'stories', profileId, limit] as const)
     ),
-    /** Public Visitas count (Worker /api/profile/visits/count). */
+    /** Public Visitas count + country_key (Worker /api/profile/visits/count). */
     visitsCount: (profileId: string) => ['profiles', 'visits-count', profileId] as const,
+    /**
+     * Social-proof faces for visited countries. `countryKey` is the sorted country set —
+     * a new key (new country) is the only reason this query re-runs.
+     */
+    visitProof: (profileId: string, countryKey: string) =>
+      ['profiles', 'visit-proof', profileId, countryKey] as const,
   },
 
   /**

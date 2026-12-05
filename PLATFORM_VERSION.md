@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.336** |
-| **Name** | **Feed Visitas design** |
+| **Version** | **1.0.337** |
+| **Name** | **Profile Visitas proof faces** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.337 — Profile Visitas proof faces
+
+- Profile header: small vertical social-proof avatars under Back (one face per visited country); `+` before action tabs; count only after `+`
+- Visitas count removed from the metrics row — only the number sits under the last face (after `+`)
+- Faces re-fetch only when `country_key` changes (a new country in Visitas) — not on every place check-in
+- Worker `/api/profile/visits/proof` + summary `country_key` on the count route
 
 ## 1.0.336 — Feed Visitas design
 

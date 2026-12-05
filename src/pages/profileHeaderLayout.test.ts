@@ -167,6 +167,26 @@ describe('contact profile header', () => {
     expect(avatar).toContain("thanks: t('accompanyThanks') || 'Obrigado por acompanhar-me!',");
     expect(avatar).toContain(".catch(() => addToast(t('recSaveFailed') || 'Não foi possível guardar', 'error'));");
     expect(profile).toMatch(/sideAction=\{!isOwnProfile && \(\s*<button type="button" className="contact-profile-control ui-liquid" onClick=\{openConversation\}/);
+    expect(profile).toContain('optionsAside={(visitsCount > 0 || visitProofFaces.length > 0)');
+    expect(profile).toContain('<ProfileVisitProofStack');
+    expect(profile).toContain('visitCount={visitsCount}');
+    // Visitas count left the header metrics — only the number under the face stack.
+    expect(profile).not.toMatch(/toolbarContent=\{[\s\S]*?setActiveTab\('visits'\)/);
+    const header = readSource('src/components/ContactProfileHeader.tsx');
+    expect(header).toContain('optionsAside');
+    expect(header).toContain('contact-profile-toolbar-start');
+    expect(header.indexOf('{optionsAside}')).toBeGreaterThan(header.indexOf('contact-profile-toolbar-start'));
+    expect(header.indexOf('{optionsAside}')).toBeLessThan(header.indexOf('contact-profile-options'));
+    expect(readSource('src/components/contactProfile.css')).toContain('.contact-profile-visit-proof');
+    expect(readSource('src/components/contactProfile.css')).toContain('top: calc(var(--contact-control) + 6px)');
+    expect(readSource('src/components/contactProfile.css')).toContain('.contact-profile-visit-proof-more');
+    expect(readSource('src/components/contactProfile.css')).toContain('.contact-profile-visit-proof-count');
+    const stack = readSource('src/components/profile/ProfileVisitProofStack.tsx');
+    expect(stack).toContain('setExpanded(true)');
+    expect(stack).toContain('contact-profile-visit-proof-count');
+    expect(stack).toContain('showCount');
+    expect(stack).toContain('showPlus || expanded');
+    expect(stack).toContain('contact-profile-tabs--actions');
     // The actions are one list, so the five-circle rule counts exactly what is drawn.
     const actions = profile.slice(profile.indexOf('const rowActions = '), profile.indexOf('const { row: rowTabs'));
     expect(actions).toMatch(/isSpecialist && specialist && \(\s*<ContactProfileAction key="book" icon=\{<Calendar \/>\}/);

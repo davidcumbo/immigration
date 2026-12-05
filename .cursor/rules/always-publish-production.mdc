@@ -1,0 +1,19 @@
+---
+description: Owner lock — after shippable lands on GitHub, ALWAYS publish production in the same session
+alwaysApply: true
+---
+
+# Always publish production (locked 2026-12-05)
+
+Owner: **SEMPRE deve publicar.** Stopping at “PR open”, “CI green”, or “merged to main” is a failure of the session.
+
+## Hard stops
+
+1. When a shippable change reaches the shared tip (`origin/main` after merge, or the tip the deploy gate accepts), **deploy in the same session** — Workers that changed, then Pages `immi7`, then `console:deploy` when admin UI changed, then apply that tip’s Supabase migrations when the Worker needs them.
+2. Do **not** leave green PRs sitting without merge + deploy when the owner has ordered publish, or when the change is ready and CI is green.
+3. Do **not** treat “code is on GitHub” as done. Live Workers/Pages/console must match the git tip.
+4. Still obey `deploy-in-parts-when-large.mdc` (one feature through the finish line), `production-deploy-path.mdc`, `version-sync-three-sites.mdc`, and `no-erase-other-sessions.mdc`.
+
+## Order (same as version sync)
+
+Local → GitHub (PR/merge) → **production deploy** → confirm live tip. Never stop before production.

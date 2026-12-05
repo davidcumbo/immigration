@@ -1029,6 +1029,8 @@ const sw: Record<string, string> = {
   "visitsRateLimited": "Maombi mengi mno. Jaribu tena baadaye.",
   "visitsCheckInFailed": "Haikuwezekana kurekodi ziara.",
   "visitsLocationDenied": "Tunahitaji eneo lako ili kurekodi ziara.",
+  "visitsProofExpand": "Ona wageni zaidi",
+  "visitsProofCollapse": "Onyesha chache",
   "currentCountryGpsAction": "Gusa ili kusajili kwa GPS",
   "currentCountryGpsHint": "Inawasha GPS na kusajili kiotomatiki nchi kutoka kwenye orodha.",
   "currentCountryGpsLocating": "Inatafuta eneo…",

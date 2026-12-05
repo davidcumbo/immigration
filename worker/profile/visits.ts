@@ -7,6 +7,7 @@
  */
 
 import { callUserRpc, type SupabaseRpcEnv } from '../supabaseRpc';
+import { loadProfileVisitsSummary } from './visitProof';
 
 export const PROFILE_VISITS_ROUTE = '/api/profile/visits';
 export const PROFILE_VISITS_COUNT_ROUTE = '/api/profile/visits/count';
@@ -243,20 +244,11 @@ export async function handleProfileVisitsCount(
     return deps.json({ error: 'Too many requests.' }, 429);
   }
 
-  const result = await callUserRpc(
-    'profile_visits_count',
-    { p_user_id: id.toLowerCase() },
-    token,
-    env,
-  );
-  if (!result.ok) {
-    if (result.status === 404) return deps.json({ count: 0 });
-    return deps.json({ error: 'Unavailable.' }, 503);
-  }
-  const count = typeof result.data === 'number' && Number.isFinite(result.data)
-    ? Math.max(0, Math.floor(result.data))
-    : 0;
-  return deps.json({ count });
+  const summary = await loadProfileVisitsSummary(id, token, env);
+  return deps.json({
+    count: summary.count,
+    country_key: summary.country_key,
+  });
 }
 
 export async function handleProfileVisitsCheckIn(
