@@ -62,14 +62,17 @@ export function ProfileVisitsPanel({
           if (result.ok) {
             addToast(t('visitsCheckInOk') || 'Visita registada.', 'success');
             await reload();
-          } else if (result.error === 'duplicate') {
-            addToast(t('visitsDuplicate') || 'Este local já está nas suas visitas.', 'info');
-          } else if (result.error === 'limit') {
-            addToast(t('visitsLimit') || 'Limite de visitas atingido.', 'error');
-          } else if (result.error === 'Too many requests.') {
-            addToast(t('visitsRateLimited') || 'Demasiados pedidos. Tente mais tarde.', 'error');
           } else {
-            addToast(t('visitsCheckInFailed') || 'Não foi possível registar a visita.', 'error');
+            const code = result.error;
+            if (code === 'duplicate') {
+              addToast(t('visitsDuplicate') || 'Este local já está nas suas visitas.', 'info');
+            } else if (code === 'limit') {
+              addToast(t('visitsLimit') || 'Limite de visitas atingido.', 'error');
+            } else if (code === 'Too many requests.') {
+              addToast(t('visitsRateLimited') || 'Demasiados pedidos. Tente mais tarde.', 'error');
+            } else {
+              addToast(t('visitsCheckInFailed') || 'Não foi possível registar a visita.', 'error');
+            }
           }
         } finally {
           setCheckingIn(false);
