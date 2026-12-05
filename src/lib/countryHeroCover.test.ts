@@ -5,6 +5,7 @@ import {
   COUNTRY_CAPITAL_LOCAL_COVERS,
   countryCapitalCoverSrc,
   countryCapitalLocalCoverSrc,
+  normalizeWikimediaCoverUrl,
 } from './countryHeroCover';
 
 describe('capitalCoords', () => {
@@ -24,6 +25,15 @@ describe('capitalCoords', () => {
   });
 });
 
+describe('normalizeWikimediaCoverUrl', () => {
+  it('rewrites rejected 1600px thumbs onto a width Wikimedia serves', () => {
+    const raw = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Lisbon.jpg/1600px-Lisbon.jpg';
+    expect(normalizeWikimediaCoverUrl(raw)).toBe(
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/Lisbon.jpg/1280px-Lisbon.jpg',
+    );
+  });
+});
+
 describe('capitalCoverSrc (Commons)', () => {
   it('maps each ISO to a Wikimedia photograph of that capital', () => {
     expect(capitalCoverSrc('AO')).toMatch(/wikimedia\.org/i);
@@ -33,6 +43,12 @@ describe('capitalCoverSrc (Commons)', () => {
     expect(capitalCoverSrc('US')!.toLowerCase()).toMatch(/washington/);
     expect(capitalCoverSrc('GR')!.toLowerCase()).toMatch(/athens|acropolis/);
     expect(capitalCoverSrc('BR')!.toLowerCase()).toMatch(/planalto|bras[ií]lia|brasilia/);
+  });
+
+  it('never ships the 1600px width Wikimedia refuses (HTTP 400)', () => {
+    expect(capitalCoverSrc('PT')).not.toMatch(/1600px-/);
+    expect(capitalCoverSrc('AO')).toMatch(/1280px-/);
+    expect(capitalCoverSrc('PT')).toMatch(/^https:\/\/upload\.wikimedia\.org\//);
   });
 
   it('never reuses Congo-Kinshasa for Congo-Brazzaville', () => {

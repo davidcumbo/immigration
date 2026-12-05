@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.353** |
-| **Name** | **Destinos globe pull-down** |
+| **Version** | **1.0.354** |
+| **Name** | **Destinos capital thumbs 1280** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.354 — Destinos capital thumbs 1280
+
+- Wikimedia Commons capital heroes: drop rejected `1600px` thumbs (HTTP 400) for `1280px` on `upload.wikimedia.org`
+- Runtime normalizer keeps future Commons URLs on a width Wikimedia serves
 
 ## 1.0.353 — Destinos globe pull-down
 
