@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.363** |
-| **Name** | **Destinos desktop free globe** |
+| **Version** | **1.0.364** |
+| **Name** | **Mobile list-row pills icon-only** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.364 — Mobile list-row pills icon-only
+
+- On a phone, action pills in a `.ui-list-row` that carry an icon show **only the symbol** (even if marked keep-label) so labels like "Entrar no Grupo" cannot wrap into a tall distorted pill
+- Comunidade / country community join-open controls drop keep-label and keep an `aria-label` + `ui-pill-label` for desktop and assistive tech
+- HIMMIH Business / Ads: on a phone, every icon+label `.biz-btn` / `.ads-btn` is icon-only (card or PageHeader); text-only buttons keep their words; opt out with `biz-btn--keep-label` / `ads-btn--keep-label`
+- Feed create / retry pills are unchanged
 
 ## 1.0.363 — Destinos desktop free globe
 

@@ -257,6 +257,25 @@ body {
     padding-bottom: 0.4rem;
     box-sizing: border-box;
   }
+  /* Phone: any icon+label ads button is icon-only — card wrap or a tight
+     PageHeader row would otherwise stretch the pill. Text-only buttons
+     (no svg) keep their words; opt out with ads-btn--keep-label. */
+  @media (max-width: 639px) {
+    :is(.ads-btn, .ads-btn-primary):has(> svg):not(.ads-btn--keep-label) {
+      width: 2.375rem;
+      height: 2.375rem;
+      min-height: 2.375rem;
+      padding: 0;
+      gap: 0;
+      font-size: 0;
+      white-space: nowrap;
+    }
+    :is(.ads-btn, .ads-btn-primary):has(> svg):not(.ads-btn--keep-label) > svg {
+      width: 1rem;
+      height: 1rem;
+      flex-shrink: 0;
+    }
+  }
 
   .ads-btn-primary {
     display: inline-flex;

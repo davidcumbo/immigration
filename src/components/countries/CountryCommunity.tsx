@@ -104,9 +104,10 @@ export function CountryCommunity({ code, countryName, text }: { code: string; co
                 type="button"
                 onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
                 data-guide="country-group-enter"
-                className={mine ? 'ui-pill ui-pill--keep-label' : 'ui-pill ui-pill--primary ui-pill--keep-label'}
+                aria-label={mine ? (t('groupOpen') || 'Abrir') : t('enterGroup')}
+                className={mine ? 'ui-pill' : 'ui-pill ui-pill--primary'}
               >
-                {mine ? <><ArrowRight size={14} /> {t('groupOpen') || 'Abrir'}</> : <><UserPlus size={14} /> {t('enterGroup')}</>}
+                {mine ? <><ArrowRight size={14} /><span className="ui-pill-label">{t('groupOpen') || 'Abrir'}</span></> : <><UserPlus size={14} /><span className="ui-pill-label">{t('enterGroup')}</span></>}
               </button>
             </li>
           );
