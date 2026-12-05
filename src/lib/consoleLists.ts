@@ -103,8 +103,8 @@ export interface ConsoleReport {
   reason: string | null;
   status: string;
   createdAt: string | null;
-  kind: 'pin' | 'post' | 'short' | 'message';
-  /** What was reported, in a few words: the pin's or post's title, a text message, or nothing. */
+  kind: 'post' | 'short' | 'message';
+  /** What was reported, in a few words: the post's title, a text message, or nothing. */
   subject: string | null;
   reported: { id: string; fullName: string | null; email: string | null; status: string | null } | null;
   reporter: { fullName: string | null; email: string | null } | null;
@@ -121,8 +121,7 @@ const person = (raw: unknown, parser: string, key: string): { id: string; fullNa
 export function parseConsoleReport(raw: unknown, counts: ReadonlyMap<string, number>): ConsoleReport {
   const parser = 'console_reports';
   if (!isWireRecord(raw) || typeof raw.id !== 'string') throw wireShapeError(parser, 'row');
-  const kind = raw.pin_id ? 'pin' : raw.post_id ? 'post' : raw.short_id ? 'short' : 'message';
-  const pin = isWireRecord(raw.pin) ? text(raw.pin.title, parser, 'pin.title') : null;
+  const kind = raw.post_id ? 'post' : raw.short_id ? 'short' : 'message';
   const post = isWireRecord(raw.post) ? text(raw.post.title, parser, 'post.title') : null;
   const message = isWireRecord(raw.message) && raw.message.type === 'text' ? text(raw.message.text, parser, 'message.text') : null;
   const reported = person(raw.reported_user, parser, 'reported_user');
@@ -133,7 +132,7 @@ export function parseConsoleReport(raw: unknown, counts: ReadonlyMap<string, num
     status: text(raw.status, parser, 'status') ?? 'pending',
     createdAt: text(raw.created_at, parser, 'created_at'),
     kind,
-    subject: kind === 'pin' ? pin : kind === 'post' ? post : kind === 'message' ? message : null,
+    subject: kind === 'post' ? post : kind === 'message' ? message : null,
     reported,
     reporter: reporter ? { fullName: reporter.fullName, email: reporter.email } : null,
     reportsAgainst: reported ? counts.get(reported.id) ?? 1 : null,
@@ -149,7 +148,7 @@ export async function fetchConsoleReports({ page, status }: { page: number; stat
   const [from, to] = range(page);
   let query = supabase
     .from('reports')
-    .select('id, reason, status, created_at, post_id, pin_id, short_id, message_id, reported_user:profiles_private!reports_reported_user_id_fkey(id, full_name, email, status), reporter:profiles_private!reports_reporter_id_fkey(id, full_name, email), post:posts(title), pin:geo_pins(title), message:messages(type, text)', { count: 'exact' })
+    .select('id, reason, status, created_at, post_id, short_id, message_id, reported_user:profiles_private!reports_reported_user_id_fkey(id, full_name, email, status), reporter:profiles_private!reports_reporter_id_fkey(id, full_name, email), post:posts(title), message:messages(type, text)', { count: 'exact' })
     .order('created_at', { ascending: false })
     .range(from, to);
   if (status !== 'all') query = query.eq('status', status);

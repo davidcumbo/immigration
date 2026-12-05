@@ -10,7 +10,6 @@ export const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/my-journey', 'myJourney'],
   ['/assessment', 'assessTitle'],
   ['/videos', 'videos'],
-  ['/pins', 'himmihPins'],
   ['/dashboard', 'dashboard'],
   ['/credits', 'aiCredits'],
   ['/panfilo/case', 'panfiloGuideTitle'],

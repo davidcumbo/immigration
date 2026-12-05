@@ -46,7 +46,6 @@ const SAMPLE_PATH: Record<string, string> = {
   events: '/eventos',
   event_create: '/eventos/criar',
   shorts: '/shorts',
-  pins: '/pins',
   turismo: '/turismo',
   accessibility: '/settings',
   biz_start: '/',

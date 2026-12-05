@@ -815,11 +815,8 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
 // immi7.pages.dev domain, or Supabase storage. img.youtube.com/i.ytimg.com are the
 // video thumbnails ChatGroupPage builds from the id (img.youtube.com redirects to
 // i.ytimg.com, and a redirect is re-checked against the policy, so both are named).
-// MapLibre GL (the HIMMIH Pins map) needs worker-src blob: — it starts its
-// tile-decoding Web Workers from blob URLs. api.maptiler.com serves the vector
-// basemap: connect-src covers the style JSON, the .pbf tiles and the glyph
-// ranges, img-src covers the sprite sheet. The OSM raster host stays allowed
-// only as the no-key development fallback (see PinMapView.tsx).
+// worker-src keeps blob: for browser APIs that spin short-lived workers from
+// object URLs (same pattern as the console Worker CSP).
 //
 // The *.realtime.cloudflare.com hosts are video mentoring's RealtimeKit SDK
 // (worker/mentoring/): the browser joins the call with the participant token
@@ -837,12 +834,12 @@ const CONTENT_SECURITY_POLICY = [
   "script-src 'self' https://challenges.cloudflare.com https://js.stripe.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com https://rtk-assets.realtime.cloudflare.com https://*.stripe.com",
+  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://flagcdn.com https://rtk-assets.realtime.cloudflare.com https://*.stripe.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://rtk-assets.realtime.cloudflare.com",
   // The chat hub's WebSocket is same-site, but not every browser extends 'self' to wss:, so the
   // three hosts the app is served from are named. Additive — nothing else in the policy moves.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://api.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com https://api.stripe.com https://*.stripe.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://api.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com https://api.stripe.com https://*.stripe.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://js.stripe.com https://hooks.stripe.com https://*.stripe.com",
   "object-src 'none'",
   "base-uri 'self'",

@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.326** |
-| **Name** | **Meus Grupos: flat list, no country headers** |
+| **Version** | **1.0.327** |
+| **Name** | **Remove HIMMIH Pins** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.327 contents
+
+- HIMMIH Pins (geo map / AR / social map) is removed end-to-end: routes, menu, UI, clients, MapLibre, and database tables (`geo_pins`, reactions, comments, `pin_map_avatars`) plus related RPCs
+- Profile topic pin and page scroll-lock behaviour are unchanged
 
 ## 1.0.326 contents
 

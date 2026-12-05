@@ -50,7 +50,7 @@
 --                                allow-listed functions runs as the invoker, so they never meet a table policy).
 --   public content               posts, comments, stamps, reposts, comment_likes, post_reactions, post_community_groups,
 --                                shorts and short_* engagement, stories, turismo_*, video_posts, blog_posts, events,
---                                event_participants, polls, poll_*, group_members, group_topics, geo_pins, geo_pin_reactions,
+--                                event_participants, polls, poll_*, group_members, group_topics,
 --                                publicity_screens, community_*, market_items, reviews, scholarships, accommodations,
 --                                menu_*, interactive_menus, services, business_profiles, reports, countries, continents.
 --   behavioural data             recommendation_*, user_affinity_scores, user_intent_scores, user_negative_feedback,

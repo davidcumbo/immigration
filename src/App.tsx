@@ -105,12 +105,6 @@ const MentoringCallPage = lazy(() => import('./pages/MentoringCallPage').then(m 
 const AdsHandoffPage = lazy(() => import('./pages/AdsHandoffPage').then(m => ({ default: m.AdsHandoffPage })));
 const BusinessHandoffPage = lazy(() => import('./pages/BusinessHandoffPage').then(m => ({ default: m.BusinessHandoffPage })));
 const RelationshipsPage = lazy(() => import('./pages/RelationshipsPage').then(m => ({ default: m.RelationshipsPage })));
-const PinsPage = lazy(() => import('./pages/PinsPage').then(m => ({ default: m.PinsPage })));
-const PinCameraView = lazy(() => import('./components/spatial/PinCameraView').then(m => ({ default: m.PinCameraView })));
-const PinRadarView = lazy(() => import('./components/spatial/PinRadarView').then(m => ({ default: m.PinRadarView })));
-// Lazy on purpose: maplibre-gl is a large dependency and must not land in the
-// main bundle for the majority of users who never open the map.
-const PinMapView = lazy(() => import('./components/spatial/PinMapView').then(m => ({ default: m.PinMapView })));
 import { openNotificationChannel } from './lib/notificationBroadcast';
 import { supabase } from './lib/supabase';
 import { SpecialistRedirect } from './components/SpecialistRedirect';
@@ -613,10 +607,6 @@ function AppContent() {
                   may join on every request; the session check here is only the usual front door. */}
               <Route path="/session/:bookingId" element={session ? <MentoringCallPage /> : <Navigate to="/auth" replace />} />
               <Route path="/relationships" element={<RelationshipsPage />} />
-              <Route path="/pins" element={session ? <PinsPage /> : <Navigate to="/auth" replace />} />
-              <Route path="/pins/camera" element={session ? <PinCameraView /> : <Navigate to="/auth" replace />} />
-              <Route path="/pins/radar" element={session ? <PinRadarView /> : <Navigate to="/auth" replace />} />
-              <Route path="/pins/map" element={session ? <PinMapView /> : <Navigate to="/auth" replace />} />
               
               {/* Protected Routes */}
               <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate to="/auth" replace />} />

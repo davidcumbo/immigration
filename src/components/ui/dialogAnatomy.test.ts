@@ -41,7 +41,6 @@ describe('dialog anatomy', () => {
   it('uses no red or amber inside the dialogs it cleaned up (AGENTS.md)', () => {
     for (const file of [
       'src/components/TurismoStories.tsx',
-      'src/components/spatial/CreatePinModal.tsx',
       'src/components/talentProfile/CvPreviewDialog.tsx',
     ]) {
       expect(readSource(file)).not.toMatch(/\b(?:bg|text|border|ring|hover:bg)-(?:red|amber)-\d/);

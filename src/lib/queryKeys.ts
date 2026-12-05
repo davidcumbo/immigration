@@ -315,14 +315,6 @@ export const queryKeys = {
     list: () => ['market', 'list'] as const,
   },
 
-  geo: {
-    all: ['geo'] as const,
-    worldPins: () => ['geo', 'world-pins'] as const,
-    /** Coordinates are pre-quantised by the caller; see geoPinsClient. */
-    nearbyPins: (latitude: number | string, longitude: number | string, radius: number) =>
-      ['geo', 'nearby-pins', String(latitude), String(longitude), radius] as const,
-  },
-
   reference: {
     all: ['reference'] as const,
     geo: () => ['reference', 'geo'] as const,

@@ -17,7 +17,7 @@ export const GUIDE_BODY_MAX_BYTES = 512;
  */
 export const GUIDE_CHAPTERS = [
   'feed', 'menu', 'journey', 'interview', 'read_aloud', 'community', 'country_community', 'communities', 'groups', 'group', 'relationships',
-  'jobs', 'talent', 'specialists', 'services', 'market', 'events', 'event_create', 'shorts', 'pins', 'turismo', 'accessibility',
+  'jobs', 'talent', 'specialists', 'services', 'market', 'events', 'event_create', 'shorts', 'turismo', 'accessibility',
 ] as const;
 export type GuideChapter = (typeof GUIDE_CHAPTERS)[number];
 export const GUIDE_MAX_STEP = 20;

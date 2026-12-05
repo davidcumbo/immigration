@@ -26,7 +26,7 @@ const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
 /** Every route the old phone drawer and the desktop "Mais" flyout offered. Losing one is a bug. */
 const LEGACY_ROUTES = [
   '/turismo', '/videos', '/my-groups', '/eventos', '/specialists', '/services', '/accommodations',
-  '/education', '/jobs', '/market', '/pins',
+  '/education', '/jobs', '/market',
   '/relationships',
   // Home, Mensagens, Avisos and Procurar left the menu (owner, 2026-11-15) — they stay on the
   // navbar / Feed chrome, so they are not required here.
@@ -132,9 +132,9 @@ describe('the platform menu is well formed', () => {
   it('gives every round button one word for under its circle, and nothing else gets one', () => {
     const pages = buildMenuPages(ctx({ signedIn: false }));
     const round = pages.flatMap((p) => p.tiles).flatMap((t) => (t.kind === 'cluster' ? t.items : t.kind === 'round' ? [t] : []));
-    // 4 in the services cluster + 9 lone rounds (discover / people / Ajuda+Ajustes on page 2;
-    // Guardados is a half-pill now).
-    expect(round.length).toBe(13);
+    // 4 in the services cluster + 8 lone rounds (discover / people / Ajuda+Ajustes on page 2;
+    // Guardados is a half-pill now). HIMMIH Pins round removed.
+    expect(round.length).toBe(12);
     for (const item of round) expect(item.short, item.id).toMatch(/^menuWord\w+$/i);
     const others = pages.flatMap((p) => p.tiles).filter((t) => t.kind !== 'cluster' && t.kind !== 'round');
     for (const t of others) expect('short' in t && t.short).toBeFalsy();
@@ -144,7 +144,7 @@ describe('the platform menu is well formed', () => {
   it('keeps every word, in every language, to one token of at most nine letters', () => {
     for (const dict of [pt, en, es, fr, sw]) {
       const words = Object.entries(dict).filter(([k]) => k.startsWith('menuWord'));
-      expect(words.length).toBe(19);
+      expect(words.length).toBe(18);
       for (const [key, word] of words) {
         expect(word, key).toMatch(/^\S+$/);
         expect(word.length, `${key}=${word}`).toBeLessThanOrEqual(9);
@@ -236,7 +236,7 @@ describe('the platform menu is well formed', () => {
     const [first, second] = buildMenuPages(ctx()).map((p) => p.tiles.map((t) => `${t.kind}:${t.id}`));
     expect(first).toEqual([
       'cluster:cluster-services',
-      'round:shorts', 'round:turismo', 'round:events', 'round:pins',
+      'round:shorts', 'round:turismo', 'round:events',
       'round:my-groups', 'pill3:community',
       'round:education', 'round:market', 'pill2:credits',
       'pill2:reservations', 'pill2:blog',

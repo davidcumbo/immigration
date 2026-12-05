@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Award, Baby, Book, BookOpen, Bookmark, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
-  Heart, HelpCircle, Home, Languages, LayoutGrid, LogIn, MapPin, Moon, Pin, Power, Settings,
+  Heart, HelpCircle, Home, Languages, LayoutGrid, LogIn, MapPin, Moon, Power, Settings,
   ShoppingBag, Sparkles, Star, Sun, Users, Wrench, Contrast,
 } from 'lucide-react';
 import { THEMES, baseTheme, type Theme } from '../../lib/themeModes';
@@ -145,7 +145,6 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   const turismo = go('turismo', MapPin, L('turismo', 'Turismo'), '/turismo', { short: word('menuWordTourism', 'Turismo') });
   const destinations = go('destinations', Globe, L('destinations', 'Destinos'), '/countries');
   const blog = go('blog', BookOpen, L('blog', 'Blog'), '/blog');
-  const pins = go('pins', Pin, L('himmihPins', 'HIMMIH Pins'), '/pins', { short: word('menuWordPins', 'Pins') });
   const specialists = go('specialists', Wrench, L('specialists', 'Especialistas'), '/specialists', { short: word('menuWordSpecialists', 'Peritos') });
   const services = go('services', Award, L('services', 'Serviços'), '/services', { short: word('menuWordServices', 'Serviços') });
   const accommodations = go('accommodations', Building2, L('accommodations', 'Alojamentos'), '/accommodations', { short: word('menuWordAccommodation', 'Estadia') });
@@ -171,7 +170,7 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   //
   //   1  Início   [ Peritos | Serviços ]   half-pills in one outline, 2×2 alone on top
   //                 [ Estadia | Empregos ]  (owner, 2026-11-15)
-  //                 Shorts  Turismo   Eventos  Pins                  discover
+  //                 Shorts  Turismo   Eventos                        discover
   //                 Grupos  [ Comunidade                    ]        the people
   //                 Educação  Loja    [ Créditos de IA      ]        (member)
   //                 [ Reservas        ] [ Blog              ]        where Guardados/Ajustes were
@@ -199,7 +198,6 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'round', ...shorts },
       { kind: 'round', ...turismo },
       { kind: 'round', ...events },
-      { kind: 'round', ...pins },
       // Meus Grupos and Comunidades share the `Users` glyph, which is why Comunidades must never
       // be a bare icon: unlabelled, it read as "Meus Grupos" and the owner could not find it. It
       // keeps its words, on three cells — "Comunidades" is one long word that broke mid-word in a

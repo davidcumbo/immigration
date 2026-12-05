@@ -51,14 +51,6 @@ describe('locale dictionaries', () => {
     }
   });
 
-  it('preserves the one key deliberately empty in English', () => {
-    // pinsAgoPrefix is "há"/"il y a"/"hace" but empty in English, because
-    // English puts "ago" after the duration. The old runtime resolved this to
-    // '' for English; the split must not "helpfully" fill it in.
-    expect(en.pinsAgoPrefix).toBe('');
-    expect(pt.pinsAgoPrefix).toBe('há');
-  });
-
   it('keeps a sample of translations distinct per language', () => {
     // Catches a codegen bug that writes the same language into all four files.
     expect(en.expand).toBe('Expand');

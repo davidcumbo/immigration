@@ -17,7 +17,7 @@
  *
  * Filtering client-side at render/select is the smallest correct fix: it
  * closes both gaps in one place, needs no migration, and matches how the rest
- * of this codebase already handles expiry (geoPinsClient, ChatGroupPage and
+ * of this codebase already handles expiry (ChatGroupPage and
  * ProfilePage all apply an `expires_at` predicate).
  *
  * Adding the predicate to the RPC as well would additionally stop expired rows
@@ -26,7 +26,7 @@
  * client-caching phase.
  *
  * NULL `expires_at` means "never expires" and is kept. That matches the column
- * being nullable, and the convention used by geoPinsClient's own filter
+ * being nullable, and the convention used by ChatGroupPage's own filter
  * (`expires_at.is.null,expires_at.gt.<now>`).
  */
 
