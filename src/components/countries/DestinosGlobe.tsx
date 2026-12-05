@@ -10,6 +10,7 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { chooseVisibleDestinosPins } from '../../lib/destinosGlobePins';
+import { declutterGlobeLayerIds } from '../../lib/destinosGlobeStyle';
 import { CAPITAL_COORDS, capitalCoords } from '../../lib/geo/capitalCoords.generated';
 import { countryByCode, geoLanguage } from '../../lib/geo/countries';
 import { COUNTRY_FACTS } from '../../lib/geo/countryFacts.generated';
@@ -66,6 +67,20 @@ function setupSky(map: MapLibreMap): void {
     'sky-horizon-blend': 0.85,
     'atmosphere-blend': 0.65,
   });
+}
+
+/** Hide hybrid POI / transit pin layers so satellite quality stays clean. */
+function declutterHybridStyle(map: MapLibreMap): void {
+  const style = map.getStyle();
+  if (!style?.layers) return;
+  for (const id of declutterGlobeLayerIds(style.layers)) {
+    if (!map.getLayer(id)) continue;
+    try {
+      map.setLayoutProperty(id, 'visibility', 'none');
+    } catch {
+      /* layer may not support visibility */
+    }
+  }
 }
 
 function activeCountryFilter(iso: string): FilterSpecification {
@@ -240,6 +255,7 @@ export function DestinosGlobe({
           type: ['interpolate', ['linear'], ['zoom'], 3, 'vertical-perspective', 8, 'mercator'],
         });
         setupSky(map);
+        declutterHybridStyle(map);
       } catch (err) {
         console.error('[DestinosGlobe] projection/sky', err);
       }
@@ -285,6 +301,10 @@ export function DestinosGlobe({
     map.on('zoom', refreshPins);
     map.on('moveend', refreshPins);
     map.on('zoomend', refreshPins);
+    // Style can reload (token / network); keep POI layers off.
+    map.on('styledata', () => {
+      try { declutterHybridStyle(map); } catch { /* ignore */ }
+    });
 
     mapRef.current = map;
     return () => {

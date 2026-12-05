@@ -11,9 +11,9 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.359 — Destinos globe mini + clean map
 
-- Flag pins on the Destinos globe show only countries **in the current view**, preferring **larger** countries at low zoom
-- Zooming in reveals smaller countries; screen spacing avoids stacked flags
-- Active country pin always stays visible
+- Flag pins show only countries **in view**, preferring **larger** ones at low zoom; zooming in reveals smaller ones; screen spacing avoids stacks
+- Second pull-down settles at a **mini** strip (handle + top of capa) so the satellite map stays dominant
+- Hybrid POI / transit teardrop layers are hidden so the satellite stays clean
 
 ## 1.0.358 — Destinos peek facts over capa
 

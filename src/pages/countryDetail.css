@@ -156,6 +156,30 @@
     rgba(0, 0, 0, 0.12) 100%
   );
 }
+/* Second pull-down: short strip — handle + top of capa; map stays dominant. */
+.country-globe-sheet--mini .country-hero-brand {
+  opacity: 0;
+  pointer-events: none;
+}
+.country-globe-sheet--mini .country-globe-sheet-body {
+  visibility: hidden;
+  pointer-events: none;
+}
+.country-globe-sheet--mini .country-hero-back {
+  /* Sit on the map above the short strip (mockup). */
+  position: fixed;
+  top: auto;
+  bottom: calc(16vh + 0.85rem + env(safe-area-inset-bottom, 0px));
+  left: 0.85rem;
+  z-index: 95;
+}
+.country-globe-sheet--mini .country-hero-actions {
+  top: 0.55rem;
+  right: 0.75rem;
+}
+.country-globe-sheet--mini .country-hero--in-sheet {
+  min-height: calc(16vh + env(safe-area-inset-top, 0px));
+}
 /* The country profile card — capa + facts move as one unit under translateY. */
 .country-globe-sheet-card {
   display: flex;
