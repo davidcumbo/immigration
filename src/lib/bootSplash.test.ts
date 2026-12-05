@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hideBootSplash } from './bootSplash';
+import { BOOT_SPLASH_MIN_FEED_ITEMS, hideBootSplash } from './bootSplash';
 
 const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
 const switchScript = readFileSync(resolve(__dirname, '../../public/boot-splash.js'), 'utf8');
@@ -23,10 +23,12 @@ describe('index.html launch screen', () => {
     expect(script).toBeLessThan(html.search(/^\s*<body>/m));
     expect(headers).toMatch(/\/boot-splash\.js\n\s+Cache-Control: public, max-age=0, must-revalidate/);
   });
-  it('shows the header mark and the name HIMMIH TRIP', () => {
+  it('shows the header mark, the name HIMMIH TRIP, and a processing bar', () => {
     const splash = /<div id="boot-splash"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
     expect(splash).toContain('src="/src/assets/images/himmih-icon-hd.png"');
     expect(splash).toContain('<p>HIMMIH TRIP</p>');
+    expect(splash).toContain('boot-splash-progress');
+    expect(html).toContain('#boot-splash[data-boot-waiting]');
   });
 });
 
@@ -59,12 +61,12 @@ describe('public/boot-splash.js', () => {
     run(true);
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
-  it('shows the screen only for a home-screen launch, and never longer than 8 s', () => {
+  it('shows the screen only for a home-screen launch, and never longer than 15 s', () => {
     run(false);
     expect(document.documentElement.hasAttribute('data-standalone-boot')).toBe(false);
     run(true);
     expect(document.documentElement.getAttribute('data-standalone-boot')).toBe('1');
-    vi.advanceTimersByTime(8000);
+    vi.advanceTimersByTime(15000);
     expect(document.getElementById('boot-splash')).toBeNull();
   });
   it('is faded out and removed once the app has painted', () => {
@@ -73,5 +75,42 @@ describe('public/boot-splash.js', () => {
     expect(document.getElementById('boot-splash')?.classList.contains('boot-splash-hidden')).toBe(true);
     vi.advanceTimersByTime(250);
     expect(document.getElementById('boot-splash')).toBeNull();
+  });
+});
+
+describe('boot splash home-feed hold', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<div id="boot-splash"><div class="boot-splash-progress"><span></span></div></div>';
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+    vi.resetModules();
+  });
+
+  it(`holds until ${BOOT_SPLASH_MIN_FEED_ITEMS} posts are reported ready, then fades`, async () => {
+    vi.useRealTimers();
+    vi.resetModules();
+    const mod = await import('./bootSplash');
+    mod.armBootSplashUntilHomeReady();
+    expect(mod.bootSplashHoldArmed()).toBe(true);
+    expect(document.getElementById('boot-splash')?.getAttribute('data-boot-waiting')).toBe('1');
+    mod.reportHomeFeedBootReady(1);
+    expect(mod.bootSplashHoldArmed()).toBe(true);
+    mod.reportHomeFeedBootReady(BOOT_SPLASH_MIN_FEED_ITEMS);
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    expect(document.getElementById('boot-splash')?.classList.contains('boot-splash-hidden')).toBe(true);
+    expect(mod.bootSplashHoldArmed()).toBe(false);
+  });
+
+  it('releases early when the feed settles without enough posts', async () => {
+    vi.resetModules();
+    const mod = await import('./bootSplash');
+    mod.armBootSplashUntilHomeReady();
+    mod.releaseBootSplashHold();
+    expect(document.getElementById('boot-splash')?.classList.contains('boot-splash-hidden')).toBe(true);
   });
 });

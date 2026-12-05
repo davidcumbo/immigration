@@ -38,8 +38,10 @@
   if (!standalone) return;
   root.setAttribute('data-standalone-boot', '1');
 
+  // Fallback: Home usually releases earlier once two posts are painted. Keep a
+  // longer ceiling so a slow first page still has room before we force-remove.
   window.setTimeout(function () {
     var el = document.getElementById('boot-splash');
     if (el) el.remove();
-  }, 8000);
+  }, 15000);
 })();

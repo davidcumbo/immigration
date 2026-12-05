@@ -47,11 +47,51 @@
         position: absolute;
         left: 0;
         right: 0;
-        bottom: calc(max(env(safe-area-inset-bottom), 16px) + 32px);
+        bottom: calc(max(env(safe-area-inset-bottom), 16px) + 48px);
         margin: 0;
         text-align: center;
         font: 800 17px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         letter-spacing: 0.14em;
+      }
+      /* Processing bar — shown while Home loads the first two posts (data-boot-waiting). */
+      #boot-splash .boot-splash-progress {
+        display: none;
+        position: absolute;
+        left: 50%;
+        bottom: calc(max(env(safe-area-inset-bottom), 16px) + 20px);
+        width: 120px;
+        height: 3px;
+        margin: 0;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.18);
+        transform: translateX(-50%);
+      }
+      html[data-standalone-boot][data-theme="light"] #boot-splash .boot-splash-progress {
+        background: rgba(0, 0, 0, 0.12);
+      }
+      html[data-standalone-boot][data-mode="pink"] #boot-splash .boot-splash-progress {
+        background: rgba(74, 16, 48, 0.18);
+      }
+      #boot-splash[data-boot-waiting] .boot-splash-progress { display: block; }
+      #boot-splash .boot-splash-progress > span {
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: 999px;
+        background: #1D9BF0;
+        animation: boot-splash-progress 1.1s ease-in-out infinite;
+      }
+      @keyframes boot-splash-progress {
+        0% { transform: translateX(-120%); }
+        100% { transform: translateX(280%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash .boot-splash-progress > span {
+          width: 100%;
+          animation: none;
+          opacity: 0.85;
+        }
       }
       #boot-splash.boot-splash-hidden {
         opacity: 0;
@@ -153,12 +193,13 @@
          browser tab never sees it: the web and the installed app split there.
          Plain static markup on purpose: it has to paint before the stylesheet,
          the fonts, or any JS has loaded, which is the whole point (replacing
-         what would otherwise be a blank flash on a cold app launch). Removed
-         (not just hidden) by src/lib/bootSplash.ts once React has painted the
-         real app, right after main.tsx's initial render. -->
+         what would otherwise be a blank flash on a cold app launch). Stays up
+         with a processing bar until Home has drawn the first two posts
+         (src/lib/bootSplash.ts + Feed.tsx); fallback timeout in boot-splash.js. -->
     <div id="boot-splash" aria-hidden="true">
       <img src="/src/assets/images/himmih-icon-hd.png" alt="" width="493" height="146" />
       <p>HIMMIH TRIP</p>
+      <div class="boot-splash-progress" aria-hidden="true"><span></span></div>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
