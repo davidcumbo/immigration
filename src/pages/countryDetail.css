@@ -125,6 +125,37 @@
 .country-globe-sheet--dragging {
   transition: none;
 }
+/* Peek only: facts card rides up over the capa bottom so the cover keeps showing (mockup). */
+.country-globe-sheet--peek .country-globe-sheet-body {
+  margin-top: -3.75rem;
+  position: relative;
+  z-index: 3;
+  padding-top: 0;
+  background: transparent;
+}
+.country-globe-sheet--peek .country-quick {
+  margin-top: 0;
+  position: relative;
+  z-index: 1;
+}
+.country-globe-sheet--peek .country-hero-back {
+  top: auto;
+  /* Centre the back control on the seam where the facts card overlaps the capa. */
+  bottom: calc(3.75rem - 1.25rem);
+  z-index: 6;
+}
+.country-globe-sheet--peek .country-hero--in-sheet .country-hero-brand {
+  bottom: 4.85rem;
+}
+.country-globe-sheet--peek .country-hero-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.05) 0%,
+    rgba(0, 0, 0, 0.02) 28%,
+    rgba(0, 0, 0, 0.22) 68%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
+}
 /* The country profile card — capa + facts move as one unit under translateY. */
 .country-globe-sheet-card {
   display: flex;
