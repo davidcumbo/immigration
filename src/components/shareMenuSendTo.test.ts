@@ -23,10 +23,10 @@ describe('ShareMenu send-to companions', () => {
     expect(SOURCE).toContain('t(\'more\')');
   });
 
-  it('sends the shared url as a direct message through the Worker', () => {
+  it('sends the shared body (or url) as a direct message through the Worker', () => {
     expect(SOURCE).toContain('messageApi.sendDirect');
     expect(SOURCE).toContain('receiverId: person.id');
-    expect(SOURCE).toContain('text: url');
+    expect(SOURCE).toContain('text: (messageBody ?? url).trim() || url');
   });
 
   it('keeps external share links behind safeExternalHref', () => {
