@@ -105,7 +105,7 @@ loadLocale(resolveInitialLanguage())
       </StrictMode>,
     );
     // Double rAF: the shell has painted under the splash. Keep the splash (with
-    // the flipping passport under the logo) until Home has drawn the first two
+    // the dense passport page-fan under the logo) until Home has drawn the first two
     // feed items — see bootSplash.ts / Feed.tsx — so the member never lands on
     // a waiting skeleton.
     // Native Capacitor splash hides on the same release. Ads/Business still use
