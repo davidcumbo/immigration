@@ -866,14 +866,16 @@ export function Feed() {
                     );
                   }
                   if (item.type === 'places_to_visit') {
-                    const country = suggestedPlaces.countries[item.slot * PLACES_PER_SLOT];
-                    if (!country) return null;
+                    // One "Para si" photo rail per wave — first places slot draws every
+                    // country; later slots stay empty so the carousel is not repeated.
+                    if (item.slot !== 0) return null;
+                    if (suggestedPlaces.countries.length === 0) return null;
                     return (
                       <Reveal immediate={priority} key={item.id} className="mb-0 w-full min-w-0 empty:hidden">
                         <div className={GROUP_TOPIC_DISCOVERY_GUTTER}>
                           <PlacesToVisitFeedCard
                             priority={priority}
-                            country={country}
+                            countries={suggestedPlaces.countries}
                             viewerId={session?.user.id}
                             className="mb-0"
                           />
