@@ -44,7 +44,6 @@ const SHEET_FULL_VH = 100;
 /** How far down (vh) the card sits in peek — globe shows above. */
 const SHEET_PEEK_OFFSET_VH = SHEET_FULL_VH - SHEET_PEEK_VH;
 const SHEET_CLOSE_DRAG_PX = 120;
-const SHEET_SNAP_DRAG_PX = 72;
 
 type GlobeSheetSnap = 'peek' | 'full';
 
