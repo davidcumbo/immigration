@@ -17,6 +17,7 @@ import {
   seedAccompanyStatuses,
   type Companion,
 } from '../lib/recommendations/accompany';
+import { formatCount } from '../lib/formatCount';
 
 type CompanionsPage = { rows: Companion[]; offset: number };
 
@@ -48,7 +49,7 @@ export function CompanionsListSheet({
   /** Authoritative profile counter — shown in the head even while only the first page is loaded. */
   totalCount?: number | null;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { session } = useAuth();
   const viewerId = session?.user?.id;
 
@@ -146,7 +147,7 @@ export function CompanionsListSheet({
             {/* The platform's sheet head: title centred, round control right, the grip on a phone. */}
             <div className="ui-sheet-head">
               <h3 className="ui-section-label">
-                {title} · {headCount}
+                {title} · {formatCount(headCount, language)}
               </h3>
               <button onClick={onClose} aria-label={t('close') || 'Fechar'} className="ui-control">
                 <X size={18} />

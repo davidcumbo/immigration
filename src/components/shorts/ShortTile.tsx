@@ -4,6 +4,7 @@ import { formatShortCount, formatShortDuration } from '../../lib/shortsConfig';
 import { fetchPlaybackTokens, isPlaybackTokenUsable, shortMediaUrl } from '../../lib/shortsClient';
 import type { ShortPlaybackToken } from '../../lib/shortsClient';
 import { mediaSrc } from '../../lib/platform';
+import { useLanguage } from '../../lib/LanguageContext';
 
 /** What a profile tile draws of a Short — a page's own Short or one someone reposted. */
 export interface ShortTileItem {
@@ -57,6 +58,7 @@ export function ShortTile({ item, token, onOpen, children }: {
   onOpen?: () => void;
   children?: React.ReactNode;
 }) {
+  const { language } = useLanguage();
   const posterUrl = shortMediaUrl(item.id, item.poster_path, token);
   const poster = posterUrl ? (
     <img
@@ -86,10 +88,10 @@ export function ShortTile({ item, token, onOpen, children }: {
       )}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-3 bg-black/55 px-2 py-1.5">
         <span className="flex items-center gap-1 fs-10 font-bold text-white/90">
-          <Eye size={10} /> {formatShortCount(item.views_count)}
+          <Eye size={10} /> {formatShortCount(item.views_count, language)}
         </span>
         <span className="flex items-center gap-1 fs-10 font-bold text-white/90">
-          <Heart size={10} /> {formatShortCount(item.likes_count)}
+          <Heart size={10} /> {formatShortCount(item.likes_count, language)}
         </span>
         <span className="ml-auto fs-10 font-bold text-white/70">
           {formatShortDuration(item.duration_seconds)}

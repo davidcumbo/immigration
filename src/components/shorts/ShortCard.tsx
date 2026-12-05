@@ -116,6 +116,7 @@ function RailButton({
   count?: number;
   placeholder?: boolean;
 }) {
+  const { language } = useLanguage();
   const hasCount = typeof count === 'number';
   return (
     <div
@@ -143,7 +144,7 @@ function RailButton({
       </button>
       {hasCount && (
         <span className="-mt-0.5 fs-13 font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
-          {formatShortCount(count)}
+          {formatShortCount(count, language)}
         </span>
       )}
     </div>
@@ -176,7 +177,7 @@ export function ShortCard({
   const edgeToEdge = useShortsEdgeToEdge();
   const immersive = edgeToEdge || location.pathname.startsWith('/shorts');
   const { user, session } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
 
   const { id: routeShortId } = useParams();
@@ -976,7 +977,7 @@ export function ShortCard({
         <span className="fs-14 font-medium text-white/65">Adicionar um comentário...</span>
         <span className="ml-auto flex items-center gap-1.5 fs-13 font-bold tabular-nums text-white">
           <MessageCircle size={16} strokeWidth={2.4} />
-          {formatShortCount(short.comments_count)}
+          {formatShortCount(short.comments_count, language)}
         </span>
       </button>
 

@@ -164,12 +164,12 @@ const METRIC_PRIORITY: readonly [key: string, icon: typeof ThumbsUp][] = [
   ['sales', ShoppingBag],
 ];
 
-function primaryMetric(result: SearchResult): { icon: typeof ThumbsUp; value: string } | null {
+function primaryMetric(result: SearchResult, locale = 'pt'): { icon: typeof ThumbsUp; value: string } | null {
   if (!result.metrics) return null;
   for (const [key, icon] of METRIC_PRIORITY) {
     const value = result.metrics[key];
     if (typeof value === 'number' && value > 0) {
-      return { icon, value: formatShortCount(value) };
+      return { icon, value: formatShortCount(value, locale) };
     }
   }
   return null;
@@ -191,7 +191,7 @@ export function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const goBack = useGoBack('/');
   const urlQuery = searchParams.get('q') || '';
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { session } = useAuth();
 
   const [inputValue, setInputValue] = useState(urlQuery);
@@ -988,6 +988,7 @@ function SpecialistRow({ result, onOpen, t, awaitingAccompany }: {
  * member count.
  */
 function GroupRow({ result, onOpen, t }: { result: SearchResult; onOpen: (result: SearchResult) => void; t: Translate }) {
+  const { language } = useLanguage();
   const members = result.metrics?.members;
   const flag = typeof result.meta?.flag === 'string' ? (result.meta.flag as string) : null;
   const flagCode = flag ? flagEmojiToCountryCode(flag) : null;
@@ -1008,7 +1009,7 @@ function GroupRow({ result, onOpen, t }: { result: SearchResult; onOpen: (result
       <span className="ui-list-main">
         <span className="ui-list-title content-clamp-2">{result.title}</span>
         {typeof members === 'number' && members > 0 && (
-          <span className="ui-list-desc">{formatShortCount(members)} {t('members')}</span>
+          <span className="ui-list-desc">{formatShortCount(members, language)} {t('members')}</span>
         )}
       </span>
       <ChevronRight className="ui-list-chevron" aria-hidden="true" />
@@ -1034,6 +1035,7 @@ function GroupRow({ result, onOpen, t }: { result: SearchResult; onOpen: (result
 function MediaTile({
   result, index, onOpen, token,
 }: { result: SearchResult; index: number; onOpen: (result: SearchResult) => void; token?: ShortPlaybackToken }) {
+  const { language } = useLanguage();
   const isShort = result.type === 'short';
   const shortMeta = isShort
     ? (result.meta as { posterPath?: string | null; videoPath?: string | null } | undefined)
@@ -1046,9 +1048,9 @@ function MediaTile({
   // rather than the generic likes-first priority the rest of the grid uses.
   const metric = isShort
     ? (typeof result.metrics?.views === 'number' && result.metrics.views > 0
-      ? { icon: Eye, value: formatShortCount(result.metrics.views) }
+      ? { icon: Eye, value: formatShortCount(result.metrics.views, language) }
       : null)
-    : primaryMetric(result);
+    : primaryMetric(result, language);
   const MetricIcon = metric?.icon;
 
   return (

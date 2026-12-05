@@ -6,6 +6,7 @@ import { useMyGroupIds } from '../../hooks/useMyGroupIds';
 import { Avatar } from '../Avatar';
 import { Skeleton } from '../ui/Skeleton';
 import { fill, type CountryGuideText } from '../../lib/countryGuide';
+import { formatCount } from '../../lib/formatCount';
 import '../ui/listRows.css';
 
 interface CommunityGroupRow {
@@ -31,9 +32,9 @@ export function CountryCommunity({ code, countryName, text }: { code: string; co
   const myGroupIds = useMyGroupIds();
 
   const membersLabel = (count: number) =>
-    count === 1 ? t('groupMembersOne') : t('groupMembersMany').replace('{count}', count.toLocaleString(language));
+    count === 1 ? t('groupMembersOne') : t('groupMembersMany').replace('{count}', formatCount(count, language));
   const groupsLabel = (count: number) =>
-    count === 1 ? t('communityGroupsOne') : t('communityGroupsMany').replace('{count}', count.toLocaleString(language));
+    count === 1 ? t('communityGroupsOne') : t('communityGroupsMany').replace('{count}', formatCount(count, language));
 
   if (isLoading) {
     return (

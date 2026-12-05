@@ -18,6 +18,7 @@ import {
 } from '../../lib/shortsClient';
 import { Avatar } from '../Avatar';
 import { cn } from '../../lib/utils';
+import { formatCount } from '../../lib/formatCount';
 import { mediaSrc } from '../../lib/platform';
 
 interface ViralShortsRowProps {
@@ -68,7 +69,7 @@ const TILE_CLASS = 'h-[166px] w-[108px] flex-shrink-0 sm:h-[236px] sm:w-[154px]'
  * Impressions belong to surfaces that actually play something.
  */
 export function ViralShortsRow({ enabled, onSelect, className, priority = false }: ViralShortsRowProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Shorts opened during this page load, so a refetch rotates them out for something the
@@ -270,7 +271,7 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
                         <div className="mt-1 flex items-center gap-1 text-xs font-bold text-white/90 sm:mt-2 sm:gap-1.5">
                           <Heart size={9} className="fill-white sm:hidden" />
                           <Heart size={11} className="hidden fill-white sm:block" />
-                          {short.likes_count}
+                          {formatCount(short.likes_count, language)}
                         </div>
                       </div>
                     </div>

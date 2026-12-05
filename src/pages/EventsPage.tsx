@@ -5,6 +5,7 @@ import { ChevronRight, PlusCircle, Users } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { formatCount } from '../lib/formatCount';
 import { EVENT_CATEGORIES } from '../lib/eventCategories';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -92,7 +93,7 @@ export function EventsPage() {
           <span className="ui-list-desc">{day.toLocaleDateString(language)} · {event.start_time?.slice(0, 5)}</span>
         </span>
         <span className="ui-list-desc flex shrink-0 items-center gap-1">
-          <Users size={14} aria-hidden="true" /> {event.participant_count}{event.max_participants ? `/${event.max_participants}` : ''}
+          <Users size={14} aria-hidden="true" /> {formatCount(event.participant_count, language)}{event.max_participants ? `/${formatCount(event.max_participants, language)}` : ''}
         </span>
         <ChevronRight className="ui-list-chevron" aria-hidden="true" />
       </Link>

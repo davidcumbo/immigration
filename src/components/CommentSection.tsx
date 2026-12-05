@@ -15,6 +15,7 @@ import { CommentSkeleton } from './ui/Skeleton';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn, formatRelativeTime } from '../lib/utils';
+import { formatCount } from '../lib/formatCount';
 import { QUICK_REACTIONS } from '../lib/quickReactions';
 import {
   applyMentionAtCaret,
@@ -248,7 +249,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
               </button>
               {comment.likes_count > 0 && (
                 <span className="text-[11px] font-semibold tabular-nums leading-none text-muted-foreground">
-                  {comment.likes_count}
+                  {formatCount(comment.likes_count, language)}
                 </span>
               )}
               <button
@@ -265,7 +266,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
               </button>
               {comment.dislikes_count > 0 && (
                 <span className="text-[11px] font-semibold tabular-nums leading-none text-muted-foreground">
-                  {comment.dislikes_count}
+                  {formatCount(comment.dislikes_count, language)}
                 </span>
               )}
             </>

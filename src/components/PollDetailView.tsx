@@ -10,6 +10,7 @@ import { cn, formatRelativeTime } from '../lib/utils';
 import { isBlankHtml } from '../lib/postSlides';
 import { sanitizeHtmlWithPublicIds } from '../lib/sanitize';
 import { useLanguage } from '../lib/LanguageContext';
+import { formatCount } from '../lib/formatCount';
 import { useToast } from '../lib/ToastContext';
 import { useMyPollVote, useVotePoll } from '../lib/pollMutations';
 import type { PostProps } from './PostCard';
@@ -112,7 +113,7 @@ export function PollDetailView({ post, session }: PollDetailViewProps) {
                       </span>
                     </span>
                     <span className="ui-list-value ui-list-value--quiet">
-                      {option.votesCount} &middot; {option.percentage}%
+                      {formatCount(option.votesCount, language)} &middot; {option.percentage}%
                     </span>
                   </div>
                 );
@@ -191,7 +192,7 @@ export function PollDetailView({ post, session }: PollDetailViewProps) {
             <button type="button" onClick={() => setShowComments(true)} className="ui-list-row">
               <MessageCircle className="ui-list-icon" aria-hidden />
               <span className="ui-list-main ui-list-title">{t('comments') || 'Comentários'}</span>
-              {commentsCount > 0 && <span className="ui-list-value ui-list-value--quiet">{commentsCount}</span>}
+              {commentsCount > 0 && <span className="ui-list-value ui-list-value--quiet">{formatCount(commentsCount, language)}</span>}
               <ChevronRight className="ui-list-chevron" aria-hidden="true" />
             </button>
             {isCreator && (

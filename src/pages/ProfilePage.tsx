@@ -14,6 +14,7 @@ import { filterActiveStories } from '../lib/storyExpiry';
 import { livePinnedTopic } from '../lib/pinnedTopic';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
+import { formatCount } from '../lib/formatCount';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
@@ -162,7 +163,7 @@ const PROFILE_POST_SELECT = `
 
 export function ProfilePage() {
   const { id: profileId } = useParams();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const goBack = useGoBack('/');
@@ -1479,15 +1480,15 @@ export function ProfilePage() {
                   {/* The counts a visitor with no session cannot read say so, and open nothing. */}
                   {sessionUser ? <>
                     <button type="button" onClick={() => setActiveTab('posts')}>
-                      <span>{postsTotal}</span>
+                      <span>{formatCount(postsTotal, language)}</span>
                       <span>{t('profilePostsMetric') || 'Posts'}</span>
                     </button>
                     <button type="button" onClick={() => setCompanionsSheet('accompanying')}>
-                      <span>{accompanyRel.accompanyingCount ?? 0}</span>
+                      <span>{formatCount(accompanyRel.accompanyingCount ?? 0, language)}</span>
                       <span>{t('accompanying') || 'Acompanhando'}</span>
                     </button>
                     <button type="button" onClick={() => setCompanionsSheet('companions')}>
-                      <span>{accompanyRel.companionCount ?? 0}</span>
+                      <span>{formatCount(accompanyRel.companionCount ?? 0, language)}</span>
                       <span>{t('companions') || 'Companheiros'}</span>
                     </button>
                   </> : <>
@@ -1500,7 +1501,7 @@ export function ProfilePage() {
                       <span>{t('accompanying') || 'Acompanhando'}</span>
                     </div>
                     <div>
-                      <span>{publicSpecialist?.profile.companions_count ?? 0}</span>
+                      <span>{formatCount(publicSpecialist?.profile.companions_count ?? 0, language)}</span>
                       <span>{t('companions') || 'Companheiros'}</span>
                     </div>
                   </>}

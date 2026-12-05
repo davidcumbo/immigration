@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Eye, Heart, MessageCircle, Play, Send } from 'lucide-react';
 import { cn, formatRelativeTime } from '../lib/utils';
+import { formatCount } from '../lib/formatCount';
 import { supabase } from '../lib/supabase';
 import { Avatar } from './Avatar';
 import { useLanguage } from '../lib/LanguageContext';
@@ -248,13 +249,13 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
       <div className="mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2">
         <button type="button" onClick={(event) => void handleReaction(authorStories, event)} className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground", allStoriesReacted && "text-accent")} aria-label={t('like')}>
           <Heart size={18} className={cn(allStoriesReacted && "fill-accent")} />
-          <span className="fs-13 font-semibold tabular-nums">{totalReactions + reactionDelta}</span>
+          <span className="fs-13 font-semibold tabular-nums">{formatCount(totalReactions + reactionDelta, language)}</span>
         </button>
         <button type="button" onClick={(event) => { event.stopPropagation(); setCommentStoryId(author.id); }} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('comment')}>
           <MessageCircle size={18} />
         </button>
         <button type="button" onClick={(event) => handleView(author, event.currentTarget)} className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('views')}>
-          <Eye size={18} /><span className="fs-13 font-semibold tabular-nums">{totalViews}</span>
+          <Eye size={18} /><span className="fs-13 font-semibold tabular-nums">{formatCount(totalViews, language)}</span>
         </button>
         <button type="button" onClick={() => void shareStory()} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('share')}>
           <Send size={18} />

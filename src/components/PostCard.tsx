@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { cn, extractExternalVideoUrl, formatRelativeTime } from '../lib/utils';
+import { formatCount } from '../lib/formatCount';
 import { externalVideoIdOf, externalVideoStill } from '../lib/externalVideo';
 import { ExternalVideoPlayer } from './video/ExternalVideoPlayer';
 import { REPORT_REASONS } from '../lib/reportReasons';
@@ -1044,7 +1045,7 @@ const PostCardImpl: React.FC<{
             )}
           >
             <ReactionIcon kind="like" active={isStamped}><CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} /></ReactionIcon>
-            <span className="fs-13 font-semibold tabular-nums">{stampsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{formatCount(stampsCount, language)}</span>
           </button>
 
           <button
@@ -1057,7 +1058,7 @@ const PostCardImpl: React.FC<{
             )}
           >
             <ReactionIcon kind="repost" active={isReposted}><Repeat2 size={18} /></ReactionIcon>
-            <span className="fs-13 font-semibold tabular-nums">{repostsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{formatCount(repostsCount, language)}</span>
           </button>
 
           <div className="flex min-w-0 items-center gap-0.5">

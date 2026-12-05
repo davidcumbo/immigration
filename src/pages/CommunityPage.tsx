@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Users, MessageSquare, ChevronDown, ChevronRight, UserPlus, PlusCircle, ArrowRight, Globe } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
+import { formatCount } from '../lib/formatCount';
 import { supabase } from '../lib/supabase';
 import { useCommunityData } from '../hooks/queries/useCommunity';
 import { useMyGroupIds } from '../hooks/useMyGroupIds';
@@ -51,9 +52,9 @@ export function CommunityPage() {
 
   // "1 membro", "12 membros" — never "1 membros" — in the reader's own number format.
   const membersLabel = (count: number) =>
-    count === 1 ? t('groupMembersOne') : t('groupMembersMany').replace('{count}', count.toLocaleString(language));
+    count === 1 ? t('groupMembersOne') : t('groupMembersMany').replace('{count}', formatCount(count, language));
   const groupsLabel = (count: number) =>
-    count === 1 ? t('communityGroupsOne') : t('communityGroupsMany').replace('{count}', count.toLocaleString(language));
+    count === 1 ? t('communityGroupsOne') : t('communityGroupsMany').replace('{count}', formatCount(count, language));
 
   // A group is shown by its whole name, as the table has it — "Angolanos em Portugal", not
   // "Angolanos" (the owner, 2026-10-09) — after its flag when it has one.
