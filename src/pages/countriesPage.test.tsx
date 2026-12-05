@@ -178,15 +178,15 @@ describe('Destinos: a country\'s page', () => {
     expect(first.open).toBe(true);
   });
 
-  it('has two tabs, Visão geral and Comunidade; the Comunidade tab lists every group of the country', () => {
+  it('has Visão geral, Turismo and Comunidade; the Comunidade tab lists every group of the country', () => {
     render('/countries/pt');
     const tabs = Array.from(host.querySelectorAll('[role="tab"]'));
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Visão geral', 'Comunidade']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Visão geral', 'Turismo', 'Comunidade']);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
 
-    act(() => { (tabs[1] as HTMLButtonElement).click(); });
-    expect(host.querySelectorAll('[role="tab"]')[1].getAttribute('aria-selected')).toBe('true');
+    act(() => { (tabs[2] as HTMLButtonElement).click(); });
+    expect(host.querySelectorAll('[role="tab"]')[2].getAttribute('aria-selected')).toBe('true');
     const groups = Array.from(host.querySelectorAll('[data-testid="country-community-group"]'));
     expect(groups.map((row) => row.querySelector('.ui-list-title')?.textContent)).toEqual(['Angolanos em Portugal', 'Cabo-verdianos em Portugal', 'Brasileiros em Portugal']);
     expect(host.textContent).not.toContain('Angolanos em França');
@@ -204,18 +204,18 @@ describe('Destinos: a country\'s page', () => {
     act(() => root.unmount());
     root = createRoot(host);
     render('/countries/jp?tab=comunidade');
-    expect(host.querySelectorAll('[role="tab"]')[1].getAttribute('aria-selected')).toBe('true');
+    expect(host.querySelectorAll('[role="tab"]')[2].getAttribute('aria-selected')).toBe('true');
     expect(host.textContent).toContain('Ainda não há grupos na Comunidade para este país.');
     expect(host.querySelector('a[href="/community"]')).not.toBeNull();
   });
 
   // The owner, 2026-10-30: the bars are there for everyone, and a visitor without a session who taps the
   // groups is asked to log in. The facts and the guide are the page — they are what search engines index.
-  it('without a session the page keeps both tabs, and Comunidade asks for the login instead of reading the groups', () => {
+  it('without a session the page keeps all tabs, and Comunidade asks for the login instead of reading the groups', () => {
     auth.session = null;
     render('/countries/pt');
     const tabs = Array.from(host.querySelectorAll('[role="tab"]'));
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Visão geral', 'Comunidade']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Visão geral', 'Turismo', 'Comunidade']);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(host.textContent).toContain('Lisboa');
     expect(host.textContent).toContain('Guia prático');
@@ -223,7 +223,7 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('a[aria-label="Back"]')?.getAttribute('href')).toBe('/');
     expect(host.querySelector('[data-testid="login"]')).toBeNull();
 
-    act(() => { (tabs[1] as HTMLButtonElement).click(); });
+    act(() => { (tabs[2] as HTMLButtonElement).click(); });
     expect(host.querySelector('[data-testid="login"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
   });
