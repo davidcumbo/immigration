@@ -3,7 +3,7 @@
  * src/business). HIMMIH's social index.css and the Ads stylesheet never load on the Business host.
  *
  * Brand (AGENTS.md): the platform blue accent (#1d9bf0 / #1a8cd8) with black, bold text on it;
- * ultra-dark surfaces in dark mode, the same as HIMMIH (#000000 canvas / #131315 cards) with
+ * ultra-dark surfaces in dark mode, the same as HIMMIH (#000000 canvas / #0a0a0b cards) with
  * white / slate-gray text.
  * No yellow, no gradients, no glows. Red is reserved for error and warning messages (owner's
  * rule, 2026-10-05: "esses avisos ou erros devem sempre ser a vermelho") — never for buttons,
@@ -59,11 +59,11 @@
 :root,
 [data-theme="dark"] {
   /* Ultra-dark, the same as HIMMIH's dark mode (owner's rule, 2026-10-05): pure-black canvas,
-     #131315 cards, recessed fields darker than the card they sit in. Values = src/index.css. */
+     #0a0a0b cards, recessed fields darker than the card they sit in. Values = src/index.css. */
   --biz-bg: #000000;
   --biz-sidebar: #000000;
-  --biz-surface: #131315;
-  --biz-surface-2: #0a0a0b;
+  --biz-surface: #0a0a0b;
+  --biz-surface-2: #050506;
   --biz-hover: #1f1f22;
   --biz-border: #34353a;
   --biz-border-strong: #4a4b4d;
@@ -133,8 +133,8 @@
 :root[data-contrast="high"] {
   --biz-bg: #0D0D0E;
   --biz-sidebar: #0D0D0E;
-  --biz-surface: #141416;
-  --biz-surface-2: #0D0D0E;
+  --biz-surface: #0a0a0b;
+  --biz-surface-2: #050506;
   --biz-hover: #26262A;
   --biz-border: #8A8A8F;
   --biz-border-strong: #A8A8AD;

@@ -76,7 +76,7 @@ a.ui-list-row { text-decoration: none; }
 }
 .appearance-option:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 16px; }
 .appearance-preview--dark {
-  --pv-bg: #000000; --pv-surface: #131315; --pv-soft: #272729; --pv-border: #34353A; --pv-text: #FFFFFF; --pv-muted: #9A9CA3;
+  --pv-bg: #000000; --pv-surface: #0a0a0b; --pv-soft: #161618; --pv-border: #2a2a2e; --pv-text: #FFFFFF; --pv-muted: #9A9CA3;
   --pv-accent: #1d9bf0;
 }
 .appearance-preview--light {
@@ -92,7 +92,7 @@ a.ui-list-row { text-decoration: none; }
 /* Preto e branco = the dark theme with no colour (:root[data-mode="mono"]): its picture is a colour
    photo the preview turns grey, as the mode does to every photo and video. */
 .appearance-preview--mono {
-  --pv-bg: #000000; --pv-surface: #131315; --pv-soft: #272729; --pv-border: #34353A; --pv-text: #FFFFFF; --pv-muted: #9A9CA3;
+  --pv-bg: #000000; --pv-surface: #0a0a0b; --pv-soft: #161618; --pv-border: #2a2a2e; --pv-text: #FFFFFF; --pv-muted: #9A9CA3;
   --pv-accent: #B8B8B8;
   filter: grayscale(1);
 }

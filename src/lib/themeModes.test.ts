@@ -164,7 +164,7 @@ describe('words in the accent read on every look (--theme-accent-text)', () => {
       // its own 15% tint over the share card's #0a0b0e (journey.css `.journey-card-badge`).
       const onDark = t['--theme-accent-on-dark'];
       expect(onDark, `${name} --theme-accent-on-dark`).toMatch(/^#[0-9a-fA-F]{6}$/);
-      for (const ground of ['#000000', '#0a0b0e', '#131315', '#1c1c1e', mix('#0a0b0e', onDark, 0.15)]) {
+      for (const ground of ['#000000', '#050506', '#0a0a0b', '#161618', mix('#0a0b0e', onDark, 0.15)]) {
         expect(contrast(onDark, ground), `${name} on ${ground}`).toBeGreaterThanOrEqual(min);
       }
     });
