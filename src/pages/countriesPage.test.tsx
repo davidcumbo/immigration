@@ -200,10 +200,14 @@ describe('Destinos: a country\'s page', () => {
     expect(readSource('src/lib/destinosGlobeCamera.ts')).toContain('visibleMapPadding');
     expect(readSource('src/lib/destinosGlobeCamera.ts')).toContain('GLOBE_OVERVIEW_ZOOM');
     expect(readSource('src/lib/destinosGlobeCamera.ts')).toContain('isGlobeOverviewSheet');
-    // Globe pins: only in-view + larger countries until zoomed in.
+    // Globe pins: only in-view + larger countries until zoomed in; no ghosts under sheet.
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('chooseVisibleDestinosPins');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('syncGlobePinVisibility');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('sheetBottomPadPx');
     expect(readSource('src/lib/destinosGlobePins.ts')).toContain('minAreaForGlobeZoom');
+    expect(readSource('src/lib/destinosGlobePins.ts')).toContain('isFacingGlobeCamera');
+    expect(readSource('src/lib/destinosGlobePins.ts')).toContain('maxPinsForZoom');
+    expect(readSource('src/components/countries/destinosGlobe.css')).toContain('visibility: hidden');
     // Platform-wide: pure satellite, vivid/sharp raster; no POI teardrops.
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('declutterHybridStyle');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('enhanceSatelliteImagery');

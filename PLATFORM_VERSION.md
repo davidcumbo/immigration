@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.361** |
-| **Name** | **Destinos vivid satellite** |
+| **Version** | **1.0.362** |
+| **Name** | **Destinos pin declutter** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.362 — Destinos pin declutter
+
+- Map and globe flag pins: stricter area-by-zoom, wider collision, hard cap, front-hemisphere only, and only inside the visible map above the sheet — no stacks or ghost flags
+- Off pins use `visibility: hidden` (opacity alone left faint ghosts); base-map place labels stay off under Destinos pins
 
 ## 1.0.361 — Destinos vivid satellite
 
