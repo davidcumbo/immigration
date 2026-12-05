@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.366** |
-| **Name** | **Relationships contact + solo min 5** |
+| **Version** | **1.0.367** |
+| **Name** | **Boot splash wine passport fan** |
 | **Declared** | 2026-12-05
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.367 — Boot splash wine passport fan
+
+- Standalone/native boot splash keeps a continuous passport page-fan (“esfolhar”) under the logo for the whole Home processing wait (`data-boot-waiting`)
+- One open book only — wine/burgundy covers, cream fan from the owner reference geometry, black matte (no studio sky)
+- Canvas riffle in `public/boot-splash-passport-fan.js` over `boot-splash-passport-open.png`
 
 ## 1.0.366 — Relationships contact + solo min 5
 
