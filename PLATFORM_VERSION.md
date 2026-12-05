@@ -13,6 +13,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 - Active country is delimited **only on the map** (blue fill/outline) — no blue ring on the flag pin
 - Opening the globe (and swapping country) **auto-scrolls** so that country sits in the centre of the visible map above the sheet
+- Second pull (mini) zooms out to the **space globe** (sphere + atmosphere + stars); sheet and camera use soft professional easing
 
 ## 1.0.359 — Destinos globe mini + clean map
 

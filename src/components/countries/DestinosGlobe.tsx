@@ -10,9 +10,16 @@ import {
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { visibleMapPadding, zoomForCountryArea } from '../../lib/destinosGlobeCamera';
+import {
+  GLOBE_OVERVIEW_ZOOM,
+  destinosCameraDuration,
+  destinosCameraEasing,
+  isGlobeOverviewSheet,
+  visibleMapPadding,
+  zoomForCountryArea,
+} from '../../lib/destinosGlobeCamera';
 import { chooseVisibleDestinosPins } from '../../lib/destinosGlobePins';
-import { SHEET_PEEK_VH } from '../../lib/destinosGlobeSheet';
+import { SHEET_MINI_VH, SHEET_PEEK_VH } from '../../lib/destinosGlobeSheet';
 import {
   MAPTILER_INTERACTIVE_STYLE,
   maptilerStyleUrl,
@@ -66,14 +73,15 @@ function styleUrl(): string | StyleSpecification {
   return maptilerStyleUrl(MAPTILER_INTERACTIVE_STYLE, key);
 }
 
+/** Atmosphere ring around the sphere (reference: soft blue glow on the limb). */
 function setupSky(map: MapLibreMap): void {
   map.setSky({
-    'sky-color': '#0a1628',
-    'horizon-color': '#1a3a5c',
-    'fog-color': '#0d1f33',
-    'horizon-fog-blend': 0.6,
-    'sky-horizon-blend': 0.85,
-    'atmosphere-blend': 0.65,
+    'sky-color': '#02060e',
+    'horizon-color': '#1d9bf0',
+    'fog-color': '#061018',
+    'horizon-fog-blend': 0.72,
+    'sky-horizon-blend': 0.92,
+    'atmosphere-blend': 0.78,
   });
 }
 
@@ -202,9 +210,11 @@ function centerActiveCountry(
           }
         }
         if (!bounds.isEmpty()) {
+          map.stop();
           map.fitBounds(bounds, {
             padding,
-            duration: durationMs,
+            duration: destinosCameraDuration(durationMs),
+            easing: destinosCameraEasing,
             maxZoom: Math.max(zoomForCountryArea(area), 3.2),
             essential: true,
           });
@@ -218,23 +228,66 @@ function centerActiveCountry(
 
   const coords = capitalCoords(iso);
   if (!coords) return;
+  map.stop();
   map.easeTo({
     center: [coords[1], coords[0]],
     zoom: zoomForCountryArea(area),
     padding,
-    duration: durationMs,
+    duration: destinosCameraDuration(durationMs),
+    easing: destinosCameraEasing,
     essential: true,
   });
+}
+
+/**
+ * Second pull-down: zoom out to the space globe — sphere Earth with the
+ * country's hemisphere centred in the visible area above the mini strip.
+ */
+function showGlobeOverview(
+  map: MapLibreMap,
+  code: string,
+  sheetCoverVh: number,
+  durationMs: number,
+): void {
+  const iso = code.toUpperCase();
+  const coords = capitalCoords(iso);
+  const height = map.getContainer().clientHeight || window.innerHeight;
+  const padding = visibleMapPadding(sheetCoverVh || SHEET_MINI_VH, height, 16);
+  const center: [number, number] = coords ? [coords[1], coords[0]] : [0, 12];
+  map.stop();
+  map.easeTo({
+    center,
+    zoom: GLOBE_OVERVIEW_ZOOM,
+    padding,
+    duration: destinosCameraDuration(durationMs),
+    easing: destinosCameraEasing,
+    essential: true,
+  });
+}
+
+/** Drive the camera from the sheet height: mini → sphere; otherwise → country. */
+function syncCameraToSheet(
+  map: MapLibreMap,
+  code: string,
+  sheetCoverVh: number,
+  durationMs: number,
+): void {
+  if (isGlobeOverviewSheet(sheetCoverVh)) {
+    showGlobeOverview(map, code, sheetCoverVh, durationMs);
+    return;
+  }
+  centerActiveCountry(map, code, sheetCoverVh, durationMs);
 }
 
 /** Flag pin — same look for every country; delimitation lives on the map outline. */
 function flagPinElement(code: string, name: string): HTMLElement {
   const root = document.createElement('button');
   root.type = 'button';
-  root.className = 'destinos-globe-pin';
+  root.className = 'destinos-globe-pin is-off';
   root.dataset.country = code;
   root.setAttribute('aria-label', name);
-  root.hidden = true;
+  root.setAttribute('aria-hidden', 'true');
+  root.tabIndex = -1;
 
   const flag = document.createElement('span');
   flag.className = 'destinos-globe-pin-flag';
@@ -281,10 +334,9 @@ function syncGlobePinVisibility(map: MapLibreMap, pins: readonly GlobePin[], act
   for (const pin of pins) {
     const show = chosen.has(pin.code.toUpperCase());
     const el = pin.marker.getElement();
-    el.hidden = !show;
+    el.classList.toggle('is-off', !show);
     el.setAttribute('aria-hidden', show ? 'false' : 'true');
-    if (show) el.removeAttribute('tabindex');
-    else el.setAttribute('tabindex', '-1');
+    el.tabIndex = show ? 0 : -1;
   }
 }
 
@@ -300,10 +352,9 @@ export interface DestinosGlobeProps {
 
 /**
  * Destinos pull-down view: a rotatable satellite globe with flag pins at
- * capitals. Pins stay sparse — only countries in view, preferring larger ones
- * until the member zooms in. The viewed country is delimited only by the blue
- * map outline (not the pin). Opening (and country swap) auto-scrolls so that
- * country sits in the centre of the visible map. MapTiler hybrid when
+ * capitals. First open centres the country; a second pull (mini sheet) zooms
+ * out to the space sphere (atmosphere + stars). The viewed country is
+ * delimited only by the blue map outline (not the pin). MapTiler hybrid when
  * `VITE_MAPTILER_KEY` is set; OSM raster otherwise.
  */
 export function DestinosGlobe({
@@ -350,14 +401,15 @@ export function DestinosGlobe({
       syncGlobePinVisibility(map, pinsRef.current, activeCodeRef.current);
     };
 
-    const runCenter = (durationMs: number) => {
-      centerActiveCountry(map, activeCodeRef.current, sheetCoverRef.current, durationMs);
+    const runCamera = (durationMs: number) => {
+      syncCameraToSheet(map, activeCodeRef.current, sheetCoverRef.current, durationMs);
     };
 
     map.on('load', () => {
       try {
+        // Stay spherical longer so the mini pull reads as a true globe.
         map.setProjection({
-          type: ['interpolate', ['linear'], ['zoom'], 3, 'vertical-perspective', 8, 'mercator'],
+          type: ['interpolate', ['linear'], ['zoom'], 4, 'vertical-perspective', 7, 'mercator'],
         });
         setupSky(map);
         declutterHybridStyle(map);
@@ -396,10 +448,12 @@ export function DestinosGlobe({
         console.error('[DestinosGlobe] country outline', err);
       }
 
-      // Auto-scroll so the opened country sits in the visible centre (above the sheet).
-      runCenter(950);
-      // Country tiles may arrive a moment later — re-fit once they paint.
-      map.once('idle', () => runCenter(700));
+      // Soft open: peek → country centre; mini → space globe.
+      runCamera(1100);
+      // One gentle re-fit when country tiles paint (avoids a second hard kick).
+      map.once('idle', () => {
+        if (!isGlobeOverviewSheet(sheetCoverRef.current)) runCamera(900);
+      });
     });
 
     map.on('move', refreshPins);
@@ -426,7 +480,7 @@ export function DestinosGlobe({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Country change while the globe stays open: blue map outline + auto-centre (pin look unchanged).
+  // Country change while the globe stays open: blue map outline + camera (pin look unchanged).
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -437,12 +491,26 @@ export function DestinosGlobe({
       console.error('[DestinosGlobe] country outline sync', err);
     }
     syncGlobePinVisibility(map, pinsRef.current, iso);
-    centerActiveCountry(map, iso, sheetCoverRef.current, 750);
-    map.once('idle', () => centerActiveCountry(map, iso, sheetCoverRef.current, 550));
+    syncCameraToSheet(map, iso, sheetCoverRef.current, 1000);
   }, [activeCode]);
 
+  // Second pull (mini) → space globe; swipe back up → re-centre the country.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    // Longer ease into / out of the sphere so the pull feels continuous with the sheet.
+    syncCameraToSheet(
+      map,
+      activeCodeRef.current,
+      sheetCoverVh,
+      isGlobeOverviewSheet(sheetCoverVh) ? 1200 : 1000,
+    );
+  }, [sheetCoverVh]);
+
+  const spaceClass = isGlobeOverviewSheet(sheetCoverVh) ? ' destinos-globe--space' : '';
+
   return (
-    <div className={`destinos-globe${className ? ` ${className}` : ''}`}>
+    <div className={`destinos-globe${spaceClass}${className ? ` ${className}` : ''}`}>
       <div ref={hostRef} className="destinos-globe-canvas" role="presentation" />
     </div>
   );

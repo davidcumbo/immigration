@@ -8,7 +8,7 @@
   min-height: 100vh;
   background: var(--color-background, #000);
   will-change: transform;
-  transition: transform 180ms ease;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   touch-action: pan-y;
 }
 .country-page-shell--pulling .country-page-card {
@@ -117,7 +117,14 @@
   box-shadow: none;
   touch-action: none;
   will-change: transform;
-  transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1), border-radius 180ms ease;
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .country-globe-sheet {
+    transition: none;
+  }
 }
 .country-globe-sheet--full {
   border-radius: 0;
@@ -160,10 +167,16 @@
 .country-globe-sheet--mini .country-hero-brand {
   opacity: 0;
   pointer-events: none;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .country-globe-sheet--mini .country-globe-sheet-body {
-  visibility: hidden;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.country-globe-sheet:not(.country-globe-sheet--mini) .country-hero-brand,
+.country-globe-sheet:not(.country-globe-sheet--mini) .country-globe-sheet-body {
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .country-globe-sheet--mini .country-hero-back {
   /* Sit on the map above the short strip (mockup). */

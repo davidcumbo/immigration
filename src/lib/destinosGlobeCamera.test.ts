@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { SHEET_MINI_VH, SHEET_PEEK_VH } from './destinosGlobeSheet';
 import {
+  GLOBE_OVERVIEW_ZOOM,
+  destinosCameraEasing,
+  isGlobeOverviewSheet,
   sheetBottomPadPx,
   visibleMapPadding,
   zoomForCountryArea,
@@ -10,6 +14,23 @@ describe('zoomForCountryArea', () => {
     expect(zoomForCountryArea(8_000_000)).toBeLessThan(zoomForCountryArea(90_000));
     expect(zoomForCountryArea(50)).toBe(5.25);
     expect(zoomForCountryArea(5_000_000)).toBe(2.55);
+  });
+});
+
+describe('isGlobeOverviewSheet', () => {
+  it('treats the mini (second pull) as the space-globe overview', () => {
+    expect(isGlobeOverviewSheet(SHEET_MINI_VH)).toBe(true);
+    expect(isGlobeOverviewSheet(SHEET_PEEK_VH)).toBe(false);
+    expect(isGlobeOverviewSheet(0)).toBe(false);
+    expect(GLOBE_OVERVIEW_ZOOM).toBeLessThan(2.5);
+  });
+});
+
+describe('destinosCameraEasing', () => {
+  it('starts at 0, ends at 1, and eases out (soft settle)', () => {
+    expect(destinosCameraEasing(0)).toBe(0);
+    expect(destinosCameraEasing(1)).toBe(1);
+    expect(destinosCameraEasing(0.5)).toBeGreaterThan(0.5);
   });
 });
 

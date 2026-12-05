@@ -16,8 +16,10 @@ export type DestinosPinCandidate = {
 
 /** Minimum country area (km²) allowed at a given zoom. */
 export function minAreaForGlobeZoom(zoom: number): number {
-  if (zoom < 2.4) return 1_000_000;
-  if (zoom < 3.0) return 500_000;
+  // Sphere overview: mid-size countries stay (collision thins stacks).
+  if (zoom < 2.0) return 80_000;
+  if (zoom < 2.6) return 250_000;
+  if (zoom < 3.2) return 500_000;
   if (zoom < 3.8) return 200_000;
   if (zoom < 4.6) return 50_000;
   if (zoom < 5.4) return 10_000;
