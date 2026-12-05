@@ -41,7 +41,7 @@ export function setMeta(html: string, attribute: 'name' | 'property', key: strin
 
 /** The layer's own rules; the article's rules are src/components/legal/legal.css. */
 export const SEO_OVERLAY_CSS = [
-  '#seo-static{position:fixed;inset:0;z-index:9998;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--theme-background,#000);color:var(--theme-foreground,#fff);font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif)}',
+  '#seo-static{position:fixed;inset:0;z-index:9998;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--theme-background,#000);color:var(--theme-foreground,#fff);font-family:var(--font-sans,"Manrope",ui-sans-serif,system-ui,sans-serif)}',
   'html[data-seo-hide] #seo-static{display:none}',
   '#seo-static .seo-topbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem 1rem;border-bottom:1px solid var(--theme-border,#34353a);background:var(--theme-background,#000)}',
   '#seo-static .seo-brand{font-size:1.0625rem;font-weight:800;letter-spacing:.14em;color:var(--theme-foreground,#fff);text-decoration:none}',

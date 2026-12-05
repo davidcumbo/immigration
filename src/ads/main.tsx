@@ -9,7 +9,10 @@ import { AdsApp } from './AdsApp';
 import { applyTheme, forgetCarriedTheme, readTheme } from './theme';
 import { removeStaleSocialWorker } from './staleWorker';
 import { AdsLanguageProvider, bootAdsLanguage, t } from './i18n';
+import { loadPlatformFonts } from '../lib/platformFonts';
 import './ads.css';
+
+loadPlatformFonts();
 
 /**
  * Entry point for ads.immitrip.com. Loaded ONLY on the Ads host — by src/ads/entry.tsx (ads.html)

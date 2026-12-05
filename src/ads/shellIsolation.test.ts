@@ -152,6 +152,8 @@ describe('module graph isolation', () => {
       'src/lib/visionPreferences.ts',
       'src/lib/accountAccessibility.ts',
       'src/lib/reduceMotion.ts',
+      // Platform UI faces (Manrope / Sora / Grand Hotel) — framework-free stylesheet injector.
+      'src/lib/platformFonts.ts',
       // HIMMIH TRIP's own question before the browser's, and the bank-transfer evidence on the device (the location and
       // the selfie after a visible countdown): framework-free — no React, no Supabase, no app dictionary; the shell
       // brings its words (src/transferEvidence/, React and CSS only, is held to this same rule).

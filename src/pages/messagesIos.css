@@ -30,8 +30,8 @@
   --imsg-avatar-bottom: #2a2740;
   /* A message that failed to send is an error: the platform's error red (AGENTS.md). */
   --imsg-danger: var(--color-error, #ff5a5f);
-  /* System face — no Inter; same stack as --font-sans. */
-  --imsg-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  /* Same Manrope body as --font-sans (no Inter). */
+  --imsg-font: "Manrope", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   background: var(--imsg-bg);
   color: var(--imsg-fg);
   font-family: var(--imsg-font);

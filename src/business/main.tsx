@@ -8,7 +8,10 @@ import { hideBootSplash } from '../lib/bootSplash';
 import { BusinessApp } from './BusinessApp';
 import { applyTheme, forgetCarriedTheme, readTheme } from './theme';
 import { BusinessLanguageProvider, bootBusinessLanguage, t } from './i18n';
+import { loadPlatformFonts } from '../lib/platformFonts';
 import './business.css';
+
+loadPlatformFonts();
 
 /**
  * Entry point for business.immitrip.com. Loaded ONLY on the Business host — by

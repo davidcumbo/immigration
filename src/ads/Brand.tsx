@@ -6,7 +6,7 @@ export function AdsLogo({ collapsed = false }: { collapsed?: boolean }) {
     <span className="flex min-w-0 items-center gap-2">
       <img src="/favicon.png" alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-md" />
       {!collapsed && (
-        <span className="truncate fs-15 font-extrabold tracking-tight text-ads-text">
+        <span className="truncate font-display text-xl font-bold tracking-tight text-ads-text">
           HIMMIH <span className="text-ads-accent-text">Ads</span>
         </span>
       )}

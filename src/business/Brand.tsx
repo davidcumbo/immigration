@@ -6,7 +6,7 @@ export function BusinessLogo({ collapsed = false }: { collapsed?: boolean }) {
     <span className="flex min-w-0 items-center gap-2">
       <img src="/favicon.png" alt="" width={28} height={28} className="h-7 w-7 max-w-none shrink-0 rounded-md" />
       {!collapsed && (
-        <span className="biz-brand-name truncate fs-15 font-extrabold tracking-tight text-biz-text">
+        <span className="biz-brand-name truncate font-display text-xl font-bold tracking-tight text-biz-text">
           HIMMIH <span className="text-biz-accent-text">Business</span>
         </span>
       )}

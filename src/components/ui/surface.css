@@ -566,7 +566,7 @@ body .ui-page :where(.grid, .flex) > * { min-width: 0; }
   padding-top: 11px;
   color: var(--color-muted-foreground);
   font-size: calc(13px * var(--a11y-text, 1));
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
 }
 /* A free-form row for content a label/control pair can't express — a toggle with
@@ -817,9 +817,15 @@ body .ui-chip--validated { border-color: var(--color-validated-soft); color: var
   -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
 }
-body .ui-tabstrip > .ui-chip { flex: none; white-space: nowrap; font-weight: 700; }
+/* Tabs: text-sm weight 400 idle, 700 when active (platform type roles). */
+body .ui-tabstrip > .ui-chip { flex: none; white-space: nowrap; font-weight: 400; }
 body .ui-tabstrip > .ui-chip:hover { color: var(--color-foreground); }
-body .ui-tabstrip > .ui-chip[aria-selected="true"] { border-color: transparent; color: #000000; background: var(--color-accent); }
+body .ui-tabstrip > .ui-chip[aria-selected="true"] {
+  border-color: transparent;
+  color: #000000;
+  background: var(--color-accent);
+  font-weight: 700;
+}
 /* The row clips what leaves it, so the focus ring is drawn inside the tab. */
 body .ui-tabstrip > .ui-chip:focus-visible { outline-offset: -2px; }
 body .ui-tabstrip > .ui-chip[aria-selected="true"]:focus-visible { outline-color: #000000; }
