@@ -144,3 +144,44 @@ export async function fetchAccompanying(
     return [];
   }
 }
+
+/** Mutuals: companions who the viewer also accompanies (`list_companions` flag). */
+export function mutualCompanions(rows: Companion[]): Companion[] {
+  return rows.filter((row) => row.accompanying);
+}
+
+/**
+ * Union of Companheiros + Acompanhando for the share "Send to" picker, deduped by id.
+ * Mutuals first (companions the viewer also accompanies), then everyone else.
+ */
+export function mergeShareRecipients(
+  companions: Companion[],
+  accompanying: Companion[],
+): Companion[] {
+  const byId = new Map<string, Companion>();
+  const mutualIds = new Set(mutualCompanions(companions).map((row) => row.id));
+  for (const row of companions) {
+    if (row?.id) byId.set(row.id, row);
+  }
+  for (const row of accompanying) {
+    if (!row?.id) continue;
+    const prev = byId.get(row.id);
+    byId.set(row.id, prev ? { ...prev, accompanying: true } : { ...row, accompanying: true });
+  }
+  const all = [...byId.values()];
+  return [
+    ...all.filter((row) => mutualIds.has(row.id)),
+    ...all.filter((row) => !mutualIds.has(row.id)),
+  ];
+}
+
+/** Local filter for the share picker search field. */
+export function filterShareRecipients(rows: Companion[], query: string): Companion[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return rows;
+  return rows.filter((row) => {
+    const name = (row.fullName || '').toLowerCase();
+    const user = (row.username || '').toLowerCase();
+    return name.includes(q) || user.includes(q);
+  });
+}
