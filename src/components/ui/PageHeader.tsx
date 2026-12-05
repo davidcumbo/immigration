@@ -1,9 +1,22 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Search, X } from 'lucide-react';
 import { hasAppHistory } from '../../hooks/useGoBack';
 import { cn } from '../../lib/utils';
+import { SearchField } from './PageFilters';
 import './surface.css';
+
+/** Header lupa that expands into a filled field — same pattern as the group-topic chat bar. */
+export type PageHeaderSearch = {
+  open: boolean;
+  value: string;
+  onValueChange: (value: string) => void;
+  onOpenChange: (open: boolean) => void;
+  placeholder: string;
+  /** Accessible name for the closed lupa and the open field. */
+  label: string;
+  closeLabel?: string;
+};
 
 interface PageHeaderProps {
   /** Accepted so the 32 existing call sites keep compiling; the bar does not draw it. */
@@ -19,6 +32,8 @@ interface PageHeaderProps {
   onBack?: () => void;
   left?: React.ReactNode;
   right?: React.ReactNode;
+  /** When set, a Search control sits on the right; open replaces the title with a filled field. */
+  search?: PageHeaderSearch;
   className?: string;
   showOnMobile?: boolean;
   suppressMobileRightContainer?: boolean;
@@ -39,7 +54,19 @@ interface PageHeaderProps {
  * which is a different header, so the page stopped matching the editor exactly there.
  * The strip hides itself when this bar is present (see surface.css).
  */
-export function PageHeader({ title, titleAs = 'h1', subtitle, backTo, onBack, left, right, className, showOnMobile = true, suppressMobileRightContainer = false }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  titleAs = 'h1',
+  subtitle,
+  backTo,
+  onBack,
+  left,
+  right,
+  search,
+  className,
+  showOnMobile = true,
+  suppressMobileRightContainer = false,
+}: PageHeaderProps) {
   const control = 'ui-control';
   const navigate = useNavigate();
 
@@ -49,6 +76,12 @@ export function PageHeader({ title, titleAs = 'h1', subtitle, backTo, onBack, le
     if (!hasAppHistory()) return;
     event.preventDefault();
     navigate(-1);
+  };
+
+  const closeSearch = () => {
+    if (!search) return;
+    search.onOpenChange(false);
+    search.onValueChange('');
   };
 
   return (
@@ -66,10 +99,51 @@ export function PageHeader({ title, titleAs = 'h1', subtitle, backTo, onBack, le
           )}
           {left}
         </div>
-        {titleAs === 'p' ? <p className="ui-bar-title">{title}</p> : <h1>{title}</h1>}
+        {search?.open ? (
+          <div className="relative flex min-w-0 flex-1 items-center gap-2 md:w-auto">
+            <SearchField
+              variant="filled"
+              value={search.value}
+              onValueChange={search.onValueChange}
+              placeholder={search.placeholder}
+              aria-label={search.label}
+              autoFocus
+              wrapperClassName="w-full min-w-0"
+            />
+          </div>
+        ) : titleAs === 'p' ? (
+          <p className="ui-bar-title">{title}</p>
+        ) : (
+          <h1>{title}</h1>
+        )}
         <div className="ui-bar-side">
-          {right}
-          <div id="page-header-filter-actions" className="flex items-center" />
+          {search?.open ? (
+            <button
+              type="button"
+              onClick={closeSearch}
+              className={control}
+              aria-label={search.closeLabel || 'Close'}
+              title={search.closeLabel || 'Close'}
+            >
+              <X size={18} />
+            </button>
+          ) : (
+            <>
+              {right}
+              {search ? (
+                <button
+                  type="button"
+                  onClick={() => search.onOpenChange(true)}
+                  className={control}
+                  aria-label={search.label}
+                  title={search.label}
+                >
+                  <Search size={20} />
+                </button>
+              ) : null}
+              <div id="page-header-filter-actions" className="flex items-center" />
+            </>
+          )}
         </div>
       </header>
       {subtitle && (

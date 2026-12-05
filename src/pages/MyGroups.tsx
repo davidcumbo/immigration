@@ -10,7 +10,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import '../components/ui/listRows.css';
-import { PageFilterBar } from '../components/ui/PageFilters';
 import { UiEmptyState } from '../components/ui/Surface';
 import { fetchMemberGroups, type MemberGroup } from '../lib/memberGroups';
 
@@ -21,6 +20,7 @@ export default function MyGroups() {
   const { t } = useLanguage();
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [showSearch, setShowSearch] = React.useState(false);
   const getStorageKey = (userId?: string) => userId ? `pinned_group_ids_${userId}` : 'pinned_group_ids';
 
   const [pinnedIds, setPinnedIds] = React.useState<string[]>(() => {
@@ -129,7 +129,19 @@ export default function MyGroups() {
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-20">
       <div className="max-w-2xl mx-auto px-1 sm:px-4">
-        <PageHeader backTo="/" title={t('myGroups')} />
+        <PageHeader
+          backTo="/"
+          title={t('myGroups')}
+          search={{
+            open: showSearch,
+            value: searchQuery,
+            onValueChange: setSearchQuery,
+            onOpenChange: setShowSearch,
+            placeholder: t('searchGroups') || 'Search your groups...',
+            label: t('search') || 'Search',
+            closeLabel: t('close') || 'Close',
+          }}
+        />
         <p className="mb-6 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
           <span>{groups?.length || 0} {t('groupsJoined')}</span>
           <span className="text-accent font-bold">• {pinnedIds.length}/4 {t('pinnedUpper')}</span>
@@ -157,13 +169,6 @@ export default function MyGroups() {
             </motion.div>
           )}
         </AnimatePresence>
-
-        <PageFilterBar
-          searchValue={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={t('searchGroups') || 'Search your groups...'}
-          className="mb-6"
-        />
 
         {isLoading ? (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">

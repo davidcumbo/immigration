@@ -33,4 +33,10 @@ describe('Meus Grupos flat list', () => {
     expect(PAGE).not.toContain('absolute top-2 left-2');
     expect(PAGE).not.toContain('block p-6');
   });
+
+  it('puts search in the page header lupa (expands like group chat), not a filter bar under the title', () => {
+    expect(PAGE).toContain('search={{');
+    expect(PAGE).toContain('showSearch');
+    expect(PAGE).not.toContain('<PageFilterBar');
+  });
 });
