@@ -5,6 +5,7 @@ import {
   mergeNotificationHead,
   nextNotificationCursor,
   olderThanFilter,
+  unreadIdsInPage,
   type NotificationItem,
 } from './notificationsList';
 import { readSource } from '../test/readSource';
@@ -84,6 +85,16 @@ describe('reading the newest page again', () => {
   });
 });
 
+describe('unread ids in a loaded page', () => {
+  it('returns only unread ids so mark-read never scans the whole account', () => {
+    expect(unreadIdsInPage([
+      row('a', '2026-10-06T12:00:00Z', { is_read: true }),
+      row('b', '2026-10-06T11:00:00Z', { is_read: false }),
+      row('c', '2026-10-06T10:00:00Z'),
+    ])).toEqual(['b', 'c']);
+  });
+});
+
 describe('what the page reads', () => {
   const PAGE_SOURCE = readSource('src/pages/NotificationsPage.tsx');
 
@@ -99,5 +110,11 @@ describe('what the page reads', () => {
 
   it('when something arrives, reads the newest page again rather than everything', () => {
     expect(PAGE_SOURCE).toContain('mergeNotificationHead(');
+  });
+
+  it('marks only the loaded page unread ids, never every unread for the account', () => {
+    expect(PAGE_SOURCE).toContain('unreadIdsInPage');
+    expect(PAGE_SOURCE).toContain(".in('id', ids)");
+    expect(PAGE_SOURCE).not.toMatch(/\.eq\('is_read',\s*false\)/);
   });
 });

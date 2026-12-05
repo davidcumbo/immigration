@@ -2,14 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.328** |
-| **Name** | **Meus Grupos: header search lupa** |
+| **Version** | **1.0.329** |
+| **Name** | **Notifications: Expandir + page mark-read** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
-## 1.0.328 contents
+## 1.0.329 contents
+
+- Notification rows clamp at four lines with in-place Expandir / Recolher; mark-as-read only covers the loaded page
+
 
 - Meus Grupos search is a header lupa opposite Back; tap expands a filled field like the group-topic chat bar
 

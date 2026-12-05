@@ -15,10 +15,23 @@ describe('notification row', () => {
     expect(page.match(/aria-label=\{removeLabel\}/g)).toHaveLength(1);
   });
 
-  // Owner 2026-12-04: no chevron on the row; long copy ellipsises.
-  it('has no row chevron and clamps long notification text', () => {
+  // Owner 2026-12-04 / 2026-12-05: no chevron; long copy clamps at 4 lines with Expandir.
+  it('has no row chevron, clamps at four lines, and expands in place', () => {
     const page = readSource('src/pages/NotificationsPage.tsx');
     expect(page).not.toMatch(/ChevronRight/);
-    expect(page).toMatch(/line-clamp-2/);
+    expect(page).toMatch(/line-clamp-4/);
+    expect(page).toMatch(/expand: 'Expandir'/);
+    expect(page).toMatch(/collapse: 'Recolher'/);
+    expect(page).toMatch(/setExpanded/);
+  });
+
+  // Owner 2026-12-05: row click still opens link_path; Expandir must not steal that navigation.
+  it('keeps row navigation on click and stops it only on Expandir', () => {
+    const page = readSource('src/pages/NotificationsPage.tsx');
+    expect(page).toMatch(/onOpen=\{\(\) => item\.link_path && navigate\(item\.link_path\)\}/);
+    expect(page).toMatch(/onClick=\{onOpen\}/);
+    const expandHandler = page.slice(page.indexOf('expandLabel'));
+    expect(expandHandler).toMatch(/event\.stopPropagation\(\)/);
+    expect(expandHandler).toMatch(/setExpanded/);
   });
 });

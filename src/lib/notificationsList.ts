@@ -5,6 +5,8 @@
  * limit) each time it opened and again each time a new one arrived, so its cost grew with the
  * age of the account at flat traffic. It now reads the newest NOTIFICATIONS_PAGE_SIZE, older
  * pages as the reader scrolls, and — when something arrives — only the newest page again.
+ * Mark-as-read follows the same rule: only the unread ids of the page just loaded, never a
+ * full-table `is_read = false` update.
  *
  * Pure: NotificationsPage keeps the Supabase calls; the order, merge and cursor rules live here
  * (notificationsList.test.ts). The order is the index's: created_at DESC, id DESC
@@ -12,6 +14,11 @@
  */
 
 export const NOTIFICATIONS_PAGE_SIZE = 30;
+
+/** Unread ids in a loaded page — mark-read never touches the whole table. */
+export function unreadIdsInPage(items: readonly NotificationItem[]): string[] {
+  return items.filter((item) => !item.is_read).map((item) => item.id);
+}
 
 /** Only what a row draws. `select('*')` also carried the e-mail delivery fields (email_params). */
 export const NOTIFICATION_COLUMNS = 'id, title, content, type, created_at, is_read, link_path';
