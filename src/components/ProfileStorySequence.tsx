@@ -108,14 +108,21 @@ export function ProfileStorySequence({
   }, [openId, stories, hasMore, onNeedMore]);
 
   // Keep the desktop side arrows honest as the strip grows or the window resizes.
+  // When the first page fits without overflow (smaller thumbs), also ask for the
+  // next page so the rest of the sequence is on the strip without a dead-end scroll.
   useEffect(() => {
     updateNav();
     const el = trackRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => updateNav());
+    if (!el) return;
+    if (hasMore && sequenceTrackNeedsMore(el)) askMore();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      updateNav();
+      if (hasMore && sequenceTrackNeedsMore(el)) askMore();
+    });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [stories.length]);
+  }, [stories.length, hasMore, onNeedMore]);
 
   if (stories.length === 0) return null;
 

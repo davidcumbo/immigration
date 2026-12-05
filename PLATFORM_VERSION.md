@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.347** |
-| **Name** | **Boot splash until two Home posts** |
+| **Version** | **1.0.348** |
+| **Name** | **Profile sequence fill + avatar gap** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.348 — Profile sequence fill + avatar gap
+
+- Sequence filmstrip auto-fetches the next page when the first page fits without scrolling (so `4+` is not a dead end after smaller thumbs)
+- Avatar sits lower under the sequence again (`gap: 40px`) for clear distance from the filmstrip
 
 ## 1.0.347 — Boot splash until two Home posts
 
