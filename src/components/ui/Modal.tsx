@@ -144,7 +144,7 @@ export function Modal({
             </button>
           </div>
         )}
-        <div className={`custom-scrollbar min-h-0 grow overflow-y-auto ${flush ? '' : 'p-[14px] sm:p-5'}`}>{children}</div>
+        <div className={`custom-scrollbar min-h-0 grow overflow-y-auto overflow-x-hidden overscroll-x-none ${flush ? '' : 'p-[14px] sm:p-5'}`}>{children}</div>
         {footer && (
           <div className="ui-dialog-foot flex shrink-0 flex-col-reverse gap-2 border-t border-border p-[14px] pb-[max(14px,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end">
             {footer}

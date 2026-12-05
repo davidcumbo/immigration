@@ -1034,6 +1034,27 @@ body .ui-liquid-dialog {
   backdrop-filter: blur(var(--lg-blur)) brightness(var(--lg-bright)) saturate(var(--lg-sat));
   box-shadow: var(--lg-contour), var(--lg-lift);
 }
+/*
+ * Owner lock (2026-12-05): a liquid dialog / its veil must never pan sideways.
+ * Horizontal finger moves used to slide the Create Post cover off-centre when a
+ * child was a few px wider than the scrollport. Intentional x-rails (toolbars,
+ * emoji strips) keep overflow-x-auto and opt back in with touch-action.
+ */
+body .fixed.inset-0:has(.ui-liquid-dialog) {
+  touch-action: pan-y;
+  overscroll-behavior-x: none;
+}
+body .ui-liquid-dialog,
+body .ui-liquid-dialog .overflow-y-auto {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+body .ui-liquid-dialog .overflow-x-auto,
+body .ui-liquid-dialog .overflow-x-scroll {
+  overflow-x: auto;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+}
 @media (max-width: 639px) {
   body .ui-liquid-dialog.ui-liquid-dialog--sheet { border-radius: var(--ui-radius) var(--ui-radius) 0 0; }
 }
