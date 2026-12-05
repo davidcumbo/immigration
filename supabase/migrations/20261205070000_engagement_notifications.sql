@@ -244,3 +244,14 @@ select s.type, s.field, l.lang, s.position, s.pattern,
       '\1 ameunda mada "\2" katika kikundi \3. Toa maoni yako.')
   ) as s(type, field, position, pattern, en, fr, es, sw)
   cross join (values ('en'), ('fr'), ('es'), ('sw')) as l(lang);
+
+-- Self-check: the new types mute with community (platform suite applies preferences before this file).
+do $check$
+begin
+  if public.notification_category('post_like') is distinct from 'community'
+     or public.notification_category('post_comment') is distinct from 'community'
+     or public.notification_category('group_topic_created') is distinct from 'community' then
+    raise exception 'engagement notifications: category map did not place the new types in community';
+  end if;
+end
+$check$;
