@@ -34,10 +34,12 @@ export function CountryVisitors({
 }) {
   const { language } = useLanguage();
   const { session } = useAuth();
+  const viewerId = session?.user.id ?? null;
   const query = useQuery({
     ...sensitiveQueryOptions(),
-    queryKey: queryKeys.reference.countryVisitors(session?.user.id, code),
+    queryKey: queryKeys.reference.countryVisitors(viewerId, code),
     queryFn: () => fetchCountryVisitors(code),
+    enabled: Boolean(code),
   });
 
   if (query.isLoading) {
