@@ -6,7 +6,7 @@
  * stored preference when a rail is seen, for analytics / future cadence hints.
  */
 
-export type SuggestionRailFocus = 'people' | 'communities' | 'topics' | 'places';
+export type SuggestionRailFocus = 'people' | 'communities' | 'topics' | 'places' | 'explorers';
 
 const storageKey = (viewerId: string) => `suggestion-rail-focus:${viewerId}`;
 
@@ -14,7 +14,8 @@ const NEXT_FOCUS: Record<SuggestionRailFocus, SuggestionRailFocus> = {
   people: 'communities',
   communities: 'topics',
   topics: 'places',
-  places: 'people',
+  places: 'explorers',
+  explorers: 'people',
 };
 
 /** Visit-stable lock so a mid-scroll markSeen cannot flip another rail into the feed. */
@@ -27,7 +28,7 @@ export function resetSuggestionRailFocusForTests(): void {
 }
 
 function parseFocus(raw: string | null): SuggestionRailFocus {
-  if (raw === 'communities' || raw === 'topics' || raw === 'places') return raw;
+  if (raw === 'communities' || raw === 'topics' || raw === 'places' || raw === 'explorers') return raw;
   return 'people';
 }
 

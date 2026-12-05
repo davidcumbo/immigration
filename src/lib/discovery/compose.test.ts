@@ -173,6 +173,32 @@ describe('composing the feed with the discovery mix', () => {
     }
   });
 
+  it('places Exploradores and Locais as separate slots, never glued', () => {
+    const composed = feed(wide(), 3).run(
+      Array.from({ length: 50 }, (_, index) => post(`p${index}`)),
+      true,
+      {
+        availablePeople: 0,
+        availableCommunities: 0,
+        availableTopics: 0,
+        availablePlaces: 4,
+        availableExplorers: 1,
+        placesPerSlot: 1,
+        explorersPerSlot: 1,
+      },
+    );
+    const types = kinds(composed);
+    expect(types).toContain('places_to_visit');
+    expect(types).toContain('viral_explorers');
+    for (let index = 0; index < types.length - 1; index += 1) {
+      const a = types[index];
+      const b = types[index + 1];
+      const glued = (a === 'places_to_visit' && b === 'viral_explorers')
+        || (a === 'viral_explorers' && b === 'places_to_visit');
+      expect(glued).toBe(false);
+    }
+  });
+
   it('stops offering a rail once its loaded people are spent', () => {
     const composed = feed().run(
       Array.from({ length: 60 }, (_, index) => post(`p${index}`)),

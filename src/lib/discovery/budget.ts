@@ -62,6 +62,8 @@ function derive(share: number, reasons: string[]): DiscoveryBudget {
     topics: Math.max(1, Math.round(maxBlocks * 0.12)),
     // Visitas country cards — companions / destination / groups; same band as topics.
     places: Math.max(1, Math.round(maxBlocks * 0.12)),
+    // Exploradores virais leaderboard — own slot, never glued to a places card.
+    explorers: Math.max(1, Math.round(maxBlocks * 0.1)),
   };
   // Aggressive cadence → short wait (1–8 minutes).
   const cooldownMinutes = clamp(Math.round(1 + (DISCOVERY_SHARE_MAX - targetShare) * 18), 1, 8);

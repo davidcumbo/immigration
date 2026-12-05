@@ -106,6 +106,8 @@ export interface ComposeMixOptions<Ad> {
   availableTopics?: number;
   /** Visitas country cards still unplaced. */
   availablePlaces?: number;
+  /** Exploradores virais leaderboards still unplaced (0 or 1 — one card). */
+  availableExplorers?: number;
   /** Items per rail, so a second rail of a kind knows whether it has anything left to show. */
   peoplePerRail: number;
   communitiesPerRail: number;
@@ -113,9 +115,11 @@ export interface ComposeMixOptions<Ad> {
   topicsPerSlot?: number;
   /** Visitas country cards per discovery slot (usually one). */
   placesPerSlot?: number;
+  /** Exploradores cards per discovery slot (usually one leaderboard). */
+  explorersPerSlot?: number;
   /** The sponsored card for the n-th item of `prepared.stream`, if the ads engine placed one. */
   adFor: (realCount: number) => Ad | undefined;
-  /** True while people/community/topic/places suggestion queries are still in flight. */
+  /** True while people/community/topic/places/explorers suggestion queries are still in flight. */
   railsPending?: boolean;
 }
 
@@ -128,13 +132,15 @@ export function composeDiscoveryMix<Ad>(
   const { stream, held } = prepared;
 
   const out: any[] = [];
-  const rails = { people: 0, communities: 0, topics: 0, places: 0 };
+  const rails = { people: 0, communities: 0, topics: 0, places: 0, explorers: 0 };
   let storyCursor = 0;
   let strips = 0;
   const topicsPerSlot = Math.max(1, options.topicsPerSlot ?? 1);
   const placesPerSlot = Math.max(1, options.placesPerSlot ?? 1);
+  const explorersPerSlot = Math.max(1, options.explorersPerSlot ?? 1);
   const availableTopics = Math.max(0, options.availableTopics ?? 0);
   const availablePlaces = Math.max(0, options.availablePlaces ?? 0);
+  const availableExplorers = Math.max(0, options.availableExplorers ?? 0);
 
   stream.forEach((item: any, index: number) => {
     out.push(item);
@@ -146,6 +152,7 @@ export function composeDiscoveryMix<Ad>(
         communities: Math.max(0, options.availableCommunities - rails.communities * options.communitiesPerRail),
         topics: Math.max(0, availableTopics - rails.topics * topicsPerSlot),
         places: Math.max(0, availablePlaces - rails.places * placesPerSlot),
+        explorers: Math.max(0, availableExplorers - rails.explorers * explorersPerSlot),
         stories: held.length - storyCursor,
         // ONE strip per feed. ViralShortsRow serves every strip from the same shared query, so
         // a second one would repeat the same six posters — and giving it an exclusion of its
@@ -169,6 +176,9 @@ export function composeDiscoveryMix<Ad>(
     } else if (kind === 'places') {
       out.push({ id: `places-slot-${index}`, type: 'places_to_visit', slot: rails.places });
       rails.places += 1;
+    } else if (kind === 'explorers') {
+      out.push({ id: `explorers-slot-${index}`, type: 'viral_explorers', slot: rails.explorers });
+      rails.explorers += 1;
     } else if (kind === 'stories') {
       const row = held[storyCursor];
       storyCursor += 1;

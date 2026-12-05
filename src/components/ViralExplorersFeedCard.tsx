@@ -11,10 +11,11 @@ import { countryByCode, geoLanguage } from '../lib/geo/countries';
 import { flagEmoji } from '../lib/countryGuide';
 import { formatCount } from '../lib/formatCount';
 import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
-import type { ViralExplorer } from '../lib/viralExplorersFeed';
+import { markViralExplorersFeedSeen, type ViralExplorer } from '../lib/viralExplorersFeed';
 
 /**
  * Home Feed "Exploradores virais" — Visitas leaderboard (no rank digits, no hint line).
+ * Own discovery slot — never glued to a Locais para visitar card.
  */
 export function ViralExplorersFeedCard({
   people,
@@ -32,7 +33,9 @@ export function ViralExplorersFeedCard({
   const lang = geoLanguage(language);
 
   useEffect(() => {
-    if (viewerId) markSuggestionRailShown(viewerId, 'places');
+    if (!viewerId) return;
+    markViralExplorersFeedSeen(viewerId);
+    markSuggestionRailShown(viewerId, 'explorers');
   }, [viewerId, people.length]);
 
   if (people.length === 0) return null;

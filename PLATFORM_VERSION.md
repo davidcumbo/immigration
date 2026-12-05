@@ -9,9 +9,10 @@
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
-## 1.0.343 — Locais social-proof faces
+## 1.0.343 — Locais faces + separate Exploradores slots
 
 - Locais para visitar feed card shows visitor avatars again in the empty lower space (companions first, then peers — from `proof_avatars`)
+- Exploradores virais and Locais para visitar are separate discovery kinds — the mix places each on its own, never glued together
 
 ## 1.0.342 — Visitas feed card cleanup
 
