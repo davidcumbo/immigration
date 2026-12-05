@@ -450,7 +450,7 @@ function AppContent() {
   // Routes a logged-out visitor may browse. Everything here is content the
   // database already serves to the `anon` role — public content pages plus the
   // legal/marketing pages. Anything personal or transactional (profile,
-  // messages, notifications, journey, pins, bookings, admin) is absent on
+  // messages, notifications, journey, bookings, admin) is absent on
   // purpose and still bounces to /auth below.
   //
   // NARROWED 2026-08-27: this used to also cover the *list/search* surfaces of the whole

@@ -6490,7 +6490,7 @@ const sw: Record<string, string> = {
   "permMicrophone": "Maikrofoni",
   "permMicrophoneDesc": "Ujumbe wa sauti, kuamuru kwa sauti na simu.",
   "permLocation": "Mahali",
-  "permLocationDesc": "Pini na ramani ya jumuiya karibu nawe.",
+  "permLocationDesc": "Vipengele vinavyotumia nafasi yako karibu nawe.",
   "permNotifications": "Arifa",
   "permNotificationsDesc": "Tahadhari za HIMMIH TRIP kwenye simu hii.",
   "permGranted": "Imeruhusiwa",

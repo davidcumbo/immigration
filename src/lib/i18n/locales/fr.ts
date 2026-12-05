@@ -6510,7 +6510,7 @@ const fr: Record<string, string> = {
   "permMicrophone": "Microphone",
   "permMicrophoneDesc": "Messages vocaux, dictée et appels.",
   "permLocation": "Localisation",
-  "permLocationDesc": "Les pins et la carte de la communauté près de vous.",
+  "permLocationDesc": "Fonctions qui utilisent votre position près de vous.",
   "permNotifications": "Notifications",
   "permNotificationsDesc": "Les alertes HIMMIH TRIP sur ce téléphone.",
   "permGranted": "Autorisée",
