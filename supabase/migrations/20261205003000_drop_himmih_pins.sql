@@ -3,6 +3,12 @@
 -- Profile trigger that auto-created a map avatar row.
 drop trigger if exists trg_profiles_pin_map_avatar on public.profiles;
 
+-- Dependent tables first (CASCADE removes triggers that block function drops).
+drop table if exists public.geo_pin_comments cascade;
+drop table if exists public.geo_pin_reactions cascade;
+drop table if exists public.pin_map_avatars cascade;
+drop table if exists public.geo_pins cascade;
+
 -- Functions / RPCs (signatures from 20260807 / 20261114).
 drop function if exists public.get_nearby_geo_pins(double precision, double precision, double precision);
 drop function if exists public.get_pin_map_avatars(double precision, double precision, double precision, double precision);
@@ -12,12 +18,6 @@ drop function if exists public.set_pin_map_avatars_updated_at();
 drop function if exists public.set_geo_pins_updated_at();
 drop function if exists public.force_geo_pins_created_at();
 drop function if exists public.enforce_geo_pins_rate_limit();
-
--- Dependent tables first.
-drop table if exists public.geo_pin_comments cascade;
-drop table if exists public.geo_pin_reactions cascade;
-drop table if exists public.pin_map_avatars cascade;
-drop table if exists public.geo_pins cascade;
 
 -- Reports no longer target a pin.
 alter table public.reports drop column if exists pin_id;
