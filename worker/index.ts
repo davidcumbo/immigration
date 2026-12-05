@@ -266,9 +266,11 @@ import {
   PROFILE_VISITS_ROUTE,
   PROFILE_VISITS_COUNT_ROUTE,
   PROFILE_VISITS_CHECK_IN_ROUTE,
+  PROFILE_LOCATION_RESOLVE_ROUTE,
   handleProfileVisitsList,
   handleProfileVisitsCount,
   handleProfileVisitsCheckIn,
+  handleProfileLocationResolve,
 } from './profile/visits';
 import { CONFIG_BUNDLE_ROUTE, handleConfigBundle, type ConfigBundleEnv } from './configBundle';
 import { SESSION_PULSE_ROUTE, handleSessionPulse, sessionPulseEdgeOn, type SessionPulseEnv } from './session/pulse';
@@ -599,6 +601,7 @@ const POST_API_PATHS = new Set([
   CHAT_REVOKE_ROUTE,
   MENTORING_JOIN_ROUTE,
   PROFILE_VISITS_CHECK_IN_ROUTE,
+  PROFILE_LOCATION_RESOLVE_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -8161,6 +8164,15 @@ const handlers = {
       }
       if (pathname === PROFILE_VISITS_CHECK_IN_ROUTE && request.method === "POST") {
         return await handleProfileVisitsCheckIn(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+          readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+        });
+      }
+      if (pathname === PROFILE_LOCATION_RESOLVE_ROUTE && request.method === "POST") {
+        return await handleProfileLocationResolve(request, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),

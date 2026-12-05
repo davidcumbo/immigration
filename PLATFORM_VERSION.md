@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.333** |
-| **Name** | **Profile Visitas check-in** |
+| **Version** | **1.0.334** |
+| **Name** | **Current country via GPS** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.334 — Current country via GPS
+
+- Profile edit **País atual**: tap opens GPS (no country list to pick); Worker reverse-geocode maps onto the platform country list
+- Origin country stays a manual continent/country choice
+- When current ≠ origin, the same Visitas check-in path records the place automatically
+- `POST /api/profile/location/resolve` (geocode only; Visitas write stays on check-in)
 
 ## 1.0.333 — Profile Visitas check-in
 
