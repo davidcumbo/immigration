@@ -18,6 +18,7 @@ import {
   type PlacesToVisitCountry,
 } from '../lib/placesToVisitFeed';
 import { placeFeedCoverSrc, placeFeedMapsStaticSrc } from '../lib/placeFeedCover';
+import { mediaSrc } from '../lib/platform';
 import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 import './placesToVisitFeed.css';
 
@@ -211,7 +212,7 @@ export function PlacesToVisitFeedCard({
             >
               {cover ? (
                 <img
-                  src={cover}
+                  src={mediaSrc(cover)}
                   alt=""
                   className="places-for-you-media"
                   loading={index === 0 && priority ? 'eager' : 'lazy'}
