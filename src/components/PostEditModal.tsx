@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Image as ImageIcon, Loader2, Send, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { Editor } from '@tiptap/react';
@@ -6,6 +7,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
+import { useScrollLock } from '../lib/scrollLock';
 import { FEED_QUERY_KEY } from '../lib/feedQuery';
 import { queryKeys } from '../lib/queryKeys';
 import {
@@ -34,6 +36,7 @@ interface PostEditModalProps {
 }
 
 export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
+  useScrollLock(true, 'PostEditModal');
   const { t } = useLanguage();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
@@ -99,7 +102,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[10000] flex items-stretch justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4">
       <motion.div
         initial={{ opacity: 0, scale: 0.97, y: 16 }}
@@ -109,7 +112,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label={t('editingPostBanner')}
-        className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet flex h-full w-full flex-col sm:h-auto sm:max-h-[92vh] sm:max-w-3xl"
+        className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet flex h-full w-full flex-col overflow-hidden sm:h-auto sm:max-h-[92vh] sm:max-w-3xl"
       >
         {/* pt grows by the safe-area inset on mobile only — see
             CreatePostModal.tsx's identical header for the full reasoning
@@ -137,7 +140,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
           <RichTextToolbar editor={editor} />
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 scrollbar-hide sm:p-6">
+        <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-x-none p-4 scrollbar-hide sm:p-6">
           <PostSlidesEditor
             slides={slides}
             onSlidesChange={setSlides}
@@ -202,6 +205,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
         onClose={() => setShowCoverPicker(false)}
         frame="post"
       />
-    </div>
+    </div>,
+    document.body,
   );
 }

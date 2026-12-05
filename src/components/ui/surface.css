@@ -1034,6 +1034,39 @@ body .ui-liquid-dialog {
   backdrop-filter: blur(var(--lg-blur)) brightness(var(--lg-bright)) saturate(var(--lg-sat));
   box-shadow: var(--lg-contour), var(--lg-lift);
 }
+/*
+ * Owner lock (2026-12-05): NO card / dialog on the platform may pan sideways.
+ * Create Post bled past its scrollport and a finger slid the cover off-centre.
+ * Every ui-card and liquid dialog is pan-y only; fixed overlays refuse x overscroll.
+ * Restate overflow-y when clipping x so we never turn `overflow: hidden` into
+ * `overflow-y: auto`. Intentional horizontal rails opt back in below.
+ */
+body .fixed.inset-0 {
+  overscroll-behavior-x: none;
+}
+body .fixed.inset-0:has(.ui-liquid-dialog),
+body .fixed.inset-0:has(.ui-card) {
+  touch-action: pan-y;
+}
+body .ui-card,
+body .ui-liquid-dialog {
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
+body .ui-card .overflow-y-auto,
+body .ui-liquid-dialog .overflow-y-auto {
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior-x: none;
+}
+body .ui-card .overflow-x-auto,
+body .ui-card .overflow-x-scroll,
+body .ui-liquid-dialog .overflow-x-auto,
+body .ui-liquid-dialog .overflow-x-scroll {
+  overflow-x: auto;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+}
 @media (max-width: 639px) {
   body .ui-liquid-dialog.ui-liquid-dialog--sheet { border-radius: var(--ui-radius) var(--ui-radius) 0 0; }
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Session } from '@supabase/supabase-js';
@@ -17,6 +18,7 @@ import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { cn, extractExternalVideoUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
+import { useScrollLock } from '../lib/scrollLock';
 import { supabase } from '../lib/supabase';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
@@ -47,6 +49,9 @@ interface CreatePostModalProps {
 // The create/edit post composer. Extracted out of ProfilePage so Feed.tsx can
 // open the same composer in place instead of navigating to /profile first.
 export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initialReferencedArticleId }: CreatePostModalProps) {
+  // Portalled + scroll-locked like Modal.tsx — never an in-tree fixed layer that iOS
+  // can still pan under, and never a horizontal bleed that lets the cover card slide.
+  useScrollLock(true, 'CreatePostModal');
   const sessionUser = session?.user;
   const { t } = useLanguage();
   const { addToast } = useToast();
@@ -438,11 +443,14 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-stretch sm:items-center justify-center p-0 sm:p-4">
       <motion.div
         initial={{ opacity: 0, scale: 0.98, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={editingPostId ? (t('editingPostBanner') || 'A editar publicação') : t('createPost')}
         // The platform's liquid card (surface.css `ui-liquid-dialog`): full height on a phone
         // with its top corners round (`--sheet`), a centred card from 640px.
         className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet w-full max-w-5xl flex flex-col h-full sm:h-auto sm:max-h-[94vh] overflow-hidden"
@@ -480,7 +488,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
           <RichTextToolbar editor={editor} />
         </div>
 
-        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-3 sm:p-5">
+        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-hide p-3 sm:p-5 overscroll-x-none">
             <div className="min-w-0 space-y-3 sm:space-y-4">
               {/* Photo posts get their title on the cover itself (see
                   PostCoverEditor); a video post is a link and plain fields, in
@@ -742,7 +750,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                   (`ui-segmented--icons` sizes each option as a 34px square; a
                   visible word overflowed it on desktop) — the names stay for
                   screen readers and in each option's title. */}
-              <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-3 sm:px-5 py-2 sm:py-3 border-t border-border bg-surface/95 backdrop-blur-md flex items-center justify-between gap-2">
+              <div className="sticky bottom-0 z-20 -mx-3 sm:-mx-5 px-3 sm:px-5 py-2 sm:py-3 border-t border-border bg-surface/95 backdrop-blur-md flex items-center justify-between gap-2">
                 {/* Editing is image/slide-post only (see the video branch of
                     handleCreatePost), so switching to Video mid-edit isn't offered. */}
                 {editingPostId ? (
@@ -813,6 +821,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
         onClose={() => setShowCoverPicker(false)}
         frame="post"
       />
-    </div>
+    </div>,
+    document.body,
   );
 }
