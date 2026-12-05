@@ -24,4 +24,14 @@ describe('notification row', () => {
     expect(page).toMatch(/collapse: 'Recolher'/);
     expect(page).toMatch(/setExpanded/);
   });
+
+  // Owner 2026-12-05: row click still opens link_path; Expandir must not steal that navigation.
+  it('keeps row navigation on click and stops it only on Expandir', () => {
+    const page = readSource('src/pages/NotificationsPage.tsx');
+    expect(page).toMatch(/onOpen=\{\(\) => item\.link_path && navigate\(item\.link_path\)\}/);
+    expect(page).toMatch(/onClick=\{onOpen\}/);
+    const expandHandler = page.slice(page.indexOf('expandLabel'));
+    expect(expandHandler).toMatch(/event\.stopPropagation\(\)/);
+    expect(expandHandler).toMatch(/setExpanded/);
+  });
 });
