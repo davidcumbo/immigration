@@ -874,12 +874,12 @@ const CONTENT_SECURITY_POLICY = [
   "script-src 'self' https://challenges.cloudflare.com https://js.stripe.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://flagcdn.com https://rtk-assets.realtime.cloudflare.com https://*.stripe.com",
+  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://api.maptiler.com https://upload.wikimedia.org https://thumb.wikimedia.org https://flagcdn.com https://rtk-assets.realtime.cloudflare.com https://*.stripe.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://rtk-assets.realtime.cloudflare.com",
   // The chat hub's WebSocket is same-site, but not every browser extends 'self' to wss:, so the
   // three hosts the app is served from are named. Additive — nothing else in the policy moves.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://api.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com https://api.stripe.com https://*.stripe.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://api.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com https://api.maptiler.com https://*.maptiler.com https://tile.openstreetmap.org https://api.stripe.com https://*.stripe.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://js.stripe.com https://hooks.stripe.com https://*.stripe.com",
   "object-src 'none'",
   "base-uri 'self'",

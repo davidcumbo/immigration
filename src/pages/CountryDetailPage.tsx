@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, Briefcase, ChevronDown, ChevronRight, ExternalLink, Home, Route, Users } from 'lucide-react';
+import { BadgeCheck, Bookmark, Briefcase, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Home, Plus, Route, Share2, Users } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { applyHeadSeo } from '../lib/pageHead';
@@ -15,7 +15,14 @@ import {
 } from '../lib/countryGuide';
 import { COUNTRY_GUIDES, type CountryGuide } from '../data/countryGuides';
 import { guideWord, loadGuideWords, type GuideWords } from '../lib/countryGuideWords';
+import { countryCapitalCoverSrc } from '../lib/countryHeroCover';
+import { mediaSrc, siteUrl } from '../lib/platform';
+import { countryPagePath } from '../lib/countryPaths';
 import { safeExternalHref } from '../lib/safeUrl';
+import { shareSheet } from '../lib/shareSheet';
+import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
+import { ensureSaved, fetchSavedEntry, unsaveItems } from '../lib/savedCollections';
+import { countryTravelPanfiloMessage, panfiloStartState } from '../lib/panfiloLaunch';
 import { formatCount } from '../lib/formatCount';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
@@ -23,9 +30,13 @@ import { fetchCountryVisitors } from '../lib/countryVisitorsClient';
 import { CountryCommunity } from '../components/countries/CountryCommunity';
 import { CountryVisitors } from '../components/countries/CountryVisitors';
 import { CountryMap } from '../components/countries/CountryMap';
+import { DestinosGlobe } from '../components/countries/DestinosGlobe';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import '../components/ui/listRows.css';
 import './countryDetail.css';
+
+const HERO_PULL_MAX = 168;
+const HERO_PULL_OPEN = 88;
 
 /**
  * A country's own page (the owner, 2026-10-29: "os detalhes dos países deve ser dentro duma página
@@ -145,12 +156,40 @@ export function CountryDetailPage() {
   // The guides are written in Portuguese; another reader's dictionary is loaded only when a guide is shown.
   const hasGuide = Boolean(COUNTRY_GUIDES[code]);
   const [guideWords, setGuideWords] = React.useState<{ language: string; words: GuideWords } | null>(null);
+  const [heroSaved, setHeroSaved] = React.useState(false);
+  const [saveBusy, setSaveBusy] = React.useState(false);
+  const [globeOpen, setGlobeOpen] = React.useState(false);
+  const [pullPx, setPullPx] = React.useState(0);
+  const pullStartY = React.useRef<number | null>(null);
+  const pullDragging = React.useRef(false);
+
+  const savedCountryQuery = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: ['saved-country', viewerId, code],
+    queryFn: async () => {
+      if (!viewerId) return null;
+      return fetchSavedEntry(viewerId, { type: 'country', targetId: code });
+    },
+    enabled: Boolean(viewerId && country && facts && code),
+  });
+
   React.useEffect(() => {
     if (!hasGuide || language === 'pt') return;
     let live = true;
     loadGuideWords(language).then((words) => { if (live) setGuideWords({ language, words }); }).catch(() => {});
     return () => { live = false; };
   }, [hasGuide, language]);
+
+  React.useEffect(() => {
+    setHeroSaved(Boolean(savedCountryQuery.data?.savedItemId));
+  }, [savedCountryQuery.data?.savedItemId, code]);
+
+  React.useEffect(() => {
+    setGlobeOpen(false);
+    setPullPx(0);
+    pullStartY.current = null;
+    pullDragging.current = false;
+  }, [code]);
 
   // On its own path the page owns the head (App's usePageTitle leaves /countries/<code> alone): the
   // same title, canonical, share card and Country data the server wrote into the static page, in the
@@ -197,6 +236,87 @@ export function CountryDetailPage() {
   const list = (raw: string[]) => joinList(raw.map(value), language);
   // The databases keep country names in Portuguese (jobs, accommodation), so the searches use it.
   const storedName = country.names.pt;
+  // Only a still that belongs to this country's capital (Commons photo, MapTiler
+  // at capital coords, or a curated local). Never a hashed pick from another city.
+  const heroCover = countryCapitalCoverSrc(code, capital ?? facts.capital);
+  const lifestyleRaw = guide?.qualityOfLife.lifestyle?.trim() || '';
+  const slogan = (lifestyleRaw ? value(lifestyleRaw) : [region, continentLabel].filter(Boolean).join(' · '))
+    .trim()
+    .toUpperCase();
+  const mapLabel = fill(text.mapLabel, { country: name });
+  const shareCountry = async () => {
+    const url = siteUrl(countryPagePath(code));
+    const result = await shareSheet({ title: name, url, text: name });
+    if (result === 'unavailable') {
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        /* Clipboard is optional. */
+      }
+    }
+  };
+  const toggleSaveCountry = async () => {
+    if (!session?.user?.id) {
+      navigate('/auth', { state: { from: location } });
+      return;
+    }
+    if (saveBusy) return;
+    const ref = { type: 'country' as const, targetId: code };
+    setSaveBusy(true);
+    try {
+      if (heroSaved) {
+        const entry = savedCountryQuery.data ?? await fetchSavedEntry(session.user.id, ref);
+        if (entry?.savedItemId) await unsaveItems(session.user.id, [entry.savedItemId]);
+        dismissSavePrompt(ref);
+        setHeroSaved(false);
+        await savedCountryQuery.refetch();
+      } else {
+        await ensureSaved(session.user.id, ref);
+        promptSaveToCollection(ref);
+        setHeroSaved(true);
+        await savedCountryQuery.refetch();
+      }
+    } catch {
+      /* Save failures stay silent; the button keeps its prior state. */
+    } finally {
+      setSaveBusy(false);
+    }
+  };
+
+  const onHeroTouchStart = (event: React.TouchEvent) => {
+    if (globeOpen || event.touches.length !== 1) return;
+    pullStartY.current = event.touches[0].clientY;
+    pullDragging.current = false;
+  };
+  const onHeroTouchMove = (event: React.TouchEvent) => {
+    if (globeOpen || pullStartY.current == null || event.touches.length !== 1) return;
+    const delta = event.touches[0].clientY - pullStartY.current;
+    if (delta <= 0) {
+      if (pullDragging.current) setPullPx(0);
+      return;
+    }
+    pullDragging.current = true;
+    setPullPx(Math.min(HERO_PULL_MAX, delta));
+  };
+  const onHeroTouchEnd = () => {
+    if (globeOpen) return;
+    if (!pullDragging.current) {
+      pullStartY.current = null;
+      return;
+    }
+    if (pullPx >= HERO_PULL_OPEN) {
+      setGlobeOpen(true);
+      setPullPx(0);
+    } else {
+      setPullPx(0);
+    }
+    pullStartY.current = null;
+    pullDragging.current = false;
+  };
+  const closeGlobe = () => {
+    setGlobeOpen(false);
+    setPullPx(0);
+  };
 
   const index: Array<[SectionId, string]> = [
     ['essentials', text.navEssentials],
@@ -211,38 +331,155 @@ export function CountryDetailPage() {
     document.getElementById(`country-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const heroBlock = (
+    <header
+      className={`country-hero${pullPx > 0 ? ' country-hero--pulling' : ''}${globeOpen ? ' country-hero--in-sheet' : ''}`}
+      aria-label={name}
+      onTouchStart={onHeroTouchStart}
+      onTouchMove={onHeroTouchMove}
+      onTouchEnd={onHeroTouchEnd}
+      onTouchCancel={onHeroTouchEnd}
+    >
+      {globeOpen ? <div className="country-hero-handle" aria-hidden /> : null}
+      <div
+        className="country-hero-photo"
+        style={!globeOpen && pullPx ? { transform: `translateY(${pullPx}px)` } : undefined}
+      >
+        {heroCover ? (
+          <img
+            src={mediaSrc(heroCover)}
+            alt=""
+            className="country-hero-media"
+            loading="eager"
+            decoding="async"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <div className="country-hero-media-fallback" aria-hidden />
+        )}
+        <div className="country-hero-scrim" aria-hidden />
+        <div className="country-hero-brand">
+          <span className="country-hero-flag" aria-hidden="true">
+            <CountryFlag code={code} emoji={flagEmoji(code)} size="avatar" />
+          </span>
+          <p className="country-hero-name !text-white">{name}</p>
+          {slogan ? <p className="country-hero-slogan">{slogan}</p> : null}
+        </div>
+      </div>
+      <div className="country-hero-actions">
+        <button
+          type="button"
+          className="country-hero-action"
+          aria-pressed={heroSaved}
+          aria-label={t('save') || 'Guardar'}
+          disabled={saveBusy}
+          onClick={() => { void toggleSaveCountry(); }}
+        >
+          <Bookmark size={18} aria-hidden fill={heroSaved ? 'currentColor' : 'none'} />
+        </button>
+        <button
+          type="button"
+          className="country-hero-action"
+          aria-label={t('share') || 'Partilhar'}
+          onClick={() => { void shareCountry(); }}
+        >
+          <Share2 size={18} aria-hidden />
+        </button>
+      </div>
+    </header>
+  );
+
+  if (globeOpen) {
+    return (
+      <div className="country-globe-stage" data-always-dark>
+        <DestinosGlobe
+          activeCode={code}
+          language={language}
+          onSelectCountry={(next) => {
+            if (next === code) return;
+            navigate(countryPagePath(next));
+          }}
+        />
+        <button
+          type="button"
+          className="country-globe-back"
+          aria-label={t('back') || 'Voltar'}
+          onClick={closeGlobe}
+        >
+          <ChevronLeft size={22} aria-hidden />
+        </button>
+        <div className="country-globe-sheet">
+          {heroBlock}
+          <div className="country-globe-sheet-body">
+            <dl className="country-quick">
+              <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
+              <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
+              <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
+              <div>
+                <dt>{text.visitors}</dt>
+                <dd>
+                  <button
+                    type="button"
+                    className="country-quick-visitors"
+                    onClick={() => {
+                      closeGlobe();
+                      setSearchParams({ tab: TURISMO_TAB }, { replace: true });
+                    }}
+                    aria-label={text.tabTurismo}
+                  >
+                    {formatCount(visitorsQuery.data?.total ?? 0, language)}
+                  </button>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+        <div className="country-globe-dock">
+          <button
+            type="button"
+            className="country-globe-create"
+            onClick={() => {
+              const message = countryTravelPanfiloMessage(name, language);
+              const start = panfiloStartState(message);
+              if (!session) {
+                navigate('/auth', { state: { from: { pathname: '/my-journey', state: start } } });
+                return;
+              }
+              navigate('/my-journey', { state: start });
+            }}
+          >
+            <Plus size={18} aria-hidden />
+            <span>{t('countryCreateTrip') || 'Criar uma nova viagem'}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="country-page relative z-10 mx-auto px-1 pb-32 sm:px-4">
         <PageHeader backTo={session ? '/countries' : '/'} title={name} />
 
-        <header className="ui-card country-hero">
-          <div className="country-hero-head">
-            <span className="country-hero-flag" aria-hidden="true"><CountryFlag code={code} emoji={flagEmoji(code)} size="avatarLg" /></span>
-            <div className="min-w-0">
-              <p className="country-hero-name">{name}</p>
-              <p className="country-hero-region">{[region, continentLabel].filter(Boolean).join(' · ')}</p>
-            </div>
+        {heroBlock}
+        <dl className="country-quick">
+          <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
+          <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
+          <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
+          <div>
+            <dt>{text.visitors}</dt>
+            <dd>
+              <button
+                type="button"
+                className="country-quick-visitors"
+                onClick={() => setSearchParams({ tab: TURISMO_TAB }, { replace: true })}
+                aria-label={text.tabTurismo}
+              >
+                {formatCount(visitorsQuery.data?.total ?? 0, language)}
+              </button>
+            </dd>
           </div>
-          <dl className="country-quick">
-            <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
-            <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
-            <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
-            <div>
-              <dt>{text.visitors}</dt>
-              <dd>
-                <button
-                  type="button"
-                  className="country-quick-visitors"
-                  onClick={() => setSearchParams({ tab: TURISMO_TAB }, { replace: true })}
-                  aria-label={text.tabTurismo}
-                >
-                  {formatCount(visitorsQuery.data?.total ?? 0, language)}
-                </button>
-              </dd>
-            </div>
-          </dl>
-        </header>
+        </dl>
 
         <div className="ui-segmented ui-segmented--fill country-tabs" role="tablist" aria-label={text.tabsLabel}>
           <button

@@ -173,6 +173,26 @@ function CommunityGroupsRedirect() {
   return <Navigate to={communityGroupsTarget(search)} replace />;
 }
 
+/**
+ * After sign-in, return to the place that sent the member to /auth (and keep any
+ * nested navigation state — e.g. Destinos "Criar uma nova viagem" → Panfilo start).
+ * A bare /auth visit with a session still lands on Home.
+ */
+function AuthSignedInRedirect() {
+  const location = useLocation();
+  const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string; state?: unknown } } | null)?.from;
+  if (from?.pathname && from.pathname !== '/auth') {
+    return (
+      <Navigate
+        to={{ pathname: from.pathname, search: from.search ?? '', hash: from.hash ?? '' }}
+        state={from.state}
+        replace
+      />
+    );
+  }
+  return <Navigate to="/" replace />;
+}
+
 function PublicProfileRedirect() {
   const { publicId } = useParams();
   const navigate = useNavigate();
@@ -552,7 +572,7 @@ function AppContent() {
               <Route path="/post/:id" element={<PostPage />} />
               {/* Signed in already: Home. Staff no longer land anywhere else — the admin and
                   employee panels are not part of this app (see the note on the lazy imports). */}
-              <Route path="/auth" element={session ? <Navigate to="/" replace /> : <AuthPage />} />
+              <Route path="/auth" element={session ? <AuthSignedInRedirect /> : <AuthPage />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/mfa-reset" element={<MfaResetPage />} />
               <Route path="/community-groups" element={<CommunityGroupsRedirect />} />

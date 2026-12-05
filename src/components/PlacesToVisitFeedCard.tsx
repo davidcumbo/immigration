@@ -69,9 +69,49 @@ function coverForCountry(country: PlacesToVisitCountry): string {
   return placeFeedCoverSrc(`${country.countryCode}:${first?.placeNameNorm ?? country.id}`);
 }
 
+/** Overlapping visitor faces on the photo — companions / peers who checked in. */
+function ProofStack({
+  urls,
+  failed,
+  onFail,
+  priority,
+  overflow = 0,
+}: {
+  urls: string[];
+  failed: ReadonlySet<string>;
+  onFail: (url: string) => void;
+  priority?: boolean;
+  overflow?: number;
+}) {
+  const faces = urls.filter((url) => !failed.has(url));
+  if (faces.length === 0) return null;
+  return (
+    <span className="places-for-you-proof-faces" aria-hidden>
+      {faces.map((url, index) => (
+        <img
+          key={url}
+          src={mediaSrc(url)}
+          alt=""
+          loading={priority && index === 0 ? 'eager' : 'lazy'}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="places-for-you-proof-face"
+          onError={() => onFail(url)}
+        />
+      ))}
+      {overflow > 0 && (
+        <span className="places-for-you-proof-more">
+          +{overflow > 99 ? 99 : overflow}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
  * Home Feed Visitas rail — "Para si": full-bleed photo cards, neighbours peek,
  * covers load only once a slide is near the centre (swipe processes the rest).
+ * Social-proof faces stay on the photo beside the place.
  */
 export function PlacesToVisitFeedCard({
   countries,
@@ -103,7 +143,17 @@ export function PlacesToVisitFeedCard({
     const first = visible[0]?.id;
     return first ? new Set([first]) : new Set();
   });
+  const [failedAvatars, setFailedAvatars] = useState<Set<string>>(() => new Set());
   const reported = useRef(false);
+
+  const markAvatarFailed = (url: string) => {
+    setFailedAvatars((current) => {
+      if (current.has(url)) return current;
+      const next = new Set(current);
+      next.add(url);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!viewerId) return;
@@ -196,6 +246,17 @@ export function PlacesToVisitFeedCard({
           const ready = activated.has(row.id) || (priority && index === 0);
           const cover = ready ? coverForCountry(row) : null;
           const firstPlace = row.places[0];
+          const placeTitle = firstPlace?.placeName?.trim() || '';
+          const proofUrls = firstPlace?.proofAvatars ?? [];
+          const proofFaces = proofUrls.filter((url) => !failedAvatars.has(url));
+          const proofOverflow = firstPlace
+            ? Math.max(0, firstPlace.proofCount - proofFaces.length)
+            : 0;
+          const peopleLabel = proofFaces.length > 0
+            ? (proofOverflow > 0 || firstPlace.proofCount > 1
+              ? (t('placesToVisitPeopleMany') || 'Pessoas que visitaram')
+              : (t('placesToVisitPeopleOne') || 'Pessoa que visitou'))
+            : '';
           const mapHref = firstPlace
             ? placeMapHref({
               placeName: firstPlace.placeName,
@@ -242,13 +303,30 @@ export function PlacesToVisitFeedCard({
                     if (mapHref) openSafeExternalUrl(mapHref);
                     else navigate(countryTurismoPath(row.countryCode));
                   }}
-                  aria-label={countryTitle}
+                  aria-label={placeTitle ? `${placeTitle}, ${countryTitle}` : countryTitle}
                 >
                   <span className="places-for-you-tag">
                     {t(tagKey) || tagDefault}
                   </span>
                   <p className="places-for-you-name !text-white">{countryTitle}</p>
+                  {placeTitle ? (
+                    <p className="places-for-you-place">{placeTitle}</p>
+                  ) : null}
                   <p className="places-for-you-count">{placesLabel}</p>
+                  {proofFaces.length > 0 && (
+                    <div className="places-for-you-proof">
+                      <ProofStack
+                        urls={proofUrls}
+                        failed={failedAvatars}
+                        onFail={markAvatarFailed}
+                        priority={priority && index === 0}
+                        overflow={proofOverflow}
+                      />
+                      {peopleLabel ? (
+                        <p className="places-for-you-proof-label">{peopleLabel}</p>
+                      ) : null}
+                    </div>
+                  )}
                 </button>
 
                 <button

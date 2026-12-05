@@ -70,11 +70,14 @@ describe('App.tsx gates routes on sessionLoading, not the slower loading', () =>
     expect(topOfAppContent).not.toMatch(/if \(loading\) \{/);
   });
 
-  it('sends an already signed-in visitor on /auth straight Home — never to a staff panel', () => {
+  it('sends an already signed-in visitor on /auth back to where they came from (or Home) — never to a staff panel', () => {
     const authRoute = APP_SOURCE.indexOf('<Route path="/auth"');
     expect(authRoute).toBeGreaterThan(-1);
     const authRouteBlock = APP_SOURCE.slice(authRoute, APP_SOURCE.indexOf('/>}', authRoute) + 3);
-    expect(authRouteBlock).toContain('session ? <Navigate to="/" replace /> : <AuthPage />');
+    // AuthSignedInRedirect honours nested `from` (e.g. Destinos → Panfilo) and falls back to Home.
+    expect(authRouteBlock).toContain('session ? <AuthSignedInRedirect /> : <AuthPage />');
+    expect(APP_SOURCE).toContain('function AuthSignedInRedirect');
+    expect(APP_SOURCE).toContain("return <Navigate to=\"/\" replace />;");
     expect(authRouteBlock).not.toMatch(/admin|worker|loading/);
   });
 

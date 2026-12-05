@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Bookmark, Briefcase, Building2, Check, Clapperboard, FileText, MessageSquare, Play, ShoppingBag } from 'lucide-react';
+import { Bookmark, Briefcase, Building2, Check, Clapperboard, FileText, Globe2, MessageSquare, Play, ShoppingBag } from 'lucide-react';
 import { useCanvasEntry } from '../../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../../lib/canvas/catalog';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -20,6 +20,7 @@ const TYPE_ICON: Record<SavedItemType, React.ComponentType<{ size?: number }>> =
   message: MessageSquare,
   direct_message: MessageSquare,
   market_item: ShoppingBag,
+  country: Globe2,
 };
 
 const TYPE_LABEL_KEY: Record<SavedItemType, string> = {
@@ -30,6 +31,7 @@ const TYPE_LABEL_KEY: Record<SavedItemType, string> = {
   message: 'savedTypeMessage',
   direct_message: 'savedTypeMessage',
   market_item: 'savedTypeProduct',
+  country: 'savedTypeCountry',
 };
 
 /** "1 item" / "12 itens". */

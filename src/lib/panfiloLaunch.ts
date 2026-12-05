@@ -37,3 +37,25 @@ export function readPanfiloStart(state: unknown): string | null {
   const message = value.trim().slice(0, PANFILO_START_MAX_LENGTH);
   return message || null;
 }
+
+/**
+ * First words for Destinos "Criar uma nova viagem": open Panfilo.ai already saying
+ * the member wants to travel to that country, in the reader's language.
+ */
+const TRAVEL_INTENT: Readonly<Record<string, (country: string) => string>> = {
+  pt: (country) => `Quero viajar para ${country}`,
+  en: (country) => `I want to travel to ${country}`,
+  es: (country) => `Quiero viajar a ${country}`,
+  fr: (country) => `Je veux voyager vers ${country}`,
+  sw: (country) => `Ninataka kusafiri kwenda ${country}`,
+};
+
+export function countryTravelPanfiloMessage(
+  countryName: string,
+  language: string | null | undefined,
+): string {
+  const name = countryName.trim();
+  const base = String(language ?? '').slice(0, 2).toLowerCase();
+  const build = TRAVEL_INTENT[base] ?? TRAVEL_INTENT.pt;
+  return build(name || '…').slice(0, PANFILO_START_MAX_LENGTH);
+}

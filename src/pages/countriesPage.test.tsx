@@ -38,6 +38,18 @@ vi.mock('../components/ui/PageFilters', () => ({
     <div><input aria-label="search" value={searchValue} onChange={(event) => onSearchChange(event.target.value)} />{children}</div>
   ),
 }));
+vi.mock('../lib/savedCollections', () => ({
+  fetchSavedEntry: async () => null,
+  ensureSaved: async () => ({ savedItemId: 'saved-1', collectionIds: [] }),
+  unsaveItems: async () => {},
+}));
+vi.mock('../lib/savePrompt', () => ({
+  promptSaveToCollection: vi.fn(),
+  dismissSavePrompt: vi.fn(),
+}));
+vi.mock('../lib/countryVisitorsClient', () => ({
+  fetchCountryVisitors: async () => ({ total: 0, items: [] }),
+}));
 
 import { CountriesPage } from './CountriesPage';
 import { CountryDetailPage } from './CountryDetailPage';
@@ -151,9 +163,19 @@ describe('Destinos: a country\'s page', () => {
   it('is a page of its own, organized: the country\'s header, an index of its sections, then the sections', () => {
     render('/countries/pt');
     expect(host.querySelector('.country-hero .country-hero-name')?.textContent).toBe('Portugal');
+    // Portugal's capital cover is the Commons Lisbon still (country-true).
+    const heroMedia = host.querySelector('.country-hero-media') as HTMLImageElement | null;
+    expect(heroMedia).not.toBeNull();
+    const heroSrc = heroMedia?.getAttribute('src') || '';
+    expect(heroSrc.toLowerCase()).toMatch(/lisbon|lisboa|wikimedia/);
+    expect(host.querySelector('.country-hero')).not.toBeNull();
+    expect(host.querySelector('.country-hero-slogan')).not.toBeNull();
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('DestinosGlobe');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('vertical-perspective');
+    expect(host.querySelectorAll('.country-hero-action').length).toBe(2);
     const flag = host.querySelector('.country-hero-flag img')!;
-    expect(flag.getAttribute('src')).toBe('https://flagcdn.com/w160/pt.png');
-    expect(flag.getAttribute('srcset')).toBe('https://flagcdn.com/w320/pt.png 2x');
+    expect(flag.getAttribute('src')).toBe('https://flagcdn.com/w80/pt.png');
+    expect(flag.getAttribute('srcset')).toBe('https://flagcdn.com/w160/pt.png 2x');
     expect(flag.className).toContain('rounded-full');
     expect(host.querySelector('.country-hero-flag')?.textContent).toBe('');
     expect(Array.from(host.querySelectorAll('.country-quick dt')).map((term) => term.textContent)).toEqual(['Capital', 'Línguas oficiais', 'Moeda', 'Visitantes']);
@@ -271,9 +293,10 @@ describe('Destinos: a country\'s page', () => {
     expect(svg.getAttribute('aria-label')).toBe('Mapa de Portugal');
     expect(svg.querySelector('.country-map-country')?.getAttribute('d')?.length).toBeGreaterThan(50);
     expect(svg.querySelector('.country-map-land')?.getAttribute('d')?.length).toBeGreaterThan(50);
-    // Not on the Comunidade tab.
+    // Overview body map leaves on Turismo; the globe opens only after a hero pull-down.
     act(() => { (host.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
-    expect(host.querySelector('.country-map')).toBeNull();
+    expect(host.querySelector('.country-main .country-map')).toBeNull();
+    expect(host.querySelector('.country-globe-stage')).toBeNull();
   });
 
   it('a microstate is drawn with a ring around it', async () => {

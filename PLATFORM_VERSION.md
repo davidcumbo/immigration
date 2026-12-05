@@ -2,12 +2,33 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.350** |
-| **Name** | **Places “Para si” photo rail** |
+| **Version** | **1.0.353** |
+| **Name** | **Destinos globe pull-down** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.353 — Destinos globe pull-down
+
+- Pull down on a Destinos country hero opens a satellite **globe** (MapLibre + MapTiler hybrid) with flag pins at capitals
+- Country profile becomes a bottom sheet over the globe (handle, save/share, create-trip dock)
+- Capital hero stills stay country-true (Commons → MapTiler static → curated local)
+
+## 1.0.352 — Capital covers + Destinos save
+
+- Destinos country hero prefers a high-quality capital photograph (Commons URL per ISO); MapTiler / curated local only as fallback — never another country’s city
+- CSP `img-src` names `upload.wikimedia.org` / `thumb.wikimedia.org`
+- Guardar on the country hero uses Guardados (`saved_items` country type + “Guardar em” sheet)
+- Pull down on the hero reveals the country map underneath
+
+## 1.0.351 — Places covers via MapTiler
+
+- “Para si” prefers a MapTiler hybrid still at the place’s coordinates (`VITE_MAPTILER_KEY`, same publishable key Pins used)
+- CSP `img-src` names `api.maptiler.com` again; local `/covers/places-*.webp` stays the fallback when the key or coords are missing
+- Social-proof visitor faces stay on the photo with the place name; no drop shadow around the card
+- Country Destinos hero: full-bleed capital still, centred flag + name + slogan, save/share; quick facts, tabs and sections unchanged
+- Capital cover is country-true: MapTiler at GeoNames capital coords, or a curated local still — never a hashed photo of another city
 
 ## 1.0.350 — Places “Para si” photo rail
 
