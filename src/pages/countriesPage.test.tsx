@@ -151,9 +151,12 @@ describe('Destinos: a country\'s page', () => {
   it('is a page of its own, organized: the country\'s header, an index of its sections, then the sections', () => {
     render('/countries/pt');
     expect(host.querySelector('.country-hero .country-hero-name')?.textContent).toBe('Portugal');
+    expect(host.querySelector('.country-hero-media')).not.toBeNull();
+    expect(host.querySelector('.country-hero-slogan')).not.toBeNull();
+    expect(host.querySelectorAll('.country-hero-action').length).toBe(2);
     const flag = host.querySelector('.country-hero-flag img')!;
-    expect(flag.getAttribute('src')).toBe('https://flagcdn.com/w160/pt.png');
-    expect(flag.getAttribute('srcset')).toBe('https://flagcdn.com/w320/pt.png 2x');
+    expect(flag.getAttribute('src')).toBe('https://flagcdn.com/w80/pt.png');
+    expect(flag.getAttribute('srcset')).toBe('https://flagcdn.com/w160/pt.png 2x');
     expect(flag.className).toContain('rounded-full');
     expect(host.querySelector('.country-hero-flag')?.textContent).toBe('');
     expect(Array.from(host.querySelectorAll('.country-quick dt')).map((term) => term.textContent)).toEqual(['Capital', 'Línguas oficiais', 'Moeda', 'Visitantes']);

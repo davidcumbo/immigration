@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, Briefcase, ChevronDown, ChevronRight, ExternalLink, Home, Route, Users } from 'lucide-react';
+import { BadgeCheck, Bookmark, Briefcase, ChevronDown, ChevronRight, ExternalLink, Home, Route, Share2, Users } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { applyHeadSeo } from '../lib/pageHead';
@@ -15,7 +15,11 @@ import {
 } from '../lib/countryGuide';
 import { COUNTRY_GUIDES, type CountryGuide } from '../data/countryGuides';
 import { guideWord, loadGuideWords, type GuideWords } from '../lib/countryGuideWords';
+import { countryCapitalCoverSrc } from '../lib/countryHeroCover';
+import { mediaSrc, siteUrl } from '../lib/platform';
+import { countryPagePath } from '../lib/countryPaths';
 import { safeExternalHref } from '../lib/safeUrl';
+import { shareSheet } from '../lib/shareSheet';
 import { formatCount } from '../lib/formatCount';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
@@ -145,12 +149,21 @@ export function CountryDetailPage() {
   // The guides are written in Portuguese; another reader's dictionary is loaded only when a guide is shown.
   const hasGuide = Boolean(COUNTRY_GUIDES[code]);
   const [guideWords, setGuideWords] = React.useState<{ language: string; words: GuideWords } | null>(null);
+  const [heroSaved, setHeroSaved] = React.useState(false);
   React.useEffect(() => {
     if (!hasGuide || language === 'pt') return;
     let live = true;
     loadGuideWords(language).then((words) => { if (live) setGuideWords({ language, words }); }).catch(() => {});
     return () => { live = false; };
   }, [hasGuide, language]);
+
+  React.useEffect(() => {
+    try {
+      setHeroSaved(sessionStorage.getItem(`country-hero-save:${code}`) === '1');
+    } catch {
+      setHeroSaved(false);
+    }
+  }, [code]);
 
   // On its own path the page owns the head (App's usePageTitle leaves /countries/<code> alone): the
   // same title, canonical, share card and Country data the server wrote into the static page, in the
@@ -197,6 +210,34 @@ export function CountryDetailPage() {
   const list = (raw: string[]) => joinList(raw.map(value), language);
   // The databases keep country names in Portuguese (jobs, accommodation), so the searches use it.
   const storedName = country.names.pt;
+  const heroCover = countryCapitalCoverSrc(code, capital ?? facts.capital);
+  const lifestyleRaw = guide?.qualityOfLife.lifestyle?.trim() || '';
+  const slogan = (lifestyleRaw ? value(lifestyleRaw) : [region, continentLabel].filter(Boolean).join(' · '))
+    .trim()
+    .toUpperCase();
+  const shareCountry = async () => {
+    const url = siteUrl(countryPagePath(code));
+    const result = await shareSheet({ title: name, url, text: name });
+    if (result === 'unavailable') {
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        /* Clipboard is optional. */
+      }
+    }
+  };
+  const toggleSaveCountry = () => {
+    setHeroSaved((current) => {
+      const next = !current;
+      try {
+        if (next) sessionStorage.setItem(`country-hero-save:${code}`, '1');
+        else sessionStorage.removeItem(`country-hero-save:${code}`);
+      } catch {
+        /* Storage is optional. */
+      }
+      return next;
+    });
+  };
 
   const index: Array<[SectionId, string]> = [
     ['essentials', text.navEssentials],
@@ -216,33 +257,61 @@ export function CountryDetailPage() {
       <div className="country-page relative z-10 mx-auto px-1 pb-32 sm:px-4">
         <PageHeader backTo={session ? '/countries' : '/'} title={name} />
 
-        <header className="ui-card country-hero">
-          <div className="country-hero-head">
-            <span className="country-hero-flag" aria-hidden="true"><CountryFlag code={code} emoji={flagEmoji(code)} size="avatarLg" /></span>
-            <div className="min-w-0">
-              <p className="country-hero-name">{name}</p>
-              <p className="country-hero-region">{[region, continentLabel].filter(Boolean).join(' · ')}</p>
-            </div>
+        <header className="country-hero" aria-label={name}>
+          <img
+            src={mediaSrc(heroCover)}
+            alt=""
+            className="country-hero-media"
+            loading="eager"
+            decoding="async"
+            referrerPolicy="no-referrer"
+          />
+          <div className="country-hero-scrim" aria-hidden />
+          <div className="country-hero-actions">
+            <button
+              type="button"
+              className="country-hero-action"
+              aria-pressed={heroSaved}
+              aria-label={t('save') || 'Guardar'}
+              onClick={toggleSaveCountry}
+            >
+              <Bookmark size={18} aria-hidden fill={heroSaved ? 'currentColor' : 'none'} />
+            </button>
+            <button
+              type="button"
+              className="country-hero-action"
+              aria-label={t('share') || 'Partilhar'}
+              onClick={() => { void shareCountry(); }}
+            >
+              <Share2 size={18} aria-hidden />
+            </button>
           </div>
-          <dl className="country-quick">
-            <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
-            <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
-            <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
-            <div>
-              <dt>{text.visitors}</dt>
-              <dd>
-                <button
-                  type="button"
-                  className="country-quick-visitors"
-                  onClick={() => setSearchParams({ tab: TURISMO_TAB }, { replace: true })}
-                  aria-label={text.tabTurismo}
-                >
-                  {formatCount(visitorsQuery.data?.total ?? 0, language)}
-                </button>
-              </dd>
-            </div>
-          </dl>
+          <div className="country-hero-brand">
+            <span className="country-hero-flag" aria-hidden="true">
+              <CountryFlag code={code} emoji={flagEmoji(code)} size="avatar" />
+            </span>
+            <p className="country-hero-name !text-white">{name}</p>
+            {slogan ? <p className="country-hero-slogan">{slogan}</p> : null}
+          </div>
         </header>
+        <dl className="country-quick">
+          <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
+          <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
+          <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
+          <div>
+            <dt>{text.visitors}</dt>
+            <dd>
+              <button
+                type="button"
+                className="country-quick-visitors"
+                onClick={() => setSearchParams({ tab: TURISMO_TAB }, { replace: true })}
+                aria-label={text.tabTurismo}
+              >
+                {formatCount(visitorsQuery.data?.total ?? 0, language)}
+              </button>
+            </dd>
+          </div>
+        </dl>
 
         <div className="ui-segmented ui-segmented--fill country-tabs" role="tablist" aria-label={text.tabsLabel}>
           <button
