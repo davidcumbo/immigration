@@ -4,7 +4,7 @@ export type SoloLookingFor = 'dating' | 'friendship' | 'both' | 'solo_travel';
 export type SoloInterestedIn = 'masculino' | 'feminino' | '';
 
 /** Solo traveler must name at least this many visit countries. */
-export const SOLO_TRAVEL_MIN_COUNTRIES = 10;
+export const SOLO_TRAVEL_MIN_COUNTRIES = 5;
 
 export function toLookingFor(value?: string | null): SoloLookingFor {
   return value === 'dating' || value === 'friendship' || value === 'solo_travel' ? value : 'both';
