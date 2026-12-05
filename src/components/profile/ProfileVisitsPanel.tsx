@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, MapPin } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
-import { countryPagePath } from '../../lib/countryPaths';
+import { countryTurismoPath } from '../../lib/countryPaths';
 import { countryByCode, geoLanguage } from '../../lib/geo/countries';
 import { flagEmoji } from '../../lib/countryGuide';
 import { requestCurrentPosition } from '../../lib/permissionAsk';
@@ -134,7 +134,7 @@ export function ProfileVisitsPanel({
             return (
               <section key={group.code} className="ui-card overflow-hidden">
                 <Link
-                  to={countryPagePath(code)}
+                  to={countryTurismoPath(code)}
                   className="flex items-center gap-3 px-4 py-3 border-b border-border hover:bg-surface-2 transition-colors"
                 >
                   <CountryFlag code={group.code} emoji={flagEmoji(group.code)} size="sm" />

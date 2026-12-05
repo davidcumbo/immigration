@@ -327,6 +327,9 @@ export const queryKeys = {
     country: (countryId: string) => ['reference', 'country', countryId] as const,
     /** A country's map on its Destinos page (lib/geo/countryMap.ts), by ISO code — a static file. */
     countryMap: (code: string) => ['reference', 'country-map', code] as const,
+    /** Visitas visitors on the country Turismo tab (Worker /api/country/visitors). Viewer-scoped for blocks. */
+    countryVisitors: (viewerId: ViewerId, code: string) =>
+      [...viewerScoped(['reference', 'country-visitors', code.toUpperCase()], viewerId)] as const,
   },
 
   credits: {

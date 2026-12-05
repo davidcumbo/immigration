@@ -156,6 +156,11 @@ import {
   placesToVisitFeedDeps,
   handlePlacesToVisitFeed,
 } from './feed/placesToVisit';
+import {
+  COUNTRY_VISITORS_ROUTE,
+  countryVisitorsDeps,
+  handleCountryVisitors,
+} from './country/visitors';
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
@@ -618,6 +623,7 @@ const GET_API_PATHS = new Set([
   REC_SUGGEST_ROUTE,
   GROUP_TOPICS_FEED_ROUTE,
   PLACES_TO_VISIT_FEED_ROUTE,
+  COUNTRY_VISITORS_ROUTE,
   "/api/reference/geo",
   "/api/home/sidebar",
   HOME_PAGE_ROUTE,
@@ -8110,6 +8116,15 @@ const handlers = {
           getUserId: (token) => getUserId(token, env),
           allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
           json,
+        }));
+      }
+      if (pathname === COUNTRY_VISITORS_ROUTE && request.method === "GET") {
+        return await handleCountryVisitors(request, url, countryVisitorsDeps(env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+          clientIp: (req) => req.headers.get("CF-Connecting-IP") ?? "anon",
         }));
       }
       if (pathname === "/api/reference/geo" && request.method === "GET") {

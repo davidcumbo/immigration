@@ -7,7 +7,7 @@ import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { mediaSrc } from '../lib/platform';
-import { countryPagePath } from '../lib/countryPaths';
+import { countryTurismoPath } from '../lib/countryPaths';
 import { countryByCode, geoLanguage } from '../lib/geo/countries';
 import { flagEmoji } from '../lib/countryGuide';
 import { CountryFlag } from './ui/CountryFlag';
@@ -72,7 +72,7 @@ export function PlacesToVisitFeedCard({
     >
       <section className="ui-card overflow-hidden w-full min-w-0 border border-border">
         <Link
-          to={countryPagePath(country.countryCode.toLowerCase())}
+          to={countryTurismoPath(country.countryCode)}
           className="flex items-center gap-3 px-4 py-3 border-b border-border hover:bg-surface-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
         >
           <CountryFlag
