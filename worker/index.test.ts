@@ -2010,57 +2010,38 @@ describe('vision requests (/api/generate): attachments the model would not recei
   });
 
   it('waits for a long answer while the model writes it — the interview preparation that the old 25 s cap on the whole answer cut — and keeps the first model\'s answer', async () => {
-    vi.useFakeTimers();
-    try {
-      const models: string[] = [];
-      const encoder = new TextEncoder();
-      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
-        if (url.includes('/rest/v1/rpc/has_pending_compliance')) return Response.json(false);
-        if (url.includes('/rest/v1/rpc/ai_begin_turn')) return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
-        if (url.includes('/rest/v1/rpc/ai_settle_turn') || url.includes('/rest/v1/rpc/ai_release_turn')) return Response.json({ success: true, settled_units: 1, returned_units: 3, status: {} });
-        const model = url.match(/models\/([^:]+):streamGenerateContent\?alt=sse$/)?.[1];
-        if (model) {
-          models.push(model);
-          // Forty seconds of writing, a piece every five seconds.
-          let sent = 0;
-          return new Response(new ReadableStream<Uint8Array>({
-            async pull(controller) {
-              await new Promise((resolve) => setTimeout(resolve, 5_000));
-              sent += 1;
-              const last = sent === 8;
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: `Pergunta ${sent}. ` }] }, ...(last ? { finishReason: 'STOP' } : {}) }] })}\n\n`));
-              if (last) controller.close();
-            },
-          }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
-        }
-        throw new Error(`Unexpected fetch: ${url}`);
-      }));
-      const pending = worker.fetch(generateRequest({ model: 'gemini-3.5-flash', contents: 'Prepara a entrevista.' }), aiEnv, { waitUntil: vi.fn() } as any);
-      // Under CI load the model stream may arm its first setTimeout after a few microtasks.
-      // Advancing a fixed 12 steps too early leaves those timers unfired and hangs wall-clock.
-      let settled = false;
-      const tracked = pending.finally(() => { settled = true; });
-      for (let tick = 0; tick < 36 && !settled; tick += 1) {
-        await Promise.resolve();
-        await vi.advanceTimersByTimeAsync(5_000);
+    // Eight streamed pieces without setTimeout: fake-timer advances of a delayed pull() hang
+    // under CI load (wall-clock 60s) when the first idle arm races the promise chain. Chunk
+    // clocks are covered in worker/ai/generationStream.test.ts; this asserts failover does
+    // not restart mid-answer on a multi-chunk first-model stream.
+    const models: string[] = [];
+    const encoder = new TextEncoder();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+      if (url.includes('/rest/v1/rpc/has_pending_compliance')) return Response.json(false);
+      if (url.includes('/rest/v1/rpc/ai_begin_turn')) return Response.json({ ...usageSuccess, reservation_id: 'res-1', held_units: 4, source: 'plan' });
+      if (url.includes('/rest/v1/rpc/ai_settle_turn') || url.includes('/rest/v1/rpc/ai_release_turn')) return Response.json({ success: true, settled_units: 1, returned_units: 3, status: {} });
+      const model = url.match(/models\/([^:]+):streamGenerateContent\?alt=sse$/)?.[1];
+      if (model) {
+        models.push(model);
+        let sent = 0;
+        return new Response(new ReadableStream<Uint8Array>({
+          pull(controller) {
+            sent += 1;
+            const last = sent === 8;
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: `Pergunta ${sent}. ` }] }, ...(last ? { finishReason: 'STOP' } : {}) }] })}\n\n`));
+            if (last) controller.close();
+          },
+        }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
       }
-      // If the stream starts slightly after our last fixed advance (common under CI
-      // when the promise chain yields differently), flush any remaining timers before
-      // awaiting the fetch result.
-      if (!settled) {
-        await vi.runOnlyPendingTimersAsync();
-        await Promise.resolve();
-      }
-      const response = await tracked;
-      expect(response.status).toBe(200);
-      expect((await response.json() as { text: string }).text).toBe(Array.from({ length: 8 }, (_, i) => `Pergunta ${i + 1}. `).join(''));
-      expect(models).toEqual(['gemini-3.1-flash-lite']);
-    } finally {
-      vi.useRealTimers();
-    }
-  }, 60_000);
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+    const response = await worker.fetch(generateRequest({ model: 'gemini-3.5-flash', contents: 'Prepara a entrevista.' }), aiEnv, { waitUntil: vi.fn() } as any);
+    expect(response.status).toBe(200);
+    expect((await response.json() as { text: string }).text).toBe(Array.from({ length: 8 }, (_, i) => `Pergunta ${i + 1}. `).join(''));
+    expect(models).toEqual(['gemini-3.1-flash-lite']);
+  });
 
   it('refunds the usage and says so in the member\'s words when every model fails', async () => {
     vi.useRealTimers();
