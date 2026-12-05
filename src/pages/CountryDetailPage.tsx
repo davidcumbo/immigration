@@ -345,12 +345,20 @@ export function CountryDetailPage() {
         return;
       }
       // Absolute settle: peek stays lowered; a second pull down lands mini; past mini closes.
+      // Swipe up to full → same country page with cover at the top (never a second truncated page).
       const from = sheetStartSnap.current;
       const finalY = baseOffsetPx(from) + lastDragY;
       const next = settleDestinosSheet(finalY, window.innerHeight);
       if (next === 'close') {
         setGlobeOpen(false);
         setSheetSnap('peek');
+        setPullPx(0);
+        setPullMapArmed(false);
+      } else if (next === 'full') {
+        setGlobeOpen(false);
+        setSheetSnap('full');
+        setPullPx(0);
+        setPullMapArmed(false);
       } else {
         setSheetSnap(next);
       }
@@ -529,7 +537,7 @@ export function CountryDetailPage() {
       className={`country-hero${globeOpen ? ' country-hero--in-sheet' : ''}`}
       aria-label={name}
     >
-      {globeOpen ? <div className="country-hero-handle" aria-hidden /> : null}
+      {globeOpen && sheetSnap !== 'full' ? <div className="country-hero-handle" aria-hidden /> : null}
       <div className="country-hero-photo">
         {heroCover ? (
           <img
@@ -585,6 +593,229 @@ export function CountryDetailPage() {
     </header>
   );
 
+  // One country profile under the capa — globe sheet and page are the same surface, never two pages.
+  const countryBelowHero = (
+    <>
+      <dl className="country-quick">
+        <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
+        <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
+        <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
+        <div>
+          <dt>{text.visitors}</dt>
+          <dd>
+            <button
+              type="button"
+              className="country-quick-visitors"
+              onClick={() => setSearchParams({ tab: TURISMO_TAB }, { replace: true })}
+              aria-label={text.tabTurismo}
+            >
+              {formatCount(visitorsQuery.data?.total ?? 0, language)}
+            </button>
+          </dd>
+        </div>
+      </dl>
+
+      <div className="ui-segmented ui-segmented--fill country-tabs" role="tablist" aria-label={text.tabsLabel}>
+        <button
+          type="button" role="tab" id="country-tab-overview" aria-controls="country-panel"
+          aria-selected={activeTab === 'overview'} onClick={() => setSearchParams({}, { replace: true })}
+        >
+          {text.tabOverview}
+        </button>
+        <button
+          type="button" role="tab" id="country-tab-turismo" aria-controls="country-panel"
+          aria-selected={activeTab === 'turismo'}
+          onClick={() => setSearchParams({ tab: TURISMO_TAB }, { replace: true })}
+        >
+          {text.tabTurismo}
+        </button>
+        <button
+          type="button" role="tab" id="country-tab-community" aria-controls="country-panel"
+          aria-selected={activeTab === 'comunidade'}
+          onClick={() => (session ? setSearchParams({ tab: COMMUNITY_TAB }, { replace: true }) : navigate('/auth', { state: { from: location } }))}
+        >
+          {text.tabCommunity}
+        </button>
+      </div>
+
+      <div
+        id="country-panel"
+        role="tabpanel"
+        aria-labelledby={
+          activeTab === 'comunidade'
+            ? 'country-tab-community'
+            : activeTab === 'turismo'
+              ? 'country-tab-turismo'
+              : 'country-tab-overview'
+        }
+      >
+        {activeTab === 'comunidade' ? (
+          <div className="country-community">
+            <CountryCommunity code={code} countryName={name} text={text} />
+          </div>
+        ) : activeTab === 'turismo' ? (
+          <div className="country-community">
+            <CountryVisitors code={code} countryName={name} text={text} />
+          </div>
+        ) : (
+        <>
+          <nav className="country-index" aria-label={text.sectionsNav}>
+            {index.map(([section, label]) => (
+              <a key={section} href={`#country-${section}`} onClick={goTo(section)} className="country-index-link">{label}</a>
+            ))}
+          </nav>
+
+          <div className="country-layout">
+            <div className="country-main">
+              <section className="country-section country-section--map" aria-label={mapLabel}>
+                <CountryMap code={code} label={mapLabel} />
+              </section>
+              {guide && (
+                <Section id="guide" title={text.practicalGuide} note={text.practicalGuideNote}>
+                  <div className="country-guide-grid">
+                    <GuideCard title={text.costOfLiving}>
+                      <FactRow label={text.monthlySingle}>{value(guide.costOfLiving.monthlySingle)}</FactRow>
+                      <FactRow label={text.monthlyFamily}>{value(guide.costOfLiving.monthlyFamily)}</FactRow>
+                      <FactRow label={text.rentCenter}>{value(guide.costOfLiving.rentCenter)}</FactRow>
+                      <FactRow label={text.rentOutside}>{value(guide.costOfLiving.rentOutside)}</FactRow>
+                    </GuideCard>
+                    <GuideCard title={text.visas}>
+                      <FactRow label={text.visaTypes}>{list(guide.immigrationEase.visaTypes)}</FactRow>
+                      <FactRow label={text.visaDifficulty}>{value(guide.immigrationEase.level)}</FactRow>
+                      <FactRow label={text.processingTime}>{value(guide.immigrationEase.averageTime)}</FactRow>
+                      <FactRow label={text.firstSteps}>{list(guide.immigrationEase.basicRequirements)}</FactRow>
+                    </GuideCard>
+                    <GuideCard title={text.work}>
+                      <FactRow label={text.jobMarket}>{value(guide.jobMarket.ease)}</FactRow>
+                      <FactRow label={text.inDemand}>{list(guide.jobMarket.topAreas)}</FactRow>
+                      <FactRow label={text.salaryRange}>{value(guide.jobMarket.averageSalary)}</FactRow>
+                      <FactRow label={text.workLanguage}>{value(guide.jobMarket.requiredLanguage)}</FactRow>
+                    </GuideCard>
+                    <GuideCard title={text.housing}>
+                      <FactRow label={text.housingAccess}>{value(guide.housing.ease)}</FactRow>
+                      <FactRow label={text.typicalRent}>{value(guide.housing.averagePrice)}</FactRow>
+                      <FactRow label={text.housingHurdles}>{list(guide.housing.mainDifficulties)}</FactRow>
+                    </GuideCard>
+                    <GuideCard title={text.health}>
+                      <FactRow label={text.healthQuality}>{value(guide.healthSystem.quality)}</FactRow>
+                      <FactRow label={text.foreignerAccess}>{value(guide.healthSystem.foreignerAccess)}</FactRow>
+                      <FactRow label={text.insurance}>{guide.healthSystem.needsInsurance ? text.insuranceNeeded : text.insuranceAdvised}</FactRow>
+                    </GuideCard>
+                    <GuideCard title={text.life}>
+                      <FactRow label={text.lifestyle}>{value(guide.qualityOfLife.lifestyle)}</FactRow>
+                      <FactRow label={text.climate}>{value(guide.qualityOfLife.climate)} · {value(guide.weather)}</FactRow>
+                      <FactRow label={text.integration}>{value(guide.qualityOfLife.integration)}</FactRow>
+                      <FactRow label={text.challenges}>{list(guide.realChallenges)}</FactRow>
+                    </GuideCard>
+                  </div>
+                </Section>
+              )}
+
+              <Section id="recommendations" title={text.recommendations} note={text.recommendationsNote}>
+                {/* Expandable (the owner, 2026-10-29): the titles read as a checklist; a tap opens the advice. */}
+                <ol className="ui-card">
+                  {recommendations.map((item, step) => (
+                    <li key={item.id} className="country-step">
+                      <details>
+                        <summary className="ui-list-row country-step-summary">
+                          <span className="country-step-number" aria-hidden="true">{step + 1}</span>
+                          <span className="ui-list-main ui-list-title font-semibold">{item.title}</span>
+                          <ChevronDown className="country-step-chevron" aria-hidden="true" />
+                        </summary>
+                        <p className="country-step-body">{item.body}</p>
+                      </details>
+                    </li>
+                  ))}
+                </ol>
+              </Section>
+            </div>
+
+            <aside className="country-aside">
+              <Section id="essentials" title={text.essentials}>
+                <div className="ui-card">
+                  <FactRow label={text.capital}>{capital ?? text.noCapital}</FactRow>
+                  {languages && <FactRow label={text.officialLanguages}>{languages}</FactRow>}
+                  {currencies && <FactRow label={text.currency}>{currencies}</FactRow>}
+                  {facts.callingCode && <FactRow label={text.callingCode}>{facts.callingCode}</FactRow>}
+                  {facts.tld && <FactRow label={text.internetDomain}>{facts.tld}</FactRow>}
+                  {facts.area && <FactRow label={text.area}>{numberFormat.format(facts.area)} km²</FactRow>}
+                  {region && <FactRow label={text.region}>{[region, continentLabel].filter(Boolean).join(' · ')}</FactRow>}
+                  <FactRow label={text.landBorders}>
+                    {facts.borders.length === 0 ? text.noLandBorders : facts.borders.map((neighbour, position) => (
+                      <React.Fragment key={neighbour}>
+                        {position > 0 && ', '}
+                        <Link to={`/countries/${neighbour.toLowerCase()}`} className="font-semibold text-accent hover:text-accent-hover">
+                          {countryByCode(neighbour)?.names[language] ?? neighbour}
+                        </Link>
+                      </React.Fragment>
+                    ))}
+                    {facts.landlocked && <span className="text-muted-foreground"> · {text.landlocked}</span>}
+                  </FactRow>
+                  <FactRow label={text.unMember}>{facts.unMember ? text.yes : text.no}</FactRow>
+                </div>
+              </Section>
+
+              <Section id="agreements" title={text.agreements}>
+                <div className="ui-card">
+                  {blocs.length === 0 ? (
+                    <div className="ui-list-row"><span className="ui-list-desc">{text.noAgreements}</span></div>
+                  ) : blocs.map((bloc) => (
+                    <div key={bloc} className="ui-list-row">
+                      <span className="ui-list-main">
+                        <span className="ui-list-title font-semibold">{text.blocs[bloc].name}</span>
+                        <span className="ui-list-desc">{text.blocs[bloc].body}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </Section>
+
+              <Section id="sources" title={text.officialSources} note={fill(text.officialSourcesNote, { country: name })}>
+                {portals.length > 0 && (
+                  <div className="ui-card">
+                    {portals.map((portal) => (
+                      <a key={portal.url} href={safeExternalHref(portal.url)} target="_blank" rel="noopener noreferrer" className="ui-list-row">
+                        <ExternalLink className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+                        <span className="ui-list-main">
+                          <span className="ui-list-title">{portal.label}</span>
+                          <span className="ui-list-desc">{portal.url.replace(/^https:\/\//, '').replace(/\/$/, '')}</span>
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </Section>
+
+              <Section id="himmih" title={text.onHimmih}>
+                <div className="ui-card">
+                  {[
+                    { to: `/countries/${code.toLowerCase()}?tab=${COMMUNITY_TAB}`, icon: Users, label: text.communities, desc: fill(text.communitiesDesc, { country: name }) },
+                    { to: '/specialists', icon: BadgeCheck, label: text.specialists, desc: text.specialistsDesc },
+                    { to: `/jobs?location=${encodeURIComponent(storedName)}`, icon: Briefcase, label: text.jobs, desc: text.jobsDesc },
+                    { to: `/accommodations?q=${encodeURIComponent(storedName)}`, icon: Home, label: text.accommodation, desc: text.accommodationDesc },
+                    { to: '/my-journey', icon: Route, label: text.myJourney, desc: text.myJourneyDesc },
+                  ].map(({ to, icon: Icon, label, desc }) => (
+                    <Link key={label} to={to} className="ui-list-row">
+                      <Icon className="ui-list-icon" aria-hidden="true" />
+                      <span className="ui-list-main">
+                        <span className="ui-list-title">{label}</span>
+                        <span className="ui-list-desc">{desc}</span>
+                      </span>
+                      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              </Section>
+            </aside>
+          </div>
+        </>
+        )}
+      </div>
+
+      <p className="country-sources">{text.sources}</p>
+    </>
+  );
+
   if (globeOpen) {
     const sheetDraggingLive = sheetDragY !== 0;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
@@ -615,27 +846,7 @@ export function CountryDetailPage() {
           <div className="country-globe-sheet-card" key={code}>
             {heroBlock}
             <div className="country-globe-sheet-body" ref={sheetBodyRef}>
-              <dl className="country-quick">
-                <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
-                <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
-                <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
-                <div>
-                  <dt>{text.visitors}</dt>
-                  <dd>
-                    <button
-                      type="button"
-                      className="country-quick-visitors"
-                      onClick={() => {
-                        closeGlobe();
-                        setSearchParams({ tab: TURISMO_TAB }, { replace: true });
-                      }}
-                      aria-label={text.tabTurismo}
-                    >
-                      {formatCount(visitorsQuery.data?.total ?? 0, language)}
-                    </button>
-                  </dd>
-                </div>
-              </dl>
+              {countryBelowHero}
             </div>
           </div>
         </div>
@@ -668,223 +879,7 @@ export function CountryDetailPage() {
       >
       <div className="country-page relative z-10 mx-auto px-1 pb-36 sm:px-4">
         {heroBlock}
-        <dl className="country-quick">
-          <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
-          <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
-          <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
-          <div>
-            <dt>{text.visitors}</dt>
-            <dd>
-              <button
-                type="button"
-                className="country-quick-visitors"
-                onClick={() => setSearchParams({ tab: TURISMO_TAB }, { replace: true })}
-                aria-label={text.tabTurismo}
-              >
-                {formatCount(visitorsQuery.data?.total ?? 0, language)}
-              </button>
-            </dd>
-          </div>
-        </dl>
-
-        <div className="ui-segmented ui-segmented--fill country-tabs" role="tablist" aria-label={text.tabsLabel}>
-          <button
-            type="button" role="tab" id="country-tab-overview" aria-controls="country-panel"
-            aria-selected={activeTab === 'overview'} onClick={() => setSearchParams({}, { replace: true })}
-          >
-            {text.tabOverview}
-          </button>
-          <button
-            type="button" role="tab" id="country-tab-turismo" aria-controls="country-panel"
-            aria-selected={activeTab === 'turismo'}
-            onClick={() => setSearchParams({ tab: TURISMO_TAB }, { replace: true })}
-          >
-            {text.tabTurismo}
-          </button>
-          <button
-            type="button" role="tab" id="country-tab-community" aria-controls="country-panel"
-            aria-selected={activeTab === 'comunidade'}
-            onClick={() => (session ? setSearchParams({ tab: COMMUNITY_TAB }, { replace: true }) : navigate('/auth', { state: { from: location } }))}
-          >
-            {text.tabCommunity}
-          </button>
-        </div>
-
-        <div
-          id="country-panel"
-          role="tabpanel"
-          aria-labelledby={
-            activeTab === 'comunidade'
-              ? 'country-tab-community'
-              : activeTab === 'turismo'
-                ? 'country-tab-turismo'
-                : 'country-tab-overview'
-          }
-        >
-          {activeTab === 'comunidade' ? (
-            <div className="country-community">
-              <CountryCommunity code={code} countryName={name} text={text} />
-            </div>
-          ) : activeTab === 'turismo' ? (
-            <div className="country-community">
-              <CountryVisitors code={code} countryName={name} text={text} />
-            </div>
-          ) : (
-          <>
-            <nav className="country-index" aria-label={text.sectionsNav}>
-              {index.map(([section, label]) => (
-                <a key={section} href={`#country-${section}`} onClick={goTo(section)} className="country-index-link">{label}</a>
-              ))}
-            </nav>
-
-            <div className="country-layout">
-              <div className="country-main">
-                <section className="country-section country-section--map" aria-label={fill(text.mapLabel, { country: name })}>
-                  <CountryMap code={code} label={fill(text.mapLabel, { country: name })} />
-                </section>
-                {guide && (
-                  <Section id="guide" title={text.practicalGuide} note={text.practicalGuideNote}>
-                    <div className="country-guide-grid">
-                      <GuideCard title={text.costOfLiving}>
-                        <FactRow label={text.monthlySingle}>{value(guide.costOfLiving.monthlySingle)}</FactRow>
-                        <FactRow label={text.monthlyFamily}>{value(guide.costOfLiving.monthlyFamily)}</FactRow>
-                        <FactRow label={text.rentCenter}>{value(guide.costOfLiving.rentCenter)}</FactRow>
-                        <FactRow label={text.rentOutside}>{value(guide.costOfLiving.rentOutside)}</FactRow>
-                      </GuideCard>
-                      <GuideCard title={text.visas}>
-                        <FactRow label={text.visaTypes}>{list(guide.immigrationEase.visaTypes)}</FactRow>
-                        <FactRow label={text.visaDifficulty}>{value(guide.immigrationEase.level)}</FactRow>
-                        <FactRow label={text.processingTime}>{value(guide.immigrationEase.averageTime)}</FactRow>
-                        <FactRow label={text.firstSteps}>{list(guide.immigrationEase.basicRequirements)}</FactRow>
-                      </GuideCard>
-                      <GuideCard title={text.work}>
-                        <FactRow label={text.jobMarket}>{value(guide.jobMarket.ease)}</FactRow>
-                        <FactRow label={text.inDemand}>{list(guide.jobMarket.topAreas)}</FactRow>
-                        <FactRow label={text.salaryRange}>{value(guide.jobMarket.averageSalary)}</FactRow>
-                        <FactRow label={text.workLanguage}>{value(guide.jobMarket.requiredLanguage)}</FactRow>
-                      </GuideCard>
-                      <GuideCard title={text.housing}>
-                        <FactRow label={text.housingAccess}>{value(guide.housing.ease)}</FactRow>
-                        <FactRow label={text.typicalRent}>{value(guide.housing.averagePrice)}</FactRow>
-                        <FactRow label={text.housingHurdles}>{list(guide.housing.mainDifficulties)}</FactRow>
-                      </GuideCard>
-                      <GuideCard title={text.health}>
-                        <FactRow label={text.healthQuality}>{value(guide.healthSystem.quality)}</FactRow>
-                        <FactRow label={text.foreignerAccess}>{value(guide.healthSystem.foreignerAccess)}</FactRow>
-                        <FactRow label={text.insurance}>{guide.healthSystem.needsInsurance ? text.insuranceNeeded : text.insuranceAdvised}</FactRow>
-                      </GuideCard>
-                      <GuideCard title={text.life}>
-                        <FactRow label={text.lifestyle}>{value(guide.qualityOfLife.lifestyle)}</FactRow>
-                        <FactRow label={text.climate}>{value(guide.qualityOfLife.climate)} · {value(guide.weather)}</FactRow>
-                        <FactRow label={text.integration}>{value(guide.qualityOfLife.integration)}</FactRow>
-                        <FactRow label={text.challenges}>{list(guide.realChallenges)}</FactRow>
-                      </GuideCard>
-                    </div>
-                  </Section>
-                )}
-
-                <Section id="recommendations" title={text.recommendations} note={text.recommendationsNote}>
-                  {/* Expandable (the owner, 2026-10-29): the titles read as a checklist; a tap opens the advice. */}
-                  <ol className="ui-card">
-                    {recommendations.map((item, step) => (
-                      <li key={item.id} className="country-step">
-                        <details>
-                          <summary className="ui-list-row country-step-summary">
-                            <span className="country-step-number" aria-hidden="true">{step + 1}</span>
-                            <span className="ui-list-main ui-list-title font-semibold">{item.title}</span>
-                            <ChevronDown className="country-step-chevron" aria-hidden="true" />
-                          </summary>
-                          <p className="country-step-body">{item.body}</p>
-                        </details>
-                      </li>
-                    ))}
-                  </ol>
-                </Section>
-              </div>
-
-              <aside className="country-aside">
-                <Section id="essentials" title={text.essentials}>
-                  <div className="ui-card">
-                    <FactRow label={text.capital}>{capital ?? text.noCapital}</FactRow>
-                    {languages && <FactRow label={text.officialLanguages}>{languages}</FactRow>}
-                    {currencies && <FactRow label={text.currency}>{currencies}</FactRow>}
-                    {facts.callingCode && <FactRow label={text.callingCode}>{facts.callingCode}</FactRow>}
-                    {facts.tld && <FactRow label={text.internetDomain}>{facts.tld}</FactRow>}
-                    {facts.area && <FactRow label={text.area}>{numberFormat.format(facts.area)} km²</FactRow>}
-                    {region && <FactRow label={text.region}>{[region, continentLabel].filter(Boolean).join(' · ')}</FactRow>}
-                    <FactRow label={text.landBorders}>
-                      {facts.borders.length === 0 ? text.noLandBorders : facts.borders.map((neighbour, position) => (
-                        <React.Fragment key={neighbour}>
-                          {position > 0 && ', '}
-                          <Link to={`/countries/${neighbour.toLowerCase()}`} className="font-semibold text-accent hover:text-accent-hover">
-                            {countryByCode(neighbour)?.names[language] ?? neighbour}
-                          </Link>
-                        </React.Fragment>
-                      ))}
-                      {facts.landlocked && <span className="text-muted-foreground"> · {text.landlocked}</span>}
-                    </FactRow>
-                    <FactRow label={text.unMember}>{facts.unMember ? text.yes : text.no}</FactRow>
-                  </div>
-                </Section>
-
-                <Section id="agreements" title={text.agreements}>
-                  <div className="ui-card">
-                    {blocs.length === 0 ? (
-                      <div className="ui-list-row"><span className="ui-list-desc">{text.noAgreements}</span></div>
-                    ) : blocs.map((bloc) => (
-                      <div key={bloc} className="ui-list-row">
-                        <span className="ui-list-main">
-                          <span className="ui-list-title font-semibold">{text.blocs[bloc].name}</span>
-                          <span className="ui-list-desc">{text.blocs[bloc].body}</span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </Section>
-
-                <Section id="sources" title={text.officialSources} note={fill(text.officialSourcesNote, { country: name })}>
-                  {portals.length > 0 && (
-                    <div className="ui-card">
-                      {portals.map((portal) => (
-                        <a key={portal.url} href={safeExternalHref(portal.url)} target="_blank" rel="noopener noreferrer" className="ui-list-row">
-                          <ExternalLink className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
-                          <span className="ui-list-main">
-                            <span className="ui-list-title">{portal.label}</span>
-                            <span className="ui-list-desc">{portal.url.replace(/^https:\/\//, '').replace(/\/$/, '')}</span>
-                          </span>
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                </Section>
-
-                <Section id="himmih" title={text.onHimmih}>
-                  <div className="ui-card">
-                    {[
-                      { to: `/countries/${code.toLowerCase()}?tab=${COMMUNITY_TAB}`, icon: Users, label: text.communities, desc: fill(text.communitiesDesc, { country: name }) },
-                      { to: '/specialists', icon: BadgeCheck, label: text.specialists, desc: text.specialistsDesc },
-                      { to: `/jobs?location=${encodeURIComponent(storedName)}`, icon: Briefcase, label: text.jobs, desc: text.jobsDesc },
-                      { to: `/accommodations?q=${encodeURIComponent(storedName)}`, icon: Home, label: text.accommodation, desc: text.accommodationDesc },
-                      { to: '/my-journey', icon: Route, label: text.myJourney, desc: text.myJourneyDesc },
-                    ].map(({ to, icon: Icon, label, desc }) => (
-                      <Link key={label} to={to} className="ui-list-row">
-                        <Icon className="ui-list-icon" aria-hidden="true" />
-                        <span className="ui-list-main">
-                          <span className="ui-list-title">{label}</span>
-                          <span className="ui-list-desc">{desc}</span>
-                        </span>
-                        <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-                      </Link>
-                    ))}
-                  </div>
-                </Section>
-              </aside>
-            </div>
-          </>
-          )}
-        </div>
-
-        <p className="country-sources">{text.sources}</p>
+        {countryBelowHero}
       </div>
       {createTripDock}
       </div>
