@@ -20,47 +20,42 @@
 
 @theme {
   /* The interface face is the device's own system font — SF Pro on iPhone/Mac, Segoe UI on
-     Windows, Roboto on Android — the system font stack, so the platform reads like the
-     apps its members already know (owner's call). Newsreader stays only where the
-     content itself is typeset: post slides, story polls and the journey report ask for it
-     explicitly through `font-serif` / inline styles. */
+     Windows, Roboto on Android — the public fallback stack behind the major social feed
+     faces (owner's call). Newsreader stays only where the content itself is typeset: post
+     slides, story polls and the journey report ask for it explicitly through `font-serif`
+     / inline styles. */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-serif: "Newsreader", ui-serif, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
-  /* The platform's reading size is 14px on a 20px line. The `.text-base`
-     utility below already said so, but `@apply text-base` reads THIS token, which Tailwind
-     defaults to 16px — so unclassed body text, paragraphs and list items were 16px while
-     every `text-base` element was 14px. One token, one size. */
-  --text-base: calc(0.875rem * var(--a11y-text, 1));
+  /* Feed reading scale (body 15/20, meta 13/16, titles 20/23). `.text-*` utilities below
+     mirror these tokens so `@apply` and responsive variants stay on one size. Every step
+     multiplies by Settings › Acessibilidade › Visão (`--a11y-text` / `--a11y-leading`). */
+  --text-base: calc(0.9375rem * var(--a11y-text, 1));
   --text-base--line-height: calc(1.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1));
-  /* Every other step follows Settings › Acessibilidade › Visão too. The plain `.text-*` classes are
-     the platform's own scale (the utilities block further down); these are what the responsive
-     variants (`sm:text-sm`, `md:text-lg`…) and `@apply` read — Tailwind's sizes, times the member's
-     text size, with line heights that stay a ratio of the size (and open with reading spacing). */
-  --text-xs: calc(0.75rem * var(--a11y-text, 1));
-  --text-xs--line-height: calc(1 / 0.75 * var(--a11y-leading, 1));
-  --text-sm: calc(0.875rem * var(--a11y-text, 1));
-  --text-sm--line-height: calc(1.25 / 0.875 * var(--a11y-leading, 1));
-  --text-lg: calc(1.125rem * var(--a11y-text, 1));
-  --text-lg--line-height: calc(1.75 / 1.125 * var(--a11y-leading, 1));
+  --text-xs: calc(0.6875rem * var(--a11y-text, 1));
+  --text-xs--line-height: calc(0.875rem / 0.6875 * var(--a11y-leading, 1));
+  --text-sm: calc(0.8125rem * var(--a11y-text, 1));
+  --text-sm--line-height: calc(1rem / 0.8125 * var(--a11y-leading, 1));
+  --text-lg: calc(1.0625rem * var(--a11y-text, 1));
+  --text-lg--line-height: calc(1.5rem / 1.0625 * var(--a11y-leading, 1));
   --text-xl: calc(1.25rem * var(--a11y-text, 1));
-  --text-xl--line-height: calc(1.75 / 1.25 * var(--a11y-leading, 1));
-  --text-2xl: calc(1.5rem * var(--a11y-text, 1));
-  --text-2xl--line-height: calc(2 / 1.5 * var(--a11y-leading, 1));
-  --text-3xl: calc(1.875rem * var(--a11y-text, 1));
-  --text-3xl--line-height: calc(2.25 / 1.875 * var(--a11y-leading, 1));
-  --text-4xl: calc(2.25rem * var(--a11y-text, 1));
-  --text-4xl--line-height: calc(2.5 / 2.25 * var(--a11y-leading, 1));
-  --text-5xl: calc(3rem * var(--a11y-text, 1));
+  --text-xl--line-height: calc(1.5rem / 1.25 * var(--a11y-leading, 1));
+  --text-2xl: calc(1.4375rem * var(--a11y-text, 1));
+  --text-2xl--line-height: calc(1.75rem / 1.4375 * var(--a11y-leading, 1));
+  --text-3xl: calc(1.75rem * var(--a11y-text, 1));
+  --text-3xl--line-height: calc(2.125rem / 1.75 * var(--a11y-leading, 1));
+  --text-4xl: calc(1.9375rem * var(--a11y-text, 1));
+  --text-4xl--line-height: calc(2.375rem / 1.9375 * var(--a11y-leading, 1));
+  --text-5xl: calc(2.5rem * var(--a11y-text, 1));
   --text-5xl--line-height: 1;
-  --text-6xl: calc(3.75rem * var(--a11y-text, 1));
+  --text-6xl: calc(3rem * var(--a11y-text, 1));
   --text-6xl--line-height: 1;
-  --text-7xl: calc(4.5rem * var(--a11y-text, 1));
+  --text-7xl: calc(3.75rem * var(--a11y-text, 1));
   --text-7xl--line-height: 1;
-  --text-8xl: calc(6rem * var(--a11y-text, 1));
+  --text-8xl: calc(4.5rem * var(--a11y-text, 1));
   --text-8xl--line-height: 1;
-  --text-9xl: calc(8rem * var(--a11y-text, 1));
+  --text-9xl: calc(6rem * var(--a11y-text, 1));
   --text-9xl--line-height: 1;
   /* A fixed line height (`leading-5`) grows with the letters it holds, so a line is never shorter
      than its text at 200%. */
@@ -454,8 +449,8 @@
   body {
     @apply bg-background text-foreground font-sans text-base;
     font-family: var(--font-sans);
-    /* 14px text on a 20px line — the platform reading scale with iOS's rhythm. */
-    line-height: 1.43;
+    /* 15px on a 20px line — the feed reading rhythm. */
+    line-height: calc(20 / 15);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -496,12 +491,12 @@
   /* Paragraph: regular weight, readable spacing */
   p {
     @apply text-base mb-3;
-    line-height: 1.43;
+    line-height: calc(20 / 15);
   }
 
-  /* Strong/bold text */
+  /* Strong/bold text — feed names and emphasis use 700, not 600. */
   strong, b {
-    @apply font-semibold;
+    @apply font-bold;
   }
 
   /* Links. No automatic hover underline: most `<a>`/`<Link>` elements across the
@@ -521,7 +516,7 @@
   label {
     @apply font-semibold text-sm mb-1 inline-block;
   }
-  /* 16px, not the 14px reading size: iOS Safari zooms the page into any field smaller
+  /* 16px, not the 15px reading size: iOS Safari zooms the page into any field smaller
      than that when it is focused. */
   input, textarea, select {
     font-size: calc(1rem * var(--a11y-text, 1));
@@ -723,33 +718,31 @@ body[data-scroll-pinned] {
   }
 }
 
-/* The platform reading scale: compact 14px reading text, 12px metadata and
-   restrained headings. Keeping the scale here makes every page consistent,
-   including legacy components that still use Tailwind size utilities. */
+/* Feed reading scale: 11 caption · 13 meta · 15 body · 17 lead · 20 title · 23 heading.
+   Titles fluid-clamp on narrow viewports; body/meta stay fixed (× a11y). */
 @layer utilities {
-  .text-xs { font-size: calc(0.75rem * var(--a11y-text, 1)); line-height: calc(1rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-sm { font-size: calc(0.875rem * var(--a11y-text, 1)); line-height: calc(1.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-base { font-size: calc(0.875rem * var(--a11y-text, 1)); line-height: calc(1.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-lg { font-size: calc(1rem * var(--a11y-text, 1)); line-height: calc(1.375rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-xl { font-size: calc(1.125rem * var(--a11y-text, 1)); line-height: calc(1.5rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-2xl { font-size: calc(1.25rem * var(--a11y-text, 1)); line-height: calc(1.625rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-3xl { font-size: calc(1.5rem * var(--a11y-text, 1)); line-height: calc(1.875rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-4xl { font-size: calc(1.75rem * var(--a11y-text, 1)); line-height: calc(2.125rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-5xl { font-size: calc(2rem * var(--a11y-text, 1)); line-height: calc(2.375rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-6xl { font-size: calc(2.25rem * var(--a11y-text, 1)); line-height: calc(2.625rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
+  .text-xs { font-size: calc(0.6875rem * var(--a11y-text, 1)); line-height: calc(0.875rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
+  .text-sm { font-size: calc(0.8125rem * var(--a11y-text, 1)); line-height: calc(1rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
+  .text-base { font-size: calc(0.9375rem * var(--a11y-text, 1)); line-height: calc(1.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
+  .text-lg { font-size: calc(1.0625rem * var(--a11y-text, 1)); line-height: calc(1.5rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
+  .text-xl { font-size: calc(clamp(1.125rem, 2.9vw, 1.25rem) * var(--a11y-text, 1)); line-height: calc(1.5rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
+  .text-2xl { font-size: calc(clamp(1.25rem, 3.4vw, 1.4375rem) * var(--a11y-text, 1)); line-height: calc(1.75rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
+  .text-3xl { font-size: calc(clamp(1.375rem, 4vw, 1.75rem) * var(--a11y-text, 1)); line-height: calc(2.125rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
+  .text-4xl { font-size: calc(clamp(1.5rem, 4.6vw, 1.9375rem) * var(--a11y-text, 1)); line-height: calc(2.375rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
+  .text-5xl { font-size: calc(clamp(1.75rem, 5.5vw, 2.5rem) * var(--a11y-text, 1)); line-height: calc(2.75rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
+  .text-6xl { font-size: calc(clamp(2rem, 6.5vw, 3rem) * var(--a11y-text, 1)); line-height: calc(3.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
 }
 
 /* Remove illegibly small one-off values left in older cards and mobile views.
-   Metadata never drops below 12px. */
+   Caption floor is 11px (feed meta scale). */
 #root :where(
   .fs-6\.5,
   .fs-8\.5,
   .fs-9,
-  .fs-10,
-  .fs-11
+  .fs-10
 ) {
-  font-size: calc(0.75rem * var(--a11y-text, 1)) !important;
-  line-height: calc(1rem * var(--a11y-text, 1) * var(--a11y-leading, 1)) !important;
+  font-size: calc(0.6875rem * var(--a11y-text, 1)) !important;
+  line-height: calc(0.875rem * var(--a11y-text, 1) * var(--a11y-leading, 1)) !important;
 }
 
 /* 13px and 15px are the reference's own label and value sizes (surface.css: `.ui-field-label`,
@@ -973,7 +966,7 @@ a.text-blog-mention:hover {
 #root main :where(h1, h2, h3, h4, h5, h6) {
   font-family: var(--font-sans) !important;
   color: var(--color-foreground);
-  letter-spacing: -0.012em;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
@@ -1038,34 +1031,36 @@ a.text-blog-mention:hover {
 }
 
 #root button {
-  font-size: calc(0.875rem * var(--a11y-text, 1));
+  font-size: calc(0.9375rem * var(--a11y-text, 1));
   line-height: calc(1.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1));
+  font-weight: 700;
 }
 
+/* Page / module titles 20px; lead 17px; section 15px — fluid on narrow viewports. */
 #root h1 {
-  font-size: calc(1.25rem * var(--a11y-text, 1));
-  line-height: 1.25;
+  font-size: calc(clamp(1.125rem, 2.9vw, 1.25rem) * var(--a11y-text, 1));
+  line-height: 1.2;
   font-weight: 700;
 }
 
 #root h2 {
-  font-size: calc(1.0625rem * var(--a11y-text, 1));
-  line-height: 1.35;
-  font-weight: 700;
+  font-size: calc(clamp(1.0625rem, 2.6vw, 1.25rem) * var(--a11y-text, 1));
+  line-height: 1.2;
+  font-weight: 800;
 }
 
 #root h3 {
   font-size: calc(0.9375rem * var(--a11y-text, 1));
-  line-height: 1.35;
-  font-weight: 600;
+  line-height: calc(20 / 15);
+  font-weight: 700;
 }
 
 #root h4,
 #root h5,
 #root h6 {
-  font-size: calc(0.875rem * var(--a11y-text, 1));
-  line-height: 1.35;
-  font-weight: 600;
+  font-size: calc(0.9375rem * var(--a11y-text, 1));
+  line-height: calc(20 / 15);
+  font-weight: 700;
 }
 
 /* Regular interface labels use sentence case. Brand names and technical
