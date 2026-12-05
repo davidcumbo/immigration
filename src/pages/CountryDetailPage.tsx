@@ -210,6 +210,8 @@ export function CountryDetailPage() {
   const list = (raw: string[]) => joinList(raw.map(value), language);
   // The databases keep country names in Portuguese (jobs, accommodation), so the searches use it.
   const storedName = country.names.pt;
+  // Only a still that belongs to this country's capital (MapTiler at capital
+  // coords, or a curated local). Never a hashed pick from another city.
   const heroCover = countryCapitalCoverSrc(code, capital ?? facts.capital);
   const lifestyleRaw = guide?.qualityOfLife.lifestyle?.trim() || '';
   const slogan = (lifestyleRaw ? value(lifestyleRaw) : [region, continentLabel].filter(Boolean).join(' · '))
@@ -258,14 +260,22 @@ export function CountryDetailPage() {
         <PageHeader backTo={session ? '/countries' : '/'} title={name} />
 
         <header className="country-hero" aria-label={name}>
-          <img
-            src={mediaSrc(heroCover)}
-            alt=""
-            className="country-hero-media"
-            loading="eager"
-            decoding="async"
-            referrerPolicy="no-referrer"
-          />
+          {heroCover ? (
+            <img
+              src={mediaSrc(heroCover)}
+              alt=""
+              className="country-hero-media"
+              loading="eager"
+              decoding="async"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="country-hero-media-fallback" aria-hidden>
+              <div className="country-hero-map-fallback">
+                <CountryMap code={code} label={fill(text.mapLabel, { country: name })} />
+              </div>
+            </div>
+          )}
           <div className="country-hero-scrim" aria-hidden />
           <div className="country-hero-actions">
             <button

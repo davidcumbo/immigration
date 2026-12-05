@@ -15,6 +15,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - CSP `img-src` names `api.maptiler.com` again; local `/covers/places-*.webp` stays the fallback when the key or coords are missing
 - Social-proof visitor faces stay on the photo with the place name; no drop shadow around the card
 - Country Destinos hero: full-bleed capital still, centred flag + name + slogan, save/share; quick facts, tabs and sections unchanged
+- Capital cover is country-true: MapTiler at GeoNames capital coords, or a curated local still — never a hashed photo of another city
 
 ## 1.0.350 — Places “Para si” photo rail
 

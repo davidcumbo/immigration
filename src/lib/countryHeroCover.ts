@@ -1,42 +1,61 @@
 /**
- * Atmospheric covers for the Destinos country page hero. Prefer a city-pool
- * still seeded by the capital name so each country gets a stable “capital”
- * look without a per-country photo library. When MapTiler is entitled and
- * coordinates are known later, callers can prefer {@link placeFeedMapsStaticSrc}.
+ * Destinos country-page hero cover for the capital.
+ *
+ * Order:
+ * 1. MapTiler hybrid still centred on the capital's coordinates (same
+ *    `VITE_MAPTILER_KEY` the Pins map used) — always the right city.
+ * 2. A local still only when it is curated for that ISO country (never a
+ *    hashed pick from another capital).
+ * 3. null — the page draws the country outline map / neutral wash instead
+ *    of a wrong city's photograph.
  */
 
-export const COUNTRY_CAPITAL_COVERS = [
-  '/covers/cities-orla-luanda.webp',
-  '/covers/cities-orla-noturna.webp',
-  '/covers/cities-avenida-africana.webp',
-  '/covers/cities-avenida-entardecer.webp',
-  '/covers/cities-chegada-cidade.webp',
-  '/covers/cities-skyline-kinshasa-ilustrado.webp',
-  '/covers/cities-skyline-noturno-mono.webp',
-  '/covers/cities-skyline-nova-iorque-mono.webp',
-  '/covers/places-praca-comercio-lisboa.webp',
-  '/covers/places-porto-douro.webp',
-  '/covers/places-torre-eiffel.webp',
-  '/covers/places-coliseu-poente.webp',
-  '/covers/places-santorini-poente.webp',
-  '/covers/places-monumento-kinshasa.webp',
-  '/covers/places-mercado-nocturno-africa.webp',
-  '/covers/places-rua-festa-brasil.webp',
-] as const;
+import { capitalCoords } from './geo/capitalCoords.generated';
+import { placeFeedMapsStaticSrc } from './placeFeedCover';
 
-function hashKey(value: string): number {
-  let hash = 0;
-  for (let i = 0; i < value.length; i += 1) {
-    hash = ((hash << 5) - hash) + value.charCodeAt(i);
-    hash |= 0;
-  }
-  return Math.abs(hash);
+/**
+ * Local stills that truly depict that country / capital. Adding a path here
+ * for the wrong ISO is a product bug — prefer MapTiler when in doubt.
+ */
+export const COUNTRY_CAPITAL_LOCAL_COVERS: Readonly<Record<string, string>> = Object.freeze({
+  AO: '/covers/cities-orla-luanda.webp',
+  PT: '/covers/places-praca-comercio-lisboa.webp',
+  FR: '/covers/places-torre-eiffel.webp',
+  IT: '/covers/places-coliseu-poente.webp',
+  BR: '/covers/places-rua-festa-brasil.webp',
+  CD: '/covers/cities-skyline-kinshasa-ilustrado.webp',
+  CG: '/covers/places-monumento-kinshasa.webp',
+  US: '/covers/cities-skyline-nova-iorque-mono.webp',
+  GR: '/covers/places-santorini-poente.webp',
+});
+
+export function countryCapitalLocalCoverSrc(code: string): string | null {
+  const iso = code.trim().toUpperCase();
+  return COUNTRY_CAPITAL_LOCAL_COVERS[iso] ?? null;
 }
 
-/** Stable capital cover for a country — same seed → same still across visits. */
-export function countryCapitalCoverSrc(code: string, capitalName: string | null | undefined): string {
-  const iso = code.trim().toUpperCase() || 'XX';
-  const capital = (capitalName ?? '').trim().toLowerCase() || 'capital';
-  const seed = `${iso}:${capital}`;
-  return COUNTRY_CAPITAL_COVERS[hashKey(seed) % COUNTRY_CAPITAL_COVERS.length];
+/**
+ * Cover URL for the country's capital, or null when none is country-true.
+ * Callers must not invent a substitute from another country's photo.
+ */
+export function countryCapitalCoverSrc(
+  code: string,
+  _capitalName?: string | null,
+  options?: { maptilerKey?: string | null },
+): string | null {
+  const iso = code.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(iso)) return null;
+
+  const coords = capitalCoords(iso);
+  if (coords) {
+    const [lat, lon] = coords;
+    const maps = placeFeedMapsStaticSrc({
+      lat,
+      lon,
+      key: options?.maptilerKey,
+    });
+    if (maps) return maps;
+  }
+
+  return countryCapitalLocalCoverSrc(iso);
 }
