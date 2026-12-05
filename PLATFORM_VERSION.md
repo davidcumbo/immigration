@@ -14,6 +14,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Map and globe flag pins: stricter area-by-zoom, wider collision, hard cap, front-hemisphere only, and only inside the visible map above the sheet — no stacks or ghost flags
 - Off pins use `visibility: hidden` (opacity alone left faint ghosts); base-map place labels stay off under Destinos pins
 - Desktop: down arrow to the right of the cover runs the same pull as on the phone; from the second step an up arrow returns the cover
+- Desktop pull stays on the **country page** (same layout and measures) — never swaps to a separate fullscreen interface
 
 ## 1.0.361 — Destinos vivid satellite
 

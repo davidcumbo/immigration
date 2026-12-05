@@ -175,6 +175,8 @@ export function CountryDetailPage() {
   const [pullPx, setPullPx] = React.useState(0);
   /** Mount the globe under the profile as soon as a pull starts (so the map is visible, not black). */
   const [pullMapArmed, setPullMapArmed] = React.useState(false);
+  /** Computer layout: pull stays on the country page — never a separate fullscreen interface. */
+  const [desktopLayout, setDesktopLayout] = React.useState(false);
   const pullStartY = React.useRef<number | null>(null);
   const pullDragging = React.useRef(false);
   const pullLastPx = React.useRef(0);
@@ -185,9 +187,20 @@ export function CountryDetailPage() {
   const sheetBodyRef = React.useRef<HTMLDivElement | null>(null);
   const sheetRef = React.useRef<HTMLDivElement | null>(null);
   const sheetSnapRef = React.useRef<GlobeSheetSnap>('full');
+  const desktopLayoutRef = React.useRef(false);
   /** Pin tap on the globe: keep the sheet open while the country route changes. */
   const keepGlobeOpenOnNavigate = React.useRef(false);
   sheetSnapRef.current = sheetSnap;
+  desktopLayoutRef.current = desktopLayout;
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setDesktopLayout(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   const savedCountryQuery = useQuery({
     ...sensitiveQueryOptions(),
@@ -307,6 +320,7 @@ export function CountryDetailPage() {
   }, [globeOpen, code]);
 
   // Non-passive listeners: the whole country card translates; browser must not steal the gesture as scroll.
+  // Computer uses the same settle on pointer drag — still on the country page (no interface swap).
   // Must stay above early returns (hooks order).
   React.useEffect(() => {
     if (!globeOpen) return undefined;
@@ -314,30 +328,28 @@ export function CountryDetailPage() {
     if (!el) return undefined;
     let lastDragY = 0;
     const baseOffsetPx = (snap: GlobeSheetSnap) => sheetOffsetPx(snap, window.innerHeight);
-    const onStart = (event: TouchEvent) => {
-      if (event.touches.length !== 1) return;
+    const beginDrag = (clientY: number, target: EventTarget | null) => {
       const body = sheetBodyRef.current;
-      if (body && event.target instanceof Node && body.contains(event.target) && body.scrollTop > 0) {
+      if (body && target instanceof Node && body.contains(target) && body.scrollTop > 0) {
         sheetStartY.current = null;
         return;
       }
-      sheetStartY.current = event.touches[0].clientY;
+      sheetStartY.current = clientY;
       sheetDragging.current = false;
       sheetStartSnap.current = sheetSnapRef.current;
       lastDragY = 0;
     };
-    const onMove = (event: TouchEvent) => {
-      if (sheetStartY.current == null || event.touches.length !== 1) return;
-      const delta = event.touches[0].clientY - sheetStartY.current;
+    const moveDrag = (clientY: number, cancelableEvent?: Event) => {
+      if (sheetStartY.current == null) return;
+      const delta = clientY - sheetStartY.current;
       if (!sheetDragging.current && Math.abs(delta) < 8) return;
       sheetDragging.current = true;
-      // Finger down → card down; clamp so the card cannot fly above the top.
       const start = baseOffsetPx(sheetStartSnap.current);
       lastDragY = Math.round(Math.max(-start, delta));
       setSheetDragY(lastDragY);
-      if (event.cancelable) event.preventDefault();
+      if (cancelableEvent?.cancelable) cancelableEvent.preventDefault();
     };
-    const onEnd = () => {
+    const endDrag = () => {
       if (!sheetDragging.current || sheetStartY.current == null) {
         sheetStartY.current = null;
         sheetDragging.current = false;
@@ -366,17 +378,46 @@ export function CountryDetailPage() {
       sheetStartY.current = null;
       sheetDragging.current = false;
     };
-    el.addEventListener('touchstart', onStart, { passive: true });
-    el.addEventListener('touchmove', onMove, { passive: false });
-    el.addEventListener('touchend', onEnd);
-    el.addEventListener('touchcancel', onEnd);
-    return () => {
-      el.removeEventListener('touchstart', onStart);
-      el.removeEventListener('touchmove', onMove);
-      el.removeEventListener('touchend', onEnd);
-      el.removeEventListener('touchcancel', onEnd);
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      beginDrag(event.touches[0].clientY, event.target);
     };
-  }, [globeOpen]);
+    const onTouchMove = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      moveDrag(event.touches[0].clientY, event);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'touch' || event.button !== 0) return;
+      beginDrag(event.clientY, event.target);
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      if (sheetStartY.current == null) return;
+      moveDrag(event.clientY, event);
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      endDrag();
+    };
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', endDrag);
+    el.addEventListener('touchcancel', endDrag);
+    el.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', endDrag);
+      el.removeEventListener('touchcancel', endDrag);
+      el.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, [globeOpen, desktopLayout]);
 
   // On its own path the page owns the head (App's usePageTitle leaves /countries/<code> alone): the
   // same title, canonical, share card and Country data the server wrote into the static page, in the
@@ -583,13 +624,16 @@ export function CountryDetailPage() {
     </div>
   );
 
+  // Phone sheet uses in-sheet capa; computer keeps the page capa measures.
+  const heroInSheet = globeOpen && !desktopLayout;
+
   const heroBlock = (
     <div className="country-hero-wrap">
       <header
-        className={`country-hero${globeOpen ? ' country-hero--in-sheet' : ''}`}
+        className={`country-hero${heroInSheet ? ' country-hero--in-sheet' : ''}`}
         aria-label={name}
       >
-        {globeOpen && sheetSnap !== 'full' ? <div className="country-hero-handle" aria-hidden /> : null}
+        {heroInSheet && sheetSnap !== 'full' ? <div className="country-hero-handle" aria-hidden /> : null}
         <div className="country-hero-photo">
           {heroCover ? (
             <img
@@ -870,22 +914,27 @@ export function CountryDetailPage() {
     </>
   );
 
-  if (globeOpen) {
-    const sheetDraggingLive = sheetDragY !== 0;
-    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const settledSnap = sheetDragY !== 0 ? settleDestinosSheet(liveSheetTranslateY, vh) : sheetSnap;
-    const modeSnap = settledSnap === 'close' ? 'mini' : settledSnap;
-    const sheetModeClass = modeSnap === 'full'
-      ? ' country-globe-sheet--full'
-      : modeSnap === 'mini'
-        ? ' country-globe-sheet--mini'
-        : ' country-globe-sheet--peek';
+  const sheetDraggingLive = sheetDragY !== 0;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const settledSnap = (globeOpen && sheetDragY !== 0)
+    ? settleDestinosSheet(liveSheetTranslateY, vh)
+    : sheetSnap;
+  const modeSnap = settledSnap === 'close' ? 'mini' : settledSnap;
+  const sheetModeClass = modeSnap === 'full'
+    ? ' country-globe-sheet--full'
+    : modeSnap === 'mini'
+      ? ' country-globe-sheet--mini'
+      : ' country-globe-sheet--peek';
+  const globeSheetCoverVh = modeSnap === 'full' ? 0 : modeSnap === 'mini' ? SHEET_MINI_VH : SHEET_PEEK_VH;
+
+  // Phone only: fullscreen Destinos stage. Computer keeps the country page layout.
+  if (globeOpen && !desktopLayout) {
     return (
       <div className="country-globe-stage" data-always-dark>
         <DestinosGlobe
           activeCode={code}
           language={language}
-          sheetCoverVh={modeSnap === 'full' ? 0 : modeSnap === 'mini' ? SHEET_MINI_VH : SHEET_PEEK_VH}
+          sheetCoverVh={globeSheetCoverVh}
           onSelectCountry={(next) => {
             if (next.toUpperCase() === code.toUpperCase()) return;
             keepGlobeOpenOnNavigate.current = true;
@@ -914,24 +963,57 @@ export function CountryDetailPage() {
     ? Math.round(Math.min(28, 6 + (pullPx / HERO_PULL_MAX) * 22))
     : 0;
 
-  return (
-    <div className={`country-page-shell min-h-screen bg-background text-foreground${pullPx > 0 ? ' country-page-shell--pulling' : ''}`}>
-      {/* Globe under the profile — visible while pulling the whole card down (not a black void). */}
-      {(pullMapArmed || pullPx > 0) ? (
-        <div className="country-pull-globe" aria-hidden>
-          <DestinosGlobe activeCode={code} language={language} />
-        </div>
-      ) : null}
-      <div
-        ref={pageCardRef}
-        className="country-page-card"
-        style={pullPx > 0 ? {
+  const desktopGlobeOpen = globeOpen && desktopLayout;
+  const showUnderGlobe = desktopGlobeOpen || pullMapArmed || pullPx > 0;
+  const pageCardStyle: React.CSSProperties | undefined = desktopGlobeOpen
+    ? { transform: `translate3d(0, ${liveSheetTranslateY}px, 0)` }
+    : pullPx > 0
+      ? {
           transform: `translate3d(0, ${pullPx}px, 0)`,
           borderRadius: `${pullCornerRadius}px ${pullCornerRadius}px 0 0`,
           ['--country-pull-radius' as string]: `${pullCornerRadius}px`,
-        } : undefined}
+        }
+      : undefined;
+
+  return (
+    <div
+      className={[
+        'country-page-shell min-h-screen bg-background text-foreground',
+        pullPx > 0 ? ' country-page-shell--pulling' : '',
+        desktopGlobeOpen ? ' country-page-shell--globe' : '',
+      ].join('')}
+    >
+      {/* Globe under the profile — same country page on computer; never a second interface. */}
+      {showUnderGlobe ? (
+        <div className={`country-pull-globe${desktopGlobeOpen ? ' country-pull-globe--live' : ''}`} aria-hidden={desktopGlobeOpen ? undefined : true}>
+          <DestinosGlobe
+            activeCode={code}
+            language={language}
+            sheetCoverVh={desktopGlobeOpen ? globeSheetCoverVh : SHEET_PEEK_VH}
+            onSelectCountry={desktopGlobeOpen ? ((next) => {
+              if (next.toUpperCase() === code.toUpperCase()) return;
+              keepGlobeOpenOnNavigate.current = true;
+              navigate(countryPagePath(next));
+            }) : undefined}
+          />
+        </div>
+      ) : null}
+      <div
+        ref={(node) => {
+          pageCardRef.current = node;
+          if (desktopLayout) sheetRef.current = node;
+        }}
+        className={[
+          'country-page-card',
+          desktopGlobeOpen ? ` country-page-card--globe${sheetModeClass}` : '',
+          desktopGlobeOpen && sheetDraggingLive ? ' country-globe-sheet--dragging' : '',
+        ].join('')}
+        style={pageCardStyle}
       >
-      <div className="country-page relative z-10 mx-auto px-1 pb-36 sm:px-4">
+      <div
+        className="country-page relative z-10 mx-auto px-1 pb-36 sm:px-4"
+        ref={desktopGlobeOpen ? sheetBodyRef : undefined}
+      >
         {heroBlock}
         {countryBelowHero}
       </div>

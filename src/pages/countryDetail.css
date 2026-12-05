@@ -16,6 +16,33 @@
   overflow: hidden;
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
 }
+/* Computer: map/globe under the same country page — never a separate fullscreen interface. */
+.country-page-shell--globe {
+  min-height: 100vh;
+}
+.country-page-shell--globe .country-pull-globe,
+.country-pull-globe--live {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: auto;
+  background: #000;
+}
+.country-page-shell--globe .country-page-card--globe {
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+  border-radius: 24px 24px 0 0;
+}
+.country-page-shell--globe .country-globe-sheet--dragging {
+  transition: none;
+}
+.country-page-shell--globe .country-globe-sheet--mini .country-hero-brand {
+  opacity: 0;
+  pointer-events: none;
+}
+.country-page-shell--globe .country-globe-sheet--mini .country-page {
+  opacity: 0.04;
+  pointer-events: none;
+}
 /* While pulling, the capa’s top corners follow the card radius (curve grows with the pull). */
 .country-page-shell--pulling .country-hero {
   border-radius: var(--country-pull-radius, 22px) var(--country-pull-radius, 22px) 0 0;
