@@ -186,6 +186,10 @@ describe('Destinos: a country\'s page', () => {
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-create-dock');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('destinos-country-line');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('#1d9bf0');
+    // Globe pins: only in-view + larger countries until zoomed in.
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('chooseVisibleDestinosPins');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('syncGlobePinVisibility');
+    expect(readSource('src/lib/destinosGlobePins.ts')).toContain('minAreaForGlobeZoom');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--full');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('pullCornerRadius');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('--country-pull-radius');

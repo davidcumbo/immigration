@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.358** |
-| **Name** | **Destinos peek facts over capa** |
+| **Version** | **1.0.359** |
+| **Name** | **Destinos globe mini + clean map** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.359 — Destinos globe mini + clean map
+
+- Flag pins on the Destinos globe show only countries **in the current view**, preferring **larger** countries at low zoom
+- Zooming in reveals smaller countries; screen spacing avoids stacked flags
+- Active country pin always stays visible
 
 ## 1.0.358 — Destinos peek facts over capa
 
