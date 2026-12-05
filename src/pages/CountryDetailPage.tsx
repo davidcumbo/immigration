@@ -33,6 +33,7 @@ import { CountryVisitors } from '../components/countries/CountryVisitors';
 import { CountryMap } from '../components/countries/CountryMap';
 import { DestinosGlobe } from '../components/countries/DestinosGlobe';
 import { CountryFlag } from '../components/ui/CountryFlag';
+import { SHEET_FREE_OVERVIEW_VH } from '../lib/destinosGlobeCamera';
 import {
   SHEET_MINI_VH,
   SHEET_PEEK_VH,
@@ -181,6 +182,7 @@ export function CountryDetailPage() {
   const pullDragging = React.useRef(false);
   const pullLastPx = React.useRef(0);
   const pageCardRef = React.useRef<HTMLDivElement | null>(null);
+  const stageRef = React.useRef<HTMLDivElement | null>(null);
   const sheetStartY = React.useRef<number | null>(null);
   const sheetDragging = React.useRef(false);
   const sheetStartSnap = React.useRef<GlobeSheetSnap>('full');
@@ -327,7 +329,7 @@ export function CountryDetailPage() {
     const el = sheetRef.current;
     if (!el) return undefined;
     let lastDragY = 0;
-    const baseOffsetPx = (snap: GlobeSheetSnap) => sheetOffsetPx(snap, window.innerHeight);
+    const baseOffsetPx = (snap: GlobeSheetSnap) => sheetOffsetPx(snap, sheetViewportHeight());
     const beginDrag = (clientY: number, target: EventTarget | null) => {
       const body = sheetBodyRef.current;
       if (body && target instanceof Node && body.contains(target) && body.scrollTop > 0) {
@@ -360,7 +362,7 @@ export function CountryDetailPage() {
       // Swipe up to full → same country page with cover at the top (never a second truncated page).
       const from = sheetStartSnap.current;
       const finalY = baseOffsetPx(from) + lastDragY;
-      const next = settleDestinosSheet(finalY, window.innerHeight);
+      const next = settleDestinosSheet(finalY, sheetViewportHeight());
       if (next === 'close') {
         setGlobeOpen(false);
         setSheetSnap('peek');
@@ -532,13 +534,9 @@ export function CountryDetailPage() {
     if (sheetSnap === 'peek') setSheetSnap('mini');
   };
 
-  /** Desktop: reverse the pull — mini → peek → page. */
+  /** From the last pull (mini), up restores the cover all the way to the top. */
   const slideCoverUp = () => {
     if (!globeOpen) return;
-    if (sheetSnap === 'mini') {
-      setSheetSnap('peek');
-      return;
-    }
     closeGlobe();
   };
 
@@ -565,13 +563,22 @@ export function CountryDetailPage() {
     navigate('/my-journey', { state: start });
   };
 
-  // Whole country card: fixed height, translateY moves capa + facts together.
+  /** Desktop: offsets use the page stage height so pull stays inside the container. */
+  const sheetViewportHeight = () => {
+    if (desktopLayoutRef.current && stageRef.current?.clientHeight) {
+      return stageRef.current.clientHeight;
+    }
+    return typeof window !== 'undefined' ? window.innerHeight : 800;
+  };
+
+  // Whole country card: translateY moves capa + facts together (phone: window; desktop: stage).
   const liveSheetTranslateY = (() => {
     if (!globeOpen || typeof window === 'undefined') return 0;
     const snap = sheetDragY !== 0 ? sheetStartSnap.current : sheetSnap;
-    const base = sheetOffsetPx(snap, window.innerHeight);
+    const vh = sheetViewportHeight();
+    const base = sheetOffsetPx(snap, vh);
     if (sheetDragY === 0) return base;
-    return Math.max(0, Math.min(window.innerHeight * 1.08, base + sheetDragY));
+    return Math.max(0, Math.min(vh * 1.08, base + sheetDragY));
   })();
 
   const index: Array<[SectionId, string]> = [
@@ -596,8 +603,11 @@ export function CountryDetailPage() {
     </div>
   );
 
+  // Rail rides with the cover at peek; on the last pull (mini) the cover leaves and a free up control appears.
   const showCoverDown = !globeOpen || sheetSnap === 'peek';
-  const showCoverUp = globeOpen && (sheetSnap === 'peek' || sheetSnap === 'mini');
+  const showCoverUp = globeOpen && sheetSnap === 'peek';
+  // Computer only: last pull hides the cover, so the up control floats over the free globe.
+  const showMiniUpFab = desktopLayout && globeOpen && sheetSnap === 'mini';
 
   const coverRail = (
     <div className="country-cover-rail" aria-label={t('destinationCountries') || 'Destinos'}>
@@ -623,6 +633,17 @@ export function CountryDetailPage() {
       ) : null}
     </div>
   );
+
+  const miniUpFab = showMiniUpFab ? (
+    <button
+      type="button"
+      className="country-globe-up-fab"
+      aria-label={t('back') || 'Voltar para cima'}
+      onClick={slideCoverUp}
+    >
+      <ChevronUp size={24} aria-hidden />
+    </button>
+  ) : null;
 
   // Phone sheet uses in-sheet capa; computer keeps the page capa measures.
   const heroInSheet = globeOpen && !desktopLayout;
@@ -915,7 +936,7 @@ export function CountryDetailPage() {
   );
 
   const sheetDraggingLive = sheetDragY !== 0;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const vh = sheetViewportHeight();
   const settledSnap = (globeOpen && sheetDragY !== 0)
     ? settleDestinosSheet(liveSheetTranslateY, vh)
     : sheetSnap;
@@ -925,7 +946,16 @@ export function CountryDetailPage() {
     : modeSnap === 'mini'
       ? ' country-globe-sheet--mini'
       : ' country-globe-sheet--peek';
-  const globeSheetCoverVh = modeSnap === 'full' ? 0 : modeSnap === 'mini' ? SHEET_MINI_VH : SHEET_PEEK_VH;
+  const desktopGlobeOpen = globeOpen && desktopLayout;
+  const desktopMiniFree = desktopGlobeOpen && modeSnap === 'mini';
+  // Desktop last pull: free overview (no sheet pad) so the globe sits centred, never under a card.
+  const globeSheetCoverVh = desktopMiniFree
+    ? SHEET_FREE_OVERVIEW_VH
+    : modeSnap === 'full'
+      ? 0
+      : modeSnap === 'mini'
+        ? SHEET_MINI_VH
+        : SHEET_PEEK_VH;
 
   // Phone only: fullscreen Destinos stage. Computer keeps the country page layout.
   if (globeOpen && !desktopLayout) {
@@ -963,17 +993,23 @@ export function CountryDetailPage() {
     ? Math.round(Math.min(28, 6 + (pullPx / HERO_PULL_MAX) * 22))
     : 0;
 
-  const desktopGlobeOpen = globeOpen && desktopLayout;
   const showUnderGlobe = desktopGlobeOpen || pullMapArmed || pullPx > 0;
-  const pageCardStyle: React.CSSProperties | undefined = desktopGlobeOpen
-    ? { transform: `translate3d(0, ${liveSheetTranslateY}px, 0)` }
-    : pullPx > 0
-      ? {
-          transform: `translate3d(0, ${pullPx}px, 0)`,
-          borderRadius: `${pullCornerRadius}px ${pullCornerRadius}px 0 0`,
-          ['--country-pull-radius' as string]: `${pullCornerRadius}px`,
-        }
-      : undefined;
+  const pageCardStyle: React.CSSProperties | undefined = desktopMiniFree
+    ? {
+        // Last pull on computer: cover leaves completely — globe stays free in the centre.
+        transform: 'translate3d(0, 110%, 0)',
+        visibility: 'hidden',
+        pointerEvents: 'none',
+      }
+    : desktopGlobeOpen
+      ? { transform: `translate3d(0, ${liveSheetTranslateY}px, 0)` }
+      : pullPx > 0
+        ? {
+            transform: `translate3d(0, ${pullPx}px, 0)`,
+            borderRadius: `${pullCornerRadius}px ${pullCornerRadius}px 0 0`,
+            ['--country-pull-radius' as string]: `${pullCornerRadius}px`,
+          }
+        : undefined;
 
   return (
     <div
@@ -981,43 +1017,53 @@ export function CountryDetailPage() {
         'country-page-shell min-h-screen bg-background text-foreground',
         pullPx > 0 ? ' country-page-shell--pulling' : '',
         desktopGlobeOpen ? ' country-page-shell--globe' : '',
+        desktopMiniFree ? ' country-page-shell--globe-free' : '',
       ].join('')}
     >
-      {/* Globe under the profile — same country page on computer; never a second interface. */}
-      {showUnderGlobe ? (
-        <div className={`country-pull-globe${desktopGlobeOpen ? ' country-pull-globe--live' : ''}`} aria-hidden={desktopGlobeOpen ? undefined : true}>
-          <DestinosGlobe
-            activeCode={code}
-            language={language}
-            sheetCoverVh={desktopGlobeOpen ? globeSheetCoverVh : SHEET_PEEK_VH}
-            onSelectCountry={desktopGlobeOpen ? ((next) => {
-              if (next.toUpperCase() === code.toUpperCase()) return;
-              keepGlobeOpenOnNavigate.current = true;
-              navigate(countryPagePath(next));
-            }) : undefined}
-          />
+      {/*
+        Desktop: globe + pull stay inside this stage (same max-width as the country page).
+        Phone pull still uses a fixed underlay via .country-pull-globe when not desktop.
+      */}
+      <div className="country-page-stage" ref={stageRef}>
+        {showUnderGlobe ? (
+          <div
+            className={`country-pull-globe${desktopGlobeOpen || desktopLayout ? ' country-pull-globe--live' : ''}`}
+            aria-hidden={desktopGlobeOpen ? undefined : true}
+          >
+            <DestinosGlobe
+              activeCode={code}
+              language={language}
+              sheetCoverVh={desktopGlobeOpen ? globeSheetCoverVh : SHEET_PEEK_VH}
+              onSelectCountry={desktopGlobeOpen ? ((next) => {
+                if (next.toUpperCase() === code.toUpperCase()) return;
+                keepGlobeOpenOnNavigate.current = true;
+                navigate(countryPagePath(next));
+              }) : undefined}
+            />
+          </div>
+        ) : null}
+        {desktopMiniFree ? miniUpFab : null}
+        <div
+          ref={(node) => {
+            pageCardRef.current = node;
+            if (desktopLayout) sheetRef.current = node;
+          }}
+          className={[
+            'country-page-card',
+            desktopGlobeOpen ? ` country-page-card--globe${sheetModeClass}` : '',
+            desktopGlobeOpen && sheetDraggingLive ? ' country-globe-sheet--dragging' : '',
+          ].join('')}
+          style={pageCardStyle}
+        >
+          <div
+            className="country-page relative z-10 mx-auto px-1 pb-36 sm:px-4"
+            ref={desktopGlobeOpen ? sheetBodyRef : undefined}
+          >
+            {heroBlock}
+            {countryBelowHero}
+          </div>
+          {!desktopMiniFree ? createTripDock : null}
         </div>
-      ) : null}
-      <div
-        ref={(node) => {
-          pageCardRef.current = node;
-          if (desktopLayout) sheetRef.current = node;
-        }}
-        className={[
-          'country-page-card',
-          desktopGlobeOpen ? ` country-page-card--globe${sheetModeClass}` : '',
-          desktopGlobeOpen && sheetDraggingLive ? ' country-globe-sheet--dragging' : '',
-        ].join('')}
-        style={pageCardStyle}
-      >
-      <div
-        className="country-page relative z-10 mx-auto px-1 pb-36 sm:px-4"
-        ref={desktopGlobeOpen ? sheetBodyRef : undefined}
-      >
-        {heroBlock}
-        {countryBelowHero}
-      </div>
-      {createTripDock}
       </div>
     </div>
   );

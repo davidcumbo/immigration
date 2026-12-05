@@ -16,32 +16,90 @@
   overflow: hidden;
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
 }
-/* Computer: map/globe under the same country page — never a separate fullscreen interface. */
-.country-page-shell--globe {
-  min-height: 100vh;
+/*
+ * Destinos page stage — on computer, same width as the country column so globe
+ * + pull never go fullscreen behind the sidebar.
+ */
+.country-page-stage {
+  position: relative;
+  width: 100%;
 }
-.country-page-shell--globe .country-pull-globe,
-.country-pull-globe--live {
+@media (min-width: 1024px) {
+  .country-page-stage {
+    max-width: 68rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .country-page-shell--globe .country-page-stage,
+  .country-page-shell--pulling .country-page-stage {
+    min-height: min(100vh, 920px);
+    overflow: hidden;
+    border-radius: 24px;
+    background: #000;
+  }
+  /* Contained globe — never position:fixed inside the desktop stage. */
+  .country-page-stage .country-pull-globe,
+  .country-page-stage .country-pull-globe--live {
+    position: absolute !important;
+    inset: 0;
+    z-index: 1;
+    pointer-events: auto;
+    background: #000;
+    border-radius: inherit;
+  }
+  .country-page-shell--globe .country-page-card--globe {
+    position: relative;
+    z-index: 2;
+    min-height: 100%;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+    border-radius: 24px 24px 0 0;
+  }
+  .country-page-shell--globe .country-globe-sheet--dragging {
+    transition: none;
+  }
+  /* Last pull: cover leaves the stage; globe free and centred inside the container. */
+  .country-page-shell--globe-free .country-page-stage {
+    min-height: min(100vh, 920px);
+  }
+  .country-page-shell--globe-free .country-pull-globe--live {
+    z-index: 2;
+    pointer-events: auto;
+  }
+  .country-page-shell--globe-free .country-page-card--globe {
+    box-shadow: none;
+  }
+}
+.country-globe-up-fab {
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: auto;
-  background: #000;
+  left: 50%;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(19, 19, 21, 0.92);
+  color: #fff;
+  cursor: pointer;
+  transform: translateX(-50%);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-tap-highlight-color: transparent;
 }
-.country-page-shell--globe .country-page-card--globe {
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
-  border-radius: 24px 24px 0 0;
+.country-globe-stage .country-globe-up-fab {
+  position: fixed;
 }
-.country-page-shell--globe .country-globe-sheet--dragging {
-  transition: none;
+.country-globe-up-fab:hover {
+  background: var(--color-accent, #1d9bf0);
+  border-color: var(--color-accent, #1d9bf0);
+  color: var(--color-accent-text, #000);
 }
-.country-page-shell--globe .country-globe-sheet--mini .country-hero-brand {
-  opacity: 0;
-  pointer-events: none;
-}
-.country-page-shell--globe .country-globe-sheet--mini .country-page {
-  opacity: 0.04;
-  pointer-events: none;
+.country-globe-up-fab:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 /* While pulling, the capa’s top corners follow the card radius (curve grows with the pull). */
 .country-page-shell--pulling .country-hero {

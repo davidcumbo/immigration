@@ -18,10 +18,11 @@ describe('zoomForCountryArea', () => {
 });
 
 describe('isGlobeOverviewSheet', () => {
-  it('treats the mini (second pull) as the space-globe overview', () => {
+  it('treats mini and free-overview as the space globe', () => {
     expect(isGlobeOverviewSheet(SHEET_MINI_VH)).toBe(true);
     expect(isGlobeOverviewSheet(SHEET_PEEK_VH)).toBe(false);
     expect(isGlobeOverviewSheet(0)).toBe(false);
+    expect(isGlobeOverviewSheet(-1)).toBe(true);
     expect(GLOBE_OVERVIEW_ZOOM).toBeLessThan(2.5);
   });
 });

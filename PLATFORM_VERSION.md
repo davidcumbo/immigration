@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.362** |
-| **Name** | **Destinos pin declutter** |
+| **Version** | **1.0.363** |
+| **Name** | **Destinos desktop free globe** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.363 — Destinos desktop free globe
+
+- Last pull on computer: cover leaves completely so the globe sits **free in the centre** (never under a card)
+- Up arrow on that last pull restores the cover all the way to the top
+- Desktop Destinos pull/globe stays **inside the country page container** (responsive column) — never fullscreen behind the sidebar
 
 ## 1.0.362 — Destinos pin declutter
 
