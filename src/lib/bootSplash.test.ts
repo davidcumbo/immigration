@@ -23,27 +23,17 @@ describe('index.html launch screen', () => {
     expect(script).toBeLessThan(html.search(/^\s*<body>/m));
     expect(headers).toMatch(/\/boot-splash\.js\n\s+Cache-Control: public, max-age=0, must-revalidate/);
   });
-  it('shows the header mark, the name HIMMIH TRIP, and a dense passport page-fan under the logo', () => {
+  it('shows the header mark, the name HIMMIH TRIP, and four bouncing dots while waiting', () => {
     expect(html).toContain('boot-splash-mark');
     expect(html).toContain('src="/src/assets/images/himmih-icon-hd.png"');
     expect(html).toContain('<p>HIMMIH TRIP</p>');
-    expect(html).toContain('boot-splash-passport');
-    expect(html).toContain('boot-splash-passport-canvas');
-    expect(html).toContain('boot-splash-passport-fan.js');
-    expect(html).toContain('#boot-splash[data-boot-waiting]');
+    expect(html).toContain('boot-splash-dots');
+    expect(html).toContain('#boot-splash[data-boot-waiting] .boot-splash-dots');
+    expect(html).toContain('@keyframes boot-splash-dot');
+    expect(html).toMatch(/boot-splash-dots[\s\S]*?<span><\/span><span><\/span><span><\/span><span><\/span>/);
     expect(html).not.toContain('boot-splash-progress');
-    expect(html).not.toContain('boot-splash-passport-still');
-  });
-});
-
-describe('public/boot-splash-passport-fan.js', () => {
-  const fan = readFileSync(resolve(__dirname, '../../public/boot-splash-passport-fan.js'), 'utf8');
-  it('paints one open wine passport from the owner fan asset for the processing wait', () => {
-    expect(fan).toContain('data-boot-waiting');
-    expect(fan).toContain('requestAnimationFrame');
-    expect(fan).toContain('boot-splash-passport-open.png');
-    expect(fan).toContain('Continuous esfolhar');
-    expect(readFileSync(resolve(__dirname, '../../public/boot-splash-passport-open.png')).length).toBeGreaterThan(1000);
+    expect(html).not.toContain('boot-splash-passport');
+    expect(html).not.toContain('boot-splash-passport-fan.js');
   });
 });
 
@@ -96,7 +86,7 @@ describe('public/boot-splash.js', () => {
 describe('boot splash home-feed hold', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    document.body.innerHTML = '<div id="boot-splash"><div class="boot-splash-passport"></div></div>';
+    document.body.innerHTML = '<div id="boot-splash"><div class="boot-splash-dots"></div></div>';
   });
   afterEach(() => {
     vi.useRealTimers();

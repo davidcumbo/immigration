@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.367** |
-| **Name** | **Boot splash wine passport fan** |
+| **Version** | **1.0.368** |
+| **Name** | **Boot splash processing dots** |
 | **Declared** | 2026-12-05
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.368 — Boot splash processing dots
+
+- Removes the passport page-fan from the standalone/native boot splash
+- Processing wait (`data-boot-waiting`) shows **four thick bouncing dots** under the logo (Panfilo.ai for Business rhythm, vertical hop)
+- Pure CSS in `index.html` — no passport canvas script or PNG
 
 ## 1.0.367 — Boot splash wine passport fan
 

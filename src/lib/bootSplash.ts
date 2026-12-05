@@ -1,11 +1,11 @@
 /**
  * index.html's static #boot-splash (standalone / native launch only).
  *
- * On HIMMIH social cold start the splash stays up with a dense passport
- * page-fan (“esfolhar”) under the logo until the Home feed has painted at
- * least two items (or settled empty / error / a non-home route), so the
- * member does not land on a skeleton and wait. The fan runs for the whole
- * processing wait (`data-boot-waiting`).
+ * On HIMMIH social cold start the splash stays up with four thick bouncing
+ * dots under the logo until the Home feed has painted at least two items
+ * (or settled empty / error / a non-home route), so the member does not land
+ * on a skeleton and wait. The dots run for the whole processing wait
+ * (`data-boot-waiting`).
  * Ads / Business still dismiss on first paint via hideBootSplash().
  *
  * Safe when the element was never present (plain browser tab) or already
@@ -48,9 +48,9 @@ export function hideBootSplash(): void {
 }
 
 /**
- * Keep the splash after React's first paint and show the passport page-fan
- * for the processing wait. No-op when there is no splash (browser tab) or it
- * was already released.
+ * Keep the splash after React's first paint and show the bouncing dots for
+ * the processing wait. No-op when there is no splash (browser tab) or it was
+ * already released.
  */
 export function armBootSplashUntilHomeReady(): void {
   if (released) return;
