@@ -11,7 +11,8 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.348 — Profile sequence fill + avatar gap
 
-- Sequence filmstrip auto-fetches the next page when the first page fits without scrolling (so `4+` is not a dead end after smaller thumbs)
+- Profile sequence loads every live thumb up to the ceiling (12) on open — no more “4 fitted, rest never arrived”
+- Filmstrip still auto-asks when a partial page is wired with `hasMore`
 - Avatar sits lower under the sequence again (`gap: 40px`) for clear distance from the filmstrip
 
 ## 1.0.347 — Boot splash until two Home posts

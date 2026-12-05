@@ -14,7 +14,6 @@ import { ProfileStorySequence } from '../components/ProfileStorySequence';
 import {
   fetchProfileStories,
   PROFILE_STORIES_LIMIT,
-  PROFILE_STORIES_PAGE,
 } from '../lib/profileStoriesClient';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { livePinnedTopic } from '../lib/pinnedTopic';
@@ -445,24 +444,19 @@ export function ProfilePage() {
   const rating = specialist?.rating ?? ownReviewSummary?.rating ?? null;
   const reviewsCount = specialist?.reviews ?? ownReviewSummary?.reviews ?? 0;
 
-  // Live story sequence above the avatar — first page only; more as the filmstrip slides.
-  const [profileStoryLimit, setProfileStoryLimit] = useState(PROFILE_STORIES_PAGE);
-  useEffect(() => {
-    setProfileStoryLimit(PROFILE_STORIES_PAGE);
-  }, [effectiveId]);
+  // Live story sequence above the avatar — every non-expired thumb up to the
+  // ceiling (owner: all photos stay on the strip while they are live). Twelve
+  // is small enough that paging by four left later stories invisible when the
+  // first page fitted without a scroll.
   const { data: profileStoriesRaw = [] } = useQuery({
     ...publicContentQueryOptions(),
-    queryKey: queryKeys.profiles.stories(effectiveId || '', profileStoryLimit),
-    queryFn: () => fetchProfileStories(effectiveId as string, profileStoryLimit),
+    queryKey: queryKeys.profiles.stories(effectiveId || '', PROFILE_STORIES_LIMIT),
+    queryFn: () => fetchProfileStories(effectiveId as string, PROFILE_STORIES_LIMIT),
     enabled: Boolean(effectiveId),
     staleTime: 45_000,
     placeholderData: keepPreviousData,
   });
   const profileStories = useMemo(() => filterActiveStories(profileStoriesRaw), [profileStoriesRaw]);
-  const profileStoriesMayHaveMore = (
-    profileStories.length >= profileStoryLimit
-    && profileStoryLimit < PROFILE_STORIES_LIMIT
-  );
 
   /**
    * One grid tile's data from a posts row — the same shape for the posts and the reposts tab.
@@ -1450,13 +1444,6 @@ export function ProfilePage() {
                   stories={profileStories}
                   authorName={profileDisplayName(profile)}
                   authorAvatar={profile.avatar_url}
-                  hasMore={profileStoriesMayHaveMore}
-                  onNeedMore={() => {
-                    setProfileStoryLimit((limit) => Math.min(
-                      limit + PROFILE_STORIES_PAGE,
-                      PROFILE_STORIES_LIMIT,
-                    ));
-                  }}
                 />
               ) : null}
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || null}
