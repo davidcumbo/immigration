@@ -217,12 +217,6 @@
 /boot-splash.js
   Cache-Control: public, max-age=0, must-revalidate
 
-/boot-splash-passport-fan.js
-  Cache-Control: public, max-age=0, must-revalidate
-
-/boot-splash-passport-open.png
-  Cache-Control: public, max-age=0, must-revalidate
-
 # Phase 7 â€” Service Worker, manifest, offline fallback. All unhashed,
 # stable-path files, same reasoning as boot-recovery.js above: an
 # intermediate cache serving a stale copy of any of these would be serving a
