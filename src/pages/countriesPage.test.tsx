@@ -168,8 +168,10 @@ describe('Destinos: a country\'s page', () => {
     expect(heroMedia).not.toBeNull();
     const heroSrc = heroMedia?.getAttribute('src') || '';
     expect(heroSrc.toLowerCase()).toMatch(/lisbon|lisboa|wikimedia/);
-    expect(host.querySelector('.country-hero-map-layer')).not.toBeNull();
+    expect(host.querySelector('.country-hero')).not.toBeNull();
     expect(host.querySelector('.country-hero-slogan')).not.toBeNull();
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('DestinosGlobe');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('vertical-perspective');
     expect(host.querySelectorAll('.country-hero-action').length).toBe(2);
     const flag = host.querySelector('.country-hero-flag img')!;
     expect(flag.getAttribute('src')).toBe('https://flagcdn.com/w80/pt.png');
@@ -291,10 +293,10 @@ describe('Destinos: a country\'s page', () => {
     expect(svg.getAttribute('aria-label')).toBe('Mapa de Portugal');
     expect(svg.querySelector('.country-map-country')?.getAttribute('d')?.length).toBeGreaterThan(50);
     expect(svg.querySelector('.country-map-land')?.getAttribute('d')?.length).toBeGreaterThan(50);
-    // Overview body map leaves on Turismo; the hero still keeps its under-photo map.
+    // Overview body map leaves on Turismo; the globe opens only after a hero pull-down.
     act(() => { (host.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
     expect(host.querySelector('.country-main .country-map')).toBeNull();
-    expect(host.querySelector('.country-hero-map-layer .country-map')).not.toBeNull();
+    expect(host.querySelector('.country-globe-stage')).toBeNull();
   });
 
   it('a microstate is drawn with a ring around it', async () => {

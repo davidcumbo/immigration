@@ -1,7 +1,7 @@
 {
   "name": "immigration",
   "private": true,
-  "version": "1.0.352",
+  "version": "1.0.353",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -97,6 +97,7 @@
     "html5-qrcode": "^2.3.8",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.546.0",
+    "maplibre-gl": "^6.21.0",
     "mediabunny": "^1.61.1",
     "motion": "^12.23.24",
     "postgres": "3.4.9",

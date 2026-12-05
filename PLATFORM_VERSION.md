@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.352** |
-| **Name** | **Capital covers + Destinos save** |
+| **Version** | **1.0.353** |
+| **Name** | **Destinos globe pull-down** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.353 — Destinos globe pull-down
+
+- Pull down on a Destinos country hero opens a satellite **globe** (MapLibre + MapTiler hybrid) with flag pins at capitals
+- Country profile becomes a bottom sheet over the globe (handle, save/share, create-trip dock)
+- Capital hero stills stay country-true (Commons → MapTiler static → curated local)
 
 ## 1.0.352 — Capital covers + Destinos save
 
