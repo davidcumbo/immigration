@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Clock } from 'lucide-react';
+import { Check, MessageCircle, Share } from 'lucide-react';
 import { motion } from 'motion/react';
 import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
-import { cn, formatRelativeTime } from '../lib/utils';
+import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
-import { PostCarousel } from './PostCarousel';
+import { formatCount } from '../lib/formatCount';
 import { feedLocation } from '../lib/feedLocation';
+import { placeFeedCoverSrc } from '../lib/placeFeedCover';
+import { mediaSrc, siteUrl } from '../lib/platform';
+import { shareSheet } from '../lib/shareSheet';
+import './eventFeed.css';
 
 interface EventItem {
   id: string;
@@ -21,23 +25,162 @@ interface EventItem {
   start_time: string;
   participant_count: number;
   max_participants?: number | null;
+  /** Optional faces from the Worker feed payload (when present). */
+  participant_avatars?: string[] | null;
   timestamp: string;
 }
 
 interface EventFeedCardProps {
   events: EventItem[];
-  session: any;
+  session: unknown;
   className?: string;
   priority?: boolean;
 }
 
+function parseEventDay(eventDate: string): Date | null {
+  const raw = String(eventDate || '').trim();
+  if (!raw) return null;
+  // Date-only rows are calendar days in local time — avoid UTC midnight shifts.
+  const dayOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (dayOnly) {
+    const y = Number(dayOnly[1]);
+    const m = Number(dayOnly[2]) - 1;
+    const d = Number(dayOnly[3]);
+    const local = new Date(y, m, d);
+    return Number.isNaN(local.getTime()) ? null : local;
+  }
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function formatClock(startTime: string, language: string): string {
+  const raw = String(startTime || '').trim();
+  const match = /^(\d{1,2}):(\d{2})/.exec(raw);
+  if (!match) return raw;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return raw;
+  const stamp = new Date();
+  stamp.setHours(hours, minutes, 0, 0);
+  try {
+    return new Intl.DateTimeFormat(language || 'pt', {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(stamp);
+  } catch {
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+  }
+}
+
+function daysUntilLabel(
+  eventDate: string,
+  language: string,
+  t: (key: string) => string,
+): string {
+  const day = parseEventDay(eventDate);
+  if (!day) return '';
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(day);
+  target.setHours(0, 0, 0, 0);
+  const delta = Math.round((target.getTime() - today.getTime()) / 86_400_000);
+  if (delta === 0) return t('eventFeedToday') || 'Today';
+  if (delta === 1) return t('eventFeedTomorrow') || 'Tomorrow';
+  if (delta > 1 && delta < 60) {
+    return (t('eventFeedInDays') || 'In {n}d').replace('{n}', String(delta));
+  }
+  if (delta < 0) return t('eventFeedPast') || 'Past';
+  try {
+    return new Intl.DateTimeFormat(language || 'pt', { day: 'numeric', month: 'short' }).format(day);
+  } catch {
+    return '';
+  }
+}
+
+function ProofStack({
+  urls,
+  overflow,
+  failed,
+  onFail,
+  priority,
+}: {
+  urls: string[];
+  overflow: number;
+  failed: ReadonlySet<string>;
+  onFail: (url: string) => void;
+  priority?: boolean;
+}) {
+  const faces = urls.filter((url) => !failed.has(url));
+  if (faces.length === 0 && overflow <= 0) return null;
+  return (
+    <span className="event-feed-proof-faces" aria-hidden>
+      {faces.map((url, index) => (
+        <img
+          key={url}
+          src={mediaSrc(url)}
+          alt=""
+          loading={priority && index === 0 ? 'eager' : 'lazy'}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="event-feed-proof-face"
+          onError={() => onFail(url)}
+        />
+      ))}
+      {overflow > 0 && (
+        <span className="event-feed-proof-more">
+          +{overflow > 99 ? 99 : overflow}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Home feed events — full-bleed photo cards like Visitas "Para si", with a
+ * date column and a three-way action strip over the image, plus participant
+ * social proof. RSVP stays on the event page (no new browser database write).
+ */
 export function EventFeedCard({ events, className, priority = false }: EventFeedCardProps) {
   const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
   const { t, language } = useLanguage();
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [failedAvatars, setFailedAvatars] = useState<Set<string>>(() => new Set());
 
-  if (!events || events.length === 0) return null;
+  const rows = useMemo(
+    () => (Array.isArray(events) ? events.filter((row) => row && row.id) : []),
+    [events],
+  );
+
+  if (rows.length === 0) return null;
+
+  const markAvatarFailed = (url: string) => {
+    setFailedAvatars((current) => {
+      if (current.has(url)) return current;
+      const next = new Set(current);
+      next.add(url);
+      return next;
+    });
+  };
+
+  const openEvent = (id: string) => {
+    navigate(`/eventos/${id}`);
+  };
+
+  const shareEvent = async (event: EventItem) => {
+    const url = siteUrl(`/eventos/${event.id}`);
+    const result = await shareSheet({
+      title: event.title,
+      text: event.title,
+      url,
+    });
+    if (result === 'unavailable' && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        /* Clipboard may be blocked; the sheet already reported unavailable. */
+      }
+    }
+  };
 
   return (
     <motion.div
@@ -48,61 +191,132 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.14 }}
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
-      className={cn(
-        "bg-surface border border-border rounded-sm overflow-hidden mb-4 relative",
-        className
-      )}
+      className={cn('event-feed mb-4 w-full min-w-0', className)}
     >
-      <PostCarousel activeIndex={activeIndex} onIndexChange={setActiveIndex}>
-        {events.map((event) => (
-          <div
-            key={event.id}
-            onClick={() => navigate(`/eventos/${event.id}`)}
-            className="relative p-4 flex flex-col items-center justify-center text-center gap-1.5 cursor-pointer hover:bg-surface-2/30 transition-colors"
-          >
-            <span className="absolute top-3 right-3 text-xs text-muted-foreground shrink-0">
-              {formatRelativeTime(event.timestamp, language)}
-            </span>
+      <h2 className="event-feed-title">{t('eventFeedLabel') || 'Evento'}</h2>
 
-            {/* The card's kind in bold at the top, then the title and the purpose, the whole place and
-                the date — no calendar icon (the owner, 2026-10-30; same as the community-help card). */}
-            <p className="max-w-full px-8 text-sm font-bold text-foreground">{t('eventFeedLabel')}</p>
-            <p className="ui-row-title max-w-full px-8 break-words">{event.title}</p>
-            {event.description?.trim() && (
-              <p className="max-w-full px-6 text-xs font-medium leading-relaxed text-muted-foreground line-clamp-3 break-words">{event.description.trim()}</p>
-            )}
+      <div className="event-feed-rail">
+        {rows.map((event, index) => {
+          const day = parseEventDay(event.event_date);
+          const month = day
+            ? new Intl.DateTimeFormat(language || 'pt', { month: 'short' }).format(day).replace(/\.$/, '')
+            : '';
+          const dayNum = day ? String(day.getDate()) : '';
+          const clock = formatClock(event.start_time, language);
+          const when = daysUntilLabel(event.event_date, language, t);
+          const place = feedLocation(event);
+          const cover = placeFeedCoverSrc(
+            `${event.id}:${event.city || ''}:${event.country_name || ''}:${event.category || ''}`,
+          );
+          const avatars = (event.participant_avatars || []).filter((url) => typeof url === 'string' && url.trim());
+          const liveFaces = avatars.filter((url) => !failedAvatars.has(url)).slice(0, 3);
+          const going = Math.max(0, Number(event.participant_count) || 0);
+          const overflow = Math.max(0, going - liveFaces.length);
+          const goingLabel = going > 0
+            ? (t('eventFeedGoing') || '{n} going').replace('{n}', formatCount(going, language))
+            : (t('eventFeedBeFirst') || 'Be the first');
 
-            <div className="flex max-w-full flex-wrap items-start justify-center gap-x-3 gap-y-1 px-8 text-xs text-muted-foreground">
-              {feedLocation(event) && (
-                <span className="flex items-start gap-1">
-                  <MapPin size={11} className="mt-0.5 text-accent shrink-0" />
-                  <span className="break-words">{feedLocation(event)}</span>
-                </span>
-              )}
-              <span className="flex items-center gap-1 shrink-0">
-                <Clock size={11} className="text-accent" />
-                {new Date(event.event_date).toLocaleDateString()}
-              </span>
-            </div>
-          </div>
-        ))}
-      </PostCarousel>
+          return (
+            <article
+              key={event.id}
+              className="event-feed-card"
+              data-event-card={event.id}
+            >
+              <img
+                src={mediaSrc(cover)}
+                alt=""
+                className="event-feed-media"
+                loading={index === 0 && priority ? 'eager' : 'lazy'}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                draggable={false}
+              />
+              <div className="event-feed-scrim" aria-hidden />
 
-      {/* Small bottom-right dot trail — PostCarousel's own indicator is sized
-          for full-height cards and would crowd this header-height one. */}
-      {events.length > 1 && (
-        <div className="absolute bottom-1.5 right-3 z-20 flex items-center gap-1 pointer-events-none">
-          {events.map((_, i) => (
-            <span
-              key={i}
-              className={cn(
-                "h-1 rounded-full transition-all",
-                i === activeIndex ? "w-3 bg-accent" : "w-1 bg-muted-foreground/40"
-              )}
-            />
-          ))}
-        </div>
-      )}
+              <div className="event-feed-date-rail" aria-hidden>
+                <p className="event-feed-month">{month}</p>
+                <p className="event-feed-day">{dayNum}</p>
+                <p className="event-feed-clock">{clock}</p>
+              </div>
+
+              <div className="event-feed-main">
+                <div className="event-feed-top">
+                  <p className="event-feed-when">{when}</p>
+                  <button
+                    type="button"
+                    className="event-feed-share"
+                    aria-label={t('share') || 'Share'}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      void shareEvent(event);
+                    }}
+                  >
+                    <Share size={15} aria-hidden />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  className="event-feed-copy"
+                  onClick={() => openEvent(event.id)}
+                  aria-label={event.title}
+                >
+                  <p className="event-feed-name !text-white">{event.title}</p>
+                  {place ? <p className="event-feed-place">{place}</p> : null}
+                  <div className="event-feed-proof">
+                    {(liveFaces.length > 0 || overflow > 0) && (
+                      <ProofStack
+                        urls={liveFaces}
+                        overflow={liveFaces.length > 0 ? overflow : 0}
+                        failed={failedAvatars}
+                        onFail={markAvatarFailed}
+                        priority={priority && index === 0}
+                      />
+                    )}
+                    <p className="event-feed-proof-label">{goingLabel}</p>
+                  </div>
+                </button>
+
+                <div className="event-feed-actions">
+                  <button
+                    type="button"
+                    className="event-feed-action"
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      openEvent(event.id);
+                    }}
+                  >
+                    <Check size={15} aria-hidden />
+                    <span>{t('eventFeedBeThere') || t('participate') || "I'll be there"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="event-feed-action"
+                    aria-label={t('comments') || 'Comments'}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      openEvent(event.id);
+                    }}
+                  >
+                    <MessageCircle size={15} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="event-feed-action"
+                    aria-label={t('share') || 'Share'}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      void shareEvent(event);
+                    }}
+                  >
+                    <Share size={15} aria-hidden />
+                  </button>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </motion.div>
   );
 }

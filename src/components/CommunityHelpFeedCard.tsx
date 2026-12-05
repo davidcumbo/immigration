@@ -30,12 +30,10 @@ interface CommunityHelpFeedCardProps {
 }
 
 /**
- * Same visual identity as EventFeedCard — the same surface/border/rounded
- * wrapper, the same centered click-through slide, the same PostCarousel +
- * dot-trail grouping for multiple items in one slot — just one row taller,
- * because a fundraising card needs a progress bar that an event card does
- * not. Financial values are display-only: confirmed_gross/progress_pct come
- * straight from community_help_public_list, never computed here.
+ * Community Help feed slot — centered click-through slides in a surface
+ * wrapper with PostCarousel + dot trail. Financial values are display-only:
+ * confirmed_gross/progress_pct come straight from community_help_public_list,
+ * never computed here. (Event cards use a separate photo-rail layout.)
  */
 export function CommunityHelpFeedCard({ requests, className, priority = false }: CommunityHelpFeedCardProps) {
   const reduceMotion = usePlatformReducedMotion();

@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.368** |
-| **Name** | **Boot splash processing dots** |
+| **Version** | **1.0.369** |
+| **Name** | **Event feed photo card** |
 | **Declared** | 2026-12-05
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.369 — Event feed photo card
+
+- Feed events use the Visitas “Para si” photo-card shell (full-bleed cover, rounded rail)
+- Over-image divisions: left date column + three-way bottom actions (“Eu vou” / comments / share)
+- Participant social proof: face stack when the payload carries avatars, plus going count
+- RSVP stays on the event page (no new browser database write)
 
 ## 1.0.368 — Boot splash processing dots
 
