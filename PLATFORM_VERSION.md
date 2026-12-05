@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.343** |
-| **Name** | **Locais social-proof faces** |
+| **Version** | **1.0.344** |
+| **Name** | **Platform typography** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.344 — Platform typography
+
+- Body Manrope (`--font-body` / `--font-sans`); display Sora (`--font-display`); wordmark Grand Hotel (`--font-wordmark`)
+- Role weights/sizes for titles, body, labels, badges, buttons, tabs; micro scale 10px; html antialiased
+- Social / Business / Ads share the same faces (loaded via `loadPlatformFonts`)
 
 ## 1.0.343 — Locais faces + separate Exploradores slots
 

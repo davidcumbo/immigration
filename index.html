@@ -67,11 +67,10 @@
     <meta name="author" content="HIMMIH TRIP" />
     <link rel="canonical" href="https://immitrip.com/" />
 
-    <!-- The interface uses the device's system font, so nothing font-related blocks the first
-         paint any more. Newsreader is only used to typeset content (post slides, story polls,
-         the journey report); src/lib/editorialFont.ts adds its stylesheet after the app has
-         rendered. preconnect keeps that later fetch short. Both hosts are allowed by the CSP
-         (style-src / font-src in public/_headers). -->
+    <!-- UI faces (Manrope / Sora / Grand Hotel) load via src/lib/platformFonts.ts after bootstrap.
+         Newsreader (content only) via editorialFont.ts. preconnect keeps both fetches short.
+         Hosts allowed by CSP (style-src / font-src in public/_headers). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
     <!-- Must load before the module entry below, and from a filename that never

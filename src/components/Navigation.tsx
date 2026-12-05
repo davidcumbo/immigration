@@ -138,7 +138,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           <img src={himmihIcon} alt="" className="h-7 w-auto shrink-0 object-contain" />
           {/* On Home the name sits in the bar's right corner instead (the owner's call,
               2026-10-06); other routes keep it beside the icon from `lg`, unchanged. */}
-          {!isHome && <span className="hidden lg:block font-bold text-foreground text-base">HIMMIH TRIP</span>}
+          {!isHome && <span className="hidden lg:block font-wordmark fs-28 leading-none tracking-tight font-normal text-foreground">HIMMIH TRIP</span>}
         </Link>
       </div>
 
@@ -162,7 +162,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               down to 32px, the default 20px line-height left the serif face sitting
               visibly off the back arrow's optical centre. Now both centre on the same
               line. */}
-          <span className="font-bold text-foreground text-base leading-none truncate">{mobilePageTitle}</span>
+          <span className="font-bold text-foreground text-xl leading-none truncate">{mobilePageTitle}</span>
 
           {/* Same corner slot, two different actions: editing your own
               profile, or messaging someone else's. Lives here instead of
@@ -285,7 +285,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
         </div>
         {/* Home's name, in the right-hand corner of the bar at every width (the owner's
             call, 2026-10-06). The icon on the left is still the link home. */}
-        {isHome && <span className="font-bold text-foreground text-base">HIMMIH TRIP</span>}
+        {isHome && <span className="font-wordmark fs-28 leading-none tracking-tight font-normal text-foreground">HIMMIH TRIP</span>}
       </div>
 
     </nav>

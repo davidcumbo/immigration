@@ -17,7 +17,7 @@
   background: var(--tp-paper);
   color: var(--tp-ink);
   /* Editor chrome uses the platform face; CV style packs may override via --tp-hfont. */
-  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif);
+  font-family: var(--font-sans, "Manrope", ui-sans-serif, system-ui, sans-serif);
   font-size: 13px;
   line-height: 1.5;
   text-align: left;
