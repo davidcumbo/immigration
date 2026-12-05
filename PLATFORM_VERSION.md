@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.354** |
-| **Name** | **Destinos capital thumbs 1280** |
+| **Version** | **1.0.355** |
+| **Name** | **Destinos globe capa to top** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.355 — Destinos globe capa to top
+
+- Pull-down globe sheet opens with the capa to the top of the page; drag up/down snaps full ↔ peek (further down closes)
+- Back and “Criar uma nova viagem” sit over the capa, not on the bare globe
 
 ## 1.0.354 — Destinos capital thumbs 1280
 
