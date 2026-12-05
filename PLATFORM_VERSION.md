@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.331** |
-| **Name** | **Notifications: suggestion job + tray icons** |
+| **Version** | **1.0.332** |
+| **Name** | **Suggestion notify cron on** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.332 — Suggestion notify cron on
+
+- Worker `SUGGESTION_NOTIFY=on` after `20261205080000_suggestion_notifications.sql` is live.
+- Calls `suggestion_notify_tick` at most once per UTC hour (existing cron slot).
 
 ## 1.0.331 contents
 

@@ -456,7 +456,7 @@
     // Suggestion notices (worker/jobs/suggestionNotify.ts): people + community rows via
     // suggestion_notify_tick. Born off until 20261205080000_suggestion_notifications.sql is
     // applied; then set "on" and redeploy vars. At most one of each type per member per UTC day.
-    "SUGGESTION_NOTIFY": "off",
+    "SUGGESTION_NOTIFY": "on",
 
     // GET /api/shorts/viral served from the edge (worker/shortsFeed.ts): the shared pool the cron
     // already refreshes, ranked with the viewer's own cached vector, instead of every viewer
