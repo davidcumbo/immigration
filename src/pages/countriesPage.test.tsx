@@ -172,12 +172,15 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('.country-hero-slogan')).not.toBeNull();
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('DestinosGlobe');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('vertical-perspective');
-    // Globe capa: opens to the top; drag up/down snaps peek↔full; back+create sit on the capa.
+    // Globe card: whole profile translates; drag snaps peek↔full; back+create on capa.
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("setSheetSnap('full')");
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("addEventListener('touchmove'");
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-globe-sheet--full');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('SHEET_FULL_VH = 100');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('translate3d');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-globe-sheet-card');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--full');
+    expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet-card');
     // Back + create sit on the capa photo (not on the bare globe below the sheet).
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-hero--in-sheet .country-globe-back');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-hero--in-sheet .country-globe-dock');

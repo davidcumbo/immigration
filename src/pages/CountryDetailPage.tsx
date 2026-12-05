@@ -37,10 +37,12 @@ import './countryDetail.css';
 
 const HERO_PULL_MAX = 168;
 const HERO_PULL_OPEN = 88;
-/** Globe sheet: peek shows the map; full takes the capa to the top of the page. */
+/** Globe sheet: the whole country card translates (not height-squeezed capa). */
 const SHEET_PEEK_VH = 58;
 const SHEET_FULL_VH = 100;
-const SHEET_CLOSE_DRAG_PX = 110;
+/** How far down (vh) the card sits in peek — globe shows above. */
+const SHEET_PEEK_OFFSET_VH = SHEET_FULL_VH - SHEET_PEEK_VH;
+const SHEET_CLOSE_DRAG_PX = 120;
 const SHEET_SNAP_DRAG_PX = 72;
 
 type GlobeSheetSnap = 'peek' | 'full';
@@ -167,7 +169,8 @@ export function CountryDetailPage() {
   const [saveBusy, setSaveBusy] = React.useState(false);
   const [globeOpen, setGlobeOpen] = React.useState(false);
   const [sheetSnap, setSheetSnap] = React.useState<GlobeSheetSnap>('full');
-  const [sheetDragPx, setSheetDragPx] = React.useState(0);
+  /** Finger delta while dragging the card (positive = down). 0 when idle. */
+  const [sheetDragY, setSheetDragY] = React.useState(0);
   const [pullPx, setPullPx] = React.useState(0);
   const pullStartY = React.useRef<number | null>(null);
   const pullDragging = React.useRef(false);
@@ -203,7 +206,7 @@ export function CountryDetailPage() {
   React.useEffect(() => {
     setGlobeOpen(false);
     setSheetSnap('full');
-    setSheetDragPx(0);
+    setSheetDragY(0);
     setPullPx(0);
     pullStartY.current = null;
     pullDragging.current = false;
@@ -211,13 +214,15 @@ export function CountryDetailPage() {
     sheetDragging.current = false;
   }, [code]);
 
-  // Non-passive listeners: the browser otherwise treats the capa as scroll and blocks “deslizar para cima”.
+  // Non-passive listeners: the whole country card translates; browser must not steal the gesture as scroll.
   // Must stay above early returns (hooks order).
   React.useEffect(() => {
     if (!globeOpen) return undefined;
     const el = sheetRef.current;
     if (!el) return undefined;
-    let lastDragPx = 0;
+    let lastDragY = 0;
+    const peekOffsetPx = () => (window.innerHeight * SHEET_PEEK_OFFSET_VH) / 100;
+    const baseOffsetPx = (snap: GlobeSheetSnap) => (snap === 'full' ? 0 : peekOffsetPx());
     const onStart = (event: TouchEvent) => {
       if (event.touches.length !== 1) return;
       const body = sheetBodyRef.current;
@@ -228,40 +233,38 @@ export function CountryDetailPage() {
       sheetStartY.current = event.touches[0].clientY;
       sheetDragging.current = false;
       sheetStartSnap.current = sheetSnapRef.current;
-      lastDragPx = 0;
+      lastDragY = 0;
     };
     const onMove = (event: TouchEvent) => {
       if (sheetStartY.current == null || event.touches.length !== 1) return;
       const delta = event.touches[0].clientY - sheetStartY.current;
       if (!sheetDragging.current && Math.abs(delta) < 8) return;
       sheetDragging.current = true;
-      // Height at drag start (not the live snap — setState may lag mid-gesture).
-      const fromVh = sheetStartSnap.current === 'full' ? SHEET_FULL_VH : SHEET_PEEK_VH;
-      const vhPx = window.innerHeight / 100;
-      const nextVh = Math.min(SHEET_FULL_VH, Math.max(SHEET_PEEK_VH - 18, fromVh - delta / vhPx));
-      lastDragPx = Math.round((nextVh - fromVh) * vhPx);
-      setSheetDragPx(lastDragPx);
+      // Finger down → card down; clamp so the card cannot fly above the top.
+      const start = baseOffsetPx(sheetStartSnap.current);
+      lastDragY = Math.round(Math.max(-start, delta));
+      setSheetDragY(lastDragY);
       if (event.cancelable) event.preventDefault();
     };
     const onEnd = () => {
       if (!sheetDragging.current || sheetStartY.current == null) {
         sheetStartY.current = null;
         sheetDragging.current = false;
-        setSheetDragPx(0);
+        setSheetDragY(0);
         return;
       }
-      // lastDragPx > 0 = finger up (sheet grew); < 0 = finger down (sheet shrank).
-      const drag = lastDragPx;
+      // lastDragY > 0 = finger down (card lowers); < 0 = finger up (card rises).
+      const drag = lastDragY;
       const from = sheetStartSnap.current;
-      if (from === 'peek' && drag >= SHEET_SNAP_DRAG_PX) {
+      if (from === 'peek' && drag <= -SHEET_SNAP_DRAG_PX) {
         setSheetSnap('full');
-      } else if (from === 'full' && drag <= -SHEET_SNAP_DRAG_PX && drag > -SHEET_CLOSE_DRAG_PX) {
+      } else if (from === 'full' && drag >= SHEET_SNAP_DRAG_PX && drag < SHEET_CLOSE_DRAG_PX) {
         setSheetSnap('peek');
-      } else if (drag <= -SHEET_CLOSE_DRAG_PX || (from === 'peek' && drag <= -SHEET_SNAP_DRAG_PX)) {
+      } else if (drag >= SHEET_CLOSE_DRAG_PX || (from === 'peek' && drag >= SHEET_SNAP_DRAG_PX)) {
         setGlobeOpen(false);
         setSheetSnap('full');
       }
-      setSheetDragPx(0);
+      setSheetDragY(0);
       sheetStartY.current = null;
       sheetDragging.current = false;
     };
@@ -392,7 +395,7 @@ export function CountryDetailPage() {
     }
     if (pullPx >= HERO_PULL_OPEN) {
       setSheetSnap('full');
-      setSheetDragPx(0);
+      setSheetDragY(0);
       setGlobeOpen(true);
       setPullPx(0);
     } else {
@@ -402,21 +405,20 @@ export function CountryDetailPage() {
     pullDragging.current = false;
   };
 
-  const sheetHeightVh = (snap: GlobeSheetSnap) => (snap === 'full' ? SHEET_FULL_VH : SHEET_PEEK_VH);
-
   const closeGlobe = () => {
     setGlobeOpen(false);
     setSheetSnap('full');
-    setSheetDragPx(0);
+    setSheetDragY(0);
     setPullPx(0);
   };
 
-  const liveSheetVh = (() => {
-    if (!globeOpen) return SHEET_FULL_VH;
-    const base = sheetHeightVh(sheetDragPx !== 0 ? sheetStartSnap.current : sheetSnap);
-    if (sheetDragPx === 0) return base;
-    const vhPx = typeof window !== 'undefined' ? window.innerHeight / 100 : 8;
-    return Math.min(SHEET_FULL_VH, Math.max(SHEET_PEEK_VH - 18, base + sheetDragPx / vhPx));
+  // Whole country card: fixed height, translateY moves capa + facts together.
+  const liveSheetTranslateY = (() => {
+    if (!globeOpen || typeof window === 'undefined') return 0;
+    const peekPx = (window.innerHeight * SHEET_PEEK_OFFSET_VH) / 100;
+    const base = (sheetDragY !== 0 ? sheetStartSnap.current : sheetSnap) === 'full' ? 0 : peekPx;
+    if (sheetDragY === 0) return base;
+    return Math.max(0, Math.min(window.innerHeight * 1.08, base + sheetDragY));
   })();
 
   const index: Array<[SectionId, string]> = [
@@ -521,7 +523,8 @@ export function CountryDetailPage() {
   );
 
   if (globeOpen) {
-    const sheetDraggingLive = sheetDragPx !== 0;
+    const sheetDraggingLive = sheetDragY !== 0;
+    const sheetNearFull = liveSheetTranslateY < 24;
     return (
       <div className="country-globe-stage" data-always-dark>
         <DestinosGlobe
@@ -534,32 +537,34 @@ export function CountryDetailPage() {
         />
         <div
           ref={sheetRef}
-          className={`country-globe-sheet${sheetSnap === 'full' ? ' country-globe-sheet--full' : ' country-globe-sheet--peek'}${sheetDraggingLive ? ' country-globe-sheet--dragging' : ''}`}
-          style={{ height: `${liveSheetVh}vh`, maxHeight: `${liveSheetVh}vh` }}
+          className={`country-globe-sheet${sheetNearFull ? ' country-globe-sheet--full' : ' country-globe-sheet--peek'}${sheetDraggingLive ? ' country-globe-sheet--dragging' : ''}`}
+          style={{ transform: `translate3d(0, ${liveSheetTranslateY}px, 0)` }}
         >
-          {heroBlock}
-          <div className="country-globe-sheet-body" ref={sheetBodyRef}>
-            <dl className="country-quick">
-              <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
-              <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
-              <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
-              <div>
-                <dt>{text.visitors}</dt>
-                <dd>
-                  <button
-                    type="button"
-                    className="country-quick-visitors"
-                    onClick={() => {
-                      closeGlobe();
-                      setSearchParams({ tab: TURISMO_TAB }, { replace: true });
-                    }}
-                    aria-label={text.tabTurismo}
-                  >
-                    {formatCount(visitorsQuery.data?.total ?? 0, language)}
-                  </button>
-                </dd>
-              </div>
-            </dl>
+          <div className="country-globe-sheet-card">
+            {heroBlock}
+            <div className="country-globe-sheet-body" ref={sheetBodyRef}>
+              <dl className="country-quick">
+                <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
+                <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
+                <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
+                <div>
+                  <dt>{text.visitors}</dt>
+                  <dd>
+                    <button
+                      type="button"
+                      className="country-quick-visitors"
+                      onClick={() => {
+                        closeGlobe();
+                        setSearchParams({ tab: TURISMO_TAB }, { replace: true });
+                      }}
+                      aria-label={text.tabTurismo}
+                    >
+                      {formatCount(visitorsQuery.data?.total ?? 0, language)}
+                    </button>
+                  </dd>
+                </div>
+              </dl>
+            </div>
           </div>
         </div>
       </div>

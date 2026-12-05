@@ -11,8 +11,8 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.355 — Destinos globe capa to top
 
-- Pull-down globe sheet opens with the capa to the top of the page; drag up/down snaps full ↔ peek (further down closes)
-- Back and “Criar uma nova viagem” sit over the capa, not on the bare globe
+- Pull-down globe sheet opens with the capa to the top of the page; the whole country profile **card** translates (`translateY`) — not a height-squeezed capa alone
+- Drag up/down snaps full ↔ peek (further down closes); back and “Criar uma nova viagem” sit over the capa
 
 ## 1.0.354 — Destinos capital thumbs 1280
 

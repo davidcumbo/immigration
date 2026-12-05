@@ -56,19 +56,15 @@
   position: relative;
   margin: 0;
   border-radius: 22px 22px 0 0;
-  min-height: min(58vw, 300px);
+  /* Rigid card: one capa size — the whole sheet translates, the capa does not squash. */
+  min-height: min(52vh, 440px);
   flex: 0 0 auto;
 }
-/* Full snap: capa runs to the top of the page; back + create sit on the photo. */
 .country-globe-sheet--full .country-hero--in-sheet {
   border-radius: 0;
-  min-height: min(78vh, 560px);
-}
-.country-globe-sheet--peek .country-hero--in-sheet {
-  min-height: min(48vw, 260px);
 }
 
-/* Full-screen Destinos globe + bottom sheet (pull down opens; drag capa up to the top). */
+/* Full-screen Destinos globe + country profile card (whole card translates). */
 .country-globe-stage {
   position: fixed;
   inset: 0;
@@ -80,24 +76,33 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  top: 0;
   z-index: 4;
-  display: flex;
-  flex-direction: column;
   height: 100vh;
   max-height: 100vh;
   overflow: hidden;
   border-radius: 22px 22px 0 0;
-  background: var(--color-background, #000);
+  background: transparent;
   box-shadow: none;
   touch-action: none;
-  transition: height 220ms ease, max-height 220ms ease, border-radius 180ms ease;
+  will-change: transform;
+  transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1), border-radius 180ms ease;
 }
 .country-globe-sheet--full {
   border-radius: 0;
 }
 .country-globe-sheet--dragging {
   transition: none;
+}
+/* The country profile card — capa + facts move as one unit under translateY. */
+.country-globe-sheet-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--color-background, #000);
 }
 .country-globe-sheet-body {
   flex: 1 1 auto;
