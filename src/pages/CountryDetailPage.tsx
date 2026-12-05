@@ -44,7 +44,6 @@ const SHEET_FULL_VH = 100;
 /** How far down (vh) the card sits in peek — globe shows above. */
 const SHEET_PEEK_OFFSET_VH = SHEET_FULL_VH - SHEET_PEEK_VH;
 const SHEET_CLOSE_DRAG_PX = 120;
-const SHEET_SNAP_DRAG_PX = 72;
 
 type GlobeSheetSnap = 'peek' | 'full';
 
@@ -281,7 +280,8 @@ export function CountryDetailPage() {
         return;
       }
       if (pullLastPx.current >= HERO_PULL_OPEN) {
-        setSheetSnap('full');
+        // Settle lowered (peek) so the map stays visible — do not jump the card back to full/top.
+        setSheetSnap('peek');
         setSheetDragY(0);
         setGlobeOpen(true);
         setPullPx(0);
@@ -344,15 +344,18 @@ export function CountryDetailPage() {
         setSheetDragY(0);
         return;
       }
-      // lastDragY > 0 = finger down (card lowers); < 0 = finger up (card rises).
+      // Settle by absolute card position so a lowered (peek) release stays peek — not yanked back to full.
       const drag = lastDragY;
       const from = sheetStartSnap.current;
-      if (from === 'peek' && drag <= -SHEET_SNAP_DRAG_PX) {
-        setSheetSnap('full');
-      } else if (from === 'full' && drag >= SHEET_SNAP_DRAG_PX && drag < SHEET_CLOSE_DRAG_PX) {
-        setSheetSnap('peek');
-      } else if (drag >= SHEET_CLOSE_DRAG_PX || (from === 'peek' && drag >= SHEET_SNAP_DRAG_PX)) {
+      const finalY = baseOffsetPx(from) + drag;
+      const peekY = peekOffsetPx();
+      const closeY = peekY + SHEET_CLOSE_DRAG_PX;
+      if (finalY >= closeY) {
         setGlobeOpen(false);
+        setSheetSnap('peek');
+      } else if (finalY >= peekY * 0.45) {
+        setSheetSnap('peek');
+      } else {
         setSheetSnap('full');
       }
       setSheetDragY(0);
