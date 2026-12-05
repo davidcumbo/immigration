@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Search, Bell, User, Menu, MessageSquare, Users, LayoutDashboard, LogIn, ArrowLeft, GraduationCap, MapPin, MapPinned, X, Plane, Calendar, Building2, Pin, Briefcase, Send, Wrench, Award, Info, TrendingUp, ShoppingBag, Loader2, MoreHorizontal, Zap, Edit3, Clapperboard, type LucideIcon } from 'lucide-react';
+import { Home, Search, Bell, User, Menu, MessageSquare, Users, LayoutDashboard, LogIn, ArrowLeft, GraduationCap, MapPin, X, Plane, Calendar, Building2, Briefcase, Send, Wrench, Award, Info, TrendingUp, ShoppingBag, Loader2, MoreHorizontal, Zap, Edit3, Clapperboard, type LucideIcon } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -771,7 +771,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     { icon: GraduationCap, label: t('education') || 'Educação', path: '/education' },
     { icon: Briefcase, label: t('jobs') || 'Empregos', path: '/jobs' },
     { icon: ShoppingBag, label: t('marketCentral') || 'Mercado', path: '/market' },
-    { icon: Pin, label: t('himmihPins') || 'HIMMIH Pins', path: '/pins' },
     {
       icon: MoreHorizontal,
       label: t('more') || 'Mais',

@@ -22,7 +22,7 @@ describe('isStoryActive', () => {
   });
 
   it('treats a null or missing expiry as never-expiring', () => {
-    // The column is nullable, and geoPinsClient's own filter uses the same
+    // The column is nullable, and ChatGroupPage uses the same
     // `expires_at.is.null OR expires_at > now` convention.
     expect(isStoryActive({ expires_at: null }, NOW)).toBe(true);
     expect(isStoryActive({}, NOW)).toBe(true);

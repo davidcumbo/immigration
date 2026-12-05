@@ -14,7 +14,6 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DashCard, DashPager, DashTabs } from '../../dashboard/DashKit';
 
 const KIND_LABEL: Record<ConsoleReport['kind'], [string, string]> = {
-  pin: ['pinReportLabel', 'Pin'],
   post: ['postReportLabel', 'Publicação'],
   short: ['shorts', 'Shorts'],
   message: ['messageReportLabel', 'Mensagem'],

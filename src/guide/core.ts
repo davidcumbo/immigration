@@ -13,7 +13,7 @@
 /** The social app's chapters (immitrip.com; social/chapters.ts). */
 export const SOCIAL_GUIDE_CHAPTERS = [
   'feed', 'menu', 'journey', 'interview', 'read_aloud', 'community', 'country_community', 'communities', 'groups', 'group', 'relationships',
-  'jobs', 'talent', 'specialists', 'services', 'market', 'events', 'event_create', 'shorts', 'pins', 'turismo', 'accessibility',
+  'jobs', 'talent', 'specialists', 'services', 'market', 'events', 'event_create', 'shorts', 'turismo', 'accessibility',
 ] as const;
 /** HIMMIH Ads' chapters (ads.immitrip.com; src/ads/guide/chapters.ts). */
 export const ADS_GUIDE_CHAPTERS = [

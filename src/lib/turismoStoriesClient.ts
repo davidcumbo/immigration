@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 
 // --- Turismo stories, as map data ------------------------------------------------------
-// Same shape as geoPinsClient.ts: reads go straight to Supabase, and the one RPC exists
+// Reads go straight to Supabase; the one RPC exists
 // only because a radius search needs PostGIS (see
 // supabase/migrations/20260809120000_turismo_posts_geolocation.sql).
 //
@@ -30,7 +30,7 @@ const STORY_RADIUS_METERS = 25000;
 
 export function nearbyTurismoStoriesQueryKey(latitude: number, longitude: number) {
   // Rounded to ~1km so panning/jitter doesn't refetch on every pose update, matching the
-  // spirit of nearbyPinsQueryKey but at this layer's much coarser scale.
+  // spirit of a nearby-query key but at this layer's much coarser scale.
   return ['turismo-stories-nearby', latitude.toFixed(2), longitude.toFixed(2)] as const;
 }
 

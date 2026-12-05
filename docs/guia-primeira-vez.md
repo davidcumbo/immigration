@@ -143,7 +143,6 @@ de países, sugestões, papel de líder) e estão cobertos pelos testes do motor
 | `events` | `/eventos` | criar evento (líderes) ou abrir um evento | |
 | `event_create` | `/eventos/criar` | informação → local → data → criar | |
 | `shorts` | `/shorts` | o + (só quem pode publicar) | |
-| `pins` | `/pins` | Criar Pin | verificado |
 | `turismo` | `/turismo` | partilhar uma experiência | |
 | `accessibility` | `/settings` | Acessibilidade → reduzir movimento | |
 
@@ -226,7 +225,7 @@ src/guide/
 ```
 
 - **Alvos:** atributos `data-guide="…"` nos próprios ecrãs (Feed, editor da story, caixa do
-  Panfilo.ai, Painel de Viagem, menu, Comunidades, Vagas, Shorts, Especialistas, Pins, Market,
+  Panfilo.ai, Painel de Viagem, menu, Comunidades, Vagas, Shorts, Especialistas, Market,
   Eventos, Turismo). Nunca classes nem textos.
 - **Avançar:** um toque no controlo destacado conclui o passo (ouvido na fase de captura, antes do
   próprio botão mudar o ecrã). Três acções que um toque não mostra são sinais do próprio ecrã:
@@ -271,7 +270,7 @@ do primeiro passo, sem olhar ao que o membro já fez. Nada de backfill.
   reabre, recusas, interruptor, grants.
 - Verificado na App real (Vite, membro com sessão e servidor simulado): o Feed do + ao envio ao
   Panfilo.ai; story abandonada volta ao +; o guia espera pelo pedido de localização e pela bandeja;
-  concluído não volta; 320 × 568; tema claro; Pins, Market e Vagas.
+  concluído não volta; 320 × 568; tema claro; Market e Vagas.
 
 ## 7. Entregas
 

@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Users, Bell, Calendar, Globe, Star, Briefcase, BookOpen, Plane, MapPinned,
+  Users, Bell, Calendar, Globe, Star, Briefcase, BookOpen, Plane,
   GraduationCap, Zap, Heart, ShoppingBag, Home, User, Clapperboard, ClipboardCheck,
 } from 'lucide-react';
 
@@ -14,7 +14,6 @@ export const PAGE_ICON_ROUTES: [string, LucideIcon][] = [
   ['/profile', User],
   // /videos is the Shorts grid: the Shorts icon, never another platform's logo.
   ['/videos', Clapperboard],
-  ['/pins', MapPinned],
   ['/credits', Zap],
   ['/notifications', Bell],
   ['/community-management', Users],

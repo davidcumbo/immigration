@@ -1464,16 +1464,13 @@ $t$;
 -- 4. PRIVACY -------------------------------------------------------------------------------------------------------------------
 update public.profiles set deactivation_reason = 'teste' where id = pg_temp.u('m2');
 insert into public.posts (id, author_id, title, content) values ('00000000-0000-4000-8000-0000000000a1', pg_temp.u('m1'), 'Título denunciado', 'texto');
-insert into public.geo_pins (id, user_id, title, message) values
-  ('00000000-0000-4000-8000-0000000000a2', pg_temp.u('m3'), 'Casa', 'nota'),
-  ('00000000-0000-4000-8000-0000000000a3', pg_temp.u('m3'), 'Abuso', 'denunciado');
 insert into public.messages (id, user_id, sender_id, text, type) values
   ('00000000-0000-4000-8000-0000000000a4', pg_temp.u('m3'), pg_temp.u('m3'), 'conversa privada', 'text'),
   ('00000000-0000-4000-8000-0000000000a5', pg_temp.u('m3'), pg_temp.u('m3'), 'mensagem denunciada', 'text');
 insert into public.bookings (user_id, business_id, booking_date, booking_time, starts_at, ends_at, busy_until, time_zone, duration_minutes)
 values (pg_temp.u('m3'), '00000000-0000-4000-8000-0000000000b1', current_date, '10:00', now(), now() + interval '1 hour',
         now() + interval '1 hour', 'UTC', 60);
-insert into public.reports (reporter_id, reported_user_id, reason, pin_id) values (pg_temp.u('m1'), pg_temp.u('m3'), 'abuso', '00000000-0000-4000-8000-0000000000a3');
+insert into public.reports (reporter_id, reported_user_id, reason, post_id) values (pg_temp.u('m1'), pg_temp.u('m3'), 'abuso', '00000000-0000-4000-8000-0000000000a1');
 insert into public.reports (reporter_id, reported_user_id, reason, message_id) values (pg_temp.u('m1'), pg_temp.u('m3'), 'abuso', '00000000-0000-4000-8000-0000000000a5');
 
 do $t$
@@ -1523,11 +1520,9 @@ begin
     raise exception 'FAIL 4.2: a member lost their own private columns';
   end if;
 
-  -- 'reports' reads the reported pin and message only.
+  -- 'reports' reads the reported message only.
   perform pg_temp.act(pg_temp.u('w_rep'));
   execute 'set local role authenticated';
-  select count(*) into v_n from public.geo_pins where user_id = pg_temp.u('m3');
-  if v_n <> 1 then raise exception 'FAIL 4.3: a reports worker read % private pins', v_n; end if;
   select count(*) into v_n from public.messages where user_id = pg_temp.u('m3');
   if v_n <> 1 then raise exception 'FAIL 4.4: a reports worker read % messages', v_n; end if;
   execute 'reset role';

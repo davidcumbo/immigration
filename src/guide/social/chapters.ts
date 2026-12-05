@@ -180,11 +180,6 @@ export const SOCIAL_CHAPTERS: readonly GuideChapter[] = [
     steps: [step(target(marker('shorts-create'), 'guideShortsCreate', 'Publique o seu primeiro Short aqui.'), 'pill')],
   },
   {
-    name: 'pins',
-    route: /^\/pins\/?$/,
-    steps: [step(target(`${marker('pins-tools')} button:last-child`, 'guidePinsCreate', 'Deixe um pin no sítio onde está.'), 'card')],
-  },
-  {
     name: 'turismo',
     route: /^\/turismo\/?$/,
     steps: [step(target(marker('turismo-create'), 'guideTurismoCreate', 'Partilhe uma história de viagem aqui.'), 'pill')],
