@@ -31,6 +31,7 @@ function FullChatFrame({ full, children }: { full: boolean; children: React.Reac
 }
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { ShareMenu } from '../components/ShareMenu';
+import { encodeForwardedMessage, parseForwardedMessage } from '../lib/messageShareLinks';
 import {
   Share2,
   Plus,
@@ -43,6 +44,7 @@ import {
   Send,
   Trash2,
   Reply,
+  Forward,
   Copy,
   X,
   Shield,
@@ -376,7 +378,7 @@ export function ChatGroupPage() {
   const [groupNotify, setGroupNotify] = useState(true);
   const [savingGroupNotify, setSavingGroupNotify] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
-  const [shareTarget, setShareTarget] = useState<{ url: string; title: string } | null>(null);
+  const [shareTarget, setShareTarget] = useState<{ url: string; title: string; messageBody?: string } | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
@@ -3016,6 +3018,28 @@ export function ChatGroupPage() {
                                   <span>{t('reply')}</span>
                                 </button>
 
+                                {/* Encaminhar / partilhar — with the existing options, not instead of them. */}
+                                {msg.text?.trim() && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const raw = msg.text.trim();
+                                      setShareTarget({
+                                        url: siteUrl(`/chat-group/${id}`),
+                                        title: t('messageForwarded') || 'Encaminhada',
+                                        messageBody: encodeForwardedMessage(
+                                          parseForwardedMessage(raw).body || raw,
+                                        ),
+                                      });
+                                      setActiveMessageMenuId(null);
+                                    }}
+                                    className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
+                                  >
+                                    <Forward size={15} className="text-muted-foreground" />
+                                    <span>{t('forwardMessage') || 'Encaminhar'}</span>
+                                  </button>
+                                )}
+
                                 {/* Copiar texto */}
                                 {msg.text && (
                                   <button
@@ -3499,6 +3523,7 @@ export function ChatGroupPage() {
             <ShareMenu
               url={shareTarget.url}
               title={shareTarget.title}
+              messageBody={shareTarget.messageBody}
               onClose={() => setShareTarget(null)}
             />
           )}

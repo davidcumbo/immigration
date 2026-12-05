@@ -1677,7 +1677,9 @@ export function MessagesPage({
                                       >
                                         <Bookmark size={12} fill={savedMessageIds.has(msg.id) ? "currentColor" : "none"} />
                                       </button>
-                                      {selectedConv?.type === 'user' && (msg.message || '').trim() && (
+                                      {/* Private DMs and every other thread with text: share/forward
+                                          sits with the existing controls, never replaces them. */}
+                                      {(msg.message || '').trim() && (
                                         <button
                                           type="button"
                                           onClick={() => {

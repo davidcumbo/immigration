@@ -292,12 +292,16 @@
 .imsg-more { position: absolute; top: 50%; translate: 0 -50%; width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: var(--imsg-fg); }
 .imsg-line--out .imsg-more { left: -34px; }
 .imsg-line--in .imsg-more { right: -34px; }
+/* Above the bubble so Reply + Save + Forward all stay on-screen (side offsets
+   clipped the outermost control against .imsg-messages overflow). */
 .imsg-actions {
-  position: absolute; top: 50%; translate: 0 -50%; z-index: 6; display: flex; align-items: center; gap: 2px;
+  position: absolute; left: 50%; bottom: calc(100% + 6px); top: auto; translate: -50% 0; z-index: 6;
+  display: flex; align-items: center; gap: 2px;
   padding: 3px 5px; border-radius: 999px;
+  white-space: nowrap;
 }
-.imsg-line--out .imsg-actions { left: -84px; }
-.imsg-line--in .imsg-actions { right: -84px; }
+.imsg-line--out .imsg-actions,
+.imsg-line--in .imsg-actions { left: 50%; right: auto; }
 
 /* Composer: "+" circle, the field, and — only once there is text — the send pill.
    Mention suggest sits ABOVE the row (like group chat), never inside the pill. */
