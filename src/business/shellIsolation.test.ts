@@ -110,6 +110,8 @@ describe('module graph isolation', () => {
       'src/lib/visionPreferences.ts',
       'src/lib/accountAccessibility.ts',
       'src/lib/reduceMotion.ts',
+      // Platform UI faces (Manrope / Sora / Grand Hotel) — framework-free stylesheet injector.
+      'src/lib/platformFonts.ts',
       // The bank-transfer reference parser and search the staff queues share (HB-/HC- here); it imports nothing.
       'src/lib/paymentReferences.ts',
       // HIMMIH TRIP's own question before the browser's, and the bank-transfer evidence on the device (the location and
