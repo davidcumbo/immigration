@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.348** |
-| **Name** | **Profile sequence fill + avatar gap** |
+| **Version** | **1.0.349** |
+| **Name** | **Header platform name prior face** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.349 — Header platform name prior face
+
+- Header and boot splash "HIMMIH TRIP" use the prior system bold face again (not Grand Hotel)
+- Manrope / Sora / Grand Hotel elsewhere unchanged
 
 ## 1.0.348 — Profile sequence fill + avatar gap
 
