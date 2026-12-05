@@ -14,6 +14,11 @@
 .country-quick > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--color-surface-2); }
 .country-quick dt { font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; color: var(--color-muted-foreground); }
 .country-quick dd { font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.3; color: var(--color-foreground); overflow-wrap: anywhere; }
+.country-quick-visitors {
+  margin: 0; padding: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; font-weight: inherit; text-align: left; cursor: pointer;
+}
+.country-quick-visitors:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
 
 /* The index of the sections: one row of chips that scrolls sideways on a phone. */
 .country-index { display: flex; gap: 8px; margin: 16px 0 6px; padding: 2px 2px 6px; overflow-x: auto; scrollbar-width: none; }

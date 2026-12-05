@@ -143,3 +143,78 @@ export async function checkInProfileVisit(lat: number, lon: number): Promise<Che
     return { ok: false, error: 'network' };
   }
 }
+
+export type LocationResolveResult =
+  | { ok: true; countryCode: string; countryName: string; placeName: string; lat: number; lon: number }
+  | { ok: false; error: string };
+
+/** Failure code, or null when resolve succeeded. */
+export function locationResolveFailure(result: LocationResolveResult): string | null {
+  if ('countryCode' in result) return null;
+  return result.error;
+}
+
+/**
+ * GPS → Worker reverse-geocode only (no Visitas write).
+ * Used to set the profile's current country from the platform country list.
+ */
+export async function resolveProfileLocation(lat: number, lon: number): Promise<LocationResolveResult> {
+  try {
+    const token = await freshAccessToken();
+    if (!token) return { ok: false, error: 'auth_required' };
+    const response = await fetch(platformUrl('/api/profile/location/resolve'), {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ lat, lon }),
+    });
+    const body = await response.json().catch(() => ({})) as {
+      ok?: unknown;
+      countryCode?: unknown;
+      countryName?: unknown;
+      placeName?: unknown;
+      lat?: unknown;
+      lon?: unknown;
+      error?: unknown;
+    };
+    if (
+      response.ok
+      && body.ok === true
+      && typeof body.countryCode === 'string'
+      && typeof body.countryName === 'string'
+      && typeof body.placeName === 'string'
+      && typeof body.lat === 'number'
+      && typeof body.lon === 'number'
+    ) {
+      return {
+        ok: true,
+        countryCode: body.countryCode.toUpperCase(),
+        countryName: body.countryName,
+        placeName: body.placeName,
+        lat: body.lat,
+        lon: body.lon,
+      };
+    }
+    const error = typeof body.error === 'string' ? body.error : 'failed';
+    return { ok: false, error };
+  } catch {
+    return { ok: false, error: 'network' };
+  }
+}
+
+/**
+ * Auto-mark a Visitas check-in when the GPS current country differs from the
+ * profile's origin country. Both codes must be present and unequal.
+ */
+export function shouldAutoMarkVisitFromCurrent(
+  originCountryCode: string | null | undefined,
+  currentCountryCode: string | null | undefined,
+): boolean {
+  const origin = String(originCountryCode ?? '').trim().toUpperCase();
+  const current = String(currentCountryCode ?? '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(origin) || !/^[A-Z]{2}$/.test(current)) return false;
+  return origin !== current;
+}

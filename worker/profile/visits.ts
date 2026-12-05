@@ -11,6 +11,8 @@ import { callUserRpc, type SupabaseRpcEnv } from '../supabaseRpc';
 export const PROFILE_VISITS_ROUTE = '/api/profile/visits';
 export const PROFILE_VISITS_COUNT_ROUTE = '/api/profile/visits/count';
 export const PROFILE_VISITS_CHECK_IN_ROUTE = '/api/profile/visits/check-in';
+/** GPS → country/place only (no Visitas write). Used to set the profile's current country. */
+export const PROFILE_LOCATION_RESOLVE_ROUTE = '/api/profile/location/resolve';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO2 = /^[A-Za-z]{2}$/;
@@ -321,4 +323,47 @@ export async function handleProfileVisitsCheckIn(
     return deps.json({ error: 'Could not save visit.' }, 503);
   }
   return deps.json({ ok: true, visit: payload.visit });
+}
+
+/**
+ * Resolve the caller's GPS to a place + ISO country without writing a Visitas row.
+ * The profile editor uses this for "país atual"; Visitas check-in stays a separate call
+ * when current ≠ origin.
+ */
+export async function handleProfileLocationResolve(
+  request: Request,
+  deps: ProfileVisitsDeps,
+): Promise<Response> {
+  const bearer = deps.getBearerToken(request);
+  if (!bearer) return deps.json({ error: 'Sign in required.' }, 401);
+  const userId = await deps.getUserId(bearer);
+  if (!userId) return deps.json({ error: 'Sign in required.' }, 401);
+
+  if (!(await deps.allowRateLimit(userId, 'profile-location-resolve-burst', 60, CHECKIN_BURST))
+    || !(await deps.allowRateLimit(userId, 'profile-location-resolve-hour', 3600, CHECKIN_HOURLY))
+    || !(await deps.allowRateLimit(userId, 'profile-location-resolve-day', 86400, CHECKIN_DAILY))) {
+    return deps.json({ error: 'Too many requests.' }, 429);
+  }
+
+  let body: unknown;
+  try {
+    body = await deps.readBoundedJson(request, 512);
+  } catch {
+    return deps.json({ error: 'Invalid request.' }, 400);
+  }
+  const coords = parseCheckInBody(body);
+  if (!coords) return deps.json({ error: 'Invalid coordinates.' }, 400);
+
+  const fetchImpl = deps.fetch ?? fetch;
+  const geo = await reverseGeocode(coords.lat, coords.lon, fetchImpl);
+  if (!geo) return deps.json({ error: 'Location unavailable.' }, 502);
+
+  return deps.json({
+    ok: true,
+    countryCode: geo.countryCode,
+    countryName: geo.countryName,
+    placeName: geo.placeName,
+    lat: coords.lat,
+    lon: coords.lon,
+  });
 }

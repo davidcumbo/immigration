@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, CircleAlert, Images, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
+import { Check, CircleAlert, Images, ImagePlus, Loader2, MapPin, Trash2, X } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { useImageCropper } from '../components/useImageCropper';
 import { useAuth } from '../lib/AuthContext';
@@ -10,7 +10,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { CityPicker } from '../components/geo/CityPicker';
 import { PROFILE_INTEREST_KEYS } from '../lib/profileInterests';
-import { GEO_CONTINENTS, continentFromStoredName, countriesOf, countryByCode, geoLanguage } from '../lib/geo/countries';
+import { GEO_CONTINENTS, continentFromStoredName, countriesOf, countryByCode, countryName, geoLanguage } from '../lib/geo/countries';
 import type { GeoContinent } from '../lib/geo/types';
 import { deleteFromR2, mediaKeyFromUrl, uploadToR2 } from '../lib/storage';
 import { cn } from '../lib/utils';
@@ -41,6 +41,16 @@ import { hasSpecialistIdentity, specialistFormProblem, withCategoryToggled } fro
 import './profileEdit.css';
 import { mediaSrc } from '../lib/platform';
 import { prefersReducedMotion } from '../lib/reduceMotion';
+import { requestCurrentPosition } from '../lib/permissionAsk';
+import {
+  checkInFailure,
+  checkInProfileVisit,
+  locationResolveFailure,
+  resolveProfileLocation,
+  shouldAutoMarkVisitFromCurrent,
+} from '../lib/profileVisitsClient';
+import { CountryFlag } from '../components/ui/CountryFlag';
+import { flagEmoji } from '../lib/countryGuide';
 
 const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
 
@@ -97,6 +107,7 @@ export function ProfileEditPage() {
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<ImageKind | null>(null);
   const [uploading, setUploading] = useState<ImageKind | null>(null);
+  const [locatingCurrent, setLocatingCurrent] = useState(false);
   const [showCanvasPicker, setShowCanvasPicker] = useState(false);
   // The cartaz shown is the one the member chose, or — with none chosen — their profile's default
   // Canvas photo (defaultPosters.ts), so the editor shows what the profile shows. Only once the
@@ -269,13 +280,13 @@ export function ProfileEditPage() {
     setSpecialist('categories', next);
   };
 
-  /** One place of the profile: continent (a filter), country, and — except the destination — city. */
-  const placeFields = (side: Side, countryLabel: string, cityLabel?: string) => {
+  /** Origin / destination: continent (a filter), country list, and — except the destination — city. */
+  const placeFields = (side: Exclude<Side, 'current'>, countryLabel: string, cityLabel?: string) => {
     const keys = PLACE[side];
     const continent = continentFilter[side];
     // A country saved as a name nobody could match has no code: the list asks for it again. (The
     // destination is new and only ever written as a code.)
-    const legacyName = side === 'current' ? form.country : side === 'origin' ? form.origin_country : '';
+    const legacyName = side === 'origin' ? form.origin_country : '';
     const unresolved = !form[keys.code] && Boolean(legacyName);
     const { cityId, city } = keys;
     return (
@@ -304,6 +315,78 @@ export function ProfileEditPage() {
       </>
     );
   };
+
+  /**
+   * Current country is GPS-only: tap → device location → Worker reverse-geocode → platform
+   * country list. When that country differs from origin, also write a Visitas check-in.
+   */
+  const detectCurrentCountry = () => {
+    if (locatingCurrent) return;
+    const originAtTap = form.origin_country_code;
+    setLocatingCurrent(true);
+    requestCurrentPosition(
+      async (position) => {
+        try {
+          const lat = position.coords.latitude;
+          const lon = position.coords.longitude;
+          const resolved = await resolveProfileLocation(lat, lon);
+          const resolveError = locationResolveFailure(resolved);
+          if (resolveError || !('countryCode' in resolved)) {
+            if (resolveError === 'Too many requests.') {
+              addToast(t('visitsRateLimited') || 'Demasiados pedidos. Tente mais tarde.', 'error');
+            } else {
+              addToast(t('currentCountryGpsFailed') || 'Não foi possível detetar o país actual.', 'error');
+            }
+            return;
+          }
+          const known = countryByCode(resolved.countryCode);
+          if (!known) {
+            addToast(t('currentCountryGpsUnknown') || 'Este país ainda não está na lista da plataforma.', 'error');
+            return;
+          }
+          setContinentFilter((prev) => ({ ...prev, current: known.continent }));
+          setForm((prev) => {
+            const next = withCountry(prev, 'current', known.code);
+            // Seed the city label from the place name; the member can refine via CityPicker.
+            next.current_city = resolved.placeName;
+            next.current_city_id = '';
+            return next;
+          });
+          addToast(
+            (t('currentCountryGpsOk') || 'País actual: {country}').replace(
+              '{country}',
+              countryName(known.code, geoLang) || resolved.countryName,
+            ),
+            'success',
+          );
+          if (shouldAutoMarkVisitFromCurrent(originAtTap, known.code)) {
+            const visitResult = await checkInProfileVisit(lat, lon);
+            const visitError = checkInFailure(visitResult);
+            if (!visitError) {
+              addToast(t('visitsCheckInOk') || 'Visita registada.', 'success');
+            } else if (visitError === 'duplicate') {
+              addToast(t('visitsDuplicate') || 'Este local já está nas suas visitas.', 'info');
+            }
+            // Other visit errors stay quiet here — the country was still set.
+          }
+        } finally {
+          setLocatingCurrent(false);
+        }
+      },
+      () => {
+        setLocatingCurrent(false);
+        addToast(
+          t('currentCountryGpsDenied') || t('visitsLocationDenied') || 'Precisamos da sua localização para registar o país actual.',
+          'error',
+        );
+      },
+      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 },
+    );
+  };
+
+  const currentCountryLabel = form.country_code
+    ? (countryName(form.country_code, geoLang) || form.country || form.country_code)
+    : '';
 
   /**
    * Frees the R2 object behind a picture the profile has stopped using. Scoped to this
@@ -538,7 +621,43 @@ export function ProfileEditPage() {
 
         <h2 className="ui-section-label">{t('currentLocationLabel')}</h2>
         <section className="ui-card">
-          {placeFields('current', t('country'), t('currentCity'))}
+          <UiField label={t('currentCountry') || t('country')}>
+            <button
+              type="button"
+              className={cn(
+                'profile-edit-gps-country flex w-full items-center gap-3 rounded-xl border border-border bg-input px-3 py-3 text-left',
+                locatingCurrent && 'opacity-70',
+              )}
+              onClick={detectCurrentCountry}
+              disabled={locatingCurrent}
+              aria-busy={locatingCurrent}
+            >
+              {locatingCurrent ? (
+                <Loader2 size={20} className="shrink-0 animate-spin text-accent" aria-hidden="true" />
+              ) : form.country_code ? (
+                <CountryFlag code={form.country_code} emoji={flagEmoji(form.country_code)} size="sm" />
+              ) : (
+                <MapPin size={20} className="shrink-0 text-accent" aria-hidden="true" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-foreground">
+                  {locatingCurrent
+                    ? (t('currentCountryGpsLocating') || 'A detetar localização…')
+                    : currentCountryLabel || (t('currentCountryGpsAction') || 'Tocar para registar com GPS')}
+                </span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  {t('currentCountryGpsHint') || 'Liga o GPS e regista automaticamente um país da lista.'}
+                </span>
+              </span>
+            </button>
+          </UiField>
+          <CityPicker
+            label={t('currentCity')}
+            countryCode={form.country_code}
+            value={{ id: form.current_city_id, text: form.current_city }}
+            language={geoLang}
+            onChange={(next) => setForm((prev) => ({ ...prev, current_city_id: next.id, current_city: next.text }))}
+          />
         </section>
 
         <h2 className="ui-section-label">{t('destination')}</h2>

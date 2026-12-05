@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, Briefcase, ChevronDown, ChevronRight, ExternalLink, Home, Route, Users } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -15,6 +16,10 @@ import {
 import { COUNTRY_GUIDES, type CountryGuide } from '../data/countryGuides';
 import { guideWord, loadGuideWords, type GuideWords } from '../lib/countryGuideWords';
 import { safeExternalHref } from '../lib/safeUrl';
+import { formatCount } from '../lib/formatCount';
+import { queryKeys } from '../lib/queryKeys';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { fetchCountryVisitors } from '../lib/countryVisitorsClient';
 import { CountryCommunity } from '../components/countries/CountryCommunity';
 import { CountryVisitors } from '../components/countries/CountryVisitors';
 import { CountryMap } from '../components/countries/CountryMap';
@@ -118,6 +123,7 @@ export function CountryDetailPage() {
   // The page is public (search engines index it). Turismo visitors are public Visitas check-ins.
   // Comunidade groups remain members-only: without a session that tab asks for login.
   const { session } = useAuth();
+  const viewerId = session?.user.id ?? null;
   const tabParam = searchParams.get('tab');
   const communityRequested = tabParam === COMMUNITY_TAB;
   const communityTab = Boolean(session) && communityRequested;
@@ -129,6 +135,13 @@ export function CountryDetailPage() {
   const text = countryGuideText(language);
   const country = countryByCode(code);
   const facts = countryFacts(code);
+  // Same cache key as the Turismo tab — hero Visitantes count and the list share one fetch.
+  const visitorsQuery = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.reference.countryVisitors(viewerId, code),
+    queryFn: () => fetchCountryVisitors(code),
+    enabled: Boolean(country && facts && code),
+  });
   // The guides are written in Portuguese; another reader's dictionary is loaded only when a guide is shown.
   const hasGuide = Boolean(COUNTRY_GUIDES[code]);
   const [guideWords, setGuideWords] = React.useState<{ language: string; words: GuideWords } | null>(null);
@@ -215,7 +228,19 @@ export function CountryDetailPage() {
             <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
             <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
             <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
-            <div><dt>{text.callingCode}</dt><dd>{facts.callingCode ?? '—'}</dd></div>
+            <div>
+              <dt>{text.visitors}</dt>
+              <dd>
+                <button
+                  type="button"
+                  className="country-quick-visitors"
+                  onClick={() => setSearchParams({ tab: TURISMO_TAB }, { replace: true })}
+                  aria-label={text.tabTurismo}
+                >
+                  {formatCount(visitorsQuery.data?.total ?? 0, language)}
+                </button>
+              </dd>
+            </div>
           </dl>
         </header>
 
