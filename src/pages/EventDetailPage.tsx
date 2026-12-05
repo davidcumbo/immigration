@@ -3,9 +3,24 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState, UiField } from '../components/ui/Surface';
 import { Skeleton } from '../components/ui/Skeleton';
 import '../components/ui/listRows.css';
+import './eventDetail.css';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useEntityView } from '../lib/recommendations/useEntityView';
-import { Calendar, MapPin, Users, Clock, CheckCircle2, ChevronRight, Settings, Loader2, User as UserIcon, Download, FileDown } from 'lucide-react';
+import {
+  Calendar,
+  MapPin,
+  Users,
+  Clock,
+  CheckCircle2,
+  ChevronRight,
+  Settings,
+  Loader2,
+  User as UserIcon,
+  Download,
+  FileDown,
+  Share2,
+  MessageSquare,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { fetchPublicEvent } from '../lib/publicSeoDetail';
 import { useAuth } from '../lib/AuthContext';
@@ -14,7 +29,10 @@ import { formatCount } from '../lib/formatCount';
 import { useToast } from '../lib/ToastContext';
 import { AddToCalendarButton } from '../components/AddToCalendarButton';
 import { toCalendarEvent, CalendarError, type CalendarEvent } from '../lib/calendar';
-import { mediaSrc } from '../lib/platform';
+import { mediaSrc, siteUrl } from '../lib/platform';
+import { Avatar } from '../components/Avatar';
+import { ShareMenu } from '../components/ShareMenu';
+import { fetchEventGroupChat } from '../lib/eventGroupChat';
 
 const EVENT_DETAIL_CACHE_TTL = 5 * 60 * 1000;
 
@@ -57,6 +75,8 @@ export function EventDetailPage() {
   const [isRegistrationLoading, setIsRegistrationLoading] = useState(() => Boolean(profile?.id));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [contributionInput, setContributionInput] = useState('');
+  const [showShare, setShowShare] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
 
   // Only appears once the registration is actually confirmed — not for a
   // pending request or one that was refused. Calendar export is otherwise
@@ -88,7 +108,7 @@ export function EventDetailPage() {
       const eventRequest = profile?.id
         ? supabase
           .from('events')
-          .select('*, countries(name), organizer:profiles!events_organizer_id_fkey(full_name)')
+          .select('*, countries(name), organizer:profiles!events_organizer_id_fkey(full_name, avatar_url)')
           .eq('id', id)
           .maybeSingle()
         : fetchPublicEvent(id as string).then((publicEvent) => ({
@@ -254,28 +274,31 @@ export function EventDetailPage() {
     }
   };
 
+  const openGroupChat = async () => {
+    if (!id) return;
+    try {
+      setOpeningChat(true);
+      const chat = await fetchEventGroupChat(id);
+      if (!chat?.path) {
+        addToast(t('evGroupChatUnavailable'), 'error');
+        return;
+      }
+      navigate(chat.path, { state: { name: chat.name } });
+    } finally {
+      setOpeningChat(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="ui-shell settings-shell pb-28">
         <PageHeader showOnMobile backTo="/eventos" title={t('events')} />
-        <div className="ui-list-page" aria-busy="true">
-          <section className="ui-card">
-            <div className="ui-list-row">
-              <Skeleton className="h-11 w-11 shrink-0" />
-              <span className="ui-list-main"><Skeleton className="h-4 w-56 max-w-full" /><Skeleton className="h-3 w-24" /></span>
-            </div>
-          </section>
-          <section>
-            <h2 className="ui-list-heading">{t('detailsLabel')}</h2>
-            <div className="ui-card">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="ui-list-row">
-                  <Skeleton className="h-6 w-6 shrink-0" />
-                  <span className="ui-list-main"><Skeleton className="h-3 w-16" /><Skeleton className="h-4 w-44 max-w-full" /></span>
-                </div>
-              ))}
-            </div>
-          </section>
+        <div className="ev-detail" aria-busy="true">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-8 w-full max-w-md" />
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-40 w-full" />
         </div>
       </div>
     );
@@ -292,6 +315,7 @@ export function EventDetailPage() {
 
   const isOrganizer = profile?.id === event.organizer_id;
   const canManage = isOrganizer || profile?.role === 'admin' || (['leader', 'coordinator'].includes(profile?.platform_role) && profile?.leadership_country_id === event.country_id);
+  const canOpenChat = isConfirmed || isOrganizer;
   const locale = { en: 'en-GB', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES', sw: 'sw' }[language] || 'en-GB';
   const rawEventDate = event.event_date ? new Date(`${event.event_date}T00:00:00`) : null;
   const validEventDate = rawEventDate && !Number.isNaN(rawEventDate.getTime()) ? rawEventDate : null;
@@ -300,14 +324,29 @@ export function EventDetailPage() {
     : '';
   // Only the first letter is raised: the CSS `capitalize` it replaces made every word a title ("De Novembro De 2026").
   const eventDateLabel = longDate.charAt(0).toLocaleUpperCase(locale) + longDate.slice(1);
+  const shortWhen = validEventDate
+    ? new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long' }).format(validEventDate)
+    : eventDateLabel;
+  const monthShort = validEventDate
+    ? new Intl.DateTimeFormat(locale, { month: 'short' }).format(validEventDate).replace(/\.$/, '').toUpperCase()
+    : '';
+  const dayNum = validEventDate ? String(validEventDate.getDate()) : '';
   const locationLabel = [event.city, event.countries?.name].filter(Boolean).join(', ');
   const participantCount = Number(event.participant_count) || 0;
   const maxParticipants = Number(event.max_participants) || 0;
   const hasCapacityLimit = maxParticipants > 0;
+  const spotsLeft = hasCapacityLimit ? Math.max(0, maxParticipants - participantCount) : null;
+  const spotsFill = hasCapacityLimit
+    ? Math.min(100, Math.round((participantCount / maxParticipants) * 100))
+    : 0;
   const isFull = hasCapacityLimit && participantCount >= maxParticipants;
   const eventEnd = event.event_date ? new Date(`${event.event_date}T${event.end_time || event.start_time || '23:59:59'}`) : null;
   const isPastEvent = !!eventEnd && !Number.isNaN(eventEnd.getTime()) && eventEnd < new Date();
   const timeLabel = [event.start_time?.slice(0, 5), event.end_time?.slice(0, 5)].filter(Boolean).join(' – ');
+  const startTimeLabel = event.start_time?.slice(0, 5) || '';
+  const organizerName = event.organizer?.full_name || t('organizer');
+  const categoryLabel = t(`eventCategory_${event.category}`);
+  const shareUrl = siteUrl(`/eventos/${event.id}`);
 
   // The one way into an event from this page. Pulled out of the JSX below
   // because a second, cut-down copy of it used to live in the 'cancelou' branch:
@@ -359,64 +398,60 @@ export function EventDetailPage() {
     <div className="ui-shell settings-shell pb-28">
       <PageHeader showOnMobile backTo="/eventos" title={t('events')} />
 
-      <div className="ui-list-page">
-        <section className="ui-card">
-          <div className="ui-list-row">
-            <span className="ui-row-thumb shrink-0"><Calendar size={20} aria-hidden="true" /></span>
-            <span className="ui-list-main">
-              <span className="ui-list-title settings-name">{event.title}</span>
-              <span className="ui-list-desc">{t(`eventCategory_${event.category}`)}</span>
-            </span>
-          </div>
-        </section>
+      <div className="ev-detail">
+        <div className="ev-detail-meta">
+          <span className="ev-detail-cat">{categoryLabel}</span>
+          <button
+            type="button"
+            className="ui-control ev-detail-share"
+            onClick={() => setShowShare(true)}
+            aria-label={t('share')}
+            title={t('share')}
+          >
+            <Share2 size={18} />
+          </button>
+        </div>
 
-        <section>
-          <h2 className="ui-list-heading">{t('detailsLabel')}</h2>
-          <div className="ui-card">
-            <DetailRow icon={Calendar} label={t('eventDate')} value={eventDateLabel || '—'} />
-            <DetailRow icon={Clock} label={t('time')} value={timeLabel || '—'} />
-            <DetailRow icon={MapPin} label={t('location')} value={locationLabel || '—'} />
-            <DetailRow icon={UserIcon} label={t('organizer')} value={event.organizer?.full_name || t('organizer')} />
-          </div>
-        </section>
+        <h1 className="ev-detail-title">{event.title}</h1>
 
-        {event.description && (
-          <section>
-            <h2 className="ui-list-heading">{t('about')}</h2>
-            <div className="ui-card ui-card--padded">
-              <p className="ui-row-title whitespace-pre-line">{event.description}</p>
-            </div>
-          </section>
-        )}
+        <div className="ev-detail-host">
+          <Avatar
+            src={event.organizer?.avatar_url || null}
+            alt={organizerName}
+            userId={event.organizer_id || null}
+            className="h-8 w-8 rounded-full"
+          />
+          <p className="ev-detail-host-label">
+            {t('evHostedBy')}{' '}
+            <span className="ev-detail-host-name">{organizerName}</span>
+          </p>
+        </div>
 
-        <section>
-          <h2 className="ui-list-heading">{t('participantsList')}</h2>
-          <div className="ui-card">
-            <div className="ui-list-row">
-              <Users className="ui-list-icon" aria-hidden="true" />
-              <span className="ui-list-main ui-list-title">{t('eventParticipantsStep')}</span>
-              <span className="ui-list-value">{formatCount(participantCount, language)}</span>
-            </div>
-            <div className="ui-list-row">
-              <span className="ui-list-icon" aria-hidden="true" />
-              <span className="ui-list-main ui-list-title">{t('maxParticipants')}</span>
-              <span className="ui-list-value ui-list-value--quiet">{hasCapacityLimit ? maxParticipants : t('unlimited')}</span>
-            </div>
-            {canManage && (
-              <button type="button" className="ui-list-row" onClick={() => navigate(`/eventos/${id}/gerir`)}>
-                <Settings className="ui-list-icon" aria-hidden="true" />
-                <span className="ui-list-main ui-list-title">{t('manageEvent')}</span>
-                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-              </button>
-            )}
+        <div className="ev-detail-when">
+          <div className="ev-detail-cal" aria-hidden="true">
+            <span className="ev-detail-cal-month">{monthShort || '—'}</span>
+            <span className="ev-detail-cal-day">{dayNum || '—'}</span>
           </div>
-        </section>
+          <div className="ev-detail-when-text">
+            <span className="ev-detail-when-date">{shortWhen || '—'}</span>
+            <span className="ev-detail-when-time">{startTimeLabel || timeLabel || '—'}</span>
+          </div>
+          {calendarEvent && (
+            <AddToCalendarButton
+              event={calendarEvent}
+              compact
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-xs font-bold text-foreground"
+            />
+          )}
+        </div>
 
         {isRegistrationLoading ? (
-          <section className="ui-card" aria-busy="true">
-            <div className="ui-list-row">
-              <Loader2 size={20} className="animate-spin text-muted-foreground" />
-              <span className="ui-list-main ui-list-desc">{t('loading')}</span>
+          <section className="ev-detail-card" aria-busy="true">
+            <div className="ev-detail-card-body">
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Loader2 size={18} className="animate-spin" />
+                <span className="text-sm font-semibold">{t('loading')}</span>
+              </div>
             </div>
           </section>
         ) : (
@@ -427,7 +462,7 @@ export function EventDetailPage() {
               </section>
             )}
 
-            {!registration && !isPastEvent && participateBlock}
+            {!registration && !isPastEvent && !isOrganizer && participateBlock}
 
             {registration?.status === 'pendente' && (
               <section className="ui-card">
@@ -454,46 +489,88 @@ export function EventDetailPage() {
               </section>
             )}
 
-            {registration?.status === 'inscrito' && (
-              <section className="ui-card">
-                <div className="ui-list-row">
-                  <CheckCircle2 className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
-                  <span className="ui-list-main ui-list-title">{t('evAlreadyParticipant')}</span>
-                </div>
-                {qrDataUrl && (
-                  <div className="ui-row ui-row--actions">
-                    <img src={mediaSrc(qrDataUrl)} alt="QR Code" className="mx-auto w-full max-w-[220px] bg-white" />
-                    <p className="ui-row-desc text-center">{t('oneTimeUseQr')}</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button onClick={handleDownloadImage} className="ui-pill ui-pill--keep-label">
-                        <Download size={14} /> {t('downloadImage')}
-                      </button>
-                      <button onClick={handleDownloadPdf} className="ui-pill ui-pill--keep-label">
-                        <FileDown size={14} /> {t('downloadPdf')}
-                      </button>
+            {canOpenChat && (
+              <section className="ev-detail-card">
+                <div className="ev-detail-card-head">{categoryLabel}</div>
+                <div className="ev-detail-card-body">
+                  <div className="ev-detail-in">
+                    <span className="ev-detail-in-check" aria-hidden="true">
+                      <CheckCircle2 size={16} strokeWidth={2.6} />
+                    </span>
+                    <div>
+                      <p className="ev-detail-in-title">{t('evYoureIn')}</p>
+                      <p className="ev-detail-in-desc">{t('evYoureInHint')}</p>
                     </div>
                   </div>
-                )}
-                <div className="ui-row ui-row--actions">
-                  <button onClick={handleCancel} disabled={isSubmitting} className="ui-pill disabled:opacity-50">
-                    {t('cancelRegistration')}
-                  </button>
+
+                  <div className="ev-detail-actions">
+                    <button
+                      type="button"
+                      className="ui-pill"
+                      onClick={() => setShowShare(true)}
+                    >
+                      {t('evInvite')}
+                    </button>
+                    <button
+                      type="button"
+                      className="ui-pill ui-pill--primary"
+                      onClick={() => void openGroupChat()}
+                      disabled={openingChat}
+                    >
+                      {openingChat ? <Loader2 size={16} className="animate-spin" /> : <MessageSquare size={16} />}
+                      {t('evGroupChat')}
+                    </button>
+                  </div>
+
+                  {isConfirmed && (
+                    <button
+                      type="button"
+                      className="ev-detail-leave"
+                      onClick={handleCancel}
+                      disabled={isSubmitting}
+                    >
+                      {t('evLeaveMeetup')}
+                    </button>
+                  )}
+
+                  {hasCapacityLimit && (
+                    <div className="ev-detail-spots">
+                      <div className="ev-detail-spots-row">
+                        <span className="ev-detail-spots-taken">
+                          {t('evSpotsTaken')
+                            .replace('{taken}', formatCount(participantCount, language))
+                            .replace('{max}', String(maxParticipants))}
+                        </span>
+                        <span className="ev-detail-spots-left">
+                          {t('evSpotsLeft').replace('{left}', String(spotsLeft ?? 0))}
+                        </span>
+                      </div>
+                      <div className="ev-detail-spots-bar" role="progressbar" aria-valuenow={spotsFill} aria-valuemin={0} aria-valuemax={100}>
+                        <div className="ev-detail-spots-fill" style={{ width: `${spotsFill}%` }} />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </section>
             )}
 
-            {registration?.status === 'presente' && (
+            {registration?.status === 'inscrito' && qrDataUrl && (
               <section className="ui-card">
-                <div className="ui-list-row">
-                  <CheckCircle2 className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
-                  <span className="ui-list-main ui-list-title">{t('statusPresente')}</span>
+                <div className="ui-row ui-row--actions">
+                  <img src={mediaSrc(qrDataUrl)} alt="QR Code" className="mx-auto w-full max-w-[220px] bg-white" />
+                  <p className="ui-row-desc text-center">{t('oneTimeUseQr')}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button onClick={handleDownloadImage} className="ui-pill ui-pill--keep-label">
+                      <Download size={14} /> {t('downloadImage')}
+                    </button>
+                    <button onClick={handleDownloadPdf} className="ui-pill ui-pill--keep-label">
+                      <FileDown size={14} /> {t('downloadPdf')}
+                    </button>
+                  </div>
                 </div>
               </section>
             )}
 
-            {/* Someone who cancelled is told so, rather than being offered the
-                place again — a cancellation is a decision the page reports
-                back, not a state it invites you straight out of. */}
             {registration?.status === 'cancelou' && (
               <section className="ui-card">
                 <div className="ui-list-row">
@@ -504,11 +581,48 @@ export function EventDetailPage() {
           </>
         )}
 
-        {/* Only shown once isConfirmed above is true — calendarEvent is null
-            otherwise, and the button renders nothing for a null event.
-            Never marks anyone as attending; it is purely an export. */}
-        <AddToCalendarButton event={calendarEvent} />
+        {event.description && (
+          <section>
+            <h2 className="ev-detail-about-label">{t('evAboutMeetup')}</h2>
+            <p className="ev-detail-about-text">{event.description}</p>
+          </section>
+        )}
+
+        <section>
+          <h2 className="ui-list-heading">{t('detailsLabel')}</h2>
+          <div className="ui-card">
+            <DetailRow icon={Calendar} label={t('eventDate')} value={eventDateLabel || '—'} />
+            <DetailRow icon={Clock} label={t('time')} value={timeLabel || '—'} />
+            <DetailRow icon={MapPin} label={t('location')} value={locationLabel || '—'} />
+            <DetailRow icon={UserIcon} label={t('organizer')} value={organizerName} />
+            <div className="ui-list-row">
+              <Users className="ui-list-icon" aria-hidden="true" />
+              <span className="ui-list-main ui-list-title">{t('eventParticipantsStep')}</span>
+              <span className="ui-list-value">{formatCount(participantCount, language)}</span>
+            </div>
+            <div className="ui-list-row">
+              <span className="ui-list-icon" aria-hidden="true" />
+              <span className="ui-list-main ui-list-title">{t('maxParticipants')}</span>
+              <span className="ui-list-value ui-list-value--quiet">{hasCapacityLimit ? maxParticipants : t('unlimited')}</span>
+            </div>
+            {canManage && (
+              <button type="button" className="ui-list-row" onClick={() => navigate(`/eventos/${id}/gerir`)}>
+                <Settings className="ui-list-icon" aria-hidden="true" />
+                <span className="ui-list-main ui-list-title">{t('manageEvent')}</span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </section>
       </div>
+
+      {showShare && (
+        <ShareMenu
+          url={shareUrl}
+          title={event.title}
+          onClose={() => setShowShare(false)}
+        />
+      )}
     </div>
   );
 }
