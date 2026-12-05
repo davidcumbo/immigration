@@ -12,6 +12,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 ## 1.0.337 — Profile Visitas proof faces
 
 - Profile header: small vertical social-proof avatars under Back (one face per visited country); `+` before action tabs; count only after `+`
+- Visitas count removed from the metrics row — only the number sits under the last face (after `+`)
 - Faces re-fetch only when `country_key` changes (a new country in Visitas) — not on every place check-in
 - Worker `/api/profile/visits/proof` + summary `country_key` on the count route
 

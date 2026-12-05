@@ -1477,8 +1477,14 @@ export function ProfilePage() {
                   <MessageCircle size={20} />
                 </button>
               )}
-              optionsAside={visitProofFaces.length > 0
-                ? <ProfileVisitProofStack faces={visitProofFaces} />
+              optionsAside={(visitsCount > 0 || visitProofFaces.length > 0)
+                ? (
+                  <ProfileVisitProofStack
+                    faces={visitProofFaces}
+                    visitCount={visitsCount}
+                    onOpenVisits={() => setActiveTab('visits')}
+                  />
+                )
                 : null}
               optionsLabel={t('userOptions') || 'Opções'}
               onBack={goBack}
@@ -1510,10 +1516,6 @@ export function ProfilePage() {
                       <span>{formatCount(postsTotal, language)}</span>
                       <span>{t('profilePostsMetric') || 'Posts'}</span>
                     </button>
-                    <button type="button" onClick={() => setActiveTab('visits')}>
-                      <span>{formatCount(visitsCount, language)}</span>
-                      <span>{t('visits') || 'Visitas'}</span>
-                    </button>
                     <button type="button" onClick={() => setCompanionsSheet('accompanying')}>
                       <span>{formatCount(accompanyRel.accompanyingCount ?? 0, language)}</span>
                       <span>{t('accompanying') || 'Acompanhando'}</span>
@@ -1527,10 +1529,6 @@ export function ProfilePage() {
                       <span>—</span>
                       <span>{t('profilePostsMetric') || 'Posts'}</span>
                     </div>
-                    <button type="button" onClick={() => setActiveTab('visits')}>
-                      <span>{formatCount(visitsCount, language)}</span>
-                      <span>{t('visits') || 'Visitas'}</span>
-                    </button>
                     <div>
                       <span>—</span>
                       <span>{t('accompanying') || 'Acompanhando'}</span>

@@ -311,6 +311,28 @@
 .contact-profile-header:not(.contact-profile-header--poster) .contact-profile-visit-proof--expanded {
   background: var(--color-surface);
 }
+#root .contact-profile-visit-proof-count {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-size: calc(11px * var(--a11y-text, 1));
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+.contact-profile-header--poster .contact-profile-visit-proof-count {
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+}
+.contact-profile-header:not(.contact-profile-header--poster) #root .contact-profile-visit-proof-count {
+  color: var(--color-foreground);
+  text-shadow: none;
+  filter: none;
+}
 /* A visitor's "Mensagem" (the owner, 2026-10-24): a control of the "…" button's size, right under it. */
 .contact-profile-side-action {
   position: absolute;

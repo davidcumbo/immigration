@@ -4,30 +4,38 @@ import { Plus } from 'lucide-react';
 import { mediaSrc } from '../../lib/platform';
 import { cn } from '../../lib/utils';
 import { useLanguage } from '../../lib/LanguageContext';
+import { formatCount } from '../../lib/formatCount';
 import type { ProfileVisitProofFace } from '../../lib/profileVisitProof';
 
 const FACE_PX = 22;
 const GAP_PX = 4;
 const PLUS_PX = 22;
+const COUNT_PX = 16;
 
 /**
  * Tiny vertical stack of Visitas social-proof faces — under Back, top → down.
  * Stops before the profile action/tab row; leftover faces open via "+".
+ * The Visitas number sits under the last visible face (not in the header metrics).
  */
 export function ProfileVisitProofStack({
   faces,
+  visitCount,
+  onOpenVisits,
   className,
 }: {
   faces: ProfileVisitProofFace[];
+  visitCount: number;
+  onOpenVisits?: () => void;
   className?: string;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const rootRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
   const [expanded, setExpanded] = useState(false);
   const [fitCount, setFitCount] = useState(faces.length);
 
   const usable = faces.filter((face) => !failed.has(face.avatarUrl));
+  const countLabel = formatCount(Math.max(0, visitCount), language);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -44,11 +52,10 @@ export function ProfileVisitProofStack({
       }
       const rootTop = root.getBoundingClientRect().top;
       const stopTop = stop.getBoundingClientRect().top;
-      // Leave room for the "+" control when there are more faces than fit.
-      const room = Math.max(0, stopTop - rootTop - 8);
+      // Leave room for the count (and "+" when more faces than fit).
+      const room = Math.max(0, stopTop - rootTop - 8 - COUNT_PX - GAP_PX);
       const withPlus = Math.floor((room - PLUS_PX - GAP_PX) / (FACE_PX + GAP_PX));
       const withoutPlus = Math.floor(room / (FACE_PX + GAP_PX));
-      // If everything fits, no "+" needed.
       if (usable.length <= Math.max(0, withoutPlus)) {
         setFitCount(usable.length);
         return;
@@ -68,7 +75,7 @@ export function ProfileVisitProofStack({
     };
   }, [usable.length, expanded]);
 
-  if (usable.length === 0) return null;
+  if (usable.length === 0 && visitCount <= 0) return null;
 
   const visible = expanded ? usable : usable.slice(0, fitCount);
   const hidden = Math.max(0, usable.length - fitCount);
@@ -130,6 +137,16 @@ export function ProfileVisitProofStack({
           onClick={() => setExpanded(false)}
         >
           −
+        </button>
+      )}
+      {visitCount > 0 && (
+        <button
+          type="button"
+          className="contact-profile-visit-proof-count"
+          onClick={onOpenVisits}
+          aria-label={`${countLabel} ${t('visits') || 'Visitas'}`}
+        >
+          {countLabel}
         </button>
       )}
     </div>
