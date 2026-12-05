@@ -133,6 +133,9 @@ export const queryKeys = {
     /** Visitas country cards for the discovery mix (Worker /api/feed/places-to-visit). */
     placesToVisit: (viewerId: ViewerId, limit: number) =>
       [...viewerScoped(['feed', 'places-to-visit'], viewerId), limit] as const,
+    /** Exploradores virais leaderboard (Worker /api/feed/viral-explorers). */
+    viralExplorers: (viewerId: ViewerId) =>
+      viewerScoped(['feed', 'viral-explorers'], viewerId),
     /** Authors with a live story — Avatar rings (Worker /api/stories/active-authors). */
     activeStoryAuthors: (viewerId: ViewerId) =>
       viewerScoped(['feed', 'active-story-authors'], viewerId),

@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.335** |
-| **Name** | **Profile Visitas list layout** |
+| **Version** | **1.0.336** |
+| **Name** | **Feed Visitas design** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.336 — Feed Visitas design
+
+- Home Feed **Exploradores virais** leaderboard (`feed_viral_explorers`, `/api/feed/viral-explorers`) before the first places card
+- **Locais para visitar** card matches mock: section title, viral eyebrow, large country, nested places with green pin + network visits + proof faces
+- Clean-account ranking only (same dampeners as people Visitas virality)
 
 ## 1.0.335 — Profile Visitas list layout
 

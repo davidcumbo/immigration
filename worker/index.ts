@@ -157,6 +157,11 @@ import {
   handlePlacesToVisitFeed,
 } from './feed/placesToVisit';
 import {
+  VIRAL_EXPLORERS_FEED_ROUTE,
+  viralExplorersFeedDeps,
+  handleViralExplorersFeed,
+} from './feed/viralExplorers';
+import {
   COUNTRY_VISITORS_ROUTE,
   countryVisitorsDeps,
   handleCountryVisitors,
@@ -626,6 +631,7 @@ const GET_API_PATHS = new Set([
   REC_SUGGEST_ROUTE,
   GROUP_TOPICS_FEED_ROUTE,
   PLACES_TO_VISIT_FEED_ROUTE,
+  VIRAL_EXPLORERS_FEED_ROUTE,
   COUNTRY_VISITORS_ROUTE,
   "/api/reference/geo",
   "/api/home/sidebar",
@@ -8115,6 +8121,14 @@ const handlers = {
       }
       if (pathname === PLACES_TO_VISIT_FEED_ROUTE && request.method === "GET") {
         return await handlePlacesToVisitFeed(request, url, placesToVisitFeedDeps(env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        }));
+      }
+      if (pathname === VIRAL_EXPLORERS_FEED_ROUTE && request.method === "GET") {
+        return await handleViralExplorersFeed(request, url, viralExplorersFeedDeps(env, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
