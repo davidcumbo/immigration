@@ -19,6 +19,7 @@ tree and production (Cloudflare Workers/Pages) must stay aligned with that tip.
 - Do not erase another session’s commits or production: port onto `origin/main` so **both**
   stay on GitHub and live (`.cursor/rules/no-erase-other-sessions.mdc`).
 - Secrets never go into Git; behaviour-defining code and config always do.
+- **Cloud Agent secrets inject only at VM boot.** Dashboard may list `SUPABASE_ACCESS_TOKEN` while a long-lived agent process still lacks it. Before production SQL: `node scripts/cloud-agent-secrets.mjs --require-sql`; on exit 2, spawn a fresh `new_cloud_vm` Task on this environment (do not paste tokens into chat). Boot materialises gitignored `.mcp.json` / `.env` via `node scripts/cloud-agent-secrets.mjs --materialize`. Rule: `.cursor/rules/cloud-agent-secrets.mdc` (alwaysApply).
 - Detail for agents: `.cursor/rules/version-sync-three-sites.mdc` (alwaysApply).
 - **Canonical production deploy path (every session):** Pages project is **`immi7`**
   (never `immitrip`); worktree needs `.env` with `VITE_SUPABASE_*`; HEAD must equal
@@ -38,6 +39,7 @@ Owner locks in `.cursor/rules/` (`alwaysApply`). Do not undo them in later commi
 - **Stories swipe / cube / carousel** — `.cursor/rules/story-page-turn-cube.mdc` (1.0.144–1.0.147)
 - **Home feed never blanks on empty degraded aggregator** — `.cursor/rules/home-feed-empty-never-blank.mdc` (1.0.148): `X-Home-Degraded: empty` → unavailable → fall through; empty ready feed shows retry
 - **Deploy in parts when the batch is large** — `.cursor/rules/deploy-in-parts-when-large.mdc` (2026-12-04): one PR → merge → deploy → next; never parallel CI/deploy storms
+- **Cloud Agent secrets at boot only** — `.cursor/rules/cloud-agent-secrets.mdc` (2026-12-05): missing `SUPABASE_ACCESS_TOKEN` in-process → fresh `new_cloud_vm`, never chat paste
 - **No new direct database call** — `.cursor/rules/no-direct-database.mdc` (2026-11-25): the browser's `supabase.from` / `supabase.rpc` count is frozen at 711. Do not add one and do not raise `BASELINE`. A new read or write goes through the Worker. Lower the ceiling only when a direct call is removed.
 
 # Styling and Branding Guidelines
