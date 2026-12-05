@@ -218,8 +218,10 @@ alter table public.profiles add column if not exists country text;
 create table public.dating_profiles (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   participating boolean not null default false,
-  looking_for text not null default 'both' check (looking_for in ('dating', 'friendship', 'both')),
+  looking_for text not null default 'both' check (looking_for in ('dating', 'friendship', 'both', 'solo_travel')),
   interests text[] not null default '{}',
+  countries_to_visit text[] not null default '{}',
+  interested_in text check (interested_in is null or interested_in in ('masculino', 'feminino')),
   whatsapp text,
   instagram text,
   created_at timestamptz not null default now(),

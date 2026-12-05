@@ -23,6 +23,16 @@ import { queryKeys } from '../lib/queryKeys';
 import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
 import { useSectionScreen } from '../hooks/useSectionScreen';
 import { useScreenBack } from '../hooks/useGoBack';
+import { useCountryOptions } from '../components/talentProfile/fields';
+import {
+  SOLO_TRAVEL_MIN_COUNTRIES,
+  normalizeCountryCodes,
+  soloTravelPrefsReady,
+  toInterestedIn,
+  toLookingFor,
+  type SoloInterestedIn,
+  type SoloLookingFor,
+} from '../lib/datingSoloTravel';
 import '../components/ui/listRows.css';
 import './screenLists.css';
 
@@ -45,17 +55,15 @@ function toGender(value?: string | null): Gender {
   return value === 'masculino' || value === 'feminino' ? value : '';
 }
 
-type LookingFor = 'dating' | 'friendship' | 'both';
-
-function toLookingFor(value?: string | null): LookingFor {
-  return value === 'dating' || value === 'friendship' ? value : 'both';
-}
+type LookingFor = SoloLookingFor;
+type InterestedIn = SoloInterestedIn;
 
 /** The short tag a person shows for what they are looking for. */
 const LOOKING_TAG_KEYS: Record<LookingFor, string> = {
   dating: 'relTagDating',
   friendship: 'relTagFriendship',
   both: 'relTagBoth',
+  solo_travel: 'relTagSolo',
 };
 
 /** The same choice as a setting: a value on the list row and an option of the preferences select. */
@@ -63,6 +71,7 @@ const LOOKING_SETTING_KEYS: Record<LookingFor, string> = {
   dating: 'relDatingOnly',
   friendship: 'relFriendshipOnly',
   both: 'relBoth',
+  solo_travel: 'relSoloTraveler',
 };
 
 interface Candidate {
@@ -76,6 +85,8 @@ interface Candidate {
   looking_for: LookingFor;
   bio: string;
   interests: string[];
+  countries_to_visit: string[];
+  interested_in: InterestedIn;
   avatar: string;
   whatsapp: string;
   instagram: string;
@@ -97,6 +108,8 @@ interface ProfileRow {
 interface DatingRow {
   looking_for?: string | null;
   interests?: string[] | null;
+  countries_to_visit?: string[] | null;
+  interested_in?: string | null;
   whatsapp?: string | null;
   instagram?: string | null;
 }
@@ -110,16 +123,27 @@ interface DatingRow {
 interface DatingSettings {
   looking_for: LookingFor;
   interests: string[];
+  countries_to_visit: string[];
+  interested_in: InterestedIn;
   whatsapp: string;
   instagram: string;
 }
 
-const EMPTY_DATING_SETTINGS: DatingSettings = { looking_for: 'both', interests: [], whatsapp: '', instagram: '' };
+const EMPTY_DATING_SETTINGS: DatingSettings = {
+  looking_for: 'both',
+  interests: [],
+  countries_to_visit: [],
+  interested_in: '',
+  whatsapp: '',
+  instagram: '',
+};
 
 function toDatingSettings(row: DatingRow): DatingSettings {
   return {
     looking_for: toLookingFor(row.looking_for),
     interests: row.interests || [],
+    countries_to_visit: normalizeCountryCodes(row.countries_to_visit),
+    interested_in: toInterestedIn(row.interested_in),
     whatsapp: row.whatsapp || '',
     instagram: row.instagram || '',
   };
@@ -138,6 +162,8 @@ function toCandidate(p: ProfileRow, dating: DatingRow | undefined): Candidate {
     looking_for: toLookingFor(dating?.looking_for),
     bio: p.bio || '',
     interests: dating?.interests || [],
+    countries_to_visit: normalizeCountryCodes(dating?.countries_to_visit),
+    interested_in: toInterestedIn(dating?.interested_in),
     avatar: p.avatar_url || '',
     whatsapp: dating?.whatsapp || '',
     instagram: dating?.instagram || ''
@@ -202,6 +228,7 @@ function PersonRow({ person, action, contacts }: { person: Candidate; action?: R
   const place = [person.origin, person.current_location].filter(Boolean).join(' → ');
   const gender = person.gender ? t(GENDER_LABEL_KEYS[person.gender]) : '';
   const interests = person.interests.slice(0, 4).map((tag) => `#${tag}`).join(' ') + (person.interests.length > 4 ? ` +${person.interests.length - 4}` : '');
+  const visitCount = person.looking_for === 'solo_travel' ? person.countries_to_visit.length : 0;
   return (
     <div className="ui-list-row ui-list-row--top">
       <span className="settings-avatar"><Avatar src={person.avatar} alt={name} userId={person.id} className="w-full h-full" /></span>
@@ -209,6 +236,9 @@ function PersonRow({ person, action, contacts }: { person: Candidate; action?: R
         <span className="ui-list-title">{name}{person.age ? `, ${person.age}` : ''}</span>
         {place && <span className="ui-list-desc">{place}</span>}
         <span className="ui-list-desc">{[lookingFor, gender].filter(Boolean).join(' · ')}</span>
+        {visitCount > 0 && (
+          <span className="ui-list-desc">{t('relVisitCountriesCount').replace('{count}', String(visitCount))}</span>
+        )}
         {person.bio && <span className="ui-list-desc line-clamp-2">{person.bio}</span>}
         {interests && <span className="ui-list-desc">{interests}</span>}
         {contacts}
@@ -246,10 +276,15 @@ export function RelationshipsPage() {
   const screenBack = useScreenBack();
 
   // Discover Filters
-  const [filterType, setFilterType] = useState<'all' | 'dating' | 'friendship'>('all');
+  const [filterType, setFilterType] = useState<'all' | 'dating' | 'friendship' | 'solo_travel'>('all');
   const [filterOrigin, setFilterOrigin] = useState<string>('all');
   const [filterGender, setFilterGender] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const countryOptions = useCountryOptions();
+  const countryNameByCode = React.useMemo(
+    () => new Map(countryOptions.map((option) => [option.code, option.name])),
+    [countryOptions],
+  );
   const queryClient = useQueryClient();
   // Memoised: the key is a dependency of `loadDatingData` below, which the
   // mount effect depends on. A fresh array per render would re-create that
@@ -372,30 +407,50 @@ export function RelationshipsPage() {
   // upsert writes only the columns it names, and a new row starts hidden.
   const persistDatingSettings = async (updated: DatingSettings) => {
     if (!user) return;
+    const next: DatingSettings = {
+      ...updated,
+      countries_to_visit: normalizeCountryCodes(updated.countries_to_visit),
+      interested_in: toInterestedIn(updated.interested_in),
+    };
+    // Incomplete Solo traveler drafts stay on screen only until countries + interested-in are set.
+    if (!soloTravelPrefsReady(next)) return;
     const { error } = await supabase.from('dating_profiles').upsert(
       {
         user_id: user.id,
-        looking_for: updated.looking_for,
-        interests: updated.interests,
-        whatsapp: updated.whatsapp || null,
-        instagram: updated.instagram || null
+        looking_for: next.looking_for,
+        interests: next.interests,
+        countries_to_visit: next.countries_to_visit,
+        interested_in: next.looking_for === 'solo_travel' ? next.interested_in || null : null,
+        whatsapp: next.whatsapp || null,
+        instagram: next.instagram || null
       },
       { onConflict: 'user_id' }
     );
     if (error) {
       console.error('Error saving dating profile:', error);
-      addToast(t('relSaveError'), 'error');
+      const hint = typeof (error as { hint?: string }).hint === 'string' ? (error as { hint?: string }).hint : '';
+      if (hint === 'dating_solo_need_countries') addToast(t('relVisitCountriesNeed'), 'error');
+      else if (hint === 'dating_solo_need_interested') addToast(t('relInterestedInNeed'), 'error');
+      else addToast(t('relSaveError'), 'error');
       return;
     }
     queryClient.setQueryData(relationshipsKey, (current: any) => ({
       ...current,
-      datingSettings: updated,
+      datingSettings: next,
     }));
   };
 
   const saveDatingSettings = (updated: DatingSettings) => {
-    updateDatingSettings(updated);
-    persistDatingSettings(updated);
+    const next: DatingSettings = {
+      ...updated,
+      countries_to_visit: normalizeCountryCodes(updated.countries_to_visit),
+      interested_in: toInterestedIn(updated.interested_in),
+    };
+    updateDatingSettings(next);
+    // Choosing Solo traveler before countries/interest are set only updates the screen —
+    // the database rejects incomplete solo rows.
+    if (next.looking_for === 'solo_travel' && !soloTravelPrefsReady(next)) return;
+    persistDatingSettings(next);
   };
 
   // Handle Like Action
@@ -453,8 +508,9 @@ export function RelationshipsPage() {
   // Filter candidates
   const filteredCandidates = candidates.filter(candidate => {
     // Type Filter
-    if (filterType === 'dating' && candidate.looking_for === 'friendship') return false;
-    if (filterType === 'friendship' && candidate.looking_for === 'dating') return false;
+    if (filterType === 'dating' && (candidate.looking_for === 'friendship' || candidate.looking_for === 'solo_travel')) return false;
+    if (filterType === 'friendship' && (candidate.looking_for === 'dating' || candidate.looking_for === 'solo_travel')) return false;
+    if (filterType === 'solo_travel' && candidate.looking_for !== 'solo_travel') return false;
 
     // Origin Filter
     if (filterOrigin !== 'all' && candidate.origin !== filterOrigin) return false;
@@ -591,6 +647,7 @@ export function RelationshipsPage() {
                 <option value="all">{t('relBoth')}</option>
                 <option value="dating">{t('romanceOnly')}</option>
                 <option value="friendship">{t('friendshipsOnly')}</option>
+                <option value="solo_travel">{t('relSoloTraveler')}</option>
               </select>
               <select value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)} className={filterSelectClassName}>
                 <option value="all">{t('anyOriginCountry')}</option>
@@ -721,8 +778,74 @@ export function RelationshipsPage() {
                   <option value="both">{t(LOOKING_SETTING_KEYS.both)}</option>
                   <option value="dating">{t(LOOKING_SETTING_KEYS.dating)}</option>
                   <option value="friendship">{t(LOOKING_SETTING_KEYS.friendship)}</option>
+                  <option value="solo_travel">{t(LOOKING_SETTING_KEYS.solo_travel)}</option>
                 </select>
               </label>
+              {datingSettings.looking_for === 'solo_travel' && (
+                <>
+                  <label className="ui-field">
+                    <span className="ui-field-label">{t('relInterestedIn')}</span>
+                    <select
+                      value={datingSettings.interested_in}
+                      onChange={(e) => saveDatingSettings({ ...datingSettings, interested_in: toInterestedIn(e.target.value) })}
+                    >
+                      <option value="">{t('relInterestedInChoose')}</option>
+                      <option value="feminino">{t('relTravelWithWoman')}</option>
+                      <option value="masculino">{t('relTravelWithMan')}</option>
+                    </select>
+                  </label>
+                  <div className="ui-field">
+                    <span className="ui-field-label">{t('relVisitCountries')}</span>
+                    <p className="ui-card-hint mb-2">{t('relVisitCountriesHint').replace('{min}', String(SOLO_TRAVEL_MIN_COUNTRIES))}</p>
+                    {datingSettings.countries_to_visit.length > 0 && (
+                      <div className="ui-chips mb-2">
+                        {datingSettings.countries_to_visit.map((code) => (
+                          <button
+                            key={code}
+                            type="button"
+                            className="ui-chip"
+                            aria-label={`${t('remove')}: ${countryNameByCode.get(code) ?? code}`}
+                            onClick={() => saveDatingSettings({
+                              ...datingSettings,
+                              countries_to_visit: datingSettings.countries_to_visit.filter((c) => c !== code),
+                            })}
+                          >
+                            {countryNameByCode.get(code) ?? code}
+                            <X size={13} aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {datingSettings.countries_to_visit.length < 40 && (
+                      <select
+                        value=""
+                        aria-label={t('relVisitCountries')}
+                        onChange={(e) => {
+                          const code = e.target.value;
+                          if (!code) return;
+                          saveDatingSettings({
+                            ...datingSettings,
+                            countries_to_visit: normalizeCountryCodes([...datingSettings.countries_to_visit, code]),
+                          });
+                        }}
+                      >
+                        <option value="">{t('relAddVisitCountry')}</option>
+                        {countryOptions
+                          .filter((option) => !datingSettings.countries_to_visit.includes(option.code))
+                          .map((option) => (
+                            <option key={option.code} value={option.code}>{option.name}</option>
+                          ))}
+                      </select>
+                    )}
+                    <p className={`ui-card-hint mt-2 ${datingSettings.countries_to_visit.length >= SOLO_TRAVEL_MIN_COUNTRIES ? '' : 'text-error'}`}>
+                      {t('relVisitCountriesCount').replace('{count}', String(datingSettings.countries_to_visit.length))}
+                      {datingSettings.countries_to_visit.length < SOLO_TRAVEL_MIN_COUNTRIES
+                        ? ` — ${t('relVisitCountriesNeed').replace('{min}', String(SOLO_TRAVEL_MIN_COUNTRIES))}`
+                        : ''}
+                    </p>
+                  </div>
+                </>
+              )}
               {/* Social media connections — dating-specific contact details */}
               <label className="ui-field">
                 <span className="ui-field-label">{t('socialHandleOptional')}</span>
@@ -813,6 +936,8 @@ export function RelationshipsPage() {
                   looking_for: myProfile.looking_for,
                   bio: myProfile.bio,
                   interests: myProfile.interests,
+                  countries_to_visit: myProfile.countries_to_visit,
+                  interested_in: myProfile.interested_in,
                   avatar: myProfile.avatar,
                   whatsapp: myProfile.whatsapp,
                   instagram: myProfile.instagram,

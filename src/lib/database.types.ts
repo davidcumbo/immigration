@@ -6656,8 +6656,10 @@ export type Database = {
       }
       dating_profiles: {
         Row: {
+          countries_to_visit: string[]
           created_at: string
           instagram: string | null
+          interested_in: string | null
           interests: string[]
           looking_for: string
           participating: boolean
@@ -6667,8 +6669,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          countries_to_visit?: string[]
           created_at?: string
           instagram?: string | null
+          interested_in?: string | null
           interests?: string[]
           looking_for?: string
           participating?: boolean
@@ -6677,8 +6681,10 @@ export type Database = {
           whatsapp?: string | null
         }
         Update: {
+          countries_to_visit?: string[]
           created_at?: string
           instagram?: string | null
+          interested_in?: string | null
           interests?: string[]
           looking_for?: string
           participating?: boolean
