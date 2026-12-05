@@ -33,19 +33,18 @@ import { CountryVisitors } from '../components/countries/CountryVisitors';
 import { CountryMap } from '../components/countries/CountryMap';
 import { DestinosGlobe } from '../components/countries/DestinosGlobe';
 import { CountryFlag } from '../components/ui/CountryFlag';
+import {
+  settleDestinosSheet,
+  sheetOffsetPx,
+  type DestinosSheetSnap,
+} from '../lib/destinosGlobeSheet';
 import '../components/ui/listRows.css';
 import './countryDetail.css';
 
 const HERO_PULL_MAX = 200;
 const HERO_PULL_OPEN = 72;
-/** Globe sheet: the whole country card translates (not height-squeezed capa). */
-const SHEET_PEEK_VH = 58;
-const SHEET_FULL_VH = 100;
-/** How far down (vh) the card sits in peek — globe shows above. */
-const SHEET_PEEK_OFFSET_VH = SHEET_FULL_VH - SHEET_PEEK_VH;
-const SHEET_CLOSE_DRAG_PX = 120;
 
-type GlobeSheetSnap = 'peek' | 'full';
+type GlobeSheetSnap = DestinosSheetSnap;
 
 /**
  * A country's own page (the owner, 2026-10-29: "os detalhes dos países deve ser dentro duma página
@@ -312,8 +311,7 @@ export function CountryDetailPage() {
     const el = sheetRef.current;
     if (!el) return undefined;
     let lastDragY = 0;
-    const peekOffsetPx = () => (window.innerHeight * SHEET_PEEK_OFFSET_VH) / 100;
-    const baseOffsetPx = (snap: GlobeSheetSnap) => (snap === 'full' ? 0 : peekOffsetPx());
+    const baseOffsetPx = (snap: GlobeSheetSnap) => sheetOffsetPx(snap, window.innerHeight);
     const onStart = (event: TouchEvent) => {
       if (event.touches.length !== 1) return;
       const body = sheetBodyRef.current;
@@ -344,19 +342,15 @@ export function CountryDetailPage() {
         setSheetDragY(0);
         return;
       }
-      // Settle by absolute card position so a lowered (peek) release stays peek — not yanked back to full.
-      const drag = lastDragY;
+      // Absolute settle: peek stays lowered; a second pull down lands mini; past mini closes.
       const from = sheetStartSnap.current;
-      const finalY = baseOffsetPx(from) + drag;
-      const peekY = peekOffsetPx();
-      const closeY = peekY + SHEET_CLOSE_DRAG_PX;
-      if (finalY >= closeY) {
+      const finalY = baseOffsetPx(from) + lastDragY;
+      const next = settleDestinosSheet(finalY, window.innerHeight);
+      if (next === 'close') {
         setGlobeOpen(false);
         setSheetSnap('peek');
-      } else if (finalY >= peekY * 0.45) {
-        setSheetSnap('peek');
       } else {
-        setSheetSnap('full');
+        setSheetSnap(next);
       }
       setSheetDragY(0);
       sheetStartY.current = null;
@@ -500,8 +494,8 @@ export function CountryDetailPage() {
   // Whole country card: fixed height, translateY moves capa + facts together.
   const liveSheetTranslateY = (() => {
     if (!globeOpen || typeof window === 'undefined') return 0;
-    const peekPx = (window.innerHeight * SHEET_PEEK_OFFSET_VH) / 100;
-    const base = (sheetDragY !== 0 ? sheetStartSnap.current : sheetSnap) === 'full' ? 0 : peekPx;
+    const snap = sheetDragY !== 0 ? sheetStartSnap.current : sheetSnap;
+    const base = sheetOffsetPx(snap, window.innerHeight);
     if (sheetDragY === 0) return base;
     return Math.max(0, Math.min(window.innerHeight * 1.08, base + sheetDragY));
   })();
@@ -591,7 +585,14 @@ export function CountryDetailPage() {
 
   if (globeOpen) {
     const sheetDraggingLive = sheetDragY !== 0;
-    const sheetNearFull = liveSheetTranslateY < 24;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const settledSnap = sheetDragY !== 0 ? settleDestinosSheet(liveSheetTranslateY, vh) : sheetSnap;
+    const modeSnap = settledSnap === 'close' ? 'mini' : settledSnap;
+    const sheetModeClass = modeSnap === 'full'
+      ? ' country-globe-sheet--full'
+      : modeSnap === 'mini'
+        ? ' country-globe-sheet--mini'
+        : ' country-globe-sheet--peek';
     return (
       <div className="country-globe-stage" data-always-dark>
         <DestinosGlobe
@@ -605,7 +606,7 @@ export function CountryDetailPage() {
         />
         <div
           ref={sheetRef}
-          className={`country-globe-sheet${sheetNearFull ? ' country-globe-sheet--full' : ' country-globe-sheet--peek'}${sheetDraggingLive ? ' country-globe-sheet--dragging' : ''}`}
+          className={`country-globe-sheet${sheetModeClass}${sheetDraggingLive ? ' country-globe-sheet--dragging' : ''}`}
           style={{ transform: `translate3d(0, ${liveSheetTranslateY}px, 0)` }}
         >
           <div className="country-globe-sheet-card" key={code}>

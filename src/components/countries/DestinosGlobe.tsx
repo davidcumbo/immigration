@@ -9,10 +9,24 @@ import {
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { chooseVisibleDestinosPins } from '../../lib/destinosGlobePins';
+import {
+  MAPTILER_INTERACTIVE_STYLE,
+  maptilerStyleUrl,
+  platformPoiLayerIds,
+} from '../../lib/maptilerPlatform';
 import { CAPITAL_COORDS, capitalCoords } from '../../lib/geo/capitalCoords.generated';
 import { countryByCode, geoLanguage } from '../../lib/geo/countries';
+import { COUNTRY_FACTS } from '../../lib/geo/countryFacts.generated';
 import type { GeoLanguage } from '../../lib/geo/types';
 import './destinosGlobe.css';
+
+type GlobePin = {
+  code: string;
+  lngLat: [number, number];
+  area: number;
+  marker: Marker;
+};
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -45,7 +59,8 @@ function maptilerKey(): string {
 function styleUrl(): string | StyleSpecification {
   const key = maptilerKey();
   if (!key) return OSM_FALLBACK_STYLE;
-  return `https://api.maptiler.com/maps/hybrid/style.json?key=${encodeURIComponent(key)}`;
+  // Hybrid = high-quality satellite + place labels; POI layers are stripped below.
+  return maptilerStyleUrl(MAPTILER_INTERACTIVE_STYLE, key);
 }
 
 function setupSky(map: MapLibreMap): void {
@@ -57,6 +72,20 @@ function setupSky(map: MapLibreMap): void {
     'sky-horizon-blend': 0.85,
     'atmosphere-blend': 0.65,
   });
+}
+
+/** Hide every platform POI / transit pin layer — never show white teardrops. */
+function declutterHybridStyle(map: MapLibreMap): void {
+  const style = map.getStyle();
+  if (!style?.layers) return;
+  for (const id of platformPoiLayerIds(style.layers)) {
+    if (!map.getLayer(id)) continue;
+    try {
+      map.setLayoutProperty(id, 'visibility', 'none');
+    } catch {
+      /* layer may not support visibility */
+    }
+  }
 }
 
 function activeCountryFilter(iso: string): FilterSpecification {
@@ -117,6 +146,7 @@ function flagPinElement(code: string, name: string, active: boolean): HTMLElemen
   root.className = `destinos-globe-pin${active ? ' destinos-globe-pin--active' : ''}`;
   root.dataset.country = code;
   root.setAttribute('aria-label', name);
+  root.hidden = true;
 
   const flag = document.createElement('span');
   flag.className = 'destinos-globe-pin-flag';
@@ -139,6 +169,37 @@ function flagPinElement(code: string, name: string, active: boolean): HTMLElemen
   return root;
 }
 
+/** Show only in-view, large-enough pins for this zoom (active country always). */
+function syncGlobePinVisibility(map: MapLibreMap, pins: readonly GlobePin[], activeCode: string): void {
+  if (pins.length === 0) return;
+  const bounds = map.getBounds();
+  const zoom = map.getZoom();
+  const chosen = chooseVisibleDestinosPins(
+    pins.map((pin) => {
+      const point = map.project(pin.lngLat);
+      return {
+        code: pin.code,
+        lngLat: pin.lngLat,
+        area: pin.area,
+        screen: { x: point.x, y: point.y },
+      };
+    }),
+    {
+      bounds: { contains: (lngLat) => bounds.contains(lngLat) },
+      zoom,
+      activeCode,
+    },
+  );
+  for (const pin of pins) {
+    const show = chosen.has(pin.code.toUpperCase());
+    const el = pin.marker.getElement();
+    el.hidden = !show;
+    el.setAttribute('aria-hidden', show ? 'false' : 'true');
+    if (show) el.removeAttribute('tabindex');
+    else el.setAttribute('tabindex', '-1');
+  }
+}
+
 export interface DestinosGlobeProps {
   /** ISO of the country whose profile opened the globe. */
   activeCode: string;
@@ -148,9 +209,10 @@ export interface DestinosGlobeProps {
 }
 
 /**
- * Destinos pull-down view: a rotatable satellite globe with flag pins at each
- * capital. The viewed country is outlined in the platform blue. MapTiler hybrid
- * when `VITE_MAPTILER_KEY` is set; OSM raster otherwise.
+ * Destinos pull-down view: a rotatable satellite globe with flag pins at
+ * capitals. Pins stay sparse — only countries in view, preferring larger ones
+ * until the member zooms in. The viewed country is outlined in platform blue.
+ * MapTiler hybrid when `VITE_MAPTILER_KEY` is set; OSM raster otherwise.
  */
 export function DestinosGlobe({
   activeCode,
@@ -160,7 +222,7 @@ export function DestinosGlobe({
 }: DestinosGlobeProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const markersRef = useRef<Marker[]>([]);
+  const pinsRef = useRef<GlobePin[]>([]);
   const onSelectRef = useRef(onSelectCountry);
   onSelectRef.current = onSelectCountry;
   const activeCodeRef = useRef(activeCode);
@@ -188,18 +250,23 @@ export function DestinosGlobe({
     });
     map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
 
+    const refreshPins = () => {
+      syncGlobePinVisibility(map, pinsRef.current, activeCodeRef.current);
+    };
+
     map.on('load', () => {
       try {
         map.setProjection({
           type: ['interpolate', ['linear'], ['zoom'], 3, 'vertical-perspective', 8, 'mercator'],
         });
         setupSky(map);
+        declutterHybridStyle(map);
       } catch (err) {
         console.error('[DestinosGlobe] projection/sky', err);
       }
 
       const lang = geoLanguage(language) as GeoLanguage;
-      const markers: Marker[] = [];
+      const pins: GlobePin[] = [];
       const current = activeCodeRef.current.toUpperCase();
       for (const [code, coords] of Object.entries(CAPITAL_COORDS)) {
         const country = countryByCode(code);
@@ -210,12 +277,19 @@ export function DestinosGlobe({
           event.stopPropagation();
           onSelectRef.current?.(code);
         });
+        const lngLat: [number, number] = [coords[1], coords[0]];
         const marker = new Marker({ element: el, anchor: 'bottom' })
-          .setLngLat([coords[1], coords[0]])
+          .setLngLat(lngLat)
           .addTo(map);
-        markers.push(marker);
+        pins.push({
+          code,
+          lngLat,
+          area: COUNTRY_FACTS[code]?.area ?? 0,
+          marker,
+        });
       }
-      markersRef.current = markers;
+      pinsRef.current = pins;
+      refreshPins();
 
       try {
         syncActiveCountryOutline(map, current);
@@ -228,10 +302,23 @@ export function DestinosGlobe({
       }
     });
 
+    map.on('move', refreshPins);
+    map.on('zoom', refreshPins);
+    map.on('moveend', refreshPins);
+    map.on('zoomend', refreshPins);
+    // Style can reload (token / network); keep POI layers off.
+    map.on('styledata', () => {
+      try { declutterHybridStyle(map); } catch { /* ignore */ }
+    });
+
     mapRef.current = map;
     return () => {
-      for (const marker of markersRef.current) marker.remove();
-      markersRef.current = [];
+      map.off('move', refreshPins);
+      map.off('zoom', refreshPins);
+      map.off('moveend', refreshPins);
+      map.off('zoomend', refreshPins);
+      for (const pin of pinsRef.current) pin.marker.remove();
+      pinsRef.current = [];
       map.remove();
       mapRef.current = null;
     };
@@ -244,16 +331,16 @@ export function DestinosGlobe({
     const map = mapRef.current;
     if (!map) return;
     const iso = activeCode.toUpperCase();
-    for (const marker of markersRef.current) {
-      const el = marker.getElement();
-      const code = el.dataset.country || '';
-      el.classList.toggle('destinos-globe-pin--active', code === iso);
+    for (const pin of pinsRef.current) {
+      const el = pin.marker.getElement();
+      el.classList.toggle('destinos-globe-pin--active', pin.code === iso);
     }
     try {
       syncActiveCountryOutline(map, iso);
     } catch (err) {
       console.error('[DestinosGlobe] country outline sync', err);
     }
+    syncGlobePinVisibility(map, pinsRef.current, iso);
     const coords = capitalCoords(iso);
     if (coords) {
       map.easeTo({ center: [coords[1], coords[0]], zoom: 3.1, duration: 700 });

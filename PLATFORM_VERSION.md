@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.358** |
-| **Name** | **Destinos peek facts over capa** |
+| **Version** | **1.0.359** |
+| **Name** | **Destinos globe mini + clean map** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.359 — Destinos globe mini + clean map
+
+- Flag pins show only countries **in view**, preferring **larger** ones at low zoom; zooming in reveals smaller ones; screen spacing avoids stacks
+- Second pull-down settles at a **mini** strip (handle + top of capa) so the satellite map stays dominant
+- **White POI pins never appear** on the platform: interactive hybrid strips POI layers; static covers/heroes use pure **satellite** imagery
 
 ## 1.0.358 — Destinos peek facts over capa
 
