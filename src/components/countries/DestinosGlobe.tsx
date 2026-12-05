@@ -10,7 +10,11 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { chooseVisibleDestinosPins } from '../../lib/destinosGlobePins';
-import { declutterGlobeLayerIds } from '../../lib/destinosGlobeStyle';
+import {
+  MAPTILER_INTERACTIVE_STYLE,
+  maptilerStyleUrl,
+  platformPoiLayerIds,
+} from '../../lib/maptilerPlatform';
 import { CAPITAL_COORDS, capitalCoords } from '../../lib/geo/capitalCoords.generated';
 import { countryByCode, geoLanguage } from '../../lib/geo/countries';
 import { COUNTRY_FACTS } from '../../lib/geo/countryFacts.generated';
@@ -55,7 +59,8 @@ function maptilerKey(): string {
 function styleUrl(): string | StyleSpecification {
   const key = maptilerKey();
   if (!key) return OSM_FALLBACK_STYLE;
-  return `https://api.maptiler.com/maps/hybrid/style.json?key=${encodeURIComponent(key)}`;
+  // Hybrid = high-quality satellite + place labels; POI layers are stripped below.
+  return maptilerStyleUrl(MAPTILER_INTERACTIVE_STYLE, key);
 }
 
 function setupSky(map: MapLibreMap): void {
@@ -69,11 +74,11 @@ function setupSky(map: MapLibreMap): void {
   });
 }
 
-/** Hide hybrid POI / transit pin layers so satellite quality stays clean. */
+/** Hide every platform POI / transit pin layer — never show white teardrops. */
 function declutterHybridStyle(map: MapLibreMap): void {
   const style = map.getStyle();
   if (!style?.layers) return;
-  for (const id of declutterGlobeLayerIds(style.layers)) {
+  for (const id of platformPoiLayerIds(style.layers)) {
     if (!map.getLayer(id)) continue;
     try {
       map.setLayoutProperty(id, 'visibility', 'none');

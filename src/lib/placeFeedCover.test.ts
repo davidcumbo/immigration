@@ -19,10 +19,10 @@ describe('placeFeedCoverSrc', () => {
 });
 
 describe('placeFeedMapsStaticSrc', () => {
-  it('builds a MapTiler hybrid still when coordinates and key are present', () => {
+  it('builds a MapTiler satellite still when coordinates and key are present', () => {
     const src = placeFeedMapsStaticSrc({ lat: 14.6919, lon: -90.525, key: 'test-maptiler-key' });
     expect(src).toBe(
-      'https://api.maptiler.com/maps/hybrid/static/-90.525000,14.691900,12/960x720@2x.webp?key=test-maptiler-key',
+      'https://api.maptiler.com/maps/satellite/static/-90.525000,14.691900,12/960x720@2x.webp?key=test-maptiler-key',
     );
   });
 

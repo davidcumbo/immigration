@@ -4,8 +4,8 @@
  * Order (every step is country-true — never a hashed pick from another city):
  * 1. Wikimedia Commons photograph of that country's capital
  *    (`capitalCovers.generated.ts`, from the capital's Wikipedia page).
- * 2. MapTiler hybrid still centred on the capital's coordinates (same
- *    `VITE_MAPTILER_KEY` the Pins map used) when Commons has no still.
+ * 2. MapTiler satellite still centred on the capital's coordinates (same
+ *    `VITE_MAPTILER_KEY`; pure imagery, no POI pins) when Commons has no still.
  * 3. A local still only when it is curated for that ISO country.
  * 4. null — the page draws the country outline map / neutral wash instead
  *    of a wrong city's photograph.

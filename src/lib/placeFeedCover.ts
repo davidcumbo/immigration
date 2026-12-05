@@ -1,10 +1,12 @@
 /**
- * Atmospheric covers for the Visitas places carousel. Prefer a MapTiler hybrid
- * still at the place's coordinates (same publishable key the Pins map used:
- * `VITE_MAPTILER_KEY`). Fall back to a stable local `/covers/places-*.webp`
- * when the key is missing or the coordinates are unknown — those stay inside
- * CSP `img-src 'self'`.
+ * Atmospheric covers for the Visitas places carousel. Prefer a MapTiler
+ * satellite still at the place's coordinates (pure imagery — no white POI
+ * pins). Key: `VITE_MAPTILER_KEY`. Fall back to a stable local
+ * `/covers/places-*.webp` when the key or coordinates are missing — those
+ * stay inside CSP `img-src 'self'`.
  */
+
+import { MAPTILER_STATIC_STYLE, maptilerStaticStillUrl } from './maptilerPlatform';
 
 export const PLACE_FEED_COVERS = [
   '/covers/places-praia-tropical.webp',
@@ -64,9 +66,9 @@ function maptilerKeyFromEnv(): string | null {
 }
 
 /**
- * MapTiler hybrid still for a place (satellite + labels — same style family the
- * Pins map used). Returns null when coordinates or the key are missing so the
- * caller can fall back to {@link placeFeedCoverSrc}.
+ * MapTiler satellite still for a place (high-quality imagery, no POI icons).
+ * Returns null when coordinates or the key are missing so the caller can fall
+ * back to {@link placeFeedCoverSrc}.
  */
 export function placeFeedMapsStaticSrc(input: {
   lat: number | null;
@@ -82,7 +84,13 @@ export function placeFeedMapsStaticSrc(input: {
   if (!key) return null;
 
   // Centered static map: lon,lat,zoom / WxH @2x webp. Host is named in CSP img-src.
-  const center = `${lon.toFixed(6)},${lat.toFixed(6)},${STATIC_ZOOM}`;
-  const size = `${STATIC_WIDTH}x${STATIC_HEIGHT}@2x`;
-  return `https://api.maptiler.com/maps/hybrid/static/${center}/${size}.webp?key=${encodeURIComponent(key)}`;
+  return maptilerStaticStillUrl({
+    style: MAPTILER_STATIC_STYLE,
+    lon,
+    lat,
+    zoom: STATIC_ZOOM,
+    width: STATIC_WIDTH,
+    height: STATIC_HEIGHT,
+    key,
+  });
 }

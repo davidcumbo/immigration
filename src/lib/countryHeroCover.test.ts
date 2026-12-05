@@ -70,7 +70,7 @@ describe('countryCapitalCoverSrc', () => {
   it('falls back to MapTiler at the capital when Commons has no still', () => {
     // AX has no Commons photo in the generated set.
     const src = countryCapitalCoverSrc('AX', 'Mariehamn', { maptilerKey: 'test-maptiler-key' });
-    expect(src).toContain('api.maptiler.com/maps/hybrid/static/');
+    expect(src).toContain('api.maptiler.com/maps/satellite/static/');
     expect(src).toContain('key=test-maptiler-key');
   });
 

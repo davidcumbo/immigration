@@ -13,7 +13,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 - Flag pins show only countries **in view**, preferring **larger** ones at low zoom; zooming in reveals smaller ones; screen spacing avoids stacks
 - Second pull-down settles at a **mini** strip (handle + top of capa) so the satellite map stays dominant
-- Hybrid POI / transit teardrop layers are hidden so the satellite stays clean
+- **White POI pins never appear** on the platform: interactive hybrid strips POI layers; static covers/heroes use pure **satellite** imagery
 
 ## 1.0.358 — Destinos peek facts over capa
 
