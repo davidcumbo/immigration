@@ -18,9 +18,10 @@ function pin(
 
 describe('minAreaForGlobeZoom', () => {
   it('asks for large countries far out and opens up as zoom rises', () => {
-    expect(minAreaForGlobeZoom(2.0)).toBe(1_000_000);
-    expect(minAreaForGlobeZoom(2.7)).toBe(500_000);
-    expect(minAreaForGlobeZoom(3.2)).toBe(200_000);
+    expect(minAreaForGlobeZoom(1.5)).toBe(80_000);
+    expect(minAreaForGlobeZoom(2.2)).toBe(250_000);
+    expect(minAreaForGlobeZoom(2.8)).toBe(500_000);
+    expect(minAreaForGlobeZoom(3.5)).toBe(200_000);
     expect(minAreaForGlobeZoom(4.0)).toBe(50_000);
     expect(minAreaForGlobeZoom(5.0)).toBe(10_000);
     expect(minAreaForGlobeZoom(6.0)).toBe(0);

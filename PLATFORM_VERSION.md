@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.359** |
-| **Name** | **Destinos globe mini + clean map** |
+| **Version** | **1.0.360** |
+| **Name** | **Destinos outline on map + auto-centre** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.360 — Destinos outline on map + auto-centre
+
+- Active country is delimited **only on the map** (blue fill/outline) — no blue ring on the flag pin
+- Opening the globe (and swapping country) **auto-scrolls** so that country sits in the centre of the visible map above the sheet
+- Second pull (mini) zooms out to the **space globe** (sphere + atmosphere + stars); sheet and camera use soft professional easing
 
 ## 1.0.359 — Destinos globe mini + clean map
 

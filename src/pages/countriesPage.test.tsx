@@ -171,6 +171,7 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('.country-hero')).not.toBeNull();
     expect(host.querySelector('.country-hero-slogan')).not.toBeNull();
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('DestinosGlobe');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain("type: 'globe'");
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('vertical-perspective');
     // Pull anywhere on the profile reveals the globe under the card; create-trip in footer.
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("setSheetSnap('full')");
@@ -189,6 +190,16 @@ describe('Destinos: a country\'s page', () => {
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-create-dock');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('destinos-country-line');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('#1d9bf0');
+    // Delimitation is the map outline only — never a blue ring on the pin.
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('centerActiveCountry');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('showGlobeOverview');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('destinosCameraEasing');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).not.toContain('destinos-globe-pin--active');
+    expect(readSource('src/components/countries/destinosGlobe.css')).not.toContain('destinos-globe-pin--active');
+    expect(readSource('src/components/countries/destinosGlobe.css')).toContain('destinos-globe--space');
+    expect(readSource('src/lib/destinosGlobeCamera.ts')).toContain('visibleMapPadding');
+    expect(readSource('src/lib/destinosGlobeCamera.ts')).toContain('GLOBE_OVERVIEW_ZOOM');
+    expect(readSource('src/lib/destinosGlobeCamera.ts')).toContain('isGlobeOverviewSheet');
     // Globe pins: only in-view + larger countries until zoomed in.
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('chooseVisibleDestinosPins');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('syncGlobePinVisibility');
