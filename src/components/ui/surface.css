@@ -1196,7 +1196,7 @@ body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog .ui-row-thumb >
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog :is(.ui-section-label, .ui-row-title, .ui-list-title, h2, h3) {
   color: var(--color-foreground);
 }
-/* Comment author name: bold (700). `.ui-row-title` is 500 and would win over Tailwind. */
+/* Comment author name: bold (700). `.ui-row-title` is also 700; keep the explicit weight. */
 body :is(.short-path-panel, .media-frost-panel).ui-liquid-dialog a.comment-author-name {
   color: var(--color-foreground);
   font-size: calc(15px * var(--a11y-text, 1));
