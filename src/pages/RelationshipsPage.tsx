@@ -740,7 +740,7 @@ export function RelationshipsPage() {
               </div>
             </div>
             <nav className="ui-card" aria-label={t('editProfile')}>
-              <Link to="/settings" className="ui-list-row">
+              <Link to="/profile/edit" className="ui-list-row">
                 <span className="ui-list-main ui-list-title">{t('relEditInProfile')}</span>
                 <ChevronRight className="ui-list-chevron" aria-hidden="true" />
               </Link>

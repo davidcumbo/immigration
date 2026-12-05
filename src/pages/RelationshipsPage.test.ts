@@ -372,6 +372,12 @@ describe('the list and its screens', () => {
     expect(button('relDiscover')).toBeDefined();
   });
 
+  it('opens account edit (/profile/edit) from Dados do perfil, not Settings', async () => {
+    await mount(new QueryClient(), '/relationships?section=details');
+    const edit = Array.from(host.querySelectorAll('a')).find((a) => a.textContent?.includes('relEditInProfile'));
+    expect(edit?.getAttribute('href')).toBe('/profile/edit');
+  });
+
   it('asks before leaving the interests screen with an interest typed but not added', async () => {
     await mount(new QueryClient(), '/relationships?section=interests');
     const field = host.querySelector('input') as HTMLInputElement;
