@@ -15,7 +15,7 @@ const COUNT_PX = 16;
 /**
  * Tiny vertical stack of Visitas social-proof faces — under Back, top → down.
  * Stops before the profile action/tab row; leftover faces open via "+".
- * The Visitas number sits under the last visible face (not in the header metrics).
+ * The Visitas number appears only after the "+" (the acréscimo), not under every stack.
  */
 export function ProfileVisitProofStack({
   faces,
@@ -52,15 +52,17 @@ export function ProfileVisitProofStack({
       }
       const rootTop = root.getBoundingClientRect().top;
       const stopTop = stop.getBoundingClientRect().top;
-      // Leave room for the count (and "+" when more faces than fit).
-      const room = Math.max(0, stopTop - rootTop - 8 - COUNT_PX - GAP_PX);
-      const withPlus = Math.floor((room - PLUS_PX - GAP_PX) / (FACE_PX + GAP_PX));
+      const room = Math.max(0, stopTop - rootTop - 8);
+      // If everything fits with no "+", no count is drawn under the stack.
       const withoutPlus = Math.floor(room / (FACE_PX + GAP_PX));
       if (usable.length <= Math.max(0, withoutPlus)) {
         setFitCount(usable.length);
         return;
       }
-      setFitCount(Math.max(0, withPlus));
+      // Truncated: faces + "+" + count (acréscimo).
+      const forControls = PLUS_PX + GAP_PX + COUNT_PX + GAP_PX;
+      const withPlusAndCount = Math.floor((room - forControls) / (FACE_PX + GAP_PX));
+      setFitCount(Math.max(0, withPlusAndCount));
     };
 
     measure();
@@ -77,9 +79,27 @@ export function ProfileVisitProofStack({
 
   if (usable.length === 0 && visitCount <= 0) return null;
 
+  // No proof faces — only the number under Back (opens Visitas).
+  if (usable.length === 0) {
+    return (
+      <div ref={rootRef} className={cn('contact-profile-visit-proof', className)}>
+        <button
+          type="button"
+          className="contact-profile-visit-proof-count"
+          onClick={onOpenVisits}
+          aria-label={`${countLabel} ${t('visits') || 'Visitas'}`}
+        >
+          {countLabel}
+        </button>
+      </div>
+    );
+  }
+
   const visible = expanded ? usable : usable.slice(0, fitCount);
   const hidden = Math.max(0, usable.length - fitCount);
   const showPlus = !expanded && hidden > 0;
+  // Count only after "+" (or after "−" once expanded from that state).
+  const showCount = visitCount > 0 && (showPlus || expanded);
 
   return (
     <div
@@ -139,7 +159,7 @@ export function ProfileVisitProofStack({
           −
         </button>
       )}
-      {visitCount > 0 && (
+      {showCount && (
         <button
           type="button"
           className="contact-profile-visit-proof-count"

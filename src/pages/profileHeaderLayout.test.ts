@@ -181,9 +181,12 @@ describe('contact profile header', () => {
     expect(readSource('src/components/contactProfile.css')).toContain('top: calc(var(--contact-control) + 6px)');
     expect(readSource('src/components/contactProfile.css')).toContain('.contact-profile-visit-proof-more');
     expect(readSource('src/components/contactProfile.css')).toContain('.contact-profile-visit-proof-count');
-    expect(readSource('src/components/profile/ProfileVisitProofStack.tsx')).toContain('setExpanded(true)');
-    expect(readSource('src/components/profile/ProfileVisitProofStack.tsx')).toContain('contact-profile-visit-proof-count');
-    expect(readSource('src/components/profile/ProfileVisitProofStack.tsx')).toContain('contact-profile-tabs--actions');
+    const stack = readSource('src/components/profile/ProfileVisitProofStack.tsx');
+    expect(stack).toContain('setExpanded(true)');
+    expect(stack).toContain('contact-profile-visit-proof-count');
+    expect(stack).toContain('showCount');
+    expect(stack).toContain('showPlus || expanded');
+    expect(stack).toContain('contact-profile-tabs--actions');
     // The actions are one list, so the five-circle rule counts exactly what is drawn.
     const actions = profile.slice(profile.indexOf('const rowActions = '), profile.indexOf('const { row: rowTabs'));
     expect(actions).toMatch(/isSpecialist && specialist && \(\s*<ContactProfileAction key="book" icon=\{<Calendar \/>\}/);
