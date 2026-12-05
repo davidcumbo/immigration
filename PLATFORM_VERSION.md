@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.341** |
-| **Name** | **Panfilo Visitas NOTE_RAN_ONLY gate** |
+| **Version** | **1.0.342** |
+| **Name** | **Visitas feed card cleanup** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.342 — Visitas feed card cleanup
+
+- Exploradores virais: drop hint line and rank number before the avatar
+- Locais para visitar: place name in focus; circular country flag + smaller country name under it; no viral eyebrows; no divider between country and place
 
 ## 1.0.341 — Panfilo Visitas NOTE_RAN_ONLY gate
 

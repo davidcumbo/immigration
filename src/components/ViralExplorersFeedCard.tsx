@@ -14,7 +14,7 @@ import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 import type { ViralExplorer } from '../lib/viralExplorersFeed';
 
 /**
- * Home Feed "Exploradores virais" — ranked Visitas leaderboard (mock layout).
+ * Home Feed "Exploradores virais" — Visitas leaderboard (no rank digits, no hint line).
  */
 export function ViralExplorersFeedCard({
   people,
@@ -53,13 +53,10 @@ export function ViralExplorersFeedCard({
           <Flame size={18} className="shrink-0 text-hashtag" aria-hidden />
           {t('viralExplorersTitle') || 'Exploradores virais'}
         </p>
-        <p className="mt-1 text-[length:calc(12px*var(--a11y-text,1))] font-medium leading-snug text-muted-foreground">
-          {t('viralExplorersHint') || 'Quem mais visita sobe na plataforma — contas em bom estado, sem restrições nem más avaliações.'}
-        </p>
       </header>
 
       <section className="ui-card overflow-hidden w-full min-w-0 border border-border">
-        <ol className="divide-y divide-border">
+        <ul className="divide-y divide-border">
           {people.map((person, index) => {
             const known = person.countryCode ? countryByCode(person.countryCode) : null;
             const countryLabel = known?.names[lang]
@@ -78,9 +75,6 @@ export function ViralExplorersFeedCard({
                   to={`/profile/${encodeURIComponent(person.id)}`}
                   className="flex items-center gap-3 px-3 py-3 hover:bg-surface-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
                 >
-                  <span className="w-5 shrink-0 text-center text-[length:calc(13px*var(--a11y-text,1))] font-bold text-muted-foreground">
-                    {index + 1}
-                  </span>
                   <Avatar
                     priority={priority && index < 2}
                     src={person.avatarUrl}
@@ -118,7 +112,7 @@ export function ViralExplorersFeedCard({
               </li>
             );
           })}
-        </ol>
+        </ul>
       </section>
     </motion.div>
   );
