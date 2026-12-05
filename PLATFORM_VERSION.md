@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.349** |
-| **Name** | **Header platform name prior face** |
+| **Version** | **1.0.350** |
+| **Name** | **Places “Para si” photo rail** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.350 — Places “Para si” photo rail
+
+- Locais no Feed: carrossel “Para si” com foto a encher o cartão, bandeira, etiqueta, nome do país, “N locais”, botão para ver outros
+- Capas locais estáveis por país; Maps Static fica pronto para ligar quando houver chave + CSP
+- A foto só carrega quando o cartão chega perto do centro (deslizar processa o resto)
 
 ## 1.0.349 — Header platform name prior face
 
