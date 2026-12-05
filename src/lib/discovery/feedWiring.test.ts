@@ -83,12 +83,21 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
   it('renders Visitas places-to-visit cards in the same discovery gutter', () => {
     expect(FEED).toContain('<PlacesToVisitFeedCard');
     expect(FEED).toContain("item.type === 'places_to_visit'");
+    const places = readSource('src/components/PlacesToVisitFeedCard.tsx');
+    expect(places).toContain('place.placeName');
+    expect(places).toContain('avatarXs');
+    expect(places).not.toContain('placesToVisitViralEyebrow');
+    expect(places).not.toContain('placesToVisitContinentViral');
+    expect(places).not.toContain('ProofStack');
   });
 
   it('renders Exploradores virais before the first places card', () => {
     expect(FEED).toContain('<ViralExplorersFeedCard');
     expect(FEED).toContain('showExplorers');
     expect(FEED).toContain('item.slot === 0 && suggestedExplorers.people.length > 0');
+    const explorers = readSource('src/components/ViralExplorersFeedCard.tsx');
+    expect(explorers).not.toContain('viralExplorersHint');
+    expect(explorers).not.toContain('index + 1');
   });
 
   it('counts impressions over what is drawn, not over what was loaded', () => {
