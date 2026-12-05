@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin } from 'lucide-react';
+import { ExternalLink, MapPin, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
@@ -8,31 +8,59 @@ import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { mediaSrc } from '../lib/platform';
 import { countryTurismoPath } from '../lib/countryPaths';
+import { CONTINENT_LABEL, flagEmoji } from '../lib/countryGuide';
 import { countryByCode, geoLanguage } from '../lib/geo/countries';
-import { flagEmoji } from '../lib/countryGuide';
 import { CountryFlag } from './ui/CountryFlag';
+import { formatCount } from '../lib/formatCount';
+import { placeMapHref } from '../lib/placeMapHref';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
+import { safeExternalHref } from '../lib/safeUrl';
 import {
   markPlacesToVisitFeedSeen,
   type PlacesToVisitCountry,
 } from '../lib/placesToVisitFeed';
-import { recommendationProofText } from '../lib/recommendations/reasons';
-import type { RecReasonCode } from '../lib/recommendations/types';
 import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 
-function asRecReason(reason: string): RecReasonCode | undefined {
-  const known: RecReasonCode[] = [
-    'mutual_companions',
-    'shared_community',
-    'in_destination',
-    'same_destination',
-    'discovery',
-  ];
-  return known.includes(reason as RecReasonCode) ? reason as RecReasonCode : 'discovery';
+function ProofStack({
+  urls,
+  failed,
+  onFail,
+  priority,
+  ringClass = 'ring-background',
+}: {
+  urls: string[];
+  failed?: string;
+  onFail: (url: string) => void;
+  priority?: boolean;
+  ringClass?: string;
+}) {
+  const faces = urls.filter((url) => url !== failed);
+  if (faces.length === 0) return null;
+  return (
+    <span className="flex items-center shrink-0" aria-hidden>
+      {faces.map((url, index) => (
+        <img
+          key={url}
+          src={mediaSrc(url)}
+          alt=""
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className={cn(
+            'h-7 w-7 rounded-full object-cover ring-2',
+            ringClass,
+            index > 0 && '-ml-2',
+          )}
+          onError={() => onFail(url)}
+        />
+      ))}
+    </span>
+  );
 }
 
 /**
- * One Visitas country card in the Home Feed: title "Locais para visitar em {país}",
- * listed places with companion social-proof avatars. Full column width like topics.
+ * Home Feed Visitas country card — mock layout: section title, viral eyebrow,
+ * large country, nested places with green pin + network visit counts + faces.
  */
 export function PlacesToVisitFeedCard({
   country,
@@ -50,7 +78,25 @@ export function PlacesToVisitFeedCard({
   const lang = geoLanguage(language);
   const known = countryByCode(country.countryCode);
   const title = known?.names[lang] || country.countryName || country.countryCode;
-  const reason = asRecReason(country.reason);
+  const continentKey = known?.continent ? CONTINENT_LABEL[known.continent] : null;
+  const continentLabel = continentKey ? (t(continentKey) || continentKey) : '';
+  const visitTotal = Math.max(
+    country.placeTotal,
+    country.places.reduce((sum, place) => sum + place.visitCount, 0),
+  );
+  const countryFaces = (() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const place of country.places) {
+      for (const url of place.proofAvatars) {
+        if (seen.has(url)) continue;
+        seen.add(url);
+        out.push(url);
+        if (out.length >= 3) return out;
+      }
+    }
+    return out;
+  })();
   const [failedAvatar, setFailedAvatar] = useState<string>();
 
   useEffect(() => {
@@ -58,6 +104,10 @@ export function PlacesToVisitFeedCard({
     markPlacesToVisitFeedSeen(viewerId);
     markSuggestionRailShown(viewerId, 'places');
   }, [viewerId, country.id]);
+
+  const visitsLabel = visitTotal === 1
+    ? (t('placesToVisitVisitsOne') || '1 visita')
+    : (t('placesToVisitVisitsMany') || '{n} visitas').replace('{n}', formatCount(visitTotal, language));
 
   return (
     <motion.div
@@ -70,67 +120,105 @@ export function PlacesToVisitFeedCard({
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn('mb-4 w-full min-w-0', className)}
     >
+      <header className="px-1 mb-3">
+        <p className="flex items-center gap-2 text-[length:calc(16px*var(--a11y-text,1))] font-extrabold text-foreground">
+          <Sparkles size={18} className="shrink-0 text-[color:var(--color-validated)]" aria-hidden />
+          {t('placesToVisitSection') || 'Locais para visitar'}
+        </p>
+      </header>
+
       <section className="ui-card overflow-hidden w-full min-w-0 border border-border">
         <Link
           to={countryTurismoPath(country.countryCode)}
-          className="flex items-center gap-3 px-4 py-3 border-b border-border hover:bg-surface-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+          className="block px-4 pt-4 pb-3 hover:bg-surface-2/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
         >
-          <CountryFlag
-            code={country.countryCode}
-            emoji={flagEmoji(country.countryCode)}
-            size="sm"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="text-[0.65rem] font-bold uppercase tracking-wide text-muted-foreground">
-              {(t('placesToVisitEyebrow') || 'Sugestão').trim()}
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[length:calc(11px*var(--a11y-text,1))] font-extrabold uppercase tracking-wide text-[color:var(--color-validated)]">
+              {(t('placesToVisitViralEyebrow') || 'Mais viral · {n} visitas')
+                .replace('{n}', formatCount(visitTotal, language))}
             </p>
-            <p className="ui-row-title truncate !font-bold text-[length:calc(15px*var(--a11y-text,1))]">
-              {(t('placesToVisitTitle') || 'Locais para visitar em {country}')
-                .replace('{country}', title)}
-            </p>
+            <ProofStack
+              urls={countryFaces}
+              failed={failedAvatar}
+              onFail={setFailedAvatar}
+              priority={priority}
+              ringClass="ring-[var(--color-surface)]"
+            />
           </div>
+          <p className="mt-3 text-[length:calc(13px*var(--a11y-text,1))] font-medium text-muted-foreground">
+            {t('placesToVisitInLabel') || 'Locais para visitar em'}
+          </p>
+          <p className="mt-1 flex items-center gap-2 min-w-0">
+            <CountryFlag
+              code={country.countryCode}
+              emoji={flagEmoji(country.countryCode)}
+              size="sm"
+            />
+            <span className="truncate text-[length:calc(22px*var(--a11y-text,1))] font-extrabold leading-tight text-foreground">
+              {title}
+            </span>
+          </p>
+          <p className="mt-1 text-[length:calc(12px*var(--a11y-text,1))] text-muted-foreground">
+            {continentLabel
+              ? (t('placesToVisitContinentViral') || 'Mais viral no continente · {visits}')
+                .replace('{visits}', visitsLabel)
+              : visitsLabel}
+          </p>
         </Link>
 
-        <ul className="divide-y divide-border">
+        <ul className="border-t border-border divide-y divide-border">
           {country.places.map((place) => {
-            const faces = place.proofAvatars;
-            const proofLine = recommendationProofText(reason, place.proofCount, t);
+            const placeVisits = place.visitCount > 0
+              ? (place.visitCount === 1
+                ? (t('placesToVisitNetworkOne') || '1 visita na rede')
+                : (t('placesToVisitNetworkMany') || '{n} visitas na rede')
+                  .replace('{n}', formatCount(place.visitCount, language)))
+              : (place.proofCount > 0
+                ? (t('placesToVisitNetworkMany') || '{n} visitas na rede')
+                  .replace('{n}', formatCount(place.proofCount, language))
+                : '');
+            const mapHref = placeMapHref({
+              placeName: place.placeName,
+              countryName: title,
+              lat: place.lat,
+              lon: place.lon,
+            });
             return (
-              <li key={place.placeNameNorm} className="px-4 py-3 flex items-start gap-3">
-                <MapPin size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />
+              <li key={place.placeNameNorm} className="px-4 py-3 flex items-center gap-3">
+                <MapPin size={18} className="shrink-0 text-[color:var(--color-validated)]" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="text-[length:calc(15px*var(--a11y-text,1))] font-bold text-foreground truncate">
                     {place.placeName}
                   </p>
-                  {(faces.length > 0 || proofLine) && (
-                    <div className="suggestion-proof mt-1.5 flex items-center gap-2 min-w-0">
-                      {faces.length > 0 && (
-                        <span className="flex items-center shrink-0" aria-hidden>
-                          {faces.filter((url) => url !== failedAvatar).map((url, index) => (
-                            <img
-                              key={url}
-                              src={mediaSrc(url)}
-                              alt=""
-                              loading={priority ? 'eager' : 'lazy'}
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                              className={cn(
-                                'h-4 w-4 rounded-full object-cover ring-1 ring-background',
-                                index > 0 && '-ml-1.5',
-                              )}
-                              onError={() => setFailedAvatar(url)}
-                            />
-                          ))}
-                        </span>
-                      )}
-                      {proofLine && (
-                        <p className="text-[length:calc(12px*var(--a11y-text,1))] text-muted-foreground truncate">
-                          {proofLine}
-                        </p>
-                      )}
-                    </div>
+                  {placeVisits && (
+                    <p className="text-[length:calc(12px*var(--a11y-text,1))] text-muted-foreground truncate">
+                      {placeVisits}
+                    </p>
+                  )}
+                  {mapHref && (
+                    <a
+                      href={safeExternalHref(mapHref)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1.5 inline-flex items-center gap-1 text-[length:calc(12px*var(--a11y-text,1))] font-bold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openSafeExternalUrl(mapHref);
+                      }}
+                    >
+                      <ExternalLink size={12} aria-hidden />
+                      {t('placesToVisitOpenMap') || 'Ver no Google Maps'}
+                    </a>
                   )}
                 </div>
+                <ProofStack
+                  urls={place.proofAvatars}
+                  failed={failedAvatar}
+                  onFail={setFailedAvatar}
+                  priority={priority}
+                  ringClass="ring-[var(--color-surface)]"
+                />
               </li>
             );
           })}

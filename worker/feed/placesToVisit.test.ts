@@ -44,6 +44,27 @@ describe('normalizePlacesToVisitRows', () => {
     expect(rows[0]?.country_code).toBe('PT');
     expect(rows[0]?.places).toHaveLength(2);
     expect(rows[0]?.places[0]?.proof_avatars).toEqual(['/media/a.jpg', 'https://cdn.example/b.png']);
+    expect(rows[0]?.places[0]?.lat).toBeNull();
+    expect(rows[0]?.places[0]?.lon).toBeNull();
+  });
+
+  it('keeps place coordinates when present', () => {
+    const rows = normalizePlacesToVisitRows({
+      items: [{
+        country_code: 'MZ',
+        country_name: 'Moçambique',
+        places: [{
+          place_name: 'Maputo',
+          place_name_norm: 'maputo',
+          visit_count: 2,
+          proof_avatars: [],
+          proof_count: 0,
+          lat: -25.9692,
+          lon: 32.5731,
+        }],
+      }],
+    });
+    expect(rows[0]?.places[0]).toMatchObject({ lat: -25.9692, lon: 32.5731 });
   });
 
   it('drops countries without places or with bad codes', () => {

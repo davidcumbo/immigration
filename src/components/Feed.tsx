@@ -28,6 +28,7 @@ import { EventFeedCard } from './EventFeedCard';
 import { CommunityHelpFeedCard } from './CommunityHelpFeedCard';
 import { GroupTopicFeedCard } from './GroupTopicFeedCard';
 import { PlacesToVisitFeedCard } from './PlacesToVisitFeedCard';
+import { ViralExplorersFeedCard } from './ViralExplorersFeedCard';
 import { PollFeedCard } from './PollFeedCard';
 import { AdFeedCard } from './AdFeedCard';
 import { PeopleSuggestions } from './PeopleSuggestions';
@@ -38,6 +39,7 @@ import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
 import { PEOPLE_PER_RAIL } from '../lib/peopleSuggestions';
 import { useGroupTopicFeed } from '../hooks/useGroupTopicFeed';
 import { usePlacesToVisitFeed } from '../hooks/usePlacesToVisitFeed';
+import { useViralExplorersFeed } from '../hooks/useViralExplorersFeed';
 import { GROUP_TOPIC_DISCOVERY_GUTTER, TOPICS_PER_SLOT } from '../lib/groupTopicFeed';
 import { PLACES_PER_SLOT } from '../lib/placesToVisitFeed';
 import { useDiscoveryMix } from '../hooks/useDiscoveryMix';
@@ -338,6 +340,8 @@ export function Feed() {
   const suggestedCommunities = useCommunitySuggestions(railsWanted('communities'));
   const suggestedTopics = useGroupTopicFeed(railsWanted('topics'));
   const suggestedPlaces = usePlacesToVisitFeed(railsWanted('places'));
+  // Exploradores virais ride the places cadence — shown once before the first places card.
+  const suggestedExplorers = useViralExplorersFeed(railsWanted('places'));
   // Whether followed can be told from suggested at all (hooks/useDiscoveryMix.ts): the read
   // resolved, the reader did not opt out of personalization, and their follow set fits the
   // payload's cap. Until then the feed is composed exactly as it arrives.
@@ -369,26 +373,35 @@ export function Feed() {
   const railsPending = (railsWanted('people') && suggestedPeople.loading)
     || (railsWanted('communities') && suggestedCommunities.loading)
     || (railsWanted('topics') && suggestedTopics.loading)
-    || (railsWanted('places') && suggestedPlaces.loading);
+    || (railsWanted('places') && (suggestedPlaces.loading || suggestedExplorers.isLoading));
   // Step 2: the blocks, and the sponsored cards, between the stream’s items.
   const visibleItems = useMemo(
-    () => composeDiscoveryMix(prepared, {
-      budget: mix.budget,
-      planner: mix.planner,
-      availablePeople: mix.cooldownReady('people') ? suggestedPeople.people.length : 0,
-      availableCommunities: mix.cooldownReady('communities') ? suggestedCommunities.communities.length : 0,
-      availableTopics: mix.cooldownReady('topics') ? suggestedTopics.topics.length : 0,
-      availablePlaces: mix.cooldownReady('places') ? suggestedPlaces.countries.length : 0,
-      peoplePerRail: PEOPLE_PER_RAIL,
-      communitiesPerRail: COMMUNITIES_PER_RAIL,
-      topicsPerSlot: TOPICS_PER_SLOT,
-      placesPerSlot: PLACES_PER_SLOT,
-      adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
-      railsPending,
-    }),
+    () => {
+      const placesReady = mix.cooldownReady('places');
+      const placeCount = placesReady ? suggestedPlaces.countries.length : 0;
+      const explorerCount = placesReady ? suggestedExplorers.people.length : 0;
+      // Exploradores alone still need one places slot so the leaderboard can land.
+      const availablePlaces = placeCount > 0
+        ? placeCount
+        : (explorerCount > 0 ? 1 : 0);
+      return composeDiscoveryMix(prepared, {
+        budget: mix.budget,
+        planner: mix.planner,
+        availablePeople: mix.cooldownReady('people') ? suggestedPeople.people.length : 0,
+        availableCommunities: mix.cooldownReady('communities') ? suggestedCommunities.communities.length : 0,
+        availableTopics: mix.cooldownReady('topics') ? suggestedTopics.topics.length : 0,
+        availablePlaces,
+        peoplePerRail: PEOPLE_PER_RAIL,
+        communitiesPerRail: COMMUNITIES_PER_RAIL,
+        topicsPerSlot: TOPICS_PER_SLOT,
+        placesPerSlot: PLACES_PER_SLOT,
+        adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
+        railsPending,
+      });
+    },
     // The planner is stable for the lifetime of this feed and the budget is memoised, so this
     // recomputes when the stream, the ads or the cadence actually change, not on every render.
-    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, railsPending],
+    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, suggestedExplorers.people, railsPending],
   );
 
   /**
@@ -815,16 +828,27 @@ export function Feed() {
                   }
                   if (item.type === 'places_to_visit') {
                     const country = suggestedPlaces.countries[item.slot * PLACES_PER_SLOT];
-                    if (!country) return null;
+                    const showExplorers = item.slot === 0 && suggestedExplorers.people.length > 0;
+                    if (!country && !showExplorers) return null;
                     return (
                       <Reveal immediate={priority} key={item.id} className="mb-0 w-full min-w-0 empty:hidden">
                         <div className={GROUP_TOPIC_DISCOVERY_GUTTER}>
-                          <PlacesToVisitFeedCard
-                            priority={priority}
-                            country={country}
-                            viewerId={session?.user.id}
-                            className="mb-0"
-                          />
+                          {showExplorers && (
+                            <ViralExplorersFeedCard
+                              priority={priority}
+                              people={suggestedExplorers.people}
+                              viewerId={session?.user.id}
+                              className="mb-0"
+                            />
+                          )}
+                          {country && (
+                            <PlacesToVisitFeedCard
+                              priority={priority}
+                              country={country}
+                              viewerId={session?.user.id}
+                              className="mb-0"
+                            />
+                          )}
                         </div>
                       </Reveal>
                     );

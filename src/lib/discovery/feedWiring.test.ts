@@ -24,6 +24,7 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities')");
     expect(FEED).toContain("useGroupTopicFeed(railsWanted('topics')");
     expect(FEED).toContain("usePlacesToVisitFeed(railsWanted('places')");
+    expect(FEED).toContain("useViralExplorersFeed(railsWanted('places')");
     // And it must NOT wait for the profile read, nor for the feed to have N items, before asking:
     // the render in which the feed first has items is the render in which page one's positions
     // are committed, so a rail asked for then can only ever land on page two.
@@ -32,6 +33,7 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities'));");
     expect(FEED).toContain("useGroupTopicFeed(railsWanted('topics'));");
     expect(FEED).toContain("usePlacesToVisitFeed(railsWanted('places'));");
+    expect(FEED).toContain("useViralExplorersFeed(railsWanted('places'));");
     expect(FEED).not.toMatch(/railsWanted\('(people|communities|topics|places)'\) && feedItems\.length/);
     // While those fetches are in flight, compose must pass railsPending so the planner does
     // not lock page-one misses as null forever.
@@ -39,6 +41,7 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain('suggestedPeople.loading');
     expect(FEED).toContain('suggestedTopics.loading');
     expect(FEED).toContain('suggestedPlaces.loading');
+    expect(FEED).toContain('suggestedExplorers.isLoading');
   });
 
   it('keys the planners on the feed generation, not on the first item', () => {
@@ -80,6 +83,12 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
   it('renders Visitas places-to-visit cards in the same discovery gutter', () => {
     expect(FEED).toContain('<PlacesToVisitFeedCard');
     expect(FEED).toContain("item.type === 'places_to_visit'");
+  });
+
+  it('renders Exploradores virais before the first places card', () => {
+    expect(FEED).toContain('<ViralExplorersFeedCard');
+    expect(FEED).toContain('showExplorers');
+    expect(FEED).toContain('item.slot === 0 && suggestedExplorers.people.length > 0');
   });
 
   it('counts impressions over what is drawn, not over what was loaded', () => {
