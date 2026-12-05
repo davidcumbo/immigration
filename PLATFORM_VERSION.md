@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.338** |
-| **Name** | **Profile Visitas proof RPC definer** |
+| **Version** | **1.0.339** |
+| **Name** | **Visitas country flags under Back** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.339 — Visitas country flags under Back
+
+- Profile left stack under Back shows **circular flags of visited countries** (not other members' avatars)
+- Uses `country_key` from the visits summary — no second proof-faces request
 
 ## 1.0.338 — Profile Visitas proof RPC definer
 

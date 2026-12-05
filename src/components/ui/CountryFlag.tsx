@@ -8,6 +8,8 @@ import React, { useState } from 'react';
  */
 const SIZES = {
   sm: { file: 'w40', file2x: 'w80', width: 20, height: 15, className: 'h-[15px] w-5 rounded-[2px]', emojiClassName: '' },
+  // Tiny circular flag for the profile Visitas stack under Back (22px).
+  avatarXs: { file: 'w40', file2x: 'w80', width: 22, height: 22, className: 'h-[22px] w-[22px] rounded-full', emojiClassName: 'h-[22px] w-[22px] fs-14' },
   // A country's avatar (the owner, 2026-10-29: "a sua bandeira invés de letras", "circular e sem
   // contornos"): the flag fills a circle, cropped at its centre, with no frame or background. The
   // file is tall enough to fill the circle's height on a dense screen.
