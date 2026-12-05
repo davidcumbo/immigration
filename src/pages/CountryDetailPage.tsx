@@ -8,6 +8,7 @@ import { applyHeadSeo } from '../lib/pageHead';
 import { removeSeoStatic } from '../lib/bootSplash';
 import { buildCountryHeadSeo } from '../lib/countryPage';
 import { PageHeader } from '../components/ui/PageHeader';
+import { hasAppHistory } from '../hooks/useGoBack';
 import { countryByCode, geoLanguage } from '../lib/geo/countries';
 import {
   CONTINENT_LABEL, capitalName, flagEmoji, countryBlocs, countryFacts, countryGuideText, countryRecommendations, currencyNames,
@@ -412,6 +413,29 @@ export function CountryDetailPage() {
     setPullPx(0);
   };
 
+  const backTo = session ? '/countries' : '/';
+  const goBack = (event?: React.MouseEvent) => {
+    if (globeOpen) {
+      event?.preventDefault();
+      closeGlobe();
+      return;
+    }
+    if (hasAppHistory()) {
+      event?.preventDefault();
+      navigate(-1);
+    }
+  };
+
+  const openCreateTrip = () => {
+    const message = countryTravelPanfiloMessage(name, language);
+    const start = panfiloStartState(message);
+    if (!session) {
+      navigate('/auth', { state: { from: { pathname: '/my-journey', state: start } } });
+      return;
+    }
+    navigate('/my-journey', { state: start });
+  };
+
   // Whole country card: fixed height, translateY moves capa + facts together.
   const liveSheetTranslateY = (() => {
     if (!globeOpen || typeof window === 'undefined') return 0;
@@ -433,6 +457,15 @@ export function CountryDetailPage() {
     event.preventDefault();
     document.getElementById(`country-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  const createTripDock = (
+    <div className={`country-create-dock${globeOpen ? ' country-create-dock--globe' : ''}`}>
+      <button type="button" className="country-create-trip" onClick={openCreateTrip}>
+        <Plus size={18} aria-hidden />
+        <span>{t('countryCreateTrip') || 'Criar uma nova viagem'}</span>
+      </button>
+    </div>
+  );
 
   const heroBlock = (
     <header
@@ -469,6 +502,16 @@ export function CountryDetailPage() {
           {slogan ? <p className="country-hero-slogan">{slogan}</p> : null}
         </div>
       </div>
+      {/* Back + save/share sit on the capa; create-trip stays in the footer. */}
+      <Link
+        to={globeOpen ? countryPagePath(code) : backTo}
+        replace={!globeOpen}
+        className="country-hero-back"
+        aria-label={t('back') || 'Voltar'}
+        onClick={goBack}
+      >
+        <ChevronLeft size={22} aria-hidden />
+      </Link>
       <div className="country-hero-actions">
         <button
           type="button"
@@ -489,36 +532,6 @@ export function CountryDetailPage() {
           <Share2 size={18} aria-hidden />
         </button>
       </div>
-      {globeOpen ? (
-        <>
-          <button
-            type="button"
-            className="country-globe-back"
-            aria-label={t('back') || 'Voltar'}
-            onClick={closeGlobe}
-          >
-            <ChevronLeft size={22} aria-hidden />
-          </button>
-          <div className="country-globe-dock">
-            <button
-              type="button"
-              className="country-globe-create"
-              onClick={() => {
-                const message = countryTravelPanfiloMessage(name, language);
-                const start = panfiloStartState(message);
-                if (!session) {
-                  navigate('/auth', { state: { from: { pathname: '/my-journey', state: start } } });
-                  return;
-                }
-                navigate('/my-journey', { state: start });
-              }}
-            >
-              <Plus size={18} aria-hidden />
-              <span>{t('countryCreateTrip') || 'Criar uma nova viagem'}</span>
-            </button>
-          </div>
-        </>
-      ) : null}
     </header>
   );
 
@@ -567,15 +580,14 @@ export function CountryDetailPage() {
             </div>
           </div>
         </div>
+        {createTripDock}
       </div>
     );
   }
 
   return (
-    <div className="ui-page min-h-screen bg-background text-foreground">
-      <div className="country-page relative z-10 mx-auto px-1 pb-32 sm:px-4">
-        <PageHeader backTo={session ? '/countries' : '/'} title={name} />
-
+    <div className="country-page-shell min-h-screen bg-background text-foreground">
+      <div className="country-page relative z-10 mx-auto px-1 pb-36 sm:px-4">
         {heroBlock}
         <dl className="country-quick">
           <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
@@ -795,6 +807,7 @@ export function CountryDetailPage() {
 
         <p className="country-sources">{text.sources}</p>
       </div>
+      {createTripDock}
     </div>
   );
 }

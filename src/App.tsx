@@ -356,12 +356,15 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
     /^\/profile\/[^/]+$/.test(location.pathname) ||
     /^\/specialists\/[^/]+$/.test(location.pathname);
   const isContactProfileRoute = isProfileSurfaceRoute || location.pathname === '/settings';
+  // Destinos country page: capa goes to the top of the screen (mockup) — no mobile navbar strip above it.
+  const isCountryDetailRoute = /^\/countries\/[^/]+$/i.test(location.pathname);
+  const isImmersiveTopRoute = isContactProfileRoute || isCountryDetailRoute;
 
   return (
     <div className="min-h-screen bg-background relative overflow-x-clip">
       <div className="relative z-10 flex flex-col min-h-screen">
         {chrome && !hideNavbar && (
-          <div className={cn((isChatOpenOnMobile || isContactProfileRoute) ? "hidden md:block" : "block")}>
+          <div className={cn((isChatOpenOnMobile || isImmersiveTopRoute) ? "hidden md:block" : "block")}>
             <Navbar onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
@@ -384,20 +387,20 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           // under the finger for 0.3s — measured on the back button, the tabs and the rail.
           !isShortsRoute && "transition-all duration-300",
           // Matches Navbar's own fixed height (h-[2rem+inset]) — same reasoning.
-          !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && !isContactProfileRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
-          isContactProfileRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",
+          !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && !isImmersiveTopRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
+          isImmersiveTopRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",
           (isChatOpenOnMobile || hideNavbar || isShortsRoute) && "pt-0"
         )}>
           {/* On a computer every page beside the menu sits in the Painel de Viagem's column (`.platform-column`,
               index.css); the Shorts player, Messages and a call keep the whole screen (the owner, 2026-10-31). */}
           <div className={cn("max-w-screen-2xl mx-auto w-full", !isAuthPage && !isCallRoute && !isShortsRoute && !isMessagesRoute && "platform-column")}>
-            <RouteTransition transitionKey={location.pathname} className={cn(!location.pathname.startsWith('/profile') && !isCallRoute && "platform-mobile-card-gutter")}>
+            <RouteTransition transitionKey={location.pathname} className={cn(!location.pathname.startsWith('/profile') && !isCountryDetailRoute && !isCallRoute && "platform-mobile-card-gutter")}>
               {children}
             </RouteTransition>
           </div>
         </main>
         {chrome && !isAuthPage && !isCallRoute && (
-          <div className={cn((isChatOpenOnMobile || isContactProfileRoute || isMessagesRoute) ? "hidden md:block" : "block")}>
+          <div className={cn((isChatOpenOnMobile || isImmersiveTopRoute || isMessagesRoute) ? "hidden md:block" : "block")}>
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
