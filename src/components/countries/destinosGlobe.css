@@ -58,12 +58,7 @@
   background: #131315;
   box-shadow: none;
 }
-.destinos-globe-pin--active .destinos-globe-pin-flag {
-  width: 42px;
-  height: 42px;
-  border-color: #1d9bf0;
-  box-shadow: 0 0 0 2px rgba(29, 155, 240, 0.45);
-}
+/* Active country is delimited on the map outline only — never a blue ring on the pin. */
 .destinos-globe-pin-flag img {
   width: 100%;
   height: 100%;

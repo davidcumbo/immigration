@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import {
   AttributionControl,
+  LngLatBounds,
   Map as MapLibreMap,
   Marker,
   setWorkerUrl,
@@ -9,7 +10,9 @@ import {
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { visibleMapPadding, zoomForCountryArea } from '../../lib/destinosGlobeCamera';
 import { chooseVisibleDestinosPins } from '../../lib/destinosGlobePins';
+import { SHEET_PEEK_VH } from '../../lib/destinosGlobeSheet';
 import {
   MAPTILER_INTERACTIVE_STYLE,
   maptilerStyleUrl,
@@ -99,7 +102,7 @@ function activeCountryFilter(iso: string): FilterSpecification {
   ];
 }
 
-/** Blue fill + outline for the country being viewed (MapTiler countries tiles). */
+/** Blue fill + outline on the map for the country being viewed (never on the pin). */
 function syncActiveCountryOutline(map: MapLibreMap, code: string): void {
   const key = maptilerKey();
   if (!key || !map.isStyleLoaded()) return;
@@ -119,7 +122,7 @@ function syncActiveCountryOutline(map: MapLibreMap, code: string): void {
       filter,
       paint: {
         'fill-color': ACTIVE_COUNTRY_BLUE,
-        'fill-opacity': 0.22,
+        'fill-opacity': 0.28,
       },
     });
     map.addLayer({
@@ -130,8 +133,8 @@ function syncActiveCountryOutline(map: MapLibreMap, code: string): void {
       filter,
       paint: {
         'line-color': ACTIVE_COUNTRY_BLUE,
-        'line-width': 2.75,
-        'line-opacity': 0.98,
+        'line-width': 3.25,
+        'line-opacity': 1,
       },
     });
     return;
@@ -140,10 +143,95 @@ function syncActiveCountryOutline(map: MapLibreMap, code: string): void {
   if (map.getLayer(COUNTRY_LINE)) map.setFilter(COUNTRY_LINE, filter);
 }
 
-function flagPinElement(code: string, name: string, active: boolean): HTMLElement {
+type LonLat = [number, number];
+
+function extendBoundsFromGeometry(
+  bounds: LngLatBounds,
+  geometry: { type: string; coordinates: unknown },
+): void {
+  if (geometry.type === 'Point') {
+    bounds.extend(geometry.coordinates as LonLat);
+    return;
+  }
+  if (geometry.type === 'MultiPoint' || geometry.type === 'LineString') {
+    for (const point of geometry.coordinates as LonLat[]) bounds.extend(point);
+    return;
+  }
+  if (geometry.type === 'MultiLineString' || geometry.type === 'Polygon') {
+    for (const ring of geometry.coordinates as LonLat[][]) {
+      for (const point of ring) bounds.extend(point);
+    }
+    return;
+  }
+  if (geometry.type === 'MultiPolygon') {
+    for (const poly of geometry.coordinates as LonLat[][][]) {
+      for (const ring of poly) {
+        for (const point of ring) bounds.extend(point);
+      }
+    }
+  }
+}
+
+/**
+ * Auto-scroll the camera so the active country sits in the centre of the
+ * visible map (above the sheet). Prefer fitting the country outline; fall
+ * back to the capital when tiles are not ready yet.
+ */
+function centerActiveCountry(
+  map: MapLibreMap,
+  code: string,
+  sheetCoverVh: number,
+  durationMs: number,
+): void {
+  const iso = code.toUpperCase();
+  const height = map.getContainer().clientHeight || window.innerHeight;
+  const padding = visibleMapPadding(sheetCoverVh, height);
+  const area = COUNTRY_FACTS[iso]?.area ?? 0;
+
+  if (map.getSource(COUNTRY_SOURCE)) {
+    try {
+      const features = map.querySourceFeatures(COUNTRY_SOURCE, {
+        sourceLayer: 'administrative',
+        filter: activeCountryFilter(iso),
+      });
+      if (features.length > 0) {
+        const bounds = new LngLatBounds();
+        for (const feature of features) {
+          if (feature.geometry) {
+            extendBoundsFromGeometry(bounds, feature.geometry as { type: string; coordinates: unknown });
+          }
+        }
+        if (!bounds.isEmpty()) {
+          map.fitBounds(bounds, {
+            padding,
+            duration: durationMs,
+            maxZoom: Math.max(zoomForCountryArea(area), 3.2),
+            essential: true,
+          });
+          return;
+        }
+      }
+    } catch {
+      /* tiles may not be ready — capital fallback below */
+    }
+  }
+
+  const coords = capitalCoords(iso);
+  if (!coords) return;
+  map.easeTo({
+    center: [coords[1], coords[0]],
+    zoom: zoomForCountryArea(area),
+    padding,
+    duration: durationMs,
+    essential: true,
+  });
+}
+
+/** Flag pin — same look for every country; delimitation lives on the map outline. */
+function flagPinElement(code: string, name: string): HTMLElement {
   const root = document.createElement('button');
   root.type = 'button';
-  root.className = `destinos-globe-pin${active ? ' destinos-globe-pin--active' : ''}`;
+  root.className = 'destinos-globe-pin';
   root.dataset.country = code;
   root.setAttribute('aria-label', name);
   root.hidden = true;
@@ -204,6 +292,8 @@ export interface DestinosGlobeProps {
   /** ISO of the country whose profile opened the globe. */
   activeCode: string;
   language: string;
+  /** How much of the viewport the country sheet covers (vh) — pads the camera. */
+  sheetCoverVh?: number;
   className?: string;
   onSelectCountry?: (code: string) => void;
 }
@@ -211,12 +301,15 @@ export interface DestinosGlobeProps {
 /**
  * Destinos pull-down view: a rotatable satellite globe with flag pins at
  * capitals. Pins stay sparse — only countries in view, preferring larger ones
- * until the member zooms in. The viewed country is outlined in platform blue.
- * MapTiler hybrid when `VITE_MAPTILER_KEY` is set; OSM raster otherwise.
+ * until the member zooms in. The viewed country is delimited only by the blue
+ * map outline (not the pin). Opening (and country swap) auto-scrolls so that
+ * country sits in the centre of the visible map. MapTiler hybrid when
+ * `VITE_MAPTILER_KEY` is set; OSM raster otherwise.
  */
 export function DestinosGlobe({
   activeCode,
   language,
+  sheetCoverVh = SHEET_PEEK_VH,
   className,
   onSelectCountry,
 }: DestinosGlobeProps) {
@@ -227,19 +320,22 @@ export function DestinosGlobe({
   onSelectRef.current = onSelectCountry;
   const activeCodeRef = useRef(activeCode);
   activeCodeRef.current = activeCode;
+  const sheetCoverRef = useRef(sheetCoverVh);
+  sheetCoverRef.current = sheetCoverVh;
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host || mapRef.current) return;
 
     const active = capitalCoords(activeCode);
+    const area = COUNTRY_FACTS[activeCode.toUpperCase()]?.area ?? 0;
     const center: [number, number] = active ? [active[1], active[0]] : [13.2, -8.8];
 
     const map = new MapLibreMap({
       container: host,
       style: styleUrl(),
       center,
-      zoom: 2.35,
+      zoom: zoomForCountryArea(area),
       pitch: 0,
       bearing: 0,
       attributionControl: false,
@@ -252,6 +348,10 @@ export function DestinosGlobe({
 
     const refreshPins = () => {
       syncGlobePinVisibility(map, pinsRef.current, activeCodeRef.current);
+    };
+
+    const runCenter = (durationMs: number) => {
+      centerActiveCountry(map, activeCodeRef.current, sheetCoverRef.current, durationMs);
     };
 
     map.on('load', () => {
@@ -267,12 +367,11 @@ export function DestinosGlobe({
 
       const lang = geoLanguage(language) as GeoLanguage;
       const pins: GlobePin[] = [];
-      const current = activeCodeRef.current.toUpperCase();
       for (const [code, coords] of Object.entries(CAPITAL_COORDS)) {
         const country = countryByCode(code);
         if (!country) continue;
         const name = country.names[lang] || country.names.en || code;
-        const el = flagPinElement(code, name, code === current);
+        const el = flagPinElement(code, name);
         el.addEventListener('click', (event) => {
           event.stopPropagation();
           onSelectRef.current?.(code);
@@ -292,14 +391,15 @@ export function DestinosGlobe({
       refreshPins();
 
       try {
-        syncActiveCountryOutline(map, current);
+        syncActiveCountryOutline(map, activeCodeRef.current);
       } catch (err) {
         console.error('[DestinosGlobe] country outline', err);
       }
 
-      if (active) {
-        map.easeTo({ center: [active[1], active[0]], zoom: 3.1, duration: 900 });
-      }
+      // Auto-scroll so the opened country sits in the visible centre (above the sheet).
+      runCenter(950);
+      // Country tiles may arrive a moment later — re-fit once they paint.
+      map.once('idle', () => runCenter(700));
     });
 
     map.on('move', refreshPins);
@@ -326,25 +426,19 @@ export function DestinosGlobe({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Country change while the globe stays open: move camera, retarget blue outline, refresh pins.
+  // Country change while the globe stays open: blue map outline + auto-centre (pin look unchanged).
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const iso = activeCode.toUpperCase();
-    for (const pin of pinsRef.current) {
-      const el = pin.marker.getElement();
-      el.classList.toggle('destinos-globe-pin--active', pin.code === iso);
-    }
     try {
       syncActiveCountryOutline(map, iso);
     } catch (err) {
       console.error('[DestinosGlobe] country outline sync', err);
     }
     syncGlobePinVisibility(map, pinsRef.current, iso);
-    const coords = capitalCoords(iso);
-    if (coords) {
-      map.easeTo({ center: [coords[1], coords[0]], zoom: 3.1, duration: 700 });
-    }
+    centerActiveCountry(map, iso, sheetCoverRef.current, 750);
+    map.once('idle', () => centerActiveCountry(map, iso, sheetCoverRef.current, 550));
   }, [activeCode]);
 
   return (

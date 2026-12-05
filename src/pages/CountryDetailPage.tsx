@@ -34,6 +34,8 @@ import { CountryMap } from '../components/countries/CountryMap';
 import { DestinosGlobe } from '../components/countries/DestinosGlobe';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import {
+  SHEET_MINI_VH,
+  SHEET_PEEK_VH,
   settleDestinosSheet,
   sheetOffsetPx,
   type DestinosSheetSnap,
@@ -598,6 +600,7 @@ export function CountryDetailPage() {
         <DestinosGlobe
           activeCode={code}
           language={language}
+          sheetCoverVh={modeSnap === 'full' ? 0 : modeSnap === 'mini' ? SHEET_MINI_VH : SHEET_PEEK_VH}
           onSelectCountry={(next) => {
             if (next.toUpperCase() === code.toUpperCase()) return;
             keepGlobeOpenOnNavigate.current = true;
