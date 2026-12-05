@@ -16,6 +16,16 @@ import { capitalCoords } from './geo/capitalCoords.generated';
 import { placeFeedMapsStaticSrc } from './placeFeedCover';
 
 /**
+ * Wikimedia only serves certain thumbnail widths. `1600px` returns HTTP 400
+ * (2026-12-05); `1280px` / `1920px` work. Prefer the upload host (same path).
+ */
+export function normalizeWikimediaCoverUrl(url: string): string {
+  return url
+    .replace('https://thumb.wikimedia.org/', 'https://upload.wikimedia.org/')
+    .replace(/\/1600px-/g, '/1280px-');
+}
+
+/**
  * Local stills that truly depict that country / capital. Adding a path here
  * for the wrong ISO is a product bug — prefer Commons / MapTiler when in doubt.
  */
@@ -45,7 +55,7 @@ export function countryCapitalCoverSrc(
   if (!/^[A-Z]{2}$/.test(iso)) return null;
 
   const commons = capitalCoverSrc(iso);
-  if (commons) return commons;
+  if (commons) return normalizeWikimediaCoverUrl(commons);
 
   const coords = capitalCoords(iso);
   if (coords) {
