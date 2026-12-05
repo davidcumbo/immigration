@@ -35,13 +35,44 @@
 .country-page-shell--globe .country-globe-sheet--dragging {
   transition: none;
 }
-.country-page-shell--globe .country-globe-sheet--mini .country-hero-brand {
-  opacity: 0;
-  pointer-events: none;
+/* Last pull on computer: cover gone — globe free and centred in the page. */
+.country-page-shell--globe-free .country-pull-globe--live {
+  z-index: 2;
 }
-.country-page-shell--globe .country-globe-sheet--mini .country-page {
-  opacity: 0.04;
-  pointer-events: none;
+.country-page-shell--globe-free .country-page-card--globe {
+  box-shadow: none;
+}
+.country-globe-up-fab {
+  position: absolute;
+  left: 50%;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(19, 19, 21, 0.92);
+  color: #fff;
+  cursor: pointer;
+  transform: translateX(-50%);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-tap-highlight-color: transparent;
+}
+.country-globe-stage .country-globe-up-fab {
+  position: fixed;
+}
+.country-globe-up-fab:hover {
+  background: var(--color-accent, #1d9bf0);
+  border-color: var(--color-accent, #1d9bf0);
+  color: var(--color-accent-text, #000);
+}
+.country-globe-up-fab:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 /* While pulling, the capa’s top corners follow the card radius (curve grows with the pull). */
 .country-page-shell--pulling .country-hero {

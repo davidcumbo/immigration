@@ -33,6 +33,7 @@ import { CountryVisitors } from '../components/countries/CountryVisitors';
 import { CountryMap } from '../components/countries/CountryMap';
 import { DestinosGlobe } from '../components/countries/DestinosGlobe';
 import { CountryFlag } from '../components/ui/CountryFlag';
+import { SHEET_FREE_OVERVIEW_VH } from '../lib/destinosGlobeCamera';
 import {
   SHEET_MINI_VH,
   SHEET_PEEK_VH,
@@ -532,13 +533,9 @@ export function CountryDetailPage() {
     if (sheetSnap === 'peek') setSheetSnap('mini');
   };
 
-  /** Desktop: reverse the pull — mini → peek → page. */
+  /** From the last pull (mini), up restores the cover all the way to the top. */
   const slideCoverUp = () => {
     if (!globeOpen) return;
-    if (sheetSnap === 'mini') {
-      setSheetSnap('peek');
-      return;
-    }
     closeGlobe();
   };
 
@@ -596,8 +593,11 @@ export function CountryDetailPage() {
     </div>
   );
 
+  // Rail rides with the cover at peek; on the last pull (mini) the cover leaves and a free up control appears.
   const showCoverDown = !globeOpen || sheetSnap === 'peek';
-  const showCoverUp = globeOpen && (sheetSnap === 'peek' || sheetSnap === 'mini');
+  const showCoverUp = globeOpen && sheetSnap === 'peek';
+  // Computer only: last pull hides the cover, so the up control floats over the free globe.
+  const showMiniUpFab = desktopLayout && globeOpen && sheetSnap === 'mini';
 
   const coverRail = (
     <div className="country-cover-rail" aria-label={t('destinationCountries') || 'Destinos'}>
@@ -623,6 +623,17 @@ export function CountryDetailPage() {
       ) : null}
     </div>
   );
+
+  const miniUpFab = showMiniUpFab ? (
+    <button
+      type="button"
+      className="country-globe-up-fab"
+      aria-label={t('back') || 'Voltar para cima'}
+      onClick={slideCoverUp}
+    >
+      <ChevronUp size={24} aria-hidden />
+    </button>
+  ) : null;
 
   // Phone sheet uses in-sheet capa; computer keeps the page capa measures.
   const heroInSheet = globeOpen && !desktopLayout;
@@ -925,7 +936,16 @@ export function CountryDetailPage() {
     : modeSnap === 'mini'
       ? ' country-globe-sheet--mini'
       : ' country-globe-sheet--peek';
-  const globeSheetCoverVh = modeSnap === 'full' ? 0 : modeSnap === 'mini' ? SHEET_MINI_VH : SHEET_PEEK_VH;
+  const desktopGlobeOpen = globeOpen && desktopLayout;
+  const desktopMiniFree = desktopGlobeOpen && modeSnap === 'mini';
+  // Desktop last pull: free overview (no sheet pad) so the globe sits centred, never under a card.
+  const globeSheetCoverVh = desktopMiniFree
+    ? SHEET_FREE_OVERVIEW_VH
+    : modeSnap === 'full'
+      ? 0
+      : modeSnap === 'mini'
+        ? SHEET_MINI_VH
+        : SHEET_PEEK_VH;
 
   // Phone only: fullscreen Destinos stage. Computer keeps the country page layout.
   if (globeOpen && !desktopLayout) {
@@ -963,17 +983,23 @@ export function CountryDetailPage() {
     ? Math.round(Math.min(28, 6 + (pullPx / HERO_PULL_MAX) * 22))
     : 0;
 
-  const desktopGlobeOpen = globeOpen && desktopLayout;
   const showUnderGlobe = desktopGlobeOpen || pullMapArmed || pullPx > 0;
-  const pageCardStyle: React.CSSProperties | undefined = desktopGlobeOpen
-    ? { transform: `translate3d(0, ${liveSheetTranslateY}px, 0)` }
-    : pullPx > 0
-      ? {
-          transform: `translate3d(0, ${pullPx}px, 0)`,
-          borderRadius: `${pullCornerRadius}px ${pullCornerRadius}px 0 0`,
-          ['--country-pull-radius' as string]: `${pullCornerRadius}px`,
-        }
-      : undefined;
+  const pageCardStyle: React.CSSProperties | undefined = desktopMiniFree
+    ? {
+        // Last pull on computer: cover leaves completely — globe stays free in the centre.
+        transform: 'translate3d(0, 110%, 0)',
+        visibility: 'hidden',
+        pointerEvents: 'none',
+      }
+    : desktopGlobeOpen
+      ? { transform: `translate3d(0, ${liveSheetTranslateY}px, 0)` }
+      : pullPx > 0
+        ? {
+            transform: `translate3d(0, ${pullPx}px, 0)`,
+            borderRadius: `${pullCornerRadius}px ${pullCornerRadius}px 0 0`,
+            ['--country-pull-radius' as string]: `${pullCornerRadius}px`,
+          }
+        : undefined;
 
   return (
     <div
@@ -981,6 +1007,7 @@ export function CountryDetailPage() {
         'country-page-shell min-h-screen bg-background text-foreground',
         pullPx > 0 ? ' country-page-shell--pulling' : '',
         desktopGlobeOpen ? ' country-page-shell--globe' : '',
+        desktopMiniFree ? ' country-page-shell--globe-free' : '',
       ].join('')}
     >
       {/* Globe under the profile — same country page on computer; never a second interface. */}
@@ -998,6 +1025,7 @@ export function CountryDetailPage() {
           />
         </div>
       ) : null}
+      {desktopMiniFree ? miniUpFab : null}
       <div
         ref={(node) => {
           pageCardRef.current = node;
@@ -1017,7 +1045,7 @@ export function CountryDetailPage() {
         {heroBlock}
         {countryBelowHero}
       </div>
-      {createTripDock}
+      {!desktopMiniFree ? createTripDock : null}
       </div>
     </div>
   );

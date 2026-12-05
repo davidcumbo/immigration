@@ -229,8 +229,12 @@ describe('Destinos: a country\'s page', () => {
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-cover-rail');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('desktopLayout');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-page-shell--globe');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('desktopMiniFree');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-globe-up-fab');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-cover-rail');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-page-shell--globe');
+    expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-up-fab');
+    expect(readSource('src/pages/countryDetail.css')).toContain('country-page-shell--globe-free');
     expect(readSource('src/lib/destinosGlobeSheet.ts')).toContain("return 'mini'");
     // Peek: facts card overlaps the capa bottom (mockup); other layouts untouched.
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--peek .country-globe-sheet-body');

@@ -17,8 +17,8 @@ describe('platformVersion', () => {
   it('exposes the platform release from package.json (or the same fallback)', () => {
     expect(PLATFORM_NAME).toBe('HIMMIH');
     // Vite injects __APP_VERSION__ in builds/CI; vitest falls back to the module default.
-    expect(packageVersion).toBe('1.0.362');
-    expect([packageVersion, '1.0.362']).toContain(PLATFORM_VERSION);
+    expect(packageVersion).toBe('1.0.363');
+    expect([packageVersion, '1.0.363']).toContain(PLATFORM_VERSION);
   });
 
   it('builds a Settings version copy block', () => {
