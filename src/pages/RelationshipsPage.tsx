@@ -408,7 +408,7 @@ export function RelationshipsPage() {
         interests: next.interests,
         countries_to_visit: next.countries_to_visit,
         interested_in: next.looking_for === 'solo_travel' ? next.interested_in || null : null,
-        // Instagram / WhatsApp are no longer collected — clear any leftover values.
+        // External messaging / social handles are no longer collected — clear leftovers.
         whatsapp: null,
         instagram: null,
       },

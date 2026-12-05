@@ -37,7 +37,7 @@ describe('Solo traveler relationship prefs', () => {
     expect(PAGE).toMatch(/dating_profiles[\s\S]{0,80}upsert/);
   });
 
-  it('does not collect Instagram or WhatsApp on Preferências', () => {
+  it('does not collect external messaging or social handles on Preferências', () => {
     expect(PAGE).not.toContain("t('socialHandleOptional')");
     expect(PAGE).not.toContain("t('messagingNumberOptional')");
     expect(PAGE).not.toContain('messagingNumberHref');

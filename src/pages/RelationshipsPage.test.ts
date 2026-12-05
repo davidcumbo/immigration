@@ -2,8 +2,9 @@
 /**
  * Relationships ("Namoro & Amizade"): discovery and mutual matches.
  *
- * The database answers discovery and matches (20261005311000 / 20261005312000). Instagram and
- * WhatsApp are no longer collected or shown — contact after a match is the platform chat only.
+ * The database answers discovery and matches (20261005311000 / 20261005312000). External
+ * messaging and social handles are no longer collected or shown — contact after a match is
+ * the platform chat only.
  */
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -159,7 +160,7 @@ describe('what the page asks for', () => {
 });
 
 describe('where a contact appears', () => {
-  it('never shows Instagram or WhatsApp — contact is only the platform chat', async () => {
+  it('never shows external contact links — contact is only the platform chat', async () => {
     state.discover = [person('b', 'Beatriz')];
     state.matches = [person('c', 'Carla', { whatsapp: '+244 900 000 003', instagram: 'carla.ao' })];
     await mount(new QueryClient(), '/relationships');

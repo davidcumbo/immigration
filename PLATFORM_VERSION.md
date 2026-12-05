@@ -11,9 +11,9 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 ## 1.0.366 — Relationships contact + solo min 5
 
-- Preferências no longer collects Instagram or WhatsApp
+- Preferências no longer collects external messaging or social handles
 - After a match, contact is only the platform chat (no external chips)
-- Saving dating prefs clears any leftover WhatsApp/Instagram values on the row
+- Saving dating prefs clears any leftover external contact values on the row
 - Solo traveler visit-country floor drops from 10 to **5** (UI + `dating_profiles_solo_guard`)
 - “Editar no Perfil” from Dados do perfil opens `/profile/edit` (account fields), not Settings
 
