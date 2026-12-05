@@ -1028,6 +1028,7 @@ const es: Record<string, string> = {
   "visitsEmptyOwner": "Cuando estés en un lugar, toca Estoy aquí.",
   "visitsEmptyVisitor": "Este miembro aún no ha registrado lugares visitados.",
   "visitsPlacesCount": "{n} lugares",
+  "visitsPlacesCountOne": "1 lugar",
   "visitsCheckInOk": "Visita registrada.",
   "visitsDuplicate": "Este lugar ya está en tus visitas.",
   "visitsLimit": "Límite de visitas alcanzado.",

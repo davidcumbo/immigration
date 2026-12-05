@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.334** |
-| **Name** | **Current country via GPS** |
+| **Version** | **1.0.335** |
+| **Name** | **Profile Visitas list layout** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.335 — Profile Visitas list layout
+
+- Profile Visitas tab: country row as `bandeira + nome · N locais`, places under it with green pin, place name and `D/MM/YYYY` date (mock layout)
 
 ## 1.0.334 — Current country via GPS
 
