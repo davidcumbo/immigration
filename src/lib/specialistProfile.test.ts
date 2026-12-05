@@ -95,7 +95,7 @@ describe('specialistTabs', () => {
     const first = specialistTabs(null, { isOwner: false }, NOW);
     first.push('menu');
     expect(specialistTabs(null, { isOwner: false }, NOW)).toEqual(base);
-    expect(PROFILE_BASE_TABS).toEqual(['posts', 'about', 'reposts', 'journey']);
+    expect(PROFILE_BASE_TABS).toEqual(['posts', 'about', 'visits', 'reposts', 'journey']);
   });
 });
 
@@ -138,20 +138,20 @@ describe('updateSpecialist', () => {
 });
 
 describe('profileRow — five circles at most, the rest in the "…" menu', () => {
-  const specialistTabsAll = ['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviews', 'menu'] as const;
+  const specialistTabsAll = ['posts', 'about', 'visits', 'reposts', 'journey', 'services', 'shorts', 'reviews', 'menu'] as const;
   const onComputer = specialistTabsAll.filter((id) => id !== 'about');
-  const memberTabs = ['posts', 'about', 'reposts', 'journey'] as const;
+  const memberTabs = ['posts', 'about', 'visits', 'reposts', 'journey'] as const;
   const circles = (actions: number, split: { row: string[] }) => actions + split.row.length;
 
   // The owner, 2026-10-24: "Editar" and the Hub live in the "…" menu; Shorts and Reposts are circles.
-  it('the owner of a page: five tabs — journey, posts, services, Shorts and reposts', () => {
+  it('the owner of a page: five tabs — journey, posts, services, Shorts and visits', () => {
     const split = profileRow(onComputer, { actions: 0, isOwner: true, isSpecialist: true, open: 'journey' });
-    expect(split.row).toEqual(['posts', 'reposts', 'journey', 'services', 'shorts']);
-    expect(split.menu).toEqual(['reviews', 'menu']);
+    expect(split.row).toEqual(['posts', 'visits', 'journey', 'services', 'shorts']);
+    expect(split.menu).toEqual(['reposts', 'reviews', 'menu']);
     expect(circles(0, split)).toBe(5);
     // On a phone "Sobre" waits in the menu too.
     expect(profileRow(specialistTabsAll, { actions: 0, isOwner: true, isSpecialist: true, open: 'journey' }).menu)
-      .toEqual(['about', 'reviews', 'menu']);
+      .toEqual(['about', 'reposts', 'reviews', 'menu']);
   });
 
   // A visitor's row (the owner, 2026-10-24): accompanying is the avatar itself and "Mensagem" the
@@ -160,7 +160,7 @@ describe('profileRow — five circles at most, the rest in the "…" menu', () =
   it('a visitor to a specialist, signed in or not: Marcar, then services, posts, reposts and Shorts', () => {
     const split = profileRow(specialistTabsAll, { actions: 1, isOwner: false, isSpecialist: true, open: 'posts' });
     expect(split.row).toEqual(['posts', 'reposts', 'services', 'shorts']);
-    expect(split.menu).toEqual(['about', 'journey', 'reviews', 'menu']);
+    expect(split.menu).toEqual(['about', 'visits', 'journey', 'reviews', 'menu']);
   });
 
   it('a member’s profile: every tab is a circle, for its owner and for a visitor', () => {
@@ -168,7 +168,7 @@ describe('profileRow — five circles at most, the rest in the "…" menu', () =
     expect(profileRow(memberTabs, { actions: 0, isOwner: false, isSpecialist: false, open: 'posts' }))
       .toEqual({ row: [...memberTabs], menu: [] });
     expect(profileRow(memberTabs.filter((id) => id !== 'about'), { actions: 0, isOwner: false, isSpecialist: false, open: 'posts' }))
-      .toEqual({ row: ['posts', 'reposts', 'journey'], menu: [] });
+      .toEqual({ row: ['posts', 'visits', 'reposts', 'journey'], menu: [] });
   });
 
   it('the open tab is always a circle: chosen from the menu, it takes the place of the lowest-priority one', () => {

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { ReviewSummary } from '../lib/specialistReviews';
 import { User, Users, MapPin, Calendar, Pencil, Grid, Share, Shield, Loader2, Briefcase, AlertCircle, MessageCircle, Bookmark, Video, Ticket, Sparkles, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane, Star, Clapperboard, Phone, Mail, LogIn, type LucideIcon } from 'lucide-react';
+import { ProfileVisitsPanel } from '../components/profile/ProfileVisitsPanel';
+import { fetchProfileVisitsCount } from '../lib/profileVisitsClient';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { HOME_FEED_LAYOUT } from '../components/HomeFeedShell';
 import { ContactProfileHeader, ContactProfileAction, type AvatarAccompany } from '../components/ContactProfileHeader';
@@ -89,6 +91,7 @@ const PROFILE_TAB_VIEW: Record<ProfileTabId, { icon: LucideIcon; label: string; 
   // Desktop already shows this in the sidebar card — the tab is only needed below lg:, where
   // that sidebar isn't shown.
   about: { icon: User, label: 'about', fallback: 'Sobre', phoneOnly: true },
+  visits: { icon: MapPin, label: 'visits', fallback: 'Visitas' },
   reposts: { icon: Repeat2, label: 'reposts', fallback: 'Reposts' },
   journey: { icon: Compass, label: 'journey', fallback: 'Jornada' },
   services: { icon: Briefcase, label: 'services', fallback: 'Serviços' },
@@ -314,6 +317,13 @@ export function ProfilePage() {
   const accompanyRel = useAccompanyRelationship(effectiveId, 'profile', {
     includeCounts: !!sessionUser,
     displayName: profile?.full_name ?? profile?.username ?? null,
+  });
+
+  const { data: visitsCount = 0 } = useQuery({
+    queryKey: queryKeys.profiles.visitsCount(effectiveId || ''),
+    queryFn: () => fetchProfileVisitsCount(effectiveId as string),
+    enabled: !!effectiveId,
+    staleTime: 1000 * 60,
   });
 
   // The cover: the soonest upcoming events in this member's country — the community's calendar
@@ -1483,6 +1493,10 @@ export function ProfilePage() {
                       <span>{formatCount(postsTotal, language)}</span>
                       <span>{t('profilePostsMetric') || 'Posts'}</span>
                     </button>
+                    <button type="button" onClick={() => setActiveTab('visits')}>
+                      <span>{formatCount(visitsCount, language)}</span>
+                      <span>{t('visits') || 'Visitas'}</span>
+                    </button>
                     <button type="button" onClick={() => setCompanionsSheet('accompanying')}>
                       <span>{formatCount(accompanyRel.accompanyingCount ?? 0, language)}</span>
                       <span>{t('accompanying') || 'Acompanhando'}</span>
@@ -1496,6 +1510,10 @@ export function ProfilePage() {
                       <span>—</span>
                       <span>{t('profilePostsMetric') || 'Posts'}</span>
                     </div>
+                    <button type="button" onClick={() => setActiveTab('visits')}>
+                      <span>{formatCount(visitsCount, language)}</span>
+                      <span>{t('visits') || 'Visitas'}</span>
+                    </button>
                     <div>
                       <span>—</span>
                       <span>{t('accompanying') || 'Acompanhando'}</span>
@@ -1671,6 +1689,9 @@ export function ProfilePage() {
                       </div>
                     )}
                   </div>
+                )}
+                {shownTab === 'visits' && effectiveId && (
+                  <ProfileVisitsPanel profileId={effectiveId} isOwner={isOwnProfile} />
                 )}
                 {shownTab === 'about' && (
                   <div className="contact-profile-tab-cards">

@@ -72,7 +72,7 @@ export function isActiveSpecialist(summary: SpecialistStanding | null | undefine
 // ── Tabs ─────────────────────────────────────────────────────────────────────────────────────
 
 /** The tabs every profile has, in order. */
-export const PROFILE_BASE_TABS = ['posts', 'about', 'reposts', 'journey'] as const;
+export const PROFILE_BASE_TABS = ['posts', 'about', 'visits', 'reposts', 'journey'] as const;
 /** The tabs a specialist's profile adds after them, in order. */
 export const SPECIALIST_TABS = ['services', 'shorts', 'reviews', 'menu'] as const;
 export type SpecialistTab = (typeof SPECIALIST_TABS)[number];
@@ -120,10 +120,10 @@ export const PROFILE_ROW_SIZE = 5;
  * shows it beside the page — so the caller leaves it out on a computer.
  */
 const ROW_PRIORITY = {
-  ownSpecialist: ['journey', 'posts', 'services', 'shorts', 'reposts', 'reviews', 'menu', 'about'],
-  visitedSpecialist: ['services', 'posts', 'reposts', 'shorts', 'reviews', 'about', 'menu', 'journey'],
-  ownMember: ['journey', 'posts', 'about', 'reposts'],
-  visitedMember: ['posts', 'reposts', 'about', 'journey'],
+  ownSpecialist: ['journey', 'posts', 'services', 'shorts', 'visits', 'reposts', 'reviews', 'menu', 'about'],
+  visitedSpecialist: ['services', 'posts', 'reposts', 'shorts', 'visits', 'reviews', 'about', 'menu', 'journey'],
+  ownMember: ['journey', 'posts', 'about', 'visits', 'reposts'],
+  visitedMember: ['posts', 'reposts', 'about', 'visits', 'journey'],
 } as const satisfies Record<string, readonly ProfileTabId[]>;
 
 export interface ProfileRow {

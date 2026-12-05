@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.332** |
-| **Name** | **Suggestion notify cron on** |
+| **Version** | **1.0.333** |
+| **Name** | **Profile Visitas check-in** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.333 — Profile Visitas check-in
+
+- Profile metric + tab **Visitas**: places grouped by country (link to País)
+- Owner **Estou aqui**: device GPS → Worker reverse-geocode → `profile_visits` (≈800 m / name dedupe)
+- Browser talks only to Worker routes; migration `20261205110000_profile_visits.sql`
 
 ## 1.0.332 — Suggestion notify cron on
 

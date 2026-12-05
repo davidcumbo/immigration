@@ -210,6 +210,8 @@ export const queryKeys = {
         ? (['profiles', 'stories', profileId] as const)
         : (['profiles', 'stories', profileId, limit] as const)
     ),
+    /** Public Visitas count (Worker /api/profile/visits/count). */
+    visitsCount: (profileId: string) => ['profiles', 'visits-count', profileId] as const,
   },
 
   /**
