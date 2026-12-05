@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.350** |
-| **Name** | **Places “Para si” photo rail** |
+| **Version** | **1.0.351** |
+| **Name** | **Places covers via MapTiler** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.351 — Places covers via MapTiler
+
+- “Para si” prefers a MapTiler hybrid still at the place’s coordinates (`VITE_MAPTILER_KEY`, same publishable key Pins used)
+- CSP `img-src` names `api.maptiler.com` again; local `/covers/places-*.webp` stays the fallback when the key or coords are missing
 
 ## 1.0.350 — Places “Para si” photo rail
 

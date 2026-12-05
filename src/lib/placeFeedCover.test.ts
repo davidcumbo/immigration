@@ -19,8 +19,17 @@ describe('placeFeedCoverSrc', () => {
 });
 
 describe('placeFeedMapsStaticSrc', () => {
-  it('stays null until Maps Static is entitled (CSP + key)', () => {
-    expect(placeFeedMapsStaticSrc({ lat: 14.6, lon: -90.5, key: 'x' })).toBeNull();
-    expect(placeFeedMapsStaticSrc({ lat: null, lon: null })).toBeNull();
+  it('builds a MapTiler hybrid still when coordinates and key are present', () => {
+    const src = placeFeedMapsStaticSrc({ lat: 14.6919, lon: -90.525, key: 'test-maptiler-key' });
+    expect(src).toBe(
+      'https://api.maptiler.com/maps/hybrid/static/-90.525000,14.691900,12/960x720@2x.webp?key=test-maptiler-key',
+    );
+  });
+
+  it('returns null without coordinates or without a usable key', () => {
+    expect(placeFeedMapsStaticSrc({ lat: 14.6, lon: -90.5, key: '' })).toBeNull();
+    expect(placeFeedMapsStaticSrc({ lat: 14.6, lon: -90.5, key: 'short' })).toBeNull();
+    expect(placeFeedMapsStaticSrc({ lat: null, lon: -90.5, key: 'test-maptiler-key' })).toBeNull();
+    expect(placeFeedMapsStaticSrc({ lat: 14.6, lon: null, key: 'test-maptiler-key' })).toBeNull();
   });
 });
