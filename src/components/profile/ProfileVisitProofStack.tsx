@@ -1,40 +1,56 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
-import { mediaSrc } from '../../lib/platform';
 import { cn } from '../../lib/utils';
 import { useLanguage } from '../../lib/LanguageContext';
 import { formatCount } from '../../lib/formatCount';
-import type { ProfileVisitProofFace } from '../../lib/profileVisitProof';
+import { flagEmoji } from '../../lib/countryGuide';
+import { CountryFlag } from '../ui/CountryFlag';
 
-const FACE_PX = 22;
+const FLAG_PX = 22;
 const GAP_PX = 4;
 const PLUS_PX = 22;
 const COUNT_PX = 16;
 
+const ISO2 = /^[A-Za-z]{2}$/;
+
+/** Sorted unique ISO2 codes from the Visitas `country_key` (comma-separated). */
+export function visitCountryCodesFromKey(countryKey: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const part of countryKey.split(',')) {
+    const code = part.trim().toUpperCase();
+    if (!ISO2.test(code) || seen.has(code)) continue;
+    seen.add(code);
+    out.push(code);
+  }
+  return out;
+}
+
 /**
- * Tiny vertical stack of Visitas social-proof faces — under Back, top → down.
- * Stops before the profile action/tab row; leftover faces open via "+".
- * The Visitas number appears only after the "+" (the acréscimo), not under every stack.
+ * Tiny vertical stack of visited-country flags — under Back, top → down.
+ * Stops before the profile action/tab row; leftover countries open via "+".
+ * The Visitas number appears only after the "+" (the acréscimo).
  */
 export function ProfileVisitProofStack({
-  faces,
+  countryCodes,
   visitCount,
   onOpenVisits,
   className,
 }: {
-  faces: ProfileVisitProofFace[];
+  countryCodes: string[];
   visitCount: number;
   onOpenVisits?: () => void;
   className?: string;
 }) {
   const { t, language } = useLanguage();
   const rootRef = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState<Set<string>>(() => new Set());
   const [expanded, setExpanded] = useState(false);
-  const [fitCount, setFitCount] = useState(faces.length);
+  const [fitCount, setFitCount] = useState(countryCodes.length);
 
-  const usable = faces.filter((face) => !failed.has(face.avatarUrl));
+  const codes = countryCodes
+    .map((c) => c.trim().toUpperCase())
+    .filter((c, i, all) => ISO2.test(c) && all.indexOf(c) === i);
   const countLabel = formatCount(Math.max(0, visitCount), language);
 
   useLayoutEffect(() => {
@@ -47,21 +63,19 @@ export function ProfileVisitProofStack({
         '.contact-profile-tabs--actions, .contact-profile-actions',
       );
       if (!stop) {
-        setFitCount(usable.length);
+        setFitCount(codes.length);
         return;
       }
       const rootTop = root.getBoundingClientRect().top;
       const stopTop = stop.getBoundingClientRect().top;
       const room = Math.max(0, stopTop - rootTop - 8);
-      // If everything fits with no "+", no count is drawn under the stack.
-      const withoutPlus = Math.floor(room / (FACE_PX + GAP_PX));
-      if (usable.length <= Math.max(0, withoutPlus)) {
-        setFitCount(usable.length);
+      const withoutPlus = Math.floor(room / (FLAG_PX + GAP_PX));
+      if (codes.length <= Math.max(0, withoutPlus)) {
+        setFitCount(codes.length);
         return;
       }
-      // Truncated: faces + "+" + count (acréscimo).
       const forControls = PLUS_PX + GAP_PX + COUNT_PX + GAP_PX;
-      const withPlusAndCount = Math.floor((room - forControls) / (FACE_PX + GAP_PX));
+      const withPlusAndCount = Math.floor((room - forControls) / (FLAG_PX + GAP_PX));
       setFitCount(Math.max(0, withPlusAndCount));
     };
 
@@ -75,12 +89,11 @@ export function ProfileVisitProofStack({
       resize.disconnect();
       window.removeEventListener('scroll', measure);
     };
-  }, [usable.length, expanded]);
+  }, [codes.length, expanded]);
 
-  if (usable.length === 0 && visitCount <= 0) return null;
+  if (codes.length === 0 && visitCount <= 0) return null;
 
-  // No proof faces — only the number under Back (opens Visitas).
-  if (usable.length === 0) {
+  if (codes.length === 0) {
     return (
       <div ref={rootRef} className={cn('contact-profile-visit-proof', className)}>
         <button
@@ -95,10 +108,9 @@ export function ProfileVisitProofStack({
     );
   }
 
-  const visible = expanded ? usable : usable.slice(0, fitCount);
-  const hidden = Math.max(0, usable.length - fitCount);
+  const visible = expanded ? codes : codes.slice(0, fitCount);
+  const hidden = Math.max(0, codes.length - fitCount);
   const showPlus = !expanded && hidden > 0;
-  // Count only after "+" (or after "−" once expanded from that state).
   const showCount = visitCount > 0 && (showPlus || expanded);
 
   return (
@@ -110,29 +122,15 @@ export function ProfileVisitProofStack({
         className,
       )}
     >
-      {visible.map((face) => (
+      {visible.map((code) => (
         <Link
-          key={`${face.countryCode}:${face.userId}`}
-          to={`/profile/${encodeURIComponent(face.userId)}`}
+          key={code}
+          to={`/countries/${encodeURIComponent(code)}`}
           className="contact-profile-visit-proof-face"
-          title={face.countryCode}
+          title={code}
+          aria-label={code}
         >
-          <img
-            src={mediaSrc(face.avatarUrl)}
-            alt=""
-            width={FACE_PX}
-            height={FACE_PX}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => {
-              setFailed((prev) => {
-                const next = new Set(prev);
-                next.add(face.avatarUrl);
-                return next;
-              });
-            }}
-          />
+          <CountryFlag code={code} emoji={flagEmoji(code)} size="avatarXs" />
         </Link>
       ))}
       {showPlus && (
@@ -140,7 +138,7 @@ export function ProfileVisitProofStack({
           type="button"
           className="contact-profile-visit-proof-more"
           aria-expanded={false}
-          aria-label={t('visitsProofExpand') || 'Ver mais visitantes'}
+          aria-label={t('visitsProofExpand') || 'Ver mais países'}
           title={t('visitsProofExpand') || 'Ver mais'}
           onClick={() => setExpanded(true)}
         >
