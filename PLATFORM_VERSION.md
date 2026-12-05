@@ -2,12 +2,20 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.369** |
-| **Name** | **Event feed photo card** |
+| **Version** | **1.0.370** |
+| **Name** | **Event meetup group chat** |
 | **Declared** | 2026-12-05
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.370 — Event meetup group chat
+
+- Event detail matches the meetup card: hosted by, You’re in, Invite, Group Chat, spots bar, About
+- Group Chat reuses **group topics** (one shell group per event; theme name = event title)
+- Confirmed participants (`inscrito` / `presente`) + organizer join; chat lives in Messages inbox
+- Deleted with the event (`community_groups.event_id` cascade); excluded from Home topic discovery
+- Soft-fails `EVENT_CHAT_OFF` until migration `20261206010000_event_group_chat_topics` is applied
 
 ## 1.0.369 — Event feed photo card
 

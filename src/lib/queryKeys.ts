@@ -191,6 +191,7 @@ export const queryKeys = {
     thread: (viewerId: ViewerId, conversationId: string) =>
       viewerScoped(['messages', 'thread', conversationId], viewerId),
     unread: (viewerId: ViewerId) => viewerScoped(['messages', 'unread'], viewerId),
+    eventChats: (viewerId: ViewerId) => viewerScoped(['messages', 'event-chats'], viewerId),
   },
 
   notifications: {

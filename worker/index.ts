@@ -257,6 +257,12 @@ import { observeRequest } from './requestLog';
 import { ENGAGEMENT_ROUTE, handleShortsEngagementIngest, type EngagementEnv } from './events/api';
 import { consumeEngagementBatch } from './events/consumer';
 import { FOLD_CRON, foldEngagementCounters } from './events/fold';
+import {
+  EVENT_MY_CHATS_ROUTE,
+  handleEventGroupChat,
+  handleEventMyChats,
+  parseEventIdFromPath,
+} from './events/groupChat';
 import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
 import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
 import { bumpCounter } from './cache/redisStructures';
@@ -639,6 +645,7 @@ const GET_API_PATHS = new Set([
   COUNTRY_VISITORS_ROUTE,
   "/api/reference/geo",
   "/api/home/sidebar",
+  EVENT_MY_CHATS_ROUTE,
   HOME_PAGE_ROUTE,
   CHAT_HISTORY_ROUTE,
   "/api/feed/page",
@@ -8154,6 +8161,28 @@ const handlers = {
       }
       if (pathname === "/api/home/sidebar" && request.method === "GET") {
         return await handleHomeSidebar(request, env);
+      }
+      // Event meetup group chat (topics shell): confirmed participants + organizer.
+      if (pathname === EVENT_MY_CHATS_ROUTE && request.method === "GET") {
+        return await handleEventMyChats(request, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          callUserRpc: (fn, args, token) => callUserRpc(fn, args, token, env),
+          json,
+        });
+      }
+      {
+        const eventChatId = parseEventIdFromPath(pathname);
+        if (eventChatId && request.method === "GET") {
+          return await handleEventGroupChat(request, eventChatId, {
+            getBearerToken,
+            getUserId: (token) => getUserId(token, env),
+            allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+            callUserRpc: (fn, args, token) => callUserRpc(fn, args, token, env),
+            json,
+          });
+        }
       }
       // The Home aggregator (worker/feed/): one request for the whole Home page, ranked at the
       // edge. 404 AGGREGATOR_OFF while the HOME_AGGREGATOR switch excludes the caller.

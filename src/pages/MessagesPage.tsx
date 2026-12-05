@@ -96,6 +96,7 @@ import { fetchInboxSummary } from '../lib/inboxSummaryClient';
 import { chatSessionOpen, SessionChatGate, SessionChatStrip, useChatSession } from '../components/mentoring/session/SessionChat';
 import { useSessionPhase } from '../components/mentoring/session/useSessionPhase';
 import { mediaSrc } from '../lib/platform';
+import { fetchEventMyChats, type EventMyChat } from '../lib/eventGroupChat';
 
 /**
  * Explicit column lists replace the previous `select('*')`.
@@ -446,6 +447,14 @@ export function MessagesPage({
       return Boolean((data as unknown as { blocked?: boolean }).blocked);
     },
     enabled: selectedConv?.type === 'user',
+  });
+
+  // Event meetup topics (confirmed participation only) — Worker-mediated, reused topics.
+  const { data: eventChats = [] } = useQuery({
+    queryKey: userId ? queryKeys.messages.eventChats(userId) : ['messages', 'event-chats', 'anon'],
+    queryFn: fetchEventMyChats,
+    enabled: Boolean(userId),
+    staleTime: 20_000,
   });
   // Every booking between the two of you, in either role. Only a user conversation has one.
   const appointments = useBookingPages(
@@ -1290,10 +1299,16 @@ export function MessagesPage({
     }
 
   const dateLocale = LOCALE_BY_LANGUAGE[language] || 'pt-PT';
+  const conversationQuery = conversationSearch.trim().toLowerCase();
   const visibleConversations = conversations.filter((conv) => {
-    const query = conversationSearch.trim().toLowerCase();
     if (unreadOnly && !conv.unreadCount) return false;
-    return !query || conv.name.toLowerCase().includes(query) || (conv.lastMessage || '').toLowerCase().includes(query);
+    return !conversationQuery || conv.name.toLowerCase().includes(conversationQuery) || (conv.lastMessage || '').toLowerCase().includes(conversationQuery);
+  });
+  const visibleEventChats = eventChats.filter((chat: EventMyChat) => {
+    if (unreadOnly) return false;
+    return !conversationQuery
+      || chat.title.toLowerCase().includes(conversationQuery)
+      || (chat.lastMessage || '').toLowerCase().includes(conversationQuery);
   });
 
   return (
@@ -1361,7 +1376,40 @@ export function MessagesPage({
 
         <div className="imsg-scroll">
 
-          {visibleConversations.length === 0 ? (
+          {visibleEventChats.length > 0 && (
+            <div className="imsg-section">
+              <p className="ui-list-heading px-4 pt-2">{t('evInboxMeetups')}</p>
+              {visibleEventChats.map((chat) => (
+                <button
+                  key={`event-chat-${chat.eventId}`}
+                  type="button"
+                  className="imsg-row"
+                  onClick={() => {
+                    if (editMode) return;
+                    navigate(chat.path, { state: { name: chat.title } });
+                  }}
+                >
+                  <span className="imsg-avatar">
+                    <AvatarFace name={chat.title} />
+                  </span>
+                  <span className="imsg-rowbody">
+                    <span className="imsg-rowhead">
+                      <span className="imsg-name">{chat.title}</span>
+                      {chat.lastMessageAt && (
+                        <span className="imsg-time">{inboxDate(chat.lastMessageAt, dateLocale, t('imsgYesterday'))}</span>
+                      )}
+                      <ChevronRight className="imsg-chevron" strokeWidth={2.6} />
+                    </span>
+                    <span className="imsg-preview">
+                      {chat.lastMessage || t('evGroupChat')}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {visibleConversations.length === 0 && visibleEventChats.length === 0 ? (
             <div className="imsg-empty">{t('noResultsForFilter')}</div>
           ) : (
             visibleConversations.map((conv) => (
