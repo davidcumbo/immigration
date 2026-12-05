@@ -22,6 +22,11 @@ interface ShareMenuProps {
   url: string;
   title: string;
   onClose: () => void;
+  /**
+   * Body sent to companions. Defaults to `url` (post / page share).
+   * Forwarded chat uses `encodeForwardedMessage(...)` here.
+   */
+  messageBody?: string;
 }
 
 const STRIP_LIMIT = 9;
@@ -31,7 +36,7 @@ function displayName(row: Companion, fallback: string): string {
   return (row.fullName || row.username || '').trim() || fallback;
 }
 
-export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => {
+export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose, messageBody }) => {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const { user } = useAuth();
@@ -145,7 +150,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
       await messageApi.sendDirect({
         id: crypto.randomUUID(),
         receiverId: person.id,
-        text: url,
+        text: (messageBody ?? url).trim() || url,
       });
       setSentIds((prev) => new Set(prev).add(person.id));
       addToast(t('messageSent') || 'Mensagem enviada', 'success');

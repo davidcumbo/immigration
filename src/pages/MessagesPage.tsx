@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   Ban,
   Bookmark,
+  Forward,
   X,
   Calendar,
   Landmark,
@@ -29,8 +30,11 @@ import { Avatar } from '../components/Avatar';
 import { MentionSuggest } from '../components/MentionSuggest';
 import { PaymentModal } from '../components/PaymentModal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-import { RichTextBody } from '../components/RichTextBody';
 import { UiEmptyState } from '../components/ui/Surface';
+import { ShareMenu } from '../components/ShareMenu';
+import { DirectMessageBody, messagePreviewText } from '../components/messages/DirectMessageBody';
+import { encodeForwardedMessage, parseForwardedMessage } from '../lib/messageShareLinks';
+import { siteUrl } from '../lib/platform';
 import { motion, AnimatePresence } from 'motion/react';
 import { Skeleton, MessageSkeleton } from '../components/ui/Skeleton';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -45,7 +49,6 @@ import { useImageCropper } from '../components/useImageCropper';
 import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
 import {
   blogMentionSlugsInText,
-  blogMentionsFromPlainText,
   fetchBlogMentionTitlesBySlug,
 } from '../lib/blogMentions';
 import {
@@ -303,6 +306,7 @@ export function MessagesPage({
     return typeof cached === 'string' ? cached : '';
   });
   const [activeMessageActionsId, setActiveMessageActionsId] = useState<string | null>(null);
+  const [forwardShare, setForwardShare] = useState<{ title: string; body: string } | null>(null);
   // Inbox chrome: "Editar" reveals a delete control on every row; the filter control narrows the
   // list to conversations with something unread.
   const [editMode, setEditMode] = useState(false);
@@ -1400,7 +1404,12 @@ export function MessagesPage({
                     )}
                     <ChevronRight className="imsg-chevron" strokeWidth={2.6} />
                   </span>
-                  <span className="imsg-preview">{conv.lastMessage || ''}</span>
+                  <span className="imsg-preview">
+                    {messagePreviewText(conv.lastMessage, {
+                      forwardedLabel: t('messageForwarded') || 'Encaminhada',
+                      postShareLabel: t('sharedPost') || 'Publicação',
+                    })}
+                  </span>
                 </span>
               </button>
             ))
@@ -1602,7 +1611,7 @@ export function MessagesPage({
                                     </span>
                                   </button>
                                 )}
-                                <div className={cn('imsg-bubble', isMe && 'imsg-bubble--out', !hasText && 'imsg-bubble--media', msg.pending && 'imsg-bubble--pending', msg.failed && 'imsg-bubble--failed')} data-tail={isLastInGroup}
+                                <div className={cn('imsg-bubble', isMe ? 'imsg-bubble--out' : 'imsg-bubble--in', !hasText && 'imsg-bubble--media', msg.pending && 'imsg-bubble--pending', msg.failed && 'imsg-bubble--failed')} data-tail={isLastInGroup}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     setActiveMessageActionsId((current) => current === msg.id ? null : msg.id);
@@ -1613,29 +1622,16 @@ export function MessagesPage({
                                       <img src={mediaSrc(msg.image_url)} alt={t('sentAlt')} className="block max-h-80 max-w-full cursor-pointer object-cover transition-opacity hover:opacity-90" onClick={(event) => { event.stopPropagation(); openSafeExternalUrl(msg.image_url); }} />
                                     </div>
                                   )}
-                                  {hasText && <p className="select-none whitespace-pre-wrap break-words">
-                                    {msg.message?.split(/(EDXIMMIG-USR-[A-Z0-9]+)/g).map((part: string, i: number) =>
-                                      part.match(/EDXIMMIG-USR-[A-Z0-9]+/) ? (
-                                        <button
-                                          key={i}
-                                          onClick={(event) => {
-                                            // A public id names a person; the redirect route resolves it to their profile.
-                                            event.stopPropagation();
-                                            navigate(`/profile-redirect/${encodeURIComponent(part)}`);
-                                          }}
-                                          className="imsg-link font-semibold"
-                                        >
-                                          {part}
-                                        </button>
-                                      ) : (
-                                        <RichTextBody
-                                          key={i}
-                                          text={part}
-                                          blogMentions={blogMentionsFromPlainText(part, blogTitleBySlug)}
-                                        />
-                                      )
-                                    )}
-                                  </p>}
+                                  {hasText && (
+                                    <DirectMessageBody
+                                      content={msg.message || ''}
+                                      isOutgoing={isMe}
+                                      forwardedLabel={t('messageForwarded') || 'Encaminhada'}
+                                      postShareLabel={t('sharedPost') || 'Publicação'}
+                                      postShareTitle={t('openSharedPost') || 'Abrir publicação'}
+                                      blogTitleBySlug={blogTitleBySlug}
+                                    />
+                                  )}
 
                                   {activeMessageActionsId !== msg.id && (
                                     <button
@@ -1681,6 +1677,26 @@ export function MessagesPage({
                                       >
                                         <Bookmark size={12} fill={savedMessageIds.has(msg.id) ? "currentColor" : "none"} />
                                       </button>
+                                      {selectedConv?.type === 'user' && (msg.message || '').trim() && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const raw = (msg.message || '').trim();
+                                            setForwardShare({
+                                              title: t('messageForwarded') || 'Encaminhada',
+                                              body: encodeForwardedMessage(
+                                                parseForwardedMessage(raw).body || raw,
+                                              ),
+                                            });
+                                            setActiveMessageActionsId(null);
+                                          }}
+                                          className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent"
+                                          title={t('forwardMessage') || 'Encaminhar'}
+                                          aria-label={t('forwardMessage') || 'Encaminhar'}
+                                        >
+                                          <Forward size={12} />
+                                        </button>
+                                      )}
                                     </motion.div>
                                   )}
                                 </div>
@@ -1888,6 +1904,19 @@ export function MessagesPage({
           onDeleteConversation={() => setPendingDelete(selectedConv.id)}
           deleteOnly={selectedConv.type !== 'user'}
         />
+      )}
+      {createPortal(
+        <AnimatePresence>
+          {forwardShare && (
+            <ShareMenu
+              url={siteUrl('/messages')}
+              title={forwardShare.title}
+              messageBody={forwardShare.body}
+              onClose={() => setForwardShare(null)}
+            />
+          )}
+        </AnimatePresence>,
+        document.body,
       )}
     </div>
   );
