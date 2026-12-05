@@ -87,10 +87,10 @@ export function ShortTile({ item, token, onOpen, children }: {
         <div className="h-full w-full">{poster}</div>
       )}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-3 bg-black/55 px-2 py-1.5">
-        <span className="flex items-center gap-1 fs-10 font-bold text-white/90">
+        <span className="flex items-center gap-1 fs-10 font-normal text-white/90">
           <Eye size={10} /> {formatShortCount(item.views_count, language)}
         </span>
-        <span className="flex items-center gap-1 fs-10 font-bold text-white/90">
+        <span className="flex items-center gap-1 fs-10 font-normal text-white/90">
           <Heart size={10} /> {formatShortCount(item.likes_count, language)}
         </span>
         <span className="ml-auto fs-10 font-bold text-white/70">

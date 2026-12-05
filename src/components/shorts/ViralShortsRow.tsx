@@ -268,7 +268,7 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
                         <p className="m-0 line-clamp-2 text-xs font-bold leading-snug text-white sm:text-sm">
                           {short.page_name}
                         </p>
-                        <div className="mt-1 flex items-center gap-1 text-xs font-bold text-white/90 sm:mt-2 sm:gap-1.5">
+                        <div className="mt-1 flex items-center gap-1 text-xs font-normal text-white/90 sm:mt-2 sm:gap-1.5">
                           <Heart size={9} className="fill-white sm:hidden" />
                           <Heart size={11} className="hidden fill-white sm:block" />
                           {formatCount(short.likes_count, language)}

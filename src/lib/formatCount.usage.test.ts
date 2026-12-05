@@ -29,4 +29,19 @@ describe('platform counts use formatCount', () => {
       "export { formatCount as formatShortCount } from './formatCount'",
     );
   });
+
+  it('feed and Shorts counts stay regular weight, not bold', () => {
+    expect(readSource('src/components/PostCard.tsx')).toContain('fs-13 font-normal tabular-nums');
+    expect(readSource('src/components/PostCard.tsx')).not.toContain('fs-13 font-semibold tabular-nums');
+    expect(readSource('src/components/chatgroup/GroupContentComment.tsx')).toContain(
+      'text-xs font-normal tabular-nums',
+    );
+    expect(readSource('src/components/shorts/ShortCard.tsx')).toContain(
+      'fs-13 font-normal tabular-nums',
+    );
+    expect(readSource('src/components/contactProfile.css')).toMatch(
+      /\.contact-profile-toolbar-metrics span:first-child \{[\s\S]*?font-weight: 400;/,
+    );
+  });
 });
+

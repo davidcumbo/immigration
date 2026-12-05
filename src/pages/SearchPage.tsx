@@ -1083,7 +1083,7 @@ function MediaTile({
       )}
 
       {metric && MetricIcon && (
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-xs font-bold text-white">
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-xs font-normal text-white">
           <MetricIcon size={11} />
           {metric.value}
         </span>

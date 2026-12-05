@@ -248,7 +248,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
                 />
               </button>
               {comment.likes_count > 0 && (
-                <span className="text-[11px] font-semibold tabular-nums leading-none text-muted-foreground">
+                <span className="text-[11px] font-normal tabular-nums leading-none text-muted-foreground">
                   {formatCount(comment.likes_count, language)}
                 </span>
               )}
@@ -265,7 +265,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
                 />
               </button>
               {comment.dislikes_count > 0 && (
-                <span className="text-[11px] font-semibold tabular-nums leading-none text-muted-foreground">
+                <span className="text-[11px] font-normal tabular-nums leading-none text-muted-foreground">
                   {formatCount(comment.dislikes_count, language)}
                 </span>
               )}

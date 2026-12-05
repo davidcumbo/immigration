@@ -67,7 +67,7 @@ export function GroupContentComment({
   const countMark = (
     <>
       <MessageCircle size={15} aria-hidden="true" />
-      <span className="text-xs font-bold tabular-nums">{formatCount(shown, language)}</span>
+      <span className="text-xs font-normal tabular-nums">{formatCount(shown, language)}</span>
     </>
   );
 
