@@ -2,11 +2,40 @@
    #1d9bf0 with black bold on it (AGENTS.md). */
 
 .country-page-shell { position: relative; }
+.country-page-card {
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  background: var(--color-background, #000);
+  will-change: transform;
+  transition: transform 180ms ease;
+  touch-action: pan-y;
+}
+.country-page-shell--pulling .country-page-card {
+  transition: none;
+  overflow: hidden;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+}
+/* While pulling, the capa’s top corners follow the card radius (curve grows with the pull). */
+.country-page-shell--pulling .country-hero {
+  border-radius: var(--country-pull-radius, 22px) var(--country-pull-radius, 22px) 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .country-page-card { transition: none; }
+}
+/* Satellite globe under the profile while the member pulls the card down. */
+.country-pull-globe {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: #000;
+}
 .country-page { max-width: 42rem; }
 @media (min-width: 1024px) { .country-page { max-width: 68rem; } }
 
 /* Photo hero — full-bleed to the top of the page (under the status bar), brand centred,
-   save/share top-right, fade into the page. Pull down opens the Destinos globe. */
+   save/share top-right, fade into the page. Pull down anywhere opens the Destinos globe. */
 .country-hero {
   position: relative;
   margin: 0;
@@ -18,7 +47,6 @@
   box-shadow: none;
   /* Reach the physical top; safe-area is cleared by overlay controls, not by pushing the capa down. */
   min-height: calc(min(72vw, 420px) + env(safe-area-inset-top, 0px));
-  touch-action: pan-y;
 }
 @media (max-width: 767px) {
   /* Full-bleed capa to the screen edges (mockup); body content keeps page gutters. */
@@ -42,15 +70,6 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  will-change: transform;
-  transition: transform 180ms ease;
-  touch-action: none;
-}
-.country-hero--pulling .country-hero-photo {
-  transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .country-hero-photo { transition: none; }
 }
 .country-hero-handle {
   position: absolute;
@@ -211,6 +230,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center top;
 }
 .country-hero-media-fallback {
   background:
@@ -220,11 +240,13 @@
 .country-hero-scrim {
   position: absolute;
   inset: 0;
+  /* Light at the top (status bar / controls stay readable); stronger fade only into the page. */
   background: linear-gradient(
     180deg,
-    rgba(0, 0, 0, 0.18) 0%,
-    rgba(0, 0, 0, 0.08) 38%,
-    rgba(0, 0, 0, 0.55) 72%,
+    rgba(0, 0, 0, 0.05) 0%,
+    rgba(0, 0, 0, 0.02) 28%,
+    rgba(0, 0, 0, 0.35) 62%,
+    rgba(0, 0, 0, 0.72) 82%,
     var(--color-background) 100%
   );
   pointer-events: none;

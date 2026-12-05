@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.355** |
-| **Name** | **Destinos globe capa to top** |
+| **Version** | **1.0.356** |
+| **Name** | **Destinos pull whole profile** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.356 — Destinos pull whole profile
+
+- Pull down **anywhere** on the country profile (at scroll top) moves the **whole card** and reveals the globe underneath — not a black void, not capa-only
+- Top corners of the capa/card **curve** as the pull grows
+- Capa top scrim lightened so the photo is not heavily darkened under the status bar
 
 ## 1.0.355 — Destinos globe capa to top
 

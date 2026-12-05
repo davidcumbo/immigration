@@ -172,9 +172,12 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('.country-hero-slogan')).not.toBeNull();
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('DestinosGlobe');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('vertical-perspective');
-    // Capa to top; whole card translates; create-trip in footer; pin tap keeps sheet open.
+    // Pull anywhere on the profile reveals the globe under the card; create-trip in footer.
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("setSheetSnap('full')");
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('keepGlobeOpenOnNavigate');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('pageCardRef');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-pull-globe');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('pullMapArmed');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("addEventListener('touchmove'");
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('country-globe-sheet--full');
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('SHEET_FULL_VH = 100');
@@ -184,11 +187,16 @@ describe('Destinos: a country\'s page', () => {
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('destinos-country-line');
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('#1d9bf0');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet--full');
-    expect(readSource('src/pages/countryDetail.css')).toContain('.country-globe-sheet-card');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('pullCornerRadius');
+    expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('--country-pull-radius');
+    expect(readSource('src/pages/countryDetail.css')).toContain('.country-page-card');
+    expect(readSource('src/pages/countryDetail.css')).toContain('.country-pull-globe');
+    expect(readSource('src/pages/countryDetail.css')).toContain('--country-pull-radius');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-create-dock');
     expect(readSource('src/pages/countryDetail.css')).toContain('.country-hero-back');
     expect(readSource('src/App.tsx')).toContain('isCountryDetailRoute');
     expect(host.querySelector('.country-hero-back')).not.toBeNull();
+    expect(host.querySelector('.country-page-card')).not.toBeNull();
     expect(host.querySelector('.country-create-trip')?.textContent).toMatch(/viagem|trip|voyage|viaje/i);
     expect(host.querySelectorAll('.country-hero-action').length).toBe(2);
     const flag = host.querySelector('.country-hero-flag img')!;

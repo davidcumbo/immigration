@@ -36,8 +36,8 @@ import { CountryFlag } from '../components/ui/CountryFlag';
 import '../components/ui/listRows.css';
 import './countryDetail.css';
 
-const HERO_PULL_MAX = 168;
-const HERO_PULL_OPEN = 88;
+const HERO_PULL_MAX = 200;
+const HERO_PULL_OPEN = 72;
 /** Globe sheet: the whole country card translates (not height-squeezed capa). */
 const SHEET_PEEK_VH = 58;
 const SHEET_FULL_VH = 100;
@@ -173,8 +173,12 @@ export function CountryDetailPage() {
   /** Finger delta while dragging the card (positive = down). 0 when idle. */
   const [sheetDragY, setSheetDragY] = React.useState(0);
   const [pullPx, setPullPx] = React.useState(0);
+  /** Mount the globe under the profile as soon as a pull starts (so the map is visible, not black). */
+  const [pullMapArmed, setPullMapArmed] = React.useState(false);
   const pullStartY = React.useRef<number | null>(null);
   const pullDragging = React.useRef(false);
+  const pullLastPx = React.useRef(0);
+  const pageCardRef = React.useRef<HTMLDivElement | null>(null);
   const sheetStartY = React.useRef<number | null>(null);
   const sheetDragging = React.useRef(false);
   const sheetStartSnap = React.useRef<GlobeSheetSnap>('full');
@@ -221,11 +225,85 @@ export function CountryDetailPage() {
     setSheetSnap('full');
     setSheetDragY(0);
     setPullPx(0);
+    setPullMapArmed(false);
     pullStartY.current = null;
     pullDragging.current = false;
+    pullLastPx.current = 0;
     sheetStartY.current = null;
     sheetDragging.current = false;
   }, [code]);
+
+  // Pull down anywhere on the profile (at scroll top) reveals the globe under the whole card.
+  // Non-passive so the browser does not steal the gesture as page scroll.
+  React.useEffect(() => {
+    if (globeOpen) return undefined;
+    const el = pageCardRef.current;
+    if (!el) return undefined;
+    const scrollTop = () =>
+      window.scrollY
+      || document.documentElement.scrollTop
+      || document.body.scrollTop
+      || 0;
+    const onStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      // Only arm a pull when the page is already at the top (else let normal scroll win).
+      if (scrollTop() > 2) {
+        pullStartY.current = null;
+        return;
+      }
+      pullStartY.current = event.touches[0].clientY;
+      pullDragging.current = false;
+      pullLastPx.current = 0;
+    };
+    const onMove = (event: TouchEvent) => {
+      if (pullStartY.current == null || event.touches.length !== 1) return;
+      if (scrollTop() > 2 && !pullDragging.current) {
+        pullStartY.current = null;
+        return;
+      }
+      const delta = event.touches[0].clientY - pullStartY.current;
+      if (!pullDragging.current) {
+        if (delta < 10) return;
+        pullDragging.current = true;
+        setPullMapArmed(true);
+      }
+      const next = Math.min(HERO_PULL_MAX, Math.max(0, delta));
+      pullLastPx.current = next;
+      setPullPx(next);
+      if (event.cancelable) event.preventDefault();
+    };
+    const onEnd = () => {
+      if (!pullDragging.current || pullStartY.current == null) {
+        pullStartY.current = null;
+        pullDragging.current = false;
+        pullLastPx.current = 0;
+        setPullPx(0);
+        return;
+      }
+      if (pullLastPx.current >= HERO_PULL_OPEN) {
+        setSheetSnap('full');
+        setSheetDragY(0);
+        setGlobeOpen(true);
+        setPullPx(0);
+        setPullMapArmed(false);
+      } else {
+        setPullPx(0);
+      }
+      pullStartY.current = null;
+      pullDragging.current = false;
+      pullLastPx.current = 0;
+    };
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+    };
+  }, [globeOpen, code]);
 
   // Non-passive listeners: the whole country card translates; browser must not steal the gesture as scroll.
   // Must stay above early returns (hooks order).
@@ -385,44 +463,12 @@ export function CountryDetailPage() {
     }
   };
 
-  const onHeroTouchStart = (event: React.TouchEvent) => {
-    if (globeOpen || event.touches.length !== 1) return;
-    pullStartY.current = event.touches[0].clientY;
-    pullDragging.current = false;
-  };
-  const onHeroTouchMove = (event: React.TouchEvent) => {
-    if (globeOpen || pullStartY.current == null || event.touches.length !== 1) return;
-    const delta = event.touches[0].clientY - pullStartY.current;
-    if (delta <= 0) {
-      if (pullDragging.current) setPullPx(0);
-      return;
-    }
-    pullDragging.current = true;
-    setPullPx(Math.min(HERO_PULL_MAX, delta));
-  };
-  const onHeroTouchEnd = () => {
-    if (globeOpen) return;
-    if (!pullDragging.current) {
-      pullStartY.current = null;
-      return;
-    }
-    if (pullPx >= HERO_PULL_OPEN) {
-      setSheetSnap('full');
-      setSheetDragY(0);
-      setGlobeOpen(true);
-      setPullPx(0);
-    } else {
-      setPullPx(0);
-    }
-    pullStartY.current = null;
-    pullDragging.current = false;
-  };
-
   const closeGlobe = () => {
     setGlobeOpen(false);
     setSheetSnap('full');
     setSheetDragY(0);
     setPullPx(0);
+    setPullMapArmed(false);
   };
 
   const backTo = session ? '/countries' : '/';
@@ -481,18 +527,11 @@ export function CountryDetailPage() {
 
   const heroBlock = (
     <header
-      className={`country-hero${pullPx > 0 ? ' country-hero--pulling' : ''}${globeOpen ? ' country-hero--in-sheet' : ''}`}
+      className={`country-hero${globeOpen ? ' country-hero--in-sheet' : ''}`}
       aria-label={name}
-      onTouchStart={onHeroTouchStart}
-      onTouchMove={onHeroTouchMove}
-      onTouchEnd={onHeroTouchEnd}
-      onTouchCancel={onHeroTouchEnd}
     >
       {globeOpen ? <div className="country-hero-handle" aria-hidden /> : null}
-      <div
-        className="country-hero-photo"
-        style={!globeOpen && pullPx ? { transform: `translateY(${pullPx}px)` } : undefined}
-      >
+      <div className="country-hero-photo">
         {heroCover ? (
           <img
             src={mediaSrc(heroCover)}
@@ -598,8 +637,28 @@ export function CountryDetailPage() {
     );
   }
 
+  // Top corners curve down as the whole profile is pulled (0 → ~28px with the pull).
+  const pullCornerRadius = pullPx > 0
+    ? Math.round(Math.min(28, 6 + (pullPx / HERO_PULL_MAX) * 22))
+    : 0;
+
   return (
-    <div className="country-page-shell min-h-screen bg-background text-foreground">
+    <div className={`country-page-shell min-h-screen bg-background text-foreground${pullPx > 0 ? ' country-page-shell--pulling' : ''}`}>
+      {/* Globe under the profile — visible while pulling the whole card down (not a black void). */}
+      {(pullMapArmed || pullPx > 0) ? (
+        <div className="country-pull-globe" aria-hidden>
+          <DestinosGlobe activeCode={code} language={language} />
+        </div>
+      ) : null}
+      <div
+        ref={pageCardRef}
+        className="country-page-card"
+        style={pullPx > 0 ? {
+          transform: `translate3d(0, ${pullPx}px, 0)`,
+          borderRadius: `${pullCornerRadius}px ${pullCornerRadius}px 0 0`,
+          ['--country-pull-radius' as string]: `${pullCornerRadius}px`,
+        } : undefined}
+      >
       <div className="country-page relative z-10 mx-auto px-1 pb-36 sm:px-4">
         {heroBlock}
         <dl className="country-quick">
@@ -821,6 +880,7 @@ export function CountryDetailPage() {
         <p className="country-sources">{text.sources}</p>
       </div>
       {createTripDock}
+      </div>
     </div>
   );
 }
