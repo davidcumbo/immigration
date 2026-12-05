@@ -7,6 +7,7 @@
 
 import { Container, getContainer } from "@cloudflare/containers";
 import { databaseUrlShape } from "./databaseUrlShape";
+import { applyNotifyMigrations } from "./oneShotNotifyMigrations";
 
 interface Env {
   PANFILO_AI_RUNTIME: DurableObjectNamespace;
@@ -27,6 +28,8 @@ interface Env {
   ASSISTANT_MODEL_TOKEN?: string;
   ASSISTANT_MODEL_NAME?: string;
   PANFILO_ROLL_HINT?: string;
+  /** TEMPORARY one-shot gate for notify SQL apply. Delete after use. */
+  MIGRATION_GATE?: string;
 }
 
 const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
@@ -124,6 +127,26 @@ export default {
 
     if (url.pathname === "/v1/internal/document-bytes" && request.method === "GET") {
       return serveDocumentBytes(request, env);
+    }
+
+    // TEMPORARY: apply pins + engagement + suggestion SQL via DATABASE_URL.
+    // Remove this route (and worker-ai/oneShotNotifyMigrations.ts) after success.
+    if (url.pathname === "/v1/internal/one-shot-notify-migrations" && request.method === "POST") {
+      const gate = (env.MIGRATION_GATE || "").trim();
+      const provided = (request.headers.get("x-migration-gate") || "").trim();
+      if (!gate || gate.length < 24 || provided !== gate) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      if (!env.DATABASE_URL) {
+        return Response.json({ error: "database_url_missing" }, { status: 503 });
+      }
+      try {
+        const result = await applyNotifyMigrations(env.DATABASE_URL);
+        return Response.json(result, { status: result.ok ? 200 : 500 });
+      } catch (err) {
+        const message = err instanceof Error ? err.message.slice(0, 400) : String(err).slice(0, 400);
+        return Response.json({ ok: false, error: message }, { status: 500 });
+      }
     }
     // Booleans only — confirms the model proxy wiring without leaking secrets.
     if (url.pathname === "/v1/internal/assistant-config" && request.method === "GET") {
