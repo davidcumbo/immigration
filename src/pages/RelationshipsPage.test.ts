@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
 /**
- * Relationships ("Namoro & Amizade"): whose contacts reach the page.
+ * Relationships ("Namoro & Amizade"): discovery and mutual matches.
  *
- * Before 2026-10-05 the page selected `whatsapp` and `instagram` of every participant
- * straight from `dating_profiles`, and worked out connections by reading the interests other
- * people had sent. The database now answers both questions itself
- * (supabase/migrations/20261005311000 and 20261005312000): discovery carries no contacts, and
- * only a mutual interest carries them. These pin the page to that — it asks the two
- * functions, reads nobody else's rows, and shows a contact only where the database gave one.
+ * The database answers discovery and matches (20261005311000 / 20261005312000). External
+ * messaging and social handles are no longer collected or shown — contact after a match is
+ * the platform chat only.
  */
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -163,7 +160,7 @@ describe('what the page asks for', () => {
 });
 
 describe('where a contact appears', () => {
-  it('shows a discovered person without contacts, and a connection with the ones the database handed over', async () => {
+  it('never shows external contact links — contact is only the platform chat', async () => {
     state.discover = [person('b', 'Beatriz')];
     state.matches = [person('c', 'Carla', { whatsapp: '+244 900 000 003', instagram: 'carla.ao' })];
     await mount(new QueryClient(), '/relationships');
@@ -177,10 +174,11 @@ describe('where a contact appears', () => {
     await back();
     await click(button('relConnections'));
     expect(host.textContent).toContain('Carla');
-    expect(contactLinks().sort()).toEqual(['https://wa.me/244900000003', 'https://www.instagram.com/carla.ao/']);
+    expect(contactLinks()).toEqual([]);
+    expect(host.querySelector('a[href*="/messages?type=user&id=c"]')).toBeTruthy();
   });
 
-  it('shows a connection that left discovery, with no contact at all', async () => {
+  it('shows a connection that left discovery, with platform chat only', async () => {
     state.matches = [person('c', 'Carla', { looking_for: null, interests: [], whatsapp: null, instagram: null })];
     await mount(new QueryClient(), '/relationships?section=connections');
     expect(host.textContent).toContain('Carla');
@@ -208,7 +206,7 @@ describe('what a person is called and described', () => {
 });
 
 describe('sending an interest', () => {
-  it('records it and, when the database says it is mutual, shows the connection with its contacts', async () => {
+  it('records it and, when the database says it is mutual, opens the connection for platform chat', async () => {
     state.discover = [person('b', 'Beatriz')];
     await mount();
     expect(contactLinks()).toEqual([]);
@@ -226,7 +224,8 @@ describe('sending an interest', () => {
 
     await back();
     await click(button('relConnections'));
-    expect(contactLinks().sort()).toEqual(['https://wa.me/244900000002', 'https://www.instagram.com/bia/']);
+    expect(contactLinks()).toEqual([]);
+    expect(host.querySelector('a[href*="/messages?type=user&id=b"]')).toBeTruthy();
   });
 
   it('is only an interest while it is one-sided: no connection, no contact', async () => {
@@ -372,6 +371,12 @@ describe('the list and its screens', () => {
     expect(button('relDiscover')).toBeUndefined();
     await back();
     expect(button('relDiscover')).toBeDefined();
+  });
+
+  it('opens account edit (/profile/edit) from Dados do perfil, not Settings', async () => {
+    await mount(new QueryClient(), '/relationships?section=details');
+    const edit = Array.from(host.querySelectorAll('a')).find((a) => a.textContent?.includes('relEditInProfile'));
+    expect(edit?.getAttribute('href')).toBe('/profile/edit');
   });
 
   it('asks before leaving the interests screen with an interest typed but not added', async () => {

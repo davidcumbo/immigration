@@ -5980,7 +5980,7 @@ const sw: Record<string, string> = {
   "relVisitCountriesNeed": "Unahitaji angalau nchi {min}.",
   "relVisitCountriesCount": "Nchi {count}",
   "relAddVisitCountry": "Ongeza nchi",
-  "relSoloNeedComplete": "Kwa Solo traveler chagua jinsia na angalau nchi 10.",
+  "relSoloNeedComplete": "Kwa Solo traveler chagua jinsia na angalau nchi {min}.",
   "relLookingFor": "Unatafuta Nini?",
   "relPrefsHint": "Weka maelezo yako kwa mfumo wa uchumba na urafiki.",
   "relAddInterestPlaceholder": "Ongeza jambo linalokuvutia (k.m. Mpira wa miguu, Kahawa, Vitabu)",

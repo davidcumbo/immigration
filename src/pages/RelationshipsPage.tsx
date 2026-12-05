@@ -12,7 +12,6 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { socialHandleHref, messagingNumberHref } from '../lib/safeUrl';
 import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
@@ -88,8 +87,6 @@ interface Candidate {
   countries_to_visit: string[];
   interested_in: InterestedIn;
   avatar: string;
-  whatsapp: string;
-  instagram: string;
 }
 
 interface ProfileRow {
@@ -110,8 +107,6 @@ interface DatingRow {
   interests?: string[] | null;
   countries_to_visit?: string[] | null;
   interested_in?: string | null;
-  whatsapp?: string | null;
-  instagram?: string | null;
 }
 
 /**
@@ -125,8 +120,6 @@ interface DatingSettings {
   interests: string[];
   countries_to_visit: string[];
   interested_in: InterestedIn;
-  whatsapp: string;
-  instagram: string;
 }
 
 const EMPTY_DATING_SETTINGS: DatingSettings = {
@@ -134,8 +127,6 @@ const EMPTY_DATING_SETTINGS: DatingSettings = {
   interests: [],
   countries_to_visit: [],
   interested_in: '',
-  whatsapp: '',
-  instagram: '',
 };
 
 function toDatingSettings(row: DatingRow): DatingSettings {
@@ -144,8 +135,6 @@ function toDatingSettings(row: DatingRow): DatingSettings {
     interests: row.interests || [],
     countries_to_visit: normalizeCountryCodes(row.countries_to_visit),
     interested_in: toInterestedIn(row.interested_in),
-    whatsapp: row.whatsapp || '',
-    instagram: row.instagram || '',
   };
 }
 
@@ -165,8 +154,6 @@ function toCandidate(p: ProfileRow, dating: DatingRow | undefined): Candidate {
     countries_to_visit: normalizeCountryCodes(dating?.countries_to_visit),
     interested_in: toInterestedIn(dating?.interested_in),
     avatar: p.avatar_url || '',
-    whatsapp: dating?.whatsapp || '',
-    instagram: dating?.instagram || ''
   };
 }
 
@@ -421,17 +408,22 @@ export function RelationshipsPage() {
         interests: next.interests,
         countries_to_visit: next.countries_to_visit,
         interested_in: next.looking_for === 'solo_travel' ? next.interested_in || null : null,
-        whatsapp: next.whatsapp || null,
-        instagram: next.instagram || null
+        // External messaging / social handles are no longer collected — clear leftovers.
+        whatsapp: null,
+        instagram: null,
       },
       { onConflict: 'user_id' }
     );
     if (error) {
       console.error('Error saving dating profile:', error);
       const hint = typeof (error as { hint?: string }).hint === 'string' ? (error as { hint?: string }).hint : '';
-      if (hint === 'dating_solo_need_countries') addToast(t('relVisitCountriesNeed'), 'error');
-      else if (hint === 'dating_solo_need_interested') addToast(t('relInterestedInNeed'), 'error');
-      else addToast(t('relSaveError'), 'error');
+      if (hint === 'dating_solo_need_countries') {
+        addToast(t('relVisitCountriesNeed').replace('{min}', String(SOLO_TRAVEL_MIN_COUNTRIES)), 'error');
+      } else if (hint === 'dating_solo_need_interested') {
+        addToast(t('relInterestedInNeed'), 'error');
+      } else {
+        addToast(t('relSaveError'), 'error');
+      }
       return;
     }
     queryClient.setQueryData(relationshipsKey, (current: any) => ({
@@ -541,7 +533,8 @@ export function RelationshipsPage() {
     if (accountProfile.age) score += 10;
     if (profile?.bio && profile.bio.length > 20) score += 25;
     if (datingSettings.interests && datingSettings.interests.length > 0) score += 15;
-    if (datingSettings.whatsapp || datingSettings.instagram) score += 15;
+    if (datingSettings.looking_for === 'solo_travel' && datingSettings.countries_to_visit.length >= SOLO_TRAVEL_MIN_COUNTRIES) score += 15;
+    else if (datingSettings.looking_for !== 'solo_travel') score += 15;
     if (profile?.gender) score += 15;
     return score;
   };
@@ -711,16 +704,6 @@ export function RelationshipsPage() {
                   <PersonRow
                     key={cand.id}
                     person={cand}
-                    contacts={(cand.whatsapp || cand.instagram) && (
-                      <span className="mt-1 flex flex-wrap gap-2">
-                        {cand.whatsapp && (
-                          <a href={messagingNumberHref(cand.whatsapp)} target="_blank" rel="noopener noreferrer" className="ui-chip" title="WhatsApp">WhatsApp</a>
-                        )}
-                        {cand.instagram && (
-                          <a href={socialHandleHref(cand.instagram)} target="_blank" rel="noopener noreferrer" className="ui-chip" title="Instagram">Instagram</a>
-                        )}
-                      </span>
-                    )}
                     action={(
                       <Link to={`/messages?type=user&id=${cand.id}`} className="ui-pill ui-pill--primary">
                         {t('relChat')}
@@ -757,7 +740,7 @@ export function RelationshipsPage() {
               </div>
             </div>
             <nav className="ui-card" aria-label={t('editProfile')}>
-              <Link to="/settings" className="ui-list-row">
+              <Link to="/profile/edit" className="ui-list-row">
                 <span className="ui-list-main ui-list-title">{t('relEditInProfile')}</span>
                 <ChevronRight className="ui-list-chevron" aria-hidden="true" />
               </Link>
@@ -846,27 +829,6 @@ export function RelationshipsPage() {
                   </div>
                 </>
               )}
-              {/* Social media connections — dating-specific contact details */}
-              <label className="ui-field">
-                <span className="ui-field-label">{t('socialHandleOptional')}</span>
-                <input
-                  type="text"
-                  value={datingSettings.instagram}
-                  placeholder={t('yourHandlePlaceholder')}
-                  onChange={(e) => updateDatingSettings({ ...datingSettings, instagram: e.target.value })}
-                  onBlur={() => persistDatingSettings(datingSettings)}
-                />
-              </label>
-              <label className="ui-field">
-                <span className="ui-field-label">{t('messagingNumberOptional')}</span>
-                <input
-                  type="text"
-                  value={datingSettings.whatsapp}
-                  placeholder="+55 11 99999-9999"
-                  onChange={(e) => updateDatingSettings({ ...datingSettings, whatsapp: e.target.value })}
-                  onBlur={() => persistDatingSettings(datingSettings)}
-                />
-              </label>
             </div>
             {/* Discoverability is an account-level privacy preference, so the switch itself lives in
                 Settings → Preferences. This is the read-only status plus a link to it. */}
@@ -939,8 +901,6 @@ export function RelationshipsPage() {
                   countries_to_visit: myProfile.countries_to_visit,
                   interested_in: myProfile.interested_in,
                   avatar: myProfile.avatar,
-                  whatsapp: myProfile.whatsapp,
-                  instagram: myProfile.instagram,
                 }}
               />
             </div>

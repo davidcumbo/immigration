@@ -6000,7 +6000,7 @@ const es: Record<string, string> = {
   "relVisitCountriesNeed": "Necesitas al menos {min} países.",
   "relVisitCountriesCount": "{count} países",
   "relAddVisitCountry": "Añadir país",
-  "relSoloNeedComplete": "Para Solo traveler elige el género y al menos 10 países.",
+  "relSoloNeedComplete": "Para Solo traveler elige el género y al menos {min} países.",
   "relLookingFor": "¿Qué buscas?",
   "relPrefsHint": "Define tus datos para el sistema de citas y amistades.",
   "relAddInterestPlaceholder": "Añade un interés (p. ej., fútbol, café, libros)",
