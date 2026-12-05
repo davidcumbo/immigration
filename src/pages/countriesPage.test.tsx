@@ -171,6 +171,7 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('.country-hero')).not.toBeNull();
     expect(host.querySelector('.country-hero-slogan')).not.toBeNull();
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain('DestinosGlobe');
+    expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain("type: 'globe'");
     expect(readSource('src/components/countries/DestinosGlobe.tsx')).toContain('vertical-perspective');
     // Pull anywhere on the profile reveals the globe under the card; create-trip in footer.
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("setSheetSnap('full')");

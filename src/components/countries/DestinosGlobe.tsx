@@ -407,14 +407,18 @@ export function DestinosGlobe({
 
     map.on('load', () => {
       try {
-        // Stay spherical longer so the mini pull reads as a true globe.
-        map.setProjection({
-          type: ['interpolate', ['linear'], ['zoom'], 4, 'vertical-perspective', 7, 'mercator'],
-        });
+        // Native globe → true sphere at low zoom (reference), soft falloff to mercator when close.
+        map.setProjection({ type: 'globe' });
         setupSky(map);
         declutterHybridStyle(map);
       } catch (err) {
         console.error('[DestinosGlobe] projection/sky', err);
+        try {
+          map.setProjection({
+            type: ['interpolate', ['linear'], ['zoom'], 4, 'vertical-perspective', 7, 'mercator'],
+          });
+          setupSky(map);
+        } catch { /* ignore */ }
       }
 
       const lang = geoLanguage(language) as GeoLanguage;
