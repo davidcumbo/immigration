@@ -1035,6 +1035,8 @@ const es: Record<string, string> = {
   "visitsRateLimited": "Demasiadas solicitudes. Inténtalo más tarde.",
   "visitsCheckInFailed": "No se pudo registrar la visita.",
   "visitsLocationDenied": "Necesitamos tu ubicación para registrar la visita.",
+  "visitsProofExpand": "Ver más visitantes",
+  "visitsProofCollapse": "Mostrar menos",
   "currentCountryGpsAction": "Toca para registrar con GPS",
   "currentCountryGpsHint": "Activa el GPS y registra automáticamente un país de la lista.",
   "currentCountryGpsLocating": "Detectando ubicación…",
