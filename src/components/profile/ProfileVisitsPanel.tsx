@@ -16,12 +16,21 @@ import {
   type ProfileVisitCountry,
 } from '../../lib/profileVisitsClient';
 import { CountryFlag } from '../ui/CountryFlag';
-import { cn } from '../../lib/utils';
+import './profileVisits.css';
 
-function formatVisitDay(value: string, language: string): string {
+/** Mock format: 14/02/2025 (day without leading zero, month padded). */
+export function formatVisitDay(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' });
+  const day = date.getDate();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+export function placesCountLabel(count: number, t: (key: string) => string): string {
+  if (count === 1) return t('visitsPlacesCountOne') || '1 local';
+  return (t('visitsPlacesCount') || '{n} locais').replace('{n}', String(count));
 }
 
 export function ProfileVisitsPanel({
@@ -37,6 +46,7 @@ export function ProfileVisitsPanel({
   const [countries, setCountries] = useState<ProfileVisitCountry[]>([]);
   const [loading, setLoading] = useState(true);
   const [checkingIn, setCheckingIn] = useState(false);
+  const lang = geoLanguage(language);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -87,12 +97,10 @@ export function ProfileVisitsPanel({
     );
   };
 
-  const lang = geoLanguage(language);
-
   return (
-    <div className="space-y-4">
+    <div className="profile-visits">
       {isOwner && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="profile-visits-checkin">
           <button
             type="button"
             onClick={onCheckIn}
@@ -102,14 +110,14 @@ export function ProfileVisitsPanel({
             {checkingIn ? <Loader2 size={16} className="animate-spin" /> : <MapPin size={16} />}
             {t('visitsImHere') || 'Estou aqui'}
           </button>
-          <p className="text-sm text-muted-foreground max-w-md">
+          <p className="profile-visits-checkin-hint">
             {t('visitsImHereHint') || 'Usa a sua localização actual para registar o local e o país automaticamente.'}
           </p>
         </div>
       )}
 
       {loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground py-8 justify-center">
+        <div className="profile-visits-loading">
           <Loader2 size={16} className="animate-spin" />
           {t('loading') || 'A carregar…'}
         </div>
@@ -126,37 +134,32 @@ export function ProfileVisitsPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="profile-visits-list">
           {countries.map((group) => {
             const known = countryByCode(group.code);
             const title = known?.names[lang] || group.name || group.code;
             const code = group.code.toLowerCase();
+            const count = placesCountLabel(group.places.length, t);
             return (
-              <section key={group.code} className="ui-card overflow-hidden">
-                <Link
-                  to={countryTurismoPath(code)}
-                  className="flex items-center gap-3 px-4 py-3 border-b border-border hover:bg-surface-2 transition-colors"
-                >
+              <section key={group.code} className="profile-visits-country">
+                <Link to={countryTurismoPath(code)} className="profile-visits-country-head">
                   <CountryFlag code={group.code} emoji={flagEmoji(group.code)} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="ui-row-title truncate !font-bold">{title}</p>
-                    <p className="ui-row-desc">
-                      {(t('visitsPlacesCount') || '{n} locais').replace('{n}', String(group.places.length))}
-                    </p>
-                  </div>
+                  <span className="profile-visits-country-title">
+                    <span className="profile-visits-country-name">{title}</span>
+                    <span className="profile-visits-country-count" aria-label={count}>
+                      {' · '}
+                      {count}
+                    </span>
+                  </span>
                 </Link>
-                <ul className="divide-y divide-border">
+                <ul className="profile-visits-places">
                   {group.places.map((place) => (
-                    <li key={place.id} className={cn('px-4 py-3 flex items-start gap-3')}>
-                      <MapPin size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[length:calc(15px*var(--a11y-text,1))] font-bold text-foreground truncate">
-                          {place.place_name}
-                        </p>
-                        <p className="text-[length:calc(13px*var(--a11y-text,1))] text-muted-foreground">
-                          {formatVisitDay(place.visited_at, language)}
-                        </p>
-                      </div>
+                    <li key={place.id} className="profile-visits-place">
+                      <MapPin size={18} className="profile-visits-place-pin" aria-hidden="true" />
+                      <span className="profile-visits-place-main">
+                        <span className="profile-visits-place-name">{place.place_name}</span>
+                        <span className="profile-visits-place-date">{formatVisitDay(place.visited_at)}</span>
+                      </span>
                     </li>
                   ))}
                 </ul>

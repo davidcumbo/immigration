@@ -1022,6 +1022,7 @@ const sw: Record<string, string> = {
   "visitsEmptyOwner": "Ukifika mahali, bofya Niko hapa.",
   "visitsEmptyVisitor": "Mwanachama huyu bado hajarekodi mahali aliyotembelea.",
   "visitsPlacesCount": "maeneo {n}",
+  "visitsPlacesCountOne": "eneo 1",
   "visitsCheckInOk": "Ziara imerekodiwa.",
   "visitsDuplicate": "Mahali hapa tayari yapo katika ziara zako.",
   "visitsLimit": "Kikomo cha ziara kimefikiwa.",
