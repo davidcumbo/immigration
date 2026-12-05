@@ -3,16 +3,16 @@
 | Field | Value |
 |---|---|
 | **Version** | **1.0.346** |
-| **Name** | **Lock liquid dialogs from sideways pan** |
+| **Name** | **Lock every card from sideways pan** |
 | **Declared** | 2026-12-05 |
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
-## 1.0.346 — Lock liquid dialogs from sideways pan
+## 1.0.346 — Lock every card from sideways pan
 
 - Create Post / Post Edit: portal to `body`, `useScrollLock`, `overflow-x` clipped; sticky bar bleed matches padding so the cover cannot slide off-centre
-- Platform-wide: liquid-dialog overlays `touch-action: pan-y` and `overflow-x: clip` (intentional x-rails opt back in)
+- Platform-wide: every `.ui-card` and `.ui-liquid-dialog` is `touch-action: pan-y` with x overscroll refused; fixed overlays that hold them pan-y only; intentional x-rails opt back in
 
 ## 1.0.345 — Profile story sequence smaller
 

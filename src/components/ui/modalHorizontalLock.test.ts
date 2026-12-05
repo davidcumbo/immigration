@@ -27,10 +27,12 @@ describe('liquid dialogs never pan horizontally', () => {
     expect(modal).toContain('overflow-x-hidden');
   });
 
-  it('surface.css forbids sideways pan on liquid-dialog overlays platform-wide', () => {
+  it('surface.css forbids sideways pan on every card and liquid-dialog overlay', () => {
     const css = readSource('src/components/ui/surface.css');
     expect(css).toMatch(/body \.fixed\.inset-0:has\(\.ui-liquid-dialog\)[\s\S]*?touch-action:\s*pan-y/);
-    expect(css).toMatch(/body \.ui-liquid-dialog[\s\S]*?overflow-x:\s*clip/);
-    expect(css).toMatch(/body \.ui-liquid-dialog \.overflow-y-auto[\s\S]*?overflow-x:\s*clip/);
+    expect(css).toMatch(/body \.fixed\.inset-0:has\(\.ui-card\)[\s\S]*?touch-action:\s*pan-y/);
+    expect(css).toMatch(/body \.ui-card,[\s\S]*?body \.ui-liquid-dialog \{[\s\S]*?touch-action:\s*pan-y/);
+    expect(css).toMatch(/body \.ui-liquid-dialog \.overflow-y-auto \{[\s\S]*?overflow-x:\s*clip/);
+    expect(css).toMatch(/overflow-y:\s*auto/);
   });
 });
