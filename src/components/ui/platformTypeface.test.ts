@@ -38,6 +38,19 @@ describe('platform typeface', () => {
     expect(read('business/main.tsx')).toContain('loadPlatformFonts()');
   });
 
+  it('keeps the header and boot splash platform name on the prior system face', () => {
+    const nav = read('components/Navigation.tsx');
+    const social = read('index.css');
+    const splash = readFileSync(resolve(root, '../index.html'), 'utf8');
+    const splashFace = splash.match(/#boot-splash p \{([^}]+)\}/)?.[1] ?? '';
+    expect(nav).toMatch(/platform-name[^>]*>HIMMIH TRIP</);
+    expect(nav).not.toMatch(/font-wordmark[^>]*>HIMMIH TRIP</);
+    expect(social).toMatch(/\.platform-name \{[\s\S]*?-apple-system/);
+    expect(splashFace).toContain('-apple-system');
+    expect(splashFace).not.toContain('Grand Hotel');
+    expect(splashFace).not.toContain('Manrope');
+  });
+
   it('does not reintroduce Inter on profile / messages chrome', () => {
     const profile = read('components/contactProfile.css');
     const messages = read('pages/messagesIos.css');
