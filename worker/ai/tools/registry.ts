@@ -1300,6 +1300,99 @@ function acceptQuote(args: Record<string, unknown>, deps: ToolDeps): Promise<Rpc
 }
 
 const PENDING_TASKS_MAX = 50;
+const PROFILE_VISITS_MAX = 50;
+
+type ProfileVisitToolRow = {
+  place_name: string;
+  country_code: string;
+  country_name: string;
+  visited_at: string;
+  lat?: number;
+  lon?: number;
+};
+
+type ProfileVisitCountrySummary = {
+  code: string;
+  name: string;
+  visit_count: number;
+  first_visited_at: string;
+  last_visited_at: string;
+  places: Array<{ place_name: string; visited_at: string }>;
+};
+
+type ProfileVisitsToolResult = {
+  total: number;
+  visits: ProfileVisitToolRow[];
+  countries: ProfileVisitCountrySummary[];
+};
+
+function asVisitToolRow(value: unknown): ProfileVisitToolRow | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.place_name !== "string"
+    || typeof row.country_code !== "string"
+    || typeof row.country_name !== "string"
+    || typeof row.visited_at !== "string") {
+    return null;
+  }
+  const code = row.country_code.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) return null;
+  const out: ProfileVisitToolRow = {
+    place_name: row.place_name.trim().slice(0, 200),
+    country_code: code,
+    country_name: row.country_name.trim().slice(0, 120),
+    visited_at: row.visited_at.trim().slice(0, 40),
+  };
+  if (typeof row.lat === "number" && Number.isFinite(row.lat)) out.lat = row.lat;
+  if (typeof row.lon === "number" && Number.isFinite(row.lon)) out.lon = row.lon;
+  return out;
+}
+
+function groupVisitsForPanfilo(visits: ProfileVisitToolRow[]): ProfileVisitCountrySummary[] {
+  const byCode = new Map<string, ProfileVisitCountrySummary>();
+  for (const visit of visits) {
+    let country = byCode.get(visit.country_code);
+    if (!country) {
+      country = {
+        code: visit.country_code,
+        name: visit.country_name,
+        visit_count: 0,
+        first_visited_at: visit.visited_at,
+        last_visited_at: visit.visited_at,
+        places: [],
+      };
+      byCode.set(visit.country_code, country);
+    }
+    country.visit_count += 1;
+    if (visit.visited_at < country.first_visited_at) country.first_visited_at = visit.visited_at;
+    if (visit.visited_at > country.last_visited_at) country.last_visited_at = visit.visited_at;
+    if (country.places.length < 12) {
+      country.places.push({ place_name: visit.place_name, visited_at: visit.visited_at });
+    }
+  }
+  return [...byCode.values()].sort((a, b) => b.last_visited_at.localeCompare(a.last_visited_at));
+}
+
+/** What the model reads: places, countries and times — never precise coordinates. */
+export function profileVisitsForModel(result: unknown): ProfileVisitsToolResult | null {
+  if (!result || typeof result !== "object") return null;
+  const payload = result as ProfileVisitsToolResult;
+  const visits = Array.isArray(payload.visits)
+    ? payload.visits
+      .map((row) => asVisitToolRow(row))
+      .filter((row): row is ProfileVisitToolRow => row !== null)
+      .map(({ place_name, country_code, country_name, visited_at }) => ({
+        place_name, country_code, country_name, visited_at,
+      }))
+    : [];
+  return {
+    total: typeof payload.total === "number" && Number.isFinite(payload.total)
+      ? Math.max(0, Math.floor(payload.total))
+      : visits.length,
+    visits,
+    countries: groupVisitsForPanfilo(visits),
+  };
+}
 
 const DEFINITIONS: ToolDefinition[] = [
   {
@@ -1325,6 +1418,38 @@ const DEFINITIONS: ToolDefinition[] = [
         destination_code: countryCodeFromText(journey?.destination_country),
         origin_code: countryCodeFromText(journey?.origin_country) ?? countryCodeFromText(journey?.nationality),
       };
+    },
+  },
+  {
+    name: "get_profile_visits",
+    description: "The member's Visitas check-ins: each place and country with when they visited. Read before advising destinations, routes or where they have already been; use times for orientation.",
+    input: {
+      type: "object",
+      properties: {
+        limit: { type: "integer", minimum: 1, maximum: PROFILE_VISITS_MAX, description: "Newest visits first (default 20)." },
+      },
+    },
+    kind: "read",
+    consequential: false,
+    forModel: profileVisitsForModel,
+    async run(args, deps) {
+      const limit = typeof args.limit === "number"
+        ? Math.max(1, Math.min(PROFILE_VISITS_MAX, Math.trunc(args.limit)))
+        : 20;
+      // Own Visitas only — never take a user id from the model.
+      const result = await deps.rpc("profile_visits_list", {
+        p_user_id: deps.userId,
+        p_limit: limit,
+      });
+      requireOk(result, "Visitas");
+      const visits = rows(result)
+        .map((row) => asVisitToolRow(row))
+        .filter((row): row is ProfileVisitToolRow => row !== null);
+      return {
+        total: visits.length,
+        visits,
+        countries: groupVisitsForPanfilo(visits),
+      } satisfies ProfileVisitsToolResult;
     },
   },
   {
