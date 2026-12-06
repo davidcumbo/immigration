@@ -213,6 +213,12 @@ export function CaseJourneyDashboard({
     && profile?.initial_budget
     && overviewBalance < Number(profile.initial_budget) * 0.2
     && progress.nextKind !== 'financial';
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const overdueTasks = (dashboard.tasks?.items ?? []).filter((item) => {
+    if (item.status === 'done') return false;
+    const due = item.due_date?.slice(0, 10);
+    return !!due && due < todayIso;
+  });
 
   function openTool(tool: CasePanelTool) {
     setScreen(null);
@@ -338,8 +344,8 @@ export function CaseJourneyDashboard({
           </section>
         ) : null}
 
-        {(profile?.planning_stage === 'exploring' || profile?.planning_stage === 'has_plans' || dashboard.plan_outputs?.discovery_plan) ? (
-          <section>
+        {profile?.planning_stage === 'exploring' ? (
+          <section data-testid="case-panel-exploring">
             <Heading>{t('relocation.panel.organiseIdea')}</Heading>
             <CardShell flush>
               <div className="biz-journey-row">
@@ -353,6 +359,38 @@ export function CaseJourneyDashboard({
                   <div className="biz-journey-paper-body" style={{ maxHeight: 160, overflow: 'hidden' }}>
                     <ChatMarkdown components={ANSWER_MARKDOWN}>
                       {dashboard.plan_outputs.discovery_plan.slice(0, 600)}
+                    </ChatMarkdown>
+                  </div>
+                </div>
+              ) : null}
+              <Row
+                icon={Compass}
+                title={t('relocation.panel.openPlanning')}
+                onOpen={() => openTool('planning')}
+              />
+            </CardShell>
+          </section>
+        ) : null}
+
+        {profile?.planning_stage === 'has_plans' ? (
+          <section data-testid="case-panel-has-plans">
+            <Heading>{t('relocation.panel.panfiloPanel')}</Heading>
+            <CardShell flush>
+              <div className="biz-journey-row">
+                <span className="biz-journey-main">
+                  <span className="biz-journey-desc">{t('relocation.panel.panfiloPanelBody')}</span>
+                </span>
+              </div>
+              {(dashboard.plan_outputs?.situation_analysis || dashboard.plan_outputs?.discovery_plan) ? (
+                <div className="biz-journey-block">
+                  <p className="biz-journey-section-label">
+                    {dashboard.plan_outputs?.situation_analysis
+                      ? t('relocation.journeySituation')
+                      : t('relocation.journeyDiscoveryPlan')}
+                  </p>
+                  <div className="biz-journey-paper-body" style={{ maxHeight: 160, overflow: 'hidden' }}>
+                    <ChatMarkdown components={ANSWER_MARKDOWN}>
+                      {(dashboard.plan_outputs.situation_analysis || dashboard.plan_outputs.discovery_plan || '').slice(0, 600)}
                     </ChatMarkdown>
                   </div>
                 </div>
@@ -406,6 +444,28 @@ export function CaseJourneyDashboard({
                 label={t('relocation.panel.officeStatus')}
                 value={t(`relocation.status.${officeStatus}` as 'relocation.status.active')}
                 accent
+              />
+            ) : null}
+            {overdueTasks.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="biz-journey-row"
+                data-testid="case-panel-task-overdue"
+                onClick={() => openTool('relocation')}
+              >
+                <AlertCircle className="biz-journey-icon biz-journey-icon--danger" aria-hidden="true" />
+                <span className="biz-journey-main">
+                  <span className="biz-journey-title biz-journey-title--danger">{t('relocation.panel.taskOverdueRow')}</span>
+                  <span className="biz-journey-desc">{item.title}</span>
+                </span>
+                <ChevronRight className="biz-journey-chevron" aria-hidden="true" />
+              </button>
+            ))}
+            {dashboard.tasks.overdue > overdueTasks.length ? (
+              <ValueRow
+                label={t('relocation.panel.taskOverdue')}
+                value={String(dashboard.tasks.overdue)}
               />
             ) : null}
           </CardShell>

@@ -69,11 +69,12 @@ function fixture(): SharedDashboard {
       updated_at: '2026-12-01T10:00:00Z',
     },
     tasks: {
-      total: 3, done: 1, todo: 1, in_progress: 1, blocked: 0, overdue: 0, progress_percent: 33,
+      total: 3, done: 1, todo: 1, in_progress: 1, blocked: 0, overdue: 1, progress_percent: 33,
       items: [
         { id: 't1', title: 'Gather passport', status: 'todo', priority: 'high', due_date: '2026-12-20', stage: 'documents', category: 'docs', source: 'member' },
         { id: 't2', title: 'Budget review', status: 'in_progress', priority: 'med', due_date: null, stage: 'financial', category: 'money', source: 'panfilo' },
         { id: 't3', title: 'Old task', status: 'done', priority: 'low', due_date: null, stage: null, category: 'other', source: 'member' },
+        { id: 't4', title: 'Submit biometrics', status: 'todo', priority: 'high', due_date: '2026-01-01', stage: 'documents', category: 'docs', source: 'member' },
       ],
     },
     documents: {
@@ -151,6 +152,9 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(rootEl!.getAttribute('data-view')).toBe('overview');
     expect(container!.textContent).toContain('Ana Silva');
     expect(container!.textContent).toContain('Your tools');
+    expect(container!.querySelector('[data-testid="case-panel-has-plans"]')).not.toBeNull();
+    expect(container!.querySelector('[data-testid="case-panel-task-overdue"]')).not.toBeNull();
+    expect(container!.textContent).toContain('Submit biometrics');
     expect(container!.querySelector('[data-testid="case-panel-generated-at"]')).not.toBeNull();
 
     click('View guide');

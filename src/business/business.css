@@ -1254,6 +1254,12 @@ button.biz-journey-row:focus-visible {
   flex-direction: column;
   gap: 2px;
 }
+.biz-journey-title--danger {
+  color: var(--biz-danger);
+}
+.biz-journey-icon--danger {
+  color: var(--biz-danger);
+}
 .biz-journey-title {
   font-size: calc(16px * var(--a11y-text, 1));
   font-weight: 500;
