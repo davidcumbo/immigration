@@ -49,6 +49,9 @@ const fr: Record<string, string> = {
   'nav.section.business': 'Entreprise',
   'nav.section.staff': 'Équipe HIMMIH TRIP',
   'nav.section.shortcuts': 'Raccourcis',
+  'nav.yourShortcuts': 'Vos raccourcis',
+  'nav.seeMore': 'Voir plus',
+  'nav.seeLess': 'Voir moins',
 
   'tier.basic': 'Compte professionnel',
   'tier.business': 'Compte entreprise',

@@ -52,6 +52,9 @@ const en: Record<string, string> = {
   'nav.section.business': 'Business',
   'nav.section.staff': 'HIMMIH TRIP staff',
   'nav.section.shortcuts': 'Shortcuts',
+  'nav.yourShortcuts': 'Your shortcuts',
+  'nav.seeMore': 'See more',
+  'nav.seeLess': 'See less',
 
   'tier.basic': 'Professional account',
   'tier.business': 'Business account',

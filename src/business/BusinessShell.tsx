@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Accessibility, ArrowUpRight, Check, ChevronDown, Contrast, Heart, LayoutDashboard, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
+import { Accessibility, ArrowUpRight, Check, ChevronDown, ChevronRight, Contrast, Heart, LayoutDashboard, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
 import { useBusiness } from './BusinessContext';
 import { logout } from './api';
 import { BusinessLogo } from './Brand';
@@ -47,63 +47,113 @@ function SidebarLink({ item, onNavigate, sheet = false }: { item: NavItem; onNav
   return (
     <NavLink to={item.to} end={item.to === '/'} className={sheet ? 'biz-nav-link biz-nav-link--sheet' : 'biz-nav-link'} onClick={onNavigate}>
       <span className={sheet ? 'biz-nav-icon' : undefined} aria-hidden="true">
-        <Icon className={sheet ? 'h-[1.05rem] w-[1.05rem]' : 'h-4 w-4 shrink-0'} />
+        <Icon className={sheet ? 'h-5 w-5' : 'h-4 w-4 shrink-0'} />
       </span>
       <span className="truncate">{t(item.label)}</span>
     </NavLink>
   );
 }
 
-/** Menu sheet groups: rounded cards with icon tiles (phone drawer). */
-function MenuGroup({ title, children }: { title?: string; children: ReactNode }) {
+/** Square tile in the horizontal shortcuts rail (phone menu). */
+function ShortcutTile({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+  const { t } = useBusinessT();
+  const Icon = item.icon;
   return (
-    <section className="biz-menu-group">
-      {title ? <p className="biz-menu-group-title">{title}</p> : null}
-      <div className="biz-menu-group-list">{children}</div>
-    </section>
+    <NavLink to={item.to} end={item.to === '/'} className="biz-menu-shortcut" onClick={onNavigate} data-testid="biz-menu-shortcut">
+      <span className="biz-menu-shortcut-face" aria-hidden="true">
+        <Icon className="h-7 w-7" />
+      </span>
+      <span className="biz-menu-shortcut-label">{t(item.label)}</span>
+    </NavLink>
   );
 }
 
-/** Every section as grouped cards in the menu drawer on narrow screens. */
-function NavSections({ onNavigate }: { onNavigate?: () => void }) {
+/** Footer-style row with a trailing chevron. */
+function MenuChevronRow({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="biz-nav-link biz-nav-link--sheet biz-nav-link--chevron" onClick={onClick}>
+      <span className="biz-nav-icon" aria-hidden="true">{icon}</span>
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+      <ChevronRight className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+    </button>
+  );
+}
+
+const MENU_ROW_PREVIEW = 5;
+
+/** Phone menu: shortcuts rail + standalone tool rows + chevron footer (one scroll column). */
+function PhoneMenuBody({ onNavigate, inAdvocacia }: { onNavigate: () => void; inAdvocacia: boolean }) {
   const { t } = useBusinessT();
   const { primary, products, staff } = useNavGroups();
-  const links = (items: NavItem[]) => items.map((item) => (
-    <SidebarLink key={item.to} item={item} onNavigate={onNavigate} sheet />
-  ));
-  return (
-    <nav aria-label={t('nav.label')} className="flex flex-col gap-3">
-      {primary.length > 0 && <MenuGroup title={t('nav.section.organization')}>{links(primary)}</MenuGroup>}
-      {products.length > 0 && <MenuGroup title={t('nav.section.products')}>{links(products)}</MenuGroup>}
-      {staff.length > 0 && <MenuGroup title={t('nav.section.staff')}>{links(staff)}</MenuGroup>}
-    </nav>
-  );
-}
-
-function DrawerShortcuts({ onNavigate }: { onNavigate: () => void }) {
-  const { t } = useBusinessT();
   const [theme] = useBusinessTheme();
   const navigate = useNavigate();
   const signOut = useSignOut();
+  const [showMore, setShowMore] = useState(false);
+  const tools = [...primary, ...staff];
+  const visible = showMore ? tools : tools.slice(0, MENU_ROW_PREVIEW);
+  const canToggle = tools.length > MENU_ROW_PREVIEW;
+
   return (
-    <MenuGroup title={t('nav.section.shortcuts')}>
-      <button type="button" className="biz-nav-link biz-nav-link--sheet" onClick={() => { onNavigate(); navigate('/appearance'); }}>
-        <span className="biz-nav-icon" aria-hidden="true"><ThemeIcon theme={theme} className="h-[1.05rem] w-[1.05rem]" /></span>
-        <span className="truncate">{t('looks.title')}</span>
-      </button>
-      <button type="button" className="biz-nav-link biz-nav-link--sheet" onClick={() => { onNavigate(); navigate('/accessibility'); }}>
-        <span className="biz-nav-icon" aria-hidden="true"><Accessibility className="h-[1.05rem] w-[1.05rem]" /></span>
-        <span className="truncate">{t('looks.accessibilityTitle')}</span>
-      </button>
-      <button type="button" className="biz-nav-link biz-nav-link--sheet" onClick={() => { onNavigate(); backToHimmih(); }}>
-        <span className="biz-nav-icon" aria-hidden="true"><ArrowUpRight className="h-[1.05rem] w-[1.05rem]" /></span>
-        <span className="truncate">{t('account.backToHimmih')}</span>
-      </button>
-      <button type="button" className="biz-nav-link biz-nav-link--sheet" onClick={() => { onNavigate(); void signOut(); }}>
-        <span className="biz-nav-icon" aria-hidden="true"><LogOut className="h-[1.05rem] w-[1.05rem]" /></span>
-        <span className="truncate">{t('account.signOut')}</span>
-      </button>
-    </MenuGroup>
+    <div className="biz-menu-sheet flex flex-col gap-4 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]" data-testid="biz-phone-menu">
+      <div className="biz-menu-profile shrink-0">
+        <OrganizationSwitcher onNavigate={onNavigate} />
+      </div>
+
+      {products.length > 0 && (
+        <section className="biz-menu-shortcuts-block shrink-0" aria-label={t('nav.yourShortcuts')}>
+          <p className="biz-menu-heading">{t('nav.yourShortcuts')}</p>
+          <div className="biz-menu-shortcuts" data-testid="biz-menu-shortcuts">
+            {products.map((item) => (
+              <ShortcutTile key={item.to} item={item} onNavigate={onNavigate} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <nav aria-label={t('nav.label')} className="biz-menu-rows flex flex-col gap-2.5">
+        {inAdvocacia && (
+          <NavLink to="/" end className="biz-nav-link biz-nav-link--sheet" onClick={onNavigate}>
+            <span className="biz-nav-icon" aria-hidden="true"><LayoutDashboard className="h-5 w-5" /></span>
+            <span className="truncate">{t('advocacia.exitAdvocacia')}</span>
+          </NavLink>
+        )}
+        {inAdvocacia && ADVOCACIA_DRAWER_LINKS.map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.end} className="biz-nav-link biz-nav-link--sheet" onClick={onNavigate}>
+            <span className="truncate pl-1">{t(item.label)}</span>
+          </NavLink>
+        ))}
+        {visible.map((item) => (
+          <SidebarLink key={item.to} item={item} onNavigate={onNavigate} sheet />
+        ))}
+        {canToggle && (
+          <button
+            type="button"
+            className="biz-nav-link biz-nav-link--sheet biz-nav-link--more"
+            data-testid="biz-menu-see-more"
+            onClick={() => setShowMore((v) => !v)}
+          >
+            <span className="truncate font-bold">{showMore ? t('nav.seeLess') : t('nav.seeMore')}</span>
+          </button>
+        )}
+      </nav>
+
+      <div className="biz-menu-divider" aria-hidden="true" />
+
+      <div className="biz-menu-rows flex flex-col gap-2.5" data-testid="biz-menu-footer">
+        <MenuChevronRow icon={<ThemeIcon theme={theme} className="h-5 w-5" />} label={t('looks.title')} onClick={() => { onNavigate(); navigate('/appearance'); }} />
+        <MenuChevronRow icon={<Accessibility className="h-5 w-5" />} label={t('looks.accessibilityTitle')} onClick={() => { onNavigate(); navigate('/accessibility'); }} />
+        <MenuChevronRow icon={<ArrowUpRight className="h-5 w-5" />} label={t('account.backToHimmih')} onClick={() => { onNavigate(); backToHimmih(); }} />
+        <MenuChevronRow icon={<LogOut className="h-5 w-5" />} label={t('account.signOut')} onClick={() => { onNavigate(); void signOut(); }} />
+      </div>
+    </div>
   );
 }
 
@@ -317,27 +367,7 @@ export function BusinessShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <Dialog open={drawer} title={t('shell.menu')} onClose={closeDrawer} side>
-        {/* One continuous column — Dialog body scrolls the whole sheet; groups never compress. */}
-        <div className="biz-menu-sheet flex flex-col gap-3 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
-          <div className="biz-menu-profile shrink-0">
-            <OrganizationSwitcher onNavigate={closeDrawer} />
-          </div>
-          {inAdvocacia && (
-            <MenuGroup title={t('nav.advocacia')}>
-              <NavLink to="/" end className="biz-nav-link biz-nav-link--sheet" onClick={closeDrawer}>
-                <span className="biz-nav-icon" aria-hidden="true"><LayoutDashboard className="h-[1.05rem] w-[1.05rem]" /></span>
-                <span className="truncate">{t('advocacia.exitAdvocacia')}</span>
-              </NavLink>
-              {ADVOCACIA_DRAWER_LINKS.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} className="biz-nav-link biz-nav-link--sheet" onClick={closeDrawer}>
-                  <span className="truncate pl-1">{t(item.label)}</span>
-                </NavLink>
-              ))}
-            </MenuGroup>
-          )}
-          <NavSections onNavigate={closeDrawer} />
-          <DrawerShortcuts onNavigate={closeDrawer} />
-        </div>
+        <PhoneMenuBody onNavigate={closeDrawer} inAdvocacia={inAdvocacia} />
       </Dialog>
     </div>
   );
