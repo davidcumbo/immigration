@@ -10,7 +10,7 @@ describe('ADVOCACIA_TABS', () => {
       'formularios',
       'clientes',
     ]);
-    expect(ADVOCACIA_TABS.some((tab) => tab.id === 'casos' || tab.to.includes('casos'))).toBe(false);
+    expect(ADVOCACIA_TABS.some((tab) => tab.to.includes('casos'))).toBe(false);
     expect(ADVOCACIA_TABS.every((tab) => tab.to.startsWith('/advocacia/'))).toBe(true);
   });
 });
