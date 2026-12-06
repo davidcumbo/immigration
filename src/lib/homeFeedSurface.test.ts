@@ -10,15 +10,18 @@ const FEED = readSource('src/components/Feed.tsx');
 const VIRAL_ROW = readSource('src/components/shorts/ViralShortsRow.tsx');
 const HOME_FEED = readSource('src/hooks/useHomeFeed.ts');
 
-describe('the Shorts strip in the feed (owner, 2026-10-06)', () => {
-  it('shows at most six Shorts', () => {
-    expect(VIRAL_ROW).toContain('export const VIRAL_ROW_LIMIT = 6;');
+describe('the Shorts strip in the feed (owner, 2026-12-06)', () => {
+  it('shows at most ten Shorts, then Ver mais', () => {
+    expect(VIRAL_ROW).toContain('export const VIRAL_ROW_LIMIT = 10;');
     expect(VIRAL_ROW).toContain('fetchViralShorts(VIRAL_ROW_LIMIT, openedRef.current)');
+    expect(VIRAL_ROW).toContain('orderViralShortsRail');
   });
 
-  it('ends with a "Ver mais" card that opens the Shorts page', () => {
+  it('ends with a dashed "Ver mais" card that opens the Shorts page', () => {
     expect(VIRAL_ROW).toMatch(/<Link\s+to="\/shorts"/);
     expect(VIRAL_ROW).toContain("t('seeMore')");
+    expect(VIRAL_ROW).toContain('border-dashed');
+    expect(VIRAL_ROW).toContain('data-testid="shorts-feed-see-more"');
   });
 });
 

@@ -21,6 +21,7 @@ import { cn } from '../../lib/utils';
 import { formatCount } from '../../lib/formatCount';
 import { mediaSrc } from '../../lib/platform';
 import { FEED_SIDE_INSET_X } from '../../lib/feedSideInset';
+import { orderViralShortsRail } from '../../lib/shortsFeedOrder';
 
 interface ViralShortsRowProps {
   /** Off while the viewer has no session — every Shorts RPC is authenticated-only. */
@@ -32,12 +33,11 @@ interface ViralShortsRowProps {
 }
 
 /**
- * At most six Shorts in the feed (owner's rule, 2026-10-06), and a seventh card, "Ver mais",
- * that opens the Shorts page itself. The feed is a sampler, not a second Shorts player: more
- * than a handful of posters here only buys requests (a playback token per poster) for cards
- * most readers scroll past.
+ * At most ten Shorts in the feed (owner, 2026-12-06), then a "Ver mais" card that opens
+ * the Shorts page. Order rotates by time bucket so the same posters are not always first /
+ * middle / last. The feed is a sampler, not a second Shorts player.
  */
-export const VIRAL_ROW_LIMIT = 6;
+export const VIRAL_ROW_LIMIT = 10;
 
 /** The tile's size, shared by the posters, their skeleton and the "Ver mais" card, so nothing moves when they swap. */
 const TILE_CLASS = 'h-[166px] w-[108px] flex-shrink-0 sm:h-[236px] sm:w-[154px]';
@@ -111,7 +111,10 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
     const allowed = sessionBlocked.size > 0 || knownBlocked.size > 0
       ? held.filter((short) => !sessionBlocked.has(short.author_user_id) && !knownBlocked.has(short.author_user_id))
       : held;
-    return allowed.length > VIRAL_ROW_LIMIT ? allowed.slice(0, VIRAL_ROW_LIMIT) : allowed;
+    const capped = allowed.length > VIRAL_ROW_LIMIT ? allowed.slice(0, VIRAL_ROW_LIMIT) : allowed;
+    // Rotate which poster leads / sits mid / ends — stable within a short bucket so the
+    // rail does not reshuffle under the thumb on every React render.
+    return orderViralShortsRail(capped);
   }, [fetchedShorts, sessionBlocked, knownBlocked]);
 
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
@@ -280,14 +283,14 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
                 );
               })}
 
-          {/* The last card: the Shorts page itself, where the rest of them are. Drawn from the
-              first frame (it needs no data), the same size as a poster, so the row never
-              changes length when the posters land. */}
+          {/* The last card: Shorts page itself. Dashed contour like the events create invite
+              (eventsMeetup.css .events-meetup-create-card), same footprint as a poster. */}
           <Link
             to="/shorts"
             aria-label={`${t('seeMore') || 'Ver mais'} — ${t('viralShortsTitle') || 'Shorts'}`}
+            data-testid="shorts-feed-see-more"
             className={cn(
-              'ui-card ui-card--flush relative flex snap-start flex-col items-center justify-center gap-3 bg-surface-2 text-foreground transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+              'relative flex snap-start flex-col items-center justify-center gap-3 rounded-[var(--ui-radius)] border-[1.5px] border-dashed border-border bg-surface text-foreground transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
               TILE_CLASS,
             )}
           >
