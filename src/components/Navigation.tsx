@@ -298,8 +298,9 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
   const prefetchDatingParticipating = usePrefetchDatingParticipating();
 
   // Collapsed by default into a bottom-left circle; tap expands the full footer
-  // pill (owner, 2026-12-06). Route changes fold it again so the next page starts
-  // clear. Conversation chats hide this component from App.tsx.
+  // pill (owner, 2026-12-06). Any page scroll folds it again on its own so the
+  // feed stays clear. Route changes fold it too. Conversation chats hide this
+  // component from App.tsx.
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     setExpanded(false);
@@ -329,6 +330,44 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
   // Instante do último deslize confirmado — usado para engolir o clique
   // sintético que o browser dispara no ícone onde o dedo acabou por parar.
   const swipedAtRef = useRef(0);
+
+  // Scroll / wheel / touch-pan on the page auto-collapses the pill (owner, 2026-12-06).
+  // Capture phase so overflow containers (feed column, Shorts) count too. Do not use a
+  // full-screen backdrop for this — it would eat the scroll that should fold the bar.
+  // Gestures that start on the pill itself (footer-swipe tabs) must not fold it.
+  useEffect(() => {
+    if (!expanded) return;
+    const onNav = (target: EventTarget | null) => {
+      const nav = navRef.current;
+      return Boolean(nav && target && nav.contains(target as Node));
+    };
+    const collapse = () => setExpanded(false);
+    const onPointerDown = (event: PointerEvent) => {
+      if (onNav(event.target)) return;
+      collapse();
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (onNav(event.target)) return;
+      collapse();
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (onNav(event.target)) return;
+      collapse();
+    };
+    const opts: AddEventListenerOptions = { passive: true, capture: true };
+    window.addEventListener('scroll', collapse, opts);
+    document.addEventListener('scroll', collapse, opts);
+    window.addEventListener('wheel', onWheel, opts);
+    window.addEventListener('touchmove', onTouchMove, opts);
+    window.addEventListener('pointerdown', onPointerDown, opts);
+    return () => {
+      window.removeEventListener('scroll', collapse, opts);
+      document.removeEventListener('scroll', collapse, opts);
+      window.removeEventListener('wheel', onWheel, opts);
+      window.removeEventListener('touchmove', onTouchMove, opts);
+      window.removeEventListener('pointerdown', onPointerDown, opts);
+    };
+  }, [expanded]);
 
   useEffect(() => {
     const el = navRef.current;
@@ -512,16 +551,11 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
             className="pointer-events-auto absolute inset-x-0 bottom-0 flex justify-center px-3"
           >
-            <button
-              type="button"
-              aria-label={t('footerNavClose')}
-              className="absolute inset-x-0 -top-[100vh] bottom-0 cursor-default"
-              onClick={() => setExpanded(false)}
-            />
             <motion.nav
               ref={navRef}
               onClickCapture={swallowClickAfterSwipe}
               onDragStart={(e) => e.preventDefault()}
+              aria-label={t('footerNavClose')}
               // pan-y: o browser fica com o scroll vertical e devolve-nos o
               // horizontal. Sem isto o gesto lateral vira scroll da página e os
               // pointermove nunca chegam. A barra não rola na horizontal de qualquer
@@ -530,6 +564,8 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
               className={cn(
                 // Phone footer pill: taller than the old 34px so the glyphs read heavier
                 // (owner, 2026-11-18). Full width less the wrapper's 12px — no `max-w-*`.
+                // No full-screen backdrop: page scroll must reach the feed so the pill
+                // can auto-collapse (owner, 2026-12-06).
                 'relative ui-glass-float ui-glass-float--liquid h-[44px] w-full border rounded-full flex items-center justify-around px-3 select-none transition-colors',
                 swipeArmed ? 'border-accent' : 'border-border',
               )}
