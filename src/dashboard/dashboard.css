@@ -89,9 +89,25 @@
   --dash-skeleton: #F9DBE8;
 }
 /* High contrast (Settings › Acessibilidade): stronger words and edges, on each look. */
+/* Preto e branco: keep information greys readable under the platform grayscale filter. */
+:root[data-mode="mono"] .dash {
+  --dash-blue: #b0b0b6;
+  --dash-blue-soft: rgba(176, 176, 182, 0.18);
+  --dash-purple: #c4c4ca;
+  --dash-purple-soft: rgba(196, 196, 202, 0.18);
+  --dash-pink: #d0d0d6;
+  --dash-pink-soft: rgba(208, 208, 214, 0.18);
+}
 :root[data-contrast="high"] .dash { --dash-border: #8A8A8F; --dash-text: #F2F2F2; --dash-muted: #CFCFCF; }
 :root[data-contrast="high"][data-theme="light"] .dash { --dash-border: #6B6B6B; --dash-text: #111111; --dash-muted: #2F2F2F; }
 :root[data-contrast="high"][data-mode="pink"] .dash { --dash-border: #9A4A72; --dash-text: #3A0A24; --dash-muted: #5E2346; --dash-ink: #3A0A24; --dash-bar: #3A0A24; }
+:root[data-contrast="high"][data-mode="mono"] .dash {
+  --dash-blue: #E6E6E6;
+  --dash-purple: #F0F0F0;
+  --dash-pink: #FFFFFF;
+  --dash-muted: #CFCFCF;
+  --dash-text: #F2F2F2;
+}
 
 /* ── The page ───────────────────────────────────────────────────────────────────────────── */
 /* HIMMIH social sizes and colours every heading and button under #root (index.css: `#root h1`,
@@ -599,7 +615,18 @@ a.dash-btn { text-decoration: none; }
 .dash-creator-community-name:not(#dash) {
   margin: 0; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 700; color: var(--dash-text);
 }
-.dash-creator-community-meta { color: var(--dash-muted); font-weight: 500; }
+/* Meta beside names: mix muted with text so Claro / Pink / mono keep ≥4.5:1 on cards. */
+.dash-creator-community-meta {
+  color: color-mix(in srgb, var(--dash-muted) 55%, var(--dash-text));
+  font-weight: 500;
+}
+.dash-creator .dash-row-desc,
+.dash-creator .dash-empty,
+.dash-creator .dash-card-desc {
+  color: color-mix(in srgb, var(--dash-muted) 55%, var(--dash-text));
+}
+.dash-conexoes-need-row { border-bottom: 1px solid var(--dash-border); }
+.dash-conexoes-need-row:last-child { border-bottom: 0; }
 .dash-creator-community-text {
   margin: 0; font-size: calc(13px * var(--a11y-text, 1)); color: var(--dash-text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

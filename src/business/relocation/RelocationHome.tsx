@@ -21,8 +21,9 @@ type CreateStep = 'closed' | 'choose' | 'manual' | 'link-pick';
 /**
  * Conexões → Ligações: Painel de Viagem invites and relocation cases (DashKit).
  * When `embedded`, the Conexões shell already draws the page chrome.
+ * When `listFocus`, the overview metrics/charts stay on the Conexões overview tab.
  */
-export function RelocationHome({ embedded = false }: { embedded?: boolean } = {}) {
+export function RelocationHome({ embedded = false, listFocus = false }: { embedded?: boolean; listFocus?: boolean } = {}) {
   const { organization, can } = useBusiness();
   const { t } = useBusinessT();
   const navigate = useNavigate();
@@ -162,67 +163,71 @@ export function RelocationHome({ embedded = false }: { embedded?: boolean } = {}
       <ErrorNote message={cases.error ?? linkError} onRetry={() => { cases.reload(); summary.reload(); setLinkError(null); }} />
 
       <DashGrid>
-        <DashCluster span={4}>
-          <DashCard index={next()} lift tone="accent" title={t('relocation.stat.open')}
-            action={<span className="dash-icon-btn" aria-hidden="true"><Scale className="h-4 w-4" /></span>}>
-            <DashFigure value={open} format={formatCount} small />
-            <p className="dash-card-desc">{t('relocation.stat.openHint', { onHold, closed })}</p>
-          </DashCard>
-          <DashCard index={next()} lift title={t('relocation.stat.linked')}
-            action={<span className="dash-icon-btn" aria-hidden="true"><Users className="h-4 w-4" /></span>}>
-            <DashFigure value={stats.linked} format={formatCount} small />
-            <p className="dash-card-desc">{t('relocation.stat.linkedHint', { invited: stats.invited })}</p>
-          </DashCard>
-          <DashCard index={next()} lift tone={overdue > 0 ? 'accent' : 'default'} title={t('relocation.stat.tasks')}
-            action={<span className="dash-icon-btn" aria-hidden="true"><CalendarClock className="h-4 w-4" /></span>}>
-            <DashFigure value={stats.open_tasks} format={formatCount} small />
-            <p className="dash-card-desc">{t('relocation.stat.tasksHint', { overdue })}</p>
-          </DashCard>
-          <DashCard index={next()} lift title={t('relocation.stat.budget')}>
-            {stats.budget.currency
-              ? <p className="dash-figure dash-figure--sm">{money(stats.budget.total, stats.budget.currency)}</p>
-              : <p className="dash-figure dash-figure--text">—</p>}
-            <p className="dash-card-desc">
-              {stats.budget.other_currencies > 0
-                ? t('relocation.stat.budgetHint', { count: stats.budget.other_currencies })
-                : t('relocation.stat.budgetOpen')}
-            </p>
-          </DashCard>
-        </DashCluster>
+        {!listFocus && (
+          <>
+            <DashCluster span={4}>
+              <DashCard index={next()} lift tone="accent" title={t('relocation.stat.open')}
+                action={<span className="dash-icon-btn" aria-hidden="true"><Scale className="h-4 w-4" /></span>}>
+                <DashFigure value={open} format={formatCount} small />
+                <p className="dash-card-desc">{t('relocation.stat.openHint', { onHold, closed })}</p>
+              </DashCard>
+              <DashCard index={next()} lift title={t('relocation.stat.linked')}
+                action={<span className="dash-icon-btn" aria-hidden="true"><Users className="h-4 w-4" /></span>}>
+                <DashFigure value={stats.linked} format={formatCount} small />
+                <p className="dash-card-desc">{t('relocation.stat.linkedHint', { invited: stats.invited })}</p>
+              </DashCard>
+              <DashCard index={next()} lift tone={overdue > 0 ? 'accent' : 'default'} title={t('relocation.stat.tasks')}
+                action={<span className="dash-icon-btn" aria-hidden="true"><CalendarClock className="h-4 w-4" /></span>}>
+                <DashFigure value={stats.open_tasks} format={formatCount} small />
+                <p className="dash-card-desc">{t('relocation.stat.tasksHint', { overdue })}</p>
+              </DashCard>
+              <DashCard index={next()} lift title={t('relocation.stat.budget')}>
+                {stats.budget.currency
+                  ? <p className="dash-figure dash-figure--sm">{money(stats.budget.total, stats.budget.currency)}</p>
+                  : <p className="dash-figure dash-figure--text">—</p>}
+                <p className="dash-card-desc">
+                  {stats.budget.other_currencies > 0
+                    ? t('relocation.stat.budgetHint', { count: stats.budget.other_currencies })
+                    : t('relocation.stat.budgetOpen')}
+                </p>
+              </DashCard>
+            </DashCluster>
 
-        <DashCard span={4} index={next()} title={t('advocacia.casos.chartStages')} description={t('advocacia.casos.chartStagesBody')}>
-          {hasStages
-            ? <DashBars data={stageBars} label={t('advocacia.casos.chartStages')} format={formatCount} />
-            : <p className="dash-empty">{t('advocacia.casos.chartStagesEmpty')}</p>}
-        </DashCard>
+            <DashCard span={4} index={next()} title={t('advocacia.casos.chartStages')} description={t('advocacia.casos.chartStagesBody')}>
+              {hasStages
+                ? <DashBars data={stageBars} label={t('advocacia.casos.chartStages')} format={formatCount} />
+                : <p className="dash-empty">{t('advocacia.casos.chartStagesEmpty')}</p>}
+            </DashCard>
 
-        <DashCard span={4} index={next()} title={t('relocation.upcoming')} description={t('relocation.upcomingBody')}>
-          {stats.upcoming.length === 0 ? (
-            <p className="dash-empty">{t('advocacia.casos.upcomingEmpty')}</p>
-          ) : (
-            <ul className="dash-rows">
-              {stats.upcoming.map((item) => (
-                <li key={item.id}>
-                  <Link to={`/conexoes/casos/${item.id}`} className="dash-row">
-                    <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="dash-row-main">
-                      <span className="dash-row-title">{item.employee_name}</span>
-                      <span className="dash-row-desc">{countryName(item.destination_country)} · {formatDate(item.target_date)}</span>
-                    </span>
-                    <StageBadge stage={item.stage} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </DashCard>
+            <DashCard span={4} index={next()} title={t('relocation.upcoming')} description={t('relocation.upcomingBody')}>
+              {stats.upcoming.length === 0 ? (
+                <p className="dash-empty">{t('advocacia.casos.upcomingEmpty')}</p>
+              ) : (
+                <ul className="dash-rows">
+                  {stats.upcoming.map((item) => (
+                    <li key={item.id}>
+                      <Link to={`/conexoes/casos/${item.id}`} className="dash-row">
+                        <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="dash-row-main">
+                          <span className="dash-row-title">{item.employee_name}</span>
+                          <span className="dash-row-desc">{countryName(item.destination_country)} · {formatDate(item.target_date)}</span>
+                        </span>
+                        <StageBadge stage={item.stage} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </DashCard>
+          </>
+        )}
 
         {manage && needLink.length > 0 && (
           <DashCard span={12} index={next()} title={t('advocacia.casos.linkTitle')} description={t('advocacia.casos.linkBody')}>
             <Notice tone="info">{t('advocacia.casos.linkAutoHint')}</Notice>
             <ul className="dash-rows mt-3">
               {needLink.map((row) => (
-                <li key={row.id} className="flex flex-col gap-3 border-b border-biz-border px-1 py-3 last:border-0 sm:flex-row sm:items-start">
+                <li key={row.id} className="dash-conexoes-need-row flex flex-col gap-3 px-1 py-3 sm:flex-row sm:items-start">
                   <span className="dash-row-main min-w-0 flex-1">
                     <span className="dash-row-title">{row.employee_name}</span>
                     <span className="dash-row-desc">
