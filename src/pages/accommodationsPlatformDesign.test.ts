@@ -21,4 +21,11 @@ describe('accommodations directory matches platform chrome', () => {
     expect(page).not.toContain('bg-black');
     expect(page).not.toContain('bg-cta');
   });
+
+  it('puts the create control on the left beside Back (not on the right with search)', () => {
+    expect(page).toContain('left={session ? (');
+    expect(page).toContain('strokeWidth={4.5}');
+    expect(page).not.toContain('right={session');
+  });
 });
+

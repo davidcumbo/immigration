@@ -14,6 +14,7 @@ import { mediaSrc } from '../lib/platform';
 import { PROFILE_STORIES_PAGE, type ProfileStory } from '../lib/profileStoriesClient';
 import { useLanguage } from '../lib/LanguageContext';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
+import { StorySequenceCreateCard } from './StorySequenceCreateCard';
 import './profileStorySequence.css';
 
 function toLightboxStory(
@@ -173,6 +174,11 @@ export function ProfileStorySequence({
               </span>
             </button>
           ))}
+          <StorySequenceCreateCard
+            compact
+            className="profile-story-sequence-create"
+            guide="profile-story-sequence-create"
+          />
         </div>
 
         {showDesktopNav && (

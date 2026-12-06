@@ -696,6 +696,8 @@ const sw: Record<string, string> = {
   "storySequenceCollapse": "Funga mfululizo",
   "storySequenceExpand": "Onyesha mfululizo",
   "storySequenceTooMany": "Picha 8 za kwanza pekee zimeongezwa.",
+  "storySequenceCreateTitle": "Unda mlolongo wako wa picha",
+  "storySequenceCreateDesc": "na ufanye wakati wako ueneze.",
   "storySequenceMixed": "Chagua picha pekee (hadi 8), au video moja.",
   "storySequenceEmpty": "Chagua angalau picha au video moja.",
   "storySequenceNoImages": "Chagua picha za JPEG, PNG au WebP, au video ya MP4.",

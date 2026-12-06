@@ -17,6 +17,7 @@ import { recordRecEvent } from '../lib/recommendations/signals';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { shareSheet } from '../lib/shareSheet';
 import { filterActiveStories } from '../lib/storyExpiry';
+import { StorySequenceCreateCard } from './StorySequenceCreateCard';
 
 interface TurismoPost {
   id: string;
@@ -241,6 +242,7 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
               <span className="absolute bottom-3 right-3 rounded-full bg-black/65 px-2 py-1 text-xs font-bold text-white">{index + 1}/{authorStories.length}</span>
             </button>
           ))}
+          <StorySequenceCreateCard guide="feed-story-sequence-create" />
         </div>
       </div>
 

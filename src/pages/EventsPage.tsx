@@ -11,6 +11,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState } from '../components/ui/Surface';
 import { PageFilterBar, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
 import { EventsMeetupCard, EventsMeetupCreateCard, type EventsMeetupRow } from '../components/EventsMeetupCard';
+import { CreateCirclePlus } from '../components/ui/CreateCirclePlus';
 import '../components/ui/listRows.css';
 import '../components/eventsMeetup.css';
 import { queryKeys } from '../lib/queryKeys';
@@ -144,7 +145,7 @@ export function EventsPage() {
                 <h2>{t('eventsHappeningSoon') || t('upcomingEvents')}</h2>
                 {canCreate && (
                   <Link to="/eventos/criar" className="events-meetup-create" data-guide="events-create">
-                    <Plus size={15} aria-hidden />
+                    <Plus size={15} strokeWidth={4.5} aria-hidden />
                     {t('createEvent')}
                   </Link>
                 )}
@@ -174,7 +175,7 @@ export function EventsPage() {
                   ))}
                   <Link to="/eventos/criar" className="events-meetup-host-cta" data-testid="events-upcoming-create-cta">
                     <span className="events-meetup-host-cta-icon" aria-hidden>
-                      <Plus size={22} />
+                      <CreateCirclePlus />
                     </span>
                     <span className="events-meetup-host-cta-copy">
                       <p className="events-meetup-host-cta-title">{t('eventsHostEmptyTitle')}</p>
@@ -185,7 +186,7 @@ export function EventsPage() {
               ) : (
                 <Link to="/eventos/criar" className="events-meetup-host-cta" data-testid="events-upcoming-create-cta">
                   <span className="events-meetup-host-cta-icon" aria-hidden>
-                    <Plus size={22} />
+                    <CreateCirclePlus />
                   </span>
                   <span className="events-meetup-host-cta-copy">
                     <p className="events-meetup-host-cta-title">{t('eventsHostEmptyTitle')}</p>

@@ -182,6 +182,18 @@ export function AccommodationsPage() {
         <PageHeader
           backTo="/"
           title={t('accommodations')}
+          left={session ? (
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="ui-pill ui-pill--primary"
+              aria-label={t('postRoom')}
+              title={t('postRoom')}
+            >
+              <Plus size={18} strokeWidth={4.5} aria-hidden="true" />
+              <span className="ui-pill-label">{t('postRoom')}</span>
+            </button>
+          ) : undefined}
           search={{
             open: showSearch,
             value: searchTerm,
@@ -194,12 +206,6 @@ export function AccommodationsPage() {
             label: t('searchAccommodations') || 'Pesquisar',
             closeLabel: t('close') || 'Close',
           }}
-          right={session ? (
-            <button type="button" onClick={() => setShowCreateModal(true)} className="ui-pill ui-pill--primary">
-              <Plus size={18} aria-hidden="true" />
-              {t('postRoom')}
-            </button>
-          ) : undefined}
         />
         <div className="ui-list-page content-page">
           <FilterDialog title={t('filters') || 'Filtros'} triggerLabel={t('filters') || 'Filtros'}>

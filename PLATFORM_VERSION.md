@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.378** |
-| **Name** | **Open lupa: Back + Close/Search only** |
+| **Version** | **1.0.379** |
+| **Name** | **Create circles thick + and sequence invite** |
 | **Declared** | 2026-12-06
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.379 — Create circles thick + and sequence invite
+
+- Every accent create circle draws a thick + (same weight as Home create)
+- Turismo / profile story strips end with a create-sequence invite card
 
 ## 1.0.378 — Open lupa: Back + Close/Search only
 

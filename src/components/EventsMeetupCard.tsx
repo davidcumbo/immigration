@@ -7,7 +7,6 @@ import {
   Heart,
   Music,
   PartyPopper,
-  Plus,
   Tent,
   Users,
   type LucideIcon,
@@ -16,6 +15,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { formatCount } from '../lib/formatCount';
 import { mediaSrc } from '../lib/platform';
 import { placeFeedCoverSrc } from '../lib/placeFeedCover';
+import { CreateCirclePlus } from './ui/CreateCirclePlus';
 import './eventsMeetup.css';
 
 export type EventsMeetupRow = {
@@ -188,7 +188,7 @@ export function EventsMeetupCreateCard({ guide = 'events-create-rail' }: { guide
       data-guide={guide}
     >
       <span className="events-meetup-create-card-icon" aria-hidden>
-        <Plus size={22} />
+        <CreateCirclePlus />
       </span>
       <span>
         <p className="events-meetup-create-card-title">{t('eventsCreateOwnTitle')}</p>
