@@ -163,6 +163,15 @@
 .ui-bar {
   /* Same formula as contactProfile.css `--contact-toolbar-top`. */
   --ui-bar-sticky-top: max(0px, calc(env(safe-area-inset-top) - 10px));
+  /* Topic-chat HEADER glass — one definition for every page bar and the topic
+     header (topicChatSkin.css only overrides `--ui-bar-frost-base` to the topic
+     colour). Not the opaque black `--ui-glass-bar` strip.
+     Exceptions: Feed (`site-navbar`), Profile (`.contact-profile-toolbar`),
+     Group (`.group-bar`). */
+  --ui-bar-frost-base: var(--color-background);
+  --ui-bar-frost-mix: 35%;
+  --ui-bar-frost-solid: 88%;
+  --ui-bar-frost-blur: blur(3px);
   position: sticky;
   top: var(--ui-bar-sticky-top);
   z-index: 20;
@@ -175,14 +184,10 @@
      the bar 10px higher than /profile/edit at every width. */
   margin: var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) calc(-1 * var(--ui-gutter, 4px)) 18px;
   padding: 10px var(--ui-gutter, 4px);
-  /* Topic-chat header glass (topicChatSkin.css): light frost under the controls — not the
-     opaque black `--ui-glass-bar` strip. Buttons keep their own round glass (`.ui-control`).
-     Exceptions that keep their own chrome: Feed (`site-navbar`), Profile
-     (`.contact-profile-toolbar`), Group (`.group-bar` below). */
   color: var(--color-foreground);
-  background: color-mix(in srgb, var(--color-background) 35%, transparent);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+  background: color-mix(in srgb, var(--ui-bar-frost-base) var(--ui-bar-frost-mix), transparent);
+  -webkit-backdrop-filter: var(--ui-bar-frost-blur);
+  backdrop-filter: var(--ui-bar-frost-blur);
 }
 /* Group cover bar keeps its own chrome (topicChatSkin.css) — transparent over the picture. */
 body .ui-bar.group-bar {
@@ -190,14 +195,14 @@ body .ui-bar.group-bar {
 }
 @media (prefers-reduced-transparency: reduce) {
   .ui-bar:not(.group-bar) {
-    background: color-mix(in srgb, var(--color-background) 88%, transparent);
+    background: color-mix(in srgb, var(--ui-bar-frost-base) var(--ui-bar-frost-solid), transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .ui-bar:not(.group-bar) {
-    background: color-mix(in srgb, var(--color-background) 88%, transparent);
+    background: color-mix(in srgb, var(--ui-bar-frost-base) var(--ui-bar-frost-solid), transparent);
   }
 }
 @media (min-width: 768px) {
