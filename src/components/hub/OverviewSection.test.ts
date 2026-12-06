@@ -212,10 +212,10 @@ describe('the Creator Dashboard shell', () => {
     expect(host.querySelectorAll('.dash-creator-week-item')).toHaveLength(3);
     expect(host.textContent).toContain('hubCreatorWeekBookings');
     expect(host.querySelector('.dash-creator-week')?.textContent).not.toContain('comments');
-    // Period metrics (4) + Pending from Análises (1) — Views/Engagement/Companions not duplicated below.
-    expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(5);
+    // Period metrics only (4) — Pending is a funnel row, not a standalone card.
+    expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(4);
     expect(host.querySelector('.dash-creator-analytics-extra')).not.toBeNull();
-    expect(host.querySelector('.dash-creator-metric--pending')?.textContent).toContain('bookingStatusPending');
+    expect(host.querySelector('.dash-creator-metric--pending')).toBeNull();
     expect(host.textContent).toContain('hubBookingsByMonth');
     expect(host.textContent).toContain('hubRating');
     expect(host.textContent).toContain('hubDashConfirmRate');

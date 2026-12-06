@@ -476,10 +476,6 @@ a.dash-btn { text-decoration: none; }
 .dash-creator-analytics-extra {
   display: flex; flex-direction: column; gap: 10px; margin-top: 12px; min-width: 0;
 }
-.dash-creator-metric--pending.is-accent {
-  border-color: color-mix(in srgb, var(--dash-accent) 55%, var(--dash-border));
-  background: color-mix(in srgb, var(--dash-accent) 14%, var(--dash-card));
-}
 .dash-creator-analytics-card {
   padding: 14px;
   background: var(--dash-card);

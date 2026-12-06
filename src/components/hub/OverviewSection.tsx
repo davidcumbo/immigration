@@ -505,16 +505,10 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
             ))}
           </div>
 
-          {/* Análises tools that were only on the dedicated page — Pending, Marcações/mês, Avaliação.
-              Views / Interação / Companheiros already live in the period metrics above: do not repeat them. */}
+          {/* Análises tools on the main panel — Marcações/mês, Avaliação, confirm-rate, funnel.
+              Views / Interação / Companheiros already live in the period metrics above: do not repeat them.
+              Pending stays only as a funnel row (not a standalone card above Marcações por mês). */}
           <div className="dash-creator-analytics-extra">
-            <div className={`dash-creator-metric dash-creator-metric--pending${stats && stats.bookings_pending > 0 ? ' is-accent' : ''}`}>
-              <p className="dash-creator-metric-label">{t('bookingStatusPending')}</p>
-              {stats ? (
-                <p className="dash-creator-metric-value">{number(stats.bookings_pending)}</p>
-              ) : skeleton}
-            </div>
-
             <div className="dash-card dash-creator-analytics-card">
               <div className="dash-card-head">
                 <h3 className="dash-card-title">{t('hubBookingsByMonth')}</h3>

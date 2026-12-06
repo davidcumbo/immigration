@@ -63,7 +63,6 @@ describe('specialist Creator Dashboard layout', () => {
 
   it('hosts Análises tools on the main panel without repeating Views / Engagement / Companions', () => {
     expect(overview).toContain('dash-creator-analytics-extra');
-    expect(overview).toContain('bookingStatusPending');
     expect(overview).toContain('hubBookingsByMonth');
     expect(overview).toContain('hubRating');
     expect(overview).toContain('hubDashConfirmRate');
@@ -73,10 +72,13 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('monthBars');
     expect(overview).toContain('confirmedShare');
     expect(overview).toContain('funnelTop');
+    // Pending is only a funnel row, not a standalone card above Marcações por mês.
+    expect(overview).not.toContain('dash-creator-metric--pending');
+    expect(overview.indexOf('hubBookingsByMonth')).toBeLessThan(overview.indexOf('bookingStatusPending'));
     // Keep the block before Última publicação (content section).
     expect(overview.indexOf('dash-creator-analytics-extra')).toBeLessThan(overview.indexOf('hub-creator-content'));
     expect(css).toContain('.dash-creator-analytics-extra');
-    expect(css).toContain('.dash-creator-metric--pending');
+    expect(css).not.toContain('.dash-creator-metric--pending');
   });
 
   it('keeps compact Latest post beside Views / engagement / follows cards (no earnings, Short cover, no action buttons)', () => {
