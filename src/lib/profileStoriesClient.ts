@@ -9,7 +9,7 @@ import { platformUrl } from './platform';
 /** First paint on the profile — only this many thumbs are fetched. */
 export const PROFILE_STORIES_PAGE = 4;
 /** Hard ceiling for the profile sequence (Worker max is 24). */
-export const PROFILE_STORIES_LIMIT = 12;
+export const PROFILE_STORIES_LIMIT = 20;
 
 export interface ProfileStory {
   id: string;

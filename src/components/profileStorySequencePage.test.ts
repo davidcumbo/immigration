@@ -6,7 +6,7 @@ import { PROFILE_STORIES_PAGE, PROFILE_STORIES_LIMIT } from '../lib/profileStori
 describe('profile story sequence paging', () => {
   it('loads every live thumb up to the ceiling on profile open', () => {
     expect(PROFILE_STORIES_PAGE).toBe(4);
-    expect(PROFILE_STORIES_LIMIT).toBe(12);
+    expect(PROFILE_STORIES_LIMIT).toBe(20);
     const page = readSource('src/pages/ProfilePage.tsx');
     expect(page).toContain('PROFILE_STORIES_LIMIT');
     expect(page).toMatch(/fetchProfileStories\([^)]*PROFILE_STORIES_LIMIT/);
