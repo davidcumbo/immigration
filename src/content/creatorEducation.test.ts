@@ -86,7 +86,7 @@ describe('creator education content', () => {
     }
   });
 
-  it('teaches YouTube / dual-platform growth and HIMMIH TRIP as the home of creativity', () => {
+  it('teaches the real YouTube publish flow, dual-platform growth and views from HIMMIH TRIP', () => {
     for (const lang of LANGS) {
       const section = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'external_videos');
       const intro = plainText(CREATOR_EDUCATION[lang].intro).toLowerCase();
@@ -99,16 +99,32 @@ describe('creator education content', () => {
       expect(/youtube/.test(intro), `${lang} intro must mention YouTube`).toBe(true);
       expect(/youtube/.test(blob), `${lang} external_videos must name YouTube`).toBe(true);
       expect(
+        /link|enlace|lien|kiungo/.test(blob),
+        `${lang} external_videos must teach publishing by link (not a file upload)`,
+      ).toBe(true);
+      expect(
+        /hashtag|frase de direção|route phrase|frase de dirección|phrase de direction|sentensi ya mwelekeo/.test(blob),
+        `${lang} external_videos must require hashtags and route phrase`,
+      ).toBe(true);
+      expect(
+        /não pode ser editada|cannot be edited|no puede editarse|ne peut pas être modifiée|haliwezi kuhaririwa/.test(blob),
+        `${lang} external_videos must warn video posts are not editable`,
+      ).toBe(true);
+      expect(
         /duas plataformas|two platforms|deux plateformes|dos plataformas|majukwaa mawili/.test(blob),
         `${lang} external_videos must teach dual-platform growth`,
       ).toBe(true);
       expect(
-        /confiança|trust|confiance|confianza|uaminifu/.test(blob),
-        `${lang} external_videos must link to trust expansion`,
+        /diferencial|differentiator|différentiel|tofauti/.test(blob),
+        `${lang} external_videos must state the HIMMIH TRIP differentiator`,
       ).toBe(true);
       expect(
-        /ganhos|earnings|gains|ganancias|mapato|receita|revenue|revenu|ingreso/.test(blob),
-        `${lang} external_videos must mention outside earnings`,
+        /visualiza|views|vues|mitazamo/.test(blob),
+        `${lang} external_videos must teach YouTube views from HIMMIH TRIP`,
+      ).toBe(true);
+      expect(
+        /ganhos|earnings|gains|ganancias|mapato/.test(blob),
+        `${lang} external_videos must mention earnings`,
       ).toBe(true);
       expect(
         /melhor lugar|best place|meilleur endroit|mejor lugar|sehemu bora/.test(blob),
