@@ -54,4 +54,12 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('visibleMonetize');
     expect(overview).toContain('visibleOther');
   });
+
+  it('previews the latest post with a lightweight helper (image / video still / text), never an empty media box', () => {
+    expect(overview).toContain('hubLatestPostPreview');
+    expect(overview).toContain("latestPreview?.kind === 'image'");
+    expect(overview).toContain("latestPreview?.kind === 'video'");
+    expect(overview).toContain("latestPreview?.kind === 'text'");
+    expect(overview).not.toContain('mediaSrc(latest.image_url)');
+  });
 });

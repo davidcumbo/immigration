@@ -528,8 +528,16 @@ a.dash-btn { text-decoration: none; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .dash-creator-latest-media {
-  flex: 1 1 auto; min-height: 96px; border-radius: 10px; background:
-    linear-gradient(145deg, var(--dash-blue-soft), var(--dash-purple-soft) 45%, var(--dash-pink-soft));
+  display: block; flex: 0 0 auto; width: 100%; aspect-ratio: 16 / 10; max-height: 120px;
+  object-fit: cover; border-radius: 10px; background: var(--dash-card);
+}
+.dash-creator-latest-media--text {
+  display: flex; align-items: flex-end; padding: 10px 12px;
+  background: color-mix(in srgb, var(--dash-blue-soft) 70%, var(--dash-card));
+}
+.dash-creator-latest-media--text span {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: calc(12px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.35; color: var(--dash-text);
 }
 .dash-creator-latest-foot {
   display: flex; align-items: center; gap: 6px; font-size: calc(12px * var(--a11y-text, 1)); color: var(--dash-muted);

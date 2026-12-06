@@ -14,8 +14,8 @@ import { HUB_SECTIONS, fetchHubAnalytics, fetchHubFinance, fetchHubOverview, hub
 import { fetchMyServices, type MyServices } from '../../lib/serviceCatalog';
 import { fillCopy } from '../../lib/bookingTime';
 import { formatMoney } from '../../lib/money';
-import { mediaSrc } from '../../lib/platform';
 import { formatRelativeTime } from '../../lib/utils';
+import { hubLatestPostPreview } from '../../lib/hubLatestPostPreview';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { HUB_SECTION_META } from './hubSections';
 import { Avatar } from '../Avatar';
@@ -220,6 +220,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
 
   const unanswered = stats?.unanswered_comments ?? 0;
   const latest = stats?.latest_post ?? null;
+  const latestPreview = hubLatestPostPreview(latest);
 
   const monetizeCards = [
     {
@@ -465,9 +466,36 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
                   ? (latest.title || latest.content || t('hubCreatorOpenLatest'))
                   : t('hubCreatorNoPostsYet')}
               </p>
-              {latest?.image_url
-                ? <img src={mediaSrc(latest.image_url)} alt="" className="dash-creator-latest-media" style={{ objectFit: 'cover', width: '100%' }} />
-                : <div className="dash-creator-latest-media" aria-hidden="true" />}
+              {latestPreview?.kind === 'image' && (
+                <img
+                  src={latestPreview.src}
+                  alt=""
+                  className="dash-creator-latest-media"
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              {latestPreview?.kind === 'video' && (
+                <img
+                  src={latestPreview.src}
+                  srcSet={latestPreview.srcSet}
+                  sizes="160px"
+                  alt=""
+                  className="dash-creator-latest-media"
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              {latestPreview?.kind === 'background' && (
+                <div className="dash-creator-latest-media" style={{ background: latestPreview.css }} aria-hidden="true" />
+              )}
+              {latestPreview?.kind === 'text' && (
+                <div className="dash-creator-latest-media dash-creator-latest-media--text" aria-hidden="true">
+                  <span>{latestPreview.excerpt}</span>
+                </div>
+              )}
             </div>
             <div className="dash-creator-latest-foot">
               <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

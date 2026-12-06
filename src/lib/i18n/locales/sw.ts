@@ -4517,7 +4517,7 @@ const sw: Record<string, string> = {
   "hubCreatorEarningsHint": "Kupata PanfiloCoins kutokana na maudhui (machapisho, Shorts, miongozo) bado hakupo. Kutakapokuwepo, kiasi kinachosubiri na kinachopatikana kitaonekana hapa — hakuna kinachokadiriwa kwa sasa.",
   "hubAnalyticsDesc": "Vipimo tu ambavyo jukwaa linavipima kweli leo.",
   "hubFunnel": "Njia ya kuwa mteja",
-  "hubFunnelFollowers": "Wafuasi",
+  "hubFunnelFollowers": "Wandani",
   "hubFunnelClients": "Wateja",
   "hubFunnelBookings": "Nafasi zilizowekwa",
   "hubFunnelApproved": "Zimethibitishwa",

@@ -109,7 +109,7 @@ const ANALYTICS = {
     likes_count: 1,
     comments_count: 2,
     views_count: 5,
-  },
+  }, // no image → text tile preview (hubLatestPostPreview)
   unanswered_comment_rows: [
     {
       id: 'c-1',
@@ -210,6 +210,8 @@ describe('the Creator Dashboard shell', () => {
     expect(host.querySelectorAll('.dash-creator-week-item')).toHaveLength(3);
     expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(4);
     expect(host.querySelector('.dash-creator-content')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-latest-media--text')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-latest-media--text')?.textContent).toContain('Massive Terminal');
     expect(host.querySelector('.dash-creator-rail')).not.toBeNull();
     expect(host.querySelector('.dash-creator-other')).not.toBeNull();
     expect(host.textContent).toContain('€');
