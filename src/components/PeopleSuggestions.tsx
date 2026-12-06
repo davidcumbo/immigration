@@ -9,7 +9,7 @@ import { markPeopleSuggestionsSeen, type SuggestedPerson } from '../lib/peopleSu
 import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 import { recordImpressions, recordRecEvent } from '../lib/recommendations/signals';
 import { mediaSrc } from '../lib/platform';
-import { FEED_SIDE_INSET_X } from '../lib/feedSideInset';
+import { FEED_SUGGESTION_INSET_X } from '../lib/feedSideInset';
 
 interface SuggestionsProps {
   people: SuggestedPerson[];
@@ -201,12 +201,12 @@ export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, p
   if (!people.length) return null;
   return (
     <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-xl bg-background py-3 text-foreground">
-      <div className={`mb-2 flex items-center justify-between gap-3 ${FEED_SIDE_INSET_X}`}>
+      <div className={`mb-2 flex items-center justify-between gap-3 ${FEED_SUGGESTION_INSET_X}`}>
         <h2 id={titleId} className="text-base font-bold">{t('peopleSuggestionsTitle')}</h2>
         <Link to="/people" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>
       </div>
-      {/* Same lateral inset as PostCard content (lib/feedSideInset.ts). */}
-      <ul className={`suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain ${FEED_SIDE_INSET_X} pb-1 sm:gap-3`}>
+      {/* Same lateral inset as Notifications page chrome (`mx-4` / FEED_SUGGESTION_INSET). */}
+      <ul className={`suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain ${FEED_SUGGESTION_INSET_X} pb-1 sm:gap-3`}>
         {people.map((person, index) => <SuggestedPersonCard key={person.id} person={person} priority={priority && index < 3} feedStyle={feedStyle} onDismiss={onDismiss} dismissingId={dismissingId} />)}
       </ul>
     </section>
