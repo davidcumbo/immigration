@@ -43,8 +43,8 @@ export function RelocationHome() {
     setCreateStep('choose');
   }
 
-  function closeCreate() {
-    if (linkBusy) return;
+  function closeCreate(force = false) {
+    if (linkBusy && !force) return;
     setCreateStep('closed');
     setLinkPerson(null);
     setLinkError(null);
@@ -56,13 +56,18 @@ export function RelocationHome() {
       p_case_id: null,
       p_case: caseInputToJson(input),
     });
-    closeCreate();
+    closeCreate(true);
     navigate(`/advocacia/casos/${created.id}`);
   }
 
   /** @ search → case + invite in one step (no form). Person fields fill when they accept. */
   async function openFromPerson() {
     if (!linkPerson || linkBusy || !organization) return;
+    // Refuse a crafted / stale pick before it hits the Worker.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(linkPerson.id)) {
+      setLinkError(t('error.generic'));
+      return;
+    }
     setLinkBusy(true);
     setLinkError(null);
     try {
@@ -70,7 +75,7 @@ export function RelocationHome() {
         p_org_id: organization.id,
         p_user_id: linkPerson.id,
       });
-      closeCreate();
+      closeCreate(true);
       navigate(`/advocacia/casos/${created.id}`);
     } catch (err) {
       setLinkError(err instanceof Error ? err.message : t('error.generic'));
@@ -81,6 +86,10 @@ export function RelocationHome() {
 
   async function sendLink(caseId: string, person: BizPersonHit) {
     if (linkBusy) return;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(person.id)) {
+      setLinkError(t('error.generic'));
+      return;
+    }
     setLinkBusy(true);
     setLinkError(null);
     try {

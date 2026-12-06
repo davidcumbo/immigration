@@ -45,8 +45,14 @@ begin
 
   v_origin := public.paths_resolve_country(jp.origin_country);
   v_dest := public.paths_resolve_country(jp.destination_country);
-  v_city := nullif(btrim(jp.current_city), '');
-  v_role := nullif(btrim(jp.current_job_title), '');
+  v_city := left(nullif(btrim(jp.current_city), ''), 120);
+  v_role := left(nullif(btrim(jp.current_job_title), ''), 120);
+  if v_name is not null and v_name ~* '(https?://|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})' then
+    v_name := null;
+  end if;
+  if v_role is not null and v_role ~* '(https?://|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})' then
+    v_role := null;
+  end if;
 
   update public.organization_relocation_cases set
     employee_name = case
@@ -79,6 +85,56 @@ $$;
 
 revoke all on function public.business_relocation_sync_visible_fields_from_journey(uuid) from public, anon, authenticated;
 
+-- Shared invite gates: blocks, self, duplicates, quotas (keeps the desk from flooding).
+create or replace function public.business_relocation_invite_guard(
+  p_org_id uuid,
+  p_user_id uuid,
+  p_creating_case boolean default false
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  if p_user_id is null then
+    raise exception 'business: enter a HIMMIH username' using errcode = '22023';
+  end if;
+  if p_user_id = auth.uid() then
+    raise exception 'business: you cannot invite yourself' using errcode = '22023';
+  end if;
+  if public.users_are_blocked(auth.uid(), p_user_id)
+     or public.business_account_blocked(p_user_id) then
+    raise exception 'business: this person cannot be invited' using errcode = '42501';
+  end if;
+  -- Serialize create+invite for the same org+person so double-clicks cannot open two cases.
+  perform pg_advisory_xact_lock(hashtext('biz-reloc-invite'), hashtext(p_org_id::text || ':' || p_user_id::text));
+
+  if coalesce(p_creating_case, false)
+     and (select count(*) from public.organization_relocation_cases c
+            where c.organization_id = p_org_id and c.status <> 'closed') >= 200 then
+    raise exception 'business: this organization has reached its open case limit' using errcode = '54000';
+  end if;
+  if (select count(*) from public.organization_relocation_cases c
+        where c.organization_id = p_org_id
+          and c.invited_at is not null
+          and c.invited_at > now() - interval '1 hour') >= 30 then
+    raise exception 'business: too many invitations, try again later' using errcode = '54000';
+  end if;
+  if exists (
+    select 1 from public.organization_relocation_cases c
+     where c.organization_id = p_org_id
+       and c.employee_user_id = p_user_id
+       and c.link_status in ('invited', 'linked')
+       and c.status <> 'closed'
+  ) then
+    raise exception 'business: this person already has an open case' using errcode = '22023';
+  end if;
+end;
+$$;
+
+revoke all on function public.business_relocation_invite_guard(uuid, uuid, boolean) from public, anon, authenticated;
+
 -- Create case from a HIMMIH person + send the invite in one step (no form).
 create or replace function public.business_relocation_open_from_person(
   p_org_id uuid,
@@ -98,14 +154,13 @@ declare
   v_dest text;
   v_city text;
   v_role text;
+  v_target date;
   v_case_id uuid;
   v_org_name text;
+  v_has_journey boolean := false;
 begin
   perform public.business_relocation_require(p_org_id, 'relocation.manage');
-
-  if p_user_id is null then
-    raise exception 'business: enter a HIMMIH username' using errcode = '22023';
-  end if;
+  perform public.business_relocation_invite_guard(p_org_id, p_user_id, true);
 
   select p.id, lower(p.username),
          coalesce(nullif(btrim(p.full_name), ''), nullif(btrim(p.username), ''))
@@ -117,19 +172,28 @@ begin
   if v_user is null then
     raise exception 'business: no HIMMIH account with that username' using errcode = 'P0002';
   end if;
-  if v_name is null or char_length(v_name) < 2 then
-    v_name := coalesce(v_username, 'Member');
+
+  -- Labels only: never store links or e-mail addresses (table check + safe fallback).
+  if v_name is null or char_length(v_name) < 2
+     or (v_name ~* '(https?://|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})') then
+    v_name := coalesce(nullif(v_username, ''), 'Member');
   end if;
   v_name := left(v_name, 120);
 
   select * into jp from public.journey_profiles where id = v_user;
-  if found then
+  v_has_journey := found;
+  if v_has_journey then
     v_origin := public.paths_resolve_country(jp.origin_country);
     v_dest := public.paths_resolve_country(jp.destination_country);
-    v_city := nullif(btrim(jp.current_city), '');
+    v_city := left(nullif(btrim(jp.current_city), ''), 120);
     v_role := left(nullif(btrim(jp.current_job_title), ''), 120);
-    if nullif(btrim(jp.full_name), '') is not null then
+    v_target := jp.travel_date;
+    if nullif(btrim(jp.full_name), '') is not null
+       and nullif(btrim(jp.full_name), '') !~* '(https?://|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})' then
       v_name := left(nullif(btrim(jp.full_name), ''), 120);
+    end if;
+    if v_role is not null and v_role ~* '(https?://|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})' then
+      v_role := null;
     end if;
   end if;
 
@@ -138,7 +202,7 @@ begin
     target_date, employee_user_id, link_status, invited_at, created_by
   ) values (
     p_org_id, v_name, v_role, v_origin, v_dest, v_city,
-    jp.travel_date, v_user, 'invited', now(), auth.uid()
+    v_target, v_user, 'invited', now(), auth.uid()
   )
   returning id into v_case_id;
 
@@ -153,11 +217,11 @@ begin
     jsonb_build_object('user_id', v_user)
   );
 
-  select o.name into v_org_name from public.organizations o where o.id = p_org_id;
+  select left(o.name, 120) into v_org_name from public.organizations o where o.id = p_org_id;
   perform public.business_relocation_notify(
     v_user,
-    v_org_name || ' quer acompanhar a tua relocação',
-    'A organização ' || v_org_name || ' convidou-te a partilhar o progresso do teu plano (etapa e tarefas concluídas). Nada é partilhado até aceitares; podes recusar ou revogar quando quiseres.',
+    coalesce(v_org_name, 'Organization') || ' quer acompanhar a tua relocação',
+    'A organização ' || coalesce(v_org_name, '') || ' convidou-te a partilhar o progresso do teu plano (etapa e tarefas concluídas). Nada é partilhado até aceitares; podes recusar ou revogar quando quiseres.',
     '/relocation',
     'relocation-invite:' || v_case_id::text || ':' || gen_random_uuid()::text
   );
@@ -271,24 +335,17 @@ $$;
 revoke all on function public.business_relocation_save_case(uuid, uuid, jsonb) from public, anon;
 grant execute on function public.business_relocation_save_case(uuid, uuid, jsonb) to authenticated;
 
--- Desk list mirrors person fields before drawing so account edits show without opening each case.
+-- Desk list stays read-only and lock-free (live sync runs on get_case only) so the
+-- list never stalls under FOR UPDATE while many linked cases refresh.
 create or replace function public.business_relocation_list_cases(p_org_id uuid, p_status text default null)
-returns jsonb language plpgsql security definer
+returns jsonb language plpgsql stable security definer
 set search_path = pg_catalog, public
 as $$
-declare
-  r record;
 begin
   perform public.business_relocation_require(p_org_id, 'relocation.read');
-  for r in
-    select c.id
-      from public.organization_relocation_cases c
-     where c.organization_id = p_org_id
-       and c.link_status = 'linked'
-       and c.status <> 'closed'
-  loop
-    perform public.business_relocation_sync_visible_fields_from_journey(r.id);
-  end loop;
+  if p_status is not null and p_status <> all (array['open', 'on_hold', 'closed']) then
+    raise exception 'business: some of the information is not valid' using errcode = '22023';
+  end if;
   return coalesce((
     select jsonb_agg(public.business_relocation_case_json(c, false)
            order by case c.status when 'open' then 0 when 'on_hold' then 1 else 2 end, c.target_date nulls last, c.updated_at desc)
@@ -300,3 +357,101 @@ $$;
 
 revoke all on function public.business_relocation_list_cases(uuid, text) from public, anon;
 grant execute on function public.business_relocation_list_cases(uuid, text) to authenticated;
+
+-- Harden invite-on-existing-case with the same gates (no new case quota).
+create or replace function public.business_relocation_invite_employee(
+  p_org_id uuid,
+  p_case_id uuid,
+  p_username text default null,
+  p_user_id uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_case public.organization_relocation_cases%rowtype;
+  v_username text := lower(btrim(coalesce(p_username, '')));
+  v_user uuid;
+  v_org_name text;
+begin
+  perform public.business_relocation_require(p_org_id, 'relocation.manage');
+
+  if left(v_username, 1) = '@' then
+    v_username := substr(v_username, 2);
+  end if;
+
+  if p_user_id is not null then
+    select p.id, lower(p.username)
+      into v_user, v_username
+      from public.profiles p
+     where p.id = p_user_id
+       and not coalesce(p.is_banned, false)
+       and coalesce(p.status, 'active') = 'active';
+    if v_user is null then
+      raise exception 'business: no HIMMIH account with that username' using errcode = 'P0002';
+    end if;
+  else
+    if v_username !~ '^[a-z0-9_.]{2,40}$' then
+      raise exception 'business: enter a HIMMIH username' using errcode = '22023';
+    end if;
+    select p.id into v_user
+      from public.profiles p
+     where lower(p.username) = v_username
+       and not coalesce(p.is_banned, false)
+       and coalesce(p.status, 'active') = 'active';
+    if v_user is null then
+      raise exception 'business: no HIMMIH account with that username' using errcode = 'P0002';
+    end if;
+  end if;
+
+  perform public.business_relocation_invite_guard(p_org_id, v_user, false);
+
+  select * into v_case
+    from public.organization_relocation_cases c
+   where c.id = p_case_id and c.organization_id = p_org_id
+   for update;
+  if v_case.id is null then
+    raise exception 'business: not found' using errcode = 'P0002';
+  end if;
+  if v_case.status = 'closed' then
+    raise exception 'business: this case is closed' using errcode = '22023';
+  end if;
+  if v_case.link_status in ('invited', 'linked') then
+    raise exception 'business: this case is already linked to a HIMMIH account' using errcode = '22023';
+  end if;
+
+  select left(o.name, 120) into v_org_name from public.organizations o where o.id = p_org_id;
+
+  update public.organization_relocation_cases
+     set employee_user_id = v_user,
+         link_status = 'invited',
+         invited_at = now(),
+         linked_at = null,
+         updated_at = now()
+   where id = v_case.id;
+
+  perform public.business_relocation_event(
+    v_case.id, p_org_id, 'invited', null, coalesce(nullif(v_username, ''), v_user::text)
+  );
+  perform public.business_relocation_notify(
+    v_user,
+    coalesce(v_org_name, 'Organization') || ' quer acompanhar a tua relocação',
+    'A organização ' || coalesce(v_org_name, '') || ' convidou-te a partilhar o progresso do teu plano (etapa e tarefas concluídas). Nada é partilhado até aceitares; podes recusar ou revogar quando quiseres.',
+    '/relocation',
+    'relocation-invite:' || v_case.id::text || ':' || gen_random_uuid()::text
+  );
+  perform public.business_audit(
+    'relocation.employee_invited',
+    p_org_id,
+    'relocation_case',
+    v_case.id,
+    jsonb_build_object('user_id', v_user)
+  );
+  return public.business_relocation_get_case(p_org_id, v_case.id);
+end;
+$$;
+
+revoke all on function public.business_relocation_invite_employee(uuid, uuid, text, uuid) from public, anon;
+grant execute on function public.business_relocation_invite_employee(uuid, uuid, text, uuid) to authenticated;

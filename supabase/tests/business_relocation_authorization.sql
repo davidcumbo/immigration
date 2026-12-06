@@ -215,11 +215,13 @@ select pg_temp.check((select count(*) from public.notifications n where n.user_i
 
 -- ── 7. Open from person: case + invite in one step (no form / destination may be null) ──
 select pg_temp.act('H'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.business_relocation_open_from_person(%L, %L)$q$, pg_temp.id('OA'), pg_temp.id('H')), 'you cannot invite yourself');
 select set_config('test.C_OPEN', (public.business_relocation_open_from_person(pg_temp.id('OA'), pg_temp.id('F')) ->> 'id'), false);
 select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) ->> 'link_status') = 'invited', 'open_from_person invites');
 select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) -> 'employee' ->> 'id') = pg_temp.id('F')::text, 'open_from_person attaches the person');
 select pg_temp.check(char_length(public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) ->> 'employee_name') >= 2, 'open_from_person seeds a name');
 select pg_temp.check((select c.destination_country is null from public.organization_relocation_cases c where c.id = pg_temp.id('C_OPEN')), 'open_from_person allows a null destination until the plan or org fills it');
+select pg_temp.expect_error(format($q$select public.business_relocation_open_from_person(%L, %L)$q$, pg_temp.id('OA'), pg_temp.id('F')), 'already has an open case');
 reset role;
 select pg_temp.check((select count(*) from public.notifications n where n.user_id = pg_temp.id('F') and n.type = 'relocation_case' and n.link_path = '/relocation') = 1, 'open_from_person notifies the person');
 
