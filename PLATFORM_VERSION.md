@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.372** |
-| **Name** | **Hidden CHAT DE EVENTO shell** |
+| **Version** | **1.0.373** |
+| **Name** | **Events page meetup cards** |
 | **Declared** | 2026-12-06
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.373 — Events page meetup cards
+
+- `/eventos` uses photo meetup cards (date overlay, category mark, going + spots left)
+- “Em breve” horizontal rail for the nearest upcoming events; completed stay in a stack
+- Create control is a header pill (leaders/admins); empty host CTA when the rail has nothing
 
 ## 1.0.372 — Hidden CHAT DE EVENTO shell
 
