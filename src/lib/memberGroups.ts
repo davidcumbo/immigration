@@ -22,7 +22,17 @@ export async function fetchMemberGroups(userId: string, limit?: number): Promise
   const { data, error } = await (limit === undefined ? query : query.limit(limit));
   if (error) throw error;
   // Hidden platform shells (CHAT DE EVENTO) never appear in Meus Grupos / profile.
-  return (data ?? [])
-    .map((row) => row.group)
-    .filter((group): group is MemberGroup => Boolean(group?.id) && !group.system_key);
+  const groups: MemberGroup[] = [];
+  for (const row of data ?? []) {
+    const group = row.group;
+    if (!group?.id || group.system_key) continue;
+    groups.push({
+      id: group.id,
+      name: group.name,
+      flag: group.flag,
+      host_country_code: group.host_country_code,
+      system_key: group.system_key,
+    });
+  }
+  return groups;
 }

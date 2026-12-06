@@ -5528,6 +5528,7 @@ export type Database = {
           created_at: string | null
           created_by: string | null
           description: string | null
+          event_id: string | null
           flag: string | null
           host_country_code: string | null
           id: string
@@ -5535,6 +5536,7 @@ export type Database = {
           members_count: number | null
           name: string | null
           origin_country_code: string | null
+          system_key: string | null
         }
         ComputedFields: never
         Insert: {
@@ -5546,6 +5548,7 @@ export type Database = {
           created_at?: string | null
           created_by?: string | null
           description?: string | null
+          event_id?: string | null
           flag?: string | null
           host_country_code?: string | null
           id?: string
@@ -5553,6 +5556,7 @@ export type Database = {
           members_count?: number | null
           name?: string | null
           origin_country_code?: string | null
+          system_key?: string | null
         }
         Update: {
           banner_url?: string | null
@@ -5563,6 +5567,7 @@ export type Database = {
           created_at?: string | null
           created_by?: string | null
           description?: string | null
+          event_id?: string | null
           flag?: string | null
           host_country_code?: string | null
           id?: string
@@ -5570,6 +5575,7 @@ export type Database = {
           members_count?: number | null
           name?: string | null
           origin_country_code?: string | null
+          system_key?: string | null
         }
         Relationships: [
           {
@@ -5577,6 +5583,13 @@ export type Database = {
             columns: ["community_id"]
             isOneToOne: false
             referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_groups_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
             referencedColumns: ["id"]
           },
           {
@@ -8006,6 +8019,7 @@ export type Database = {
           created_at: string | null
           created_by: string
           deleted_at: string | null
+          event_id: string | null
           expires_at: string
           group_id: string
           id: string
@@ -8017,6 +8031,7 @@ export type Database = {
           created_at?: string | null
           created_by: string
           deleted_at?: string | null
+          event_id?: string | null
           expires_at: string
           group_id: string
           id?: string
@@ -8027,6 +8042,7 @@ export type Database = {
           created_at?: string | null
           created_by?: string
           deleted_at?: string | null
+          event_id?: string | null
           expires_at?: string
           group_id?: string
           id?: string
@@ -8045,6 +8061,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_topics_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
             referencedColumns: ["id"]
           },
           {
