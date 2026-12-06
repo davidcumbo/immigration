@@ -95,6 +95,8 @@ describe('module graph isolation', () => {
       'src/lib/platform.ts',
       'src/lib/safeUrl.ts',
       'src/lib/scrollLock.ts',
+      // Pins Business/Ads dialogs to visualViewport while the soft keyboard is open.
+      'src/lib/modalKeyboardFit.ts',
       'src/lib/textSecurity.ts',
       // The card-payment logic every app shares (plans and Panfilo.ai credits by card): wire types, the checkout host
       // allowlist, the navigation guard, the return-link reader, the confirm loop and the uuid test. No DOM framework,
