@@ -1,23 +1,34 @@
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, BookOpen, Lock } from 'lucide-react';
+import {
+  ArrowUpRight, BookOpen, Clapperboard, FileText, Image as ImageIcon, Lock, Package,
+} from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
 import { fillCopy } from '../../lib/bookingTime';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { fetchHubAnalytics, hubQueryKeys } from '../../lib/professionalHub';
+import { DEFAULT_SHORTS_CONFIG } from '../../lib/shortsConfig';
+import { fetchShortsConfig } from '../../lib/shortsClient';
+import { CreatePostModal } from '../CreatePostModal';
+import { StoryComposer } from '../StoryComposer';
 import { DashCard, DashCluster, DashFigure, DashGrid, DashPage } from '../../dashboard/DashKit';
 import '../../dashboard/hub-agenda.css';
 import { HubLoadError } from './HubLoadError';
 
+const ShortComposer = lazy(() => import('../shorts/ShortComposer'));
+
+type CreateKind = 'post' | 'story' | 'short';
+
 /**
  * Content.
  *
- * This is where the public page's old "Social Presence" card now lives. It does
- * not reimplement posting: composing a post or a Short still happens on the
- * person's profile — the specialist's page since 2026-10-22 — which owns those
- * editors; this section reports the numbers and hands off to its tabs.
+ * Reports the public page's social numbers and offers every create action the
+ * specialist needs from one organised strip — article, Short, post, story and
+ * service — without duplicating editors: posts/stories/Shorts open their own
+ * composers here; articles and services hand off to the surfaces that own them.
  *
  * The Panfilos creator economy is not built. The fields it will need are named
  * here as an explicitly locked block, with no values, so the shape is agreed
@@ -25,8 +36,9 @@ import { HubLoadError } from './HubLoadError';
  */
 export function ContentSection() {
   const { t, language } = useLanguage();
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const navigate = useNavigate();
+  const [composer, setComposer] = useState<CreateKind | null>(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: hubQueryKeys.analytics(user?.id ?? ''),
@@ -34,6 +46,20 @@ export function ContentSection() {
     enabled: !!user?.id,
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
+
+  const shortsConfigQuery = useQuery({
+    queryKey: ['shorts-config', user?.id ?? 'anon'],
+    queryFn: fetchShortsConfig,
+    enabled: composer === 'short',
+    staleTime: QUERY_TIMING.standardStaleTime,
+  });
+  const shortsConfig = shortsConfigQuery.data ?? DEFAULT_SHORTS_CONFIG;
+
+  // Close a Short composer that never becomes publishable for this account.
+  useEffect(() => {
+    if (composer !== 'short' || shortsConfigQuery.isPending) return;
+    if (!shortsConfig.publishing_enabled) setComposer(null);
+  }, [composer, shortsConfig.publishing_enabled, shortsConfigQuery.isPending]);
 
   const publicPage = '/profile';
   const locale = localeTag(language);
@@ -43,6 +69,44 @@ export function ContentSection() {
   let order = 0;
   const next = () => order++;
 
+  const createActions: Array<{
+    id: string;
+    label: string;
+    icon: typeof BookOpen;
+    onClick: () => void;
+  }> = [
+    {
+      id: 'article',
+      label: t('createArticle') || 'Criar Artigo',
+      icon: BookOpen,
+      onClick: () => navigate('/blog'),
+    },
+    {
+      id: 'short',
+      label: t('hubCreateShort') || 'Criar Short',
+      icon: Clapperboard,
+      onClick: () => setComposer('short'),
+    },
+    {
+      id: 'post',
+      label: t('createPost') || 'Criar Publicação',
+      icon: FileText,
+      onClick: () => setComposer('post'),
+    },
+    {
+      id: 'story',
+      label: t('postStoryBtn') || 'Postar Story',
+      icon: ImageIcon,
+      onClick: () => setComposer('story'),
+    },
+    {
+      id: 'service',
+      label: t('serviceCreate') || 'Criar serviço',
+      icon: Package,
+      onClick: () => navigate('/dashboard?section=services&create=1'),
+    },
+  ];
+
   return (
     <DashPage className="hubd-agenda">
       <DashGrid>
@@ -51,18 +115,29 @@ export function ContentSection() {
           index={next()}
           title={t('hubNavContent') || 'Conteúdo'}
           description={t('hubContentDesc') || 'A presença social da sua página profissional.'}
-          action={(
-            // Blog articles, like posts and Shorts, are composed on the surface that owns
-            // them: /blog's Articles tab shows the create button to any specialist whose
-            // business is approved. This is only the way in -- no editor is duplicated here,
-            // and no article count is shown, because nothing measures one yet.
-            <button type="button" className="dash-btn dash-btn--ink" onClick={() => navigate('/blog')}>
-              <BookOpen size={14} aria-hidden="true" />
-              {t('createArticle') || 'Criar Artigo'}
-            </button>
-          )}
         >
           {isError && <HubLoadError onRetry={() => void refetch()} />}
+          <div
+            className="hubd-content-create"
+            role="group"
+            aria-label={t('hubContentCreate') || 'Criar conteúdo'}
+          >
+            {createActions.map((action) => {
+              const Icon = action.icon;
+              return (
+                <button
+                  key={action.id}
+                  type="button"
+                  className="dash-btn hubd-content-create-btn"
+                  data-create={action.id}
+                  onClick={action.onClick}
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  {action.label}
+                </button>
+              );
+            })}
+          </div>
         </DashCard>
 
         {!isError && (
@@ -117,6 +192,24 @@ export function ContentSection() {
           </DashCard>
         )}
       </DashGrid>
+
+      {composer === 'post' && (
+        <CreatePostModal
+          session={session}
+          onClose={() => setComposer(null)}
+        />
+      )}
+      {composer === 'story' && (
+        <StoryComposer open onClose={() => setComposer(null)} />
+      )}
+      {composer === 'short' && shortsConfig.publishing_enabled && (
+        <Suspense fallback={null}>
+          <ShortComposer
+            config={shortsConfig}
+            onClose={() => setComposer(null)}
+          />
+        </Suspense>
+      )}
     </DashPage>
   );
 }

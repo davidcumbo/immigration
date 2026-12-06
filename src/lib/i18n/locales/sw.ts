@@ -4496,6 +4496,8 @@ const sw: Record<string, string> = {
   "hubNoLeadsToAnswer": "Hakuna maombi yanayosubiri jibu.",
   "hubNoClientsToMessage": "Hakuna wateja wa kutumia ujumbe.",
   "hubContentDesc": "Uwepo wa kijamii wa ukurasa wako wa kitaaluma.",
+  "hubContentCreate": "Unda maudhui",
+  "hubCreateShort": "Unda Short",
   "hubContentPostsDesc": "Chapisha na usimamie machapisho ya ukurasa wako.",
   "hubContentShortsDesc": "Video fupi zilizoambatishwa kwenye ukurasa wako.",
   "hubCreatorEconomy": "Uchumi wa watayarishi",
