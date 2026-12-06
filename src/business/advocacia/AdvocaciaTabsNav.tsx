@@ -3,7 +3,7 @@ import { DashTabs } from '../../dashboard/DashKit';
 import { useBusinessT } from '../i18n';
 import { ADVOCACIA_TABS } from './tabs';
 
-/** Advocacia section tabs — shown in the Business top bar while on /advocacia/*. */
+/** Advocacia section tabs — page chrome inside AdvocaciaShell (shell topbar is Overview-only). */
 export function AdvocaciaTabsNav() {
   const { t } = useBusinessT();
   return (
