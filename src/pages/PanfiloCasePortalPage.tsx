@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../lib/LanguageContext";
 import { Link } from "react-router-dom";
+import { PageHeader } from "../components/ui/PageHeader";
 import {
   ensurePersonalCase,
   listCaseDocuments,
@@ -232,14 +233,11 @@ export function PanfiloCasePortalPage() {
   const upcomingDeadlines = checklist.filter((item) => item.due_at);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 text-white">
-      <h1 className="text-2xl font-black tracking-tight">{t("casePortalTitle")}</h1>
-      <p className="mt-2 text-sm text-[#818384]">{t("casePortalLead")}</p>
+    <div className="ui-shell settings-shell pb-16 text-foreground">
+      <PageHeader showOnMobile backTo="/my-journey" title={t("casePortalTitle")} />
+      <p className="ui-card-hint">{t("casePortalLead")}</p>
       <div className="mt-3 flex flex-wrap gap-4 text-sm font-bold">
-        <Link to="/my-journey" className="text-[#1d9bf0] hover:underline">
-          {t("casePortalJourney")}
-        </Link>
-        <Link to="/process" className="text-[#1d9bf0] hover:underline">
+        <Link to="/process" className="text-accent hover:underline">
           {t("casePortalProcessLink")}
         </Link>
       </div>

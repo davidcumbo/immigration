@@ -13,6 +13,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 
 - Every `.ui-bar` sticks with the same `top` as the profile toolbar (safe-area on phone; under the site navbar from 768px)
 - Navbar hide-on-scroll-down is Feed/Home only — all other page headers stay put while scrolling
+- My Journey / Professional hub use `overflow-x: clip` so sticky is not killed; Panfilo case portal gets `PageHeader`
 
 ## 1.0.375 — Open lupa search spans the bar
 

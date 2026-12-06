@@ -44,7 +44,6 @@ describe('page headers match profile level + sticky (except Feed)', () => {
       'CompleteProfilePage.tsx', // Google post-login gate, no chrome bar
       'ShortsPage.tsx', // immersive player
       'MentoringCallPage.tsx', // call canvas
-      'PanfiloCasePortalPage.tsx',
       'CommunityManagementPage.tsx', // CommunityManagementPanel → PageHeader
       'ProfilePage.tsx', // contact-profile-toolbar (the reference)
     ]);
@@ -65,10 +64,15 @@ describe('page headers match profile level + sticky (except Feed)', () => {
     expect(missing, `pages without a stuck header: ${missing.join(', ')}`).toEqual([]);
   });
 
-  it('SitePageRoute and profile edit keep the shared sticky bar', () => {
+  it('SitePageRoute, profile edit, case portal, and journey keep a stuck bar', () => {
     expect(read('src/pages/SitePageRoute.tsx')).toContain('PageHeader');
     expect(read('src/pages/ProfileEditPage.tsx')).toContain('className="ui-bar"');
     expect(read('src/components/ContactProfileHeader.tsx')).toContain('contact-profile-toolbar');
+    expect(read('src/pages/PanfiloCasePortalPage.tsx')).toContain('PageHeader');
+    expect(read('src/pages/MyJourneyPage.tsx')).toContain('overflow-x-clip');
+    expect(read('src/pages/MyJourneyPage.tsx')).not.toMatch(/ui-page[^"]*overflow-hidden/);
+    expect(read('src/pages/ProfessionalHub.tsx')).toMatch(/className="[^"]*overflow-x-clip/);
+    expect(read('src/pages/ProfessionalHub.tsx')).not.toMatch(/className="[^"]*overflow-x-hidden/);
   });
 
   it('Feed keeps hide-on-scroll (exception); does not use PageHeader', () => {
