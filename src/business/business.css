@@ -1411,8 +1411,11 @@ button.biz-journey-row:focus-visible {
   font-size: calc(15px * var(--a11y-text, 1));
   line-height: calc(1.55 * var(--a11y-leading, 1));
   color: var(--biz-text);
-  white-space: pre-wrap;
 }
+.biz-journey-paper-body p { margin: 0 0 0.75em; }
+.biz-journey-paper-body p:last-child { margin-bottom: 0; }
+.biz-journey-paper-body ul, .biz-journey-paper-body ol { margin: 0 0 0.75em; padding-left: 1.2em; }
+.biz-journey-paper-body strong { font-weight: 700; color: var(--biz-text); }
 .biz-journey-check {
   flex: none;
   width: 22px;

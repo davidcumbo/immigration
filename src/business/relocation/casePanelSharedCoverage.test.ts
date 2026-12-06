@@ -66,4 +66,11 @@ describe('CaseJourneyDashboard — shared_dashboard field coverage', () => {
       expect(SOURCE).toContain(`'${screen}'`);
     }
   });
+
+  it('opens overview guide and document detail from shared facts', () => {
+    expect(SOURCE).toContain("setView('guide')");
+    expect(SOURCE).toContain('doc:');
+    expect(SOURCE).toContain('ChatMarkdown');
+    expect(SOURCE).toContain('relocation.panel.progressOf');
+  });
 });

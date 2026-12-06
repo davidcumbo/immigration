@@ -18,6 +18,11 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(SOURCE).toContain('relocation.panel.status');
     expect(SOURCE).toContain('relocation.panel.lowBalance');
     expect(SOURCE).toContain('data-testid="case-panel-low-balance"');
+    expect(SOURCE).toContain("setView('guide')");
+    expect(SOURCE).toContain('relocation.panel.guideOverview');
+    expect(SOURCE).toContain('ChatMarkdown');
+    expect(SOURCE).toContain('case-panel-document-detail');
+    expect(SOURCE).toContain('relocation.panel.progressOf');
     expect(SOURCE).toContain('biz-journey-meter');
     expect(SOURCE).toContain('data-testid="case-journey-dashboard"');
   });
@@ -74,6 +79,8 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(SOURCE).not.toMatch(/from ['"].*JourneyMeter/);
     expect(SOURCE).not.toMatch(/from ['"].*components\/journey/);
     expect(SOURCE).not.toMatch(/index\.css|listRows\.css|surface\.css/);
+    // Shared Panfilo markdown (also used by Business Panfilo) is allowed.
+    expect(SOURCE).toMatch(/from ['"].*panfiloChat\/ChatMarkdown/);
   });
 
   it('styles the mirror with Business tokens (biz-journey-*)', () => {

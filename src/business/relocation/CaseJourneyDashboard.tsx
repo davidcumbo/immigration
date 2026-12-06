@@ -6,6 +6,8 @@ import {
 import { Avatar } from '../ui';
 import { countryName, formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
+import { ChatMarkdown } from '../../panfiloChat/ChatMarkdown';
+import { ANSWER_MARKDOWN } from '../panfilo/chatText';
 import type { RelocationCaseDetail, SharedDashboard } from './types';
 import { money } from './shared';
 import {
@@ -21,7 +23,7 @@ import {
   casePanelYesNo,
 } from './casePanelDossier';
 
-type PanelView = 'overview' | CasePanelTool;
+type PanelView = 'overview' | 'guide' | CasePanelTool;
 
 const TOOL_ICONS = {
   relocation: Plane,
@@ -131,7 +133,9 @@ function PaperBlock({ label, text }: { label: string; text: string }) {
   return (
     <div className="biz-journey-paper">
       <p className="biz-journey-section-label">{label}</p>
-      <p className="biz-journey-paper-body">{text}</p>
+      <div className="biz-journey-paper-body">
+        <ChatMarkdown components={ANSWER_MARKDOWN}>{text}</ChatMarkdown>
+      </div>
     </div>
   );
 }
@@ -213,7 +217,39 @@ export function CaseJourneyDashboard({
     setView('overview');
   }
 
+  if (view === 'guide') {
+    return (
+      <section
+        className="biz-journey"
+        data-testid="case-journey-dashboard"
+        data-view="guide"
+        aria-label={t('relocation.panel.viewGuide')}
+      >
+        <button type="button" className="biz-journey-back" onClick={() => setView('overview')}>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {t('relocation.journeyMirrorTitle')}
+        </button>
+        <Heading>{t('relocation.panel.viewGuide')}</Heading>
+        <div className="biz-journey-list" data-testid="case-panel-overview-guide">
+          <CardShell>
+            <p className="biz-journey-prose">{t('relocation.panel.guideOverview')}</p>
+          </CardShell>
+          <CardShell flush>
+            <Row icon={FileText} title={t('relocation.panel.guideDocuments')} onOpen={() => openTool('documents')} />
+            <Row icon={DollarSign} title={t('relocation.panel.guideFinancial')} onOpen={() => openTool('financial')} />
+            <Row icon={Briefcase} title={t('relocation.panel.guideLogistics')} onOpen={() => openTool('logistics')} />
+          </CardShell>
+        </div>
+      </section>
+    );
+  }
+
   if (view !== 'overview') {
+    const screenTitle = screen?.startsWith('doc:')
+      ? t('relocation.panel.screen.document')
+      : screen
+        ? t(`relocation.panel.screen.${screen}` as 'relocation.panel.screen.packing')
+        : t(`relocation.panel.tool.${view}`);
     return (
       <section
         className="biz-journey"
@@ -226,7 +262,7 @@ export function CaseJourneyDashboard({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {screen ? t(`relocation.panel.tool.${view}`) : t('relocation.journeyMirrorTitle')}
         </button>
-        <Heading>{screen ? t(`relocation.panel.screen.${screen}` as 'relocation.panel.screen.packing') : t(`relocation.panel.tool.${view}`)}</Heading>
+        <Heading>{screenTitle}</Heading>
         <ToolPanel
           tool={view}
           dashboard={dashboard}
@@ -270,7 +306,7 @@ export function CaseJourneyDashboard({
           <Row
             icon={CircleHelp}
             title={t('relocation.panel.viewGuide')}
-            onOpen={() => openTool('planning')}
+            onOpen={() => { setScreen(null); setView('guide'); }}
           />
         </CardShell>
 
@@ -549,6 +585,9 @@ function ToolPanel({
             <div className="biz-journey-row">
               <span className="biz-journey-main">
                 <span className="biz-journey-title">{t('relocation.progress')}</span>
+                <span className="biz-journey-desc">
+                  {t('relocation.panel.progressOf', { done: String(tasks.done), total: String(tasks.total) })}
+                </span>
                 <Meter value={tasks.progress_percent} label={t('relocation.progress')} />
                 <ChipRow
                   chips={[
@@ -607,10 +646,10 @@ function ToolPanel({
             )}
           </CardShell>
         </section>
-        {dashboard.assessment ? (
-          <section>
-            <Heading>{t('relocation.journeyAssessment')}</Heading>
-            <CardShell flush>
+        <section>
+          <Heading>{t('relocation.journeyAssessment')}</Heading>
+          <CardShell flush>
+            {dashboard.assessment ? (
               <div className="biz-journey-block">
                 <p className="biz-journey-prose">{dashboard.assessment.summary}</p>
                 <p className="biz-journey-desc" style={{ padding: '0 16px 12px' }}>
@@ -627,9 +666,11 @@ function ToolPanel({
                   ].filter(Boolean).join(' · ')}
                 </p>
               </div>
-            </CardShell>
-          </section>
-        ) : null}
+            ) : (
+              <EmptyLine text={t('relocation.panel.assessmentEmpty')} />
+            )}
+          </CardShell>
+        </section>
       </div>
     );
   }
@@ -734,28 +775,58 @@ function ToolPanel({
   }
 
   if (tool === 'documents') {
+    if (screen?.startsWith('doc:')) {
+      const docId = screen.slice(4);
+      const doc = docs.items.find((item) => item.id === docId);
+      if (!doc) return <EmptyLine text={t('relocation.journeyDocumentsEmpty')} />;
+      return (
+        <div className="biz-journey-list" data-testid="case-panel-document-detail" data-doc-id={doc.id}>
+          <CardShell flush>
+            <ValueRow label={t('relocation.panel.docTitle')} value={doc.title} />
+            <ValueRow label={t('relocation.panel.docLevel')} value={doc.level === 2 ? t('relocation.panel.docsDestination') : t('relocation.panel.docsOrigin')} />
+            <ValueRow label={t('relocation.panel.docStatus')} value={doc.status} />
+            <ValueRow
+              label={t('relocation.panel.docUploaded')}
+              value={doc.uploaded ? t('relocation.yes') : t('relocation.panel.docMissing')}
+            />
+            <ValueRow label={t('relocation.panel.docVerified')} value={casePanelYesNo(t, doc.ai_verified)} />
+            <ValueRow label={t('relocation.panel.docPinned')} value={casePanelYesNo(t, doc.is_pinned)} />
+            <ValueRow label={t('relocation.panel.docCompleted')} value={casePanelYesNo(t, doc.is_completed)} />
+          </CardShell>
+          {doc.description ? (
+            <CardShell>
+              <p className="biz-journey-section-label">{t('relocation.panel.docDescription')}</p>
+              <p className="biz-journey-prose">{doc.description}</p>
+            </CardShell>
+          ) : null}
+          {doc.ai_feedback ? (
+            <CardShell>
+              <p className="biz-journey-section-label">{t('relocation.panel.docFeedback')}</p>
+              <p className="biz-journey-prose">{doc.ai_feedback}</p>
+            </CardShell>
+          ) : null}
+        </div>
+      );
+    }
+
     const renderDocList = (items: SharedDashboard['documents']['items']) => (
       <CardShell flush>
         {items.length === 0 ? (
           <EmptyLine text={t('relocation.journeyDocumentsEmpty')} />
         ) : items.map((doc) => (
-          <div key={doc.id} className="biz-journey-row" data-doc-id={doc.id} data-doc-level={doc.level}>
-            <FileText className="biz-journey-icon" aria-hidden="true" />
-            <span className="biz-journey-main">
-              <span className="biz-journey-title">{doc.title}</span>
-              <span className="biz-journey-desc">
-                {[
-                  doc.status,
-                  doc.uploaded ? t('relocation.panel.docUploaded') : t('relocation.panel.docMissing'),
-                  doc.ai_verified ? t('relocation.panel.docVerified') : null,
-                  doc.is_pinned ? t('relocation.panel.docPinned') : null,
-                  doc.is_completed ? t('relocation.panel.docCompleted') : null,
-                  doc.description,
-                  doc.ai_feedback,
-                ].filter(Boolean).join(' · ')}
-              </span>
-            </span>
-          </div>
+          <Row
+            key={doc.id}
+            icon={FileText}
+            title={doc.title}
+            desc={[
+              doc.status,
+              doc.uploaded ? t('relocation.panel.docUploaded') : t('relocation.panel.docMissing'),
+              doc.ai_verified ? t('relocation.panel.docVerified') : null,
+              doc.is_pinned ? t('relocation.panel.docPinned') : null,
+              doc.is_completed ? t('relocation.panel.docCompleted') : null,
+            ].filter(Boolean).join(' · ')}
+            onOpen={() => onOpenScreen(`doc:${doc.id}`)}
+          />
         ))}
       </CardShell>
     );
@@ -886,7 +957,13 @@ function ToolPanel({
     if (screen === 'guide') {
       return (
         <CardShell>
-          {prep ? <p className="biz-journey-prose">{prep}</p> : <EmptyLine text={t('relocation.panel.toolEmpty.prep')} />}
+          {prep ? (
+            <div className="biz-journey-paper-body" data-testid="case-panel-prep-guide">
+              <ChatMarkdown components={ANSWER_MARKDOWN}>{prep}</ChatMarkdown>
+            </div>
+          ) : (
+            <EmptyLine text={t('relocation.panel.toolEmpty.prep')} />
+          )}
         </CardShell>
       );
     }

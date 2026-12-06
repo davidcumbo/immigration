@@ -153,9 +153,15 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(container!.textContent).toContain('Your tools');
     expect(container!.querySelector('[data-testid="case-panel-generated-at"]')).not.toBeNull();
 
+    click('View guide');
+    expect(container!.querySelector('[data-testid="case-panel-overview-guide"]')).not.toBeNull();
+    expect(container!.textContent).toContain('General guide');
+    act(() => { (container!.querySelector('.biz-journey-back') as HTMLButtonElement).click(); });
+
     click('Relocation');
     expect(container!.querySelector('[data-testid="case-panel-relocation"]')).not.toBeNull();
     expect(container!.textContent).toContain('To do 1');
+    expect(container!.textContent).toContain('1 of 3 done');
     expect(container!.textContent).toContain('Eligible for D7');
     expect(container!.textContent).toContain('Gather passport');
     expect(container!.textContent).toContain('Next tasks');
@@ -180,6 +186,8 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(container!.textContent).toContain('Needs correction');
     click('Level 1: origin');
     expect(container!.textContent).toContain('Passport');
+    click('Passport');
+    expect(container!.querySelector('[data-testid="case-panel-document-detail"]')).not.toBeNull();
     expect(container!.textContent).toContain('Retake photo');
 
     // back to overview then financial
