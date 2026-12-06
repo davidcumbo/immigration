@@ -436,6 +436,8 @@ const sw: Record<string, string> = {
   "storyOptions": "Chaguo za hadithi",
   "programs": "Programu",
   "menu": "Menyu",
+  "footerNavOpen": "Fungua urambazaji",
+  "footerNavClose": "Funga urambazaji",
   "feed": "Mlisho",
   "accommodations": "Malazi",
   "jobs": "Nafasi za kazi",

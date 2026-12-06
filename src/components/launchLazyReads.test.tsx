@@ -83,7 +83,15 @@ async function boot() {
   await settle();
 }
 
-function menuButton(): HTMLButtonElement {
+async function expandFooter() {
+  const fab = host.querySelector<HTMLButtonElement>('button[aria-label="footerNavOpen"]');
+  if (!fab) throw new Error('footer FAB not found');
+  await act(async () => { fab.click(); });
+  await settle();
+}
+
+async function menuButton(): Promise<HTMLButtonElement> {
+  await expandFooter();
   const button = host.querySelector<HTMLButtonElement>('button[aria-label="menu"]');
   if (!button) throw new Error('menu button not found');
   return button;
@@ -139,11 +147,11 @@ describe('a launch on "/" reads neither the collections nor the dating switch', 
   it('asks for the dating switch once, on the menu button press, and never again while it is fresh', async () => {
     await boot();
     expect(datingReads()).toBe(0);
-    await press(menuButton());
+    await press(await menuButton());
     expect(host.querySelector('[data-control-center="phone"]')).not.toBeNull();
     expect(datingReads()).toBe(1);
-    await press(menuButton()); // closes
-    await press(menuButton()); // opens again
+    await press(await menuButton()); // closes
+    await press(await menuButton()); // opens again
     expect(datingReads()).toBe(1);
     expect(collectionReads()).toBe(0);
   });
@@ -151,7 +159,8 @@ describe('a launch on "/" reads neither the collections nor the dating switch', 
   it('asks once when the menu opens without a press first (a keyboard)', async () => {
     await boot();
     expect(datingReads()).toBe(0);
-    await act(async () => { menuButton().click(); });
+    const button = await menuButton();
+    await act(async () => { button.click(); });
     await settle();
     expect(datingReads()).toBe(1);
   });

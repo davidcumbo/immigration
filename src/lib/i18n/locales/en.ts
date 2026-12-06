@@ -442,6 +442,8 @@ const en: Record<string, string> = {
   "storyOptions": "Story options",
   "programs": "Programs",
   "menu": "Menu",
+  "footerNavOpen": "Open navigation",
+  "footerNavClose": "Close navigation",
   "feed": "Feed",
   "accommodations": "Accommodations",
   "jobs": "Jobs",
