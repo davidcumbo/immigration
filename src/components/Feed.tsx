@@ -50,6 +50,7 @@ import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { recordImpressions } from '../lib/recommendations/signals';
+import { reportPostView } from '../lib/postViews';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { FeedListSkeleton, PostSkeleton, RailRowsSkeleton } from './ui/Skeleton';
 import { Avatar } from './Avatar';
@@ -452,7 +453,11 @@ export function Feed() {
 
   const reportItemVisible = useCallback((item: any) => {
     if (isAnonymous) return;
-    if (item.type === 'post') recordImpressions('post', [item.id], 'home_feed');
+    if (item.type === 'post') {
+      recordImpressions('post', [item.id], 'home_feed');
+      // Specialist Creator metrics: real post views (Worker → record_post_views_batch).
+      reportPostView(item.id);
+    }
     if (item.type === 'turismo_group') recordImpressions('story', (item.posts ?? []).map((story: any) => story.id), 'stories');
   }, [isAnonymous]);
 

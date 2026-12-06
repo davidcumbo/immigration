@@ -25,6 +25,10 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain("tone: 'blue'");
     expect(overview).toContain("tone: 'purple'");
     expect(overview).toContain("tone: 'pink'");
+    expect(overview).toContain('posts_this_week');
+    expect(overview).toContain('views_28d');
+    expect(overview).toContain('unanswered_comment_rows');
+    expect(overview).toContain('latest_post');
   });
 
   it('defines Creator colours for dark, light and pink looks', () => {

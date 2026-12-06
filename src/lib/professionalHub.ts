@@ -227,6 +227,28 @@ export interface HubAnalyticsMonth {
   approved: number;
 }
 
+export interface HubAnalyticsLatestPost {
+  id: string;
+  title: string | null;
+  content: string | null;
+  image_url: string | null;
+  youtube_url: string | null;
+  background_id: string | null;
+  created_at: string | null;
+  likes_count: number;
+  comments_count: number;
+  views_count: number;
+}
+
+export interface HubAnalyticsCommentRow {
+  id: string;
+  content: string;
+  created_at: string;
+  post_id: string;
+  author_name: string | null;
+  author_avatar: string | null;
+}
+
 export interface HubAnalytics {
   followers: number;
   posts: number;
@@ -238,6 +260,27 @@ export interface HubAnalytics {
   reviews_count: number;
   rating: number | null;
   bookings_by_month: HubAnalyticsMonth[];
+  /** Published Shorts by this specialist. */
+  shorts: number;
+  /** Ready stories (turismo_posts) by this specialist. */
+  stories: number;
+  posts_this_week: number;
+  stories_this_week: number;
+  comments_this_week: number;
+  unanswered_comments: number;
+  /** Lifetime views across posts + Shorts + stories + specialist profile opens. */
+  views: number;
+  views_28d: number;
+  views_7d: number;
+  views_today: number;
+  views_prev_28d: number;
+  engagement: number;
+  engagement_28d: number;
+  engagement_prev_28d: number;
+  follows_28d: number;
+  follows_prev_28d: number;
+  latest_post: HubAnalyticsLatestPost | null;
+  unanswered_comment_rows: HubAnalyticsCommentRow[];
 }
 
 export async function fetchHubOverview(): Promise<HubOverview> {

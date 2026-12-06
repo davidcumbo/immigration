@@ -32,9 +32,39 @@ const ANALYTICS = {
     { month: '2026-09', total: 2, approved: 1 },
     { month: '2026-10', total: 4, approved: 3 },
   ],
+  shorts: 2,
+  stories: 1,
+  posts_this_week: 1,
+  stories_this_week: 0,
+  comments_this_week: 2,
+  unanswered_comments: 0,
+  views: 1200,
+  views_28d: 900,
+  views_7d: 200,
+  views_today: 10,
+  views_prev_28d: 400,
+  engagement: 80,
+  engagement_28d: 50,
+  engagement_prev_28d: 20,
+  follows_28d: 3,
+  follows_prev_28d: 1,
+  latest_post: null,
+  unanswered_comment_rows: [],
 };
 
-const EMPTY = { ...ANALYTICS, followers: 0, distinct_clients: 0, bookings_total: 0, bookings_approved: 0, bookings_pending: 0, reviews_count: 0, rating: null, bookings_by_month: [] };
+const EMPTY = {
+  ...ANALYTICS,
+  followers: 0,
+  distinct_clients: 0,
+  bookings_total: 0,
+  bookings_approved: 0,
+  bookings_pending: 0,
+  reviews_count: 0,
+  rating: null,
+  bookings_by_month: [],
+  views: 0,
+  engagement: 0,
+};
 
 let host: HTMLDivElement;
 let root: Root;
@@ -82,9 +112,9 @@ describe('the specialist\'s analytics', () => {
   it('shows the four figures, the pending one in orange while bookings wait', async () => {
     mocks.fetchHubAnalytics.mockResolvedValue(ANALYTICS);
     await renderAnalytics();
+    expect(card('hubCreatorViews').querySelector('.dash-figure')?.textContent).toBe('1200');
+    expect(card('hubCreatorEngagement').querySelector('.dash-figure')?.textContent).toBe('80');
     expect(card('hubFunnelFollowers').querySelector('.dash-figure')?.textContent).toBe('12');
-    expect(card('hubFunnelClients').querySelector('.dash-figure')?.textContent).toBe('5');
-    expect(card('hubFunnelBookings').querySelector('.dash-figure')?.textContent).toBe('8');
     const pending = card('bookingStatusPending');
     expect(pending.querySelector('.dash-figure')?.textContent).toBe('2');
     expect(pending.classList.contains('dash-card--accent')).toBe(true);
@@ -116,10 +146,11 @@ describe('the specialist\'s analytics', () => {
     ]);
   });
 
-  it('states that page views are not measured, instead of showing a zero for them', async () => {
+  it('explains what views include, now that content views are measured', async () => {
     mocks.fetchHubAnalytics.mockResolvedValue(ANALYTICS);
     await renderAnalytics();
-    expect(host.textContent).toContain('hubViewsNotMeasured');
+    expect(host.textContent).toContain('hubCreatorViewsNote');
+    expect(host.textContent).not.toContain('hubViewsNotMeasured');
   });
 
   it('says so when there is nothing to draw yet: no bookings, no rating', async () => {

@@ -5947,6 +5947,8 @@ const sw: Record<string, string> = {
   "hubCreatorPeriod28": "Siku 28",
   "hubCreatorPeriod7": "Siku 7",
   "hubCreatorPeriodToday": "Leo",
+  "hubCreatorViews": "Maoni",
+  "hubCreatorViewsNote": "Maoni yanahesabu ufunguzi wa machapisho yako, Shorts, hadithi na ukurasa wa mtaalamu. Kuonekana katika utafutaji bado hakupimwi.",
   "hubCreatorApproxEarnings": "Mapato ya kukadiria",
   "hubCreatorEngagement": "Ushiriki",
   "hubCreatorUpdates": "Una sasisho {count}.",

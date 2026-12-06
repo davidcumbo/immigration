@@ -95,7 +95,7 @@ export function ContentSection() {
                 </button>
               )}
             >
-              <p className="dash-figure dash-figure--text">{t('hubOpenMyPage')}</p>
+              {isLoading ? skeleton : <DashFigure value={data?.shorts ?? 0} format={number} small />}
             </DashCard>
           </DashCluster>
         )}

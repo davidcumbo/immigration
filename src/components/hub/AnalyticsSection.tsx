@@ -11,10 +11,8 @@ import { OfferFailure } from './OfferKit';
 /**
  * Analytics.
  *
- * Only metrics the platform actually measures today appear as numbers. Page
- * views and search impressions are NOT measured anywhere in this codebase, so
- * instead of rendering a comforting 0 the section says plainly that they are
- * not measured yet -- a fake zero is worse than an honest gap.
+ * Content views (posts + Shorts + stories + specialist profile opens), engagement and
+ * follows come from hub_analytics after 20261206110000. Search impressions stay unmeasured.
  *
  * Drawn the way the panel's overview is: four counting figures (what waits for an answer in orange),
  * the bookings month by month against the month before, the rating, how many bookings were confirmed
@@ -69,9 +67,9 @@ export function AnalyticsSection() {
 
       <DashGrid>
         <DashCluster span={12}>
+          <DashCard index={next()} lift title={t('hubCreatorViews')}>{figure(data?.views)}</DashCard>
+          <DashCard index={next()} lift title={t('hubCreatorEngagement')}>{figure(data?.engagement)}</DashCard>
           <DashCard index={next()} lift title={t('hubFunnelFollowers')}>{figure(data?.followers)}</DashCard>
-          <DashCard index={next()} lift title={t('hubFunnelClients')}>{figure(data?.distinct_clients)}</DashCard>
-          <DashCard index={next()} lift title={t('hubFunnelBookings')}>{figure(data?.bookings_total)}</DashCard>
           <DashCard index={next()} lift tone={data && data.bookings_pending > 0 ? 'accent' : 'default'} title={t('bookingStatusPending')}>
             {figure(data?.bookings_pending)}
           </DashCard>
@@ -129,10 +127,9 @@ export function AnalyticsSection() {
           )}
         </DashCard>
 
-        {/* The gap is stated, not papered over with a zero. */}
         <p className="hubd-offer-note dash-span-12">
           <Info size={13} aria-hidden="true" />
-          <span>{t('hubViewsNotMeasured')}</span>
+          <span>{t('hubCreatorViewsNote')}</span>
         </p>
       </DashGrid>
     </DashPage>

@@ -161,6 +161,7 @@ import {
   viralExplorersFeedDeps,
   handleViralExplorersFeed,
 } from './feed/viralExplorers';
+import { POST_VIEWS_ROUTE, handlePostViews } from './postViews';
 import {
   COUNTRY_VISITORS_ROUTE,
   countryVisitorsDeps,
@@ -584,6 +585,7 @@ const POST_API_PATHS = new Set([
   "/api/social/repost",
   "/api/social/save",
   "/api/social/short-like",
+  POST_VIEWS_ROUTE,
   "/api/social/short-save",
   "/api/social/short-repost",
   "/api/social/comment-like",
@@ -5558,6 +5560,13 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
         { "Cache-Control": "private, max-age=60", "Vary": "Authorization" },
       );
     }
+    // Specialist Creator metrics: count a real page open (not the owner's own).
+    void callUserRpc(
+      "increment_specialist_profile_view",
+      { p_profile_id: profileId },
+      token,
+      env,
+    ).catch(() => null);
   }
 
   const payload = await loadProfileView(env, token, profileId);
@@ -8238,6 +8247,16 @@ const handlers = {
       }
       if (pathname === "/api/feed/page" && request.method === "GET") {
         return await handleFeedPage(request, url, env);
+      }
+      if (pathname === POST_VIEWS_ROUTE && request.method === "POST") {
+        return await handlePostViews(request, {
+          getBearerToken,
+          getUserId: (tok) => getUserId(tok, env),
+          allowRateLimit: (uid, kind, windowSeconds, max) => allowRateLimit(uid, kind, windowSeconds, max, env),
+          callUserRpc: (fn, args, tok) => callUserRpc(fn, args, tok, env),
+          json,
+          readBoundedJson,
+        });
       }
       if (pathname === "/api/profile/view" && request.method === "GET") {
         return await handleProfileView(request, url, env);

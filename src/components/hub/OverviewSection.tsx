@@ -15,6 +15,7 @@ import { HUB_SECTIONS, fetchHubAnalytics, fetchHubFinance, fetchHubOverview, hub
 import { fetchMyServices, type MyServices } from '../../lib/serviceCatalog';
 import { fillCopy } from '../../lib/bookingTime';
 import { formatMoney } from '../../lib/money';
+import { mediaSrc } from '../../lib/platform';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { HUB_SECTION_META } from './hubSections';
 import { Avatar } from '../Avatar';
@@ -145,10 +146,14 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
   const revenue = money?.currencyTotals ?? [];
   const main = revenue[0];
 
-  const postsDone = Math.min(stats?.posts ?? 0, WEEK_GOALS.posts);
-  // Stories slot: active services toward a fortnight goal (no per-week story counter on the Hub yet).
-  const storiesDone = Math.min(stats?.services ?? data?.servicesCount ?? 0, WEEK_GOALS.stories);
-  const commentsDone = Math.min(pending + panfiloOpen, WEEK_GOALS.comments);
+  const pctDelta = (current: number, previous: number): number => {
+    if (previous <= 0) return current > 0 ? 100 : 0;
+    return Math.round(((current - previous) / previous) * 100);
+  };
+
+  const postsDone = Math.min(stats?.posts_this_week ?? 0, WEEK_GOALS.posts);
+  const storiesDone = Math.min(stats?.stories_this_week ?? 0, WEEK_GOALS.stories);
+  const commentsDone = Math.min(stats?.comments_this_week ?? 0, WEEK_GOALS.comments);
 
   const weekGoals: Array<{ key: string; label: string; done: number; goal: number; tone: DashRingTone }> = [
     { key: 'posts', label: t('posts'), done: postsDone, goal: WEEK_GOALS.posts, tone: 'blue' },
@@ -156,42 +161,46 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
     { key: 'comments', label: t('comments'), done: commentsDone, goal: WEEK_GOALS.comments, tone: 'pink' },
   ];
 
-  const periodBookings = period === 'today'
-    ? (data?.todayAppointments ?? 0)
+  const periodViews = period === 'today'
+    ? (stats?.views_today ?? 0)
     : period === '7d'
-      ? Math.max(data?.todayAppointments ?? 0, Math.round(last / 4))
-      : (stats?.bookings_total ?? 0);
-  const periodFollows = period === 'today' ? 0 : (stats?.followers ?? 0);
-  const periodEngagement = period === 'today'
-    ? pending + panfiloOpen
-    : (stats?.reviews_count ?? data?.reviewsCount ?? 0);
+      ? (stats?.views_7d ?? 0)
+      : (stats?.views_28d ?? 0);
+  const periodFollows = period === '28d' ? (stats?.follows_28d ?? 0) : (stats?.followers ?? 0);
+  const periodEngagement = period === '28d' ? (stats?.engagement_28d ?? 0) : (stats?.engagement ?? 0);
   const periodEarnings = period === 'today' ? 0 : (main?.monthTotal ?? 0);
-  // Only bookings/earnings have a prior-month series on the Hub; the rest stay flat until a period series exists.
-  const bookingDelta = period === 'today' ? null : monthChange;
-  const followDelta = period === 'today' || !stats ? null : 0;
-  const engagementDelta = period === 'today' || !stats ? null : 0;
+
+  const viewsDelta = period === '28d' && stats
+    ? pctDelta(stats.views_28d, stats.views_prev_28d)
+    : period === 'today' ? null : 0;
+  const followDelta = period === '28d' && stats
+    ? pctDelta(stats.follows_28d, stats.follows_prev_28d)
+    : period === 'today' || !stats ? null : 0;
+  const engagementDelta = period === '28d' && stats
+    ? pctDelta(stats.engagement_28d, stats.engagement_prev_28d)
+    : period === 'today' || !stats ? null : 0;
   const earningsDelta = period === 'today' || !main || main.monthTotal <= 0 ? null : monthChange;
 
   const analyticsMetrics = [
-    { key: 'views', label: t('hubFunnelBookings'), value: loading && !stats ? null : number(periodBookings), delta: bookingDelta },
+    { key: 'views', label: t('hubCreatorViews'), value: stats ? number(periodViews) : null, delta: viewsDelta },
     {
       key: 'earnings',
       label: t('hubCreatorApproxEarnings'),
       value: !money || !main ? (money ? formatMoney(0, 'USD', language) : null) : formatMoney(periodEarnings, main.currency, language),
       delta: earningsDelta,
     },
-    { key: 'engagement', label: t('hubCreatorEngagement'), value: stats || data ? number(periodEngagement) : null, delta: engagementDelta },
+    { key: 'engagement', label: t('hubCreatorEngagement'), value: stats ? number(periodEngagement) : null, delta: engagementDelta },
     { key: 'follows', label: t('hubFunnelFollowers'), value: stats ? number(periodFollows) : null, delta: followDelta },
   ];
 
   const contentStack = [
-    { key: 'views', label: t('hubFunnelBookings'), value: stats ? number(stats.bookings_total) : null },
+    { key: 'views', label: t('hubCreatorViews'), value: stats ? number(stats.views) : null },
     {
       key: 'earnings',
       label: t('hubCreatorApproxEarnings'),
       value: !money || !main ? (money ? formatMoney(0, 'USD', language) : null) : formatMoney(main.monthTotal, main.currency, language),
     },
-    { key: 'engagement', label: t('hubCreatorEngagement'), value: stats ? number(stats.reviews_count) : null },
+    { key: 'engagement', label: t('hubCreatorEngagement'), value: stats ? number(stats.engagement) : null },
     { key: 'follows', label: t('hubFunnelFollowers'), value: stats ? number(stats.followers) : null },
   ];
 
@@ -203,6 +212,16 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
     avatar?: string | null;
     onOpen: () => void;
   }> = [];
+  for (const row of stats?.unanswered_comment_rows ?? []) {
+    communityRows.push({
+      key: `comment-${row.id}`,
+      name: row.author_name || t('hubUnknownClient'),
+      meta: t('hubCreatorNeedsReply'),
+      text: row.content,
+      avatar: row.author_avatar,
+      onOpen: () => navigate(row.post_id ? `/post/${row.post_id}` : publicHref),
+    });
+  }
   if (pending > 0) {
     communityRows.push({
       key: 'pending',
@@ -234,7 +253,8 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
     });
   }
 
-  const unanswered = pending + panfiloOpen;
+  const unanswered = (stats?.unanswered_comments ?? 0) + pending + panfiloOpen;
+  const latest = stats?.latest_post ?? null;
 
   const monetizeCards = [
     {
@@ -460,20 +480,32 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
           <p className="dash-creator-section-desc">{t('hubCreatorLatestPost')}</p>
         </div>
         <div className="dash-creator-content">
-          <button type="button" className="dash-creator-latest" onClick={() => navigate(`${publicHref}?tab=posts`)}>
+          <button
+            type="button"
+            className="dash-creator-latest"
+            onClick={() => navigate(latest?.id ? `/post/${latest.id}` : `${publicHref}?tab=posts`)}
+          >
             <div className="dash-creator-latest-head">
               <Avatar src={business.logo_url ?? ''} className="dash-photo" />
               <p className="dash-creator-latest-title">{displayName}</p>
             </div>
             <div className="dash-creator-latest-body">
               <p className="dash-creator-latest-post">
-                {(stats?.posts ?? 0) > 0 ? t('hubCreatorOpenLatest') : t('hubCreatorNoPostsYet')}
+                {latest
+                  ? (latest.title || latest.content || t('hubCreatorOpenLatest'))
+                  : t('hubCreatorNoPostsYet')}
               </p>
-              <div className="dash-creator-latest-media" aria-hidden="true" />
+              {latest?.image_url
+                ? <img src={mediaSrc(latest.image_url)} alt="" className="dash-creator-latest-media" style={{ objectFit: 'cover', width: '100%' }} />
+                : <div className="dash-creator-latest-media" aria-hidden="true" />}
             </div>
             <div className="dash-creator-latest-foot">
               <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t('hubOpenMyPage')}</span>
+              <span>
+                {latest?.created_at
+                  ? new Date(latest.created_at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
+                  : t('hubOpenMyPage')}
+              </span>
             </div>
           </button>
           <div className="dash-creator-stack">

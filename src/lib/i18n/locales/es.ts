@@ -5967,6 +5967,8 @@ const es: Record<string, string> = {
   "hubCreatorPeriod28": "28 días",
   "hubCreatorPeriod7": "7 días",
   "hubCreatorPeriodToday": "Hoy",
+  "hubCreatorViews": "Visualizaciones",
+  "hubCreatorViewsNote": "Las visualizaciones cuentan aperturas de tus publicaciones, Shorts, stories y página de especialista. Las apariciones en búsqueda aún no se miden.",
   "hubCreatorApproxEarnings": "Ganancias aproximadas",
   "hubCreatorEngagement": "Interacción",
   "hubCreatorUpdates": "Tienes {count} actualizaciones.",
