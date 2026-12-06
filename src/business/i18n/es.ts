@@ -2042,6 +2042,8 @@ const es: Record<string, string> = {
   'relocation.panel.notesUpdated': 'Notas actualizadas',
   'relocation.panel.snapshotAt': 'Instantánea del panel',
   'relocation.panel.nextTasks': 'Próximas tareas',
+  'relocation.panel.alerts': 'Alertas',
+  'relocation.panel.lowBalance': 'Saldo bajo',
   'relocation.panel.tools': 'Tus herramientas',
   'relocation.panel.readiness': 'Preparación del perfil para la IA',
   'relocation.panel.readinessMore': 'Complete más campos para un análisis de IA más preciso.',

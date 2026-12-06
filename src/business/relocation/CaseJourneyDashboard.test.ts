@@ -16,6 +16,8 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(SOURCE).toContain('relocation.panel.tools');
     expect(SOURCE).toContain('relocation.panel.stepOf');
     expect(SOURCE).toContain('relocation.panel.status');
+    expect(SOURCE).toContain('relocation.panel.lowBalance');
+    expect(SOURCE).toContain('data-testid="case-panel-low-balance"');
     expect(SOURCE).toContain('biz-journey-meter');
     expect(SOURCE).toContain('data-testid="case-journey-dashboard"');
   });

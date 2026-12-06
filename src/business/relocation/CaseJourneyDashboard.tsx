@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  ArrowDownLeft, ArrowLeft, ArrowUpRight, Award, Briefcase, Check, CheckCircle2, ChevronRight, CircleHelp, Compass,
+  AlertCircle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Award, Briefcase, Check, CheckCircle2, ChevronRight, CircleHelp, Compass,
   DollarSign, FileText, GraduationCap, MapPin, Mic, Plane, Plus, Shield, User,
 } from 'lucide-react';
 import { Avatar } from '../ui';
@@ -187,6 +187,18 @@ export function CaseJourneyDashboard({
 
   const docsBadge = casePanelDocsBadge(dashboard);
   const moneyBadge = casePanelMoneyBadge(dashboard, money);
+  const spentTotal = (dashboard.budget?.spent ?? []).reduce((sum, row) => sum + row.total, 0);
+  const overviewCurrency = profile?.budget_currency
+    ?? dashboard.budget?.spent[0]?.currency
+    ?? dashboard.budget?.planned[0]?.currency
+    ?? null;
+  const overviewBalance = profile?.initial_budget != null
+    ? Math.max(0, Number(profile.initial_budget) - spentTotal)
+    : null;
+  const showLowBalance = overviewBalance != null
+    && profile?.initial_budget
+    && overviewBalance < Number(profile.initial_budget) * 0.2
+    && progress.nextKind !== 'financial';
 
   function openTool(tool: CasePanelTool) {
     setScreen(null);
@@ -336,6 +348,20 @@ export function CaseJourneyDashboard({
             </nav>
           </CardShell>
         </section>
+
+        {showLowBalance ? (
+          <section data-testid="case-panel-low-balance">
+            <Heading>{t('relocation.panel.alerts')}</Heading>
+            <CardShell flush>
+              <Row
+                icon={AlertCircle}
+                title={t('relocation.panel.lowBalance')}
+                desc={`${t('relocation.panel.currentBalance')}: ${money(overviewBalance, overviewCurrency)}`}
+                onOpen={() => openTool('financial')}
+              />
+            </CardShell>
+          </section>
+        ) : null}
 
         {dashboard.generated_at ? (
           <p className="biz-journey-empty" data-testid="case-panel-generated-at">
