@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * Mobile: opening a Business/Ads dialog must focus the panel shell, never an
  * input/textarea/select — otherwise the soft keyboard appears before a tap.
- * Footer actions stack on narrow screens so Cancel is not clipped off-screen.
+ * Footer actions use compact icon buttons on phones so Cancel is not clipped.
  */
 describe('Business and Ads modal focus / footer', () => {
   const biz = fs.readFileSync(path.join(process.cwd(), 'src/business/ui.tsx'), 'utf8');
@@ -27,14 +27,23 @@ describe('Business and Ads modal focus / footer', () => {
     }
   });
 
-  it('stacks modal footer buttons on phone widths', () => {
+  it('keeps modal footer actions compact with icon buttons on phones', () => {
     for (const source of [biz, ads]) {
-      expect(source).toContain('flex-col');
-      expect(source).toContain('sm:flex-row');
+      expect(source).toContain('justify-end');
+      expect(source).toContain('DialogCancelButton');
+      expect(source).toContain('DialogPrimaryButton');
     }
     for (const css of [bizCss, adsCss]) {
-      expect(css).toMatch(/modal-footer[\s\S]*width:\s*100%/);
+      expect(css).toMatch(/:has\(> svg\):not\([^)]*keep-label\)[\s\S]*flex:\s*0 0 2\.375rem/);
       expect(css).toMatch(/min-width:\s*0/);
+    }
+  });
+
+  it('pins the dialog to the visual viewport so the form title stays visible', () => {
+    for (const source of [biz, ads]) {
+      expect(source).toContain('bindModalKeyboardFit');
+      expect(source).toContain('sticky top-0');
+      expect(source).toMatch(/modal-head/);
     }
   });
 });

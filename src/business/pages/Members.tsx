@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { MoreHorizontal, UserPlus } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Avatar, Card, Dialog, EmptyState, ErrorNote, Field, Notice, PageHeader, Spinner, usePopover } from '../ui';
+import { Avatar, Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Field, Notice, PageHeader, Spinner, usePopover } from '../ui';
 import { formatDate, roleLabel } from '../format';
 import { INVITABLE_ROLES, ORG_ROLES, type InvitationRow, type MemberRow, type OrgRole } from '../types';
 import { useBusinessT } from '../i18n';
@@ -43,8 +43,15 @@ function InviteDialog({ open, onClose, onDone, actorRole }: { open: boolean; onC
   return (
     <Dialog open={open} title={t('members.inviteTitle')} onClose={close}
       footer={<>
-        <button type="button" className="biz-btn" onClick={close}>{t('common.close')}</button>
-        <button type="submit" form="biz-invite" className="biz-btn-primary" disabled={busy || !email.trim()}>{busy ? t('common.sending') : t('members.sendInvite')}</button>
+        <DialogCancelButton onClick={close} label={t('common.close')} />
+        <DialogPrimaryButton
+          type="submit"
+          form="biz-invite"
+          label={busy ? t('common.sending') : t('members.sendInvite')}
+          disabled={busy || !email.trim()}
+          busy={busy}
+          icon="send"
+        />
       </>}>
       <form id="biz-invite" onSubmit={submit} className="flex flex-col gap-4">
         <p className="text-sm text-biz-muted">{t('members.inviteBody')}</p>
@@ -105,8 +112,8 @@ function MemberActions({ member, actorRole, onChanged }: { member: MemberRow; ac
       )}
       <Dialog open={confirmRemove} title={t('members.removeTitle')} onClose={() => setConfirmRemove(false)}
         footer={<>
-          <button type="button" className="biz-btn" onClick={() => setConfirmRemove(false)}>{t('common.cancel')}</button>
-          <button type="button" className="biz-btn-primary" onClick={() => change(null)}>{t('members.remove')}</button>
+          <DialogCancelButton onClick={() => setConfirmRemove(false)} label={t('common.cancel')} />
+          <DialogPrimaryButton label={t('members.remove')} onClick={() => change(null)} icon="check" />
         </>}>
         <p className="text-sm text-biz-text-2">{t('members.removeBody', { name: member.full_name ?? t('members.unnamed') })}</p>
       </Dialog>
@@ -210,8 +217,8 @@ export function Members() {
       <InviteDialog open={inviting} onClose={() => setInviting(false)} onDone={list.reload} actorRole={organization.role} />
       <Dialog open={leaveOpen} title={t('members.leaveTitle')} onClose={() => setLeaveOpen(false)}
         footer={<>
-          <button type="button" className="biz-btn" onClick={() => setLeaveOpen(false)}>{t('common.cancel')}</button>
-          <button type="button" className="biz-btn-primary" onClick={leave}>{t('members.leave')}</button>
+          <DialogCancelButton onClick={() => setLeaveOpen(false)} label={t('common.cancel')} />
+          <DialogPrimaryButton label={t('members.leave')} onClick={leave} icon="check" />
         </>}>
         <p className="text-sm text-biz-text-2">{t('members.leaveBody', { name: organization.name })}</p>
         <div className="mt-3"><ErrorNote message={leaveError} /></div>

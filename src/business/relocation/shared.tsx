@@ -1,9 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
 import { useBusinessT } from '../i18n';
 import { activeBusinessLocale } from '../i18n/runtime';
 import { countryOptions } from '../format';
-import { Dialog, Field, FieldError } from '../ui';
+import { Dialog, DialogCancelButton, DialogPrimaryButton, Field, FieldError } from '../ui';
 import type { RelocationCaseInput, RelocationCaseRow, RelocationLinkStatus, RelocationStage, RelocationStatus, RelocationTaskStatus } from './types';
 
 /** Stage drawn by words and a border; only "arrived" uses the accent. */
@@ -127,10 +126,15 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, banner, dest
   return (
     <Dialog open={open} title={title} onClose={onClose}
       footer={<>
-        <button type="button" className="biz-btn" onClick={onClose} disabled={saving}>{t('relocation.form.cancel')}</button>
-        <button type="submit" form="relocation-case-form" className="biz-btn-primary" disabled={saving}>
-          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{t('relocation.form.save')}
-        </button>
+        <DialogCancelButton onClick={onClose} disabled={saving} label={t('relocation.form.cancel')} />
+        <DialogPrimaryButton
+          type="submit"
+          form="relocation-case-form"
+          label={t('relocation.form.save')}
+          disabled={saving}
+          busy={saving}
+          icon="check"
+        />
       </>}>
       <form id="relocation-case-form" className="flex flex-col gap-4" onSubmit={submit} noValidate>
         {banner}

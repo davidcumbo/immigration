@@ -1,5 +1,5 @@
 import { Link2, PenLine } from 'lucide-react';
-import { Dialog } from '../ui';
+import { Dialog, DialogCancelButton, DialogPrimaryButton } from '../ui';
 import { useBusinessT } from '../i18n';
 import { BizPersonSuggest, type BizPersonHit } from './BizPersonSuggest';
 
@@ -60,10 +60,14 @@ export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, on
       onClose={onClose}
       footer={(
         <>
-          <button type="button" className="biz-btn" onClick={onClose} disabled={busy}>{t('relocation.form.cancel')}</button>
-          <button type="button" className="biz-btn-primary" disabled={!selected || busy} onClick={onSend}>
-            {t('advocacia.casos.sendInviteOpen')}
-          </button>
+          <DialogCancelButton onClick={onClose} disabled={busy} label={t('relocation.form.cancel')} />
+          <DialogPrimaryButton
+            label={t('advocacia.casos.sendInviteOpen')}
+            disabled={!selected || busy}
+            busy={busy}
+            onClick={onSend}
+            icon="send"
+          />
         </>
       )}
     >

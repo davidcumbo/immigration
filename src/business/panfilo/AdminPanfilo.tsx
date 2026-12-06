@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Plus, RefreshCw, Search, Sparkles, Users } from 'lucide-react';
 import { useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, Spinner } from '../ui';
+import { Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Field, Notice, Spinner } from '../ui';
 import { countryName, formatCount, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import { formatUsd } from '../plans/money';
@@ -52,8 +52,15 @@ function PackEditor({ pack, isNew, onClose, onSaved }: { pack: AdminPack; isNew:
   return (
     <Dialog open title={isNew ? t('admin.panfilo.newPack') : t('admin.panfilo.editPack', { name: pack.name })} onClose={onClose}
       footer={<>
-        <button type="button" className="biz-btn" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="submit" form="biz-pack-editor" className="biz-btn-primary" disabled={busy}>{busy ? t('common.saving') : t('common.save')}</button>
+        <DialogCancelButton onClick={onClose} label={t('common.cancel')} />
+        <DialogPrimaryButton
+          type="submit"
+          form="biz-pack-editor"
+          label={busy ? t('common.saving') : t('common.save')}
+          disabled={busy}
+          busy={busy}
+          icon="check"
+        />
       </>}>
       <form id="biz-pack-editor" onSubmit={save} className="grid gap-4 sm:grid-cols-2">
         <Field label={t('admin.panfilo.packCode')} htmlFor="biz-pack-code" hint={t('admin.plans.codeHint')}>
@@ -102,10 +109,14 @@ function ReviewRequest({ request, approve, onClose, onDone }: {
   return (
     <Dialog open title={approve ? t('admin.panfilo.approveTitle') : t('admin.panfilo.rejectTitle')} onClose={onClose}
       footer={<>
-        <button type="button" className="biz-btn" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" className="biz-btn-primary" disabled={busy || (!approve && note.trim().length === 0)} onClick={() => void decide()}>
-          {approve ? t('admin.panfilo.approve') : t('admin.panfilo.reject')}
-        </button>
+        <DialogCancelButton onClick={onClose} label={t('common.cancel')} />
+        <DialogPrimaryButton
+          label={approve ? t('admin.panfilo.approve') : t('admin.panfilo.reject')}
+          disabled={busy || (!approve && note.trim().length === 0)}
+          busy={busy}
+          onClick={() => void decide()}
+          icon="check"
+        />
       </>}>
       <div className="flex flex-col gap-3 text-sm text-biz-text-2">
         <p>{t('admin.panfilo.requestLine', { org: request.organization_name, pack: request.pack_name, credits: formatCount(request.credits), amount: formatUsd(request.amount_cents), reference: request.reference })}</p>

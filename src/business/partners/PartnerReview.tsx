@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Card, Dialog, EmptyState, ErrorNote, Field, Spinner } from '../ui';
+import { Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Field, Spinner } from '../ui';
 import { countryName, formatDateTime, verificationLabel } from '../format';
 import { useBusinessT } from '../i18n';
 import { formatMoney } from '../adsProduct/adsLink';
@@ -90,8 +90,18 @@ export function PartnerReview() {
       </Card>
       <Dialog open={pending !== null} title={pending?.title ?? ''} onClose={() => { setPending(null); setError(null); }}
         footer={<>
-          <button type="button" className="biz-btn" disabled={busy || note.trim().length < 3} onClick={() => void decide('REJECTED')}>{t('admin.reject')}</button>
-          <button type="button" className="biz-btn-primary" disabled={busy} onClick={() => void decide('APPROVED')}>{t('admin.approve')}</button>
+          <DialogCancelButton
+            onClick={() => void decide('REJECTED')}
+            disabled={busy || note.trim().length < 3}
+            label={t('admin.reject')}
+          />
+          <DialogPrimaryButton
+            label={t('admin.approve')}
+            disabled={busy}
+            busy={busy}
+            onClick={() => void decide('APPROVED')}
+            icon="check"
+          />
         </>}>
         <Field label={t('admin.note')} htmlFor="pr-note" hint={t('admin.noteHint')}>
           <textarea id="pr-note" className="biz-textarea" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />

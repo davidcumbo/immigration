@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Loader2, Pencil, Plus, Send } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Card, Dialog, EmptyState, ErrorNote, Field, FieldError, Notice, PageHeader, Spinner } from '../ui';
+import { Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Field, FieldError, Notice, PageHeader, Spinner } from '../ui';
 import { countryName, formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import {
@@ -267,10 +267,15 @@ export function RelocationCase() {
 
       <Dialog open={addingTask} title={t('relocation.newTask')} onClose={() => setAddingTask(false)}
         footer={<>
-          <button type="button" className="biz-btn" onClick={() => setAddingTask(false)}>{t('relocation.form.cancel')}</button>
-          <button type="submit" form="relocation-task-form" className="biz-btn-primary" disabled={busy !== null}>
-            {busy === 'task:new' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{t('relocation.form.save')}
-          </button>
+          <DialogCancelButton onClick={() => setAddingTask(false)} label={t('relocation.form.cancel')} />
+          <DialogPrimaryButton
+            type="submit"
+            form="relocation-task-form"
+            label={t('relocation.form.save')}
+            disabled={busy !== null}
+            busy={busy === 'task:new'}
+            icon="check"
+          />
         </>}>
         <form id="relocation-task-form" className="flex flex-col gap-4" onSubmit={addTask} noValidate>
           <Field label={t('relocation.taskTitle')} htmlFor="rc-task-title" required>

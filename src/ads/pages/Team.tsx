@@ -5,7 +5,7 @@ import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
 import { rpc } from '../api';
 import { formatDate, ROLE_LABELS } from '../format';
-import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
+import { Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
 import { useAdsT } from '../i18n';
 
 interface MembersData {
@@ -133,7 +133,17 @@ export function Team() {
       </Card>
 
       <Dialog open={inviteOpen} title={t('team.inviteTitle')} onClose={() => setInviteOpen(false)}
-        footer={<><button type="button" className="ads-btn" onClick={() => setInviteOpen(false)}>{t('common.cancel')}</button><button type="submit" form="invite-form" className="ads-btn-primary" disabled={busy}>{t('team.sendInvitation')}</button></>}>
+        footer={<>
+          <DialogCancelButton onClick={() => setInviteOpen(false)} label={t('common.cancel')} />
+          <DialogPrimaryButton
+            type="submit"
+            form="invite-form"
+            label={t('team.sendInvitation')}
+            disabled={busy}
+            busy={busy}
+            icon="send"
+          />
+        </>}>
         <form id="invite-form" className="space-y-4" onSubmit={invite}>
           <Field label={t('team.email')} htmlFor="inv-email" hint={t('team.emailHint')}>
             <input id="inv-email" type="email" className="ads-input" value={email} maxLength={320} required onChange={(e) => setEmail(e.target.value)} />

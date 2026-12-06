@@ -1,9 +1,65 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { bindModalKeyboardFit } from '../lib/modalKeyboardFit';
 import { acquireScrollLock } from '../lib/scrollLock';
-import { BadgeCheck, Ban, CircleAlert, CircleDashed, Clock, Loader2, TriangleAlert, X, XCircle } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Ban, Check, CircleAlert, CircleDashed, Clock, Loader2, TriangleAlert, X, XCircle } from 'lucide-react';
 import { useBusinessT } from './i18n';
 import { verificationLabel } from './format';
 import { DashTabs } from '../dashboard/DashKit';
+
+/**
+ * Dialog footer cancel — icon on phones (platform :has(svg) rule), label on larger screens.
+ * Long words never clip the sheet.
+ */
+export function DialogCancelButton({ onClick, disabled, label }: {
+  onClick(): void;
+  disabled?: boolean;
+  label: string;
+}) {
+  return (
+    <button type="button" className="biz-btn" onClick={onClick} disabled={disabled} aria-label={label}>
+      <X className="h-4 w-4" aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/**
+ * Dialog footer primary — arrow/check/send icon on phones; keeps the full label for desktop and a11y.
+ */
+export function DialogPrimaryButton({
+  label,
+  onClick,
+  disabled,
+  busy,
+  type = 'button',
+  form,
+  icon = 'arrow',
+}: {
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  type?: 'button' | 'submit';
+  form?: string;
+  icon?: 'arrow' | 'check' | 'send';
+}) {
+  const Icon = icon === 'check' ? Check : ArrowRight;
+  return (
+    <button
+      type={type}
+      form={form}
+      className="biz-btn-primary"
+      onClick={onClick}
+      disabled={disabled || busy}
+      aria-label={label}
+    >
+      {busy
+        ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        : <Icon className="h-4 w-4" aria-hidden="true" />}
+      <span>{label}</span>
+    </button>
+  );
+}
 
 // ── Layout ─────────────────────────────────────────────────────────────────────────────
 
@@ -214,7 +270,9 @@ export function Dialog({ open, title, onClose, children, footer, side = false }:
 }) {
   const { t } = useBusinessT();
   const titleId = useId();
+  const backdrop = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -242,8 +300,12 @@ export function Dialog({ open, title, onClose, children, footer, side = false }:
     // The page behind is held by the platform's counted scroll lock (lib/scrollLock.ts),
     // released with this effect — never a saved-and-restored inline style.
     const releaseScrollLock = acquireScrollLock('BusinessModal');
+    const releaseKeyboardFit = backdrop.current && panel.current
+      ? bindModalKeyboardFit({ backdrop: backdrop.current, panel: panel.current, body: body.current })
+      : () => {};
     return () => {
       document.removeEventListener('keydown', onKey);
+      releaseKeyboardFit();
       releaseScrollLock();
       const active = document.activeElement as HTMLElement | null;
       if (active && panel.current?.contains(active)) active.blur();
@@ -253,6 +315,7 @@ export function Dialog({ open, title, onClose, children, footer, side = false }:
   if (!open) return null;
   return (
     <div
+      ref={backdrop}
       className={`platform-backdrop biz-modal-backdrop fixed inset-0 z-50 flex ${side ? 'justify-start' : 'items-end justify-center sm:items-center'} bg-black/60`}
       onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
@@ -266,13 +329,13 @@ export function Dialog({ open, title, onClose, children, footer, side = false }:
           ? 'platform-drawer biz-modal-drawer flex h-full w-[min(18rem,85vw)] max-w-[85vw] flex-col border-r border-biz-border bg-biz-sidebar'
           : 'platform-panel biz-modal-panel flex w-full max-h-[min(92dvh,92svh,92vh)] flex-col rounded-t-xl border border-biz-border bg-biz-surface sm:max-h-[min(90dvh,90svh,90vh)] sm:max-w-lg sm:rounded-xl'}
       >
-        <div className="biz-modal-head flex h-12 shrink-0 items-center justify-between gap-2 border-b border-biz-border px-3 sm:px-4">
+        <div className="biz-modal-head sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-biz-border bg-biz-surface px-3 sm:px-4">
           <h2 id={titleId} className="min-w-0 truncate text-sm font-bold text-biz-text">{title}</h2>
           <button type="button" className="biz-icon-btn shrink-0" onClick={onClose} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden="true" /></button>
         </div>
-        <div className="biz-modal-body min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3 sm:p-4">{children}</div>
+        <div ref={body} className="biz-modal-body min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3 sm:p-4">{children}</div>
         {footer && (
-          <div className="biz-modal-footer flex w-full min-w-0 shrink-0 flex-col gap-2 border-t border-biz-border px-3 py-3 sm:flex-row sm:flex-wrap sm:items-stretch sm:justify-end sm:px-4">
+          <div className="biz-modal-footer flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t border-biz-border px-3 py-3 sm:px-4">
             {footer}
           </div>
         )}

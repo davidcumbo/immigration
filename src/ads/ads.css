@@ -543,6 +543,7 @@ body {
 .ads-modal-backdrop {
   padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
   box-sizing: border-box;
+  /* JS (bindModalKeyboardFit) overrides top/height from visualViewport on phones. */
   height: 100%;
   max-height: 100dvh;
   max-height: 100svh;
@@ -554,6 +555,10 @@ body {
   width: 100%;
   box-sizing: border-box;
   overflow-x: hidden;
+  overflow-y: hidden;
+}
+.ads-modal-head {
+  background: var(--ads-surface);
 }
 .ads-modal-footer {
   box-sizing: border-box;
@@ -563,13 +568,16 @@ body {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 .ads-modal-footer > :is(.ads-btn, .ads-btn-primary) {
-  flex: 1 1 auto;
-  width: 100%;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
   justify-content: center;
-  white-space: normal;
   text-align: center;
+}
+.ads-modal-footer > :is(.ads-btn, .ads-btn-primary):not(:has(> svg)) {
+  flex: 1 1 auto;
+  min-width: min(100%, 8.5rem);
+  white-space: normal;
 }
 .ads-modal-body :where(img, video, canvas, iframe, table) {
   max-width: 100%;
@@ -584,11 +592,13 @@ body {
     border-right: 0;
     border-bottom: 0;
   }
+  .ads-modal-footer > :is(.ads-btn, .ads-btn-primary):has(> svg):not(.ads-btn--keep-label) {
+    width: 2.375rem;
+    flex: 0 0 2.375rem;
+  }
 }
 @media (min-width: 640px) {
   .ads-modal-footer > :is(.ads-btn, .ads-btn-primary) {
-    width: auto;
-    flex: 0 1 auto;
     min-width: min(100%, 8.5rem);
   }
 }

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { CalendarClock, Download } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Avatar, Card, Dialog, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
+import { Avatar, Card, Dialog, DialogCancelButton, DialogPrimaryButton, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
 import { formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import { CLOSED_STAGES, INTERVIEW_MODES, PIPELINE, type ApplicationDetail } from './types';
@@ -42,8 +42,15 @@ function ScheduleDialog({ open, onClose, onDone, applicationId }: { open: boolea
   return (
     <Dialog open={open} title={t('talent.scheduleInterview')} onClose={onClose}
       footer={<>
-        <button type="button" className="biz-btn" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="submit" form="biz-interview" className="biz-btn-primary" disabled={busy || !when}>{busy ? t('common.saving') : t('talent.schedule')}</button>
+        <DialogCancelButton onClick={onClose} label={t('common.cancel')} />
+        <DialogPrimaryButton
+          type="submit"
+          form="biz-interview"
+          label={busy ? t('common.saving') : t('talent.schedule')}
+          disabled={busy || !when}
+          busy={busy}
+          icon="check"
+        />
       </>}>
       <form id="biz-interview" onSubmit={submit} className="flex flex-col gap-4">
         <Field label={t('talent.field.when')} htmlFor="int-when" required>

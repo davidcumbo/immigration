@@ -6,7 +6,7 @@ import { useCrumb, useDeliveryLive } from '../AdsManagerShell';
 import { rpc } from '../api';
 import { centsToInput, costPer, formatDate, formatMoney, formatNumber, formatPercent, OBJECTIVES, parseMoneyToCents, placementLabel } from '../format';
 import { targetingParts } from '../targeting';
-import { AdPreview, BudgetBar, Card, Dialog, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner, StatusBadge } from '../ui';
+import { AdPreview, BudgetBar, Card, Dialog, DialogCancelButton, DialogPrimaryButton, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner, StatusBadge } from '../ui';
 import { PauseToggle } from './Campaigns';
 import { useAdsT } from '../i18n';
 import type { CampaignDetailData, CreativeRow } from '../types';
@@ -36,7 +36,10 @@ function BudgetDialog({ accountId, detail, open, onClose, onDone }: { accountId:
   }
   return (
     <Dialog open={open} title={t('budget.change')} onClose={onClose}
-      footer={<><button type="button" className="ads-btn" onClick={onClose}>{t('common.cancel')}</button><button type="button" className="ads-btn-primary" onClick={save} disabled={busy}>{t('budget.update')}</button></>}>
+      footer={<>
+        <DialogCancelButton onClick={onClose} label={t('common.cancel')} />
+        <DialogPrimaryButton label={t('budget.update')} onClick={save} disabled={busy} busy={busy} icon="check" />
+      </>}>
       <div className="space-y-3">
         <Field label={detail.campaign.budget_type === 'DAILY' ? t('budget.dailyAmount') : t('budget.lifetimeAmount')} htmlFor="budget-change"
           hint={t('budget.changeHint')}>
