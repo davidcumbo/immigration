@@ -9,9 +9,9 @@
   box-shadow: 0 100px 0 100px var(--topic-bg);
 }
 /* Header floats over the messages; the composer floats over the bottom.
-   Light frost under the controls — guide backdrop strength (guide.css
-   --guide-backdrop-blur 3px), no brightness dim, thin veil — so messages
-   behind the bar stay readable (owner 2026-11-19: "reduza o fusco"). */
+   Frost strength matches every page `.ui-bar` (surface.css) — light veil, 3px
+   blur — mixed onto the topic colour so messages stay readable (owner
+   2026-11-19: "reduza o fusco"). */
 .topic-skin > .flex { position: relative; }
 .topic-skin header.ui-bar {
   position: absolute;

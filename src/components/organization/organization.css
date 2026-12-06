@@ -32,24 +32,24 @@ body .ui-bar.org-bar.org-bar--quiet {
 }
 :is(#root, body) .ui-bar.market-bar.org-bar.org-bar--quiet h1 { opacity: 0; }
 body .ui-bar.market-bar.org-bar > .ui-bar-side { flex: 0 0 auto; min-width: 0; }
-/* On a phone the cart and the filters share one glass capsule, as the reference's heart and menu do. */
-@media (max-width: 639px) {
-  body .ui-bar.market-bar.org-bar > .ui-bar-side:last-child {
-    gap: 0;
-    border: 1px solid var(--ui-glass-border);
-    border-radius: 999px;
-    background: var(--ui-glass-bg);
-    -webkit-backdrop-filter: blur(28px) saturate(1.8);
-    backdrop-filter: blur(28px) saturate(1.8);
-    box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
-  }
-  body .ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(.ui-control, .ui-pill) {
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+/* Topic-chat header glass: each control is its own round glass — no shared black/dark
+   capsule under the right-hand buttons (owner, 2026-12-06). Group cover keeps
+   `.group-bar-pair` in topicChatSkin.css. */
+body .ui-bar.market-bar.org-bar:not(.group-bar) > .ui-bar-side:last-child {
+  gap: 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body .ui-bar.market-bar.org-bar:not(.group-bar) > .ui-bar-side:last-child :is(.ui-control, .ui-pill) {
+  border: 1px solid var(--ui-glass-border);
+  background: var(--ui-glass-bg);
+  box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
 }
 @media (min-width: 640px) {
   :is(#root, body) .ui-bar.market-bar.org-bar h1 { left: 240px; right: 240px; }
