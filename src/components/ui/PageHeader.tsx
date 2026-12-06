@@ -86,8 +86,8 @@ export function PageHeader({
 
   return (
     <>
-      <header className={cn('ui-bar', !showOnMobile && 'ui-bar--desktop', className)}>
-        <div className="ui-bar-side">
+      <header className={cn('ui-bar', search?.open && 'ui-bar--search-open', !showOnMobile && 'ui-bar--desktop', className)}>
+        <div className={cn('ui-bar-side', search?.open && 'ui-bar-side--fit')}>
           {backTo ? (
             <Link to={backTo} replace onClick={stepBack} className={control} aria-label="Back">
               <ArrowLeft size={20} />
@@ -100,7 +100,7 @@ export function PageHeader({
           {left}
         </div>
         {search?.open ? (
-          <div className="relative flex min-w-0 flex-1 items-center gap-2 md:w-auto">
+          <div className="ui-bar-search relative flex min-w-0 flex-1 items-center">
             <SearchField
               variant="filled"
               value={search.value}
@@ -108,7 +108,7 @@ export function PageHeader({
               placeholder={search.placeholder}
               aria-label={search.label}
               autoFocus
-              wrapperClassName="w-full min-w-0"
+              wrapperClassName="w-full min-w-0 flex-1"
             />
           </div>
         ) : titleAs === 'p' ? (
@@ -116,7 +116,7 @@ export function PageHeader({
         ) : (
           <h1>{title}</h1>
         )}
-        <div className="ui-bar-side">
+        <div className={cn('ui-bar-side', search?.open && 'ui-bar-side--fit')}>
           {search?.open ? (
             <button
               type="button"

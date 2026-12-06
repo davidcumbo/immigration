@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.374** |
-| **Name** | **Group-topic search lupa everywhere** |
+| **Version** | **1.0.375** |
+| **Name** | **Open lupa search spans the bar** |
 | **Declared** | 2026-12-06
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.375 — Open lupa search spans the bar
+
+- Filled SearchField (lupa expand) stretches from the left control to the right control
+- Header sides shrink while search is open; group-topic find uses the same `:has(.ui-search-filled)` rule
 
 ## 1.0.374 — Group-topic search lupa everywhere
 

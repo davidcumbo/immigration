@@ -217,6 +217,19 @@
   gap: 8px;
 }
 .ui-bar-side:last-child { justify-content: flex-end; }
+/* Lupa open: sides shrink to their controls so the filled field spans back → close.
+   Also when a page puts the filled field in the title slot (group topics find). */
+.ui-bar-side--fit,
+.ui-bar:has(input.ui-search-filled) .ui-bar-side {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.ui-bar-search,
+.ui-bar:has(input.ui-search-filled) :is(h1, .ui-bar-title) {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
 .ui-subtitle {
   margin: -8px 0 18px;
   padding: 0 var(--ui-gutter, 4px);
