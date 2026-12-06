@@ -484,12 +484,24 @@ function ToolPanel({
           </CardShell>
         ) : null}
         {dashboard.assessment ? (
-          <CardShell>
-            <p className="biz-journey-prose">{dashboard.assessment.summary}</p>
-            <p className="biz-journey-desc mt-2">
-              {dashboard.assessment.destination_country}
-              {dashboard.assessment.pathways > 0 ? ` · ${t('relocation.journeyPathways', { count: dashboard.assessment.pathways })}` : ''}
-            </p>
+          <CardShell flush>
+            <div className="biz-journey-block">
+              <p className="biz-journey-section-label">{t('relocation.journeyAssessment')}</p>
+              <p className="biz-journey-prose">{dashboard.assessment.summary}</p>
+              <p className="biz-journey-desc" style={{ padding: '0 16px 12px' }}>
+                {dashboard.assessment.destination_country}
+                {dashboard.assessment.pathways > 0 ? ` · ${t('relocation.journeyPathways', { count: dashboard.assessment.pathways })}` : ''}
+                {dashboard.assessment.top ? ` · ${dashboard.assessment.top.name} (${dashboard.assessment.top.eligibility})` : ''}
+              </p>
+            </div>
+            {(dashboard.assessment.pathway_list ?? []).map((path) => (
+              <div key={`${path.rank}-${path.name}`} className="biz-journey-row">
+                <span className="biz-journey-main">
+                  <span className="biz-journey-title">{path.name}</span>
+                  <span className="biz-journey-desc">{path.eligibility}</span>
+                </span>
+              </div>
+            ))}
           </CardShell>
         ) : null}
       </div>
@@ -583,6 +595,16 @@ function ToolPanel({
             <Row icon={ArrowUpRight} title={t('relocation.panel.expenses')} value={String(budget.expenses.length)} onOpen={() => onOpenScreen('expenses')} />
           </CardShell>
         </section>
+        {budget.by_category.length > 0 ? (
+          <section>
+            <Heading>{t('relocation.panel.byCategory')}</Heading>
+            <CardShell flush>
+              {budget.by_category.map((row) => (
+                <ValueRow key={`${row.category}-${row.currency}`} label={row.category} value={money(row.total, row.currency)} />
+              ))}
+            </CardShell>
+          </section>
+        ) : null}
       </div>
     );
   }

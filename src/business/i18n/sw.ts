@@ -2003,6 +2003,7 @@ const sw: Record<string, string> = {
   'relocation.panel.screen.packing': 'Orodha ya mizigo',
   'relocation.panel.screen.arrival': 'Orodha ya kuwasili',
   'relocation.panel.screen.contacts': 'Anwani za dharura',
+  'relocation.panel.byCategory': 'Kwa kategoria',
   'relocation.panel.tools': 'Zana zako',
   'relocation.panel.readiness': 'Utayari wa wasifu kwa AI',
   'relocation.panel.readinessMore': 'Jaza sehemu zaidi kwa uchambuzi sahihi zaidi wa AI.',

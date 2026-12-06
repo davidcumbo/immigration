@@ -1995,6 +1995,7 @@ const fr: Record<string, string> = {
   'relocation.panel.screen.packing': 'Liste de bagages',
   'relocation.panel.screen.arrival': 'Liste d’arrivée',
   'relocation.panel.screen.contacts': 'Contacts d’urgence',
+  'relocation.panel.byCategory': 'Par catégorie',
   'relocation.panel.tools': 'Tes outils',
   'relocation.panel.readiness': 'Préparation du profil pour l’IA',
   'relocation.panel.readinessMore': 'Remplissez plus de champs pour une analyse IA plus précise.',

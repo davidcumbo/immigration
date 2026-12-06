@@ -2001,6 +2001,7 @@ const en: Record<string, string> = {
   'relocation.panel.screen.packing': 'Packing list',
   'relocation.panel.screen.arrival': 'Arrival checklist',
   'relocation.panel.screen.contacts': 'Emergency contacts',
+  'relocation.panel.byCategory': 'By category',
   'relocation.panel.tools': 'Your tools',
   'relocation.panel.readiness': 'Profile readiness for AI',
   'relocation.panel.readinessMore': 'Fill in more fields for a more accurate AI analysis.',
