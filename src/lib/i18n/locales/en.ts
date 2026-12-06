@@ -5875,6 +5875,8 @@ const en: Record<string, string> = {
   "hubYourTools": "Your tools",
   "settingsGroupAccount": "Your account",
   "settingsGroupUse": "How you use HIMMIH TRIP",
+  "searchSettings": "Search settings...",
+  "settingsSearchEmpty": "No setting matches that search.",
   // The staff dashboards: admin, worker home and employee panel (the owner, 2026-10-24).
   "dashGreetingMorning": "Good morning, {name}",
   "dashGreetingAfternoon": "Good afternoon, {name}",

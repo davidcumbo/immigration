@@ -5874,6 +5874,8 @@ const es: Record<string, string> = {
   "hubStatistics": "Estadísticas",
   "hubYourTools": "Tus herramientas",
   "settingsGroupAccount": "Tu cuenta",
+  "searchSettings": "Buscar en ajustes...",
+  "settingsSearchEmpty": "Ningún ajuste coincide con esa búsqueda.",
   "settingsGroupUse": "Cómo usas HIMMIH TRIP",
   // The staff dashboards: admin, worker home and employee panel (the owner, 2026-10-24).
   "dashGreetingMorning": "Buenos días, {name}",
