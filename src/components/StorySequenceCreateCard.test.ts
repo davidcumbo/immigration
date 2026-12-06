@@ -12,6 +12,16 @@ describe('create circles + sequence invite', () => {
     expect(events).toContain('<CreateCirclePlus');
     const css = readSource('src/components/eventsMeetup.css');
     expect(css).toContain('stroke-width: 4.5');
+    // Accent discs must paint the + black; --color-accent-text is blue in Escuro.
+    expect(css).toMatch(/\.events-meetup-create-card-icon \{[^}]*color:\s*#000000/);
+    expect(css).toMatch(/\.events-meetup-host-cta-icon \{[^}]*color:\s*#000000/);
+  });
+
+  it('paints the sequence create + black on the accent disc', () => {
+    const css = readSource('src/components/storySequenceCreate.css');
+    expect(css).toMatch(/\.story-sequence-create-card-icon \{[^}]*color:\s*#000000/);
+    expect(css).not.toMatch(/\.story-sequence-create-card-icon \{[^}]*color:\s*var\(--color-accent-text\)/);
+    expect(css).toContain('stroke-width: 4.5');
   });
 
   it('appends a create-sequence card at the end of feed and profile story strips', () => {
