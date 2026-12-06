@@ -227,12 +227,18 @@
   gap: 8px;
 }
 .ui-bar-side:last-child { justify-content: flex-end; }
-/* Lupa open: sides shrink to their controls so the filled field spans back → close.
-   Also when a page puts the filled field in the title slot (group topics find). */
+/* Lupa open: sides shrink to Back + Close/Search only; field nearly touches them
+   (owner, 2026-12-06). Also when a page puts the filled field in the title slot
+   (group topics find). */
+.ui-bar--search-open,
+.ui-bar:has(input.ui-search-filled) {
+  gap: 4px;
+}
 .ui-bar-side--fit,
 .ui-bar:has(input.ui-search-filled) .ui-bar-side {
   flex: 0 0 auto;
   min-width: 0;
+  gap: 0;
 }
 .ui-bar-search,
 .ui-bar:has(input.ui-search-filled) :is(h1, .ui-bar-title) {

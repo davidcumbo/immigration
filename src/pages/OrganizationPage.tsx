@@ -137,9 +137,11 @@ export function OrganizationPage() {
             resultsHeading.current?.focus({ preventScroll: true });
           }
         },
+        onSubmit: () => resultsHeading.current?.focus({ preventScroll: true }),
         placeholder: searchLabel,
         label: searchLabel,
         closeLabel: t('close') || 'Close',
+        submitLabel: t('search') || 'Search',
       }
     : undefined;
 

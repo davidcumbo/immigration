@@ -2255,18 +2255,34 @@ export function ChatGroupPage() {
             placeholder={t('groupFindPlaceholder')}
             aria-label={t('groupFindTopics')}
             autoFocus
+            inlineActions={false}
             wrapperClassName="w-full min-w-0 md:w-full"
           />
         ) : (groupName || t('discussionTopicsHeader') || 'Grupo').replace(/^r\//i, '')}
         right={showGroupFind ? (
-          <button
-            type="button"
-            className="ui-control"
-            aria-label={t('close')}
-            onClick={() => { setShowGroupFind(false); setGroupFind(''); }}
-          >
-            <X size={18} />
-          </button>
+          groupFind.trim() ? (
+            <button
+              type="button"
+              className="ui-control"
+              aria-label={t('groupFindTopics')}
+              title={t('groupFindTopics')}
+              onClick={() => {
+                const active = document.activeElement;
+                if (active instanceof HTMLElement) active.blur();
+              }}
+            >
+              <Search size={18} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="ui-control"
+              aria-label={t('close')}
+              onClick={() => { setShowGroupFind(false); setGroupFind(''); }}
+            >
+              <X size={18} />
+            </button>
+          )
         ) : isEventChatShell ? null : (
           <>
             <button
@@ -2554,8 +2570,8 @@ export function ChatGroupPage() {
               >
                 <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
                 {/* The same bar as an organization's page: Back, the name centred, the actions on the right. */}
-                <header className="ui-bar market-bar org-bar">
-                  <div className="ui-bar-side">
+                <header className={cn('ui-bar market-bar org-bar', showSearch && 'ui-bar--search-open')}>
+                  <div className={cn('ui-bar-side', showSearch && 'ui-bar-side--fit')}>
                   <button
                     type="button"
                     onClick={() => {
@@ -2582,7 +2598,7 @@ export function ChatGroupPage() {
                   </div>
 
                   {showSearch ? (
-                    <div className="relative flex min-w-0 flex-1 items-center gap-2 md:w-auto">
+                    <div className="ui-bar-search relative flex min-w-0 flex-1 items-center">
                       <SearchField
                         variant="filled"
                         value={searchQuery}
@@ -2590,29 +2606,42 @@ export function ChatGroupPage() {
                         placeholder={t('searchMessagesInTopicPlaceholder')}
                         aria-label={t('searchMessages')}
                         autoFocus
-                        wrapperClassName="w-full min-w-0"
+                        inlineActions={false}
+                        wrapperClassName="w-full min-w-0 flex-1"
                       />
-                      {searchQuery ? (
-                        <span className="shrink-0 text-xs font-bold text-foreground">{filteredMessages.length}</span>
-                      ) : null}
                     </div>
                   ) : (
                     <h1>{activeTopic.name || (t('topic') || 'Tema')}</h1>
                   )}
-                  <div className="ui-bar-side">
+                  <div className={cn('ui-bar-side', showSearch && 'ui-bar-side--fit')}>
                   {showSearch ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowSearch(false);
-                        setSearchQuery('');
-                      }}
-                      className="ui-control"
-                      aria-label={t('close')}
-                      title={t('close')}
-                    >
-                      <X size={18} />
-                    </button>
+                    searchQuery.trim() ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const active = document.activeElement;
+                          if (active instanceof HTMLElement) active.blur();
+                        }}
+                        className="ui-control"
+                        aria-label={t('searchMessages')}
+                        title={searchQuery.trim() ? `${filteredMessages.length}` : t('searchMessages')}
+                      >
+                        <Search size={18} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowSearch(false);
+                          setSearchQuery('');
+                        }}
+                        className="ui-control"
+                        aria-label={t('close')}
+                        title={t('close')}
+                      >
+                        <X size={18} />
+                      </button>
+                    )
                   ) : (
                     <>
                         {isMember === true && (
