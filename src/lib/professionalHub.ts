@@ -236,6 +236,11 @@ export interface HubAnalyticsLatestPost {
   image_url: string | null;
   youtube_url: string | null;
   background_id: string | null;
+  /** Cover text placement (posts); older RPCs omit these. */
+  text_align?: 'left' | 'center' | 'right' | string | null;
+  vertical_align?: 'top' | 'center' | 'bottom' | string | null;
+  /** post_slides count for the feed-face dots; 0/omitted for Shorts or single-panel posts. */
+  slide_count?: number | null;
   /** Short cover paths (token-gated); null for posts. */
   poster_path?: string | null;
   thumbnail_path?: string | null;

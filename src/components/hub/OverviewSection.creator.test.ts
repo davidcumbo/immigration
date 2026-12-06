@@ -59,27 +59,51 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('visibleOther');
   });
 
-  it('previews the latest post as a real PostCard shell (author • time + feed-post-face), Short cover, no buttons or side chrome', () => {
+  it('keeps compact Latest post beside Views / engagement / follows cards (no earnings, Short cover, no action buttons)', () => {
+    expect(overview).toContain('HubLatestPostFace');
     expect(overview).toContain('hubLatestPostPreview');
-    expect(overview).toContain("latestPreview?.kind === 'image'");
-    expect(overview).toContain("latestPreview?.kind === 'video'");
-    expect(overview).toContain("latestPreview?.kind === 'text'");
-    expect(overview).toContain("latestPreview?.kind === 'short'");
     expect(overview).toContain('fetchPlaybackTokens');
-    expect(overview).toContain('shortMediaUrl');
-    expect(overview).toContain('feed-post-face');
-    expect(overview).toContain('aspect-[4/5]');
-    expect(overview).toContain('formatRelativeTime(latest.created_at');
-    expect(overview).toContain('dash-creator-latest-badge');
+    expect(overview).toContain('contentStack');
+    expect(overview).toContain('dash-creator-stack');
+    expect(overview).toContain('dash-creator-latest-foot');
+    expect(overview).toContain('Globe2');
+    expect(overview).toContain('hubCreatorViews');
+    expect(overview).toContain('hubCreatorEngagement');
+    expect(overview).toContain('hubFunnelFollowers');
+    expect(overview).not.toMatch(/contentStack = \[[\s\S]*?hubCreatorApproxEarnings/);
     expect(overview).not.toContain('mediaSrc(latest.image_url)');
-    expect(overview).not.toContain('dash-creator-stack');
-    expect(overview).not.toContain('contentStack');
-    expect(overview).not.toContain('Globe2');
-    expect(overview).not.toContain('dash-creator-latest-foot');
+    expect(overview).not.toContain('GroupContentComment');
+    expect(overview).not.toContain('MoreHorizontal');
     expect(css).toContain('dash-creator-latest-face');
-    expect(css).toContain('background: transparent');
-    expect(css).not.toContain('dash-creator-stack-card');
-    expect(css).not.toContain('.dash-creator-latest-foot');
+    expect(css).toContain('dash-creator-latest-face--post');
+    expect(css).toContain('dash-creator-stack-card');
+    expect(css).toContain('.dash-creator-latest-foot');
+    expect(css).toContain('grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr)');
+    expect(css).toContain('aspect-ratio: 9 / 16');
+    expect(css).toContain('repeat(3, minmax(0, 1fr))');
   });
 });
+
+describe('HubLatestPostFace', () => {
+  const face = readFileSync(new URL('./HubLatestPostFace.tsx', import.meta.url), 'utf8');
+
+  it('draws non-short posts with the feed PostCover / feed-post-face, not a remorphed caption strip', () => {
+    expect(face).toContain('PostCoverView');
+    expect(face).toContain('feed-post-face');
+    expect(face).toContain('aspect-[4/5]');
+    expect(face).toContain('isPickedCover');
+    expect(face).toContain('useCanvasEntry');
+    expect(face).not.toContain('dash-creator-latest-caption');
+  });
+
+  it('keeps Shorts as cover-only with a play badge', () => {
+    expect(face).toContain("kind === 'short'");
+    expect(face).toContain('shortMediaUrl');
+    expect(face).toContain('dash-creator-latest-badge');
+    expect(face).toContain('dash-creator-latest-media--short');
+  });
+});
+
+
+
 

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BadgeCheck, BookOpen, CheckCircle2, ChevronRight, Circle, Clapperboard,
-  HeartHandshake, Megaphone, MessageSquare, Package, Play, Search, Settings, Star, Wallet,
+  BadgeCheck, BookOpen, CheckCircle2, ChevronRight, Circle,
+  Globe2, HeartHandshake, Megaphone, MessageSquare, Package, Search, Settings, Star, Wallet,
 } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -16,10 +16,10 @@ import { fillCopy, formatBookingWhen, viewerTimeZone } from '../../lib/bookingTi
 import { formatMoney } from '../../lib/money';
 import { formatRelativeTime } from '../../lib/utils';
 import { hubLatestPostPreview } from '../../lib/hubLatestPostPreview';
-import { mediaSrc } from '../../lib/platform';
-import { fetchPlaybackTokens, shortMediaUrl, type ShortPlaybackToken } from '../../lib/shortsClient';
+import { fetchPlaybackTokens, type ShortPlaybackToken } from '../../lib/shortsClient';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { HUB_SECTION_META } from './hubSections';
+import { HubLatestPostFace } from './HubLatestPostFace';
 import { Avatar } from '../Avatar';
 import { VerifiedBadge } from '../VerifiedBadge';
 import { DashPage, DashRing, type DashRingTone } from '../../dashboard/DashKit';
@@ -207,6 +207,13 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
     { key: 'follows', label: t('hubFunnelFollowers'), value: stats ? number(periodFollows) : null, delta: followDelta },
   ];
 
+  /** Content column beside Latest post — Views / engagement / follows (no earnings here). */
+  const contentStack = [
+    { key: 'views', label: t('hubCreatorViews'), value: stats ? number(stats.views) : null, delta: viewsDelta },
+    { key: 'engagement', label: t('hubCreatorEngagement'), value: stats ? number(stats.engagement) : null, delta: null as number | null },
+    { key: 'follows', label: t('hubFunnelFollowers'), value: stats ? number(stats.followers) : null, delta: null as number | null },
+  ];
+
   // Community this week: unanswered comments created this week only.
   // This week's appointments live under Serviços (not Community).
   const weekCommentRows = stats?.unanswered_comment_rows ?? [];
@@ -260,11 +267,6 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
     });
     return () => { cancelled = true; };
   }, [latest?.id, latest?.kind]);
-
-  const shortCoverSrc = latestPreview?.kind === 'short'
-    ? (shortMediaUrl(latestPreview.shortId, latestPreview.posterPath, shortToken)
-      || shortMediaUrl(latestPreview.shortId, latestPreview.thumbnailPath, shortToken))
-    : null;
 
   const monetizeCards = [
     {
@@ -496,10 +498,10 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
           <p className="dash-creator-section-desc">{t('hubCreatorLatestPost')}</p>
         </div>
         <div className="dash-creator-content">
-          {/* Same shell as PostCard (author • relative time + feed-post-face), no action buttons. */}
+          {/* Compact latest preview (screenshot size) + stacked metric cards with numbers. No action buttons. */}
           <button
             type="button"
-            className="dash-creator-latest"
+            className={`dash-creator-latest${latestPreview?.kind === 'short' ? ' dash-creator-latest--short' : ' dash-creator-latest--post'}`}
             onClick={() => {
               if (!latest?.id) {
                 navigate(`${publicHref}?tab=posts`);
@@ -508,87 +510,37 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
               navigate(latest.kind === 'short' ? `/shorts/${latest.id}` : `/post/${latest.id}`);
             }}
           >
-            <div className="dash-creator-latest-head">
-              <div className="dash-creator-latest-avatar">
-                <Avatar src={business.logo_url ?? ''} className="h-full w-full rounded-full" />
-              </div>
-              <div className="dash-creator-latest-meta">
-                <span className="dash-creator-latest-title">{displayName}</span>
-                {business.is_verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
-                <span className="dash-creator-latest-dot" aria-hidden="true">•</span>
-                <span className="dash-creator-latest-time">
-                  {latest?.created_at
-                    ? formatRelativeTime(latest.created_at, language as 'pt' | 'en' | 'fr' | 'es' | 'sw')
-                    : t('hubOpenMyPage')}
-                </span>
-              </div>
+            <HubLatestPostFace
+              latest={latest}
+              shortToken={shortToken}
+              emptyLabel={t('hubCreatorNoPostsYet')}
+            />
+            <div className="dash-creator-latest-foot">
+              <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {latest?.created_at
+                  ? new Date(latest.created_at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
+                  : t('hubOpenMyPage')}
+              </span>
             </div>
-            <div className="ui-card ui-card--flush feed-post-face aspect-[4/5] flex flex-col relative isolate dash-creator-latest-face">
-              {latestPreview?.kind === 'short' && (
-                shortCoverSrc ? (
-                  <img
-                    src={mediaSrc(shortCoverSrc)}
-                    alt=""
-                    className="dash-creator-latest-media"
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="dash-creator-latest-media dash-creator-latest-media--text" aria-hidden="true">
-                    {latestPreview.excerpt
-                      ? <span>{latestPreview.excerpt}</span>
-                      : <Clapperboard className="h-8 w-8" aria-hidden="true" />}
-                  </div>
-                )
-              )}
-              {latestPreview?.kind === 'image' && (
-                <img
-                  src={mediaSrc(latestPreview.src)}
-                  alt=""
-                  className="dash-creator-latest-media"
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                />
-              )}
-              {latestPreview?.kind === 'video' && (
-                <img
-                  src={mediaSrc(latestPreview.src)}
-                  srcSet={latestPreview.srcSet}
-                  sizes="(max-width: 640px) 100vw, 420px"
-                  alt=""
-                  className="dash-creator-latest-media"
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                />
-              )}
-              {latestPreview?.kind === 'background' && (
-                <div className="dash-creator-latest-media" style={{ background: latestPreview.css }} aria-hidden="true" />
-              )}
-              {latestPreview?.kind === 'text' && (
-                <div className="dash-creator-latest-media dash-creator-latest-media--text" aria-hidden="true">
-                  <span>{latestPreview.excerpt}</span>
-                </div>
-              )}
-              {!latestPreview && (
-                <div className="dash-creator-latest-media dash-creator-latest-media--text" aria-hidden="true">
-                  <span>{t('hubCreatorNoPostsYet')}</span>
-                </div>
-              )}
-              {latestPreview?.kind === 'short' && (
-                <span className="dash-creator-latest-badge" aria-hidden="true">
-                  <Play className="h-3 w-3" fill="currentColor" />
-                </span>
-              )}
-            </div>
-            {(latest?.title || latest?.content) && latestPreview?.kind !== 'text' && latestPreview?.kind !== 'background' && (
-              <p className="dash-creator-latest-post">
-                {latest.title || latest.content}
-              </p>
-            )}
           </button>
+          <div className="dash-creator-stack">
+            {contentStack.map((item) => (
+              <div key={item.key} className="dash-creator-stack-card">
+                <p className="dash-creator-metric-label">{item.label}</p>
+                {item.value === null ? (
+                  skeleton
+                ) : (
+                  <p className="dash-creator-metric-value">
+                    {item.value}
+                    {item.delta !== null && item.delta !== undefined ? (
+                      <span className={`${deltaClass(item.delta)} dash-creator-metric-delta`}>{formatDelta(item.delta)}</span>
+                    ) : null}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
