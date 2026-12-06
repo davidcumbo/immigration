@@ -183,6 +183,9 @@ export function ServicesSection() {
           <DashCard index={next()} lift title={t('hubServicesActiveTitle')}>
             {data ? <DashFigure value={services.filter((service) => service.status === 'active' && !service.paused).length} small /> : skeleton}
           </DashCard>
+          <DashCard index={next()} lift title={t('hubUpcomingAppointments')}>
+            {data ? <DashFigure value={services.reduce((sum, service) => sum + service.upcomingCount, 0)} small /> : skeleton}
+          </DashCard>
           <DashCard index={next()} lift title={t('hubCreatorWeekAppointments')}>
             {analytics.isPending
               ? skeleton

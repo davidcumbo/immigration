@@ -16,6 +16,7 @@ import { fillCopy, formatBookingWhen, viewerTimeZone } from '../../lib/bookingTi
 import { formatMoney } from '../../lib/money';
 import { formatRelativeTime } from '../../lib/utils';
 import { hubLatestPostPreview } from '../../lib/hubLatestPostPreview';
+import { mediaSrc } from '../../lib/platform';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { HUB_SECTION_META } from './hubSections';
 import { Avatar } from '../Avatar';
@@ -501,7 +502,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
               </p>
               {latestPreview?.kind === 'image' && (
                 <img
-                  src={latestPreview.src}
+                  src={mediaSrc(latestPreview.src)}
                   alt=""
                   className="dash-creator-latest-media"
                   loading="lazy"
@@ -511,7 +512,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
               )}
               {latestPreview?.kind === 'video' && (
                 <img
-                  src={latestPreview.src}
+                  src={mediaSrc(latestPreview.src)}
                   srcSet={latestPreview.srcSet}
                   sizes="160px"
                   alt=""
