@@ -225,11 +225,11 @@ export function ConexoesHome() {
   const prev = previousWindow(period, now);
   const casesInPeriod = caseRows.filter((row) => inRange(row.created_at, windowStart));
   const casesPrev = caseRows.filter((row) => inRange(row.created_at, prev.start, prev.end));
-  const linkedInPeriod = caseRows.filter((row) => row.link_status === 'linked' && inRange(row.updated_at, windowStart)).length;
-  const linkedPrev = caseRows.filter((row) => row.link_status === 'linked' && inRange(row.updated_at, prev.start, prev.end)).length;
-  const invitedInPeriod = caseRows.filter((row) => row.link_status === 'invited' && inRange(row.updated_at, windowStart)).length;
-  const invitedPrev = caseRows.filter((row) => row.link_status === 'invited' && inRange(row.updated_at, prev.start, prev.end)).length;
-  const hiredInPeriod = hiredRows.filter((row) => inRange(row.stage_changed_at || row.created_at, windowStart)).length;
+  const sharingPeriod = caseRows.filter((row) => row.link_status === 'linked' && inRange(row.updated_at, windowStart)).length;
+  const sharingPrev = caseRows.filter((row) => row.link_status === 'linked' && inRange(row.updated_at, prev.start, prev.end)).length;
+  const waitingPeriod = caseRows.filter((row) => row.link_status === 'invited' && inRange(row.updated_at, windowStart)).length;
+  const waitingPrev = caseRows.filter((row) => row.link_status === 'invited' && inRange(row.updated_at, prev.start, prev.end)).length;
+  const hiredPeriod = hiredRows.filter((row) => inRange(row.stage_changed_at || row.created_at, windowStart)).length;
   const hiredPrev = hiredRows.filter((row) => inRange(row.stage_changed_at || row.created_at, prev.start, prev.end)).length;
 
   const metrics: Array<{ key: string; label: string; value: number | null; delta: number | null }> = [];
@@ -242,16 +242,16 @@ export function ConexoesHome() {
         delta: loadingOverview ? null : pctDelta(casesInPeriod.length, casesPrev.length),
       },
       {
-        key: 'linkedPeriod',
+        key: 'sharingPeriod',
         label: t('conexoes.metric.linked'),
-        value: loadingOverview ? null : linkedInPeriod,
-        delta: loadingOverview ? null : pctDelta(linkedInPeriod, linkedPrev),
+        value: loadingOverview ? null : sharingPeriod,
+        delta: loadingOverview ? null : pctDelta(sharingPeriod, sharingPrev),
       },
       {
-        key: 'invitedPeriod',
+        key: 'waitingPeriod',
         label: t('conexoes.metric.invited'),
-        value: loadingOverview ? null : invitedInPeriod,
-        delta: loadingOverview ? null : pctDelta(invitedInPeriod, invitedPrev),
+        value: loadingOverview ? null : waitingPeriod,
+        delta: loadingOverview ? null : pctDelta(waitingPeriod, waitingPrev),
       },
     );
   }
@@ -259,8 +259,8 @@ export function ConexoesHome() {
     metrics.push({
       key: 'hiredPeriod',
       label: t('conexoes.metric.hired'),
-      value: loadingOverview ? null : hiredInPeriod,
-      delta: loadingOverview ? null : pctDelta(hiredInPeriod, hiredPrev),
+      value: loadingOverview ? null : hiredPeriod,
+      delta: loadingOverview ? null : pctDelta(hiredPeriod, hiredPrev),
     });
   }
   if (showLinks && metrics.length < 4) {
@@ -365,6 +365,8 @@ export function ConexoesHome() {
             </button>
             <p className="dash-creator-rating">
               <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{formatCount(caseRows.length + hiredRows.length)}</span>
+              <span className="dash-creator-rating-sep" aria-hidden="true">·</span>
               <span>{t('conexoes.lead')}</span>
             </p>
           </div>
