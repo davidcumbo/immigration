@@ -1416,6 +1416,77 @@ button.biz-journey-row:focus-visible {
 .biz-journey-paper-body p:last-child { margin-bottom: 0; }
 .biz-journey-paper-body ul, .biz-journey-paper-body ol { margin: 0 0 0.75em; padding-left: 1.2em; }
 .biz-journey-paper-body strong { font-weight: 700; color: var(--biz-text); }
+
+/* Relocação hub — same card grid composition as the member Relocação tab, Business tokens only. */
+.biz-journey-reloc-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .biz-journey-reloc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.biz-journey-reloc-card--wide { grid-column: 1 / -1; }
+.biz-journey-reloc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--biz-border);
+  border-radius: 14px;
+  background: var(--biz-surface);
+}
+.biz-journey-reloc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.biz-journey-reloc-title {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+  font-size: calc(15px * var(--a11y-text, 1));
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--biz-text);
+}
+.biz-journey-reloc-link {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--biz-accent-text);
+  font-size: calc(12px * var(--a11y-text, 1));
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+}
+.biz-journey-reloc-link:hover { text-decoration: underline; }
+.biz-journey-reloc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.biz-journey-reloc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.biz-journey-reloc-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--biz-border);
+  border-radius: 12px;
+  background: var(--biz-bg);
+}
 .biz-journey-check {
   flex: none;
   width: 22px;

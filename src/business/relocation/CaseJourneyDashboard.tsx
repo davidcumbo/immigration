@@ -566,72 +566,83 @@ function ToolPanel({
       );
     }
     return (
-      <div className="biz-journey-list" data-testid="case-panel-relocation">
-        <section>
-          <Heading>{t('relocation.journeyOverview')}</Heading>
-          <CardShell flush>
-            <ValueRow label={t('relocation.progress')} value={`${tasks.progress_percent}%`} accent />
-            <ValueRow label={t('relocation.journeyStageLabel')} value={profile?.current_stage ?? '—'} />
-            <ValueRow label={t('relocation.field.originCountry')} value={profile?.origin_country ? countryName(profile.origin_country) : '—'} />
-            <ValueRow label={t('relocation.field.destinationCountry')} value={profile?.destination_country ? countryName(profile.destination_country) : '—'} />
-            <ValueRow label={t('advocacia.casos.goalType')} value={profile?.goal_type ?? profile?.purpose ?? '—'} />
-            <ValueRow label={t('advocacia.casos.visaType')} value={profile?.visa_type ?? '—'} />
-            <ValueRow label={t('relocation.field.targetDate')} value={profile?.travel_date ? formatDate(profile.travel_date) : t('relocation.noTarget')} />
-          </CardShell>
-        </section>
-        <section>
-          <Heading>{t('relocation.journeyTasks')}</Heading>
-          <CardShell flush>
-            <div className="biz-journey-row">
-              <span className="biz-journey-main">
-                <span className="biz-journey-title">{t('relocation.progress')}</span>
-                <span className="biz-journey-desc">
-                  {t('relocation.panel.progressOf', { done: String(tasks.done), total: String(tasks.total) })}
-                </span>
-                <Meter value={tasks.progress_percent} label={t('relocation.progress')} />
-                <ChipRow
-                  chips={[
-                    { label: `${t('relocation.panel.taskTodo')} ${tasks.todo}` },
-                    { label: `${t('relocation.panel.taskInProgress')} ${tasks.in_progress}` },
-                    ...(tasks.blocked > 0 ? [{ label: `${t('relocation.panel.taskBlocked')} ${tasks.blocked}` }] : []),
-                    ...(tasks.overdue > 0 ? [{ label: `${t('relocation.panel.taskOverdue')} ${tasks.overdue}`, danger: true }] : []),
-                  ]}
-                />
-              </span>
-              <span className="biz-journey-value biz-journey-accent">{tasks.progress_percent}%</span>
-            </div>
-            <Row icon={Briefcase} title={t('relocation.journeyTasksPending')} value={String(pendingTasks.length)} onOpen={() => onOpenScreen('tasks-pending')} />
-            <Row icon={Check} title={t('relocation.journeyTasksDone')} value={String(doneTasks.length)} onOpen={() => onOpenScreen('tasks-done')} />
-            <Row icon={Plane} title={t('relocation.journeyMilestones')} value={`${milestones.reached}/${milestones.total}`} onOpen={() => onOpenScreen('milestones')} />
-            <Row icon={DollarSign} title={t('relocation.panel.budgetCard')} value={money(spentTotal, currency)} onOpen={() => onOpenScreen('budget')} />
-            <Row icon={FileText} title={t('relocation.journeyActivity')} value={String(dashboard.activity.length)} onOpen={() => onOpenScreen('activity')} />
-          </CardShell>
-          {pendingTasks.length > 0 ? (
-            <CardShell flush>
-              <div className="biz-journey-section-label">{t('relocation.panel.nextTasks')}</div>
+      <div className="biz-journey-reloc-grid" data-testid="case-panel-relocation">
+        <article className="biz-journey-reloc-card biz-journey-reloc-card--wide">
+          <header className="biz-journey-reloc-head">
+            <Compass className="biz-journey-icon" aria-hidden="true" />
+            <h3 className="biz-journey-reloc-title">{t('relocation.journeyOverview')}</h3>
+          </header>
+          <dl className="biz-journey-facts">
+            <div><dt>{t('relocation.field.destinationCountry')}</dt><dd>{profile?.destination_country ? countryName(profile.destination_country) : '—'}</dd></div>
+            <div><dt>{t('relocation.field.originCountry')}</dt><dd>{profile?.origin_country ? countryName(profile.origin_country) : '—'}</dd></div>
+            <div><dt>{t('advocacia.casos.goalType')}</dt><dd>{profile?.goal_type ?? profile?.purpose ?? '—'}</dd></div>
+            <div><dt>{t('advocacia.casos.visaType')}</dt><dd>{profile?.visa_type ?? '—'}</dd></div>
+            <div><dt>{t('relocation.journeyStageLabel')}</dt><dd>{profile?.current_stage ?? '—'}</dd></div>
+            <div><dt>{t('relocation.field.targetDate')}</dt><dd>{profile?.travel_date ? formatDate(profile.travel_date) : t('relocation.noTarget')}</dd></div>
+          </dl>
+        </article>
+
+        <article className="biz-journey-reloc-card">
+          <header className="biz-journey-reloc-head">
+            <Briefcase className="biz-journey-icon" aria-hidden="true" />
+            <h3 className="biz-journey-reloc-title">{t('relocation.journeyTasks')}</h3>
+            <button type="button" className="biz-journey-reloc-link" onClick={() => onOpenScreen('tasks-pending')}>
+              {t('relocation.journeyTasksPending')}
+            </button>
+          </header>
+          <p className="biz-journey-desc">
+            {t('relocation.progress')}: <strong className="biz-journey-accent">{tasks.progress_percent}%</strong>
+            {' · '}
+            {t('relocation.panel.progressOf', { done: String(tasks.done), total: String(tasks.total) })}
+          </p>
+          <Meter value={tasks.progress_percent} label={t('relocation.progress')} />
+          <ChipRow
+            chips={[
+              { label: `${t('relocation.panel.taskTodo')} ${tasks.todo}` },
+              { label: `${t('relocation.panel.taskInProgress')} ${tasks.in_progress}` },
+              ...(tasks.blocked > 0 ? [{ label: `${t('relocation.panel.taskBlocked')} ${tasks.blocked}` }] : []),
+              ...(tasks.overdue > 0 ? [{ label: `${t('relocation.panel.taskOverdue')} ${tasks.overdue}`, danger: true }] : []),
+            ]}
+          />
+          {pendingTasks.length === 0 ? (
+            <p className="biz-journey-empty" style={{ padding: '8px 0 0' }}>{t('relocation.journeyTasksEmptyPending')}</p>
+          ) : (
+            <ul className="biz-journey-reloc-list">
               {pendingTasks.slice(0, 5).map((task) => (
-                <div key={task.id} className="biz-journey-row" data-task-id={task.id}>
-                  <span className="biz-journey-main">
-                    <span className="biz-journey-title">{task.title}</span>
-                    <span className="biz-journey-desc">{taskMeta(task)}</span>
-                  </span>
-                </div>
+                <li key={task.id} className="biz-journey-reloc-item" data-task-id={task.id}>
+                  <span className="biz-journey-title">{task.title}</span>
+                  <span className="biz-journey-desc">{taskMeta(task)}</span>
+                </li>
               ))}
-            </CardShell>
-          ) : null}
-        </section>
-        <section>
-          <Heading>{t('relocation.journeyDocuments')}</Heading>
-          <CardShell flush>
-            <ValueRow label={t('relocation.panel.docsUploaded')} value={`${docs.uploaded}/${docs.total}`} />
-            <ValueRow label={t('relocation.panel.docsApproved')} value={String(docs.approved)} accent />
-            <ValueRow label={t('relocation.panel.docsPending')} value={String(docs.pending)} />
-            {docs.needs_correction > 0 ? (
-              <ValueRow label={t('relocation.panel.docsNeedsCorrection')} value={String(docs.needs_correction)} />
-            ) : null}
-            {docs.items[0] ? (
-              <div className="biz-journey-row" data-doc-id={docs.items[0].id}>
-                <span className="biz-journey-main">
+            </ul>
+          )}
+          <div className="biz-journey-reloc-actions">
+            <button type="button" className="biz-journey-reloc-link" onClick={() => onOpenScreen('tasks-done')}>
+              {t('relocation.journeyTasksDone')} ({doneTasks.length})
+            </button>
+          </div>
+        </article>
+
+        <article className="biz-journey-reloc-card">
+          <header className="biz-journey-reloc-head">
+            <FileText className="biz-journey-icon" aria-hidden="true" />
+            <h3 className="biz-journey-reloc-title">{t('relocation.journeyDocuments')}</h3>
+            <button type="button" className="biz-journey-reloc-link" onClick={() => onOpenTool('documents')}>
+              {t('relocation.panel.tool.documents')}
+            </button>
+          </header>
+          {docs.total === 0 ? (
+            <p className="biz-journey-empty" style={{ padding: 0 }}>{t('relocation.journeyDocumentsEmpty')}</p>
+          ) : (
+            <>
+              <p className="biz-journey-desc">
+                {docs.uploaded}/{docs.total} · {t('relocation.panel.docsApproved')} {docs.approved} · {t('relocation.panel.docsPending')} {docs.pending}
+              </p>
+              {docs.needs_correction > 0 ? (
+                <ChipRow chips={[{ label: `${t('relocation.panel.docsNeedsCorrection')} ${docs.needs_correction}`, danger: true }]} />
+              ) : null}
+              {docs.items[0] ? (
+                <div className="biz-journey-reloc-item" data-doc-id={docs.items[0].id}>
                   <span className="biz-journey-title">{docs.items[0].title}</span>
                   <span className="biz-journey-desc">
                     {[
@@ -639,38 +650,108 @@ function ToolPanel({
                       docs.items[0].ai_verified ? t('relocation.panel.docVerified') : null,
                     ].filter(Boolean).join(' · ')}
                   </span>
-                </span>
-              </div>
-            ) : (
-              <EmptyLine text={t('relocation.journeyDocumentsEmpty')} />
-            )}
-          </CardShell>
-        </section>
-        <section>
-          <Heading>{t('relocation.journeyAssessment')}</Heading>
-          <CardShell flush>
-            {dashboard.assessment ? (
-              <div className="biz-journey-block">
-                <p className="biz-journey-prose">{dashboard.assessment.summary}</p>
-                <p className="biz-journey-desc" style={{ padding: '0 16px 12px' }}>
-                  {[
-                    dashboard.assessment.destination_country,
-                    dashboard.assessment.destination_code,
-                    dashboard.assessment.pathways > 0
-                      ? t('relocation.journeyPathways', { count: dashboard.assessment.pathways })
-                      : null,
-                    dashboard.assessment.top
-                      ? `${dashboard.assessment.top.name} (${dashboard.assessment.top.eligibility})`
-                      : null,
-                    dashboard.assessment.created_at ? formatDate(dashboard.assessment.created_at) : null,
-                  ].filter(Boolean).join(' · ')}
-                </p>
-              </div>
-            ) : (
-              <EmptyLine text={t('relocation.panel.assessmentEmpty')} />
-            )}
-          </CardShell>
-        </section>
+                </div>
+              ) : null}
+            </>
+          )}
+        </article>
+
+        <article className="biz-journey-reloc-card">
+          <header className="biz-journey-reloc-head">
+            <DollarSign className="biz-journey-icon" aria-hidden="true" />
+            <h3 className="biz-journey-reloc-title">{t('relocation.panel.budgetCard')}</h3>
+            <button type="button" className="biz-journey-reloc-link" onClick={() => onOpenScreen('budget')}>
+              {t('relocation.panel.budgetCard')}
+            </button>
+          </header>
+          <dl className="biz-journey-facts">
+            <div><dt>{t('relocation.journeyBudgetInitial')}</dt><dd>{money(profile?.initial_budget ?? null, currency)}</dd></div>
+            <div><dt>{t('relocation.panel.plannedTotal')}</dt><dd>{money(plannedTotal, currency)}</dd></div>
+            <div><dt>{t('relocation.journeySpent')}</dt><dd>{money(spentTotal, currency)}</dd></div>
+            <div><dt>{t('relocation.panel.currentBalance')}</dt><dd>{money(balance, currency)}</dd></div>
+          </dl>
+          <button type="button" className="biz-journey-reloc-link" onClick={() => onOpenTool('financial')}>
+            {t('relocation.panel.tool.financial')}
+          </button>
+        </article>
+
+        <article className="biz-journey-reloc-card">
+          <header className="biz-journey-reloc-head">
+            <Plane className="biz-journey-icon" aria-hidden="true" />
+            <h3 className="biz-journey-reloc-title">{t('relocation.journeyMilestones')}</h3>
+            <button type="button" className="biz-journey-reloc-link" onClick={() => onOpenScreen('milestones')}>
+              {milestones.reached}/{milestones.total}
+            </button>
+          </header>
+          {milestones.upcoming.length === 0 && milestones.reached_items.length === 0 ? (
+            <p className="biz-journey-empty" style={{ padding: 0 }}>{t('relocation.journeyMilestonesEmpty')}</p>
+          ) : (
+            <ul className="biz-journey-reloc-list">
+              {milestones.upcoming.slice(0, 3).map((item) => (
+                <li key={item.id} className="biz-journey-reloc-item">
+                  <span className="biz-journey-title">{item.title}</span>
+                  <span className="biz-journey-desc">{item.target_date ? formatDate(item.target_date) : t('relocation.noTarget')}</span>
+                </li>
+              ))}
+              {milestones.reached_items.slice(0, 2).map((item) => (
+                <li key={item.id} className="biz-journey-reloc-item">
+                  <span className="biz-journey-title biz-journey-muted">{item.title}</span>
+                  <span className="biz-journey-desc">{item.reached_at ? formatDate(item.reached_at) : '—'}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </article>
+
+        <article className="biz-journey-reloc-card">
+          <header className="biz-journey-reloc-head">
+            <Shield className="biz-journey-icon" aria-hidden="true" />
+            <h3 className="biz-journey-reloc-title">{t('relocation.journeyAssessment')}</h3>
+          </header>
+          {dashboard.assessment ? (
+            <>
+              <p className="biz-journey-prose" style={{ padding: 0 }}>{dashboard.assessment.summary}</p>
+              <p className="biz-journey-desc">
+                {[
+                  dashboard.assessment.destination_country,
+                  dashboard.assessment.destination_code,
+                  dashboard.assessment.pathways > 0
+                    ? t('relocation.journeyPathways', { count: dashboard.assessment.pathways })
+                    : null,
+                  dashboard.assessment.top
+                    ? `${dashboard.assessment.top.name} (${dashboard.assessment.top.eligibility})`
+                    : null,
+                ].filter(Boolean).join(' · ')}
+              </p>
+            </>
+          ) : (
+            <p className="biz-journey-empty" style={{ padding: 0 }}>{t('relocation.panel.assessmentEmpty')}</p>
+          )}
+        </article>
+
+        <article className="biz-journey-reloc-card">
+          <header className="biz-journey-reloc-head">
+            <FileText className="biz-journey-icon" aria-hidden="true" />
+            <h3 className="biz-journey-reloc-title">{t('relocation.journeyActivity')}</h3>
+            <button type="button" className="biz-journey-reloc-link" onClick={() => onOpenScreen('activity')}>
+              {dashboard.activity.length}
+            </button>
+          </header>
+          {dashboard.activity.length === 0 ? (
+            <p className="biz-journey-empty" style={{ padding: 0 }}>{t('relocation.panel.toolEmpty.activity')}</p>
+          ) : (
+            <ul className="biz-journey-reloc-list">
+              {dashboard.activity.slice(0, 4).map((event) => (
+                <li key={event.id} className="biz-journey-reloc-item">
+                  <span className="biz-journey-title">{event.title || event.action}</span>
+                  <span className="biz-journey-desc">
+                    {[event.actor, event.entity, formatDateTime(event.created_at)].filter(Boolean).join(' · ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </article>
       </div>
     );
   }

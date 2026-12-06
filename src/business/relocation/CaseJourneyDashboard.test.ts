@@ -91,6 +91,8 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(CSS).toContain('.biz-journey-chips');
     expect(CSS).toContain('.biz-journey-paper');
     expect(CSS).toContain('.biz-journey-paper-body');
+    expect(CSS).toContain('.biz-journey-reloc-grid');
+    expect(CSS).toContain('.biz-journey-reloc-card');
   });
 
   it('shows the Painel only after link_status=linked; invite/pending otherwise', () => {

@@ -164,7 +164,8 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(container!.textContent).toContain('1 of 3 done');
     expect(container!.textContent).toContain('Eligible for D7');
     expect(container!.textContent).toContain('Gather passport');
-    expect(container!.textContent).toContain('Next tasks');
+    expect(container!.querySelector('.biz-journey-reloc-grid')).not.toBeNull();
+    expect(container!.textContent).toContain('Recent activity');
   });
 
   it('opens planning dossier with every profile field', async () => {
