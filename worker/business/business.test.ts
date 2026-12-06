@@ -728,6 +728,8 @@ describe('plans: the gateway (card payments go through the platform processor\'s
     expect(BUSINESS_RPC_ALLOWLIST.business_plan_overview).toBe('read');
     expect(BUSINESS_RPC_ALLOWLIST.business_plan_request_transfer).toBe('billing');
     expect(BUSINESS_RPC_ALLOWLIST.business_plan_cancel_request).toBe('billing');
+    expect(BUSINESS_RPC_ALLOWLIST.business_relocation_invite_employee).toBe('invite');
+    expect(BUSINESS_RPC_ALLOWLIST.business_relocation_open_from_person).toBe('invite');
     for (const name of ['business_admin_plans', 'business_admin_save_plan', 'business_admin_set_plan_settings', 'business_admin_review_plan_request',
       'business_admin_grant_plan', 'business_admin_end_plan', 'business_admin_find_organizations']) {
       expect(BUSINESS_RPC_ALLOWLIST[name], name).toBe('admin');

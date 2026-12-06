@@ -213,7 +213,17 @@ select pg_temp.check((select c.employee_user_id is null from public.organization
 reset role;
 select pg_temp.check((select count(*) from public.notifications n where n.user_id = pg_temp.id('E') and n.type = 'relocation_case') = 3, 'the person was told each time');
 
--- ── 7. Records that cannot be rewritten ────────────────────────────────────────────────
+-- ── 7. Open from person: case + invite in one step (no form / destination may be null) ──
+select pg_temp.act('H'); set local role authenticated;
+select set_config('test.C_OPEN', (public.business_relocation_open_from_person(pg_temp.id('OA'), pg_temp.id('F')) ->> 'id'), false);
+select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) ->> 'link_status') = 'invited', 'open_from_person invites');
+select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) -> 'employee' ->> 'id') = pg_temp.id('F')::text, 'open_from_person attaches the person');
+select pg_temp.check(char_length(public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) ->> 'employee_name') >= 2, 'open_from_person seeds a name');
+select pg_temp.check((select c.destination_country is null from public.organization_relocation_cases c where c.id = pg_temp.id('C_OPEN')), 'open_from_person allows a null destination until the plan or org fills it');
+reset role;
+select pg_temp.check((select count(*) from public.notifications n where n.user_id = pg_temp.id('F') and n.type = 'relocation_case' and n.link_path = '/relocation') = 1, 'open_from_person notifies the person');
+
+-- ── 8. Records that cannot be rewritten ────────────────────────────────────────────────
 select pg_temp.expect_error(format($q$update public.organization_relocation_events set note = 'rewritten' where case_id = %L$q$, pg_temp.id('C1')), 'append-only');
 select pg_temp.expect_error(format($q$delete from public.organization_relocation_events where case_id = %L$q$, pg_temp.id('C1')), 'append-only');
 select pg_temp.check((select count(*) from public.organization_audit_logs l where l.organization_id = pg_temp.id('OA') and l.action like 'relocation.%') >= 10, 'every change is in the organization''s audit log');

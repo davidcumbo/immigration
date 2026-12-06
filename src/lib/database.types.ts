@@ -10790,7 +10790,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           destination_city: string | null
-          destination_country: string
+          destination_country: string | null
           employee_name: string
           employee_user_id: string | null
           id: string
@@ -10818,7 +10818,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           destination_city?: string | null
-          destination_country: string
+          destination_country?: string | null
           employee_name: string
           employee_user_id?: string | null
           id?: string
@@ -10841,7 +10841,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           destination_city?: string | null
-          destination_country?: string
+          destination_country?: string | null
           employee_name?: string
           employee_user_id?: string | null
           id?: string
@@ -21305,6 +21305,13 @@ export type Database = {
           p_org_id: string
           p_user_id?: string
           p_username?: string
+        }
+        Returns: Json
+      }
+      business_relocation_open_from_person: {
+        Args: {
+          p_org_id: string
+          p_user_id: string
         }
         Returns: Json
       }

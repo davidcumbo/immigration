@@ -246,8 +246,9 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_relocation_save_task: "relocation_write",
   business_relocation_set_task_status: "relocation_write",
   business_relocation_add_note: "relocation_write",
-  // Inviting a person by username is bounded like a team invitation.
+  // Inviting a person by username / user id is bounded like a team invitation.
   business_relocation_invite_employee: "invite",
+  business_relocation_open_from_person: "invite",
   business_relocation_unlink_employee: "write",
   business_relocation_search_people: "read",
   // Plans (20261106160000_himmih_business_plans.sql): what every member reads, and paying by transfer.

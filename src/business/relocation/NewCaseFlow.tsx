@@ -41,14 +41,15 @@ export function NewCaseChooser({ open, onClose, onManual, onLink }: {
   );
 }
 
-/** Pick a HIMMIH person (@ search) before opening the case form + invite. */
-export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, onContinue }: {
+/** Pick a HIMMIH person (@ search) and open the case + invite in one step (no form). */
+export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, onSend, busy }: {
   open: boolean;
   onClose(): void;
   selected: BizPersonHit | null;
   onSelect(person: BizPersonHit): void;
   onClear(): void;
-  onContinue(): void;
+  onSend(): void;
+  busy?: boolean;
 }) {
   const { t } = useBusinessT();
   return (
@@ -58,13 +59,14 @@ export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, on
       onClose={onClose}
       footer={(
         <>
-          <button type="button" className="biz-btn" onClick={onClose}>{t('relocation.form.cancel')}</button>
-          <button type="button" className="biz-btn-primary" disabled={!selected} onClick={onContinue}>
-            {t('advocacia.casos.continueCase')}
+          <button type="button" className="biz-btn" onClick={onClose} disabled={busy}>{t('relocation.form.cancel')}</button>
+          <button type="button" className="biz-btn-primary" disabled={!selected || busy} onClick={onSend}>
+            {t('advocacia.casos.sendInviteOpen')}
           </button>
         </>
       )}
     >
+      <p className="mb-3 text-sm text-biz-muted">{t('advocacia.casos.linkNoFormBody')}</p>
       <BizPersonSuggest
         label={t('advocacia.casos.mentionLabel')}
         hint={t('advocacia.casos.mentionHint')}

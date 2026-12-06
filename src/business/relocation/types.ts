@@ -24,7 +24,7 @@ export interface RelocationCaseRow {
   employee_name: string;
   role_title: string | null;
   origin_country: string | null;
-  destination_country: string;
+  destination_country: string | null;
   destination_city: string | null;
   stage: RelocationStage;
   status: RelocationStatus;
@@ -102,7 +102,7 @@ export interface RelocationSummary {
   open_tasks: number;
   overdue_tasks: number;
   budget: { currency: string | null; total: number; other_currencies: number };
-  upcoming: Array<{ id: string; employee_name: string; destination_country: string; target_date: string; stage: RelocationStage }>;
+  upcoming: Array<{ id: string; employee_name: string; destination_country: string | null; target_date: string; stage: RelocationStage }>;
 }
 
 /** The form's shape, exactly what business_relocation_save_case reads. */

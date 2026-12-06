@@ -146,7 +146,9 @@ export function RelocationCase() {
         )} />
       <ErrorNote message={error ?? detail.error} onRetry={detail.reload} />
       {closed && <Notice tone="neutral">{t('relocation.closedNotice', { date: formatDate(row.closed_at) })}</Notice>}
-      {plan && <Notice tone="info">{t('advocacia.casos.syncedFromJourney')}</Notice>}
+      {row.link_status === 'linked' && (
+        <Notice tone="info">{t('advocacia.casos.syncedFromJourney')}</Notice>
+      )}
 
       <Card title={t('relocation.stageTitle')} description={t('relocation.stageBody')}>
         <ol className="flex flex-wrap gap-2" aria-label={t('relocation.stageTitle')}>
@@ -168,7 +170,7 @@ export function RelocationCase() {
         <Card title={t('relocation.details')}>
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.originCountry')}</dt><dd className="font-bold text-biz-text">{row.origin_country ? countryName(row.origin_country) : '—'}</dd></div>
-            <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.destinationCountry')}</dt><dd className="font-bold text-biz-text">{countryName(row.destination_country)}{row.destination_city ? ` (${row.destination_city})` : ''}</dd></div>
+            <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.destinationCountry')}</dt><dd className="font-bold text-biz-text">{countryName(row.destination_country) || '—'}{row.destination_city ? ` (${row.destination_city})` : ''}</dd></div>
             <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.targetDate')}</dt><dd className="font-bold text-biz-text">{row.target_date ? formatDate(row.target_date) : t('relocation.noTarget')}</dd></div>
             <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.budget')}</dt><dd className="font-bold text-biz-text">{money(row.budget_amount, row.budget_currency)}</dd></div>
             <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.roleTitle')}</dt><dd className="font-bold text-biz-text">{row.role_title ?? '—'}</dd></div>
@@ -249,7 +251,18 @@ export function RelocationCase() {
       </Card>
 
       {editing && (
-        <CaseForm open title={t('relocation.editCase')} initial={caseInputFrom(row)} onClose={() => setEditing(false)} onSubmit={save} />
+        <CaseForm
+          open
+          title={t('relocation.editCase')}
+          initial={caseInputFrom(row)}
+          onClose={() => setEditing(false)}
+          onSubmit={save}
+          destinationRequired={false}
+          personLocked={row.link_status === 'linked'}
+          banner={row.link_status === 'linked' || row.link_status === 'invited' ? (
+            <Notice tone="info">{t('advocacia.casos.linkedEditBody')}</Notice>
+          ) : undefined}
+        />
       )}
 
       <Dialog open={addingTask} title={t('relocation.newTask')} onClose={() => setAddingTask(false)}
