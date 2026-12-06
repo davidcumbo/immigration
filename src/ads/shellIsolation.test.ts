@@ -330,9 +330,16 @@ describe.each(Object.keys(PAGE_HEADINGS))('direct load of ads.immitrip.com%s', (
     }
     const text = container!.textContent ?? '';
     expect(text).not.toMatch(/Pesquisar no HIMMIH|Search on HIMMIH|Buscar en HIMMIH|Rechercher sur HIMMIH|Search HIMMIH(?! Ads)|Stories|Empregos|Alojamento|Marketplace|Notícias/);
-    // The top-bar search is Ads search (campaigns, creatives, pages), never HIMMIH's social search.
+    // Overview keeps the shell topbar (Ads search only). Off Overview the general header is gone —
+    // only the open page's chrome remains (owner: page-only header).
     const headerSearch = [...container!.querySelectorAll('header input')];
-    expect(headerSearch.map((input) => input.getAttribute('placeholder'))).toEqual(['Search campaigns, creatives, pages']);
+    if (route === '/') {
+      expect(container!.querySelector('[data-testid="ads-shell-topbar"]')).not.toBeNull();
+      expect(headerSearch.map((input) => input.getAttribute('placeholder'))).toEqual(['Search campaigns, creatives, pages']);
+    } else {
+      expect(container!.querySelector('[data-testid="ads-shell-topbar"]')).toBeNull();
+      expect(headerSearch).toEqual([]);
+    }
     for (const input of container!.querySelectorAll('input')) expect(input.getAttribute('placeholder') ?? '').not.toMatch(/HIMMIH/);
   });
 });
