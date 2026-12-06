@@ -1,6 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowUpRight, BadgeCheck, Calendar, CheckCircle2, Circle, Sparkles } from 'lucide-react';
+import {
+  BadgeCheck, BookOpen, CheckCircle2, ChevronRight, Circle,
+  Globe2, HeartHandshake, Megaphone, MessageSquare, Package, Search, Settings, Star, Wallet,
+} from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
@@ -9,17 +13,34 @@ import { sensitiveQueryOptions } from '../../lib/queryOptions';
 import { queryKeys } from '../../lib/queryKeys';
 import { HUB_SECTIONS, fetchHubAnalytics, fetchHubFinance, fetchHubOverview, hubQueryKeys, type HubSection } from '../../lib/professionalHub';
 import { fetchMyServices, type MyServices } from '../../lib/serviceCatalog';
-import { formatBookingWhen, fillCopy, viewerTimeZone } from '../../lib/bookingTime';
+import { fillCopy } from '../../lib/bookingTime';
 import { formatMoney } from '../../lib/money';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { HUB_SECTION_META } from './hubSections';
 import { Avatar } from '../Avatar';
 import { VerifiedBadge } from '../VerifiedBadge';
-import {
-  DashAvatar, DashBars, DashCard, DashCluster, DashFigure, DashGreeting, DashGrid, DashMeter, DashPage, DashRing, dayPart,
-} from '../../dashboard/DashKit';
+import { DashPage, DashRing, type DashRingTone } from '../../dashboard/DashKit';
 
-const GREETING = { morning: 'dashGreetingMorning', afternoon: 'dashGreetingAfternoon', evening: 'dashGreetingEvening' } as const;
+type PanelTab = 'analytics' | 'content' | 'community' | 'monetize';
+type Period = '28d' | '7d' | 'today';
+type IconTone = 'blue' | 'purple' | 'pink' | 'accent' | 'good';
+
+const PANEL_TABS: ReadonlyArray<{ id: PanelTab; labelKey: string; fallback: string }> = [
+  { id: 'analytics', labelKey: 'hubNavAnalytics', fallback: 'Analytics' },
+  { id: 'content', labelKey: 'hubNavContent', fallback: 'Content' },
+  { id: 'community', labelKey: 'hubCreatorCommunity', fallback: 'Community' },
+  { id: 'monetize', labelKey: 'hubCreatorMonetize', fallback: 'Monetize' },
+];
+
+const PERIODS: ReadonlyArray<{ id: Period; labelKey: string; fallback: string }> = [
+  { id: '28d', labelKey: 'hubCreatorPeriod28', fallback: '28 days' },
+  { id: '7d', labelKey: 'hubCreatorPeriod7', fallback: '7 days' },
+  { id: 'today', labelKey: 'hubCreatorPeriodToday', fallback: 'Today' },
+];
+
+const WEEK_GOALS = { posts: 7, stories: 14, comments: 10 } as const;
+
+const OTHER_EXCLUDE = new Set<HubSection>(['overview', 'finance', 'services', 'panfilo', 'mypage', 'messages']);
 
 /** The three steps to a bookable page, read from the specialist's own services and schedule. */
 function setupSteps(myServices: MyServices) {
@@ -30,13 +51,30 @@ function setupSteps(myServices: MyServices) {
   };
 }
 
+function weekShare(done: number, goal: number): number {
+  if (goal <= 0) return 0;
+  return Math.min(100, (Math.max(0, done) / goal) * 100);
+}
+
+function deltaClass(change: number | null): string {
+  if (change === null || change === 0) return 'dash-delta dash-delta--flat';
+  return change > 0 ? 'dash-delta dash-delta--up' : 'dash-delta dash-delta--down';
+}
+
+function formatDelta(change: number | null): string {
+  if (change === null) return '↑ 0%';
+  const arrow = change > 0 ? '↑' : change < 0 ? '↓' : '↑';
+  return `${arrow} ${Math.abs(change)}%`;
+}
+
+function toneIconClass(base: string, tone: IconTone): string {
+  return tone === 'blue' ? base : `${base} ${base}--${tone}`;
+}
+
 /**
- * The specialist's dashboard (the owner, 2026-10-25: "o painel do especialista deve ter também
- * Dashboard profissional como da Himmih Business … com todas cores"): the same video-style page the
- * organization has — a greeting, four figures (orange: what needs an answer first), the bookings
- * month by month, the revenue, how many bookings were confirmed, the rating, what needs attention
- * and the next sessions — then every tool of the Hub. The figures are the aggregates the Hub already
- * reads (overview, analytics, finance), each read once and shared with its own section.
+ * The specialist's dashboard (the owner, 2026-10-25 / 2026-12-06): Creator Dashboard layout —
+ * Analytics / Content / Community / Monetize / Other — with the kit's information colours inside
+ * `.dash`, reading only the Hub aggregates already on the panel (no new database calls).
  */
 export function OverviewSection({ business, displayName, publicHref, onNavigate }: {
   business: HubBusinessProfile;
@@ -48,6 +86,12 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
   const { user } = useAuth();
   const navigate = useNavigate();
   const viewerId = user?.id ?? '';
+  const [tab, setTab] = useState<PanelTab>('analytics');
+  const [period, setPeriod] = useState<Period>('28d');
+  const analyticsRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLElement>(null);
+  const communityRef = useRef<HTMLElement>(null);
+  const monetizeRef = useRef<HTMLElement>(null);
 
   const overview = useQuery({
     ...sensitiveQueryOptions(),
@@ -67,7 +111,6 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
     queryFn: fetchHubFinance,
     enabled: !!viewerId,
   });
-  // Read only for the setup checklist: it shows until the schedule is ready and a service is approved.
   const services = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.bookings.myServices(viewerId),
@@ -91,255 +134,435 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
   ] : [];
   const stepsDone = stepList.filter((step) => step.done).length;
   const locale = localeTag(language);
-  const viewerTz = viewerTimeZone();
   const number = (n: number) => new Intl.NumberFormat(locale).format(Math.round(n));
-  const firstName = displayName.trim().split(/\s+/)[0] || displayName;
   const loading = overview.isPending;
-  const attention = pending > 0 || panfiloOpen > 0 || unverified;
+  const updateCount = (pending > 0 ? 1 : 0) + (panfiloOpen > 0 ? 1 : 0) + (unverified ? 1 : 0) + (steps && !setupDone ? 1 : 0);
 
-  // The bookings month by month (the last six), and how the latest month compares with the one before.
   const months = (stats?.bookings_by_month ?? []).slice(-6);
-  const monthBars = months.map((m) => ({
-    key: m.month,
-    label: new Date(`${m.month}-01T00:00:00`).toLocaleDateString(locale, { month: 'short' }),
-    value: m.total,
-  }));
   const last = months.at(-1)?.total ?? 0;
   const before = months.at(-2)?.total ?? 0;
-  const change = before > 0 ? Math.round(((last - before) / before) * 100) : null;
-  const confirmed = stats && stats.bookings_total > 0 ? (stats.bookings_approved / stats.bookings_total) * 100 : 0;
+  const monthChange = before > 0 ? Math.round(((last - before) / before) * 100) : (last > 0 ? 100 : 0);
   const revenue = money?.currencyTotals ?? [];
   const main = revenue[0];
-  const rating = data?.rating === null || data?.rating === undefined
-    ? null
-    : new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(data.rating);
 
-  let order = 0;
-  const next = () => order++;
-  const skeleton = <div className="dash-skeleton" style={{ height: 28 }} />;
-  const open = (name: string) => fillCopy(t('dashOpen'), { name });
+  const postsDone = Math.min(stats?.posts ?? 0, WEEK_GOALS.posts);
+  // Stories slot: active services toward a fortnight goal (no per-week story counter on the Hub yet).
+  const storiesDone = Math.min(stats?.services ?? data?.servicesCount ?? 0, WEEK_GOALS.stories);
+  const commentsDone = Math.min(pending + panfiloOpen, WEEK_GOALS.comments);
 
-  const figures: Array<{ key: string; label: string; value: number; section: HubSection }> = [
-    { key: 'pending', label: t('hubDashPendingTitle'), value: pending, section: 'schedule' },
-    { key: 'today', label: t('hubTodayAppointments'), value: data?.todayAppointments ?? 0, section: 'schedule' },
-    { key: 'clients', label: t('hubActiveClients'), value: data?.activeClients ?? 0, section: 'clients' },
-    { key: 'leads', label: t('hubNewLeads'), value: data?.newLeads ?? 0, section: 'clients' },
+  const weekGoals: Array<{ key: string; label: string; done: number; goal: number; tone: DashRingTone }> = [
+    { key: 'posts', label: t('posts'), done: postsDone, goal: WEEK_GOALS.posts, tone: 'blue' },
+    { key: 'stories', label: t('stories'), done: storiesDone, goal: WEEK_GOALS.stories, tone: 'purple' },
+    { key: 'comments', label: t('comments'), done: commentsDone, goal: WEEK_GOALS.comments, tone: 'pink' },
   ];
 
-  const attentionCard = (index: number) => (
-    <DashCard span={12} index={index}>
-      <ul className="dash-rows">
-        {pending > 0 && (
-          <li>
-            <button type="button" className="dash-row" onClick={() => onNavigate('schedule')}>
-              <AlertCircle className="h-4 w-4 shrink-0" style={{ color: 'var(--dash-accent)' }} aria-hidden="true" />
-              <span className="dash-row-main dash-row-title dash-row-title--wrap">{pending} {pending === 1 ? t('hubPendingRequestOne') : t('hubPendingRequestMany')}</span>
-              <span className="dash-chip dash-chip--accent">{t('hubReview')}</span>
-            </button>
-          </li>
-        )}
-        {panfiloOpen > 0 && (
-          <li>
-            <button type="button" className="dash-row" onClick={() => onNavigate('panfilo')}>
-              <Sparkles className="h-4 w-4 shrink-0" style={{ color: 'var(--dash-accent)' }} aria-hidden="true" />
-              <span className="dash-row-main dash-row-title dash-row-title--wrap">{panfiloOpen} {panfiloOpen === 1 ? t('panfiloInboxPendingOne') : t('panfiloInboxPendingMany')}</span>
-              <span className="dash-chip dash-chip--accent">{t('hubReview')}</span>
-            </button>
-          </li>
-        )}
-        {unverified && (
-          <li>
-            <button type="button" className="dash-row" onClick={() => onNavigate('mypage')}>
-              <BadgeCheck className="h-4 w-4 shrink-0 dash-muted-text" aria-hidden="true" />
-              <span className="dash-row-main dash-row-title dash-row-title--wrap">{t('verifyOverviewPrompt')}</span>
-            </button>
-          </li>
-        )}
-      </ul>
-    </DashCard>
-  );
+  const periodBookings = period === 'today'
+    ? (data?.todayAppointments ?? 0)
+    : period === '7d'
+      ? Math.max(data?.todayAppointments ?? 0, Math.round(last / 4))
+      : (stats?.bookings_total ?? 0);
+  const periodFollows = period === 'today' ? 0 : (stats?.followers ?? 0);
+  const periodEngagement = period === 'today'
+    ? pending + panfiloOpen
+    : (stats?.reviews_count ?? data?.reviewsCount ?? 0);
+  const periodEarnings = period === 'today' ? 0 : (main?.monthTotal ?? 0);
+  // Only bookings/earnings have a prior-month series on the Hub; the rest stay flat until a period series exists.
+  const bookingDelta = period === 'today' ? null : monthChange;
+  const followDelta = period === 'today' || !stats ? null : 0;
+  const engagementDelta = period === 'today' || !stats ? null : 0;
+  const earningsDelta = period === 'today' || !main || main.monthTotal <= 0 ? null : monthChange;
 
-  const setupCard = (index: number) => (
-    <DashCard span={12} index={index} title={t('setupChecklistTitle')} description={`${stepsDone}/${stepList.length}`}>
-      <div className="flex items-center gap-4">
-        <DashRing value={stepList.length > 0 ? (stepsDone / stepList.length) * 100 : 0} label={`${stepsDone}/${stepList.length}`} />
-        <ul className="dash-rows min-w-0 flex-1">
-          {stepList.map((step) => (
-            <li key={step.key} className="dash-row dash-row--wrap" style={{ alignItems: 'flex-start' }}>
-              {step.done
-                ? <CheckCircle2 className="h-4 w-4 shrink-0 dash-good-text" aria-hidden="true" />
-                : <Circle className="h-4 w-4 shrink-0 dash-muted-text" aria-hidden="true" />}
-              <span className="dash-row-main">
-                <span className="dash-row-title">{step.label}</span>
-                {!step.done && step.hint && <span className="dash-row-desc" style={{ whiteSpace: 'normal' }}>{step.hint}</span>}
-              </span>
-              {!step.done && step.action && (
-                <button type="button" className="dash-btn dash-btn--ink" onClick={() => onNavigate(step.action.section)}>{step.action.label}</button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </DashCard>
-  );
+  const analyticsMetrics = [
+    { key: 'views', label: t('hubFunnelBookings'), value: loading && !stats ? null : number(periodBookings), delta: bookingDelta },
+    {
+      key: 'earnings',
+      label: t('hubCreatorApproxEarnings'),
+      value: !money || !main ? (money ? formatMoney(0, 'USD', language) : null) : formatMoney(periodEarnings, main.currency, language),
+      delta: earningsDelta,
+    },
+    { key: 'engagement', label: t('hubCreatorEngagement'), value: stats || data ? number(periodEngagement) : null, delta: engagementDelta },
+    { key: 'follows', label: t('hubFunnelFollowers'), value: stats ? number(periodFollows) : null, delta: followDelta },
+  ];
+
+  const contentStack = [
+    { key: 'views', label: t('hubFunnelBookings'), value: stats ? number(stats.bookings_total) : null },
+    {
+      key: 'earnings',
+      label: t('hubCreatorApproxEarnings'),
+      value: !money || !main ? (money ? formatMoney(0, 'USD', language) : null) : formatMoney(main.monthTotal, main.currency, language),
+    },
+    { key: 'engagement', label: t('hubCreatorEngagement'), value: stats ? number(stats.reviews_count) : null },
+    { key: 'follows', label: t('hubFunnelFollowers'), value: stats ? number(stats.followers) : null },
+  ];
+
+  const communityRows: Array<{
+    key: string;
+    name: string;
+    meta: string;
+    text: string;
+    avatar?: string | null;
+    onOpen: () => void;
+  }> = [];
+  if (pending > 0) {
+    communityRows.push({
+      key: 'pending',
+      name: t('hubDashPendingTitle'),
+      meta: t('hubCreatorNeedsReply'),
+      text: `${pending} ${pending === 1 ? t('hubPendingRequestOne') : t('hubPendingRequestMany')}`,
+      onOpen: () => onNavigate('schedule'),
+    });
+  }
+  if (panfiloOpen > 0) {
+    communityRows.push({
+      key: 'panfilo',
+      name: t('hubNavPanfilo'),
+      meta: t('hubCreatorNeedsReply'),
+      text: `${panfiloOpen} ${panfiloOpen === 1 ? t('panfiloInboxPendingOne') : t('panfiloInboxPendingMany')}`,
+      onOpen: () => onNavigate('panfilo'),
+    });
+  }
+  for (const appt of upcoming.slice(0, 4)) {
+    communityRows.push({
+      key: `appt-${appt.id}`,
+      name: appt.clientName || t('hubUnknownClient'),
+      meta: appt.status === 'approved' ? t('bookingStatusApproved') : t('bookingStatusPending'),
+      text: appt.serviceTitle || t('hubNoService'),
+      avatar: appt.clientAvatar,
+      onOpen: () => (appt.clientId
+        ? openMessages(navigate, `/messages?type=user&id=${appt.clientId}`)
+        : onNavigate('schedule')),
+    });
+  }
+
+  const unanswered = pending + panfiloOpen;
+
+  const monetizeCards = [
+    {
+      key: 'finance',
+      label: t('hubNavFinance'),
+      status: main ? formatMoney(main.monthTotal, main.currency, language) : t('hubNoRevenueYet'),
+      icon: Wallet,
+      tone: 'good' as const,
+      section: 'finance' as const,
+    },
+    {
+      key: 'services',
+      label: t('hubNavServices'),
+      status: fillCopy(t('hubCreatorCriteriaMet'), {
+        met: String(stepsDone),
+        total: String(Math.max(stepList.length, 1)),
+      }),
+      icon: Package,
+      tone: 'accent' as const,
+      section: 'services' as const,
+    },
+    {
+      key: 'panfilo',
+      label: t('hubNavPanfilo'),
+      status: panfiloOpen > 0
+        ? `${panfiloOpen} ${panfiloOpen === 1 ? t('panfiloInboxPendingOne') : t('panfiloInboxPendingMany')}`
+        : t('hubCreatorInviteOnly'),
+      icon: Star,
+      tone: 'purple' as const,
+      section: 'panfilo' as const,
+    },
+    {
+      key: 'verify',
+      label: t('hubNavMyPage'),
+      status: business.is_verified ? t('verified') : t('verifyOverviewPrompt'),
+      icon: BadgeCheck,
+      tone: 'pink' as const,
+      section: 'mypage' as const,
+    },
+  ];
+
+  const otherTools: Array<{
+    key: string;
+    label: string;
+    icon: typeof Settings;
+    tone: IconTone;
+    waiting: number;
+    onOpen: () => void;
+  }> = [
+    { key: 'settings', label: t('settings') || 'Settings', icon: Settings, tone: 'blue', waiting: 0, onOpen: () => navigate('/profile/edit?section=specialist') },
+    { key: 'support', label: t('hubCreatorSupport'), icon: HeartHandshake, tone: 'pink', waiting: 0, onOpen: () => onNavigate('messages') },
+    { key: 'education', label: t('hubCreatorEducation'), icon: BookOpen, tone: 'purple', waiting: 0, onOpen: () => navigate('/blog') },
+    { key: 'explorer', label: t('hubCreatorExplorer'), icon: Search, tone: 'good', waiting: 0, onOpen: () => navigate(publicHref) },
+  ];
+  for (const id of HUB_SECTIONS.filter((section) => !OTHER_EXCLUDE.has(section))) {
+    const meta = HUB_SECTION_META[id];
+    otherTools.push({
+      key: id,
+      label: t(meta.labelKey) || meta.fallback,
+      icon: meta.icon as typeof Settings,
+      tone: id === 'schedule' ? 'accent' : id === 'clients' ? 'blue' : 'purple',
+      waiting: id === 'schedule' ? pending : id === 'clients' ? (data?.newLeads ?? 0) : 0,
+      onOpen: () => onNavigate(id),
+    });
+  }
+
+  useEffect(() => {
+    const map: Record<PanelTab, HTMLElement | null> = {
+      analytics: analyticsRef.current,
+      content: contentRef.current,
+      community: communityRef.current,
+      monetize: monetizeRef.current,
+    };
+    map[tab]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [tab]);
+
+  const skeleton = <span className="dash-skeleton" style={{ display: 'inline-block', height: 22, width: 64 }} />;
+
+  const openFirstUpdate = () => {
+    if (pending > 0) onNavigate('schedule');
+    else if (panfiloOpen > 0) onNavigate('panfilo');
+    else if (unverified) onNavigate('mypage');
+    else if (steps && !setupDone) onNavigate(steps.schedule ? 'services' : 'availability');
+  };
 
   return (
-    <DashPage testId="hub-dashboard">
-      <DashGreeting
-        text={fillCopy(t(GREETING[dayPart()]), { name: firstName })}
-        subtitle={t('hubDashSubtitle')}
-        actions={(
-          <span className="dash-actions">
-            {business.is_verified && <span className="dash-chip dash-chip--good"><VerifiedBadge size={13} /> {t('verified')}</span>}
-            <button type="button" className="dash-btn dash-btn--ink" onClick={() => navigate(publicHref)}>{t('hubViewPublicPage') || 'Ver página pública'}</button>
-          </span>
-        )}
-      />
+    <DashPage testId="hub-dashboard" className="dash-creator">
+      <div className="dash-creator-tabs" role="tablist" aria-label={t('hubNavLabel') || 'Professional Hub sections'}>
+        {PANEL_TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            className="dash-creator-tab"
+            aria-selected={tab === item.id}
+            onClick={() => setTab(item.id)}
+          >
+            {t(item.labelKey) || item.fallback}
+          </button>
+        ))}
+      </div>
 
       {overview.isError && <p role="alert" className="text-error text-sm font-semibold">{t('hubLoadError')}</p>}
 
-      <DashGrid>
-        <DashCard span={6} index={next()} lift title={displayName}
-          action={<Avatar src={business.logo_url ?? ''} className="dash-photo" />}>
-          <div className="dash-tiles">
-            <div className="dash-tile">
-              <span className="dash-tile-label">{t('hubFunnelFollowers')}</span>
-              {stats ? <DashFigure value={stats.followers} format={number} small /> : skeleton}
-            </div>
-            <div className="dash-tile">
-              <span className="dash-tile-label">{t('hubFunnelClients')}</span>
-              {stats ? <DashFigure value={stats.distinct_clients} format={number} small /> : skeleton}
-            </div>
+      <section ref={analyticsRef} id="hub-creator-analytics" aria-labelledby="hub-creator-analytics-title" className="dash-page" style={{ gap: 14 }}>
+        <div className="dash-creator-profile">
+          <Avatar src={business.logo_url ?? ''} className="dash-photo" />
+          <div className="dash-creator-profile-copy">
+            <button type="button" className="dash-creator-profile-name" onClick={() => navigate(publicHref)}>
+              {displayName}
+              <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+            <p className="dash-creator-followers">
+              {stats ? `${number(stats.followers)} ${t('hubFunnelFollowers').toLowerCase()}` : skeleton}
+              {business.is_verified && (
+                <span className="ml-2 inline-flex align-middle">
+                  <VerifiedBadge size={13} />
+                </span>
+              )}
+            </p>
           </div>
-          <div className="dash-actions">
-            <button type="button" className="dash-btn" onClick={() => onNavigate('mypage')}>{t('hubNavMyPage')}</button>
-            <button type="button" className="dash-btn" onClick={() => onNavigate('services')}>{t('hubNavServices')}</button>
-          </div>
-        </DashCard>
+        </div>
 
-        <DashCluster span={6}>
-          {figures.map((figure, index) => (
-            <DashCard key={figure.key} index={next()} lift tone={index === 0 ? 'accent' : 'default'} title={figure.label}
-              action={(
-                <button type="button" className="dash-icon-btn" aria-label={open(figure.label)} onClick={() => onNavigate(figure.section)}>
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}>
-              {loading ? skeleton : <DashFigure value={figure.value} format={number} small />}
-            </DashCard>
-          ))}
-        </DashCluster>
+        {updateCount > 0 && (
+          <button type="button" className="dash-creator-banner" onClick={openFirstUpdate}>
+            <span className="dash-creator-banner-icon" aria-hidden="true"><Megaphone className="h-4 w-4" /></span>
+            <p className="dash-creator-banner-text">
+              {fillCopy(t('hubCreatorUpdates'), { count: String(updateCount) })}
+            </p>
+          </button>
+        )}
 
-        {attention && attentionCard(next())}
-        {steps && !setupDone && setupCard(next())}
-
-        <DashCard span={12} index={next()} title={t('hubBookingsByMonth')}
-          action={change === null ? undefined : (
-            <span className={`dash-delta ${change > 0 ? 'dash-delta--up' : change < 0 ? 'dash-delta--down' : 'dash-delta--flat'}`} title={t('hubDashVsPreviousMonth')}>
-              {change > 0 ? '+' : ''}{change}%
-            </span>
-          )}>
-          {!stats ? <div className="dash-skeleton" style={{ height: 170 }} />
-            : monthBars.length === 0 || monthBars.every((bar) => bar.value === 0) ? <p className="dash-empty">{t('hubNoUpcoming')}</p>
-              : <DashBars data={monthBars} label={t('hubBookingsByMonth')} format={number} />}
-        </DashCard>
-
-        <DashCard span={6} index={next()} lift title={t('hubProfessionalRevenue')}
-          description={main ? `${t('hubThisMonth')} · ${main.monthBookings} ${t('hubBookingsShort')}` : undefined}
-          action={<button type="button" className="dash-icon-btn" aria-label={open(t('hubProfessionalRevenue'))} onClick={() => onNavigate('finance')}>
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </button>}>
-          {!money ? skeleton : !main ? <p className="dash-empty">{t('hubNoRevenueYet')}</p> : (
-            <>
-              <DashFigure value={main.monthTotal} format={(n) => formatMoney(n, main.currency, language)} />
-              <p className="dash-card-desc dash-muted-text">
-                {t('hubAllTime')}: {formatMoney(main.allTimeTotal, main.currency, language)}
-                {main.expectedTotal > 0 && <> · {t('financeExpected')}: {formatMoney(main.expectedTotal, main.currency, language)}</>}
-              </p>
-              {revenue.slice(1).map((row) => (
-                <p key={row.currency} className="dash-row-desc">{row.currency}: {formatMoney(row.monthTotal, row.currency, language)}</p>
-              ))}
-            </>
-          )}
-        </DashCard>
-
-        <DashCard span={6} index={next()} lift title={t('hubRating')}
-          action={<button type="button" className="dash-icon-btn" aria-label={open(t('hubRating'))} onClick={() => onNavigate('analytics')}>
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </button>}>
-          {loading ? skeleton : (
-            <>
-              <p className="dash-figure">{rating ?? '—'}</p>
-              <DashMeter value={data?.rating ?? 0} max={5} label={t('hubRating')} />
-              <p className="dash-card-desc dash-muted-text">{data?.reviewsCount ?? 0} {t('hubReviews')}</p>
-            </>
-          )}
-        </DashCard>
-
-        <DashCard span={12} index={next()} title={t('hubDashConfirmRate')}
-          description={stats ? `${number(stats.bookings_approved)} / ${number(stats.bookings_total)}` : undefined}>
-          {!stats ? <div className="dash-skeleton" style={{ height: 80 }} /> : (
+        {steps && !setupDone && (
+          <div className="dash-card" style={{ padding: 14 }}>
+            <div className="dash-card-head">
+              <h2 className="dash-card-title">{t('setupChecklistTitle')}</h2>
+              <span className="dash-muted-text">{stepsDone}/{stepList.length}</span>
+            </div>
             <div className="flex items-center gap-4">
-              <DashRing value={confirmed} label={`${Math.round(confirmed)}%`} />
+              <DashRing value={stepList.length > 0 ? (stepsDone / stepList.length) * 100 : 0} label={`${stepsDone}/${stepList.length}`} caption={`${stepsDone}/${stepList.length}`} tone="accent" />
               <ul className="dash-rows min-w-0 flex-1">
-                <li className="dash-row"><span className="dash-row-main dash-row-title">{t('hubFunnelApproved')}</span><span className="dash-chip dash-chip--good">{number(stats.bookings_approved)}</span></li>
-                <li className="dash-row"><span className="dash-row-main dash-row-title">{t('bookingStatusPending')}</span><span className="dash-chip dash-chip--accent">{number(stats.bookings_pending)}</span></li>
-              </ul>
-            </div>
-          )}
-        </DashCard>
-
-        <DashCard span={12} index={next()} title={t('hubUpcomingAppointments')}
-          action={<button type="button" className="dash-btn" onClick={() => onNavigate('schedule')}>{t('hubSeeAll')}</button>}>
-          {loading ? <div className="dash-skeleton" style={{ height: 120 }} />
-            : upcoming.length === 0 ? (
-              <p className="dash-empty"><Calendar className="mr-2 inline h-4 w-4" aria-hidden="true" />{t('hubNoUpcoming')}</p>
-            ) : (
-              <ul className="dash-rows">
-                {upcoming.map((appt) => (
-                  <li key={appt.id}>
-                    <button
-                      type="button"
-                      className="dash-row"
-                      aria-label={`${appt.clientName || t('hubUnknownClient')} — ${t('message')}`}
-                      onClick={() => (appt.clientId
-                        ? openMessages(navigate, `/messages?type=user&id=${appt.clientId}`)
-                        : onNavigate('schedule'))}
-                    >
-                      <DashAvatar name={appt.clientName || t('hubUnknownClient')} />
-                      <span className="dash-row-main">
-                        <span className="dash-row-title">{appt.clientName || t('hubUnknownClient')}</span>
-                        <span className="dash-row-desc">{appt.serviceTitle || t('hubNoService')}</span>
-                        <span className="dash-row-desc">{formatBookingWhen(appt, 'specialist', viewerTz, locale, t)}</span>
-                      </span>
-                      <span className={appt.status === 'approved' ? 'dash-chip dash-chip--good' : 'dash-chip dash-chip--accent'}>
-                        {appt.status === 'approved' ? t('bookingStatusApproved') : t('bookingStatusPending')}
-                      </span>
-                    </button>
+                {stepList.map((step) => (
+                  <li key={step.key} className="dash-row dash-row--wrap" style={{ alignItems: 'flex-start' }}>
+                    {step.done
+                      ? <CheckCircle2 className="h-4 w-4 shrink-0 dash-good-text" aria-hidden="true" />
+                      : <Circle className="h-4 w-4 shrink-0 dash-muted-text" aria-hidden="true" />}
+                    <span className="dash-row-main">
+                      <span className="dash-row-title">{step.label}</span>
+                      {!step.done && step.hint && <span className="dash-row-desc" style={{ whiteSpace: 'normal' }}>{step.hint}</span>}
+                    </span>
+                    {!step.done && step.action && (
+                      <button type="button" className="dash-btn dash-btn--ink" onClick={() => onNavigate(step.action.section)}>{step.action.label}</button>
+                    )}
                   </li>
                 ))}
               </ul>
-            )}
-        </DashCard>
+            </div>
+          </div>
+        )}
 
-        <DashCard span={12} index={next()} title={t('hubYourTools') || 'As tuas ferramentas'}>
-          <nav aria-label={t('hubNavLabel') || 'Secções do Hub Profissional'} className="dash-tiles">
-            {HUB_SECTIONS.filter((id) => id !== 'overview').map((id) => {
-              const meta = HUB_SECTION_META[id];
-              const Icon = meta.icon;
-              // What waits in a section, on its tile: booking requests on the Agenda, Panfilo.ai requests on Panfilo.ai.
-              const waiting = id === 'schedule' ? pending : id === 'panfilo' ? panfiloOpen : 0;
+        <div>
+          <div className="dash-creator-section-head">
+            <button type="button" id="hub-creator-week-title" className="dash-creator-section-title" onClick={() => onNavigate('content')}>
+              {t('hubCreatorThisWeek')}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="dash-creator-week dash-creator-ring-sm">
+            {weekGoals.map((goal) => (
+              <div key={goal.key} className="dash-creator-week-item">
+                <DashRing
+                  value={weekShare(goal.done, goal.goal)}
+                  label={`${goal.label}: ${goal.done}/${goal.goal}`}
+                  caption={`${goal.done}/${goal.goal}`}
+                  tone={goal.tone}
+                  size={88}
+                  stroke={7}
+                />
+                <p className="dash-creator-week-label">{goal.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="dash-creator-section-head">
+            <button type="button" id="hub-creator-analytics-title" className="dash-creator-section-title" onClick={() => onNavigate('analytics')}>
+              {t('hubNavAnalytics')}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="dash-creator-periods" role="group" aria-label={t('hubCreatorPeriodLabel')}>
+            {PERIODS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="dash-creator-period"
+                aria-pressed={period === item.id}
+                onClick={() => setPeriod(item.id)}
+              >
+                {t(item.labelKey) || item.fallback}
+              </button>
+            ))}
+          </div>
+          <div className="dash-creator-metrics" style={{ marginTop: 12 }}>
+            {analyticsMetrics.map((metric) => (
+              <div key={metric.key} className="dash-creator-metric">
+                <p className="dash-creator-metric-label">{metric.label}</p>
+                {metric.value === null ? skeleton : <p className="dash-creator-metric-value">{metric.value}</p>}
+                <span className={`${deltaClass(metric.delta)} dash-creator-metric-delta`}>{formatDelta(metric.delta)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section ref={contentRef} id="hub-creator-content" aria-labelledby="hub-creator-content-title" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div>
+          <button type="button" id="hub-creator-content-title" className="dash-creator-section-title" onClick={() => onNavigate('content')}>
+            {t('hubNavContent')}
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <p className="dash-creator-section-desc">{t('hubCreatorLatestPost')}</p>
+        </div>
+        <div className="dash-creator-content">
+          <button type="button" className="dash-creator-latest" onClick={() => navigate(`${publicHref}?tab=posts`)}>
+            <div className="dash-creator-latest-head">
+              <Avatar src={business.logo_url ?? ''} className="dash-photo" />
+              <p className="dash-creator-latest-title">{displayName}</p>
+            </div>
+            <div className="dash-creator-latest-body">
+              <p className="dash-creator-latest-post">
+                {(stats?.posts ?? 0) > 0 ? t('hubCreatorOpenLatest') : t('hubCreatorNoPostsYet')}
+              </p>
+              <div className="dash-creator-latest-media" aria-hidden="true" />
+            </div>
+            <div className="dash-creator-latest-foot">
+              <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('hubOpenMyPage')}</span>
+            </div>
+          </button>
+          <div className="dash-creator-stack">
+            {contentStack.map((item) => (
+              <div key={item.key} className="dash-creator-stack-card">
+                <p className="dash-creator-metric-label">{item.label}</p>
+                {item.value === null ? skeleton : <p className="dash-creator-metric-value">{item.value}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section ref={communityRef} id="hub-creator-community" aria-labelledby="hub-creator-community-title" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div>
+          <button type="button" id="hub-creator-community-title" className="dash-creator-section-title" onClick={() => onNavigate('messages')}>
+            {t('hubCreatorCommunity')}
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <p className="dash-creator-section-desc">
+            {fillCopy(t('hubCreatorUnanswered'), { count: String(unanswered) })}
+          </p>
+        </div>
+        {loading ? (
+          <div className="dash-skeleton" style={{ height: 96 }} />
+        ) : communityRows.length === 0 ? (
+          <p className="dash-empty"><MessageSquare className="mr-2 inline h-4 w-4" aria-hidden="true" />{t('hubCreatorCommunityEmpty')}</p>
+        ) : (
+          <div className="dash-creator-community">
+            {communityRows.map((row) => (
+              <button key={row.key} type="button" className="dash-creator-community-row" onClick={row.onOpen}>
+                {row.avatar !== undefined
+                  ? <Avatar src={row.avatar ?? ''} className="dash-photo" />
+                  : <span className="dash-avatar" style={{ background: 'var(--dash-blue)' }} aria-hidden="true"><MessageSquare className="h-4 w-4" /></span>}
+                <span className="dash-creator-community-main">
+                  <p className="dash-creator-community-name">
+                    {row.name}
+                    <span className="dash-creator-community-meta"> · {row.meta}</span>
+                  </p>
+                  <p className="dash-creator-community-text">{row.text}</p>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section ref={monetizeRef} id="hub-creator-monetize" aria-labelledby="hub-creator-monetize-title" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <button type="button" id="hub-creator-monetize-title" className="dash-creator-section-title" onClick={() => onNavigate('finance')}>
+          {t('hubCreatorMonetize')}
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <div className="dash-creator-rail">
+          {monetizeCards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <button key={card.key} type="button" className="dash-creator-rail-card" onClick={() => onNavigate(card.section)}>
+                <span className={toneIconClass('dash-creator-rail-icon', card.tone)} aria-hidden="true">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span>
+                  <p className="dash-creator-rail-label">{card.label}</p>
+                  <p className="dash-creator-rail-status">{card.status}</p>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div>
+          <h2 className="dash-creator-section-title" style={{ cursor: 'default' }}>{t('hubCreatorOther')}</h2>
+          <nav aria-label={t('hubNavLabel') || 'Professional Hub sections'} className="dash-creator-other" style={{ marginTop: 10 }}>
+            {otherTools.map((tool) => {
+              const Icon = tool.icon;
               return (
-                <button key={id} type="button" className="dash-tile dash-tile--count" onClick={() => onNavigate(id)}>
-                  <Icon className="h-4 w-4" aria-hidden />
-                  <span className="dash-tile-value">{t(meta.labelKey) || meta.fallback}</span>
-                  {waiting > 0 && <span className="dash-chip dash-chip--accent dash-tile-count">{waiting}</span>}
+                <button key={tool.key} type="button" className="dash-creator-other-card" onClick={tool.onOpen}>
+                  <span className={toneIconClass('dash-creator-other-icon', tool.tone)} aria-hidden="true">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="dash-creator-other-label">
+                    {tool.label}
+                    {tool.waiting > 0 ? tool.waiting : ''}
+                  </span>
                 </button>
               );
             })}
           </nav>
-        </DashCard>
-      </DashGrid>
+        </div>
+      </section>
     </DashPage>
   );
 }

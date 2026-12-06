@@ -92,6 +92,12 @@ describe('DashRing and DashMeter', () => {
     expect(render(createElement(DashRing, { value: Number.NaN, label: 'Setup' })).textContent).toBe('0%');
   });
 
+  it('can show a fraction caption and a coloured stroke', () => {
+    const view = render(createElement(DashRing, { value: 50, label: 'Posts 1/7', caption: '1/7', tone: 'blue' }));
+    expect(view.textContent).toBe('1/7');
+    expect(view.querySelector('.dash-ring-fill--blue')).not.toBeNull();
+  });
+
   it('fills the meter to its share of the maximum, and to nothing when there is no maximum', () => {
     const full = render(createElement(DashMeter, { value: 3, max: 12, label: 'Sales' }));
     expect(full.querySelector<HTMLElement>('.dash-meter > span')?.style.width).toBe('25%');

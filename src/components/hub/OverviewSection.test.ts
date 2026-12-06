@@ -125,6 +125,7 @@ function myServices(ready: boolean, status: 'active' | 'pending') {
 beforeEach(() => {
   mocks.fetchHubAnalytics.mockResolvedValue(ANALYTICS);
   mocks.fetchHubFinance.mockResolvedValue(FINANCE);
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
@@ -156,33 +157,40 @@ describe('the setup checklist', () => {
   });
 });
 
-describe('the dashboard cards', () => {
-  it('draws the bookings month by month, the revenue and the share of confirmed bookings', async () => {
+describe('the Creator Dashboard shell', () => {
+  it('draws the four pills, This week rings, Analytics grid, Content, Community, Monetize and Other', async () => {
     mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, rating: 4.5, reviewsCount: 4 });
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
     await renderOverview();
-    const bars = host.querySelector('ol[aria-label="hubBookingsByMonth"]');
-    expect(bars?.querySelectorAll('li')).toHaveLength(3);
+    expect(host.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(4);
+    expect(host.textContent).toContain('hubCreatorThisWeek');
+    expect(host.querySelector('#hub-creator-analytics')).not.toBeNull();
+    expect(host.querySelector('#hub-creator-content')).not.toBeNull();
+    expect(host.querySelector('#hub-creator-community')).not.toBeNull();
+    expect(host.querySelector('#hub-creator-monetize')).not.toBeNull();
+    expect(host.querySelectorAll('.dash-creator-week-item')).toHaveLength(3);
+    expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(4);
+    expect(host.querySelector('.dash-creator-content')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-rail')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-other')).not.toBeNull();
     expect(host.textContent).toContain('€');
-    expect(host.querySelector('[role="img"][aria-label="75%"]')).not.toBeNull();
-    expect(host.querySelector('[role="progressbar"][aria-label="hubRating"]')?.getAttribute('aria-valuenow')).toBe('4.5');
-    // 4 bookings this month against 2 the month before.
-    expect(host.textContent).toContain('+100%');
+    // 4 bookings this month against 2 the month before → +100% on the Analytics delta.
+    expect(host.textContent).toContain('↑ 100%');
   });
 
-  it('still shows the figures and every tool when the analytics and the revenue cannot be read', async () => {
+  it('still shows the tools when analytics and revenue cannot be read', async () => {
     mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, activeClients: 3 });
     mocks.fetchHubAnalytics.mockRejectedValue(new Error('offline'));
     mocks.fetchHubFinance.mockRejectedValue(new Error('offline'));
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
     await renderOverview();
-    expect(host.textContent).toContain('hubActiveClients');
-    expect(host.querySelectorAll('nav button').length).toBeGreaterThan(5);
+    expect(host.querySelector('nav[aria-label="hubNavLabel"]')?.querySelectorAll('button').length).toBeGreaterThan(5);
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 });
 
-describe('the figures and the upcoming bookings', () => {
+describe('community rows and tools', () => {
   it('counts the requests waiting for an answer', async () => {
     mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, pendingRequests: 2 });
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
@@ -191,15 +199,14 @@ describe('the figures and the upcoming bookings', () => {
     expect(host.textContent).not.toContain('panfiloInboxPending');
   });
 
-  it('counts the Panfilo.ai requests waiting too, as a row that opens the section and a badge on its tool', async () => {
+  it('counts the Panfilo.ai requests waiting too, as a community row and a badge on its tool', async () => {
     mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, panfiloOpen: 2 });
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
     const navigated: HubSection[] = [];
     await renderOverview((section) => navigated.push(section));
     expect(host.textContent).toContain('2 panfiloInboxPendingMany');
-    const tools = Array.from(host.querySelectorAll('nav button'));
-    expect(tools.find((node) => node.textContent?.startsWith('hubNavPanfilo'))?.textContent).toBe('hubNavPanfilo2');
-    // The Agenda's own badge stays about booking requests.
+    const tools = Array.from(host.querySelectorAll('nav[aria-label="hubNavLabel"] button'));
+    expect(tools.find((node) => node.textContent?.startsWith('hubNavPanfilo'))).toBeUndefined();
     expect(tools.find((node) => node.textContent?.startsWith('hubNavSchedule'))?.textContent).toBe('hubNavSchedule');
     const row = Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.includes('panfiloInboxPendingMany'));
     await act(async () => {
@@ -215,7 +222,7 @@ describe('the figures and the upcoming bookings', () => {
     expect(host.textContent).toContain('1 panfiloInboxPendingOne');
   });
 
-  it('names the client and the service of each upcoming booking, with its time', async () => {
+  it('names the client and the service of each upcoming booking in Community', async () => {
     mocks.fetchHubOverview.mockResolvedValue({
       ...OVERVIEW,
       upcomingAppointments: [{

@@ -1,0 +1,41 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Locks the specialist panel Creator Dashboard organisation: every section from the
+ * reference screens must stay on Overview, with coloured week rings and mode tokens
+ * on the dash kit (Escuro / Claro / Pink keep readable blues, purples and pinks).
+ */
+describe('specialist Creator Dashboard layout', () => {
+  const overview = readFileSync(new URL('./OverviewSection.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../dashboard/dashboard.css', import.meta.url), 'utf8');
+
+  it('keeps the Analytics / Content / Community / Monetize / Other organisation', () => {
+    expect(overview).toContain('hub-creator-analytics');
+    expect(overview).toContain('hub-creator-content');
+    expect(overview).toContain('hub-creator-community');
+    expect(overview).toContain('hub-creator-monetize');
+    expect(overview).toContain('hubCreatorThisWeek');
+    expect(overview).toContain('hubCreatorOther');
+    expect(overview).toContain('dash-creator-week');
+    expect(overview).toContain('dash-creator-metrics');
+    expect(overview).toContain('dash-creator-content');
+    expect(overview).toContain('dash-creator-rail');
+    expect(overview).toContain('dash-creator-other');
+    expect(overview).toContain("tone: 'blue'");
+    expect(overview).toContain("tone: 'purple'");
+    expect(overview).toContain("tone: 'pink'");
+  });
+
+  it('defines Creator colours for dark, light and pink looks', () => {
+    expect(css).toContain('--dash-blue:');
+    expect(css).toContain('--dash-purple:');
+    expect(css).toContain('--dash-pink:');
+    expect(css).toContain(':root[data-theme="light"] .dash');
+    expect(css).toContain(':root[data-mode="pink"] .dash');
+    expect(css).toMatch(/:root\[data-theme="light"\][\s\S]*--dash-blue:/);
+    expect(css).toMatch(/:root\[data-mode="pink"\][\s\S]*--dash-pink:/);
+    expect(css).toContain('.dash-ring-fill--blue');
+    expect(css).toContain('.dash-creator-period[aria-pressed="true"]');
+  });
+});

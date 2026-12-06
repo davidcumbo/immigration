@@ -128,8 +128,18 @@ export function DashBars({ data, label, format = (n) => n.toLocaleString() }: {
   );
 }
 
-/** A ring filling up to a share (0–100). */
-export function DashRing({ value, label, size = 76, stroke = 8 }: { value: number; label: string; size?: number; stroke?: number }) {
+/** Coloured ring fills for the specialist Creator Dashboard week goals (and any dash that needs them). */
+export type DashRingTone = 'accent' | 'blue' | 'purple' | 'pink' | 'good';
+
+/** A ring filling up to a share (0–100). `caption` replaces the percentage when set (e.g. "1/7"). */
+export function DashRing({ value, label, size = 76, stroke = 8, tone = 'accent', caption }: {
+  value: number;
+  label: string;
+  size?: number;
+  stroke?: number;
+  tone?: DashRingTone;
+  caption?: string;
+}) {
   const share = Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0));
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -138,15 +148,24 @@ export function DashRing({ value, label, size = 76, stroke = 8 }: { value: numbe
     <span className="dash-ring" style={{ width: size, height: size }} role="img" aria-label={label}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle className="dash-ring-track" cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} />
-        <circle key={share} className="dash-ring-fill" cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke}
-          strokeDasharray={circumference} strokeDashoffset={offset}>
+        <circle
+          key={`${share}-${tone}`}
+          className={cx('dash-ring-fill', tone !== 'accent' && `dash-ring-fill--${tone}`)}
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+        >
           {!reducedMotion() && (
             <animate attributeName="stroke-dashoffset" values={`${circumference};${circumference};${offset}`} keyTimes="0;0.2;1"
               dur="1.2s" calcMode="spline" keySplines="0 0 1 1;0.2 0.8 0.2 1" fill="freeze" />
           )}
         </circle>
       </svg>
-      <span className="dash-ring-value" aria-hidden="true">{Math.round(share)}%</span>
+      <span className="dash-ring-value" aria-hidden="true">{caption ?? `${Math.round(share)}%`}</span>
     </span>
   );
 }
