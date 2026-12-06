@@ -6,7 +6,9 @@ describe('create circles + sequence invite', () => {
     const plus = readSource('src/components/ui/CreateCirclePlus.tsx');
     expect(plus).toContain("fill: '#000000'");
     expect(plus).toContain('fill="#000000"');
-    expect(plus).toContain('size = 36');
+    expect(plus).toContain('size = 40');
+    expect(plus).toContain('width="5"');
+    expect(plus).toContain('width="21"');
     expect(plus).toContain('<rect');
     expect(plus).not.toContain('lucide-react');
     const meetup = readSource('src/components/EventsMeetupCard.tsx');
@@ -27,7 +29,7 @@ describe('create circles + sequence invite', () => {
     expect(css).toContain('fill: #000000 !important');
     expect(css).toContain('width: 3.25rem');
     const card = readSource('src/components/StorySequenceCreateCard.tsx');
-    expect(card).toContain('size={compact ? 24 : 36}');
+    expect(card).toContain('size={compact ? 26 : 40}');
   });
 
   it('appends a create-sequence card at the end of feed and profile story strips', () => {
