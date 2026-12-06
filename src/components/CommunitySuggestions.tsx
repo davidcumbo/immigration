@@ -187,12 +187,12 @@ export function CommunitySuggestions({ communities, viewerId, priority = false, 
   if (!communities.length) return null;
   return (
     <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-xl bg-background py-3 text-foreground">
-      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+      <div className="mb-2 flex items-center justify-between gap-3 px-[14px]">
         <h2 id={titleId} className="text-base font-bold">{t('communitySuggestionsTitle')}</h2>
         <Link to="/discover-communities" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>
       </div>
-      {/* No side padding: same lateral approach as PostCard on the phone feed. */}
-      <ul className="suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-0 pb-1 sm:gap-3">
+      {/* 14px side inset — same as PostCard content (px-[14px]), not flush to the screen. */}
+      <ul className="suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-[14px] pb-1 sm:gap-3">
         {communities.map((community, index) => <SuggestedCommunityCard key={community.id} community={community} priority={priority && index < 3} feedStyle={feedStyle} {...actions} />)}
       </ul>
     </section>

@@ -20,17 +20,18 @@ describe('feed card lateral inset matches posts on phone', () => {
     expect(places).not.toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 1rem/);
   });
 
-  it('turismo story strip and suggestion rails do not inset past the post edge', () => {
+  it('turismo story strip stays edge-aligned; suggestion rails match PostCard 14px inset', () => {
     const turismo = read('src/components/TurismoFeedCard.tsx');
     expect(turismo).toContain('overflow-x-auto overscroll-x-contain"');
     expect(turismo).not.toMatch(/overflow-x-auto overscroll-x-contain px-2/);
     const community = read('src/components/CommunitySuggestions.tsx');
     const people = read('src/components/PeopleSuggestions.tsx');
     expect(community).toContain('suggestion-rail');
-    expect(community).toContain('px-0 pb-1');
-    expect(community).not.toMatch(/suggestion-rail[^"]*px-3 pb-1 sm:gap-3 sm:px-4/);
-    expect(people).toContain('px-0 pb-1');
-    expect(people).not.toMatch(/suggestion-rail[^"]*px-3 pb-1 sm:gap-3 sm:px-4/);
+    // Suggestion cards must not kiss the screen edge — PostCard content uses px-[14px].
+    expect(community).toContain('px-[14px] pb-1');
+    expect(community).not.toContain('px-0 pb-1');
+    expect(people).toContain('px-[14px] pb-1');
+    expect(people).not.toContain('px-0 pb-1');
   });
 
   it('feed list still cancels the page gutter so posts stay edge-aligned', () => {
