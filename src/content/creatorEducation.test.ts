@@ -17,10 +17,14 @@ describe('creator education content', () => {
       const guide = CREATOR_EDUCATION[lang];
       expect(guide.title.trim().length).toBeGreaterThan(3);
       expect(guide.intro.trim().length).toBeGreaterThan(40);
+      expect(guide.searchPlaceholder.trim().length).toBeGreaterThan(3);
+      expect(guide.filterThemes.trim().length).toBeGreaterThan(3);
       expect(guide.sections.map((s) => s.id)).toEqual([...CREATOR_EDUCATION_SECTION_IDS]);
       for (const section of guide.sections) {
         expect(section.heading.trim().length).toBeGreaterThan(2);
-        expect(section.paragraphs.length).toBeGreaterThan(0);
+        expect(section.quote.trim().length).toBeGreaterThan(10);
+        expect(section.paragraphs.length).toBeGreaterThanOrEqual(3);
+        expect((section.items?.length ?? 0) >= 3).toBe(true);
       }
       expect(guide.ctaPanfilo).toBeTruthy();
       expect(guide.ctaBusiness).toBeTruthy();
@@ -44,6 +48,12 @@ describe('creator education content', () => {
     }
   });
 
+  it('does not ship a HIMMIH TRIP kicker field', () => {
+    for (const lang of LANGS) {
+      expect('kicker' in CREATOR_EDUCATION[lang]).toBe(false);
+    }
+  });
+
   it('stresses comment replies for engagement in every language', () => {
     for (const lang of LANGS) {
       const engagement = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'engagement');
@@ -52,7 +62,6 @@ describe('creator education content', () => {
         /coment|comment|commentaire|comentario|maoni/.test(blob),
         `${lang} engagement must talk about comments`,
       ).toBe(true);
-      expect((engagement?.items?.length ?? 0) >= 3).toBe(true);
     }
   });
 });
