@@ -22,7 +22,7 @@ type EventRow = EventsMeetupRow & {
   description: string | null;
 };
 
-/** Events page — photo meetup cards (Em breve rail + upcoming stack), HIMMIH chrome. */
+/** Events page — photo meetup cards (Em breve rail + two-column upcoming/completed), HIMMIH chrome. */
 export function EventsPage() {
   const { t } = useLanguage();
   const { profile } = useAuth();

@@ -73,10 +73,21 @@ describe('Events page meetup photo cards', () => {
     expect(createCard.textContent).toContain('eventsCreateOwnTitle');
     expect(rail.lastElementChild).toBe(createCard);
     const upcomingStack = host.querySelector('[data-testid="events-upcoming-stack"]')!;
+    expect(upcomingStack.className).toContain('events-meetup-stack');
     expect(Array.from(upcomingStack.querySelectorAll('[data-testid="events-meetup-card"]')).map((r) => r.getAttribute('href'))).toEqual(['/eventos/a', '/eventos/c']);
+    expect(upcomingStack.querySelectorAll('.events-meetup-card--wide').length).toBe(2);
     expect(upcomingStack.querySelector('[data-testid="events-upcoming-create-cta"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="events-completed-stack"] [data-testid="events-meetup-card"]')!.getAttribute('href')).toBe('/eventos/b');
     expect(host.querySelector('a.ui-list-row')).toBeNull();
+  });
+
+  it('lays upcoming and completed meetups in a shorter two-column grid', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const css = readFileSync(join(process.cwd(), 'src/components/eventsMeetup.css'), 'utf8');
+    expect(css).toMatch(/\.events-meetup-stack \{[\s\S]*grid-template-columns:\s*repeat\(2,/);
+    expect(css).toMatch(/\.events-meetup-card--wide \.events-meetup-media-wrap \{[\s\S]*aspect-ratio:\s*5 \/ 3/);
+    expect(css).toMatch(/\.events-meetup-host-cta \{[\s\S]*grid-column:\s*1 \/ -1/);
   });
 
   it('keeps Upcoming events below even when only one meetup exists', async () => {
