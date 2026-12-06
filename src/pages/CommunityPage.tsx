@@ -11,7 +11,6 @@ import { OTHER_DESTINATION_KEY, getDestinationLabel } from '../lib/communityGeo'
 import { PageHeader } from '../components/ui/PageHeader';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import '../components/ui/listRows.css';
-import { PageFilterBar } from '../components/ui/PageFilters';
 import { CommunityHelpSection } from '../components/community/CommunityHelpSection';
 
 export function CommunityPage() {
@@ -20,6 +19,7 @@ export function CommunityPage() {
   const [searchParams] = useSearchParams();
   const [expandedCountry, setExpandedCountry] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
   const { data, isLoading } = useCommunityData();
@@ -118,6 +118,15 @@ export function CommunityPage() {
       <PageHeader
         backTo="/"
         title={t('exploreCommunities')}
+        search={{
+          open: showSearch,
+          value: searchQuery,
+          onValueChange: setSearchQuery,
+          onOpenChange: setShowSearch,
+          placeholder: t('searchGroups'),
+          label: t('searchGroups'),
+          closeLabel: t('close') || 'Close',
+        }}
         right={isAdmin && (
           <button type="button" className="ui-control" aria-label={t('createNewGroup')}>
             <PlusCircle size={20} />
@@ -143,12 +152,6 @@ export function CommunityPage() {
         </section>
 
         <CommunityHelpSection />
-
-        <PageFilterBar
-          searchValue={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={t('searchGroups')}
-        />
 
         <section>
           <h2 className="ui-list-heading">{t('countries')}</h2>

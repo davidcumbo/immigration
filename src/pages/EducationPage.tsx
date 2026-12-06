@@ -4,7 +4,6 @@ import { useSearchParams } from 'react-router-dom';
 import { Modal } from '../components/ui/Modal';
 import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
-import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
 import { Skeleton } from '../components/ui/Skeleton';
 import { UiEmptyState, UiSectionLabel } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
@@ -38,6 +37,7 @@ export function EducationPage() {
   const [entries, setEntries] = useState<readonly EducationEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const query = useDeferredValue(search.trim().toLocaleLowerCase());
   const [country, setCountry] = useState('all');
   const [cost, setCost] = useState<'all' | CostTier>('all');
@@ -72,7 +72,22 @@ export function EducationPage() {
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="ui-shell">
-        <PageHeader backTo="/" title={t('eduInstitutions')} />
+        <PageHeader
+          backTo="/"
+          title={t('eduInstitutions')}
+          search={{
+            open: showSearch,
+            value: search,
+            onValueChange: setSearch,
+            onOpenChange: (open) => {
+              setShowSearch(open);
+              if (!open) resultsHeading.current?.focus({ preventScroll: true });
+            },
+            placeholder: t('searchInstitutions') || 'Pesquisar instituição, cidade ou país...',
+            label: t('searchInstitutions') || 'Pesquisar',
+            closeLabel: t('close') || 'Close',
+          }}
+        />
         <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
           <select aria-label={t('category')} value={category} onChange={(e) => setCategory(e.target.value)} className={filterSelectClassName}>
             <option value="all">{t('allCategories') || 'Todas as Categorias'}</option>
@@ -87,13 +102,6 @@ export function EducationPage() {
             {([0, 1, 2, 3] as CostTier[]).map((tier) => <option key={tier} value={tier}>{costLabel[tier]}</option>)}
           </select>
         </FilterDialog>
-
-        <DirectorySearchBar
-          value={search}
-          onChange={setSearch}
-          onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
-          label={t('searchInstitutions') || 'Pesquisar instituição, cidade ou país...'}
-        />
 
         <div className="ui-list-heading-row">
           <h2 ref={resultsHeading} tabIndex={-1} aria-live="polite" className="ui-section-label content-count">

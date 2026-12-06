@@ -3,6 +3,7 @@ import { Calendar, PlusCircle } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useCommunityEvents } from '../../hooks/queries/useCommunityManagement';
 import { PageFilterBar, filterToggleClassName } from '../ui/PageFilters';
+import { ExpandingSearchBar } from '../ui/ExpandingSearchBar';
 import { UiEmptyState } from '../ui/Surface';
 import type { CommunityTabProps } from './types';
 import {
@@ -15,6 +16,7 @@ export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
   const { t } = useLanguage();
   const [timeframe, setTimeframe] = useState<'all' | 'upcoming' | 'past'>('all');
   const [search, setSearch] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const [offset, setOffset] = useState(0);
 
   // An Organizer has no country scope at all — the RPC ignores these filters and
@@ -50,13 +52,17 @@ export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
         </section>
       )}
 
-      <PageFilterBar
-        label={t('cmTabEvents')}
-        searchValue={search}
-        onSearchChange={(value) => { setSearch(value); setOffset(0); }}
-        searchPlaceholder={t('search')}
-        className="mb-0"
-      >
+      <ExpandingSearchBar
+        open={showSearch}
+        value={search}
+        onValueChange={(value) => { setSearch(value); setOffset(0); }}
+        onOpenChange={setShowSearch}
+        placeholder={t('search')}
+        label={t('search')}
+        closeLabel={t('close') || 'Close'}
+        className="mb-2"
+      />
+      <PageFilterBar label={t('cmTabEvents')}>
         {(['all', 'upcoming', 'past'] as const).map((value) => (
           <button
             key={value}

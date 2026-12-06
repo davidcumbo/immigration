@@ -31,11 +31,40 @@ vi.mock('../hooks/useMyGroupIds', () => ({ useMyGroupIds: () => new Set(['g1']) 
 vi.mock('../components/Avatar', () => ({ Avatar: () => <span data-testid="avatar" /> }));
 const reader = vi.hoisted(() => ({ language: 'pt' }));
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: reader.language }) }));
-// The shared search bar reads the session for its avatar; here only its field matters.
 vi.mock('../components/ui/PageFilters', () => ({
   filterSelectClassName: '',
-  PageFilterBar: ({ searchValue, onSearchChange, children }: { searchValue: string; onSearchChange: (value: string) => void; children: React.ReactNode }) => (
-    <div><input aria-label="search" value={searchValue} onChange={(event) => onSearchChange(event.target.value)} />{children}</div>
+  PageFilterBar: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock('../components/ui/PageHeader', () => ({
+  PageHeader: ({
+    title,
+    search,
+  }: {
+    title: React.ReactNode;
+    search?: {
+      open: boolean;
+      value: string;
+      onValueChange: (value: string) => void;
+      onOpenChange: (open: boolean) => void;
+      label: string;
+    };
+  }) => (
+    <header>
+      <h1>{title}</h1>
+      {search ? (
+        search.open ? (
+          <input
+            aria-label="search"
+            value={search.value}
+            onChange={(event) => search.onValueChange(event.target.value)}
+          />
+        ) : (
+          <button type="button" aria-label={search.label} onClick={() => search.onOpenChange(true)}>
+            search
+          </button>
+        )
+      ) : null}
+    </header>
   ),
 }));
 vi.mock('../lib/savedCollections', () => ({
@@ -115,6 +144,8 @@ describe('Destinos: the list', () => {
 
   it('finds a country by its name in any language or by its capital', () => {
     render('/countries');
+    const open = host.querySelector('button[aria-label="searchCountries"]') as HTMLButtonElement;
+    act(() => { open.click(); });
     const input = host.querySelector('input[aria-label="search"]') as HTMLInputElement;
     const type = (value: string) => act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);

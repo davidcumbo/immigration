@@ -267,6 +267,7 @@ export function RelationshipsPage() {
   const [filterOrigin, setFilterOrigin] = useState<string>('all');
   const [filterGender, setFilterGender] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [showSearch, setShowSearch] = useState(false);
   const countryOptions = useCountryOptions();
   const countryNameByCode = React.useMemo(
     () => new Map(countryOptions.map((option) => [option.code, option.name])),
@@ -598,7 +599,22 @@ export function RelationshipsPage() {
       <div className="ui-shell settings-shell screen-list">
         {screen === null
           ? <PageHeader showOnMobile backTo="/" title={t('relationships')} />
-          : <PageHeader showOnMobile onBack={leaveScreen} title={t(SCREEN_LABEL_KEYS[screen])} />}
+          : (
+            <PageHeader
+              showOnMobile
+              onBack={leaveScreen}
+              title={t(SCREEN_LABEL_KEYS[screen])}
+              search={screen === 'discover' ? {
+                open: showSearch,
+                value: searchTerm,
+                onValueChange: setSearchTerm,
+                onOpenChange: setShowSearch,
+                placeholder: t('relSearchPlaceholder'),
+                label: t('relSearchPlaceholder'),
+                closeLabel: t('close') || 'Close',
+              } : undefined}
+            />
+          )}
 
         {screen === null && (
           <div className="ui-list-page">
@@ -629,13 +645,7 @@ export function RelationshipsPage() {
 
         {screen === 'discover' && (
           <>
-            <PageFilterBar
-              label={t('relFilterBy')}
-              searchValue={searchTerm}
-              onSearchChange={setSearchTerm}
-              searchPlaceholder={t('relSearchPlaceholder')}
-              className="mb-6"
-            >
+            <PageFilterBar label={t('relFilterBy')}>
               <select value={filterType} onChange={(e) => setFilterType(e.target.value as any)} className={filterSelectClassName}>
                 <option value="all">{t('relBoth')}</option>
                 <option value="dating">{t('romanceOnly')}</option>

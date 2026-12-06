@@ -9,6 +9,7 @@ import {
   useSetMemberStatus,
 } from '../../hooks/queries/useCommunityManagement';
 import { PageFilterBar, filterSelectClassName } from '../ui/PageFilters';
+import { ExpandingSearchBar } from '../ui/ExpandingSearchBar';
 import { UiEmptyState, UiField } from '../ui/Surface';
 import { Skeleton } from '../ui/Skeleton';
 import { CommunityModal } from './CommunityModal';
@@ -37,6 +38,7 @@ export function CommunityMembersTab({ context, scope }: CommunityTabProps) {
   const { t } = useLanguage();
   const roleLabels = useRoleLabels();
   const [search, setSearch] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const [status, setStatus] = useState<'' | 'active' | 'suspended'>('');
   const [sort, setSort] = useState<'name' | 'recent' | 'attendance' | 'activity'>('name');
   const [offset, setOffset] = useState(0);
@@ -64,13 +66,17 @@ export function CommunityMembersTab({ context, scope }: CommunityTabProps) {
 
   return (
     <div className="ui-list-page">
-      <PageFilterBar
-        label={t('cmTabMembers')}
-        searchValue={search}
-        onSearchChange={(value) => { setSearch(value); setOffset(0); }}
-        searchPlaceholder={t('cmSearchMembers')}
-        className="mb-0"
-      >
+      <ExpandingSearchBar
+        open={showSearch}
+        value={search}
+        onValueChange={(value) => { setSearch(value); setOffset(0); }}
+        onOpenChange={setShowSearch}
+        placeholder={t('cmSearchMembers')}
+        label={t('cmSearchMembers')}
+        closeLabel={t('close') || 'Close'}
+        className="mb-2"
+      />
+      <PageFilterBar label={t('cmTabMembers')}>
         <select
           value={status}
           onChange={(e) => { setStatus(e.target.value as typeof status); setOffset(0); }}

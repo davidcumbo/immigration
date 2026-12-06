@@ -306,6 +306,7 @@ export function MessagesPage({
     const cached = user ? getRouteUiState(user.id, '/messages', 'search') : undefined;
     return typeof cached === 'string' ? cached : '';
   });
+  const [showConversationSearch, setShowConversationSearch] = useState(() => conversationSearch.trim().length > 0);
   const [activeMessageActionsId, setActiveMessageActionsId] = useState<string | null>(null);
   const [forwardShare, setForwardShare] = useState<{ title: string; body: string } | null>(null);
   // Inbox chrome: "Editar" reveals a delete control on every row; the filter control narrows the
@@ -1467,16 +1468,41 @@ export function MessagesPage({
         </div>
 
         <div className="imsg-bottombar">
-          <label className="imsg-search imsg-glass">
-            <Search />
-            <input
-              type="text"
-              placeholder={t('search')}
+          {showConversationSearch ? (
+            <div className="imsg-search imsg-glass imsg-search--expanding">
+              <Search />
+              <input
+                type="text"
+                placeholder={t('search')}
+                aria-label={t('search')}
+                value={conversationSearch}
+                autoFocus
+                onChange={(event) => setConversationSearch(event.target.value)}
+              />
+              <button
+                type="button"
+                className="ui-control shrink-0"
+                aria-label={t('close') || 'Close'}
+                title={t('close') || 'Close'}
+                onClick={() => {
+                  setShowConversationSearch(false);
+                  setConversationSearch('');
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="ui-control imsg-glass"
               aria-label={t('search')}
-              value={conversationSearch}
-              onChange={(event) => setConversationSearch(event.target.value)}
-            />
-          </label>
+              title={t('search')}
+              onClick={() => setShowConversationSearch(true)}
+            >
+              <Search size={18} />
+            </button>
+          )}
         </div>
       </div>
 
