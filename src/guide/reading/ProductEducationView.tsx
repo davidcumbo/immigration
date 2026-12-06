@@ -13,6 +13,11 @@ function sectionBlob(section: ProductEducationSection): string {
     section.quote ?? '',
     ...section.paragraphs,
     ...(section.examples ?? []),
+    ...(section.tables ?? []).flatMap((table) => [
+      table.caption,
+      ...table.head,
+      ...table.rows.flat(),
+    ]),
     ...(section.items ?? []),
     ...(section.alerts ?? []),
   ].join('\n')).toLocaleLowerCase();
@@ -149,6 +154,53 @@ export function ProductEducationView({
                     ))}
                   </div>
                 ) : null}
+                {section.tables && section.tables.length > 0
+                  ? section.tables.map((table, tableIndex) => (
+                      <div
+                        key={`${section.id}-t-${tableIndex}`}
+                        className="guide-table-wrap"
+                        role="region"
+                        aria-label={guidePlainText(table.caption)}
+                        tabIndex={0}
+                      >
+                        <table className="guide-table" role="table">
+                          <caption>
+                            <GuideInline source={table.caption} />
+                          </caption>
+                          <thead role="rowgroup">
+                            <tr role="row">
+                              {table.head.map((cell, cellIndex) => (
+                                <th key={cellIndex} scope="col" role="columnheader">
+                                  <GuideInline source={cell} />
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody role="rowgroup">
+                            {table.rows.map((row, rowIndex) => (
+                              <tr key={rowIndex} role="row">
+                                {row.map((cell, cellIndex) =>
+                                  cellIndex === 0 ? (
+                                    <th key={cellIndex} scope="row" role="rowheader">
+                                      <GuideInline source={cell} />
+                                    </th>
+                                  ) : (
+                                    <td
+                                      key={cellIndex}
+                                      role="cell"
+                                      data-label={guidePlainText(table.head[cellIndex] ?? '')}
+                                    >
+                                      <GuideInline source={cell} />
+                                    </td>
+                                  ),
+                                )}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ))
+                  : null}
                 {section.alerts && section.alerts.length > 0 ? (
                   <div className="guide-alerts" role="alert">
                     {section.alerts.map((alert, alertIndex) => (

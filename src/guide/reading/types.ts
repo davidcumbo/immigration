@@ -1,5 +1,12 @@
 export type ProductEducationLang = 'pt' | 'en' | 'fr' | 'es' | 'sw';
 
+/** Comparison / lookup table inside a formação section. */
+export interface ProductEducationTable {
+  caption: string;
+  head: string[];
+  rows: string[][];
+}
+
 export interface ProductEducationSection {
   id: string;
   heading: string;
@@ -7,6 +14,8 @@ export interface ProductEducationSection {
   paragraphs: string[];
   /** Worked examples (calculations, walkthroughs). */
   examples?: string[];
+  /** Compact comparison tables (plans, packs, name clarity). */
+  tables?: ProductEducationTable[];
   items?: string[];
   alerts?: string[];
 }

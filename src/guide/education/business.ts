@@ -106,6 +106,26 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**VISA** **$249** em **12 meses** ≈ **$20,75**/mês — o menor custo mensal efectivo entre os três.',
           'Com **mês grátis** (**30 dias**, lugares **Passaport**): usas o produto sem pagar esse mês; depois escolhes **Passaport**, **Trip** ou **VISA** se quiseres continuar.',
         ],
+                tables: [
+          {
+            caption: 'Planos da organização',
+            head: ['Plano', 'Preço (USD)', 'Duração', '≈ / mês'],
+            rows: [
+              ['**Passaport**', '**$29**', '**1 mês**', '**$29**'],
+              ['**Trip**', '**$149**', '**6 meses**', '≈ **$24,83**'],
+              ['**VISA**', '**$249**', '**12 meses**', '≈ **$20,75**'],
+            ],
+          },
+          {
+            caption: 'Não confundir estes nomes',
+            head: ['Nome', 'O que é', 'Onde aparece'],
+            rows: [
+              ['**Passaport**', 'Plano / assinatura da **organização**', 'Página **Plano** do Business'],
+              ['**Starter** / **Growth** / **Scale**', 'Pacotes de **créditos** do **Panfilo.ai**', 'Compra de créditos (depois da mesada)'],
+              ['**Passaporte**', 'Aba da área **Advocacia** (pode ser placeholder)', 'Secção **Advocacia**'],
+            ],
+          },
+        ],
         items: [
           'Compara duração e custo mensal efectivo, não só o preço de etiqueta.',
           'Confirma se o **mês grátis** ainda está disponível na tua organização.',
@@ -203,6 +223,17 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'Com mesada esgotada, compras **Growth** (**10000** créditos por **$18**) e a equipa continua a conversar na mesma carteira da organização — o plano continua a ser **Passaport**, **Trip** ou **VISA**, não “Growth”.',
           'O assistente propõe um **DRAFT** de vaga: só depois de tocares **Confirmar** é que o rascunho fica guardado para a equipa rever.',
         ],
+                tables: [
+          {
+            caption: 'Pacotes de créditos Panfilo.ai (não são planos)',
+            head: ['Pacote', 'Créditos', 'Preço (USD)'],
+            rows: [
+              ['**Starter**', '**2500**', '**$5**'],
+              ['**Growth**', '**10000**', '**$18**'],
+              ['**Scale**', '**30000**', '**$49**'],
+            ],
+          },
+        ],
         items: [
           'Explica o pedido com factos da organização, sem dados sensíveis de clientes.',
           'Confirma sempre o cartão antes de assumir que algo foi criado.',
@@ -225,6 +256,16 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         examples: [
           'Escolhes **Trip** (**$149** / **6 meses**) → pedes transferência → referência **HB-…** → pagas e envias comprovativo → staff aprova → `paid_until` / `active_until` avançam **6 meses**.',
           'Com cartão: checkout **HandyPay** (**business_plan**) → regressas a `/plan` → confirmação e webhook registam o pagamento **uma vez**.',
+        ],
+                tables: [
+          {
+            caption: 'Como pagar o plano',
+            head: ['Método', 'Como', 'Quando fica activo'],
+            rows: [
+              ['**Transferência**', 'Referência **HB-…** + comprovativo no suporte', 'Depois da **aprovação** de staff'],
+              ['**Cartão**', '**HandyPay** com purpose **business_plan**', 'Após confirmação / webhook (**uma vez**)'],
+            ],
+          },
         ],
         items: [
           'Copia a referência **HB-…** exactamente na transferência.',
@@ -331,6 +372,26 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**VISA** **$249** over **12 months** ≈ **$20.75**/month — the lowest effective monthly cost of the three.',
           'With the **free month** (**30 days**, **Passaport** places): you use the product without paying that month; then choose **Passaport**, **Trip** or **VISA** to continue.',
         ],
+                tables: [
+          {
+            caption: 'Organization plans',
+            head: ['Plan', 'Price (USD)', 'Duration', '≈ / month'],
+            rows: [
+              ['**Passaport**', '**$29**', '**1 month**', '**$29**'],
+              ['**Trip**', '**$149**', '**6 months**', '≈ **$24.83**'],
+              ['**VISA**', '**$249**', '**12 months**', '≈ **$20.75**'],
+            ],
+          },
+          {
+            caption: 'Do not mix these names',
+            head: ['Name', 'What it is', 'Where it appears'],
+            rows: [
+              ['**Passaport**', 'Organization **plan** / subscription', 'Business **Plan** page'],
+              ['**Starter** / **Growth** / **Scale**', '**Panfilo.ai** **credit** packs', 'Credit purchase (after the allowance)'],
+              ['**Passaporte**', '**Advocacia** tab (may be a placeholder)', '**Advocacia** section'],
+            ],
+          },
+        ],
         items: [
           'Compare duration and effective monthly cost, not only the sticker price.',
           'Check whether the **free month** is still available for your organization.',
@@ -428,6 +489,17 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'With the allowance exhausted, you buy **Growth** (**10000** credits for **$18**) and the team keeps chatting on the same organization wallet — the plan remains **Passaport**, **Trip** or **VISA**, not “Growth”.',
           'The assistant proposes a job **DRAFT**: only after you tap **Confirm** is the draft saved for the team to review.',
         ],
+                tables: [
+          {
+            caption: 'Panfilo.ai credit packs (not plans)',
+            head: ['Pack', 'Credits', 'Price (USD)'],
+            rows: [
+              ['**Starter**', '**2500**', '**$5**'],
+              ['**Growth**', '**10000**', '**$18**'],
+              ['**Scale**', '**30000**', '**$49**'],
+            ],
+          },
+        ],
         items: [
           'Explain the request with organization facts, without sensitive client data.',
           'Always confirm the card before assuming something was created.',
@@ -450,6 +522,16 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         examples: [
           'You choose **Trip** (**$149** / **6 months**) → request transfer → **HB-…** reference → pay and send proof → staff approves → `paid_until` / `active_until` advance **6 months**.',
           'With card: **HandyPay** checkout (**business_plan**) → return to `/plan` → confirmation and webhook record the payment **once**.',
+        ],
+                tables: [
+          {
+            caption: 'How to pay for the plan',
+            head: ['Method', 'How', 'When it activates'],
+            rows: [
+              ['**Bank transfer**', '**HB-…** reference + proof in support', 'After staff **approval**'],
+              ['**Card**', '**HandyPay** with purpose **business_plan**', 'After confirmation / webhook (**once**)'],
+            ],
+          },
         ],
         items: [
           'Copy the **HB-…** reference exactly on the transfer.',
@@ -556,6 +638,26 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**VISA** **$249** en **12 meses** ≈ **$20,75**/mes — el menor coste mensual efectivo de los tres.',
           'Con el **mes gratis** (**30 días**, plazas **Passaport**): usas el producto sin pagar ese mes; luego eliges **Passaport**, **Trip** o **VISA** si quieres continuar.',
         ],
+                tables: [
+          {
+            caption: 'Planes de la organización',
+            head: ['Plan', 'Precio (USD)', 'Duración', '≈ / mes'],
+            rows: [
+              ['**Passaport**', '**$29**', '**1 mes**', '**$29**'],
+              ['**Trip**', '**$149**', '**6 meses**', '≈ **$24,83**'],
+              ['**VISA**', '**$249**', '**12 meses**', '≈ **$20,75**'],
+            ],
+          },
+          {
+            caption: 'No confundas estos nombres',
+            head: ['Nombre', 'Qué es', 'Dónde aparece'],
+            rows: [
+              ['**Passaport**', 'Plan / suscripción de la **organización**', 'Página **Plan** de Business'],
+              ['**Starter** / **Growth** / **Scale**', 'Paquetes de **créditos** de **Panfilo.ai**', 'Compra de créditos (tras la asignación)'],
+              ['**Passaporte**', 'Pestaña de **Advocacia** (puede ser placeholder)', 'Sección **Advocacia**'],
+            ],
+          },
+        ],
         items: [
           'Compara duración y coste mensual efectivo, no solo el precio de etiqueta.',
           'Confirma si el **mes gratis** sigue disponible en tu organización.',
@@ -653,6 +755,17 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'Con la asignación agotada, compras **Growth** (**10000** créditos por **$18**) y el equipo sigue conversando en la misma cartera de la organización — el plan sigue siendo **Passaport**, **Trip** o **VISA**, no “Growth”.',
           'El asistente propone un **DRAFT** de vacante: solo después de tocar **Confirmar** el borrador queda guardado para que el equipo lo revise.',
         ],
+                tables: [
+          {
+            caption: 'Paquetes de créditos Panfilo.ai (no son planes)',
+            head: ['Paquete', 'Créditos', 'Precio (USD)'],
+            rows: [
+              ['**Starter**', '**2500**', '**$5**'],
+              ['**Growth**', '**10000**', '**$18**'],
+              ['**Scale**', '**30000**', '**$49**'],
+            ],
+          },
+        ],
         items: [
           'Explica el pedido con hechos de la organización, sin datos sensibles de clientes.',
           'Confirma siempre la tarjeta antes de asumir que algo se creó.',
@@ -675,6 +788,16 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         examples: [
           'Eliges **Trip** (**$149** / **6 meses**) → pides transferencia → referencia **HB-…** → pagas y envías comprobante → el personal aprueba → `paid_until` / `active_until` avanzan **6 meses**.',
           'Con tarjeta: checkout **HandyPay** (**business_plan**) → vuelves a `/plan` → confirmación y webhook registran el pago **una vez**.',
+        ],
+                tables: [
+          {
+            caption: 'Cómo pagar el plan',
+            head: ['Método', 'Cómo', 'Cuándo se activa'],
+            rows: [
+              ['**Transferencia**', 'Referencia **HB-…** + comprobante en soporte', 'Tras la **aprobación** del personal'],
+              ['**Tarjeta**', '**HandyPay** con purpose **business_plan**', 'Tras confirmación / webhook (**una vez**)'],
+            ],
+          },
         ],
         items: [
           'Copia la referencia **HB-…** exactamente en la transferencia.',
@@ -781,6 +904,26 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**VISA** **$249** sur **12 mois** ≈ **$20,75**/mois — le plus bas coût mensuel effectif des trois.',
           'Avec le **mois gratuit** (**30 jours**, places **Passaport**) : vous utilisez le produit sans payer ce mois-là ; puis choisissez **Passaport**, **Trip** ou **VISA** pour continuer.',
         ],
+                tables: [
+          {
+            caption: 'Forfaits de l’organisation',
+            head: ['Forfait', 'Prix (USD)', 'Durée', '≈ / mois'],
+            rows: [
+              ['**Passaport**', '**$29**', '**1 mois**', '**$29**'],
+              ['**Trip**', '**$149**', '**6 mois**', '≈ **$24,83**'],
+              ['**VISA**', '**$249**', '**12 mois**', '≈ **$20,75**'],
+            ],
+          },
+          {
+            caption: 'Ne pas confondre ces noms',
+            head: ['Nom', 'Ce que c’est', 'Où ça apparaît'],
+            rows: [
+              ['**Passaport**', 'Forfait / abonnement de l’**organisation**', 'Page **Forfait** de Business'],
+              ['**Starter** / **Growth** / **Scale**', 'Packs de **crédits** **Panfilo.ai**', 'Achat de crédits (après l’allocation)'],
+              ['**Passaporte**', 'Onglet **Advocacia** (peut être un placeholder)', 'Section **Advocacia**'],
+            ],
+          },
+        ],
         items: [
           'Comparez durée et coût mensuel effectif, pas seulement le prix affiché.',
           'Vérifiez si le **mois gratuit** est encore disponible pour votre organisation.',
@@ -878,6 +1021,17 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'Allocation épuisée : vous achetez **Growth** (**10000** crédits pour **$18**) et l’équipe continue sur le même portefeuille de l’organisation — le forfait reste **Passaport**, **Trip** ou **VISA**, pas « Growth ».',
           'L’assistant propose un **DRAFT** d’offre : seulement après **Confirmer** le brouillon est enregistré pour revue par l’équipe.',
         ],
+                tables: [
+          {
+            caption: 'Packs de crédits Panfilo.ai (pas des forfaits)',
+            head: ['Pack', 'Crédits', 'Prix (USD)'],
+            rows: [
+              ['**Starter**', '**2500**', '**$5**'],
+              ['**Growth**', '**10000**', '**$18**'],
+              ['**Scale**', '**30000**', '**$49**'],
+            ],
+          },
+        ],
         items: [
           'Expliquez la demande avec des faits d’organisation, sans données sensibles de clients.',
           'Confirmez toujours la carte avant de croire qu’une chose a été créée.',
@@ -900,6 +1054,16 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         examples: [
           'Vous choisissez **Trip** (**$149** / **6 mois**) → demandez un virement → référence **HB-…** → payez et envoyez la preuve → le personnel approuve → `paid_until` / `active_until` avancent de **6 mois**.',
           'Avec carte : checkout **HandyPay** (**business_plan**) → retour à `/plan` → confirmation et webhook enregistrent le paiement **une fois**.',
+        ],
+                tables: [
+          {
+            caption: 'Comment payer le forfait',
+            head: ['Méthode', 'Comment', 'Quand ça s’active'],
+            rows: [
+              ['**Virement**', 'Référence **HB-…** + preuve dans le support', 'Après **approbation** du personnel'],
+              ['**Carte**', '**HandyPay** avec purpose **business_plan**', 'Après confirmation / webhook (**une fois**)'],
+            ],
+          },
         ],
         items: [
           'Copiez la référence **HB-…** exactement sur le virement.',
@@ -1006,6 +1170,26 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**VISA** **$249** kwa **miezi 12** ≈ **$20.75**/mwezi — gharama ya chini zaidi kwa mwezi kati ya tatu.',
           'Ukiwa na **mwezi wa bure** (**siku 30**, nafasi za **Passaport**): unatumia bidhaa bila kulipa mwezi huo; kisha chagua **Passaport**, **Trip** au **VISA** kuendelea.',
         ],
+                tables: [
+          {
+            caption: 'Mipango ya shirika',
+            head: ['Mpango', 'Bei (USD)', 'Muda', '≈ / mwezi'],
+            rows: [
+              ['**Passaport**', '**$29**', '**mwezi 1**', '**$29**'],
+              ['**Trip**', '**$149**', '**miezi 6**', '≈ **$24.83**'],
+              ['**VISA**', '**$249**', '**miezi 12**', '≈ **$20.75**'],
+            ],
+          },
+          {
+            caption: 'Usichanganye majina haya',
+            head: ['Jina', 'Ni nini', 'Inaonekana wapi'],
+            rows: [
+              ['**Passaport**', 'Mpango / usajili wa **shirika**', 'Ukurasa wa **Mpango** wa Business'],
+              ['**Starter** / **Growth** / **Scale**', 'Vifurushi vya **kredit** vya **Panfilo.ai**', 'Ununuzi wa kredit (baada ya mgao)'],
+              ['**Passaporte**', 'Kichupo cha **Advocacia** (kinaweza kuwa placeholder)', 'Sehemu ya **Advocacia**'],
+            ],
+          },
+        ],
         items: [
           'Linganisha muda na gharama halisi ya mwezi, si bei ya lebo tu.',
           'Thibitisha kama **mwezi wa bure** bado unapatikana kwa shirika lako.',
@@ -1103,6 +1287,17 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'Mgao ukiisha, unanunua **Growth** (**kredit 10000** kwa **$18**) na timu inaendelea kuzungumza kwenye pochi ile ile ya shirika — mpango unabaki **Passaport**, **Trip** au **VISA**, si “Growth”.',
           'Msaidizi anapendekeza **DRAFT** ya kazi: baada tu ya kugusa **Confirm** rasimu inahifadhiwa timu iikague.',
         ],
+                tables: [
+          {
+            caption: 'Vifurushi vya kredit vya Panfilo.ai (si mipango)',
+            head: ['Kifurushi', 'Kredit', 'Bei (USD)'],
+            rows: [
+              ['**Starter**', '**2500**', '**$5**'],
+              ['**Growth**', '**10000**', '**$18**'],
+              ['**Scale**', '**30000**', '**$49**'],
+            ],
+          },
+        ],
         items: [
           'Eleza ombi kwa ukweli wa shirika, bila data nyeti za wateja.',
           'Thibitisha kadi kila wakati kabla ya kudhani kitu kimeundwa.',
@@ -1125,6 +1320,16 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         examples: [
           'Unachagua **Trip** (**$149** / **miezi 6**) → omba uhamisho → rejea **HB-…** → lipa na tuma uthibitisho → wafanyakazi wanaidhinisha → `paid_until` / `active_until` zinasonga **miezi 6**.',
           'Kwa kadi: checkout ya **HandyPay** (**business_plan**) → rudi `/plan` → uthibitisho na webhook hurekodi malipo **mara moja**.',
+        ],
+                tables: [
+          {
+            caption: 'Jinsi ya kulipa mpango',
+            head: ['Njia', 'Jinsi', 'Inaanza lini'],
+            rows: [
+              ['**Uhamisho**', 'Rejea **HB-…** + uthibitisho kwenye support', 'Baada ya **idhinisho** la wafanyakazi'],
+              ['**Kadi**', '**HandyPay** yenye purpose **business_plan**', 'Baada ya uthibitisho / webhook (**mara moja**)'],
+            ],
+          },
         ],
         items: [
           'Nakili rejea **HB-…** haswa kwenye uhamisho.',
