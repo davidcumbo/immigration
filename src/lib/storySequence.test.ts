@@ -11,8 +11,8 @@ const video = (name: string) => new File([new Uint8Array([0, 0, 0, 0, 0x66, 0x74
 const pdf = () => new File([new Uint8Array([1, 2, 3])], 'doc.pdf', { type: 'application/pdf' });
 
 describe('storySequence', () => {
-  it('keeps the platform ceiling at eight photos', () => {
-    expect(STORY_SEQUENCE_MAX_IMAGES).toBe(8);
+  it('keeps the platform ceiling at twenty photos', () => {
+    expect(STORY_SEQUENCE_MAX_IMAGES).toBe(20);
   });
 
   it('classifies images, videos and other files', () => {
@@ -34,8 +34,8 @@ describe('storySequence', () => {
     });
   });
 
-  it('plans an image sequence in OS order and truncates above eight', () => {
-    const files = Array.from({ length: 10 }, (_, i) => image(`${i}.jpg`));
+  it('plans an image sequence in OS order and truncates above twenty', () => {
+    const files = Array.from({ length: STORY_SEQUENCE_MAX_IMAGES + 2 }, (_, i) => image(`${i}.jpg`));
     const plan = planStorySequence(files);
     expect(plan.ok).toBe(true);
     if (!plan.ok || plan.mode !== 'images') throw new Error('expected images');
@@ -43,6 +43,15 @@ describe('storySequence', () => {
     expect(plan.files.map((f) => f.name)).toEqual(
       Array.from({ length: STORY_SEQUENCE_MAX_IMAGES }, (_, i) => `${i}.jpg`),
     );
+  });
+
+  it('keeps all twenty photos when the pick is exactly the ceiling', () => {
+    const files = Array.from({ length: STORY_SEQUENCE_MAX_IMAGES }, (_, i) => image(`${i}.jpg`));
+    const plan = planStorySequence(files);
+    expect(plan.ok).toBe(true);
+    if (!plan.ok || plan.mode !== 'images') throw new Error('expected images');
+    expect(plan.truncated).toBe(false);
+    expect(plan.files).toHaveLength(20);
   });
 
   it('refuses an empty pick and a pick with only non-media', () => {

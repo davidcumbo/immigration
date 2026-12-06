@@ -1,7 +1,7 @@
 import { isVideoFile } from './storyVideoUpload';
 
 /** How many photo stories one pick may start — one file each, published as a sequence. */
-export const STORY_SEQUENCE_MAX_IMAGES = 8;
+export const STORY_SEQUENCE_MAX_IMAGES = 20;
 
 export type StorySequencePlan =
   | { ok: true; mode: 'video'; file: File }

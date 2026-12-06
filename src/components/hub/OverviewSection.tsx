@@ -42,7 +42,7 @@ const PERIODS: ReadonlyArray<{ id: Period; labelKey: string; fallback: string }>
   { id: 'today', labelKey: 'hubCreatorPeriodToday', fallback: 'Today' },
 ];
 
-const WEEK_GOALS = { posts: 7, stories: 14, appointments: 10 } as const;
+const WEEK_GOALS = { posts: 7, stories: 20, appointments: 10 } as const;
 
 const OTHER_EXCLUDE = new Set<HubSection>(['overview', 'finance', 'services', 'panfilo', 'mypage', 'messages']);
 
