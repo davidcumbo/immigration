@@ -235,7 +235,9 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
     const focusables = () => Array.from(panel.current?.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     ) ?? []);
-    (focusables()[1] ?? focusables()[0] ?? panel.current)?.focus();
+    // Focus the dialog shell — never an input/textarea/select. Autofocusing a field
+    // opens the mobile keyboard before the member taps anything.
+    panel.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
       if (event.key === 'Tab') {
@@ -254,7 +256,9 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
     return () => {
       document.removeEventListener('keydown', onKey);
       releaseScrollLock();
-      previous?.focus?.();
+      const active = document.activeElement as HTMLElement | null;
+      if (active && panel.current?.contains(active)) active.blur();
+      previous?.focus?.({ preventScroll: true });
     };
   }, [open]);
   if (!open) return null;
@@ -271,7 +275,7 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
         tabIndex={-1}
         className={side
           ? 'platform-drawer ads-modal-drawer flex h-full w-[min(18rem,85vw)] max-w-[85vw] flex-col border-r border-ads-border bg-ads-sidebar'
-          : `platform-panel ads-modal-panel flex w-full max-h-[min(92dvh,92vh)] flex-col rounded-t-xl border border-ads-border bg-ads-surface sm:max-h-[min(90dvh,90vh)] sm:rounded-xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+          : `platform-panel ads-modal-panel flex w-full max-h-[min(92dvh,92svh,92vh)] flex-col rounded-t-xl border border-ads-border bg-ads-surface sm:max-h-[min(90dvh,90svh,90vh)] sm:rounded-xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
       >
         <div className="ads-modal-head flex h-12 shrink-0 items-center justify-between gap-2 border-b border-ads-border px-3 sm:px-4">
           <h2 id={titleId} className="min-w-0 truncate text-sm font-bold text-ads-text">{title}</h2>
@@ -279,7 +283,7 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
         </div>
         <div className="ads-modal-body min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3 sm:p-4">{children}</div>
         {footer && (
-          <div className="ads-modal-footer flex shrink-0 flex-wrap items-stretch justify-end gap-2 border-t border-ads-border px-3 py-3 sm:px-4">
+          <div className="ads-modal-footer flex w-full min-w-0 shrink-0 flex-col gap-2 border-t border-ads-border px-3 py-3 sm:flex-row sm:flex-wrap sm:items-stretch sm:justify-end sm:px-4">
             {footer}
           </div>
         )}

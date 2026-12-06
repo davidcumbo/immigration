@@ -543,17 +543,33 @@ body {
 .ads-modal-backdrop {
   padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
   box-sizing: border-box;
+  height: 100%;
+  max-height: 100dvh;
+  max-height: 100svh;
 }
 .ads-modal-panel,
 .ads-modal-drawer {
   min-width: 0;
   max-width: 100%;
+  width: 100%;
   box-sizing: border-box;
+  overflow-x: hidden;
+}
+.ads-modal-footer {
+  box-sizing: border-box;
+  min-width: 0;
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 .ads-modal-footer > :is(.ads-btn, .ads-btn-primary) {
   flex: 1 1 auto;
-  min-width: min(100%, 8.5rem);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   justify-content: center;
+  white-space: normal;
+  text-align: center;
 }
 .ads-modal-body :where(img, video, canvas, iframe, table) {
   max-width: 100%;
@@ -563,23 +579,21 @@ body {
 }
 @media (max-width: 639px) {
   .ads-modal-panel {
-    max-height: min(96dvh, 96vh);
+    max-height: min(96dvh, 96svh, 96vh);
     border-left: 0;
     border-right: 0;
     border-bottom: 0;
   }
-  .ads-modal-footer {
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
-  }
+}
+@media (min-width: 640px) {
   .ads-modal-footer > :is(.ads-btn, .ads-btn-primary) {
-    flex: 1 1 calc(50% - 0.25rem);
+    width: auto;
+    flex: 0 1 auto;
+    min-width: min(100%, 8.5rem);
   }
 }
 @media (max-width: 380px) {
   .ads-modal-body { padding: 0.75rem; }
-  .ads-modal-footer > :is(.ads-btn, .ads-btn-primary) {
-    flex: 1 1 100%;
-  }
   .ads-card { border-radius: 14px; }
   .ads-page,
   .ads-main,

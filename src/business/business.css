@@ -898,17 +898,34 @@ body {
 .biz-modal-backdrop {
   padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
   box-sizing: border-box;
+  /* Keep the sheet inside the visual viewport when the soft keyboard opens. */
+  height: 100%;
+  max-height: 100dvh;
+  max-height: 100svh;
 }
 .biz-modal-panel,
 .biz-modal-drawer {
   min-width: 0;
   max-width: 100%;
+  width: 100%;
   box-sizing: border-box;
+  overflow-x: hidden;
+}
+.biz-modal-footer {
+  box-sizing: border-box;
+  min-width: 0;
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 .biz-modal-footer > :is(.biz-btn, .biz-btn-primary) {
   flex: 1 1 auto;
-  min-width: min(100%, 8.5rem);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   justify-content: center;
+  white-space: normal;
+  text-align: center;
 }
 .biz-modal-body :where(img, video, canvas, iframe, table) {
   max-width: 100%;
@@ -918,23 +935,21 @@ body {
 }
 @media (max-width: 639px) {
   .biz-modal-panel {
-    max-height: min(96dvh, 96vh);
+    max-height: min(96dvh, 96svh, 96vh);
     border-left: 0;
     border-right: 0;
     border-bottom: 0;
   }
-  .biz-modal-footer {
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
-  }
+}
+@media (min-width: 640px) {
   .biz-modal-footer > :is(.biz-btn, .biz-btn-primary) {
-    flex: 1 1 calc(50% - 0.25rem);
+    width: auto;
+    flex: 0 1 auto;
+    min-width: min(100%, 8.5rem);
   }
 }
 @media (max-width: 380px) {
   .biz-modal-body { padding: 0.75rem; }
-  .biz-modal-footer > :is(.biz-btn, .biz-btn-primary) {
-    flex: 1 1 100%;
-  }
   .biz-card { border-radius: 14px; }
   .biz-page,
   .biz-main,
