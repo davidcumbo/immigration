@@ -42,38 +42,77 @@ export function useDeliveryLive(): boolean {
   return ['ads.feed', 'ads.shorts', 'ads.stories', 'ads.explore', 'ads.search', 'ads.panfilo'].some((key) => settings[key] === true);
 }
 
-function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: boolean; onNavigate?: () => void }) {
+function SidebarLink({ item, collapsed, onNavigate, sheet = false }: {
+  item: NavItem; collapsed: boolean; onNavigate?: () => void; sheet?: boolean;
+}) {
   const Icon = item.icon;
   return (
-    <NavLink to={item.to} end={item.to === '/'} className="ads-nav-link" title={collapsed ? item.label : undefined}
-      aria-label={collapsed ? item.label : undefined} onClick={onNavigate}>
-      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+    <NavLink
+      to={item.to}
+      end={item.to === '/'}
+      className={sheet ? 'ads-nav-link ads-nav-link--sheet' : 'ads-nav-link'}
+      title={collapsed ? item.label : undefined}
+      aria-label={collapsed ? item.label : undefined}
+      onClick={onNavigate}
+    >
+      {sheet
+        ? <span className="ads-nav-icon" aria-hidden="true"><Icon className="h-[1.05rem] w-[1.05rem]" /></span>
+        : <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
       {!collapsed && <span className="truncate">{item.label}</span>}
     </NavLink>
   );
 }
 
-function NavSections({ collapsed, isStaff, onNavigate }: { collapsed: boolean; isStaff: boolean; onNavigate?: () => void }) {
+function MenuGroup({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="ads-menu-group">
+      {title ? <p className="ads-menu-group-title">{title}</p> : null}
+      <div className="ads-menu-group-list">{children}</div>
+    </section>
+  );
+}
+
+function NavSections({ collapsed, isStaff, onNavigate, sheet = false }: {
+  collapsed: boolean; isStaff: boolean; onNavigate?: () => void; sheet?: boolean;
+}) {
   const { t } = useAdsT();
   const { account } = useAds();
   // Only what this member's role allows (nav.ts navVisible).
   const group = (section: NavItem['section']) => ADS_NAV.filter((item) => item.section === section && navVisible(item, account?.role, isStaff));
+  const primary = group('primary');
   const business = group('business');
+  const staff = isStaff ? group('staff') : [];
+  const footer = group('footer');
+  const link = (item: NavItem) => (
+    <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} sheet={sheet} />
+  );
+
+  if (sheet) {
+    return (
+      <div className="ads-menu-sheet flex min-h-0 flex-1 flex-col gap-3">
+        {primary.length > 0 && <MenuGroup title={t('nav.section.primary')}>{primary.map(link)}</MenuGroup>}
+        {business.length > 0 && <MenuGroup title={t('nav.section.business')}>{business.map(link)}</MenuGroup>}
+        {staff.length > 0 && <MenuGroup title={t('nav.section.staff')}>{staff.map(link)}</MenuGroup>}
+        {footer.length > 0 && <MenuGroup title={t('nav.section.shortcuts')}>{footer.map(link)}</MenuGroup>}
+      </div>
+    );
+  }
+
   const heading = (label: string) => (collapsed
     ? <div className="mx-3 my-2 border-t border-ads-border" aria-hidden="true" />
     : <p className="px-3 pb-1 pt-4 fs-11 font-bold uppercase tracking-wider text-ads-muted">{label}</p>);
   return (
     <>
-      <div className="flex flex-col gap-0.5">{group('primary').map((item) => <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
+      <div className="flex flex-col gap-0.5">{primary.map(link)}</div>
       {business.length > 0 && heading(t('nav.section.business'))}
-      <div className="flex flex-col gap-0.5">{business.map((item) => <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
-      {isStaff && (
+      <div className="flex flex-col gap-0.5">{business.map(link)}</div>
+      {staff.length > 0 && (
         <>
           {heading(t('nav.section.staff'))}
-          <div className="flex flex-col gap-0.5">{group('staff').map((item) => <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
+          <div className="flex flex-col gap-0.5">{staff.map(link)}</div>
         </>
       )}
-      <div className="mt-auto flex flex-col gap-0.5 pt-4">{group('footer').map((item) => <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
+      <div className="mt-auto flex flex-col gap-0.5 pt-4">{footer.map(link)}</div>
     </>
   );
 }
@@ -300,8 +339,8 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
         </Dialog>
 
         <Dialog open={drawer} title="HIMMIH Ads" onClose={() => setDrawer(false)} side>
-          <nav aria-label={t('shell.navLabel')} className="flex min-h-full flex-col">
-            <NavSections collapsed={false} isStaff={isStaff} onNavigate={() => setDrawer(false)} />
+          <nav aria-label={t('shell.navLabel')} className="ads-menu-sheet flex min-h-full flex-col overflow-y-auto p-3">
+            <NavSections collapsed={false} isStaff={isStaff} onNavigate={() => setDrawer(false)} sheet />
           </nav>
         </Dialog>
 
@@ -340,7 +379,7 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
 
           {account && <div className="border-b border-ads-border px-3 py-2 sm:hidden"><AccountSwitcher /></div>}
 
-          <main id="ads-main" className="min-w-0 flex-1 px-3 pb-24 pt-5 sm:px-6 lg:pb-10">
+          <main id="ads-main" className="ads-main min-w-0 flex-1 px-3 pb-24 pt-5 sm:px-6 lg:pb-10">
             <RouteTransition transitionKey={location.pathname} className="mx-auto w-full max-w-[1400px]">{children}</RouteTransition>
           </main>
         </div>

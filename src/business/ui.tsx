@@ -1,9 +1,65 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { bindModalKeyboardFit } from '../lib/modalKeyboardFit';
 import { acquireScrollLock } from '../lib/scrollLock';
-import { BadgeCheck, Ban, CircleAlert, CircleDashed, Clock, Loader2, TriangleAlert, X, XCircle } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Ban, Check, CircleAlert, CircleDashed, Clock, Loader2, TriangleAlert, X, XCircle } from 'lucide-react';
 import { useBusinessT } from './i18n';
 import { verificationLabel } from './format';
 import { DashTabs } from '../dashboard/DashKit';
+
+/**
+ * Dialog footer cancel — icon on phones (platform :has(svg) rule), label on larger screens.
+ * Long words never clip the sheet.
+ */
+export function DialogCancelButton({ onClick, disabled, label }: {
+  onClick(): void;
+  disabled?: boolean;
+  label: string;
+}) {
+  return (
+    <button type="button" className="biz-btn" onClick={onClick} disabled={disabled} aria-label={label}>
+      <X className="h-4 w-4" aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/**
+ * Dialog footer primary — arrow/check/send icon on phones; keeps the full label for desktop and a11y.
+ */
+export function DialogPrimaryButton({
+  label,
+  onClick,
+  disabled,
+  busy,
+  type = 'button',
+  form,
+  icon = 'arrow',
+}: {
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  type?: 'button' | 'submit';
+  form?: string;
+  icon?: 'arrow' | 'check' | 'send';
+}) {
+  const Icon = icon === 'check' ? Check : ArrowRight;
+  return (
+    <button
+      type={type}
+      form={form}
+      className="biz-btn-primary"
+      onClick={onClick}
+      disabled={disabled || busy}
+      aria-label={label}
+    >
+      {busy
+        ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        : <Icon className="h-4 w-4" aria-hidden="true" />}
+      <span>{label}</span>
+    </button>
+  );
+}
 
 // ── Layout ─────────────────────────────────────────────────────────────────────────────
 
@@ -26,7 +82,7 @@ export function Card({ title, actions, children, className = '', flush = false, 
   return (
     <section className={`biz-card dash-enter ${className}`}>
       {(title || actions) && (
-        <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-1">
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-3 pt-3 pb-1 sm:px-5 sm:pt-4">
           <div className="min-w-0">
             {title && <h2 className="fs-15 font-semibold text-biz-text">{title}</h2>}
             {description && <p className="mt-0.5 text-xs text-biz-muted">{description}</p>}
@@ -34,7 +90,7 @@ export function Card({ title, actions, children, className = '', flush = false, 
           {actions}
         </header>
       )}
-      <div className={flush ? '' : 'p-5 pt-3'}>{children}</div>
+      <div className={flush ? '' : 'p-3 pt-3 sm:p-5 sm:pt-3'}>{children}</div>
     </section>
   );
 }
@@ -154,7 +210,7 @@ export function EmptyState({ title, body, action, icon }: { title: string; body?
 export function Field({ label, hint, children, htmlFor, required = false }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string; required?: boolean }) {
   const { t } = useBusinessT();
   return (
-    <div>
+    <div className="biz-field min-w-0 max-w-full">
       <label className="biz-label" htmlFor={htmlFor}>
         {label}{required && <span className="sr-only"> ({t('common.required')})</span>}{required && <span aria-hidden="true"> *</span>}
       </label>
@@ -214,7 +270,9 @@ export function Dialog({ open, title, onClose, children, footer, side = false }:
 }) {
   const { t } = useBusinessT();
   const titleId = useId();
+  const backdrop = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -224,7 +282,9 @@ export function Dialog({ open, title, onClose, children, footer, side = false }:
     const focusables = () => Array.from(panel.current?.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     ) ?? []);
-    (focusables()[1] ?? focusables()[0] ?? panel.current)?.focus();
+    // Focus the dialog shell — never an input/textarea/select. Autofocusing a field
+    // opens the mobile keyboard before the member taps anything.
+    panel.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();
       if (event.key === 'Tab') {
@@ -240,26 +300,45 @@ export function Dialog({ open, title, onClose, children, footer, side = false }:
     // The page behind is held by the platform's counted scroll lock (lib/scrollLock.ts),
     // released with this effect — never a saved-and-restored inline style.
     const releaseScrollLock = acquireScrollLock('BusinessModal');
+    const releaseKeyboardFit = backdrop.current && panel.current
+      ? bindModalKeyboardFit({ backdrop: backdrop.current, panel: panel.current, body: body.current })
+      : () => {};
     return () => {
       document.removeEventListener('keydown', onKey);
+      releaseKeyboardFit();
       releaseScrollLock();
-      previous?.focus?.();
+      const active = document.activeElement as HTMLElement | null;
+      if (active && panel.current?.contains(active)) active.blur();
+      previous?.focus?.({ preventScroll: true });
     };
   }, [open]);
   if (!open) return null;
   return (
-    <div className={`platform-backdrop fixed inset-0 z-50 flex ${side ? 'justify-start' : 'items-end justify-center sm:items-center'} bg-black/60`}
-      onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+    <div
+      ref={backdrop}
+      className={`platform-backdrop biz-modal-backdrop fixed inset-0 z-50 flex ${side ? 'justify-start' : 'items-end justify-center sm:items-center'} bg-black/60`}
+      onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         className={side
-          ? 'platform-drawer flex h-full w-72 max-w-[85vw] flex-col border-r border-biz-border bg-biz-sidebar'
-          : 'platform-panel flex max-h-[90vh] w-full flex-col rounded-t-xl border border-biz-border bg-biz-surface sm:max-w-lg sm:rounded-xl'}>
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-biz-border px-4">
-          <h2 id={titleId} className="text-sm font-bold text-biz-text">{title}</h2>
-          <button type="button" className="biz-icon-btn" onClick={onClose} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden="true" /></button>
+          ? 'platform-drawer biz-modal-drawer flex h-full w-[min(18rem,85vw)] max-w-[85vw] flex-col border-r border-biz-border bg-biz-sidebar'
+          : 'platform-panel biz-modal-panel flex w-full max-h-[min(92dvh,92svh,92vh)] flex-col rounded-t-xl border border-biz-border bg-biz-surface sm:max-h-[min(90dvh,90svh,90vh)] sm:max-w-lg sm:rounded-xl'}
+      >
+        <div className="biz-modal-head sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-biz-border bg-biz-surface px-3 sm:px-4">
+          <h2 id={titleId} className="min-w-0 truncate text-sm font-bold text-biz-text">{title}</h2>
+          <button type="button" className="biz-icon-btn shrink-0" onClick={onClose} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden="true" /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
-        {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-biz-border px-4 py-3">{footer}</div>}
+        <div ref={body} className="biz-modal-body min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto overscroll-contain p-3 sm:p-4">{children}</div>
+        {footer && (
+          <div className="biz-modal-footer flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t border-biz-border px-3 py-3 sm:px-4">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

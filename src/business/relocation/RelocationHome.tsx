@@ -16,7 +16,7 @@ import { LinkProfileStep, NewCaseChooser } from './NewCaseFlow';
 
 const FILTERS = ['all', ...RELOCATION_STATUSES] as const;
 type Filter = typeof FILTERS[number];
-type CreateStep = 'closed' | 'choose' | 'manual' | 'link-pick' | 'link-form';
+type CreateStep = 'closed' | 'choose' | 'manual' | 'link-pick';
 
 /**
  * Advocacia → Casos: professional case desk (same DashKit as Visão geral).
@@ -43,37 +43,61 @@ export function RelocationHome() {
     setCreateStep('choose');
   }
 
-  function closeCreate() {
+  function closeCreate(force = false) {
+    if (linkBusy && !force) return;
     setCreateStep('closed');
     setLinkPerson(null);
+    setLinkError(null);
   }
 
-  async function create(input: ReturnType<typeof emptyCaseInput>, inviteUsername?: string) {
+  async function create(input: ReturnType<typeof emptyCaseInput>) {
     const created = await rpc<RelocationCaseDetail>('business_relocation_save_case', {
       p_org_id: organization!.id,
       p_case_id: null,
       p_case: caseInputToJson(input),
     });
-    if (inviteUsername) {
-      await rpc('business_relocation_invite_employee', {
-        p_org_id: organization!.id,
-        p_case_id: created.id,
-        p_username: inviteUsername,
-      });
-    }
-    closeCreate();
+    closeCreate(true);
     navigate(`/advocacia/casos/${created.id}`);
+  }
+
+  /** @ search → case + invite in one step (no form). Person fields fill when they accept. */
+  async function openFromPerson() {
+    if (!linkPerson || linkBusy || !organization) return;
+    // Refuse a crafted / stale pick before it hits the Worker.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(linkPerson.id)) {
+      setLinkError(t('error.generic'));
+      return;
+    }
+    setLinkBusy(true);
+    setLinkError(null);
+    try {
+      const created = await rpc<RelocationCaseDetail>('business_relocation_open_from_person', {
+        p_org_id: organization.id,
+        p_user_id: linkPerson.id,
+      });
+      closeCreate(true);
+      navigate(`/advocacia/casos/${created.id}`);
+    } catch (err) {
+      setLinkError(err instanceof Error ? err.message : t('error.generic'));
+    } finally {
+      setLinkBusy(false);
+    }
   }
 
   async function sendLink(caseId: string, person: BizPersonHit) {
     if (linkBusy) return;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(person.id)) {
+      setLinkError(t('error.generic'));
+      return;
+    }
     setLinkBusy(true);
     setLinkError(null);
     try {
       await rpc('business_relocation_invite_employee', {
         p_org_id: organization!.id,
         p_case_id: caseId,
-        p_username: person.username,
+        p_user_id: person.id,
+        p_username: person.username || null,
       });
       setLinkingId(null);
       setLinkPick(null);
@@ -111,10 +135,6 @@ export function RelocationHome() {
 
   let order = 0;
   const next = () => order++;
-
-  const linkFormInitial = linkPerson
-    ? { ...emptyCaseInput(), employee_name: (linkPerson.full_name ?? linkPerson.username).trim() }
-    : emptyCaseInput();
 
   return (
     <DashPage testId="business-relocation">
@@ -321,9 +341,11 @@ export function RelocationHome() {
         open={createStep === 'link-pick'}
         onClose={closeCreate}
         selected={linkPerson}
-        onSelect={setLinkPerson}
+        onSelect={(person) => { setLinkError(null); setLinkPerson(person); }}
         onClear={() => setLinkPerson(null)}
-        onContinue={() => { if (linkPerson) setCreateStep('link-form'); }}
+        onSend={() => { void openFromPerson(); }}
+        busy={linkBusy}
+        error={linkError}
       />
 
       {createStep === 'manual' && (
@@ -333,21 +355,6 @@ export function RelocationHome() {
           initial={emptyCaseInput()}
           onClose={closeCreate}
           onSubmit={(input) => create(input)}
-        />
-      )}
-
-      {createStep === 'link-form' && linkPerson && (
-        <CaseForm
-          open
-          title={t('relocation.newCase')}
-          initial={linkFormInitial}
-          onClose={closeCreate}
-          banner={(
-            <Notice tone="info">
-              {t('advocacia.casos.willInvite', { name: linkPerson.full_name ?? linkPerson.username, username: linkPerson.username })}
-            </Notice>
-          )}
-          onSubmit={(input) => create(input, linkPerson.username)}
         />
       )}
     </DashPage>

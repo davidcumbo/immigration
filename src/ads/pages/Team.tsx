@@ -5,7 +5,7 @@ import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
 import { rpc } from '../api';
 import { formatDate, ROLE_LABELS } from '../format';
-import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
+import { Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
 import { useAdsT } from '../i18n';
 
 interface MembersData {
@@ -81,7 +81,7 @@ export function Team() {
                       <td className="text-xs">{t('team.himmihAccount')} · <span className="font-mono">{m.user_id.slice(0, 8)}</span></td>
                       <td>
                         {editable ? (
-                          <select className="ads-select h-8 w-48" value={m.role} disabled={busy} aria-label={t('team.roleFor', { name: m.name || t('team.member') })}
+                          <select className="ads-select h-8 w-full max-w-[12rem]" value={m.role} disabled={busy} aria-label={t('team.roleFor', { name: m.name || t('team.member') })}
                             onChange={(e) => run(() => rpc('ads_set_member_role', { p_account_id: account.id, p_user_id: m.user_id, p_role: e.target.value }), t('team.roleUpdated'))}>
                             {assignable.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
                           </select>
@@ -133,7 +133,17 @@ export function Team() {
       </Card>
 
       <Dialog open={inviteOpen} title={t('team.inviteTitle')} onClose={() => setInviteOpen(false)}
-        footer={<><button type="button" className="ads-btn" onClick={() => setInviteOpen(false)}>{t('common.cancel')}</button><button type="submit" form="invite-form" className="ads-btn-primary" disabled={busy}>{t('team.sendInvitation')}</button></>}>
+        footer={<>
+          <DialogCancelButton onClick={() => setInviteOpen(false)} label={t('common.cancel')} />
+          <DialogPrimaryButton
+            type="submit"
+            form="invite-form"
+            label={t('team.sendInvitation')}
+            disabled={busy}
+            busy={busy}
+            icon="send"
+          />
+        </>}>
         <form id="invite-form" className="space-y-4" onSubmit={invite}>
           <Field label={t('team.email')} htmlFor="inv-email" hint={t('team.emailHint')}>
             <input id="inv-email" type="email" className="ads-input" value={email} maxLength={320} required onChange={(e) => setEmail(e.target.value)} />

@@ -1,12 +1,63 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { bindModalKeyboardFit } from '../lib/modalKeyboardFit';
 import { acquireScrollLock } from '../lib/scrollLock';
 import {
-  Ban, CalendarClock, CheckCircle2, CircleAlert, CircleDot, CircleSlash, Clock, Loader2, MoreHorizontal, PauseCircle, PencilLine, Play, X, XCircle,
+  ArrowRight, Ban, CalendarClock, Check, CheckCircle2, CircleAlert, CircleDot, CircleSlash, Clock, Loader2, MoreHorizontal, PauseCircle, PencilLine, Play, X, XCircle,
 } from 'lucide-react';
 import { CTA_LABELS, STATUS_LABELS } from './format';
 import { mediaUrl, videoUrl } from './api';
 import { useAdsT } from './i18n';
 import { DashTabs } from '../dashboard/DashKit';
+
+/** Dialog footer cancel — icon on phones, label on larger screens. */
+export function DialogCancelButton({ onClick, disabled, label }: {
+  onClick(): void;
+  disabled?: boolean;
+  label: string;
+}) {
+  return (
+    <button type="button" className="ads-btn" onClick={onClick} disabled={disabled} aria-label={label}>
+      <X className="h-4 w-4" aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/** Dialog footer primary — arrow/check on phones; full label for desktop and a11y. */
+export function DialogPrimaryButton({
+  label,
+  onClick,
+  disabled,
+  busy,
+  type = 'button',
+  form,
+  icon = 'arrow',
+}: {
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  type?: 'button' | 'submit';
+  form?: string;
+  icon?: 'arrow' | 'check' | 'send';
+}) {
+  const Icon = icon === 'check' ? Check : ArrowRight;
+  return (
+    <button
+      type={type}
+      form={form}
+      className="ads-btn-primary"
+      onClick={onClick}
+      disabled={disabled || busy}
+      aria-label={label}
+    >
+      {busy
+        ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        : <Icon className="h-4 w-4" aria-hidden="true" />}
+      <span>{label}</span>
+    </button>
+  );
+}
 
 // ── Layout ─────────────────────────────────────────────────────────────────────────────
 
@@ -29,7 +80,7 @@ export function Card({ title, actions, children, className = '', flush = false, 
   return (
     <section className={`ads-card dash-enter ${className}`}>
       {(title || actions) && (
-        <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-1">
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-3 pt-3 pb-1 sm:px-5 sm:pt-4">
           <div className="min-w-0">
             {title && <h2 className="fs-15 font-semibold text-ads-text">{title}</h2>}
             {description && <p className="mt-0.5 text-xs text-ads-muted">{description}</p>}
@@ -37,7 +88,7 @@ export function Card({ title, actions, children, className = '', flush = false, 
           {actions}
         </header>
       )}
-      <div className={flush ? '' : 'p-5 pt-3'}>{children}</div>
+      <div className={flush ? '' : 'p-3 pt-3 sm:p-5 sm:pt-3'}>{children}</div>
     </section>
   );
 }
@@ -147,7 +198,7 @@ export function EmptyState({ title, body, action, icon }: { title: string; body?
 
 export function Field({ label, hint, children, htmlFor }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string }) {
   return (
-    <div>
+    <div className="ads-field min-w-0 max-w-full">
       <label className="ads-label" htmlFor={htmlFor}>{label}</label>
       {children}
       {hint && <p className="ads-hint">{hint}</p>}
@@ -223,7 +274,9 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
 }) {
   const { t } = useAdsT();
   const titleId = useId();
+  const backdrop = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   // Callers pass inline closures; reading the latest through a ref keeps the effect below from
   // re-running (and moving focus) on every parent render while the dialog is open.
   const closeRef = useRef(onClose);
@@ -235,7 +288,9 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
     const focusables = () => Array.from(panel.current?.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     ) ?? []);
-    (focusables()[1] ?? focusables()[0] ?? panel.current)?.focus();
+    // Focus the dialog shell — never an input/textarea/select. Autofocusing a field
+    // opens the mobile keyboard before the member taps anything.
+    panel.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
       if (event.key === 'Tab') {
@@ -251,26 +306,45 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
     // The page behind is held by the platform's counted scroll lock (lib/scrollLock.ts),
     // released with this effect — never a saved-and-restored inline style.
     const releaseScrollLock = acquireScrollLock('AdsModal');
+    const releaseKeyboardFit = backdrop.current && panel.current
+      ? bindModalKeyboardFit({ backdrop: backdrop.current, panel: panel.current, body: body.current })
+      : () => {};
     return () => {
       document.removeEventListener('keydown', onKey);
+      releaseKeyboardFit();
       releaseScrollLock();
-      previous?.focus?.();
+      const active = document.activeElement as HTMLElement | null;
+      if (active && panel.current?.contains(active)) active.blur();
+      previous?.focus?.({ preventScroll: true });
     };
   }, [open]);
   if (!open) return null;
   return (
-    <div className={`platform-backdrop fixed inset-0 z-50 flex ${side ? 'justify-start' : 'items-end justify-center sm:items-center'} bg-black/60`}
-      onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+    <div
+      ref={backdrop}
+      className={`platform-backdrop ads-modal-backdrop fixed inset-0 z-50 flex ${side ? 'justify-start' : 'items-end justify-center sm:items-center'} bg-black/60`}
+      onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         className={side
-          ? 'platform-drawer flex h-full w-72 max-w-[85vw] flex-col border-r border-ads-border bg-ads-sidebar'
-          : `platform-panel flex max-h-[90vh] w-full flex-col rounded-t-xl border border-ads-border bg-ads-surface sm:rounded-xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-ads-border px-4">
-          <h2 id={titleId} className="text-sm font-bold text-ads-text">{title}</h2>
-          <button type="button" className="ads-icon-btn" onClick={onClose} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden="true" /></button>
+          ? 'platform-drawer ads-modal-drawer flex h-full w-[min(18rem,85vw)] max-w-[85vw] flex-col border-r border-ads-border bg-ads-sidebar'
+          : `platform-panel ads-modal-panel flex w-full max-h-[min(92dvh,92svh,92vh)] flex-col rounded-t-xl border border-ads-border bg-ads-surface sm:max-h-[min(90dvh,90svh,90vh)] sm:rounded-xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+      >
+        <div className="ads-modal-head sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-ads-border bg-ads-surface px-3 sm:px-4">
+          <h2 id={titleId} className="min-w-0 truncate text-sm font-bold text-ads-text">{title}</h2>
+          <button type="button" className="ads-icon-btn shrink-0" onClick={onClose} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden="true" /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
-        {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-ads-border px-4 py-3">{footer}</div>}
+        <div ref={body} className="ads-modal-body min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto overscroll-contain p-3 sm:p-4">{children}</div>
+        {footer && (
+          <div className="ads-modal-footer flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t border-ads-border px-3 py-3 sm:px-4">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

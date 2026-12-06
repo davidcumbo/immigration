@@ -192,6 +192,10 @@ export const SERVER_MESSAGES: readonly string[] = [
   'this case is already linked to a HIMMIH account',
   'no HIMMIH account with that username',
   'this invitation is no longer open',
+  'you cannot invite yourself',
+  'this person cannot be invited',
+  'this person already has an open case',
+  'this organization has reached its open case limit',
   // ── Plans (20261106160000_himmih_business_plans.sql) ──
   'this needs an active HIMMIH Business plan',
   'your plan does not include this',

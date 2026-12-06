@@ -1,9 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
 import { useBusinessT } from '../i18n';
 import { activeBusinessLocale } from '../i18n/runtime';
 import { countryOptions } from '../format';
-import { Dialog, Field, FieldError } from '../ui';
+import { Dialog, DialogCancelButton, DialogPrimaryButton, Field, FieldError } from '../ui';
 import type { RelocationCaseInput, RelocationCaseRow, RelocationLinkStatus, RelocationStage, RelocationStatus, RelocationTaskStatus } from './types';
 
 /** Stage drawn by words and a border; only "arrived" uses the accent. */
@@ -56,7 +55,7 @@ export function caseInputFrom(row: RelocationCaseRow & { notes?: string | null }
     employee_name: row.employee_name,
     role_title: row.role_title ?? '',
     origin_country: row.origin_country ?? '',
-    destination_country: row.destination_country,
+    destination_country: row.destination_country ?? '',
     destination_city: row.destination_city ?? '',
     target_date: row.target_date ?? '',
     budget_amount: row.budget_amount === null ? null : Number(row.budget_amount),
@@ -71,7 +70,7 @@ export function caseInputToJson(input: RelocationCaseInput): Record<string, unkn
     employee_name: input.employee_name,
     role_title: input.role_title || null,
     origin_country: input.origin_country || null,
-    destination_country: input.destination_country,
+    destination_country: input.destination_country || null,
     destination_city: input.destination_city || null,
     target_date: input.target_date || null,
     budget_amount: input.budget_amount,
@@ -84,7 +83,7 @@ export function caseInputToJson(input: RelocationCaseInput): Record<string, unkn
  * The case form, for a new case and for an edit. The database validates everything again; this
  * only keeps the obvious mistakes from leaving the device.
  */
-export function CaseForm({ open, title, initial, onClose, onSubmit, banner }: {
+export function CaseForm({ open, title, initial, onClose, onSubmit, banner, destinationRequired = true, personLocked = false }: {
   open: boolean;
   title: string;
   initial: RelocationCaseInput;
@@ -92,6 +91,10 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, banner }: {
   onSubmit(input: RelocationCaseInput): Promise<void>;
   /** Optional notice above the fields (e.g. linked profile invite). */
   banner?: ReactNode;
+  /** New manual cases need a destination; linked / invite edits may leave gaps for the org. */
+  destinationRequired?: boolean;
+  /** When the case is linked, the person's name stays with their HIMMIH account. */
+  personLocked?: boolean;
 }) {
   const { t } = useBusinessT();
   const [input, setInput] = useState<RelocationCaseInput>(initial);
@@ -103,8 +106,12 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, banner }: {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (saving) return;
-    if (input.employee_name.trim().length < 2) { setError(t('relocation.form.errName')); return; }
-    if (!/^[A-Z]{2}$/.test(input.destination_country)) { setError(t('relocation.form.errDestination')); return; }
+    if (!personLocked && input.employee_name.trim().length < 2) { setError(t('relocation.form.errName')); return; }
+    if (destinationRequired && !/^[A-Z]{2}$/.test(input.destination_country)) { setError(t('relocation.form.errDestination')); return; }
+    if (!destinationRequired && input.destination_country && !/^[A-Z]{2}$/.test(input.destination_country)) {
+      setError(t('relocation.form.errDestination'));
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -119,34 +126,52 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, banner }: {
   return (
     <Dialog open={open} title={title} onClose={onClose}
       footer={<>
-        <button type="button" className="biz-btn" onClick={onClose} disabled={saving}>{t('relocation.form.cancel')}</button>
-        <button type="submit" form="relocation-case-form" className="biz-btn-primary" disabled={saving}>
-          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{t('relocation.form.save')}
-        </button>
+        <DialogCancelButton onClick={onClose} disabled={saving} label={t('relocation.form.cancel')} />
+        <DialogPrimaryButton
+          type="submit"
+          form="relocation-case-form"
+          label={t('relocation.form.save')}
+          disabled={saving}
+          busy={saving}
+          icon="check"
+        />
       </>}>
-      <form id="relocation-case-form" className="flex flex-col gap-4" onSubmit={submit} noValidate>
+      <form id="relocation-case-form" className="flex w-full min-w-0 max-w-full flex-col gap-4" onSubmit={submit} noValidate>
         {banner}
-        <Field label={t('relocation.field.employeeName')} htmlFor="rc-name" required hint={t('relocation.field.employeeNameHint')}>
-          <input id="rc-name" className="biz-input" value={input.employee_name} maxLength={120} autoComplete="off" onChange={(e) => set('employee_name', e.target.value)} />
+        <Field
+          label={t('relocation.field.employeeName')}
+          htmlFor="rc-name"
+          required={!personLocked}
+          hint={personLocked ? t('advocacia.casos.personLockedHint') : t('relocation.field.employeeNameHint')}
+        >
+          <input
+            id="rc-name"
+            className="biz-input"
+            value={input.employee_name}
+            maxLength={120}
+            autoComplete="off"
+            readOnly={personLocked}
+            onChange={(e) => set('employee_name', e.target.value)}
+          />
         </Field>
         <Field label={t('relocation.field.roleTitle')} htmlFor="rc-role">
           <input id="rc-role" className="biz-input" value={input.role_title} maxLength={120} autoComplete="off" onChange={(e) => set('role_title', e.target.value)} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('relocation.field.originCountry')} htmlFor="rc-origin">
             <select id="rc-origin" className="biz-select" value={input.origin_country} onChange={(e) => set('origin_country', e.target.value)}>
               <option value="">{t('relocation.field.noCountry')}</option>
               {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
             </select>
           </Field>
-          <Field label={t('relocation.field.destinationCountry')} htmlFor="rc-destination" required>
+          <Field label={t('relocation.field.destinationCountry')} htmlFor="rc-destination" required={destinationRequired}>
             <select id="rc-destination" className="biz-select" value={input.destination_country} onChange={(e) => set('destination_country', e.target.value)}>
               <option value="">{t('relocation.field.noCountry')}</option>
               {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
             </select>
           </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('relocation.field.destinationCity')} htmlFor="rc-city">
             <input id="rc-city" className="biz-input" value={input.destination_city} maxLength={120} autoComplete="off" onChange={(e) => set('destination_city', e.target.value)} />
           </Field>
@@ -154,7 +179,7 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, banner }: {
             <input id="rc-date" type="date" className="biz-input" value={input.target_date} onChange={(e) => set('target_date', e.target.value)} />
           </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('relocation.field.budget')} htmlFor="rc-budget" hint={t('relocation.field.budgetHint')}>
             <input id="rc-budget" type="number" min={0} step="0.01" className="biz-input" value={input.budget_amount ?? ''} inputMode="decimal"
               onChange={(e) => set('budget_amount', e.target.value === '' ? null : Number(e.target.value))} />

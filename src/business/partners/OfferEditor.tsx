@@ -114,7 +114,7 @@ export function OfferEditor() {
       {editingLive && <Notice>{t('partners.editUnpublishes')}</Notice>}
       <Card>
         <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void save(true); }}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t('partners.offer.name')} htmlFor="of-name" required>
               <input id="of-name" className="biz-input" value={form.name} maxLength={120} required onChange={(e) => set({ name: e.target.value })} />
             </Field>
@@ -144,7 +144,7 @@ export function OfferEditor() {
           <Field label={t('partners.field.countries')} htmlFor="of-countries" hint={t('partners.offer.countriesHint')}>
             <CountryPicker id="of-countries" value={form.country_codes} onChange={(country_codes) => set({ country_codes })} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t('partners.offer.link')} htmlFor="of-link" hint={t('partners.offer.linkHint')}>
               <input id="of-link" className="biz-input" type="url" inputMode="url" placeholder="https://" value={form.destination_url} maxLength={500}
                 onChange={(e) => set({ destination_url: e.target.value })} />

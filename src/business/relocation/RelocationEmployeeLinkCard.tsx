@@ -27,7 +27,7 @@ export function RelocationEmployeeLinkCard({
   manage: boolean;
   closed: boolean;
   busy: string | null;
-  onInvite: (username: string) => Promise<void>;
+  onInvite: (person: BizPersonHit) => Promise<void>;
   onUnlink: () => void;
 }) {
   const { t } = useBusinessT();
@@ -39,7 +39,7 @@ export function RelocationEmployeeLinkCard({
 
   async function invite() {
     if (!person || busy) return;
-    await onInvite(person.username);
+    await onInvite(person);
     setPerson(null);
   }
 

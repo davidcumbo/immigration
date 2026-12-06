@@ -148,7 +148,7 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
               className="mt-3 max-h-56 rounded-md border border-ads-border bg-black" />
           )}
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('creatives.headline')} htmlFor="cr-headline" hint={`${headline.length}/60`}>
             <input id="cr-headline" className="ads-input" value={headline} maxLength={60} required onChange={(e) => setHeadline(e.target.value)} />
           </Field>
@@ -159,7 +159,7 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
         <Field label={t('creatives.primaryText')} htmlFor="cr-text" hint={`${primaryText.length}/300 · ${t('creatives.plainTextOnly')}`}>
           <textarea id="cr-text" className="ads-textarea" rows={3} value={primaryText} maxLength={300} onChange={(e) => setPrimaryText(e.target.value)} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-[12rem_1fr]">
           <Field label={t('creatives.cta')} htmlFor="cr-cta">
             <select id="cr-cta" className="ads-select" value={cta} onChange={(e) => setCta(e.target.value)}>
               {Object.entries(CTA_LABELS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}

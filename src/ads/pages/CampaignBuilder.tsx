@@ -629,7 +629,7 @@ export function CampaignBuilder() {
                     <input id="b-amount" className="ads-input" inputMode="decimal" value={form.budget} onChange={(e) => update({ budget: e.target.value })} placeholder="20" />
                   </Field>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label={t('builder.payFor')} htmlFor="b-billing">
                     <select id="b-billing" className="ads-select" value={form.billingEvent} onChange={(e) => update({ billingEvent: e.target.value as Form['billingEvent'] })}>
                       <option value="CPM">{t('builder.payForCpm')}</option>

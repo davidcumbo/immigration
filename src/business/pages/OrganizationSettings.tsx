@@ -3,7 +3,7 @@ import { Building2, Eye, EyeOff, Link2, Lock } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc, uploadOrganizationImage } from '../api';
 import { OrganizationForm, optional, organizationFormErrors, type OrganizationFormValue } from '../OrganizationForm';
-import { Card, Dialog, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
+import { Card, Dialog, DialogCancelButton, DialogPrimaryButton, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
 import { countryName, countryOptions } from '../format';
 import type { OrganizationDetail } from '../types';
 import { useBusinessT } from '../i18n';
@@ -136,8 +136,15 @@ function TaxIdCard({ org, onChanged }: { org: OrganizationDetail; onChanged(): v
       )}
       <Dialog open={editing} title={t('settings.changeTaxId')} onClose={() => setEditing(false)}
         footer={<>
-          <button type="button" className="biz-btn" onClick={() => setEditing(false)}>{t('common.cancel')}</button>
-          <button type="submit" form="biz-taxid" className="biz-btn-primary" disabled={busy || !taxId.trim()}>{busy ? t('common.saving') : t('common.save')}</button>
+          <DialogCancelButton onClick={() => setEditing(false)} label={t('common.cancel')} />
+          <DialogPrimaryButton
+            type="submit"
+            form="biz-taxid"
+            label={busy ? t('common.saving') : t('common.save')}
+            disabled={busy || !taxId.trim()}
+            busy={busy}
+            icon="check"
+          />
         </>}>
         <form id="biz-taxid" onSubmit={save} className="flex flex-col gap-4">
           <Notice tone="warning">{t('settings.changeTaxIdWarning')}</Notice>
@@ -182,7 +189,7 @@ function PageLinkCard({ org, onChanged }: { org: OrganizationDetail; onChanged()
         </div>
       ) : pages.data && pages.data.length > 0 ? (
         <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-[14rem] flex-1">
+          <div className="min-w-0 max-w-full flex-1 sm:min-w-[14rem]">
             <Field label={t('settings.choosePage')} htmlFor="biz-page">
               <select id="biz-page" className="biz-select" value={choice} onChange={(e) => setChoice(e.target.value)}>
                 <option value="">{t('form.choose')}</option>
@@ -307,8 +314,13 @@ function CloseCard({ org }: { org: OrganizationDetail }) {
       <button type="button" className="biz-btn" onClick={() => setOpen(true)}>{t('settings.closeButton')}</button>
       <Dialog open={open} title={t('settings.closeTitle')} onClose={() => setOpen(false)}
         footer={<>
-          <button type="button" className="biz-btn" onClick={() => setOpen(false)}>{t('common.cancel')}</button>
-          <button type="button" className="biz-btn-primary" disabled={confirm.trim() !== org.name} onClick={close}>{t('settings.closeButton')}</button>
+          <DialogCancelButton onClick={() => setOpen(false)} label={t('common.cancel')} />
+          <DialogPrimaryButton
+            label={t('settings.closeButton')}
+            disabled={confirm.trim() !== org.name}
+            onClick={close}
+            icon="check"
+          />
         </>}>
         <p className="text-sm text-biz-text-2">{t('settings.closeBody')}</p>
         <div className="mt-4">

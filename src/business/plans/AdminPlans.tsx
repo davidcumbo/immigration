@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Gem, Plus, Search } from 'lucide-react';
 import { useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, Spinner } from '../ui';
+import { Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Field, Notice, Spinner } from '../ui';
 import { countryName, formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import { formatUsd } from './money';
@@ -57,10 +57,17 @@ function PlanEditor({ plan, isNew, onClose, onSaved }: { plan: AdminPlan; isNew:
   return (
     <Dialog open title={isNew ? t('admin.plans.new') : t('admin.plans.edit', { name: plan.name })} onClose={onClose}
       footer={<>
-        <button type="button" className="biz-btn" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="submit" form="biz-plan-editor" className="biz-btn-primary" disabled={busy}>{busy ? t('common.saving') : t('common.save')}</button>
+        <DialogCancelButton onClick={onClose} label={t('common.cancel')} />
+        <DialogPrimaryButton
+          type="submit"
+          form="biz-plan-editor"
+          label={busy ? t('common.saving') : t('common.save')}
+          disabled={busy}
+          busy={busy}
+          icon="check"
+        />
       </>}>
-      <form id="biz-plan-editor" onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+      <form id="biz-plan-editor" onSubmit={save} className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         {isNew && (
           <Field label={t('admin.plans.code')} htmlFor="biz-plan-code" hint={t('admin.plans.codeHint')} required>
             <input id="biz-plan-code" className="biz-input" value={draft.code} maxLength={31} required onChange={(e) => set({ code: e.target.value.toLowerCase() })} />
@@ -119,10 +126,14 @@ function RequestDecision({ request, approve, onClose, onDone }: {
   return (
     <Dialog open title={approve ? t('admin.plans.approveTitle') : t('admin.plans.rejectTitle')} onClose={onClose}
       footer={<>
-        <button type="button" className="biz-btn" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" className="biz-btn-primary" disabled={busy || (!approve && !note.trim())} onClick={() => void decide()}>
-          {approve ? t('admin.plans.approve') : t('admin.plans.reject')}
-        </button>
+        <DialogCancelButton onClick={onClose} label={t('common.cancel')} />
+        <DialogPrimaryButton
+          label={approve ? t('admin.plans.approve') : t('admin.plans.reject')}
+          disabled={busy || (!approve && !note.trim())}
+          busy={busy}
+          onClick={() => void decide()}
+          icon="check"
+        />
       </>}>
       <div className="flex flex-col gap-3 text-sm text-biz-text-2">
         <p>{t(approve ? 'admin.plans.approveBody' : 'admin.plans.rejectBody', {
@@ -205,7 +216,7 @@ function GrantPlan({ plans, onDone }: { plans: AdminPlan[]; onDone(): void }) {
         )
       )}
       {picked && (
-        <form onSubmit={grant} className="mt-4 grid gap-4 sm:grid-cols-2">
+        <form onSubmit={grant} className="mt-4 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <p className="text-sm font-bold text-biz-text sm:col-span-2">{picked.name}</p>
           <Field label={t('admin.plans.plan')} htmlFor="biz-grant-plan">
             <select id="biz-grant-plan" className="biz-select" value={planCode} onChange={(e) => setPlanCode(e.target.value)}>
@@ -253,8 +264,14 @@ function EndPlan({ organization, onClose, onDone }: { organization: { id: string
   return (
     <Dialog open title={t('admin.plans.endTitle', { name: organization.name })} onClose={onClose}
       footer={<>
-        <button type="button" className="biz-btn" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" className="biz-btn-primary" disabled={busy || reason.trim().length < 3} onClick={() => void end()}>{t('admin.plans.end')}</button>
+        <DialogCancelButton onClick={onClose} label={t('common.cancel')} />
+        <DialogPrimaryButton
+          label={t('admin.plans.end')}
+          disabled={busy || reason.trim().length < 3}
+          busy={busy}
+          onClick={() => void end()}
+          icon="check"
+        />
       </>}>
       <div className="flex flex-col gap-3 text-sm text-biz-text-2">
         <p>{t('admin.plans.endBody')}</p>

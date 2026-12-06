@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Loader2, Pencil, Plus, Send } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Card, Dialog, EmptyState, ErrorNote, Field, FieldError, Notice, PageHeader, Spinner } from '../ui';
+import { Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Field, FieldError, Notice, PageHeader, Spinner } from '../ui';
 import { countryName, formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import {
@@ -44,9 +44,9 @@ function EventLine({ event }: { event: RelocationEvent }) {
 }
 
 /**
- * One relocation case: its stage and status, the details, the person (invited by username, and
- * the progress they chose to share), the organization's checklist, the private notes and the
- * timeline. Everything that changes goes through a business_relocation_* function.
+ * One relocation case: its stage and status, the details, the person (invited via @ search by
+ * user id), the progress they chose to share, the organization's checklist, the private notes
+ * and the timeline. Everything that changes goes through a business_relocation_* function.
  */
 export function RelocationCase() {
   const { id } = useParams<{ id: string }>();
@@ -146,7 +146,9 @@ export function RelocationCase() {
         )} />
       <ErrorNote message={error ?? detail.error} onRetry={detail.reload} />
       {closed && <Notice tone="neutral">{t('relocation.closedNotice', { date: formatDate(row.closed_at) })}</Notice>}
-      {plan && <Notice tone="info">{t('advocacia.casos.syncedFromJourney')}</Notice>}
+      {row.link_status === 'linked' && (
+        <Notice tone="info">{t('advocacia.casos.syncedFromJourney')}</Notice>
+      )}
 
       <Card title={t('relocation.stageTitle')} description={t('relocation.stageBody')}>
         <ol className="flex flex-wrap gap-2" aria-label={t('relocation.stageTitle')}>
@@ -168,7 +170,7 @@ export function RelocationCase() {
         <Card title={t('relocation.details')}>
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.originCountry')}</dt><dd className="font-bold text-biz-text">{row.origin_country ? countryName(row.origin_country) : '—'}</dd></div>
-            <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.destinationCountry')}</dt><dd className="font-bold text-biz-text">{countryName(row.destination_country)}{row.destination_city ? ` (${row.destination_city})` : ''}</dd></div>
+            <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.destinationCountry')}</dt><dd className="font-bold text-biz-text">{countryName(row.destination_country) || '—'}{row.destination_city ? ` (${row.destination_city})` : ''}</dd></div>
             <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.targetDate')}</dt><dd className="font-bold text-biz-text">{row.target_date ? formatDate(row.target_date) : t('relocation.noTarget')}</dd></div>
             <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.budget')}</dt><dd className="font-bold text-biz-text">{money(row.budget_amount, row.budget_currency)}</dd></div>
             <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.roleTitle')}</dt><dd className="font-bold text-biz-text">{row.role_title ?? '—'}</dd></div>
@@ -190,8 +192,12 @@ export function RelocationCase() {
           manage={manage}
           closed={closed}
           busy={busy}
-          onInvite={async (handle) => {
-            await run('invite', () => call('business_relocation_invite_employee', { p_case_id: row.id, p_username: handle }));
+          onInvite={async (person) => {
+            await run('invite', () => call('business_relocation_invite_employee', {
+              p_case_id: row.id,
+              p_user_id: person.id,
+              p_username: person.username || null,
+            }));
           }}
           onUnlink={unlink}
         />
@@ -245,15 +251,31 @@ export function RelocationCase() {
       </Card>
 
       {editing && (
-        <CaseForm open title={t('relocation.editCase')} initial={caseInputFrom(row)} onClose={() => setEditing(false)} onSubmit={save} />
+        <CaseForm
+          open
+          title={t('relocation.editCase')}
+          initial={caseInputFrom(row)}
+          onClose={() => setEditing(false)}
+          onSubmit={save}
+          destinationRequired={false}
+          personLocked={row.link_status === 'linked'}
+          banner={row.link_status === 'linked' || row.link_status === 'invited' ? (
+            <Notice tone="info">{t('advocacia.casos.linkedEditBody')}</Notice>
+          ) : undefined}
+        />
       )}
 
       <Dialog open={addingTask} title={t('relocation.newTask')} onClose={() => setAddingTask(false)}
         footer={<>
-          <button type="button" className="biz-btn" onClick={() => setAddingTask(false)}>{t('relocation.form.cancel')}</button>
-          <button type="submit" form="relocation-task-form" className="biz-btn-primary" disabled={busy !== null}>
-            {busy === 'task:new' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{t('relocation.form.save')}
-          </button>
+          <DialogCancelButton onClick={() => setAddingTask(false)} label={t('relocation.form.cancel')} />
+          <DialogPrimaryButton
+            type="submit"
+            form="relocation-task-form"
+            label={t('relocation.form.save')}
+            disabled={busy !== null}
+            busy={busy === 'task:new'}
+            icon="check"
+          />
         </>}>
         <form id="relocation-task-form" className="flex flex-col gap-4" onSubmit={addTask} noValidate>
           <Field label={t('relocation.taskTitle')} htmlFor="rc-task-title" required>

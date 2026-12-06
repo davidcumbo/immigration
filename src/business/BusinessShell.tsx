@@ -41,29 +41,69 @@ function useSignOut() {
 
 const backToHimmih = () => navigateToTrustedBusinessOrigin(`${socialOrigin()}/`);
 
-function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+function SidebarLink({ item, onNavigate, sheet = false }: { item: NavItem; onNavigate?: () => void; sheet?: boolean }) {
   const { t } = useBusinessT();
   const Icon = item.icon;
   return (
-    <NavLink to={item.to} end={item.to === '/'} className="biz-nav-link" onClick={onNavigate}>
-      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+    <NavLink to={item.to} end={item.to === '/'} className={sheet ? 'biz-nav-link biz-nav-link--sheet' : 'biz-nav-link'} onClick={onNavigate}>
+      <span className={sheet ? 'biz-nav-icon' : undefined} aria-hidden="true">
+        <Icon className={sheet ? 'h-[1.05rem] w-[1.05rem]' : 'h-4 w-4 shrink-0'} />
+      </span>
       <span className="truncate">{t(item.label)}</span>
     </NavLink>
   );
 }
 
-/** Every section as a list: the menu drawer on narrow screens. */
+/** Menu sheet groups: rounded cards with icon tiles (phone drawer). */
+function MenuGroup({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="biz-menu-group">
+      {title ? <p className="biz-menu-group-title">{title}</p> : null}
+      <div className="biz-menu-group-list">{children}</div>
+    </section>
+  );
+}
+
+/** Every section as grouped cards in the menu drawer on narrow screens. */
 function NavSections({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useBusinessT();
   const { primary, products, staff } = useNavGroups();
-  const heading = (label: string) => <p className="px-3 pb-1 pt-4 fs-11 font-bold uppercase tracking-wider text-biz-muted">{label}</p>;
-  const links = (items: NavItem[]) => <div className="flex flex-col gap-0.5">{items.map((item) => <SidebarLink key={item.to} item={item} onNavigate={onNavigate} />)}</div>;
+  const links = (items: NavItem[]) => items.map((item) => (
+    <SidebarLink key={item.to} item={item} onNavigate={onNavigate} sheet />
+  ));
   return (
-    <nav aria-label={t('nav.label')} className="flex min-h-0 flex-1 flex-col">
-      {primary.length > 0 && links(primary)}
-      {products.length > 0 && <>{heading(t('nav.section.products'))}{links(products)}</>}
-      {staff.length > 0 && <>{heading(t('nav.section.staff'))}{links(staff)}</>}
+    <nav aria-label={t('nav.label')} className="biz-menu-sheet flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+      {primary.length > 0 && <MenuGroup title={t('nav.section.organization')}>{links(primary)}</MenuGroup>}
+      {products.length > 0 && <MenuGroup title={t('nav.section.products')}>{links(products)}</MenuGroup>}
+      {staff.length > 0 && <MenuGroup title={t('nav.section.staff')}>{links(staff)}</MenuGroup>}
     </nav>
+  );
+}
+
+function DrawerShortcuts({ onNavigate }: { onNavigate: () => void }) {
+  const { t } = useBusinessT();
+  const [theme] = useBusinessTheme();
+  const navigate = useNavigate();
+  const signOut = useSignOut();
+  return (
+    <MenuGroup title={t('nav.section.shortcuts')}>
+      <button type="button" className="biz-nav-link biz-nav-link--sheet" onClick={() => { onNavigate(); navigate('/appearance'); }}>
+        <span className="biz-nav-icon" aria-hidden="true"><ThemeIcon theme={theme} className="h-[1.05rem] w-[1.05rem]" /></span>
+        <span className="truncate">{t('looks.title')}</span>
+      </button>
+      <button type="button" className="biz-nav-link biz-nav-link--sheet" onClick={() => { onNavigate(); navigate('/accessibility'); }}>
+        <span className="biz-nav-icon" aria-hidden="true"><Accessibility className="h-[1.05rem] w-[1.05rem]" /></span>
+        <span className="truncate">{t('looks.accessibilityTitle')}</span>
+      </button>
+      <button type="button" className="biz-nav-link biz-nav-link--sheet" onClick={() => { onNavigate(); backToHimmih(); }}>
+        <span className="biz-nav-icon" aria-hidden="true"><ArrowUpRight className="h-[1.05rem] w-[1.05rem]" /></span>
+        <span className="truncate">{t('account.backToHimmih')}</span>
+      </button>
+      <button type="button" className="biz-nav-link biz-nav-link--sheet" onClick={() => { onNavigate(); void signOut(); }}>
+        <span className="biz-nav-icon" aria-hidden="true"><LogOut className="h-[1.05rem] w-[1.05rem]" /></span>
+        <span className="truncate">{t('account.signOut')}</span>
+      </button>
+    </MenuGroup>
   );
 }
 
@@ -272,27 +312,30 @@ export function BusinessShell({ children }: { children: ReactNode }) {
       </header>
       <div className="flex">
         <Rail />
-        <main ref={main} id="biz-main" className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7" tabIndex={-1}>
+        <main ref={main} id="biz-main" className="biz-main mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7" tabIndex={-1}>
           {children}
         </main>
       </div>
       <Dialog open={drawer} title={t('shell.menu')} onClose={closeDrawer} side>
-        <div className="flex h-full min-h-0 flex-col gap-3 p-3">
-          <OrganizationSwitcher onNavigate={closeDrawer} />
+        <div className="biz-menu-sheet flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3">
+          <div className="biz-menu-profile">
+            <OrganizationSwitcher onNavigate={closeDrawer} />
+          </div>
           {inAdvocacia && (
-            <nav aria-label={t('advocacia.tabsLabel')} className="flex flex-col gap-0.5 border-b border-biz-border pb-3">
-              <NavLink to="/" end className="biz-nav-link" onClick={closeDrawer}>
-                <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <MenuGroup title={t('nav.advocacia')}>
+              <NavLink to="/" end className="biz-nav-link biz-nav-link--sheet" onClick={closeDrawer}>
+                <span className="biz-nav-icon" aria-hidden="true"><LayoutDashboard className="h-[1.05rem] w-[1.05rem]" /></span>
                 <span className="truncate">{t('advocacia.exitAdvocacia')}</span>
               </NavLink>
               {ADVOCACIA_DRAWER_LINKS.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} className="biz-nav-link" onClick={closeDrawer}>
-                  <span className="truncate">{t(item.label)}</span>
+                <NavLink key={item.to} to={item.to} end={item.end} className="biz-nav-link biz-nav-link--sheet" onClick={closeDrawer}>
+                  <span className="truncate pl-1">{t(item.label)}</span>
                 </NavLink>
               ))}
-            </nav>
+            </MenuGroup>
           )}
           <NavSections onNavigate={closeDrawer} />
+          <DrawerShortcuts onNavigate={closeDrawer} />
         </div>
       </Dialog>
     </div>

@@ -48,8 +48,10 @@ const en: Record<string, string> = {
   'nav.help': 'Help',
   'nav.education': 'Training',
   'nav.admin': 'Ads Administration',
+  'nav.section.primary': 'Ads Manager',
   'nav.section.business': 'Business',
   'nav.section.staff': 'HIMMIH TRIP staff',
+  'nav.section.shortcuts': 'Shortcuts',
 
   'tier.basic': 'Professional account',
   'tier.business': 'Business account',

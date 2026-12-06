@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Briefcase, Check, Copy, CreditCard, Gem, Landmark, Lock, MessageCircle, Sparkles, UserSearch, Users } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { captureTransferEvidence, rpc } from '../api';
-import { Card, Dialog, EmptyState, ErrorNote, Notice, PageHeader, Spinner } from '../ui';
+import { Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Notice, PageHeader, Spinner } from '../ui';
 import { formatCount, formatDate } from '../format';
 import { useBusinessT } from '../i18n';
 import { himmihSupportHref } from '../himmih';
@@ -310,10 +310,14 @@ export function PlanPage() {
 
       <Dialog open={transferPlan !== null} title={created ? t('plan.transfer.createdTitle') : t('plan.transfer.title')} onClose={closeTransfer}
         footer={created ? undefined : <>
-          <button type="button" className="biz-btn" onClick={closeTransfer}>{t('common.cancel')}</button>
-          <button type="button" className="biz-btn-primary" disabled={busy !== null} onClick={() => void requestTransfer()}>
-            {busy ? t('common.sending') : t('plan.transfer.create')}
-          </button>
+          <DialogCancelButton onClick={closeTransfer} label={t('common.cancel')} />
+          <DialogPrimaryButton
+            label={busy ? t('common.sending') : t('plan.transfer.create')}
+            disabled={busy !== null}
+            busy={busy !== null}
+            onClick={() => void requestTransfer()}
+            icon="send"
+          />
         </>}>
         {transferPlan && !created && (
           <div className="flex flex-col gap-3 text-sm text-biz-text-2">
@@ -329,8 +333,14 @@ export function PlanPage() {
 
       <Dialog open={cancelOpen} title={t('plan.transfer.cancelTitle')} onClose={() => setCancelOpen(false)}
         footer={<>
-          <button type="button" className="biz-btn" onClick={() => setCancelOpen(false)}>{t('common.close')}</button>
-          <button type="button" className="biz-btn-primary" disabled={busy !== null} onClick={() => void cancelRequest()}>{t('plan.transfer.cancel')}</button>
+          <DialogCancelButton onClick={() => setCancelOpen(false)} label={t('common.close')} />
+          <DialogPrimaryButton
+            label={t('plan.transfer.cancel')}
+            disabled={busy !== null}
+            busy={busy !== null}
+            onClick={() => void cancelRequest()}
+            icon="check"
+          />
         </>}>
         <p className="text-sm text-biz-text-2">{t('plan.transfer.cancelBody')}</p>
         <ErrorNote message={cancelOpen ? error : null} />

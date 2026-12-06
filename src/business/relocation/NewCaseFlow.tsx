@@ -1,5 +1,5 @@
 import { Link2, PenLine } from 'lucide-react';
-import { Dialog } from '../ui';
+import { Dialog, DialogCancelButton, DialogPrimaryButton } from '../ui';
 import { useBusinessT } from '../i18n';
 import { BizPersonSuggest, type BizPersonHit } from './BizPersonSuggest';
 
@@ -41,14 +41,16 @@ export function NewCaseChooser({ open, onClose, onManual, onLink }: {
   );
 }
 
-/** Pick a HIMMIH person (@ search) before opening the case form + invite. */
-export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, onContinue }: {
+/** Pick a HIMMIH person (@ search) and open the case + invite in one step (no form). */
+export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, onSend, busy, error }: {
   open: boolean;
   onClose(): void;
   selected: BizPersonHit | null;
   onSelect(person: BizPersonHit): void;
   onClear(): void;
-  onContinue(): void;
+  onSend(): void;
+  busy?: boolean;
+  error?: string | null;
 }) {
   const { t } = useBusinessT();
   return (
@@ -58,13 +60,18 @@ export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, on
       onClose={onClose}
       footer={(
         <>
-          <button type="button" className="biz-btn" onClick={onClose}>{t('relocation.form.cancel')}</button>
-          <button type="button" className="biz-btn-primary" disabled={!selected} onClick={onContinue}>
-            {t('advocacia.casos.continueCase')}
-          </button>
+          <DialogCancelButton onClick={onClose} disabled={busy} label={t('relocation.form.cancel')} />
+          <DialogPrimaryButton
+            label={t('advocacia.casos.sendInviteOpen')}
+            disabled={!selected || busy}
+            busy={busy}
+            onClick={onSend}
+            icon="send"
+          />
         </>
       )}
     >
+      <p className="mb-3 text-sm text-biz-muted">{t('advocacia.casos.linkNoFormBody')}</p>
       <BizPersonSuggest
         label={t('advocacia.casos.mentionLabel')}
         hint={t('advocacia.casos.mentionHint')}
@@ -72,6 +79,7 @@ export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, on
         onSelect={onSelect}
         onClear={onClear}
       />
+      {error ? <p className="mt-3 text-sm text-biz-danger" role="alert">{error}</p> : null}
     </Dialog>
   );
 }

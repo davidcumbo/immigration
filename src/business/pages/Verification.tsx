@@ -72,7 +72,7 @@ export function Verification() {
       {(org.verification_status === 'UNVERIFIED' || org.verification_status === 'REJECTED') && (
         <form onSubmit={submit} noValidate>
           <Card title={t('verify.request')} description={t('verify.requestDescription')}>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label={t('form.legalName')} htmlFor="biz-ver-legal" required>
                 <input id="biz-ver-legal" className="biz-input" data-guide="biz-verify-name" value={name} onChange={(e) => setLegalName(e.target.value)} maxLength={200} required />
               </Field>

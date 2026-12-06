@@ -66,7 +66,7 @@ export function Verification() {
           ) : !can('account.manage') ? (
             <p className="text-sm text-ads-muted">{t('verification.ownersOnly')}</p>
           ) : (
-            <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit}>
+            <form className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={submit}>
               <Field label={t('verification.level')} htmlFor="v-level">
                 <select id="v-level" className="ads-select" value={level} onChange={(e) => setLevel(e.target.value)}>
                   <option value="BASIC_VERIFIED">{t('verification.levelBasic')}</option>

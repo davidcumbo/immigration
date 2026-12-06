@@ -9,7 +9,7 @@ import {
 import { ManualDepositList } from '../components/ManualDepositList';
 import { PaymentMethodChoice, type DepositMethod } from '../components/PaymentMethodChoice';
 import { formatDate, formatMoney, LEDGER_LABELS, parseMoneyToCents } from '../format';
-import { Card, Dialog, EmptyState, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner, Tabs } from '../ui';
+import { Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner, Tabs } from '../ui';
 import { navigateToTrustedOrigin, socialOrigin } from '../../lib/adsHandoff';
 import { navigateToCheckout } from '../../lib/navigateToCheckout';
 import type { AdsMethodsResponse, CheckoutState } from '../../lib/paymentContract';
@@ -122,7 +122,10 @@ function AddFundsDialog({ open, onClose, accountId, currency, min, max, suggeste
     const reference = <strong className="select-all font-mono">{requested.reference}</strong>;
     return (
       <Dialog open={open} title={t('overview.cta.addFunds')} onClose={onClose}
-        footer={<><button type="button" className="ads-btn" onClick={onClose}>{t('common.close')}</button><button type="button" className="ads-btn-primary" onClick={openSupportMessages}>{t('billing.manual.openMessages')}</button></>}>
+        footer={<>
+          <DialogCancelButton onClick={onClose} label={t('common.close')} />
+          <DialogPrimaryButton label={t('billing.manual.openMessages')} onClick={openSupportMessages} icon="arrow" />
+        </>}>
         <div className="space-y-3 text-sm text-ads-text" role="status">
           <p className="font-semibold"><Interpolate template={t('billing.manual.requested')} values={{ reference }} /></p>
           <p className="text-ads-text-2">
@@ -136,13 +139,17 @@ function AddFundsDialog({ open, onClose, accountId, currency, min, max, suggeste
   return (
     <Dialog open={open} title={t('overview.cta.addFunds')} onClose={onClose}
       footer={<>
-        <button type="button" className="ads-btn" onClick={onClose}>{t('common.cancel')}</button>
+        <DialogCancelButton onClick={onClose} label={t('common.cancel')} />
         {!closed && (
-          <button type="button" className="ads-btn-primary" onClick={() => submit()} disabled={busy || !method} aria-busy={busy}>
-            {method === 'manual'
+          <DialogPrimaryButton
+            label={method === 'manual'
               ? (busy ? t('billing.manual.sending') : t('billing.manual.request'))
               : (busy ? t('billing.openingPayment') : t('billing.continueToPayment'))}
-          </button>
+            onClick={() => submit()}
+            disabled={busy || !method}
+            busy={busy}
+            icon="arrow"
+          />
         )}
       </>}>
       <form className="space-y-4" onSubmit={submit}>
@@ -154,7 +161,7 @@ function AddFundsDialog({ open, onClose, accountId, currency, min, max, suggeste
               ))}
             </div>
             <Field label={t('billing.amountLabel', { currency })} htmlFor="deposit-amount" hint={t('billing.amountHint', { min: formatMoney(min, currency), max: formatMoney(max, currency) })}>
-              <input id="deposit-amount" className="ads-input w-48" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <input id="deposit-amount" className="ads-input w-full max-w-xs" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </Field>
           </>
         )}

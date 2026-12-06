@@ -134,6 +134,8 @@ describe('module graph isolation', () => {
       'src/lib/noPageZoom.ts',
       'src/lib/safeUrl.ts',
       'src/lib/scrollLock.ts',
+      // Pins Business/Ads dialogs to visualViewport while the soft keyboard is open.
+      'src/lib/modalKeyboardFit.ts',
       'src/lib/textSecurity.ts',
       // The card-payment logic both apps share: wire types, the checkout host allowlist,
       // the navigation guard, the return-link reader and the confirm loop. No DOM framework, no

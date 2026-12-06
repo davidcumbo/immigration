@@ -206,14 +206,26 @@ select pg_temp.act('H'); set local role authenticated;
 select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) ->> 'link_status') = 'declined'
                      and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee') = 'null'::jsonb
                      and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee_progress') = 'null'::jsonb, 'the organization sees the link ended and no account');
--- The organization can invite again, and can end a link itself.
-select pg_temp.check((public.business_relocation_invite_employee(pg_temp.id('OA'), pg_temp.id('C1'), current_setting('test.E_username')) ->> 'link_status') = 'invited', 'invited again after a decline');
+-- The organization can invite again by the @-search user id (no typed username), then end the link.
+select pg_temp.check((public.business_relocation_invite_employee(pg_temp.id('OA'), pg_temp.id('C1'), null, pg_temp.id('E')) ->> 'link_status') = 'invited', 'invited again by user id after a decline');
 select pg_temp.check((public.business_relocation_unlink_employee(pg_temp.id('OA'), pg_temp.id('C1')) ->> 'link_status') = 'revoked', 'the organization withdraws its invitation');
 select pg_temp.check((select c.employee_user_id is null from public.organization_relocation_cases c where c.id = pg_temp.id('C1')), 'the account reference is gone');
 reset role;
 select pg_temp.check((select count(*) from public.notifications n where n.user_id = pg_temp.id('E') and n.type = 'relocation_case') = 3, 'the person was told each time');
 
--- ── 7. Records that cannot be rewritten ────────────────────────────────────────────────
+-- ── 7. Open from person: case + invite in one step (no form / destination may be null) ──
+select pg_temp.act('H'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.business_relocation_open_from_person(%L, %L)$q$, pg_temp.id('OA'), pg_temp.id('H')), 'you cannot invite yourself');
+select set_config('test.C_OPEN', (public.business_relocation_open_from_person(pg_temp.id('OA'), pg_temp.id('F')) ->> 'id'), false);
+select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) ->> 'link_status') = 'invited', 'open_from_person invites');
+select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) -> 'employee' ->> 'id') = pg_temp.id('F')::text, 'open_from_person attaches the person');
+select pg_temp.check(char_length(public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) ->> 'employee_name') >= 2, 'open_from_person seeds a name');
+select pg_temp.check((select c.destination_country is null from public.organization_relocation_cases c where c.id = pg_temp.id('C_OPEN')), 'open_from_person allows a null destination until the plan or org fills it');
+select pg_temp.expect_error(format($q$select public.business_relocation_open_from_person(%L, %L)$q$, pg_temp.id('OA'), pg_temp.id('F')), 'already has an open case');
+reset role;
+select pg_temp.check((select count(*) from public.notifications n where n.user_id = pg_temp.id('F') and n.type = 'relocation_case' and n.link_path = '/relocation') = 1, 'open_from_person notifies the person');
+
+-- ── 8. Records that cannot be rewritten ────────────────────────────────────────────────
 select pg_temp.expect_error(format($q$update public.organization_relocation_events set note = 'rewritten' where case_id = %L$q$, pg_temp.id('C1')), 'append-only');
 select pg_temp.expect_error(format($q$delete from public.organization_relocation_events where case_id = %L$q$, pg_temp.id('C1')), 'append-only');
 select pg_temp.check((select count(*) from public.organization_audit_logs l where l.organization_id = pg_temp.id('OA') and l.action like 'relocation.%') >= 10, 'every change is in the organization''s audit log');
