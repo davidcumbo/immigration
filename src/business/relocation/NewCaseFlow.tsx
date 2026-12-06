@@ -42,7 +42,7 @@ export function NewCaseChooser({ open, onClose, onManual, onLink }: {
 }
 
 /** Pick a HIMMIH person (@ search) and open the case + invite in one step (no form). */
-export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, onSend, busy }: {
+export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, onSend, busy, error }: {
   open: boolean;
   onClose(): void;
   selected: BizPersonHit | null;
@@ -50,6 +50,7 @@ export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, on
   onClear(): void;
   onSend(): void;
   busy?: boolean;
+  error?: string | null;
 }) {
   const { t } = useBusinessT();
   return (
@@ -74,6 +75,7 @@ export function LinkProfileStep({ open, onClose, selected, onSelect, onClear, on
         onSelect={onSelect}
         onClear={onClear}
       />
+      {error ? <p className="mt-3 text-sm text-biz-danger" role="alert">{error}</p> : null}
     </Dialog>
   );
 }

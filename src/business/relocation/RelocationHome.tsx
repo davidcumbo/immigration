@@ -44,8 +44,10 @@ export function RelocationHome() {
   }
 
   function closeCreate() {
+    if (linkBusy) return;
     setCreateStep('closed');
     setLinkPerson(null);
+    setLinkError(null);
   }
 
   async function create(input: ReturnType<typeof emptyCaseInput>) {
@@ -330,10 +332,11 @@ export function RelocationHome() {
         open={createStep === 'link-pick'}
         onClose={closeCreate}
         selected={linkPerson}
-        onSelect={setLinkPerson}
+        onSelect={(person) => { setLinkError(null); setLinkPerson(person); }}
         onClear={() => setLinkPerson(null)}
         onSend={() => { void openFromPerson(); }}
         busy={linkBusy}
+        error={linkError}
       />
 
       {createStep === 'manual' && (
