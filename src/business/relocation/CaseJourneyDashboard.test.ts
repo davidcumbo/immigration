@@ -28,6 +28,19 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     }
   });
 
+  it('mirrors member tool hubs with nested screens (financial / logistics / relocation)', () => {
+    expect(SOURCE).toContain("onOpenScreen('planned')");
+    expect(SOURCE).toContain("onOpenScreen('expenses')");
+    expect(SOURCE).toContain("onOpenScreen('packing')");
+    expect(SOURCE).toContain("onOpenScreen('arrival')");
+    expect(SOURCE).toContain("onOpenScreen('contacts')");
+    expect(SOURCE).toContain("onOpenScreen('tasks-pending')");
+    expect(SOURCE).toContain('relocation.panel.financialSummary');
+    expect(SOURCE).toContain('relocation.panel.yourLists');
+    expect(SOURCE).toContain('ValueRow');
+    expect(SOURCE).toContain('ChecklistRow');
+  });
+
   it('keeps Business isolation — no social JourneyMeter / MyJourneyPage imports', () => {
     expect(SOURCE).not.toMatch(/from ['"].*MyJourneyPage/);
     expect(SOURCE).not.toMatch(/from ['"].*JourneyMeter/);

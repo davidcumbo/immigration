@@ -188,12 +188,16 @@ export function RelocationCase() {
         </>
       )}
 
-      <section className="flex flex-col gap-5" aria-label={t('relocation.officeSection')}>
-        <div>
-          <h2 className="text-base font-extrabold text-biz-text">{t('relocation.officeSection')}</h2>
-          <p className="mt-1 text-sm text-biz-muted">{t('relocation.officeSectionBody')}</p>
-        </div>
-
+      <section
+        className="flex flex-col gap-5"
+        aria-label={t('relocation.officeSection')}
+        data-testid="case-office-file"
+      >
+        {linked ? (
+          <details className="biz-journey-office">
+            <summary className="cursor-pointer text-base font-extrabold text-biz-text">{t('relocation.officeSection')}</summary>
+            <p className="mt-1 mb-4 text-sm text-biz-muted">{t('relocation.officeSectionBody')}</p>
+            <div className="flex flex-col gap-5" data-testid="case-office-body">
         <Card title={t('relocation.stageTitle')} description={t('relocation.stageBody')}>
           <ol className="flex flex-wrap gap-2" aria-label={t('relocation.stageTitle')}>
             {RELOCATION_STAGES.map((stage, index) => {
@@ -279,6 +283,103 @@ export function RelocationCase() {
             <ul className="divide-y divide-biz-border">{row.events.map((event) => <EventLine key={event.id} event={event} />)}</ul>
           )}
         </Card>
+
+            </div>
+          </details>
+        ) : (
+          <>
+            <div>
+              <h2 className="text-base font-extrabold text-biz-text">{t('relocation.officeSection')}</h2>
+              <p className="mt-1 text-sm text-biz-muted">{t('relocation.officeSectionBody')}</p>
+            </div>
+        <Card title={t('relocation.stageTitle')} description={t('relocation.stageBody')}>
+          <ol className="flex flex-wrap gap-2" aria-label={t('relocation.stageTitle')}>
+            {RELOCATION_STAGES.map((stage, index) => {
+              const reached = RELOCATION_STAGES.indexOf(row.stage) >= index;
+              return (
+                <li key={stage}>
+                  <button type="button" className="biz-chip" aria-pressed={row.stage === stage} disabled={!manage || closed || busy !== null} onClick={() => void setStage(stage)}>
+                    {reached && stage !== row.stage ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <span className="text-xs font-bold">{index + 1}</span>}
+                    {t(`relocation.stage.${stage}`)}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+
+        <Card title={t('relocation.officeDetails')}>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.budget')}</dt><dd className="font-bold text-biz-text">{money(row.budget_amount, row.budget_currency)}</dd></div>
+            <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.opened')}</dt><dd className="font-bold text-biz-text">{formatDate(row.created_at)}</dd></div>
+            {/* While access is pending, do not surface person route fields that may have been seeded earlier. */}
+            {!linked && !pendingInvite ? (
+              <>
+                <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.originCountry')}</dt><dd className="font-bold text-biz-text">{row.origin_country ? countryName(row.origin_country) : '—'}</dd></div>
+                <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.destinationCountry')}</dt><dd className="font-bold text-biz-text">{row.destination_country ? countryName(row.destination_country) : '—'}{row.destination_city ? ` (${row.destination_city})` : ''}</dd></div>
+                <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.targetDate')}</dt><dd className="font-bold text-biz-text">{row.target_date ? formatDate(row.target_date) : t('relocation.noTarget')}</dd></div>
+                <div><dt className="text-xs font-semibold text-biz-muted">{t('relocation.field.roleTitle')}</dt><dd className="font-bold text-biz-text">{row.role_title ?? '—'}</dd></div>
+              </>
+            ) : null}
+          </dl>
+          {manage && (
+            <div className="mt-4 border-t border-biz-border pt-4">
+              <p className="text-xs font-semibold text-biz-muted">{t('relocation.privateNotes')}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-biz-text">{row.notes || t('relocation.privateNotesEmpty')}</p>
+              <p className="mt-2 text-xs text-biz-muted">{t('relocation.privateNotesBody')}</p>
+            </div>
+          )}
+        </Card>
+
+        <Card title={t('relocation.checklist')} description={t('relocation.checklistBody')} flush
+          actions={manage && !closed && (
+            <button type="button" className="biz-btn" onClick={() => setAddingTask(true)}><Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newTask')}</button>
+          )}>
+          {row.tasks.length === 0 ? (
+            <EmptyState title={t('relocation.noTasks')} body={t('relocation.noTasksBody')} />
+          ) : (
+            <ul className="divide-y divide-biz-border">
+              {row.tasks.map((task) => (
+                <li key={task.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-sm font-bold ${task.status === 'done' ? 'text-biz-muted line-through' : 'text-biz-text'}`}>{task.title}</span>
+                    <span className="block text-xs text-biz-muted">
+                      {task.due_date ? t('relocation.taskDueOn', { date: formatDate(task.due_date) }) : t('relocation.taskNoDue')}
+                      {task.assignee?.name ? ` · ${task.assignee.name}` : ''}
+                    </span>
+                  </span>
+                  <TaskStatusBadge status={task.status} />
+                  {manage && !closed && (
+                    <span className="flex gap-1">
+                      {task.status !== 'done' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'done')}>{t('relocation.markDone')}</button>}
+                      {task.status === 'todo' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'in_progress')}>{t('relocation.markInProgress')}</button>}
+                      {task.status === 'done' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'todo')}>{t('relocation.markTodo')}</button>}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card title={t('relocation.timeline')} flush>
+          {manage && !closed && (
+            <form className="flex flex-col gap-2 border-b border-biz-border p-4 sm:flex-row sm:items-end" onSubmit={addNote}>
+              <Field label={t('relocation.addNote')} htmlFor="rc-note">
+                <input id="rc-note" className="biz-input" value={note} maxLength={2000} placeholder={t('relocation.notePlaceholder')} onChange={(e) => setNote(e.target.value)} />
+              </Field>
+              <button type="submit" className="biz-btn-primary" disabled={busy !== null || !note.trim()} aria-label={t('relocation.addNote')}>
+                {busy === 'note' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
+              </button>
+            </form>
+          )}
+          {row.events.length === 0 ? <EmptyState title={t('relocation.noEvents')} /> : (
+            <ul className="divide-y divide-biz-border">{row.events.map((event) => <EventLine key={event.id} event={event} />)}</ul>
+          )}
+        </Card>
+
+          </>
+        )}
       </section>
 
       {editing && (

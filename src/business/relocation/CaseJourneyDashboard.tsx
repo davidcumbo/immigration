@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
-  ArrowLeft, Award, Briefcase, ChevronRight, CircleHelp, Compass, DollarSign, FileText, Mic, Plane, Plus, User,
+  ArrowDownLeft, ArrowLeft, ArrowUpRight, Award, Briefcase, Check, ChevronRight, CircleHelp, Compass,
+  DollarSign, FileText, MapPin, Mic, Plane, Plus, Shield, User,
 } from 'lucide-react';
 import { Avatar } from '../ui';
 import { countryName, formatDate, formatDateTime } from '../format';
@@ -110,6 +111,31 @@ function EmptyLine({ text }: { text: string }) {
   return <p className="biz-journey-empty">{text}</p>;
 }
 
+function ValueRow({ label, value, accent = false }: { label: string; value: ReactNode; accent?: boolean }) {
+  return (
+    <div className="biz-journey-row">
+      <span className="biz-journey-main">
+        <span className="biz-journey-title">{label}</span>
+      </span>
+      <span className={`biz-journey-value${accent ? ' biz-journey-accent' : ''}`}>{value}</span>
+    </div>
+  );
+}
+
+function ChecklistRow({ done, title, note }: { done: boolean; title: string; note?: string | null }) {
+  return (
+    <div className="biz-journey-row">
+      <span className={`biz-journey-check${done ? ' biz-journey-check--done' : ''}`} aria-hidden="true">
+        {done ? <Check className="h-3.5 w-3.5" /> : null}
+      </span>
+      <span className="biz-journey-main">
+        <span className={`biz-journey-title${done ? ' biz-journey-muted' : ''}`}>{title}</span>
+        {note ? <span className="biz-journey-desc">{note}</span> : null}
+      </span>
+    </div>
+  );
+}
+
 /**
  * Live mirror of the member's Painel de Viagem inside the Business case — same home
  * composition (profile, readiness, process, tools) and the same tool contents, read-only,
@@ -124,6 +150,7 @@ export function CaseJourneyDashboard({
 }) {
   const { t } = useBusinessT();
   const [view, setView] = useState<PanelView>('overview');
+  const [screen, setScreen] = useState<string | null>(null);
   const profile = dashboard.profile;
   const progress = casePanelProgress(dashboard);
   const phase = progress.phases[progress.phaseIndex];
@@ -148,18 +175,33 @@ export function CaseJourneyDashboard({
   const moneyBadge = casePanelMoneyBadge(dashboard, money);
 
   function openTool(tool: CasePanelTool) {
+    setScreen(null);
     setView(tool);
+  }
+
+  function backFromTool() {
+    if (screen) {
+      setScreen(null);
+      return;
+    }
+    setView('overview');
   }
 
   if (view !== 'overview') {
     return (
-      <section className="biz-journey" data-testid="case-journey-dashboard" data-view={view} aria-label={t('relocation.journeyMirrorTitle')}>
-        <button type="button" className="biz-journey-back" onClick={() => setView('overview')}>
+      <section
+        className="biz-journey"
+        data-testid="case-journey-dashboard"
+        data-view={view}
+        data-screen={screen ?? ''}
+        aria-label={t('relocation.journeyMirrorTitle')}
+      >
+        <button type="button" className="biz-journey-back" onClick={backFromTool}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          {t('relocation.journeyMirrorTitle')}
+          {screen ? t(`relocation.panel.tool.${view}`) : t('relocation.journeyMirrorTitle')}
         </button>
-        <Heading>{t(`relocation.panel.tool.${view}`)}</Heading>
-        <ToolPanel tool={view} dashboard={dashboard} />
+        <Heading>{screen ? t(`relocation.panel.screen.${screen}` as 'relocation.panel.screen.packing') : t(`relocation.panel.tool.${view}`)}</Heading>
+        <ToolPanel tool={view} dashboard={dashboard} screen={screen} onOpenScreen={setScreen} />
       </section>
     );
   }
@@ -279,7 +321,17 @@ export function CaseJourneyDashboard({
   );
 }
 
-function ToolPanel({ tool, dashboard }: { tool: CasePanelTool; dashboard: SharedDashboard }) {
+function ToolPanel({
+  tool,
+  dashboard,
+  screen,
+  onOpenScreen,
+}: {
+  tool: CasePanelTool;
+  dashboard: SharedDashboard;
+  screen: string | null;
+  onOpenScreen: (screen: string | null) => void;
+}) {
   const { t } = useBusinessT();
   const profile = dashboard.profile;
   const tasks = dashboard.tasks;
@@ -300,22 +352,14 @@ function ToolPanel({ tool, dashboard }: { tool: CasePanelTool; dashboard: Shared
   };
   const pendingTasks = tasks.items.filter((item) => item.status !== 'done');
   const doneTasks = tasks.items.filter((item) => item.status === 'done');
+  const spentTotal = budget.spent.reduce((sum, row) => sum + row.total, 0);
+  const currency = profile?.budget_currency ?? budget.spent[0]?.currency ?? budget.planned[0]?.currency ?? null;
+  const balance = profile?.initial_budget != null ? Math.max(0, Number(profile.initial_budget) - spentTotal) : null;
 
   if (tool === 'relocation') {
-    return (
-      <div className="biz-journey-list">
-        <CardShell>
-          <FactList items={[
-            { label: t('relocation.progress'), value: `${tasks.progress_percent}% · ${t('relocation.progressTasks', { done: tasks.done, total: tasks.total })}` },
-            { label: t('relocation.journeyStageLabel'), value: profile?.current_stage ?? '—' },
-            { label: t('relocation.field.originCountry'), value: profile?.origin_country ? countryName(profile.origin_country) : '—' },
-            { label: t('relocation.field.destinationCountry'), value: profile?.destination_country ? countryName(profile.destination_country) : '—' },
-            { label: t('relocation.field.targetDate'), value: profile?.travel_date ? formatDate(profile.travel_date) : t('relocation.noTarget') },
-            { label: t('relocation.journeyMilestones'), value: t('relocation.journeyMilestonesCount', { reached: milestones.reached, total: milestones.total }) },
-          ]} />
-        </CardShell>
+    if (screen === 'tasks-pending') {
+      return (
         <CardShell flush>
-          <div className="biz-journey-section-label">{t('relocation.journeyTasksPending')}</div>
           {pendingTasks.length === 0 ? <EmptyLine text={t('relocation.journeyTasksEmptyPending')} /> : pendingTasks.map((task) => (
             <div key={task.id} className="biz-journey-row">
               <span className="biz-journey-main">
@@ -328,16 +372,22 @@ function ToolPanel({ tool, dashboard }: { tool: CasePanelTool; dashboard: Shared
             </div>
           ))}
         </CardShell>
+      );
+    }
+    if (screen === 'tasks-done') {
+      return (
         <CardShell flush>
-          <div className="biz-journey-section-label">{t('relocation.journeyTasksDone')}</div>
           {doneTasks.length === 0 ? <EmptyLine text={t('relocation.journeyTasksEmptyDone')} /> : doneTasks.map((task) => (
             <div key={task.id} className="biz-journey-row">
               <span className="biz-journey-title biz-journey-muted">{task.title}</span>
             </div>
           ))}
         </CardShell>
+      );
+    }
+    if (screen === 'milestones') {
+      return (
         <CardShell flush>
-          <div className="biz-journey-section-label">{t('relocation.journeyMilestones')}</div>
           {milestones.upcoming.length === 0 && milestones.reached_items.length === 0 ? (
             <EmptyLine text={t('relocation.journeyMilestonesEmpty')} />
           ) : (
@@ -361,6 +411,28 @@ function ToolPanel({ tool, dashboard }: { tool: CasePanelTool; dashboard: Shared
             </>
           )}
         </CardShell>
+      );
+    }
+    return (
+      <div className="biz-journey-list">
+        <section>
+          <Heading>{t('relocation.journeyOverview')}</Heading>
+          <CardShell flush>
+            <ValueRow label={t('relocation.progress')} value={`${tasks.progress_percent}%`} accent />
+            <ValueRow label={t('relocation.journeyStageLabel')} value={profile?.current_stage ?? '—'} />
+            <ValueRow label={t('relocation.field.originCountry')} value={profile?.origin_country ? countryName(profile.origin_country) : '—'} />
+            <ValueRow label={t('relocation.field.destinationCountry')} value={profile?.destination_country ? countryName(profile.destination_country) : '—'} />
+            <ValueRow label={t('relocation.field.targetDate')} value={profile?.travel_date ? formatDate(profile.travel_date) : t('relocation.noTarget')} />
+          </CardShell>
+        </section>
+        <section>
+          <Heading>{t('relocation.journeyTasks')}</Heading>
+          <CardShell flush>
+            <Row icon={Briefcase} title={t('relocation.journeyTasksPending')} value={String(pendingTasks.length)} onOpen={() => onOpenScreen('tasks-pending')} />
+            <Row icon={Check} title={t('relocation.journeyTasksDone')} value={String(doneTasks.length)} onOpen={() => onOpenScreen('tasks-done')} />
+            <Row icon={Plane} title={t('relocation.journeyMilestones')} value={`${milestones.reached}/${milestones.total}`} onOpen={() => onOpenScreen('milestones')} />
+          </CardShell>
+        </section>
       </div>
     );
   }
@@ -427,81 +499,90 @@ function ToolPanel({ tool, dashboard }: { tool: CasePanelTool; dashboard: Shared
   if (tool === 'documents') {
     return (
       <div className="biz-journey-list">
-        <CardShell>
-          <p className="biz-journey-desc">
-            {t('relocation.journeyDocsTotal', { count: docs.total })}
-            {' · '}
-            {t('relocation.journeyDocsUploaded', { count: docs.uploaded })}
-            {' · '}
-            {t('relocation.journeyDocsApproved', { count: docs.approved })}
-            {' · '}
-            {t('relocation.journeyDocsPending', { count: docs.pending })}
-          </p>
-        </CardShell>
-        <CardShell flush>
-          {docs.items.length === 0 ? (
-            <EmptyLine text={t('relocation.journeyDocumentsEmpty')} />
-          ) : docs.items.map((doc) => (
-            <div key={doc.id} className="biz-journey-row">
-              <span className="biz-journey-main">
-                <span className="biz-journey-title">{doc.title}</span>
-                <span className="biz-journey-desc">
-                  {doc.status}
-                  {doc.description ? ` · ${doc.description}` : ''}
+        <section>
+          <Heading>{t('relocation.journeyDocuments')}</Heading>
+          <CardShell flush>
+            <ValueRow label={t('relocation.panel.docsTotal')} value={String(docs.total)} />
+            <ValueRow label={t('relocation.panel.docsUploaded')} value={String(docs.uploaded)} />
+            <ValueRow label={t('relocation.panel.docsApproved')} value={String(docs.approved)} accent />
+            <ValueRow label={t('relocation.panel.docsPending')} value={String(docs.pending)} />
+          </CardShell>
+        </section>
+        <section>
+          <Heading>{t('relocation.panel.docList')}</Heading>
+          <CardShell flush>
+            {docs.items.length === 0 ? (
+              <EmptyLine text={t('relocation.journeyDocumentsEmpty')} />
+            ) : docs.items.map((doc) => (
+              <div key={doc.id} className="biz-journey-row">
+                <FileText className="biz-journey-icon" aria-hidden="true" />
+                <span className="biz-journey-main">
+                  <span className="biz-journey-title">{doc.title}</span>
+                  <span className="biz-journey-desc">
+                    {doc.status}
+                    {doc.description ? ` · ${doc.description}` : ''}
+                  </span>
                 </span>
-              </span>
-            </div>
-          ))}
-        </CardShell>
+              </div>
+            ))}
+          </CardShell>
+        </section>
       </div>
     );
   }
 
   if (tool === 'financial') {
+    if (screen === 'planned') {
+      return (
+        <CardShell flush>
+          {budget.planned_items.length === 0 ? (
+            <EmptyLine text={t('relocation.journeyMoneyEmpty')} />
+          ) : budget.planned_items.map((item) => (
+            <div key={item.id} className="biz-journey-row">
+              <span className="biz-journey-main">
+                <span className="biz-journey-title">{item.label}</span>
+                <span className="biz-journey-desc">{item.category}</span>
+              </span>
+              <span className="biz-journey-value">{money(item.planned_amount, item.currency)}</span>
+            </div>
+          ))}
+        </CardShell>
+      );
+    }
+    if (screen === 'expenses') {
+      return (
+        <CardShell flush>
+          {budget.expenses.length === 0 ? (
+            <EmptyLine text={t('relocation.journeyMoneyEmpty')} />
+          ) : budget.expenses.map((item) => (
+            <div key={item.id} className="biz-journey-row">
+              <span className="biz-journey-main">
+                <span className="biz-journey-title">{item.description}</span>
+                <span className="biz-journey-desc">{item.date ? formatDate(item.date) : '—'}</span>
+              </span>
+              <span className="biz-journey-value">{money(item.amount, item.currency)}</span>
+            </div>
+          ))}
+        </CardShell>
+      );
+    }
     return (
       <div className="biz-journey-list">
-        <CardShell>
-          <FactList items={[
-            {
-              label: t('relocation.journeyPlanned'),
-              value: budget.planned.length === 0 ? '—' : budget.planned.map((row) => money(row.total, row.currency)).join(' · '),
-            },
-            {
-              label: t('relocation.journeySpent'),
-              value: budget.spent.length === 0 ? '—' : budget.spent.map((row) => money(row.total, row.currency)).join(' · '),
-            },
-            {
-              label: t('relocation.journeyBudgetInitial'),
-              value: money(profile?.initial_budget ?? null, profile?.budget_currency ?? null),
-            },
-          ]} />
-        </CardShell>
-        <CardShell flush>
-          {budget.planned_items.length === 0 && budget.expenses.length === 0 ? (
-            <EmptyLine text={t('relocation.journeyMoneyEmpty')} />
-          ) : (
-            <>
-              {budget.planned_items.map((item) => (
-                <div key={item.id} className="biz-journey-row">
-                  <span className="biz-journey-main">
-                    <span className="biz-journey-title">{item.label}</span>
-                    <span className="biz-journey-desc">{item.category}</span>
-                  </span>
-                  <span className="biz-journey-value">{money(item.planned_amount, item.currency)}</span>
-                </div>
-              ))}
-              {budget.expenses.map((item) => (
-                <div key={item.id} className="biz-journey-row">
-                  <span className="biz-journey-main">
-                    <span className="biz-journey-title">{item.description}</span>
-                    <span className="biz-journey-desc">{item.date ? formatDate(item.date) : '—'}</span>
-                  </span>
-                  <span className="biz-journey-value">{money(item.amount, item.currency)}</span>
-                </div>
-              ))}
-            </>
-          )}
-        </CardShell>
+        <section>
+          <Heading>{t('relocation.panel.financialSummary')}</Heading>
+          <CardShell flush>
+            <ValueRow label={t('relocation.journeyBudgetInitial')} value={money(profile?.initial_budget ?? null, currency)} />
+            <ValueRow label={t('relocation.journeySpent')} value={money(spentTotal, currency)} />
+            <ValueRow label={t('relocation.panel.currentBalance')} value={money(balance, currency)} accent />
+          </CardShell>
+        </section>
+        <section>
+          <Heading>{t('relocation.panel.transactions')}</Heading>
+          <CardShell flush>
+            <Row icon={ArrowDownLeft} title={t('relocation.panel.plannedItems')} value={String(budget.planned_items.length)} onOpen={() => onOpenScreen('planned')} />
+            <Row icon={ArrowUpRight} title={t('relocation.panel.expenses')} value={String(budget.expenses.length)} onOpen={() => onOpenScreen('expenses')} />
+          </CardShell>
+        </section>
       </div>
     );
   }
@@ -518,42 +599,70 @@ function ToolPanel({ tool, dashboard }: { tool: CasePanelTool; dashboard: Shared
   }
 
   if (tool === 'logistics') {
+    if (screen === 'packing') {
+      return (
+        <CardShell flush>
+          {logistics.packing.items.length === 0 ? (
+            <EmptyLine text={t('relocation.journeyLogisticsEmpty')} />
+          ) : logistics.packing.items.map((item) => (
+            <ChecklistRow key={item.id} done={item.is_packed} title={item.item} note={item.category} />
+          ))}
+        </CardShell>
+      );
+    }
+    if (screen === 'arrival') {
+      return (
+        <CardShell flush>
+          {logistics.arrival.items.length === 0 ? (
+            <EmptyLine text={t('relocation.journeyLogisticsEmpty')} />
+          ) : logistics.arrival.items.map((item) => (
+            <ChecklistRow key={item.id} done={item.is_completed} title={item.step} />
+          ))}
+        </CardShell>
+      );
+    }
+    if (screen === 'contacts') {
+      return (
+        <CardShell flush>
+          {logistics.contacts.length === 0 ? (
+            <EmptyLine text={t('relocation.journeyLogisticsEmpty')} />
+          ) : logistics.contacts.map((contact) => (
+            <div key={contact.id} className="biz-journey-row">
+              <span className="biz-journey-main">
+                <span className="biz-journey-title">{contact.name}</span>
+                <span className="biz-journey-desc">{contact.type ?? ''}</span>
+              </span>
+              <span className="biz-journey-value">{contact.phone}</span>
+            </div>
+          ))}
+        </CardShell>
+      );
+    }
     return (
       <div className="biz-journey-list">
-        <CardShell>
-          <p className="biz-journey-desc">
-            {t('relocation.journeyPackingCount', { packed: logistics.packing.packed, total: logistics.packing.total })}
-            {' · '}
-            {t('relocation.journeyArrivalCount', { done: logistics.arrival.done, total: logistics.arrival.total })}
-          </p>
-        </CardShell>
-        <CardShell flush>
-          <div className="biz-journey-section-label">{t('relocation.journeyLogistics')}</div>
-          {logistics.packing.items.length === 0 && logistics.arrival.items.length === 0 && logistics.contacts.length === 0 ? (
-            <EmptyLine text={t('relocation.journeyLogisticsEmpty')} />
-          ) : (
-            <>
-              {logistics.packing.items.map((item) => (
-                <div key={item.id} className="biz-journey-row">
-                  <span className={item.is_packed ? 'biz-journey-title biz-journey-muted' : 'biz-journey-title'}>{item.item}</span>
-                </div>
-              ))}
-              {logistics.arrival.items.map((item) => (
-                <div key={item.id} className="biz-journey-row">
-                  <span className={item.is_completed ? 'biz-journey-title biz-journey-muted' : 'biz-journey-title'}>{item.step}</span>
-                </div>
-              ))}
-              {logistics.contacts.map((contact) => (
-                <div key={contact.id} className="biz-journey-row">
-                  <span className="biz-journey-main">
-                    <span className="biz-journey-title">{contact.name}</span>
-                    <span className="biz-journey-desc">{contact.phone}{contact.type ? ` · ${contact.type}` : ''}</span>
-                  </span>
-                </div>
-              ))}
-            </>
-          )}
-        </CardShell>
+        <section>
+          <Heading>{t('relocation.panel.yourLists')}</Heading>
+          <CardShell flush>
+            <Row
+              icon={Briefcase}
+              title={t('relocation.panel.packing')}
+              value={`${logistics.packing.packed}/${logistics.packing.total}`}
+              onOpen={() => onOpenScreen('packing')}
+            />
+            <Row
+              icon={MapPin}
+              title={t('relocation.panel.arrival')}
+              value={`${logistics.arrival.done}/${logistics.arrival.total}`}
+              onOpen={() => onOpenScreen('arrival')}
+            />
+            <Row
+              icon={Shield}
+              title={t('relocation.panel.contacts')}
+              value={String(logistics.contacts.length)}
+              onOpen={() => onOpenScreen('contacts')}
+            />
+          </CardShell>
+        </section>
       </div>
     );
   }
