@@ -77,11 +77,13 @@ function toneIconClass(base: string, tone: IconTone): string {
  * Analytics / Content / Community / Monetize / Other — with the kit's information colours inside
  * `.dash`, reading only the Hub aggregates already on the panel (no new database calls).
  */
-export function OverviewSection({ business, displayName, publicHref, onNavigate }: {
+export function OverviewSection({ business, displayName, publicHref, onNavigate, toolQuery = '' }: {
   business: HubBusinessProfile;
   displayName: string;
   publicHref: string;
   onNavigate: (section: HubSection) => void;
+  /** Filters Monetize / Other tool cards from the panel header lupa. */
+  toolQuery?: string;
 }) {
   const { t, language } = useLanguage();
   const { user } = useAuth();
@@ -321,6 +323,11 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
     });
   }
 
+  const toolNeedle = toolQuery.trim().toLocaleLowerCase();
+  const matchesTool = (label: string) => !toolNeedle || label.toLocaleLowerCase().includes(toolNeedle);
+  const visibleMonetize = monetizeCards.filter((card) => matchesTool(card.label));
+  const visibleOther = otherTools.filter((tool) => matchesTool(tool.label));
+
   useEffect(() => {
     const map: Record<PanelTab, HTMLElement | null> = {
       analytics: analyticsRef.current,
@@ -559,7 +566,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
         <div className="dash-creator-rail">
-          {monetizeCards.map((card) => {
+          {visibleMonetize.map((card) => {
             const Icon = card.icon;
             return (
               <button key={card.key} type="button" className="dash-creator-rail-card" onClick={() => onNavigate(card.section)}>
@@ -578,7 +585,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
         <div>
           <h2 className="dash-creator-section-title" style={{ cursor: 'default' }}>{t('hubCreatorOther')}</h2>
           <nav aria-label={t('hubNavLabel') || 'Professional Hub sections'} className="dash-creator-other" style={{ marginTop: 10 }}>
-            {otherTools.map((tool) => {
+            {visibleOther.map((tool) => {
               const Icon = tool.icon;
               return (
                 <button key={tool.key} type="button" className="dash-creator-other-card" onClick={tool.onOpen}>

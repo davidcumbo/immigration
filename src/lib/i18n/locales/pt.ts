@@ -5983,6 +5983,7 @@ const pt: Record<string, string> = {
   "hubCreatorSupport": "Apoio",
   "hubCreatorEducation": "Formação de criador",
   "hubCreatorExplorer": "Explorar criadores",
+  "hubCreatorSearch": "Procurar ferramentas",
   "panfiloInboxTitle": "Pedidos",
   "panfiloLimitsTitle": "Capacidade e pausa",
   "hubServicesActiveTitle": "Serviços ativos",

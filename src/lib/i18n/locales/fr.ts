@@ -5983,6 +5983,7 @@ const fr: Record<string, string> = {
   "hubCreatorSupport": "Assistance",
   "hubCreatorEducation": "Formation créateur",
   "hubCreatorExplorer": "Explorer les créateurs",
+  "hubCreatorSearch": "Rechercher des outils",
   "hubServicesActiveTitle": "Services actifs",
   "hubFinanceShareOfTotal": "{percent}% du total",
   "hubNoBookingsYet": "Aucun rendez-vous pour le moment.",

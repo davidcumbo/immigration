@@ -42,5 +42,14 @@ describe('specialist Creator Dashboard layout', () => {
     expect(css).toContain('.dash-ring-fill--blue');
     expect(css).toContain('.dash-creator-period[aria-pressed="true"]');
     expect(css).toContain('color-mix(in srgb, var(--dash-muted) 55%, var(--dash-text))');
+    expect(css).toContain('.dash-creator-week .dash-ring-track');
+    expect(css).toContain('.dash-creator-metric');
+    expect(css).toContain('background: var(--dash-tile)');
+  });
+
+  it('keeps panel tool search wired for Monetize / Other', () => {
+    expect(overview).toContain('toolQuery');
+    expect(overview).toContain('visibleMonetize');
+    expect(overview).toContain('visibleOther');
   });
 });

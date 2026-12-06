@@ -5963,6 +5963,7 @@ const sw: Record<string, string> = {
   "hubCreatorSupport": "Msaada",
   "hubCreatorEducation": "Elimu ya mtayarishaji",
   "hubCreatorExplorer": "Chunguza watayarishaji",
+  "hubCreatorSearch": "Tafuta zana",
   "hubServicesActiveTitle": "Huduma hai",
   "hubFinanceShareOfTotal": "{percent}% ya jumla",
   "hubNoBookingsYet": "Bado hakuna nafasi.",

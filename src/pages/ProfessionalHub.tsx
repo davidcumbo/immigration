@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Loader2, Settings } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { fillCopy } from '../lib/bookingTime';
 import {
@@ -55,7 +55,6 @@ function SectionFallback() {
 
 export function ProfessionalHub({ business }: { business: HubBusinessProfile }) {
   const { t } = useLanguage();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const rawSection = searchParams.get('section');
@@ -92,6 +91,8 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
   // asks first, naming the section: it unmounts on the move, and its edits would go with it without a word.
   const [sectionUnsaved, setSectionUnsaved] = useState(false);
   const [pendingSection, setPendingSection] = useState<HubSection | null>(null);
+  const [panelSearchOpen, setPanelSearchOpen] = useState(false);
+  const [panelQuery, setPanelQuery] = useState('');
   const goToSection = useCallback(
     (next: HubSection) => {
       if (sectionUnsaved && next !== section) setPendingSection(next);
@@ -109,7 +110,6 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
   // The page is the person's profile (one person, one profile — the owner, 2026-10-22): it is
   // seen there, and its professional facts are edited in the profile editor's own group.
   const publicHref = '/profile';
-  const editHref = '/profile/edit?section=specialist';
 
   const meta = HUB_SECTION_META[section];
   const onPanel = section === 'overview';
@@ -125,16 +125,18 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
           <PageHeader
             backTo="/"
             title={t('hubPanelTitle') || 'O teu painel'}
-            right={(
-              <button
-                type="button"
-                onClick={() => navigate(editHref)}
-                aria-label={t('editProfile') || 'Editar perfil'}
-                className="ui-control"
-              >
-                <Settings size={20} />
-              </button>
-            )}
+            search={{
+              open: panelSearchOpen,
+              value: panelQuery,
+              onValueChange: setPanelQuery,
+              onOpenChange: (open) => {
+                setPanelSearchOpen(open);
+                if (!open) setPanelQuery('');
+              },
+              placeholder: t('hubCreatorSearch') || 'Search tools',
+              label: t('hubCreatorSearch') || 'Search tools',
+              closeLabel: t('close') || 'Close',
+            }}
           />
         ) : (
           <PageHeader onBack={() => goToSection('overview')} title={t(meta.labelKey) || meta.fallback} />
@@ -156,6 +158,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
                 displayName={displayName}
                 publicHref={publicHref}
                 onNavigate={goToSection}
+                toolQuery={panelQuery}
               />
             )}
             {section === 'clients' && <ClientsSection />}
