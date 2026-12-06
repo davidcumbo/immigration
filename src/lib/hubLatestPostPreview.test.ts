@@ -49,6 +49,22 @@ describe('hubLatestPostPreview', () => {
     });
   });
 
+  it('returns a Short cover preview with poster paths', () => {
+    expect(hubLatestPostPreview(post({
+      id: 'short-1',
+      kind: 'short',
+      content: 'Elefantes na zona do Dinge',
+      poster_path: 'shorts/thumbnails/short-1/poster.webp',
+      thumbnail_path: 'shorts/thumbnails/short-1/thumb.webp',
+    }))).toEqual({
+      kind: 'short',
+      shortId: 'short-1',
+      posterPath: 'shorts/thumbnails/short-1/poster.webp',
+      thumbnailPath: 'shorts/thumbnails/short-1/thumb.webp',
+      excerpt: 'Elefantes na zona do Dinge',
+    });
+  });
+
   it('returns null when there is nothing to preview', () => {
     expect(hubLatestPostPreview(null)).toBeNull();
     expect(hubLatestPostPreview(post({}))).toBeNull();

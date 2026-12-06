@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BadgeCheck, BookOpen, CheckCircle2, ChevronRight, Circle,
-  Globe2, HeartHandshake, Megaphone, MessageSquare, Package, Search, Settings, Star, Wallet,
+  BadgeCheck, BookOpen, CheckCircle2, ChevronRight, Circle, Clapperboard,
+  Globe2, HeartHandshake, Megaphone, MessageSquare, Package, Play, Search, Settings, Star, Wallet,
 } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -17,6 +17,7 @@ import { formatMoney } from '../../lib/money';
 import { formatRelativeTime } from '../../lib/utils';
 import { hubLatestPostPreview } from '../../lib/hubLatestPostPreview';
 import { mediaSrc } from '../../lib/platform';
+import { fetchPlaybackTokens, shortMediaUrl, type ShortPlaybackToken } from '../../lib/shortsClient';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { HUB_SECTION_META } from './hubSections';
 import { Avatar } from '../Avatar';
@@ -206,17 +207,6 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
     { key: 'follows', label: t('hubFunnelFollowers'), value: stats ? number(periodFollows) : null, delta: followDelta },
   ];
 
-  const contentStack = [
-    { key: 'views', label: t('hubCreatorViews'), value: stats ? number(stats.views) : null },
-    {
-      key: 'earnings',
-      label: t('hubCreatorApproxEarnings'),
-      value: !money || !main ? (money ? formatMoney(0, 'USD', language) : null) : formatMoney(main.monthTotal, main.currency, language),
-    },
-    { key: 'engagement', label: t('hubCreatorEngagement'), value: stats ? number(stats.engagement) : null },
-    { key: 'follows', label: t('hubFunnelFollowers'), value: stats ? number(stats.followers) : null },
-  ];
-
   // Community this week: unanswered comments created this week only.
   // This week's appointments live under Serviços (not Community).
   const weekCommentRows = stats?.unanswered_comment_rows ?? [];
@@ -254,6 +244,27 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
   const unanswered = stats?.unanswered_comments ?? weekCommentRows.length;
   const latest = stats?.latest_post ?? null;
   const latestPreview = hubLatestPostPreview(latest);
+  const [shortToken, setShortToken] = useState<ShortPlaybackToken | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!latest || latest.kind !== 'short') {
+      setShortToken(undefined);
+      return;
+    }
+    const shortId = latest.id;
+    void fetchPlaybackTokens([shortId]).then((tokens) => {
+      if (!cancelled) setShortToken(tokens[shortId]);
+    }).catch(() => {
+      if (!cancelled) setShortToken(undefined);
+    });
+    return () => { cancelled = true; };
+  }, [latest?.id, latest?.kind]);
+
+  const shortCoverSrc = latestPreview?.kind === 'short'
+    ? (shortMediaUrl(latestPreview.shortId, latestPreview.posterPath, shortToken)
+      || shortMediaUrl(latestPreview.shortId, latestPreview.thumbnailPath, shortToken))
+    : null;
 
   const monetizeCards = [
     {
@@ -487,19 +498,38 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
         <div className="dash-creator-content">
           <button
             type="button"
-            className="dash-creator-latest"
-            onClick={() => navigate(latest?.id ? `/post/${latest.id}` : `${publicHref}?tab=posts`)}
+            className={`dash-creator-latest${latestPreview?.kind === 'short' ? ' dash-creator-latest--short' : ''}`}
+            onClick={() => {
+              if (!latest?.id) {
+                navigate(`${publicHref}?tab=posts`);
+                return;
+              }
+              navigate(latest.kind === 'short' ? `/shorts/${latest.id}` : `/post/${latest.id}`);
+            }}
           >
             <div className="dash-creator-latest-head">
               <Avatar src={business.logo_url ?? ''} className="dash-photo" />
               <p className="dash-creator-latest-title">{displayName}</p>
             </div>
-            <div className="dash-creator-latest-body">
-              <p className="dash-creator-latest-post">
-                {latest
-                  ? (latest.title || latest.content || t('hubCreatorOpenLatest'))
-                  : t('hubCreatorNoPostsYet')}
-              </p>
+            <div className="dash-creator-latest-face">
+              {latestPreview?.kind === 'short' && (
+                shortCoverSrc ? (
+                  <img
+                    src={mediaSrc(shortCoverSrc)}
+                    alt=""
+                    className="dash-creator-latest-media dash-creator-latest-media--short"
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="dash-creator-latest-media dash-creator-latest-media--short dash-creator-latest-media--text" aria-hidden="true">
+                    {latestPreview.excerpt
+                      ? <span>{latestPreview.excerpt}</span>
+                      : <Clapperboard className="h-8 w-8" aria-hidden="true" />}
+                  </div>
+                )
+              )}
               {latestPreview?.kind === 'image' && (
                 <img
                   src={mediaSrc(latestPreview.src)}
@@ -514,7 +544,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
                 <img
                   src={mediaSrc(latestPreview.src)}
                   srcSet={latestPreview.srcSet}
-                  sizes="160px"
+                  sizes="(max-width: 640px) 100vw, 420px"
                   alt=""
                   className="dash-creator-latest-media"
                   loading="lazy"
@@ -530,7 +560,22 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
                   <span>{latestPreview.excerpt}</span>
                 </div>
               )}
+              {!latestPreview && (
+                <div className="dash-creator-latest-media dash-creator-latest-media--text" aria-hidden="true">
+                  <span>{t('hubCreatorNoPostsYet')}</span>
+                </div>
+              )}
+              {latestPreview?.kind === 'short' && (
+                <span className="dash-creator-latest-badge" aria-hidden="true">
+                  <Play className="h-3 w-3" fill="currentColor" />
+                </span>
+              )}
             </div>
+            {(latest?.title || latest?.content) && (
+              <p className="dash-creator-latest-post">
+                {latest.title || latest.content}
+              </p>
+            )}
             <div className="dash-creator-latest-foot">
               <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
@@ -540,14 +585,6 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
               </span>
             </div>
           </button>
-          <div className="dash-creator-stack">
-            {contentStack.map((item) => (
-              <div key={item.key} className="dash-creator-stack-card">
-                <p className="dash-creator-metric-label">{item.label}</p>
-                {item.value === null ? skeleton : <p className="dash-creator-metric-value">{item.value}</p>}
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 

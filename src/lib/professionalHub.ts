@@ -229,11 +229,16 @@ export interface HubAnalyticsMonth {
 
 export interface HubAnalyticsLatestPost {
   id: string;
+  /** Newest item may be a feed post or a published Short. Older RPCs omit this (treat as post). */
+  kind?: 'post' | 'short' | null;
   title: string | null;
   content: string | null;
   image_url: string | null;
   youtube_url: string | null;
   background_id: string | null;
+  /** Short cover paths (token-gated); null for posts. */
+  poster_path?: string | null;
+  thumbnail_path?: string | null;
   created_at: string | null;
   likes_count: number;
   comments_count: number;

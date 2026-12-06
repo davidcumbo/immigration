@@ -59,11 +59,18 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('visibleOther');
   });
 
-  it('previews the latest post with a lightweight helper (image / video still / text), never an empty media box', () => {
+  it('previews the latest post as a full-width feed-like card (image / video / text / Short cover), with no side metrics', () => {
     expect(overview).toContain('hubLatestPostPreview');
     expect(overview).toContain("latestPreview?.kind === 'image'");
     expect(overview).toContain("latestPreview?.kind === 'video'");
     expect(overview).toContain("latestPreview?.kind === 'text'");
+    expect(overview).toContain("latestPreview?.kind === 'short'");
+    expect(overview).toContain('fetchPlaybackTokens');
+    expect(overview).toContain('shortMediaUrl');
     expect(overview).not.toContain('mediaSrc(latest.image_url)');
+    expect(overview).not.toContain('dash-creator-stack');
+    expect(overview).not.toContain('contentStack');
+    expect(css).toContain('dash-creator-latest-face');
+    expect(css).not.toContain('dash-creator-stack-card');
   });
 });
