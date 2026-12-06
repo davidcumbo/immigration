@@ -6,16 +6,16 @@ const root = process.cwd();
 const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
 /**
- * Phone Home feed: discovery rails/cards share PostCard's 14px content edge
- * (`lib/feedSideInset.ts`). Full-bleed post/ad media stay edge-aligned via
- * HOME_FEED_LAYOUT.list `-mx-1`.
+ * Phone Home feed: discovery rails/cards share the Notifications list card
+ * gutter (`px-1` / 4px via `lib/feedSideInset.ts`). Full-bleed post/ad media
+ * stay edge-aligned via HOME_FEED_LAYOUT.list `-mx-1`.
  */
-describe('feed card lateral inset matches posts on phone', () => {
-  it('event and places rails use 14px side inset', () => {
+describe('feed card lateral inset matches notifications on phone', () => {
+  it('event and places rails use 4px side inset', () => {
     const events = read('src/components/eventFeed.css');
     const places = read('src/components/placesToVisitFeed.css');
-    expect(events).toMatch(/\.event-feed-rail \{[^}]*padding:\s*0 14px 0\.25rem/);
-    expect(places).toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 14px 0\.25rem/);
+    expect(events).toMatch(/\.event-feed-rail \{[^}]*padding:\s*0 4px 0\.25rem/);
+    expect(places).toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 4px 0\.25rem/);
   });
 
   it('suggestion rails, help and explorers use the shared feed side inset token', () => {
@@ -38,6 +38,11 @@ describe('feed card lateral inset matches posts on phone', () => {
     const shell = read('src/components/HomeFeedShell.tsx');
     expect(shell).toContain("page: 'max-w-6xl mx-auto px-1 sm:px-4");
     expect(shell).toContain("list: '-mx-1 flex min-w-0 flex-col gap-[14px]");
+  });
+
+  it('Notifications list keeps the same phone card gutter the feed token mirrors', () => {
+    const notif = read('src/pages/NotificationsPage.tsx');
+    expect(notif).toContain('px-1 sm:px-4 md:px-0');
   });
 
   it('event detail cancels the shell gutter on phone so cards match feed posts', () => {

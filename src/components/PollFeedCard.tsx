@@ -44,7 +44,7 @@ export function PollFeedCard({ post, session, className, priority = false }: Pol
       viewport={{ once: true, amount: 0.14 }}
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn(
-        // Same 14px side inset as other bordered Home discovery cards (help, topics).
+        // Same 4px side inset as Notifications cards / other Home discovery cards.
         `${FEED_SIDE_INSET_MX} bg-surface border border-border rounded-[var(--ui-radius)] overflow-hidden`,
         className
       )}
