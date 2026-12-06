@@ -510,6 +510,7 @@ body {
   }
   .biz-menu-profile .biz-switcher:hover { background: var(--biz-hover); }
   .biz-menu-group {
+    flex-shrink: 0;
     min-width: 0;
     border: 1px solid var(--biz-border);
     border-radius: 18px;

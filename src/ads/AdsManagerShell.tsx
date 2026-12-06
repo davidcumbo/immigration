@@ -89,7 +89,7 @@ function NavSections({ collapsed, isStaff, onNavigate, sheet = false }: {
 
   if (sheet) {
     return (
-      <div className="ads-menu-sheet flex min-h-0 flex-1 flex-col gap-3">
+      <div className="ads-menu-sheet flex flex-col gap-3 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
         {primary.length > 0 && <MenuGroup title={t('nav.section.primary')}>{primary.map(link)}</MenuGroup>}
         {business.length > 0 && <MenuGroup title={t('nav.section.business')}>{business.map(link)}</MenuGroup>}
         {staff.length > 0 && <MenuGroup title={t('nav.section.staff')}>{staff.map(link)}</MenuGroup>}
@@ -339,7 +339,7 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
         </Dialog>
 
         <Dialog open={drawer} title="HIMMIH Ads" onClose={() => setDrawer(false)} side>
-          <nav aria-label={t('shell.navLabel')} className="ads-menu-sheet flex min-h-full flex-col overflow-y-auto p-3">
+          <nav aria-label={t('shell.navLabel')} className="ads-menu-sheet flex flex-col">
             <NavSections collapsed={false} isStaff={isStaff} onNavigate={() => setDrawer(false)} sheet />
           </nav>
         </Dialog>

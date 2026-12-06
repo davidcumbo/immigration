@@ -332,7 +332,7 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
         aria-labelledby={titleId}
         tabIndex={-1}
         className={side
-          ? 'platform-drawer ads-modal-drawer flex h-full w-[min(18rem,85vw)] max-w-[85vw] flex-col border-r border-ads-border bg-ads-sidebar'
+          ? 'platform-drawer ads-modal-drawer flex h-full w-full max-w-full flex-col border-r border-ads-border bg-ads-sidebar sm:w-[min(22rem,92vw)] sm:max-w-[92vw]'
           : `platform-panel ads-modal-panel flex w-full max-h-[min(92dvh,92svh,92vh)] flex-col rounded-t-xl border border-ads-border bg-ads-surface sm:max-h-[min(90dvh,90svh,90vh)] sm:rounded-xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
       >
         <div className="ads-modal-head sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-ads-border bg-ads-surface px-3 sm:px-4">

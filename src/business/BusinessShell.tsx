@@ -72,7 +72,7 @@ function NavSections({ onNavigate }: { onNavigate?: () => void }) {
     <SidebarLink key={item.to} item={item} onNavigate={onNavigate} sheet />
   ));
   return (
-    <nav aria-label={t('nav.label')} className="biz-menu-sheet flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+    <nav aria-label={t('nav.label')} className="flex flex-col gap-3">
       {primary.length > 0 && <MenuGroup title={t('nav.section.organization')}>{links(primary)}</MenuGroup>}
       {products.length > 0 && <MenuGroup title={t('nav.section.products')}>{links(products)}</MenuGroup>}
       {staff.length > 0 && <MenuGroup title={t('nav.section.staff')}>{links(staff)}</MenuGroup>}
@@ -317,8 +317,9 @@ export function BusinessShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <Dialog open={drawer} title={t('shell.menu')} onClose={closeDrawer} side>
-        <div className="biz-menu-sheet flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3">
-          <div className="biz-menu-profile">
+        {/* One continuous column — Dialog body scrolls the whole sheet; groups never compress. */}
+        <div className="biz-menu-sheet flex flex-col gap-3 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
+          <div className="biz-menu-profile shrink-0">
             <OrganizationSwitcher onNavigate={closeDrawer} />
           </div>
           {inAdvocacia && (

@@ -491,6 +491,7 @@ body {
     max-width: 100%;
   }
   .ads-menu-group {
+    flex-shrink: 0;
     min-width: 0;
     border: 1px solid var(--ads-border);
     border-radius: 18px;
