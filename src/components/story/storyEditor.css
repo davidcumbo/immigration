@@ -496,7 +496,7 @@
   user-select: text;
 }
 
-/* ── photo sequence filmstrip (multi-pick, up to 8) ─────────────────────────────────────── */
+/* ── photo sequence filmstrip (multi-pick, up to STORY_SEQUENCE_MAX_IMAGES) ─────────────── */
 .story-ed-sequence {
   position: absolute;
   left: 10px;

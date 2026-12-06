@@ -32,6 +32,7 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('appointments_this_week');
     expect(overview).toContain('hubCreatorWeekBookings');
     expect(overview).toContain('WEEK_GOALS');
+    expect(overview).toContain('stories: 20');
     expect(overview).toContain('latest_post');
   });
 
