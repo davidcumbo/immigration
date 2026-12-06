@@ -70,6 +70,8 @@ const SHARE_CARD_TAGS = [
   'src/lib/countryPage.ts',
   'src/lib/creatorEducationSeo.test.ts',
   'src/lib/creatorEducationSeo.ts',
+  'src/lib/productEducationSeo.test.ts',
+  'src/lib/productEducationSeo.ts',
   'src/lib/pageHead.ts',
   'src/lib/pageSeo.test.ts',
   'src/lib/pageSeo.ts',
