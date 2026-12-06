@@ -10312,6 +10312,8 @@ export type Database = {
       }
       notifications: {
         Row: {
+          actor_avatar: string | null
+          actor_id: string | null
           booking_id: string | null
           business_id: string | null
           content: string | null
@@ -10323,6 +10325,7 @@ export type Database = {
           id: string
           is_read: boolean
           link_path: string | null
+          preview_media: string | null
           scheduled_for: string | null
           status: string
           title: string | null
@@ -10331,6 +10334,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          actor_avatar?: string | null
+          actor_id?: string | null
           booking_id?: string | null
           business_id?: string | null
           content?: string | null
@@ -10342,6 +10347,7 @@ export type Database = {
           id?: string
           is_read?: boolean
           link_path?: string | null
+          preview_media?: string | null
           scheduled_for?: string | null
           status?: string
           title?: string | null
@@ -10349,6 +10355,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          actor_avatar?: string | null
+          actor_id?: string | null
           booking_id?: string | null
           business_id?: string | null
           content?: string | null
@@ -10360,6 +10368,7 @@ export type Database = {
           id?: string
           is_read?: boolean
           link_path?: string | null
+          preview_media?: string | null
           scheduled_for?: string | null
           status?: string
           title?: string | null

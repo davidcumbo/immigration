@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.374** |
-| **Name** | **Group-topic search lupa everywhere** |
+| **Version** | **1.0.375** |
+| **Name** | **Activity tray notifications** |
 | **Declared** | 2026-12-06
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.375 — Activity tray notifications
+
+- Notifications list: Featured / Yesterday / Last 7 days; actor face + content thumb on social rows
+- Acompanhar on people suggestions; Abrir on community suggestions
+- Migration `20261206070000`: `actor_id` / `actor_avatar` / `preview_media` + short likes + writers fill faces/thumbs
+- Soft-select fallback until the migration is live
 
 ## 1.0.374 — Group-topic search lupa everywhere
 
