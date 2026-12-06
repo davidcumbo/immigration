@@ -1288,6 +1288,7 @@ button.biz-journey-row:focus-visible {
   font-size: calc(17px * var(--a11y-text, 1));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
   color: var(--biz-text);
 }
 .biz-journey-accent { color: var(--biz-accent-text); }
