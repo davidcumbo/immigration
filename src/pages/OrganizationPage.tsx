@@ -13,7 +13,7 @@ import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilter
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { MarketProductCard } from '../components/market/MarketProductCard';
-import { CartControl, MarketSearchBar, useMarketSaving } from '../components/market/marketControls';
+import { useMarketSaving } from '../components/market/marketControls';
 import { useMarketText } from '../components/market/MarketListingFacts';
 import { useGoBack } from '../hooks/useGoBack';
 import { useDebouncedValue } from '../hooks/useDirectoryList';
@@ -24,6 +24,7 @@ import { MARKET_CATEGORIES, MARKET_FALLBACK_IMAGE, stripLeadingEmoji } from '../
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { OrganizationPageError, fetchOrganizationPage, type OrganizationPage as OrganizationPageData } from '../lib/organizationPage';
 import { followOrganization, unfollowOrganization } from '../lib/organizationAccompany';
+import { SEARCH_MAX_QUERY_LENGTH } from '../lib/searchClient';
 import '../components/market/market.css';
 import '../components/organization/organization.css';
 import { mediaSrc } from '../lib/platform';
@@ -47,10 +48,11 @@ function initials(name: string): string {
 /**
  * An organization's page on HIMMIH, drawn after a shop front's page (owner, 2026-10-10: "a organização
  * deve ser clicável e abrir a página da organização onde mostra tudo", "abra assim", then measured
- * against his screenshots): the cover to the very top with Back, the cart and the filters over it, the
- * round logo on its lower edge, the name with a round "about" button, three facts, the search and — right
- * after it — the products as tiles four across. The categories are a filter in the bar, not a section.
- * Jobs and "Sobre" come below. Everything arrives through the Worker (GET /api/org/page).
+ * against his screenshots): the cover to the very top with Back, the group-topic search lupa and the
+ * filters over it (owner, 2026-12-06: cart leaves the bar — platform lupa rule), the round logo on its
+ * lower edge, the name with a round "about" button, three facts, then the products as tiles four across.
+ * The categories are a filter in the bar, not a section. Jobs and "Sobre" come below. Everything arrives
+ * through the Worker (GET /api/org/page).
  *
  * "Ver mais" (owner, 2026-10-10: "se for ao descer, ponha ver mais") appears under the tiles only when the
  * organization has more products than one page of 24 — the list does not load by itself as it is scrolled.
@@ -66,6 +68,7 @@ export function OrganizationPage() {
   const saving = useMarketSaving();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const term = useDebouncedValue(searchQuery.trim(), 300);
   const [category, setCategory] = useState<string | null>(null);
   const [accompanyBusy, setAccompanyBusy] = useState(false);
@@ -118,14 +121,33 @@ export function OrganizationPage() {
   }, [first?.organization.id, first?.viewerAccompanying, first?.viewerIsMember]);
   // Never past the page cap: the query drops its oldest page then, which would move the list under the reader's finger.
   const canLoadMore = Boolean(page.hasNextPage) && (page.data?.pages.length ?? 0) < INFINITE_QUERY_MAX_PAGES.directory;
-  const bar = <CartControl count={saving.savedCount} />;
   const barClassName = cn('market-bar org-bar', !nameUnderBar && 'org-bar--quiet');
+  const searchLabel = first
+    ? t('orgSearchPlaceholder').replace('{name}', first.organization.name)
+    : t('marketSearchPlaceholder');
+  const headerSearch = first?.shopOpen
+    ? {
+        open: showSearch,
+        value: searchQuery,
+        onValueChange: (next: string) => setSearchQuery(next.slice(0, SEARCH_MAX_QUERY_LENGTH)),
+        onOpenChange: (open: boolean) => {
+          setShowSearch(open);
+          if (!open) {
+            setSearchQuery('');
+            resultsHeading.current?.focus({ preventScroll: true });
+          }
+        },
+        placeholder: searchLabel,
+        label: searchLabel,
+        closeLabel: t('close') || 'Close',
+      }
+    : undefined;
 
   if (!first) {
     const status = page.error instanceof OrganizationPageError ? page.error.status : null;
     return (
       <div className="ui-shell ui-shell--wide org-page">
-        <PageHeader className={barClassName} onBack={goBack} title="" right={bar} />
+        <PageHeader className={barClassName} onBack={goBack} title="" />
         {page.isError ? (
           <UiEmptyState
             icon={<Building2 size={26} />}
@@ -195,8 +217,8 @@ export function OrganizationPage() {
 
   return (
     <div className="ui-shell ui-shell--wide org-page">
-      <PageHeader className={barClassName} onBack={goBack} title={org.name} right={bar} />
-      {/* The categories this organization sells in are a filter, in the bar beside the cart. */}
+      <PageHeader className={barClassName} onBack={goBack} title={org.name} search={headerSearch} />
+      {/* Categories this organization sells in: filter in the bar beside the lupa. */}
       {first.shopOpen && categoryOptions.length > 1 && (
         <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
           <select
@@ -262,12 +284,6 @@ export function OrganizationPage() {
 
       {first.shopOpen && (
         <>
-          <MarketSearchBar
-            value={searchQuery}
-            onChange={setSearchQuery}
-            onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
-            label={t('orgSearchPlaceholder').replace('{name}', org.name)}
-          />
           <h2 ref={resultsHeading} tabIndex={-1} className="sr-only market-results-label">{term ? t('marketResults') : selectedLabel || t('orgProducts')}</h2>
           {products.length === 0 && !updating ? (
             <p className="org-empty">{filtering ? t('noProductFound') : t('orgNoProductsYet')}</p>

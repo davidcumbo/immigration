@@ -14,9 +14,9 @@ import { ExpandingSearchBar } from '../ui/ExpandingSearchBar';
 import './market.css';
 
 /**
- * The pieces every HIMMIH BUY screen shares — the market's pages (src/pages/MarketPage.tsx) and an
- * organization's page (src/pages/OrganizationPage.tsx): the cart in the bar and the save behind it,
- * the shop's way into HIMMIH Business, and search as the group-topic lupa.
+ * Shared HIMMIH BUY controls: cart (market front / category bars), save-to-cart behind product
+ * cards, Business handoff, and ExpandingSearchBar for surfaces that do not own PageHeader.search
+ * (organization shop still uses PageHeader.search on OrganizationPage).
  */
 
 /** What a failed save says: the collections' own error texts (same as the Guardados dialogs). */

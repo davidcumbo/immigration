@@ -29,6 +29,7 @@ describe('group-topic lupa across the platform', () => {
     'src/pages/JobsPage.tsx',
     'src/pages/MyGroups.tsx',
     'src/pages/MarketPage.tsx',
+    'src/pages/OrganizationPage.tsx',
   ])('%s uses PageHeader.search (group-topic lupa)', (file) => {
     const src = readSource(file);
     expect(src).toMatch(/search=\{/);
