@@ -162,9 +162,14 @@ function ChecklistRow({ done, title, note }: { done: boolean; title: string; not
 export function CaseJourneyDashboard({
   dashboard,
   employee,
+  officeStage,
+  officeStatus,
 }: {
   dashboard: SharedDashboard;
   employee?: RelocationCaseDetail['employee'];
+  /** Organization case stage — shown on the process card like member case-portal status. */
+  officeStage?: string | null;
+  officeStatus?: string | null;
 }) {
   const { t } = useBusinessT();
   const [view, setView] = useState<PanelView>('overview');
@@ -357,6 +362,19 @@ export function CaseJourneyDashboard({
               </span>
               <span className="biz-journey-value biz-journey-accent">{progress.statusLabel}</span>
             </div>
+            {officeStage ? (
+              <ValueRow
+                label={t('relocation.panel.officeStage')}
+                value={t(`relocation.stage.${officeStage}` as 'relocation.stage.intake')}
+              />
+            ) : null}
+            {officeStatus ? (
+              <ValueRow
+                label={t('relocation.panel.officeStatus')}
+                value={t(`relocation.status.${officeStatus}` as 'relocation.status.active')}
+                accent
+              />
+            ) : null}
           </CardShell>
         </section>
 
@@ -1131,21 +1149,115 @@ function ToolPanel({
   }
 
   if (tool === 'programs') {
-    if (screen === 'dv_lottery' || screen === 'express_entry' || screen === 'other_programs') {
+    if (screen === 'dv_lottery') {
+      const steps = [
+        'relocation.panel.dvStep1',
+        'relocation.panel.dvStep2',
+        'relocation.panel.dvStep3',
+        'relocation.panel.dvStep4',
+        'relocation.panel.dvStep5',
+        'relocation.panel.dvStep6',
+      ] as const;
       return (
-        <CardShell>
-          <EmptyLine text={t('relocation.panel.toolEmpty.programs')} />
-        </CardShell>
+        <div className="biz-journey-list" data-testid="case-panel-programs-dv">
+          <section>
+            <Heading>{t('relocation.panel.programDvTitle')}</Heading>
+            <CardShell>
+              <p className="biz-journey-prose">{t('relocation.panel.programDvBody')}</p>
+              <p className="biz-journey-empty">{t('relocation.panel.programPersonalOnMember')}</p>
+            </CardShell>
+          </section>
+          <section>
+            <Heading>{t('relocation.panel.programDvSteps')}</Heading>
+            <CardShell flush>
+              {steps.map((key) => (
+                <ChecklistRow key={key} done={false} title={t(key)} />
+              ))}
+            </CardShell>
+          </section>
+        </div>
+      );
+    }
+    if (screen === 'express_entry') {
+      const reqs = [
+        'relocation.panel.eeReqLanguage',
+        'relocation.panel.eeReqEducation',
+        'relocation.panel.eeReqExperience',
+        'relocation.panel.eeReqFunds',
+      ] as const;
+      return (
+        <div className="biz-journey-list" data-testid="case-panel-programs-ee">
+          <section>
+            <Heading>{t('relocation.panel.programExpressTitle')}</Heading>
+            <CardShell>
+              <p className="biz-journey-prose">{t('relocation.panel.programExpressBody')}</p>
+            </CardShell>
+          </section>
+          <section>
+            <Heading>{t('relocation.panel.programExpressReqs')}</Heading>
+            <CardShell flush>
+              {reqs.map((key) => (
+                <div key={key} className="biz-journey-row">
+                  <Check className="biz-journey-icon" aria-hidden="true" />
+                  <span className="biz-journey-title">{t(key)}</span>
+                </div>
+              ))}
+            </CardShell>
+          </section>
+        </div>
+      );
+    }
+    if (screen === 'other_programs') {
+      const others = [
+        { title: 'relocation.panel.otherNomad', place: 'relocation.panel.otherNomadPlace', body: 'relocation.panel.otherNomadBody' },
+        { title: 'relocation.panel.otherStudy', place: 'relocation.panel.otherStudyPlace', body: 'relocation.panel.otherStudyBody' },
+        { title: 'relocation.panel.otherWork', place: 'relocation.panel.otherWorkPlace', body: 'relocation.panel.otherWorkBody' },
+      ] as const;
+      return (
+        <div className="biz-journey-list" data-testid="case-panel-programs-other">
+          <section>
+            <Heading>{t('relocation.panel.programOtherTitle')}</Heading>
+            <CardShell flush>
+              <div className="biz-journey-row">
+                <span className="biz-journey-desc">{t('relocation.panel.programOtherBody')}</span>
+              </div>
+              {others.map((row) => (
+                <div key={row.title} className="biz-journey-row">
+                  <span className="biz-journey-main">
+                    <span className="biz-journey-title">{t(row.title)}</span>
+                    <span className="biz-journey-desc">{t(row.place)}</span>
+                    <span className="biz-journey-desc">{t(row.body)}</span>
+                  </span>
+                </div>
+              ))}
+            </CardShell>
+          </section>
+        </div>
       );
     }
     return (
       <div className="biz-journey-list" data-testid="case-panel-programs">
         <section>
-          <Heading>{t('relocation.panel.yourLists')}</Heading>
+          <Heading>{t('relocation.panel.programRoutes')}</Heading>
           <CardShell flush>
-            <Row icon={Award} title={t('relocation.panel.programDv')} onOpen={() => onOpenScreen('dv_lottery')} />
-            <Row icon={Compass} title={t('relocation.panel.programExpress')} onOpen={() => onOpenScreen('express_entry')} />
-            <Row icon={Plus} title={t('relocation.panel.programOther')} onOpen={() => onOpenScreen('other_programs')} />
+            <Row
+              icon={Award}
+              title={t('relocation.panel.programDv')}
+              desc={t('relocation.panel.programDvNote')}
+              onOpen={() => onOpenScreen('dv_lottery')}
+            />
+            <Row
+              icon={Compass}
+              title={t('relocation.panel.programExpress')}
+              desc={t('relocation.panel.programExpressNote')}
+              onOpen={() => onOpenScreen('express_entry')}
+            />
+            <Row
+              icon={Plus}
+              title={t('relocation.panel.programOther')}
+              desc={t('relocation.panel.programOtherNote')}
+              onOpen={() => onOpenScreen('other_programs')}
+            />
           </CardShell>
         </section>
       </div>

@@ -176,7 +176,12 @@ export function RelocationCase() {
         />
       ) : (
         <>
-          <CaseJourneyDashboard dashboard={dashboard!} employee={row.employee} />
+          <CaseJourneyDashboard
+            dashboard={dashboard!}
+            employee={row.employee}
+            officeStage={row.stage}
+            officeStatus={row.status}
+          />
           <RelocationEmployeeLinkCard
             row={row}
             manage={manage}

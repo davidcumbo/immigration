@@ -221,11 +221,18 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(container!.textContent).toContain('Call the office Monday');
   });
 
-  it('keeps programs hub separate from courses', async () => {
+  it('keeps programs hub separate from courses and shows educational screens', async () => {
     await mount();
     click('Programs');
     expect(container!.querySelector('[data-testid="case-panel-programs"]')).not.toBeNull();
     expect(container!.textContent).toContain('DV Lottery');
     expect(container!.textContent).not.toContain('Portuguese A2');
+    click('DV Lottery');
+    expect(container!.querySelector('[data-testid="case-panel-programs-dv"]')).not.toBeNull();
+    expect(container!.textContent).toContain('Confirm country eligibility');
+    act(() => { (container!.querySelector('.biz-journey-back') as HTMLButtonElement).click(); });
+    click('Express Entry');
+    expect(container!.querySelector('[data-testid="case-panel-programs-ee"]')).not.toBeNull();
+    expect(container!.textContent).toContain('Language fluency proof');
   });
 });

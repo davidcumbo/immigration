@@ -69,6 +69,9 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     const programsBlock = SOURCE.slice(SOURCE.indexOf("tool === 'programs'"), SOURCE.indexOf("tool === 'extra'"));
     const extraBlock = SOURCE.slice(SOURCE.indexOf("tool === 'extra'"));
     expect(programsBlock).toContain('dv_lottery');
+    expect(programsBlock).toContain('case-panel-programs-dv');
+    expect(programsBlock).toContain('case-panel-programs-ee');
+    expect(programsBlock).toContain('relocation.panel.dvStep1');
     expect(programsBlock).not.toContain('dashboard.courses');
     expect(extraBlock).toContain("onOpenScreen('courses')");
     expect(extraBlock).toContain('dashboard.courses');
