@@ -11,10 +11,10 @@ import { discoveryBudget, neutralDiscoveryBudget } from './budget';
 import { EMPTY_DISCOVERY_SESSION, UNKNOWN_DISCOVERY_PROFILE, type DiscoveryAvailability, type DiscoveryKind } from './types';
 
 const plenty: DiscoveryAvailability = {
-  people: 50, communities: 50, stories: 50, shorts: 1, topics: 50, places: 50, explorers: 50,
+  people: 50, communities: 50, stories: 50, shorts: 1, topics: 50, places: 50, explorers: 50, events: 50,
 };
 const nothing: DiscoveryAvailability = {
-  people: 0, communities: 0, stories: 0, shorts: 0, topics: 0, places: 0, explorers: 0,
+  people: 0, communities: 0, stories: 0, shorts: 0, topics: 0, places: 0, explorers: 0, events: 0,
 };
 
 /**
@@ -146,7 +146,7 @@ describe('discovery block planner', () => {
   it('skips a kind with nothing to show and a kind that has had its share', () => {
     const planner = createBlockPlanner(maxBudget(), 0);
     const placed = place(planner, 120, {
-      people: 6, communities: 0, stories: 0, shorts: 0, topics: 0, places: 0, explorers: 0,
+      people: 6, communities: 0, stories: 0, shorts: 0, topics: 0, places: 0, explorers: 0, events: 0,
     });
     expect(placed.every(([, kind]) => kind === 'people')).toBe(true);
     expect(placed.length).toBe(planner.placedOf('people'));

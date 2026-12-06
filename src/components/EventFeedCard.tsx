@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Check, MessageCircle, Share } from 'lucide-react';
 import { motion } from 'motion/react';
 import { motionSprings } from '../lib/motion';
@@ -11,6 +11,7 @@ import { feedLocation } from '../lib/feedLocation';
 import { placeFeedCoverSrc } from '../lib/placeFeedCover';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { shareSheet } from '../lib/shareSheet';
+import { orderEventFeedCards } from '../lib/eventFeedOrder';
 import { EventsMeetupCreateCard } from './EventsMeetupCard';
 import './eventFeed.css';
 import './eventsMeetup.css';
@@ -148,10 +149,10 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
   const { t, language } = useLanguage();
   const [failedAvatars, setFailedAvatars] = useState<Set<string>>(() => new Set());
 
-  const rows = useMemo(
-    () => (Array.isArray(events) ? events.filter((row) => row && row.id) : []),
-    [events],
-  );
+  const rows = useMemo(() => {
+    const live = Array.isArray(events) ? events.filter((row) => row && row.id) : [];
+    return orderEventFeedCards(live);
+  }, [events]);
 
   if (rows.length === 0) return null;
 
@@ -195,7 +196,16 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn('event-feed mb-4 w-full min-w-0', className)}
     >
-      <h2 className="event-feed-title">{t('eventFeedLabel') || 'Evento'}</h2>
+      <div className="event-feed-header">
+        <h2 className="event-feed-title">{t('events') || 'Eventos'}</h2>
+        <Link
+          to="/eventos"
+          className="event-feed-see-all"
+          data-testid="event-feed-see-all"
+        >
+          {t('viewAllPlural') || t('seeAll') || 'Ver todos'}
+        </Link>
+      </div>
 
       <div className="event-feed-rail">
         {rows.map((event, index) => {

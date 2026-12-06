@@ -43,8 +43,9 @@ export function createFollowedTest(
         return Boolean(author && users.has(author));
       }
       default:
-        // Events, help requests and the platform's own rails belong to nobody in particular:
-        // they are not discovery and not followed, and the budget ignores them.
+        // Help requests and rails without an author are neither followed nor owned.
+        // Event groups leave the stream in prepareDiscoveryStream and wait for an
+        // `events` discovery slot — they are not promoted as "followed" content.
         return false;
     }
   };

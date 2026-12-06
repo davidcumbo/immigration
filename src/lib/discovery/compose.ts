@@ -7,11 +7,12 @@
  * different post than the one it was planned for):
  *
  *   1. prepareDiscoveryStream — the inventory and the stream. Story rows from accounts the
- *      reader does not follow leave the stream and wait for a discovery slot; the posts are
+ *      reader does not follow leave the stream and wait for a discovery slot; event carousels
+ *      always leave too (they must not pin under the mode bar by timestamp); the posts are
  *      ordered followed-first while the suggested quota is spent (./postMix.ts).
  *   2. composeDiscoveryMix — the blocks between the items: the people rail, the community rail,
- *      a held-back story row or the Shorts strip, wherever ./blocks.ts says one may go, plus
- *      the sponsored cards the ads plan already decided.
+ *      a held-back story/event row or the Shorts strip, wherever ./blocks.ts says one may go,
+ *      plus the sponsored cards the ads plan already decided.
  *
  * Pure, and separate from Feed.tsx on purpose: the component draws, and every rule about what
  * it draws is asserted here without a rendering harness.
@@ -67,6 +68,11 @@ export interface PreparedStream {
   stream: any[];
   /** Story rows waiting for a discovery slot. */
   held: any[];
+  /**
+   * Event carousels pulled out of the chronological stream so they land in
+   * discovery slots (never glued to the top by a fresh `created_at`).
+   */
+  heldEvents: any[];
 }
 
 export function prepareDiscoveryStream(
@@ -77,7 +83,14 @@ export function prepareDiscoveryStream(
 
   const stream: any[] = [];
   const held: any[] = [];
+  const heldEvents: any[] = [];
   items.forEach((item: any) => {
+    // Events always leave the stream for an `events` discovery slot — a new
+    // event's timestamp must not pin the carousel under the mode bar.
+    if (item.type === 'event_group') {
+      heldEvents.push(item);
+      return;
+    }
     const wouldHold = classifies && item.type === 'turismo_group' && !isFollowed(item);
     if (item.type === 'turismo_group' && router.route(String(item.id), wouldHold)) held.push(item);
     else stream.push(item);
@@ -93,7 +106,7 @@ export function prepareDiscoveryStream(
     isPromotable: (item: any) => isFollowed(item) && !isOwn(item),
   });
 
-  return { stream: arranged, held };
+  return { stream: arranged, held, heldEvents };
 }
 
 export interface ComposeMixOptions<Ad> {
@@ -108,6 +121,11 @@ export interface ComposeMixOptions<Ad> {
   availablePlaces?: number;
   /** Exploradores virais leaderboards still unplaced (0 or 1 — one card). */
   availableExplorers?: number;
+  /**
+   * Event carousels still unplaced. Defaults to `prepared.heldEvents.length` when omitted
+   * so callers that already held the groups do not have to re-count them.
+   */
+  availableEvents?: number;
   /** Items per rail, so a second rail of a kind knows whether it has anything left to show. */
   peoplePerRail: number;
   communitiesPerRail: number;
@@ -129,11 +147,13 @@ export function composeDiscoveryMix<Ad>(
   options: ComposeMixOptions<Ad>,
 ): any[] {
   const { planner, adFor } = options;
-  const { stream, held } = prepared;
+  const { stream, held, heldEvents } = prepared;
+  const eventPool = Array.isArray(heldEvents) ? heldEvents : [];
 
   const out: any[] = [];
-  const rails = { people: 0, communities: 0, topics: 0, places: 0, explorers: 0 };
+  const rails = { people: 0, communities: 0, topics: 0, places: 0, explorers: 0, events: 0 };
   let storyCursor = 0;
+  let eventCursor = 0;
   let strips = 0;
   const topicsPerSlot = Math.max(1, options.topicsPerSlot ?? 1);
   const placesPerSlot = Math.max(1, options.placesPerSlot ?? 1);
@@ -141,6 +161,10 @@ export function composeDiscoveryMix<Ad>(
   const availableTopics = Math.max(0, options.availableTopics ?? 0);
   const availablePlaces = Math.max(0, options.availablePlaces ?? 0);
   const availableExplorers = Math.max(0, options.availableExplorers ?? 0);
+  const availableEvents = Math.max(
+    0,
+    options.availableEvents ?? eventPool.length,
+  );
 
   stream.forEach((item: any, index: number) => {
     out.push(item);
@@ -153,6 +177,7 @@ export function composeDiscoveryMix<Ad>(
         topics: Math.max(0, availableTopics - rails.topics * topicsPerSlot),
         places: Math.max(0, availablePlaces - rails.places * placesPerSlot),
         explorers: Math.max(0, availableExplorers - rails.explorers * explorersPerSlot),
+        events: Math.max(0, availableEvents - eventCursor),
         stories: held.length - storyCursor,
         // ONE strip per feed. ViralShortsRow serves every strip from the same shared query, so
         // a second one would repeat the same six posters — and giving it an exclusion of its
@@ -179,6 +204,11 @@ export function composeDiscoveryMix<Ad>(
     } else if (kind === 'explorers') {
       out.push({ id: `explorers-slot-${index}`, type: 'viral_explorers', slot: rails.explorers });
       rails.explorers += 1;
+    } else if (kind === 'events') {
+      const row = eventPool[eventCursor];
+      eventCursor += 1;
+      rails.events += 1;
+      if (row) out.push(row);
     } else if (kind === 'stories') {
       const row = held[storyCursor];
       storyCursor += 1;
@@ -203,6 +233,21 @@ export function composeDiscoveryMix<Ad>(
       at -= 1;
     }
     out.splice(at, 0, strip);
+  }
+
+  // Same for events: if the planner never opened an `events` slot (short page,
+  // late first offset, caps), still show one carousel — after posts / Shorts,
+  // never pinned above the stream by a fresh timestamp.
+  if (eventCursor === 0 && eventPool.length > 0) {
+    const row = eventPool[0];
+    eventCursor = 1;
+    let at = out.length;
+    while (at > 0) {
+      const type = out[at - 1]?.type;
+      if (type === 'post' || type === 'ad' || type === 'viral_shorts') break;
+      at -= 1;
+    }
+    if (row) out.splice(at, 0, row);
   }
   return out;
 }
