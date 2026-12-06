@@ -60,7 +60,7 @@ const open = async () => {
 };
 
 describe('Events page meetup photo cards', () => {
-  it('shows upcoming meetups as photo cards in the Em breve rail, completed in a stack', async () => {
+  it('shows Em breve rail and Upcoming events stack below, completed in a stack', async () => {
     await open();
     const rail = host.querySelector('[data-testid="events-happening-rail"]')!;
     const cards = Array.from(rail.querySelectorAll('[data-testid="events-meetup-card"]'));
@@ -68,14 +68,17 @@ describe('Events page meetup photo cards', () => {
     expect(cards[0].textContent).toContain('Encontro');
     expect(cards[0].textContent).toMatch(/eventFeedGoing|42/);
     expect(cards[0].querySelector('img.events-meetup-media')).not.toBeNull();
+    const upcomingStack = host.querySelector('[data-testid="events-upcoming-stack"]')!;
+    expect(Array.from(upcomingStack.querySelectorAll('[data-testid="events-meetup-card"]')).map((r) => r.getAttribute('href'))).toEqual(['/eventos/a', '/eventos/c']);
     expect(host.querySelector('[data-testid="events-completed-stack"] [data-testid="events-meetup-card"]')!.getAttribute('href')).toBe('/eventos/b');
     expect(host.querySelector('a.ui-list-row')).toBeNull();
   });
 
-  it('hides empty sections', async () => {
+  it('keeps Upcoming events below even when only one meetup exists', async () => {
     mocks.rows = [event('a', 'Encontro', 4)];
     await open();
     expect(host.querySelector('[data-testid="events-happening-rail"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="events-upcoming-stack"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="events-completed-stack"]')).toBeNull();
   });
 

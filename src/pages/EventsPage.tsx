@@ -66,9 +66,8 @@ export function EventsPage() {
     return { upcoming: upcomingRows, completed: completedRows };
   }, [events, searchQuery, selectedCountry, selectedCategory, onlyMine, profile?.id]);
 
-  // Nearest meetups in the horizontal rail; the rest (and a wide stack) stay below.
+  // Em breve = nearest in the horizontal rail; Próximos Eventos always lists upcoming below.
   const happeningSoon = upcoming.slice(0, 8);
-  const upcomingRest = upcoming.slice(8);
 
   return (
     <div className="ui-shell settings-shell pb-16">
@@ -163,18 +162,30 @@ export function EventsPage() {
               )}
             </section>
 
-            {upcomingRest.length > 0 && (
-              <section>
-                <div className="events-meetup-section-head">
-                  <h2>{t('upcomingEvents')}</h2>
-                </div>
+            <section>
+              <div className="events-meetup-section-head">
+                <h2>{t('upcomingEvents')}</h2>
+              </div>
+              {upcoming.length > 0 ? (
                 <div className="events-meetup-stack" data-testid="events-upcoming-stack">
-                  {upcomingRest.map((event) => (
+                  {upcoming.map((event) => (
                     <EventsMeetupCard key={event.id} event={event} wide />
                   ))}
                 </div>
-              </section>
-            )}
+              ) : canCreate ? (
+                <Link to="/eventos/criar" className="events-meetup-host-cta" data-guide="events-create-upcoming">
+                  <span className="events-meetup-host-cta-icon" aria-hidden>
+                    <Plus size={22} />
+                  </span>
+                  <span className="events-meetup-host-cta-copy">
+                    <p className="events-meetup-host-cta-title">{t('eventsHostEmptyTitle')}</p>
+                    <p className="events-meetup-host-cta-desc">{t('eventsHostEmptyDesc')}</p>
+                  </span>
+                </Link>
+              ) : (
+                <UiEmptyState title={t('noResultsForFilter')} />
+              )}
+            </section>
 
             {completed.length > 0 && (
               <section>
