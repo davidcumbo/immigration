@@ -465,34 +465,34 @@ a.dash-btn { text-decoration: none; }
 .dash-creator-metrics {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
 }
+/* Creator cards match the kit's platform cards (`--dash-card`), not recessed tiles.
+   Multi-colour accents (orange / blue / purple / pink) stay on rings, bars and icons. */
 .dash-creator-metric {
   display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px;
-  border-radius: var(--dash-radius-sm); background: var(--dash-tile);
+  border-radius: var(--dash-radius-sm); background: var(--dash-card);
   border: 1px solid var(--dash-border);
 }
-/* Análises extras on the main panel (Pending + chart + rating) — no duplicate Views/Engagement/Companions. */
+/* Análises extras on the main panel — no duplicate Views/Engagement/Companions. */
 .dash-creator-analytics-extra {
   display: flex; flex-direction: column; gap: 10px; margin-top: 12px; min-width: 0;
 }
 .dash-creator-metric--pending.is-accent {
   border-color: color-mix(in srgb, var(--dash-accent) 55%, var(--dash-border));
-  background: color-mix(in srgb, var(--dash-accent) 16%, var(--dash-tile));
+  background: color-mix(in srgb, var(--dash-accent) 14%, var(--dash-card));
 }
-.dash-creator-analytics-card { padding: 14px; }
+.dash-creator-analytics-card {
+  padding: 14px;
+  background: var(--dash-card);
+  border: 1px solid var(--dash-border);
+  border-radius: var(--dash-radius);
+}
 .dash-creator-analytics-card .dash-card-title:not(#dash) {
   font-size: calc(15px * var(--a11y-text, 1));
 }
-/* On light looks, white cards read clearer against the soft canvas than near-canvas tiles. */
-:root[data-theme="light"] .dash-creator-metric,
-:root[data-mode="pink"] .dash-creator-metric,
 :root[data-theme="light"] .dash-creator-banner,
 :root[data-mode="pink"] .dash-creator-banner,
 :root[data-theme="light"] .dash-creator-latest,
-:root[data-mode="pink"] .dash-creator-latest,
-:root[data-theme="light"] .dash-creator-rail-card,
-:root[data-mode="pink"] .dash-creator-rail-card,
-:root[data-theme="light"] .dash-creator-other-card,
-:root[data-mode="pink"] .dash-creator-other-card {
+:root[data-mode="pink"] .dash-creator-latest {
   background: var(--dash-card);
 }
 .dash-creator-metric-label {
@@ -576,15 +576,11 @@ a.dash-btn { text-decoration: none; }
 .dash-creator-stack { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; }
 .dash-creator-stack-card {
   display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 10px 12px;
-  border-radius: var(--dash-radius-sm); background: var(--dash-tile); border: 1px solid var(--dash-border);
+  border-radius: var(--dash-radius-sm); background: var(--dash-card); border: 1px solid var(--dash-border);
 }
 .dash-creator-stack-card .dash-creator-metric-value:not(#dash) {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px;
   font-size: calc(18px * var(--a11y-text, 1));
-}
-:root[data-theme="light"] .dash-creator-stack-card,
-:root[data-mode="pink"] .dash-creator-stack-card {
-  background: var(--dash-card);
 }
 
 .dash-creator-community { display: flex; flex-direction: column; gap: 2px; }
@@ -613,7 +609,7 @@ a.dash-btn { text-decoration: none; }
 .dash-creator-rail-card {
   display: flex; flex: none; flex-direction: column; justify-content: space-between; gap: 18px;
   width: min(42vw, 148px); min-height: 132px; padding: 14px; border: 1px solid var(--dash-border);
-  border-radius: var(--dash-radius-sm); background: var(--dash-tile); color: inherit; text-align: left;
+  border-radius: var(--dash-radius-sm); background: var(--dash-card); color: inherit; text-align: left;
   cursor: pointer; scroll-snap-align: start; transition: transform 160ms ease, filter 160ms ease;
 }
 .dash-creator-rail-card:hover { filter: brightness(1.06); }
@@ -640,7 +636,7 @@ a.dash-btn { text-decoration: none; }
 }
 .dash-creator-other-card {
   display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-height: 96px;
-  padding: 14px; border: 1px solid var(--dash-border); border-radius: var(--dash-radius-sm); background: var(--dash-tile);
+  padding: 14px; border: 1px solid var(--dash-border); border-radius: var(--dash-radius-sm); background: var(--dash-card);
   color: inherit; text-align: left; cursor: pointer; transition: transform 160ms ease, filter 160ms ease;
 }
 .dash-creator-other-card:hover { filter: brightness(1.06); }

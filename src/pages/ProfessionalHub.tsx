@@ -24,7 +24,6 @@ const PanfiloSection = lazy(() => import('../components/hub/PanfiloSection'));
 const MessagesSection = lazy(() => import('../components/hub/MessagesSection'));
 const ContentSection = lazy(() => import('../components/hub/ContentSection'));
 const FinanceSection = lazy(() => import('../components/hub/FinanceSection'));
-const AnalyticsSection = lazy(() => import('../components/hub/AnalyticsSection'));
 const MyPageSection = lazy(() => import('../components/hub/MyPageSection'));
 
 // Both now live in the Hub's data layer (src/lib/professionalHub.ts), because
@@ -169,7 +168,6 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
             {section === 'messages' && <MessagesSection />}
             {section === 'content' && <ContentSection />}
             {section === 'finance' && <FinanceSection />}
-            {section === 'analytics' && <AnalyticsSection />}
             {section === 'mypage' && <MyPageSection business={business} />}
           </Suspense>
         </main>

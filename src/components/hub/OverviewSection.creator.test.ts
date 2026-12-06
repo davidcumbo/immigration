@@ -48,9 +48,11 @@ describe('specialist Creator Dashboard layout', () => {
     expect(css).toContain('color-mix(in srgb, var(--dash-muted) 55%, var(--dash-text))');
     expect(css).toContain('.dash-creator-week .dash-ring-track');
     expect(css).toContain('.dash-creator-metric');
-    expect(css).toContain('background: var(--dash-tile)');
-    expect(css).toContain(':root[data-theme="light"] .dash-creator-metric');
-    expect(css).toContain('background: var(--dash-card)');
+    // Platform card fill (not recessed tile); orange/blue/purple/pink accents stay on rings/icons.
+    expect(css).toMatch(/\.dash-creator-metric \{[\s\S]*?background: var\(--dash-card\)/);
+    expect(css).toContain('--dash-accent:');
+    expect(css).toContain('.dash-ring-fill--blue');
+    expect(css).toContain('.dash-creator-rail-icon--purple');
   });
 
   it('keeps panel tool search wired for Monetize / Other', () => {

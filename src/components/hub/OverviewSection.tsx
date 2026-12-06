@@ -478,10 +478,9 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
 
         <div>
           <div className="dash-creator-section-head">
-            <button type="button" id="hub-creator-analytics-title" className="dash-creator-section-title" onClick={() => onNavigate('analytics')}>
+            <h2 id="hub-creator-analytics-title" className="dash-creator-section-title" style={{ cursor: 'default' }}>
               {t('hubNavAnalytics')}
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </h2>
           </div>
           <div className="dash-creator-periods" role="group" aria-label={t('hubCreatorPeriodLabel')}>
             {PERIODS.map((item) => (
