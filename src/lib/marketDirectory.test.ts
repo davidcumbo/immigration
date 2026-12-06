@@ -142,14 +142,14 @@ describe('the market page', () => {
     expect(CONTROLS).toContain("cartName: t('savedCartName')");
     expect(readSource('src/lib/savedCollections.ts')).toContain("supabase.rpc('save_market_item', { p_item_id: itemId, p_cart_name: cartName })");
   });
-  it('categories are pages (owner, 2026-10-09): the front page asks for no product, a category only for its own and only a listed id, its search is the comment composer', () => {
+  it('categories are pages (owner, 2026-10-09): the front page asks for no product, a category only for its own and only a listed id; search is the group-topic lupa', () => {
     expect(PAGE).toContain('categoryId ? MARKET_CATEGORIES.find((entry) => entry.id === categoryId) ?? null : null');
     expect(PAGE).toContain('enabled: Boolean(category) && !itemId,');
     expect(PAGE).toContain("subcategory: category?.id ?? 'all'");
     expect(PAGE).not.toMatch(/searchFilters|MarketCategoryStrip|PageFilterBar/);
-    expect(CONTROLS).toContain('className="ui-input min-w-0 flex-1"');
-    expect(CONTROLS).toContain('className="ui-control ui-control--primary');
-    expect(CONTROLS).toContain('maxLength={SEARCH_MAX_QUERY_LENGTH}');
+    expect(CONTROLS).toContain('<ExpandingSearchBar');
+    expect(CONTROLS).toContain('SEARCH_MAX_QUERY_LENGTH');
+    expect(CONTROLS).not.toContain('market-search-avatar');
     expect(readSource('src/App.tsx')).toContain('<Route path="/market/category/:categoryId" element={<MarketPage />} />');
     // The search answers for every category: an empty page of results with more behind it is no verdict.
     expect(PAGE).toContain('!(directory.searching && directory.hasMore)');
