@@ -53,6 +53,27 @@ describe('creator explorer feed', () => {
           author_avatar: '/a.jpg',
         },
         {
+          id: '94a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          kind: 'article',
+          title: 'Path to stay',
+          content: 'How to prepare',
+          image_url: '/covers/article.webp',
+          slug: 'path-to-stay',
+          recommend_yes_count: 7,
+          engagement_score: 7,
+          views_count: 7,
+          author_id: '34a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          author_name: 'Ana Specialist',
+          author_username: 'ana',
+          author_avatar: '/a.jpg',
+        },
+        {
+          id: 'a4a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          kind: 'article',
+          title: 'No slug',
+          author_id: '34a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+        },
+        {
           id: '64a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
           kind: 'weird',
           views_count: 9,
@@ -62,7 +83,7 @@ describe('creator explorer feed', () => {
     });
     expect(out.creators).toHaveLength(1);
     expect(out.creators[0]).toMatchObject({ booking_count: 12, is_verified: true });
-    expect(out.content).toHaveLength(2);
+    expect(out.content).toHaveLength(3);
     expect(out.content[0]).toMatchObject({
       kind: 'post',
       background_id: 'portugal-lisboa',
@@ -73,6 +94,11 @@ describe('creator explorer feed', () => {
       kind: 'short',
       poster_path: 'shorts/thumbnails/s1/poster.webp',
       thumbnail_path: 'shorts/thumbnails/s1/thumb.webp',
+    });
+    expect(out.content[2]).toMatchObject({
+      kind: 'article',
+      slug: 'path-to-stay',
+      recommend_yes_count: 7,
     });
   });
 });

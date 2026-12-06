@@ -12,14 +12,25 @@ describe('CreatorExplorerFeaturedCard', () => {
     expect(face).not.toContain('aspect-[9/16]');
   });
 
-  it('draws posts with PostCoverView / canvas / picked cover, Shorts with token cover', () => {
+  it('draws posts with PostCoverView / canvas / picked cover, Shorts with token cover, articles with cover', () => {
     expect(face).toContain('PostCoverView');
     expect(face).toContain('useCanvasEntry');
     expect(face).toContain('isPickedCover');
     expect(face).toContain("kind === 'short'");
+    expect(face).toContain("kind === 'article'");
+    expect(face).toContain('BookOpen');
+    expect(face).toContain('ThumbsUp');
+    expect(face).toContain('recommendYesCount');
+    expect(face).toContain('engagementScore');
     expect(face).toContain('shortMediaUrl');
     expect(face).toContain('posterPath');
     expect(face).toContain('thumbnailPath');
+  });
+
+  it('opens articles on /blog/:slug from the explorer page', () => {
+    expect(page).toContain('/blog/');
+    expect(page).toContain("kind === 'article'");
+    expect(page).toContain('item.slug');
   });
 
   it('keeps creator and author avatars circular', () => {
