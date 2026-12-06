@@ -229,38 +229,34 @@ describe('the Creator Dashboard shell', () => {
 });
 
 describe('community rows and tools', () => {
-  it('counts the requests waiting for an answer', async () => {
+  it('lists unanswered comments with relative time in Community', async () => {
+    mocks.fetchHubOverview.mockResolvedValue(OVERVIEW);
+    mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
+    await renderOverview();
+    expect(host.textContent).toContain('Lameki Falimu');
+    expect(host.textContent).toContain('Karibuni Canada guys');
+    expect(host.querySelectorAll('.dash-creator-community-row')).toHaveLength(1);
+  });
+
+  it('keeps pending booking requests in the updates banner, not Community', async () => {
     mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, pendingRequests: 2 });
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
     await renderOverview();
-    expect(host.textContent).toContain('2 hubPendingRequestMany');
-    expect(host.textContent).not.toContain('panfiloInboxPending');
+    expect(host.textContent).toContain('hubCreatorUpdates');
+    expect(host.textContent).not.toContain('hubPendingRequestMany');
+    expect(host.querySelectorAll('.dash-creator-community-row')).toHaveLength(1);
   });
 
-  it('counts the Panfilo.ai requests waiting too, as a community row and a badge on its tool', async () => {
+  it('keeps open Panfilo.ai requests on the Monetize rail and in updates, not Community', async () => {
     mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, panfiloOpen: 2 });
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
-    const navigated: HubSection[] = [];
-    await renderOverview((section) => navigated.push(section));
-    expect(host.textContent).toContain('2 panfiloInboxPendingMany');
-    const tools = Array.from(host.querySelectorAll('nav[aria-label="hubNavLabel"] button'));
-    expect(tools.find((node) => node.textContent?.startsWith('hubNavPanfilo'))).toBeUndefined();
-    expect(tools.find((node) => node.textContent?.startsWith('hubNavSchedule'))?.textContent).toBe('hubNavSchedule');
-    const row = Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.includes('panfiloInboxPendingMany'));
-    await act(async () => {
-      row?.click();
-    });
-    expect(navigated).toEqual(['panfilo']);
-  });
-
-  it('says one request in the singular', async () => {
-    mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, panfiloOpen: 1 });
-    mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
     await renderOverview();
-    expect(host.textContent).toContain('1 panfiloInboxPendingOne');
+    expect(host.textContent).toContain('2 panfiloInboxPendingMany');
+    expect(host.textContent).toContain('hubCreatorUpdates');
+    expect(host.querySelectorAll('.dash-creator-community-row')).toHaveLength(1);
   });
 
-  it('names the client and the service of each upcoming booking in Community', async () => {
+  it('does not mix upcoming bookings into Community', async () => {
     mocks.fetchHubOverview.mockResolvedValue({
       ...OVERVIEW,
       upcomingAppointments: [{
@@ -279,8 +275,7 @@ describe('community rows and tools', () => {
     });
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
     await renderOverview();
-    expect(host.textContent).toContain('Bruno');
-    expect(host.textContent).toContain('Consulta');
-    expect(host.textContent).toContain('bookingStatusApproved');
+    expect(host.textContent).not.toContain('Bruno');
+    expect(host.textContent).toContain('Lameki Falimu');
   });
 });

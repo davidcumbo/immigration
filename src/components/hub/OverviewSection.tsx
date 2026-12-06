@@ -8,7 +8,6 @@ import {
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
-import { openMessages } from '../../lib/desktopMessages';
 import { sensitiveQueryOptions } from '../../lib/queryOptions';
 import { queryKeys } from '../../lib/queryKeys';
 import { HUB_SECTIONS, fetchHubAnalytics, fetchHubFinance, fetchHubOverview, hubQueryKeys, type HubSection } from '../../lib/professionalHub';
@@ -16,6 +15,7 @@ import { fetchMyServices, type MyServices } from '../../lib/serviceCatalog';
 import { fillCopy } from '../../lib/bookingTime';
 import { formatMoney } from '../../lib/money';
 import { mediaSrc } from '../../lib/platform';
+import { formatRelativeTime } from '../../lib/utils';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { HUB_SECTION_META } from './hubSections';
 import { Avatar } from '../Avatar';
@@ -124,7 +124,6 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
   const data = overview.isError ? undefined : overview.data;
   const stats = analytics.isError ? undefined : analytics.data;
   const money = finance.isError ? undefined : finance.data;
-  const upcoming = data?.upcomingAppointments ?? [];
   const pending = data?.pendingRequests ?? 0;
   const panfiloOpen = data?.panfiloOpen ?? 0;
   const unverified = business.is_verified === false;
@@ -206,56 +205,20 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
     { key: 'follows', label: t('hubFunnelFollowers'), value: stats ? number(stats.followers) : null },
   ];
 
-  const communityRows: Array<{
-    key: string;
-    name: string;
-    meta: string;
-    text: string;
-    avatar?: string | null;
-    onOpen: () => void;
-  }> = [];
-  for (const row of stats?.unanswered_comment_rows ?? []) {
-    communityRows.push({
-      key: `comment-${row.id}`,
-      name: row.author_name || t('hubUnknownClient'),
-      meta: t('hubCreatorNeedsReply'),
-      text: row.content,
-      avatar: row.author_avatar,
-      onOpen: () => navigate(row.post_id ? `/post/${row.post_id}` : publicHref),
-    });
-  }
-  if (pending > 0) {
-    communityRows.push({
-      key: 'pending',
-      name: t('hubDashPendingTitle'),
-      meta: t('hubCreatorNeedsReply'),
-      text: `${pending} ${pending === 1 ? t('hubPendingRequestOne') : t('hubPendingRequestMany')}`,
-      onOpen: () => onNavigate('schedule'),
-    });
-  }
-  if (panfiloOpen > 0) {
-    communityRows.push({
-      key: 'panfilo',
-      name: t('hubNavPanfilo'),
-      meta: t('hubCreatorNeedsReply'),
-      text: `${panfiloOpen} ${panfiloOpen === 1 ? t('panfiloInboxPendingOne') : t('panfiloInboxPendingMany')}`,
-      onOpen: () => onNavigate('panfilo'),
-    });
-  }
-  for (const appt of upcoming.slice(0, 4)) {
-    communityRows.push({
-      key: `appt-${appt.id}`,
-      name: appt.clientName || t('hubUnknownClient'),
-      meta: appt.status === 'approved' ? t('bookingStatusApproved') : t('bookingStatusPending'),
-      text: appt.serviceTitle || t('hubNoService'),
-      avatar: appt.clientAvatar,
-      onOpen: () => (appt.clientId
-        ? openMessages(navigate, `/messages?type=user&id=${appt.clientId}`)
-        : onNavigate('schedule')),
-    });
-  }
+  // Community mirrors the Creator reference: unanswered comments with relative time only.
+  // Pending bookings / Panfilo sit in the updates banner, not this list.
+  const communityRows = (stats?.unanswered_comment_rows ?? []).map((row) => ({
+    key: `comment-${row.id}`,
+    name: row.author_name || t('hubUnknownClient'),
+    meta: row.created_at
+      ? formatRelativeTime(row.created_at, language as 'pt' | 'en' | 'fr' | 'es' | 'sw')
+      : t('hubCreatorNeedsReply'),
+    text: row.content,
+    avatar: row.author_avatar,
+    onOpen: () => navigate(row.post_id ? `/post/${row.post_id}` : publicHref),
+  }));
 
-  const unanswered = (stats?.unanswered_comments ?? 0) + pending + panfiloOpen;
+  const unanswered = stats?.unanswered_comments ?? 0;
   const latest = stats?.latest_post ?? null;
 
   const monetizeCards = [

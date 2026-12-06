@@ -45,6 +45,8 @@ describe('specialist Creator Dashboard layout', () => {
     expect(css).toContain('.dash-creator-week .dash-ring-track');
     expect(css).toContain('.dash-creator-metric');
     expect(css).toContain('background: var(--dash-tile)');
+    expect(css).toContain(':root[data-theme="light"] .dash-creator-metric');
+    expect(css).toContain('background: var(--dash-card)');
   });
 
   it('keeps panel tool search wired for Monetize / Other', () => {
