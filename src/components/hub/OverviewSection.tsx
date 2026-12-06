@@ -40,7 +40,7 @@ const PERIODS: ReadonlyArray<{ id: Period; labelKey: string; fallback: string }>
   { id: 'today', labelKey: 'hubCreatorPeriodToday', fallback: 'Today' },
 ];
 
-const WEEK_GOALS = { posts: 7, stories: 14, comments: 10 } as const;
+const WEEK_GOALS = { posts: 7, stories: 14, appointments: 10 } as const;
 
 const OTHER_EXCLUDE = new Set<HubSection>(['overview', 'finance', 'services', 'panfilo', 'mypage', 'messages']);
 
@@ -156,12 +156,21 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
 
   const postsDone = Math.min(stats?.posts_this_week ?? 0, WEEK_GOALS.posts);
   const storiesDone = Math.min(stats?.stories_this_week ?? 0, WEEK_GOALS.stories);
-  const commentsDone = Math.min(stats?.comments_this_week ?? 0, WEEK_GOALS.comments);
+  const appointmentsDone = Math.min(
+    stats?.appointments_this_week?.length ?? 0,
+    WEEK_GOALS.appointments,
+  );
 
   const weekGoals: Array<{ key: string; label: string; done: number; goal: number; tone: DashRingTone }> = [
     { key: 'posts', label: t('posts'), done: postsDone, goal: WEEK_GOALS.posts, tone: 'blue' },
     { key: 'stories', label: t('stories'), done: storiesDone, goal: WEEK_GOALS.stories, tone: 'purple' },
-    { key: 'comments', label: t('comments'), done: commentsDone, goal: WEEK_GOALS.comments, tone: 'pink' },
+    {
+      key: 'appointments',
+      label: t('hubCreatorWeekBookings'),
+      done: appointmentsDone,
+      goal: WEEK_GOALS.appointments,
+      tone: 'pink',
+    },
   ];
 
   const periodViews = period === 'today'

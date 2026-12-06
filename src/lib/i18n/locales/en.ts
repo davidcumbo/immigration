@@ -5979,6 +5979,7 @@ const en: Record<string, string> = {
   "hubCreatorUnansweredThisWeek": "{count} unanswered comments this week",
   "hubCreatorAppointmentsThisWeek": "{count} appointments this week",
   "hubCreatorWeekAppointments": "Appointments this week",
+  "hubCreatorWeekBookings": "Bookings (appointments)",
   "hubCreatorServicesWeekEmpty": "No appointments this week.",
   "hubCreatorCommunityEmpty": "No unanswered comments from this week yet.",
   "hubCreatorNeedsReply": "Needs a reply",

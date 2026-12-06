@@ -210,6 +210,8 @@ describe('the Creator Dashboard shell', () => {
     expect(host.querySelector('#hub-creator-services')).not.toBeNull();
     expect(host.querySelector('#hub-creator-monetize')).not.toBeNull();
     expect(host.querySelectorAll('.dash-creator-week-item')).toHaveLength(3);
+    expect(host.textContent).toContain('hubCreatorWeekBookings');
+    expect(host.querySelector('.dash-creator-week')?.textContent).not.toContain('comments');
     expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(4);
     expect(host.querySelector('.dash-creator-content')).not.toBeNull();
     expect(host.querySelector('.dash-creator-latest-media--text')).not.toBeNull();

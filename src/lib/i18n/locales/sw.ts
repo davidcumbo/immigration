@@ -5959,6 +5959,7 @@ const sw: Record<string, string> = {
   "hubCreatorUnansweredThisWeek": "Maoni {count} yasiyojibiwa wiki hii",
   "hubCreatorAppointmentsThisWeek": "Miadi {count} wiki hii",
   "hubCreatorWeekAppointments": "Miadi wiki hii",
+  "hubCreatorWeekBookings": "Miadi",
   "hubCreatorServicesWeekEmpty": "Hakuna miadi wiki hii.",
   "hubCreatorCommunityEmpty": "Bado hakuna maoni yasiyojibiwa ya wiki hii.",
   "hubCreatorNeedsReply": "Inahitaji jibu",
