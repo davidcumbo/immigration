@@ -6,7 +6,6 @@
 export type AdvocaciaTabId =
   | 'panfilo'
   | 'sala'
-  | 'casos'
   | 'passaporte'
   | 'formularios'
   | 'clientes';
@@ -21,10 +20,10 @@ export interface AdvocaciaTab {
   end?: boolean;
 }
 
+/** Practice tools only — person links / cases live under Conexões. */
 export const ADVOCACIA_TABS: readonly AdvocaciaTab[] = [
   { id: 'panfilo', to: '/advocacia/panfilo', label: 'advocacia.tab.panfilo', end: true },
   { id: 'sala', to: '/advocacia/sala', label: 'advocacia.tab.sala', end: true },
-  { id: 'casos', to: '/advocacia/casos', label: 'advocacia.tab.casos' },
   { id: 'passaporte', to: '/advocacia/passaporte', label: 'advocacia.tab.passaporte', end: true },
   { id: 'formularios', to: '/advocacia/formularios', label: 'advocacia.tab.formularios', end: true },
   { id: 'clientes', to: '/advocacia/clientes', label: 'advocacia.tab.clientes', end: true },

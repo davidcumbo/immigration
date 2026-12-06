@@ -168,6 +168,7 @@ export function ProposalCard({ proposal, orgId, language, outcome, onOutcome }: 
         && (link.startsWith('/jobs/')
           || link.startsWith('/market/')
           || link.startsWith('/relocation/')
+          || link.startsWith('/conexoes/')
           || link.startsWith('/advocacia/')
           || link.startsWith('/panfilo/cases'));
       onOutcome(ok && link

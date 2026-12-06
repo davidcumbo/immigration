@@ -15,12 +15,18 @@ import { LanguageMenuItems } from './LanguageSwitcher';
 import { useRouteTransition } from './motion';
 import { DashTabs } from '../dashboard/DashKit';
 import { AdvocaciaTabsNav } from './advocacia/AdvocaciaTabsNav';
+import { isBusinessNestedPage } from './nestedPage';
 
 /** The pages this member may open, by section (the database re-checks every action regardless). */
 function useNavGroups() {
   const { bootstrap, organization, can } = useBusiness();
   const switchedOn = (item: NavItem) => !item.flag || bootstrap?.flags[item.flag] === true || Boolean(bootstrap?.access.is_staff);
-  const group = (section: NavItem['section']) => BUSINESS_NAV.filter((item) => item.section === section && (!item.permission || can(item.permission)) && switchedOn(item));
+  const permitted = (item: NavItem) => {
+    if (item.permission) return can(item.permission);
+    if (item.anyOf && item.anyOf.length > 0) return item.anyOf.some((permission) => can(permission));
+    return true;
+  };
+  const group = (section: NavItem['section']) => BUSINESS_NAV.filter((item) => item.section === section && permitted(item) && switchedOn(item));
   return {
     primary: organization ? group('primary') : [],
     products: organization ? group('products') : [],
@@ -332,36 +338,39 @@ export function BusinessShell({ children }: { children: ReactNode }) {
   const { t } = useBusinessT();
   const location = useLocation();
   const inAdvocacia = location.pathname.startsWith('/advocacia');
+  const hideShellTopbar = isBusinessNestedPage(location.pathname);
   const main = useRef<HTMLElement>(null);
   useRouteTransition(main, location.pathname);
   const [drawer, setDrawer] = useState(false);
   const closeDrawer = () => setDrawer(false);
 
   return (
-    <div className="biz-root min-h-screen" data-testid="business-shell">
+    <div className={`biz-root min-h-screen${hideShellTopbar ? ' biz-root--page-chrome' : ''}`} data-testid="business-shell">
       <a href="#biz-main" className="biz-skip-link">{t('shell.skip')}</a>
-      <header className="biz-topbar">
-        <div className="biz-topbar-brand">
-          <button type="button" className="biz-icon-btn lg:hidden" onClick={() => setDrawer(true)} aria-label={t('shell.openMenu')}>
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <span className="flex min-w-0 lg:hidden"><BusinessLogo collapsed={Boolean(organization)} /></span>
-          <span className="hidden lg:block"><BusinessLogo /></span>
-          {organization && (
-            <span className="flex min-w-0 items-center gap-2 lg:hidden">
-              <span className="truncate text-sm font-bold text-biz-text">{organization.name}</span>
-              <VerificationBadge status={organization.verification_status} />
-            </span>
-          )}
-        </div>
-        {inAdvocacia ? <AdvocaciaTopNav /> : <TopNav />}
-        <div className="biz-topbar-account">
-          <span className="hidden lg:block"><OrganizationSwitcher chip /></span>
-          <AccountMenu />
-        </div>
-      </header>
+      {!hideShellTopbar && (
+        <header className="biz-topbar" data-testid="business-shell-topbar">
+          <div className="biz-topbar-brand">
+            <button type="button" className="biz-icon-btn lg:hidden" onClick={() => setDrawer(true)} aria-label={t('shell.openMenu')}>
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <span className="flex min-w-0 lg:hidden"><BusinessLogo collapsed={Boolean(organization)} /></span>
+            <span className="hidden lg:block"><BusinessLogo /></span>
+            {organization && (
+              <span className="flex min-w-0 items-center gap-2 lg:hidden">
+                <span className="truncate text-sm font-bold text-biz-text">{organization.name}</span>
+                <VerificationBadge status={organization.verification_status} />
+              </span>
+            )}
+          </div>
+          {inAdvocacia ? <AdvocaciaTopNav /> : <TopNav />}
+          <div className="biz-topbar-account">
+            <span className="hidden lg:block"><OrganizationSwitcher chip /></span>
+            <AccountMenu />
+          </div>
+        </header>
+      )}
       <div className="flex">
-        <Rail />
+        {!hideShellTopbar && <Rail />}
         <main ref={main} id="biz-main" className="biz-main mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7" tabIndex={-1}>
           {children}
         </main>
@@ -376,7 +385,6 @@ export function BusinessShell({ children }: { children: ReactNode }) {
 const ADVOCACIA_DRAWER_LINKS = [
   { to: '/advocacia/panfilo', label: 'advocacia.tab.panfilo', end: true },
   { to: '/advocacia/sala', label: 'advocacia.tab.sala', end: true },
-  { to: '/advocacia/casos', label: 'advocacia.tab.casos', end: false },
   { to: '/advocacia/passaporte', label: 'advocacia.tab.passaporte', end: true },
   { to: '/advocacia/formularios', label: 'advocacia.tab.formularios', end: true },
   { to: '/advocacia/clientes', label: 'advocacia.tab.clientes', end: true },

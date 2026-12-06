@@ -8,9 +8,9 @@ import { CardHead } from './RelocationCards';
 import { formatDate } from './format';
 
 /**
- * Organizations on HIMMIH Business (Relocation product) that asked to follow this member's progress. Nothing is
- * shared until the member accepts here, and what is shared is only the stage and the task counts
- * — the member can end it at any time, from this same card.
+ * Organizations on HIMMIH Business (Relocation product) that asked to follow this member's Relocação
+ * dashboard. Nothing is shared until the member grants access here; after that the organization sees
+ * the same Relocação facts as this tab — the member can end it at any time, from this same card.
  */
 export function EmployerInvitations({ invitations, userId, onChanged }: { invitations: EmployerInvitation[]; userId: string; onChanged: () => void }) {
   const { t, language } = useLanguage();

@@ -62,6 +62,7 @@ export interface TalentJob {
 }
 
 export interface Candidate {
+  id?: string | null;
   full_name: string | null;
   username: string | null;
   avatar_url: string | null;
@@ -76,6 +77,8 @@ export interface ApplicationRow {
   stage: Stage;
   created_at: string;
   stage_changed_at: string;
+  /** HIMMIH account id — present after the Conexões migration. */
+  applicant_id?: string | null;
   job: { id: string; title: string };
   candidate: Candidate;
   has_cv: boolean;
@@ -95,6 +98,7 @@ export interface ApplicationDetail {
   stage: Stage;
   created_at: string;
   stage_changed_at: string;
+  applicant_id?: string | null;
   cover_letter: string | null;
   has_cv: boolean;
   job: { id: string; title: string; status: JobStatus };
