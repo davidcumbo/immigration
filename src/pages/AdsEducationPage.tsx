@@ -33,7 +33,7 @@ export function AdsEducationPage() {
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="ui-shell screen-list pb-16">
-        <PageHeader title={guide.title} description={guide.seoDescription} />
+        <PageHeader showOnMobile title={guide.title} titleAs="p" />
         <ProductEducationView guide={guide} />
       </div>
     </div>
