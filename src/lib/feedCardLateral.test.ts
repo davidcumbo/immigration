@@ -34,6 +34,11 @@ describe('feed card lateral inset matches posts on phone', () => {
     expect(people).not.toContain('px-0 pb-1');
   });
 
+  it('community help cards use the same 14px side inset', () => {
+    const help = read('src/components/CommunityHelpFeedCard.tsx');
+    expect(help).toContain('mx-[14px]');
+  });
+
   it('feed list still cancels the page gutter so posts stay edge-aligned', () => {
     const shell = read('src/components/HomeFeedShell.tsx');
     expect(shell).toContain("page: 'max-w-6xl mx-auto px-1 sm:px-4");

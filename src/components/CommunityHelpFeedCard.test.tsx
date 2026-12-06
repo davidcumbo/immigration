@@ -35,6 +35,7 @@ describe('the community-help card in the feed', () => {
     expect(host.querySelector('.lucide-hand-heart')).toBeNull();
     expect(host.textContent).not.toContain('cmHelpSectionTitle');
     expect(host.textContent).toContain('100%');
+    expect(host.firstElementChild?.className ?? '').toContain('mx-[14px]');
   });
 
   it('shows the purpose under the title, and nothing extra when the request has none', () => {

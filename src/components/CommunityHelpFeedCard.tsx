@@ -53,7 +53,8 @@ export function CommunityHelpFeedCard({ requests, className, priority = false }:
       viewport={{ once: true, amount: 0.14 }}
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn(
-        "bg-surface border border-border rounded-sm overflow-hidden mb-4 relative",
+        // 14px side inset — same as PostCard content / suggestion rails (owner, 2026-12-06).
+        "relative mx-[14px] mb-4 overflow-hidden rounded-[var(--ui-radius)] border border-border bg-surface",
         className
       )}
     >
