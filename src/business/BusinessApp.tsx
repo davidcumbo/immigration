@@ -49,6 +49,7 @@ const AdvocaciaFormularios = lazy(() => import('./advocacia/AdvocaciaPlaceholder
 const AdvocaciaClientes = lazy(() => import('./advocacia/AdvocaciaPlaceholders').then((m) => ({ default: m.AdvocaciaClientes })));
 const Appearance = lazy(() => import('./pages/Appearance').then((m) => ({ default: m.Appearance })));
 const Accessibility = lazy(() => import('./pages/Accessibility').then((m) => ({ default: m.Accessibility })));
+const EducationPage = lazy(() => import('./education/EducationPage').then((m) => ({ default: m.EducationPage })));
 
 function RelocationCaseRedirect() {
   const { id } = useParams();
@@ -124,6 +125,7 @@ function BusinessRoutes() {
         {/* The account's look, and Acessibilidade (Visão, motion): for every signed-in member, with or without an organization. */}
         <Route path="/appearance" element={<Page><Appearance /></Page>} />
         <Route path="/accessibility" element={<Page><Accessibility /></Page>} />
+        <Route path="/formacao" element={withOrg(<Page><EducationPage /></Page>)} />
         <Route path="/members" element={withOrg(<Page><Members /></Page>)} />
         <Route path="/organization" element={withOrg(<Page><OrganizationSettings /></Page>)} />
         <Route path="/verification" element={withOrg(allowed(can('verification.manage'), <Page><Verification /></Page>))} />

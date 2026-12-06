@@ -47,6 +47,8 @@ const DiscoverCommunitiesPage = lazy(() => import('./pages/DiscoverCommunitiesPa
 const PeoplePage = lazy(() => import('./pages/PeoplePage').then(m => ({ default: m.PeoplePage })));
 const CreatorExplorerPage = lazy(() => import('./pages/CreatorExplorerPage').then(m => ({ default: m.CreatorExplorerPage })));
 const CreatorEducationPage = lazy(() => import('./pages/CreatorEducationPage').then(m => ({ default: m.CreatorEducationPage })));
+const BusinessEducationPage = lazy(() => import('./pages/BusinessEducationPage').then(m => ({ default: m.BusinessEducationPage })));
+const AdsEducationPage = lazy(() => import('./pages/AdsEducationPage').then(m => ({ default: m.AdsEducationPage })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then(m => ({ default: m.SearchPage })));
 const PostPage = lazy(() => import('./pages/PostPage').then(m => ({ default: m.PostPage })));
 const ProfilePage = lazy(routeImporters['/profile']);
@@ -284,6 +286,8 @@ function usePageTitle() {
       location.pathname.startsWith('/blog/')
       || location.pathname.startsWith('/countries/')
       || location.pathname === '/creator-education'
+      || location.pathname === '/business-education'
+      || location.pathname === '/ads-education'
     ) return undefined;
 
     const titleKey = getPageTitleKey(location.pathname);
@@ -529,7 +533,7 @@ function AppContent() {
   // with the app) — the one part that queries the database, the Comunidade tab, is not drawn without a
   // session (CountryDetailPage). The bare list, `/countries`, stays behind the login.
   const isPublicRoute =
-    ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/platform', '/investors', '/accessibility', '/creator-education', '/']
+    ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/platform', '/investors', '/accessibility', '/creator-education', '/business-education', '/ads-education', '/']
       .includes(location.pathname) ||
     ['/specialists/', '/profile/', '/jobs/', '/accommodations/', '/eventos/', '/blog/', '/countries/']
       .some((prefix) => location.pathname.startsWith(prefix)) ||
@@ -665,6 +669,8 @@ function AppContent() {
               <Route path="/discover-communities" element={session ? <DiscoverCommunitiesPage /> : <Navigate to="/auth" replace />} />
               <Route path="/creator-explorer" element={session ? <CreatorExplorerPage /> : <Navigate to="/auth" replace />} />
               <Route path="/creator-education" element={<CreatorEducationPage />} />
+              <Route path="/business-education" element={<BusinessEducationPage />} />
+              <Route path="/ads-education" element={<AdsEducationPage />} />
               <Route path="/statistics" element={<ScholarshipsPage />} />
               <Route path="/statistics/:id" element={<ScholarshipsPage />} />
               <Route path="/countries/:id" element={<CountryDetailPage />} />

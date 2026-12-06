@@ -43,6 +43,7 @@ const fr: Record<string, string> = {
   'nav.verification': 'Vérification',
   'nav.settings': 'Paramètres',
   'nav.help': 'Aide',
+  'nav.education': 'Formation',
   'nav.admin': 'Administration des publicités',
   'nav.section.business': 'Entreprise',
   'nav.section.staff': 'Équipe HIMMIH TRIP',
@@ -756,6 +757,9 @@ const fr: Record<string, string> = {
   'settings.what': 'Quoi',
 
   'help.description': 'Comment fonctionne HIMMIH Ads.',
+  'help.education.title': 'Formation de l’équipe',
+  'help.education.body': 'Guide pas à pas des dépôts, campagnes, créatifs, budgets, planchers CPM/CPC et rapports — avec exemples chiffrés.',
+  'help.education.link': 'Ouvrir la formation',
   'help.goLive.title': 'Comment une campagne est mise en ligne',
   'help.goLive.body': 'Créez un brouillon, soumettez-le, et son budget total est réservé sur votre solde prépayé. HIMMIH TRIP examine chaque campagne manuellement ; payer n’approuve jamais une publicité. Les campagnes approuvées démarrent à leur date de début.',
   'help.goLive.link': 'Créer une campagne',

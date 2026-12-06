@@ -48,6 +48,7 @@ const sw: Record<string, string> = {
   'nav.verification': 'Uthibitishaji',
   'nav.settings': 'Mipangilio',
   'nav.help': 'Msaada',
+  'nav.education': 'Mafunzo',
   'nav.admin': 'Usimamizi wa Matangazo',
   'nav.section.business': 'Biashara',
   'nav.section.staff': 'Wafanyakazi wa HIMMIH TRIP',
@@ -761,6 +762,9 @@ const sw: Record<string, string> = {
   'settings.what': 'Nini',
 
   'help.description': 'Jinsi HIMMIH Ads inavyofanya kazi.',
+  'help.education.title': 'Mafunzo ya timu',
+  'help.education.body': 'Mwongozo wa hatua kwa hatua wa amana, kampeni, ubunifu, bajeti, sakafu za CPM/CPC na ripoti — na mifano yenye hesabu.',
+  'help.education.link': 'Fungua mafunzo',
   'help.goLive.title': 'Jinsi kampeni inavyoanza kuonyeshwa',
   'help.goLive.body': 'Unda rasimu na uiwasilishe; bajeti yake yote hutengwa kutoka kwenye salio lako la kulipia kabla. HIMMIH TRIP hukagua kila kampeni kwa mkono; kulipa hakuidhinishi tangazo kamwe. Kampeni zilizoidhinishwa huanza katika tarehe yao ya kuanza.',
   'help.goLive.link': 'Unda kampeni',

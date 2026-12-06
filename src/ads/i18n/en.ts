@@ -46,6 +46,7 @@ const en: Record<string, string> = {
   'nav.verification': 'Verification',
   'nav.settings': 'Settings',
   'nav.help': 'Help',
+  'nav.education': 'Training',
   'nav.admin': 'Ads Administration',
   'nav.section.business': 'Business',
   'nav.section.staff': 'HIMMIH TRIP staff',
@@ -758,6 +759,9 @@ const en: Record<string, string> = {
   'settings.what': 'What',
 
   'help.description': 'How HIMMIH Ads works.',
+  'help.education.title': 'Team training',
+  'help.education.body': 'Step-by-step guide to deposits, campaigns, creatives, budgets, CPM/CPC floors and reports — with worked examples.',
+  'help.education.link': 'Open training',
   'help.goLive.title': 'How a campaign goes live',
   'help.goLive.body': 'Build a draft, submit it, and its full budget is reserved from your prepaid balance. HIMMIH TRIP reviews every campaign by hand; paying never approves an ad. Approved campaigns start on their start date.',
   'help.goLive.link': 'Create a campaign',

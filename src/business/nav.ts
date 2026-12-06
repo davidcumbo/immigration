@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, Briefcase, Building2, Gem, Handshake, LayoutDashboard, Megaphone, Scale, ShieldCheck, Sparkles, Store, UserSearch, Users } from 'lucide-react';
+import { Activity, BadgeCheck, BookOpen, Briefcase, Building2, Gem, Handshake, LayoutDashboard, Megaphone, Scale, ShieldCheck, Sparkles, Store, UserSearch, Users } from 'lucide-react';
 import type { BusinessPermission } from './permissions';
 
 export interface NavItem {
@@ -21,6 +21,8 @@ export const BUSINESS_NAV: readonly NavItem[] = [
   { to: '/plan', label: 'nav.plan', icon: Gem, section: 'primary', flag: 'business.plans.enabled' },
   { to: '/verification', label: 'nav.verification', icon: BadgeCheck, section: 'primary', permission: 'verification.manage' },
   { to: '/activity', label: 'nav.activity', icon: Activity, section: 'primary', permission: 'audit.read' },
+  // Durable organization training (plans, jobs, Talents, Advocacia, Panfilo.ai).
+  { to: '/formacao', label: 'nav.education', icon: BookOpen, section: 'primary' },
   // HIMMIH Talent, in two places: Jobs (your openings and their applicants) and Talents (find people).
   { to: '/jobs', label: 'nav.jobs', icon: Briefcase, section: 'products', permission: 'talent.read' },
   { to: '/talents', label: 'nav.talents', icon: UserSearch, section: 'products', permission: 'talent.read' },

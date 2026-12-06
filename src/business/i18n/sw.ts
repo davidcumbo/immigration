@@ -381,6 +381,7 @@ const sw: Record<string, string> = {
   'nav.members': 'Timu',
   'nav.organization': 'Shirika',
   'nav.overview': 'Muhtasari',
+  'nav.education': 'Mafunzo',
   'nav.partners': 'Washirika',
   'nav.section.products': 'Huduma',
   'nav.section.staff': 'Wafanyakazi wa HIMMIH TRIP',

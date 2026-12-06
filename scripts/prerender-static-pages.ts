@@ -16,6 +16,10 @@ import { access, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildStaticPages } from '../src/lib/staticPages';
 import { buildCreatorEducationStaticPage } from '../src/lib/creatorEducationSeo';
+import {
+  buildAdsEducationStaticPage,
+  buildBusinessEducationStaticPage,
+} from '../src/lib/productEducationSeo';
 
 async function main(): Promise<void> {
   const distDir = path.resolve(process.argv[2] ?? 'dist');
@@ -33,6 +37,18 @@ async function main(): Promise<void> {
   await writeFile(path.join(distDir, 'creator-education.html'), creatorEducationHtml);
   console.log(
     `prerender: ${path.join(path.basename(distDir), 'creator-education.html')} (${Math.round(creatorEducationHtml.length / 1024)} KB)`,
+  );
+
+  const businessEducationHtml = buildBusinessEducationStaticPage(indexHtml);
+  await writeFile(path.join(distDir, 'business-education.html'), businessEducationHtml);
+  console.log(
+    `prerender: ${path.join(path.basename(distDir), 'business-education.html')} (${Math.round(businessEducationHtml.length / 1024)} KB)`,
+  );
+
+  const adsEducationHtml = buildAdsEducationStaticPage(indexHtml);
+  await writeFile(path.join(distDir, 'ads-education.html'), adsEducationHtml);
+  console.log(
+    `prerender: ${path.join(path.basename(distDir), 'ads-education.html')} (${Math.round(adsEducationHtml.length / 1024)} KB)`,
   );
 }
 
