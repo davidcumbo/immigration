@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Accessibility, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, Eye, FileText, Gauge, Globe, Heart, Info, KeyRound, Volume2,
-  Contrast, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, ShieldCheck, Sun, SlidersHorizontal, Smartphone, Sparkles, Tags, Trash2, UserPlus, UserRound, UserX, Wallet,
+  Contrast, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, Search, ShieldCheck, Sun, SlidersHorizontal, Smartphone, Sparkles, Tags, Trash2, UserPlus, UserRound, UserX, Wallet,
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import '../components/ui/listRows.css';
@@ -19,7 +19,7 @@ import { siteUrl } from '../lib/platform';
 import { shareSheet } from '../lib/shareSheet';
 import { CoinAmount } from '../components/CoinAmount';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
-import { UiPage, UiShell, UiCard, UiRow, UiChips, UiSectionLabel } from '../components/ui/Surface';
+import { UiPage, UiShell, UiCard, UiRow, UiChips, UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Switch } from '../components/ui/Switch';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
@@ -42,6 +42,7 @@ import { DevicePermissions } from '../components/settings/DevicePermissions';
 import { DataUsageSettings } from '../components/settings/DataUsageSettings';
 import { PlaybackSettings } from '../components/settings/PlaybackSettings';
 import { dataSaverOn, subscribeDataUsage } from '../lib/dataUsage';
+import { settingsRowMatches } from '../lib/settingsSearch';
 
 /** The institutional pages, reachable from Settings so a member never has to hunt for them. */
 const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
@@ -142,6 +143,8 @@ export function SettingsPage() {
   const [savingDating, setSavingDating] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [settingsQuery, setSettingsQuery] = useState('');
 
   // Relationship mode = dating_profiles.participating, the switch that decides
   // whether this account appears in other people's Discover tab. It lives here
@@ -201,107 +204,287 @@ export function SettingsPage() {
   const languageNames: Record<string, string> = { en: '🇬🇧 English', pt: '🇵🇹 Português', fr: '🇫🇷 Français', es: '🇪🇸 Español', sw: '🇹🇿 Kiswahili' };
   const meta: ScreenMeta | null = view ? SETTINGS_SCREENS[view] : null;
 
+  type SettingsListItem = {
+    id: string;
+    icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+    label: string;
+    desc?: string;
+    value?: React.ReactNode;
+    onClick: () => void;
+    guide?: string;
+    searchExtra?: string;
+    when?: boolean;
+  };
+  type SettingsListGroup = { id: string; title: string; items: SettingsListItem[] };
+
+  const settingsGroups: SettingsListGroup[] = [
+    {
+      id: 'account',
+      title: t('settingsGroupAccount'),
+      items: [
+        { id: 'account', icon: UserRound, label: t('account'), onClick: () => openView('account') },
+        { id: 'security', icon: KeyRound, label: t('security'), onClick: () => openView('security') },
+        {
+          id: 'wallet',
+          icon: Wallet,
+          label: t('yourDigitalWallet'),
+          value: <CoinAmount value={coinWallet?.balance} />,
+          onClick: () => navigate('/carteira'),
+        },
+        { id: 'credits', icon: CreditCard, label: t('settingsCreditsPlan'), onClick: () => navigate('/credits') },
+      ],
+    },
+    {
+      id: 'use',
+      title: t('settingsGroupUse'),
+      items: [
+        { id: 'saved', icon: Bookmark, label: t('saved'), onClick: () => navigate('/saved') },
+        { id: 'notifications', icon: Bell, label: t('notifications'), onClick: () => openView('notifications') },
+      ],
+    },
+    {
+      id: 'app',
+      title: t('settingsGroupApp'),
+      items: [
+        { id: 'permissions', icon: Smartphone, label: t('permissionsTitle'), onClick: () => openView('permissions') },
+        {
+          id: 'data',
+          icon: Gauge,
+          label: t('dataUsageTitle'),
+          value: dataSaver ? t('dataUsageOn') : t('dataUsageOff'),
+          onClick: () => openView('data'),
+        },
+        { id: 'playback', icon: Volume2, label: t('playbackTitle'), onClick: () => openView('playback') },
+        {
+          id: 'accessibility',
+          icon: Accessibility,
+          label: t('accessibilityTitle'),
+          onClick: () => openView('accessibility'),
+          guide: 'settings-accessibility',
+        },
+        {
+          id: 'language',
+          icon: Globe,
+          label: t('language'),
+          value: languageNames[currentLanguage] ?? currentLanguage,
+          searchExtra: languageNames[currentLanguage],
+          onClick: () => openView('language'),
+        },
+        {
+          id: 'appearance',
+          icon: LOOK_ICON[theme],
+          label: t('appearance'),
+          value: t(THEME_LABEL_KEY[theme]),
+          searchExtra: t(THEME_LABEL_KEY[theme]),
+          onClick: () => openView('appearance'),
+        },
+        {
+          id: 'install',
+          icon: Download,
+          label: t('settingsInstallApp'),
+          onClick: openInstallPrompt,
+          when: !pwaInstalled,
+        },
+      ],
+    },
+    {
+      id: 'visibility',
+      title: t('settingsGroupVisibility'),
+      items: [
+        {
+          id: 'relationship',
+          icon: Heart,
+          label: t('relationshipMode'),
+          value:
+            datingParticipating === undefined
+              ? ''
+              : datingParticipating
+                ? t('relationshipModeVisible')
+                : t('relationshipModeHidden'),
+          searchExtra:
+            datingParticipating === undefined
+              ? undefined
+              : datingParticipating
+                ? t('relationshipModeVisible')
+                : t('relationshipModeHidden'),
+          onClick: () => openView('relationship'),
+        },
+        { id: 'blocked', icon: UserX, label: t('recBlockedLabel'), onClick: () => openView('blocked') },
+      ],
+    },
+    {
+      id: 'see',
+      title: t('settingsGroupSee'),
+      items: [{ id: 'content', icon: SlidersHorizontal, label: t('preferences'), onClick: () => openView('content') }],
+    },
+    {
+      id: 'tools',
+      title: t('settingsGroupTools'),
+      items: [{ id: 'dashboard', icon: LayoutDashboard, label: t('dashboard'), onClick: () => navigate('/dashboard') }],
+    },
+    {
+      id: 'support',
+      title: t('settingsGroupSupport'),
+      items: [
+        { id: 'help', icon: LifeBuoy, label: t('settingsHelpTitle'), onClick: () => openView('help') },
+        { id: 'invite', icon: UserPlus, label: t('settingsInviteFriends'), onClick: () => void inviteFriends() },
+        { id: 'status', icon: ShieldCheck, label: t('settingsAccountStatus'), onClick: () => openView('status') },
+        { id: 'about', icon: Info, label: t('settingsAbout'), onClick: () => openView('about') },
+      ],
+    },
+    {
+      id: 'legal',
+      title: t('settingsLegalTitle'),
+      items: LEGAL_LINKS.map(({ path, labelKey }) => ({
+        id: path,
+        icon: FileText,
+        label: t(labelKey),
+        onClick: () => navigate(path),
+      })),
+    },
+    {
+      id: 'also',
+      title: t('settingsGroupAlso'),
+      items: [
+        {
+          id: 'business',
+          icon: Building2,
+          label: 'HIMMIH Business',
+          desc: t('settingsHimmihBusinessDesc'),
+          onClick: () => openView('business'),
+        },
+        {
+          id: 'ads',
+          icon: Megaphone,
+          label: 'HIMMIH Ads',
+          desc: t('settingsHimmihAdsDesc'),
+          onClick: () => openView('ads'),
+        },
+        {
+          id: 'talent',
+          icon: Briefcase,
+          label: 'HIMMIH Talent',
+          desc: t('settingsHimmihTalentDesc'),
+          onClick: () => openView('talent'),
+        },
+        {
+          id: 'panfilo',
+          icon: Sparkles,
+          label: 'PANFILO.ai',
+          desc: t('settingsPanfiloDesc'),
+          onClick: () => navigate('/panfilo'),
+        },
+      ],
+    },
+    {
+      id: 'session',
+      title: t('settingsGroupSession'),
+      items: [{ id: 'signout', icon: LogOut, label: t('signOut'), onClick: () => void handleSignOut() }],
+    },
+    {
+      id: 'danger',
+      title: t('dangerZone'),
+      items: [
+        {
+          id: 'delete',
+          icon: Trash2,
+          label: t('settingsDeleteAccount'),
+          desc: t('deleteAccountDesc'),
+          onClick: () => setDeleting(true),
+        },
+      ],
+    },
+  ];
+
+  const visibleSettingsGroups = settingsGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          item.when !== false &&
+          settingsRowMatches(settingsQuery, group.title, item.label, item.desc, item.searchExtra),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  const profileMatches = settingsRowMatches(
+    settingsQuery,
+    profile.full_name || t('user'),
+    t('editProfile'),
+    t('accountSettings'),
+  );
+  const settingsSearchEmpty =
+    settingsQuery.trim().length > 0 && !profileMatches && visibleSettingsGroups.length === 0;
+
   return (
     <UiPage>
       <UiShell className="settings-shell pb-16">
         {meta ? (
           <PageHeader showOnMobile onBack={() => screenBack(() => openView(null))} title={t(meta.labelKey)} />
         ) : (
-          <PageHeader showOnMobile backTo="/" title={t('accountSettings')} />
+          <PageHeader
+            showOnMobile
+            backTo="/"
+            title={t('accountSettings')}
+            search={{
+              open: showSearch,
+              value: settingsQuery,
+              onValueChange: setSettingsQuery,
+              onOpenChange: setShowSearch,
+              placeholder: t('searchSettings'),
+              label: t('searchSettings'),
+              closeLabel: t('close') || 'Close',
+            }}
+          />
         )}
         {meta?.hero && <SettingsHero icon={meta.hero.icon} title={t(meta.labelKey)} lead={t(meta.hero.leadKey)} />}
 
         {view === null && (
           <div className="ui-list-page">
-            <section className="ui-card">
-              <button type="button" className="ui-list-row" onClick={() => navigate('/profile/edit')}>
-                <span className="settings-avatar"><Avatar src={profile.avatar_url ?? ''} userId={profile.id} className="w-full h-full" /></span>
-                <span className="ui-list-main">
-                  <span className="ui-list-title settings-name">{profile.full_name || t('user')}</span>
-                  <span className="ui-list-desc">{t('editProfile')}</span>
-                </span>
-                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-              </button>
-            </section>
+            {profileMatches && (
+              <section className="ui-card">
+                <button type="button" className="ui-list-row" onClick={() => navigate('/profile/edit')}>
+                  <span className="settings-avatar"><Avatar src={profile.avatar_url ?? ''} userId={profile.id} className="w-full h-full" /></span>
+                  <span className="ui-list-main">
+                    <span className="ui-list-title settings-name">{profile.full_name || t('user')}</span>
+                    <span className="ui-list-desc">{t('editProfile')}</span>
+                  </span>
+                  <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                </button>
+              </section>
+            )}
 
-            <SettingsGroup title={t('settingsGroupAccount')}>
-              <SettingsLink icon={UserRound} label={t('account')} onClick={() => openView('account')} />
-              <SettingsLink icon={KeyRound} label={t('security')} onClick={() => openView('security')} />
-              <SettingsLink
-                icon={Wallet}
-                label={t('yourDigitalWallet')}
-                value={<CoinAmount value={coinWallet?.balance} />}
-                onClick={() => navigate('/carteira')}
-              />
-              <SettingsLink icon={CreditCard} label={t('settingsCreditsPlan')} onClick={() => navigate('/credits')} />
-            </SettingsGroup>
-
-            <SettingsGroup title={t('settingsGroupUse')}>
-              <SettingsLink icon={Bookmark} label={t('saved')} onClick={() => navigate('/saved')} />
-              <SettingsLink icon={Bell} label={t('notifications')} onClick={() => openView('notifications')} />
-            </SettingsGroup>
-
-            <SettingsGroup title={t('settingsGroupApp')}>
-              <SettingsLink icon={Smartphone} label={t('permissionsTitle')} onClick={() => openView('permissions')} />
-              <SettingsLink icon={Gauge} label={t('dataUsageTitle')} value={dataSaver ? t('dataUsageOn') : t('dataUsageOff')} onClick={() => openView('data')} />
-              <SettingsLink icon={Volume2} label={t('playbackTitle')} onClick={() => openView('playback')} />
-              <SettingsLink icon={Accessibility} label={t('accessibilityTitle')} onClick={() => openView('accessibility')} guide="settings-accessibility" />
-              <SettingsLink icon={Globe} label={t('language')} value={languageNames[currentLanguage] ?? currentLanguage} onClick={() => openView('language')} />
-              <SettingsLink icon={LOOK_ICON[theme]} label={t('appearance')} value={t(THEME_LABEL_KEY[theme])} onClick={() => openView('appearance')} />
-              {!pwaInstalled && <SettingsLink icon={Download} label={t('settingsInstallApp')} onClick={openInstallPrompt} />}
-            </SettingsGroup>
-
-            <SettingsGroup title={t('settingsGroupVisibility')}>
-              <SettingsLink
-                icon={Heart}
-                label={t('relationshipMode')}
-                value={datingParticipating === undefined ? '' : datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
-                onClick={() => openView('relationship')}
-              />
-              <SettingsLink icon={UserX} label={t('recBlockedLabel')} onClick={() => openView('blocked')} />
-            </SettingsGroup>
-
-            <SettingsGroup title={t('settingsGroupSee')}>
-              <SettingsLink icon={SlidersHorizontal} label={t('preferences')} onClick={() => openView('content')} />
-            </SettingsGroup>
-
-            <SettingsGroup title={t('settingsGroupTools')}>
-              <SettingsLink icon={LayoutDashboard} label={t('dashboard')} onClick={() => navigate('/dashboard')} />
-            </SettingsGroup>
-
-            <SettingsGroup title={t('settingsGroupSupport')}>
-              <SettingsLink icon={LifeBuoy} label={t('settingsHelpTitle')} onClick={() => openView('help')} />
-              <SettingsLink icon={UserPlus} label={t('settingsInviteFriends')} onClick={() => void inviteFriends()} />
-              <SettingsLink icon={ShieldCheck} label={t('settingsAccountStatus')} onClick={() => openView('status')} />
-              <SettingsLink icon={Info} label={t('settingsAbout')} onClick={() => openView('about')} />
-            </SettingsGroup>
-
-            <section>
-              <h2 className="ui-list-heading">{t('settingsLegalTitle')}</h2>
-              <nav className="ui-card" aria-label={t('settingsLegalTitle')}>
-                {LEGAL_LINKS.map(({ path, labelKey }) => (
-                  <SettingsLink key={path} icon={FileText} label={t(labelKey)} onClick={() => navigate(path)} />
-                ))}
-              </nav>
-            </section>
-
-            <SettingsGroup title={t('settingsGroupAlso')}>
-              <SettingsLink icon={Building2} label="HIMMIH Business" desc={t('settingsHimmihBusinessDesc')} onClick={() => openView('business')} />
-              <SettingsLink icon={Megaphone} label="HIMMIH Ads" desc={t('settingsHimmihAdsDesc')} onClick={() => openView('ads')} />
-              <SettingsLink icon={Briefcase} label="HIMMIH Talent" desc={t('settingsHimmihTalentDesc')} onClick={() => openView('talent')} />
-              <SettingsLink icon={Sparkles} label="PANFILO.ai" desc={t('settingsPanfiloDesc')} onClick={() => navigate('/panfilo')} />
-            </SettingsGroup>
-
-            <SettingsGroup title={t('settingsGroupSession')}>
-              <SettingsLink icon={LogOut} label={t('signOut')} onClick={() => void handleSignOut()} />
-            </SettingsGroup>
-
-            <section>
-              <h2 className="ui-list-heading">{t('dangerZone')}</h2>
-              <div className="ui-card">
-                <SettingsLink icon={Trash2} label={t('settingsDeleteAccount')} desc={t('deleteAccountDesc')} onClick={() => setDeleting(true)} />
-              </div>
-            </section>
+            {settingsSearchEmpty ? (
+              <UiEmptyState icon={<Search size={26} />} title={t('settingsSearchEmpty')} />
+            ) : (
+              visibleSettingsGroups.map((group) => (
+                <SettingsGroup key={group.id} title={group.title}>
+                  {group.items.map((item) =>
+                    item.guide === 'settings-accessibility' ? (
+                      <SettingsLink
+                        key={item.id}
+                        icon={item.icon}
+                        label={item.label}
+                        desc={item.desc}
+                        value={item.value}
+                        onClick={item.onClick}
+                        guide="settings-accessibility"
+                      />
+                    ) : (
+                      <SettingsLink
+                        key={item.id}
+                        icon={item.icon}
+                        label={item.label}
+                        desc={item.desc}
+                        value={item.value}
+                        onClick={item.onClick}
+                        guide={item.guide}
+                      />
+                    ),
+                  )}
+                </SettingsGroup>
+              ))
+            )}
             {deleting && <DeleteAccountSheet onClose={() => setDeleting(false)} />}
           </div>
         )}

@@ -24,11 +24,14 @@ describe('Settings → legal and information', () => {
 
   it('draws the group once, on the settings list itself', () => {
     expect(source.match(/LEGAL_LINKS\.map/g)).toHaveLength(1);
+    expect(source).toContain("id: 'legal'");
+    expect(source).toContain("t('settingsLegalTitle')");
     const list = source.indexOf('{view === null && (');
-    const card = source.indexOf("t('settingsLegalTitle')");
+    const screens = source.indexOf("{view === 'account' && (");
     expect(list).toBeGreaterThan(-1);
-    expect(card).toBeGreaterThan(list);
-    // Still inside the list, before the first screen opens.
-    expect(card).toBeLessThan(source.indexOf("{view === 'account' && ("));
+    expect(list).toBeLessThan(screens);
+    // LEGAL_LINKS feed the searchable catalog that the list renders.
+    expect(source.indexOf('LEGAL_LINKS.map')).toBeLessThan(screens);
   });
 });
+

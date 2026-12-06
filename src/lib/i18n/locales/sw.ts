@@ -5861,6 +5861,8 @@ const sw: Record<string, string> = {
   "hubStatistics": "Takwimu",
   "hubYourTools": "Zana zako",
   "settingsGroupAccount": "Akaunti yako",
+  "searchSettings": "Tafuta mipangilio...",
+  "settingsSearchEmpty": "Hakuna mpangilio unaolingana na utafutaji huo.",
   "settingsGroupUse": "Jinsi unavyotumia HIMMIH TRIP",
   "dashGreetingMorning": "Habari za asubuhi, {name}",
   "dashGreetingAfternoon": "Habari za mchana, {name}",
