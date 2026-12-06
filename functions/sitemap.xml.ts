@@ -36,6 +36,9 @@
 import { PAGE_UPDATED } from "../src/content/legal/dates";
 import { COUNTRY_PAGE_CODES, countryPagePath } from "../src/lib/countryPaths";
 
+/** Keep in step with CREATOR_EDUCATION_UPDATED in src/lib/creatorEducationSeo.ts. */
+const CREATOR_EDUCATION_UPDATED = "2026-12-06";
+
 interface Env {
   /** Service binding to the backend Worker (see wrangler.jsonc). */
   API: Fetcher;
@@ -54,6 +57,7 @@ const STATIC_ROUTES: { path: string; changefreq: string; priority: string; lastm
   { path: "/privacy", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.privacy },
   { path: "/cookies", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.cookies },
   { path: "/accessibility", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.accessibility },
+  { path: "/creator-education", changefreq: "weekly", priority: "0.7", lastmod: CREATOR_EDUCATION_UPDATED },
 ];
 
 interface SitemapEntry { id?: string; slug?: string; lastmod?: string | null }

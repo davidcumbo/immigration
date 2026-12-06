@@ -280,7 +280,11 @@ function usePageTitle() {
 
   useEffect(() => {
     // An article's page, and a country's, own their head (BlogPage and CountryDetailPage apply it).
-    if (location.pathname.startsWith('/blog/') || location.pathname.startsWith('/countries/')) return undefined;
+    if (
+      location.pathname.startsWith('/blog/')
+      || location.pathname.startsWith('/countries/')
+      || location.pathname === '/creator-education'
+    ) return undefined;
 
     const titleKey = getPageTitleKey(location.pathname);
 
@@ -525,7 +529,7 @@ function AppContent() {
   // with the app) — the one part that queries the database, the Comunidade tab, is not drawn without a
   // session (CountryDetailPage). The bare list, `/countries`, stays behind the login.
   const isPublicRoute =
-    ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/platform', '/investors', '/accessibility', '/']
+    ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/platform', '/investors', '/accessibility', '/creator-education', '/']
       .includes(location.pathname) ||
     ['/specialists/', '/profile/', '/jobs/', '/accommodations/', '/eventos/', '/blog/', '/countries/']
       .some((prefix) => location.pathname.startsWith(prefix)) ||
@@ -660,7 +664,7 @@ function AppContent() {
               <Route path="/people" element={session ? <PeoplePage /> : <Navigate to="/auth" replace />} />
               <Route path="/discover-communities" element={session ? <DiscoverCommunitiesPage /> : <Navigate to="/auth" replace />} />
               <Route path="/creator-explorer" element={session ? <CreatorExplorerPage /> : <Navigate to="/auth" replace />} />
-              <Route path="/creator-education" element={session ? <CreatorEducationPage /> : <Navigate to="/auth" replace />} />
+              <Route path="/creator-education" element={<CreatorEducationPage />} />
               <Route path="/statistics" element={<ScholarshipsPage />} />
               <Route path="/statistics/:id" element={<ScholarshipsPage />} />
               <Route path="/countries/:id" element={<CountryDetailPage />} />

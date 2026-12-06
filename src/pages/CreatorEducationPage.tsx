@@ -8,7 +8,11 @@ import {
   type CreatorEducationSection,
 } from '../content/creatorEducation';
 import { parseInline, plainText } from '../content/legal/inline';
+import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { removeSeoStatic } from '../lib/bootSplash';
+import { applyHeadSeo } from '../lib/pageHead';
+import { buildCreatorEducationHeadSeo } from '../lib/creatorEducationSeo';
 import {
   TEXT_SCALES,
   setTextScale,
@@ -54,11 +58,13 @@ function sectionBlob(section: CreatorEducationSection): string {
 
 /**
  * Specialist / creator training from the hub “Formação de criador” tool.
- * Static content only — no database calls. Reading zoom reuses device vision preferences.
+ * Public + statically prerendered for Google (`creator-education.html`).
  */
 export function CreatorEducationPage() {
   const { language, t } = useLanguage();
-  const guide = CREATOR_EDUCATION[LANGS.has(language) ? (language as CreatorEducationLang) : 'pt'];
+  const { session } = useAuth();
+  const lang = LANGS.has(language) ? (language as CreatorEducationLang) : 'pt';
+  const guide = CREATOR_EDUCATION[lang];
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search.trim().toLocaleLowerCase());
@@ -66,6 +72,15 @@ export function CreatorEducationPage() {
   const [scale, setScale] = useState(textScaleChosen);
 
   useEffect(() => subscribeVisionPreferences(() => setScale(textScaleChosen())), []);
+
+  useEffect(() => {
+    applyHeadSeo(buildCreatorEducationHeadSeo(lang));
+    const frame = requestAnimationFrame(() => requestAnimationFrame(removeSeoStatic));
+    return () => {
+      cancelAnimationFrame(frame);
+      applyHeadSeo(null);
+    };
+  }, [lang]);
 
   const step = Math.max(0, TEXT_SCALES.indexOf(scale));
   const fill = `${(step / (TEXT_SCALES.length - 1)) * 100}%`;
@@ -91,8 +106,9 @@ export function CreatorEducationPage() {
       <div className="ui-shell settings-shell screen-list pb-16">
         <PageHeader
           showOnMobile
-          backTo="/dashboard?section=overview"
+          backTo={session ? '/dashboard?section=overview' : '/'}
           title={t('hubCreatorEducation')}
+          titleAs="p"
           search={{
             open: searchOpen,
             value: search,
@@ -122,7 +138,7 @@ export function CreatorEducationPage() {
               <option value="all">{guide.filterAll}</option>
               {guide.sections.map((section, index) => (
                 <option key={section.id} value={section.id}>
-                  {String(index + 1).padStart(2, '0')} · {section.heading}
+                  {String(index + 1).padStart(2, '0')} · {plainText(section.heading)}
                 </option>
               ))}
             </select>
@@ -156,7 +172,12 @@ export function CreatorEducationPage() {
             <span className="vision-size-value" aria-hidden="true">{percent(scale)}</span>
           </div>
 
-          <p className="creator-edu-lede">{guide.intro}</p>
+          <h1 className="creator-edu-hero">
+            <EduInline source={guide.heroTitle} />
+          </h1>
+          <p className="creator-edu-lede">
+            <EduInline source={guide.intro} />
+          </p>
 
           {visible.length === 0 ? (
             <p className="creator-edu-empty">{guide.emptySearch}</p>
