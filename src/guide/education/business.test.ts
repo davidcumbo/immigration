@@ -26,6 +26,11 @@ function guidePlain(lang: ProductEducationLang): string {
         section.quote ?? '',
         ...section.paragraphs,
         ...(section.examples ?? []),
+        ...(section.tables ?? []).flatMap((table) => [
+          table.caption,
+          ...table.head,
+          ...table.rows.flat(),
+        ]),
         ...(section.items ?? []),
         ...(section.alerts ?? []),
       ]),
@@ -71,7 +76,7 @@ describe('BUSINESS_EDUCATION', () => {
     }
   });
 
-  it('keeps matching paragraph/example/item/alert counts across languages', () => {
+  it('keeps matching paragraph/example/item/alert/table counts across languages', () => {
     const pt = BUSINESS_EDUCATION.pt.sections;
     for (const lang of LANGS) {
       const sections = BUSINESS_EDUCATION[lang].sections;
@@ -79,16 +84,33 @@ describe('BUSINESS_EDUCATION', () => {
       for (let i = 0; i < pt.length; i++) {
         expect(sections[i].paragraphs.length, `${lang} ${pt[i].id} paragraphs`).toBe(pt[i].paragraphs.length);
         expect(sections[i].examples?.length ?? 0, `${lang} ${pt[i].id} examples`).toBe(pt[i].examples?.length ?? 0);
+        expect(sections[i].tables?.length ?? 0, `${lang} ${pt[i].id} tables`).toBe(pt[i].tables?.length ?? 0);
+        const ptTables = pt[i].tables ?? [];
+        const langTables = sections[i].tables ?? [];
+        for (let t = 0; t < ptTables.length; t++) {
+          expect(langTables[t].head.length, `${lang} ${pt[i].id} table ${t} head`).toBe(ptTables[t].head.length);
+          expect(langTables[t].rows.length, `${lang} ${pt[i].id} table ${t} rows`).toBe(ptTables[t].rows.length);
+          for (let r = 0; r < ptTables[t].rows.length; r++) {
+            expect(langTables[t].rows[r].length, `${lang} ${pt[i].id} table ${t} row ${r}`).toBe(
+              ptTables[t].rows[r].length,
+            );
+          }
+        }
         expect(sections[i].items?.length ?? 0, `${lang} ${pt[i].id} items`).toBe(pt[i].items?.length ?? 0);
         expect(sections[i].alerts?.length ?? 0, `${lang} ${pt[i].id} alerts`).toBe(pt[i].alerts?.length ?? 0);
       }
     }
   });
 
-  it('includes plan worked examples and enough plain text per language', () => {
+  it('includes plan worked examples, comparison tables and enough plain text per language', () => {
     for (const lang of LANGS) {
       const plan = BUSINESS_EDUCATION[lang].sections.find((s) => s.id === 'plan');
+      const panfilo = BUSINESS_EDUCATION[lang].sections.find((s) => s.id === 'panfilo');
+      const payments = BUSINESS_EDUCATION[lang].sections.find((s) => s.id === 'payments');
       expect((plan?.examples?.length ?? 0), lang).toBeGreaterThanOrEqual(1);
+      expect((plan?.tables?.length ?? 0), lang).toBeGreaterThanOrEqual(2);
+      expect((panfilo?.tables?.length ?? 0), lang).toBeGreaterThanOrEqual(1);
+      expect((payments?.tables?.length ?? 0), lang).toBeGreaterThanOrEqual(1);
       expect(guidePlain(lang).length, lang).toBeGreaterThan(800);
       expect(guidePlain(lang), lang).not.toMatch(BANNED);
     }

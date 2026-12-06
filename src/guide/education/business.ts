@@ -95,8 +95,9 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         heading: 'Planos Passaport, Trip e VISA',
         quote: 'Os três planos partilham as mesmas capacidades; mudam a **duração** e o **preço em USD**.',
         paragraphs: [
+          'Os **planos da organização** (**Passaport**, **Trip**, **VISA**) são a **assinatura** do **HIMMIH Business**. Não são pacotes de créditos do **Panfilo.ai** (**Starter** / **Growth** / **Scale**) e não são a secção **Passaporte** da **Advocacia**.',
           'Os planos estão em **dólares americanos (USD)** e vendem-se só em business.immitrip.com: **Passaport** **$29** / **1 mês**, **Trip** **$149** / **6 meses**, **VISA** **$249** / **12 meses**.',
-          'Todos incluem até **10 membros** (dono e convites pendentes contam) e até **10 vagas abertas**, mais **Talents** e **Panfilo.ai** para business, quando esses produtos estiverem ligados.',
+          'Todos incluem até **10 membros** (dono e convites pendentes contam) e até **10 vagas abertas**, mais **Talents** e **Panfilo.ai** para business, quando esses produtos estiverem ligados. As **funcionalidades são as mesmas** nos três — muda sobretudo quanto tempo e o custo mensal efectivo.',
           'O **mês grátis** (predefinição: lugares do **Passaport**, **30 dias**) acontece **uma vez por organização** quando a **verificação** ocorre com planos ligados — ou, se já estavas verificado, quando o interruptor de planos liga pela primeira vez.',
           'Quando o plano acaba, **nada é apagado**: a tarefa diária **pausa** as **vagas abertas**. Membros, candidaturas e o pipeline ficam. Renova a tempo se quiseres voltar a abrir.',
         ],
@@ -105,11 +106,34 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**VISA** **$249** em **12 meses** ≈ **$20,75**/mês — o menor custo mensal efectivo entre os três.',
           'Com **mês grátis** (**30 dias**, lugares **Passaport**): usas o produto sem pagar esse mês; depois escolhes **Passaport**, **Trip** ou **VISA** se quiseres continuar.',
         ],
+                tables: [
+          {
+            caption: 'Planos da organização',
+            head: ['Plano', 'Preço (USD)', 'Duração', '≈ / mês'],
+            rows: [
+              ['**Passaport**', '**$29**', '**1 mês**', '**$29**'],
+              ['**Trip**', '**$149**', '**6 meses**', '≈ **$24,83**'],
+              ['**VISA**', '**$249**', '**12 meses**', '≈ **$20,75**'],
+            ],
+          },
+          {
+            caption: 'Não confundir estes nomes',
+            head: ['Nome', 'O que é', 'Onde aparece'],
+            rows: [
+              ['**Passaport**', 'Plano / assinatura da **organização**', 'Página **Plano** do Business'],
+              ['**Starter** / **Growth** / **Scale**', 'Pacotes de **créditos** do **Panfilo.ai**', 'Compra de créditos (depois da mesada)'],
+              ['**Passaporte**', 'Aba da área **Advocacia** (pode ser placeholder)', 'Secção **Advocacia**'],
+            ],
+          },
+        ],
         items: [
           'Compara duração e custo mensal efectivo, não só o preço de etiqueta.',
           'Confirma se o **mês grátis** ainda está disponível na tua organização.',
           'Quem paga precisa de permissão **billing.manage**.',
           'Um pagamento guarda o preço do momento; uma alteração futura de catálogo não muda o que já pagaste.',
+        ],
+        alerts: [
+          '**Passaport** ≠ **Starter**. **Passaport** / **Trip** / **VISA** = plano da organização. **Starter** / **Growth** / **Scale** = pacotes de créditos do **Panfilo.ai** (só depois da mesada). **Passaporte** na Advocacia = secção da área jurídica, não um plano.',
         ],
       },
       {
@@ -173,7 +197,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         paragraphs: [
           'A área **Advocacia** no **HIMMIH Business** reúne o trabalho de escritório ligado a imigração e relocação: chat **Panfilo.ai**, **Sala do Caso** (aprovações humanas) e lista de **Casos**.',
           'Em **Casos** abres processos, checklists e ligações opcionais à conta **HIMMIH TRIP** da pessoa. A **Sala do Caso** é onde confirmas ou rejeitas acções que o assistente preparou — nada de decisões invisíveis só no chat.',
-          'As secções **Passaporte**, **Formulários** e **Clientes** podem ainda aparecer como **espaços reservados** ou avisos de “chega a seguir”: sê honesto com a equipa — usa o que já funciona (**Panfilo.ai**, **Sala do Caso**, **Casos**) e não prometas PDF oficiais automáticos se a mensagem da página disser que o mapeamento ainda chega.',
+          'As secções **Passaporte**, **Formulários** e **Clientes** são **abas da Advocacia** (podem ainda ser **espaços reservados**). **Passaporte** aqui **não** é o plano **Passaport** da organização nem o pacote **Starter** de créditos.',
           'Documentos gerados pelo assistente são **rascunhos para revisão humana**. Um advogado da organização confirma antes de qualquer envio ao cliente ou autoridade.',
         ],
         items: [
@@ -183,21 +207,32 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'Nunca digas ao cliente que um rascunho do assistente já é um acto oficial.',
         ],
         alerts: [
-          '**Passaporte**, **Formulários** e **Clientes** podem estar incompletos. Não inventes funcionalidade: segue o texto da página e a **Sala do Caso**.',
+          '**Passaporte** (Advocacia) ≠ **Passaport** (plano). Se a aba for placeholder, não inventes funcionalidade: segue o texto da página e a **Sala do Caso**.',
         ],
       },
       {
         heading: 'Panfilo.ai para business',
         quote: 'Mesada **partilhada pela organização**; mudanças só com cartão **Confirmar**.',
         paragraphs: [
-          'O **Panfilo.ai** no Business gasta a **mesada da organização** (limites de sessão e semana do plano de IA ligado ao teu plano Business), partilhada pela equipa com permissão `panfilo.use`. Quando a mesada acaba, entram os **créditos** comprados.',
-          'Pacotes de créditos (USD): **Starter** **2500** / **$5**, **Growth** **10000** / **$18**, **Scale** **30000** / **$49**. Compra com faturação (`billing.manage`) numa organização **verificada** com **plano**.',
+          'O **Panfilo.ai** no Business gasta a **mesada da organização** (limites de sessão e semana do plano de IA ligado ao teu plano Business **Passaport** / **Trip** / **VISA**), partilhada pela equipa com permissão `panfilo.use`. Quando a mesada acaba, entram os **créditos** comprados.',
+          '**Starter**, **Growth** e **Scale** **não** são planos da organização. São **pacotes de créditos** (USD) para continuar a usar o **Panfilo.ai** depois da mesada: **Starter** **2500** / **$5**, **Growth** **10000** / **$18**, **Scale** **30000** / **$49**. Compra com faturação (`billing.manage`) numa organização **verificada** que já tem um **plano** activo.',
           'O assistente **lê** o contexto permitido e propõe alterações em **cartões Confirmar** (rascunho de vaga, produto da loja, campanha Ads ligada). Sem confirmação, **não publica** nem cobra anúncios.',
           '**Nunca classifica nem decide sobre pessoas**. Os números de **audiência** só mostram grupos de **≥ 20**, arredondados **para baixo a dezenas** — nunca listas individuais nem `journey_profiles`.',
         ],
         examples: [
-          'Com mesada esgotada, compras **Growth** (**10000** créditos por **$18**) e a equipa continua a conversar na mesma carteira da organização.',
+          'Com mesada esgotada, compras **Growth** (**10000** créditos por **$18**) e a equipa continua a conversar na mesma carteira da organização — o plano continua a ser **Passaport**, **Trip** ou **VISA**, não “Growth”.',
           'O assistente propõe um **DRAFT** de vaga: só depois de tocares **Confirmar** é que o rascunho fica guardado para a equipa rever.',
+        ],
+                tables: [
+          {
+            caption: 'Pacotes de créditos Panfilo.ai (não são planos)',
+            head: ['Pacote', 'Créditos', 'Preço (USD)'],
+            rows: [
+              ['**Starter**', '**2500**', '**$5**'],
+              ['**Growth**', '**10000**', '**$18**'],
+              ['**Scale**', '**30000**', '**$49**'],
+            ],
+          },
         ],
         items: [
           'Explica o pedido com factos da organização, sem dados sensíveis de clientes.',
@@ -207,6 +242,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         ],
         alerts: [
           'O **Panfilo.ai** **não rankeia pessoas**. Se precisares de decidir sobre um candidato, usa o pipeline de **vagas** e julgamento humano.',
+          'Não confundas **Starter** com **Passaport**: um é saldo de conversa; o outro é a assinatura que abre Business.',
         ],
       },
       {
@@ -220,6 +256,16 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         examples: [
           'Escolhes **Trip** (**$149** / **6 meses**) → pedes transferência → referência **HB-…** → pagas e envias comprovativo → staff aprova → `paid_until` / `active_until` avançam **6 meses**.',
           'Com cartão: checkout **HandyPay** (**business_plan**) → regressas a `/plan` → confirmação e webhook registam o pagamento **uma vez**.',
+        ],
+                tables: [
+          {
+            caption: 'Como pagar o plano',
+            head: ['Método', 'Como', 'Quando fica activo'],
+            rows: [
+              ['**Transferência**', 'Referência **HB-…** + comprovativo no suporte', 'Depois da **aprovação** de staff'],
+              ['**Cartão**', '**HandyPay** com purpose **business_plan**', 'Após confirmação / webhook (**uma vez**)'],
+            ],
+          },
         ],
         items: [
           'Copia a referência **HB-…** exactamente na transferência.',
@@ -315,8 +361,9 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         heading: 'Passaport, Trip and VISA plans',
         quote: 'All three plans share the same capabilities; they change **duration** and **USD price**.',
         paragraphs: [
+          'The **organization plans** (**Passaport**, **Trip**, **VISA**) are the **HIMMIH Business subscription**. They are not **Panfilo.ai** credit packs (**Starter** / **Growth** / **Scale**) and not the **Passaporte** tab inside **Advocacia**.',
           'Plans are in **US dollars (USD)** and sold only on business.immitrip.com: **Passaport** **$29** / **1 month**, **Trip** **$149** / **6 months**, **VISA** **$249** / **12 months**.',
-          'All include up to **10 members** (owner and pending invites count) and up to **10 open jobs**, plus **Talents** and **Panfilo.ai** for business when those products are on.',
+          'All include up to **10 members** (owner and pending invites count) and up to **10 open jobs**, plus **Talents** and **Panfilo.ai** for business when those products are on. **Features are the same** across the three — mainly duration and effective monthly cost change.',
           'The **free month** (default: **Passaport** places, **30 days**) happens **once per organization** when **verification** occurs with plans on — or, if you were already verified, when the plans switch first turns on.',
           'When a plan ends, **nothing is deleted**: the daily task **pauses** **open jobs**. Members, applications and the pipeline stay. Renew in time if you want to open again.',
         ],
@@ -325,11 +372,34 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**VISA** **$249** over **12 months** ≈ **$20.75**/month — the lowest effective monthly cost of the three.',
           'With the **free month** (**30 days**, **Passaport** places): you use the product without paying that month; then choose **Passaport**, **Trip** or **VISA** to continue.',
         ],
+                tables: [
+          {
+            caption: 'Organization plans',
+            head: ['Plan', 'Price (USD)', 'Duration', '≈ / month'],
+            rows: [
+              ['**Passaport**', '**$29**', '**1 month**', '**$29**'],
+              ['**Trip**', '**$149**', '**6 months**', '≈ **$24.83**'],
+              ['**VISA**', '**$249**', '**12 months**', '≈ **$20.75**'],
+            ],
+          },
+          {
+            caption: 'Do not mix these names',
+            head: ['Name', 'What it is', 'Where it appears'],
+            rows: [
+              ['**Passaport**', 'Organization **plan** / subscription', 'Business **Plan** page'],
+              ['**Starter** / **Growth** / **Scale**', '**Panfilo.ai** **credit** packs', 'Credit purchase (after the allowance)'],
+              ['**Passaporte**', '**Advocacia** tab (may be a placeholder)', '**Advocacia** section'],
+            ],
+          },
+        ],
         items: [
           'Compare duration and effective monthly cost, not only the sticker price.',
           'Check whether the **free month** is still available for your organization.',
           'Whoever pays needs **billing.manage**.',
           'A payment keeps the price of that moment; a later catalogue change does not alter what you already paid.',
+        ],
+        alerts: [
+          '**Passaport** ≠ **Starter**. **Passaport** / **Trip** / **VISA** = organization plan. **Starter** / **Growth** / **Scale** = **Panfilo.ai** credit packs (only after the allowance). **Passaporte** in Advocacia = a legal-area tab, not a plan.',
         ],
       },
       {
@@ -393,7 +463,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         paragraphs: [
           'The **Advocacia** area on **HIMMIH Business** gathers office work for immigration and relocation: **Panfilo.ai** chat, **Sala do Caso** (human approvals) and the **Casos** list.',
           'In **Casos** you open matters, checklists and optional links to the person’s **HIMMIH TRIP** account. **Sala do Caso** is where you confirm or reject actions the assistant prepared — no invisible decisions only in chat.',
-          '**Passaporte**, **Formulários** and **Clientes** may still appear as **placeholders** or “coming next” notices: be honest with the team — use what already works (**Panfilo.ai**, **Sala do Caso**, **Casos**) and do not promise automatic official PDFs if the page says mapping still arrives later.',
+          '**Passaporte**, **Formulários** and **Clientes** are **Advocacia tabs** (they may still be **placeholders**). **Passaporte** here is **not** the **Passaport** organization plan and **not** the **Starter** credit pack.',
           'Documents the assistant produces are **drafts for human review**. A lawyer in the organization confirms before any send to a client or authority.',
         ],
         items: [
@@ -403,21 +473,32 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'Never tell a client that an assistant draft is already an official act.',
         ],
         alerts: [
-          '**Passaporte**, **Formulários** and **Clientes** may be incomplete. Do not invent features: follow the page text and **Sala do Caso**.',
+          '**Passaporte** (Advocacia) ≠ **Passaport** (plan). If the tab is a placeholder, do not invent features: follow the page text and **Sala do Caso**.',
         ],
       },
       {
         heading: 'Panfilo.ai for business',
         quote: 'Allowance **shared by the organization**; changes only with a **Confirm** card.',
         paragraphs: [
-          '**Panfilo.ai** on Business spends the **organization allowance** (session and weekly limits from the AI plan tied to your Business plan), shared by the team with `panfilo.use`. When the allowance ends, purchased **credits** pay.',
-          'Credit packs (USD): **Starter** **2500** / **$5**, **Growth** **10000** / **$18**, **Scale** **30000** / **$49**. Buy with billing (`billing.manage`) in a **verified** organization with a **plan**.',
+          '**Panfilo.ai** on Business spends the **organization allowance** (session and weekly limits from the AI plan tied to your Business plan **Passaport** / **Trip** / **VISA**), shared by the team with `panfilo.use`. When the allowance ends, purchased **credits** pay.',
+          '**Starter**, **Growth** and **Scale** are **not** organization plans. They are **credit packs** (USD) to keep using **Panfilo.ai** after the allowance: **Starter** **2500** / **$5**, **Growth** **10000** / **$18**, **Scale** **30000** / **$49**. Buy with billing (`billing.manage`) in a **verified** organization that already has an active **plan**.',
           'The assistant **reads** allowed context and proposes changes on **Confirm** cards (job draft, shop product, linked Ads campaign). Without confirmation it **does not publish** or charge ads.',
           'It **never ranks or decides about people**. **Audience** figures only show groups of **≥ 20**, rounded **down to tens** — never individual lists or `journey_profiles`.',
         ],
         examples: [
-          'With the allowance exhausted, you buy **Growth** (**10000** credits for **$18**) and the team keeps chatting on the same organization wallet.',
+          'With the allowance exhausted, you buy **Growth** (**10000** credits for **$18**) and the team keeps chatting on the same organization wallet — the plan remains **Passaport**, **Trip** or **VISA**, not “Growth”.',
           'The assistant proposes a job **DRAFT**: only after you tap **Confirm** is the draft saved for the team to review.',
+        ],
+                tables: [
+          {
+            caption: 'Panfilo.ai credit packs (not plans)',
+            head: ['Pack', 'Credits', 'Price (USD)'],
+            rows: [
+              ['**Starter**', '**2500**', '**$5**'],
+              ['**Growth**', '**10000**', '**$18**'],
+              ['**Scale**', '**30000**', '**$49**'],
+            ],
+          },
         ],
         items: [
           'Explain the request with organization facts, without sensitive client data.',
@@ -427,6 +508,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         ],
         alerts: [
           '**Panfilo.ai** **does not rank people**. If you must decide on a candidate, use the **jobs** pipeline and human judgment.',
+          'Do not confuse **Starter** with **Passaport**: one is conversation balance; the other is the subscription that opens Business.',
         ],
       },
       {
@@ -440,6 +522,16 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         examples: [
           'You choose **Trip** (**$149** / **6 months**) → request transfer → **HB-…** reference → pay and send proof → staff approves → `paid_until` / `active_until` advance **6 months**.',
           'With card: **HandyPay** checkout (**business_plan**) → return to `/plan` → confirmation and webhook record the payment **once**.',
+        ],
+                tables: [
+          {
+            caption: 'How to pay for the plan',
+            head: ['Method', 'How', 'When it activates'],
+            rows: [
+              ['**Bank transfer**', '**HB-…** reference + proof in support', 'After staff **approval**'],
+              ['**Card**', '**HandyPay** with purpose **business_plan**', 'After confirmation / webhook (**once**)'],
+            ],
+          },
         ],
         items: [
           'Copy the **HB-…** reference exactly on the transfer.',
@@ -535,8 +627,9 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         heading: 'Planes Passaport, Trip y VISA',
         quote: 'Los tres planes comparten las mismas capacidades; cambian la **duración** y el **precio en USD**.',
         paragraphs: [
+          'Los **planes de la organización** (**Passaport**, **Trip**, **VISA**) son la **suscripción** de **HIMMIH Business**. No son paquetes de créditos de **Panfilo.ai** (**Starter** / **Growth** / **Scale**) ni la pestaña **Passaporte** de **Advocacia**.',
           'Los planes están en **dólares estadounidenses (USD)** y se venden solo en business.immitrip.com: **Passaport** **$29** / **1 mes**, **Trip** **$149** / **6 meses**, **VISA** **$249** / **12 meses**.',
-          'Todos incluyen hasta **10 miembros** (el dueño y las invitaciones pendientes cuentan) y hasta **10 vacantes abiertas**, más **Talents** y **Panfilo.ai** para business cuando esos productos estén activos.',
+          'Todos incluyen hasta **10 miembros** (el dueño y las invitaciones pendientes cuentan) y hasta **10 vacantes abiertas**, más **Talents** y **Panfilo.ai** para business cuando esos productos estén activos. Las **funcionalidades son las mismas** en los tres — cambia sobre todo la duración y el coste mensual efectivo.',
           'El **mes gratis** (predeterminado: plazas **Passaport**, **30 días**) ocurre **una vez por organización** cuando la **verificación** sucede con planes activos — o, si ya estabas verificado, cuando el interruptor de planes se enciende por primera vez.',
           'Cuando el plan termina, **nada se borra**: la tarea diaria **pausa** las **vacantes abiertas**. Miembros, candidaturas y el pipeline permanecen. Renueva a tiempo si quieres volver a abrir.',
         ],
@@ -545,11 +638,34 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**VISA** **$249** en **12 meses** ≈ **$20,75**/mes — el menor coste mensual efectivo de los tres.',
           'Con el **mes gratis** (**30 días**, plazas **Passaport**): usas el producto sin pagar ese mes; luego eliges **Passaport**, **Trip** o **VISA** si quieres continuar.',
         ],
+                tables: [
+          {
+            caption: 'Planes de la organización',
+            head: ['Plan', 'Precio (USD)', 'Duración', '≈ / mes'],
+            rows: [
+              ['**Passaport**', '**$29**', '**1 mes**', '**$29**'],
+              ['**Trip**', '**$149**', '**6 meses**', '≈ **$24,83**'],
+              ['**VISA**', '**$249**', '**12 meses**', '≈ **$20,75**'],
+            ],
+          },
+          {
+            caption: 'No confundas estos nombres',
+            head: ['Nombre', 'Qué es', 'Dónde aparece'],
+            rows: [
+              ['**Passaport**', 'Plan / suscripción de la **organización**', 'Página **Plan** de Business'],
+              ['**Starter** / **Growth** / **Scale**', 'Paquetes de **créditos** de **Panfilo.ai**', 'Compra de créditos (tras la asignación)'],
+              ['**Passaporte**', 'Pestaña de **Advocacia** (puede ser placeholder)', 'Sección **Advocacia**'],
+            ],
+          },
+        ],
         items: [
           'Compara duración y coste mensual efectivo, no solo el precio de etiqueta.',
           'Confirma si el **mes gratis** sigue disponible en tu organización.',
           'Quien paga necesita permiso **billing.manage**.',
           'Un pago guarda el precio del momento; un cambio futuro de catálogo no altera lo ya pagado.',
+        ],
+        alerts: [
+          '**Passaport** ≠ **Starter**. **Passaport** / **Trip** / **VISA** = plan de la organización. **Starter** / **Growth** / **Scale** = paquetes de créditos de **Panfilo.ai** (solo tras la asignación). **Passaporte** en Advocacia = pestaña del área jurídica, no un plan.',
         ],
       },
       {
@@ -613,7 +729,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         paragraphs: [
           'El área **Advocacia** en **HIMMIH Business** reúne el trabajo de despacho ligado a inmigración y reubicación: chat **Panfilo.ai**, **Sala do Caso** (aprobaciones humanas) y lista de **Casos**.',
           'En **Casos** abres procesos, checklists y vínculos opcionales a la cuenta **HIMMIH TRIP** de la persona. La **Sala do Caso** es donde confirmas o rechazas acciones que el asistente preparó — nada de decisiones invisibles solo en el chat.',
-          'Las secciones **Passaporte**, **Formulários** y **Clientes** pueden aparecer aún como **marcadores de posición** o avisos de “llega después”: sé honesto con el equipo — usa lo que ya funciona (**Panfilo.ai**, **Sala do Caso**, **Casos**) y no prometas PDF oficiales automáticos si la página dice que el mapeo aún llega.',
+          'Las secciones **Passaporte**, **Formulários** y **Clientes** son **pestañas de Advocacia** (pueden seguir siendo **marcadores de posición**). **Passaporte** aquí **no** es el plan **Passaport** de la organización ni el paquete de créditos **Starter**.',
           'Los documentos que produce el asistente son **borradores para revisión humana**. Un abogado de la organización confirma antes de cualquier envío al cliente o a la autoridad.',
         ],
         items: [
@@ -623,21 +739,32 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'Nunca digas al cliente que un borrador del asistente ya es un acto oficial.',
         ],
         alerts: [
-          '**Passaporte**, **Formulários** y **Clientes** pueden estar incompletos. No inventes funcionalidad: sigue el texto de la página y la **Sala do Caso**.',
+          '**Passaporte** (Advocacia) ≠ **Passaport** (plan). Si la pestaña es placeholder, no inventes funcionalidad: sigue el texto de la página y la **Sala do Caso**.',
         ],
       },
       {
         heading: 'Panfilo.ai para business',
         quote: 'Asignación **compartida por la organización**; cambios solo con tarjeta **Confirmar**.',
         paragraphs: [
-          '**Panfilo.ai** en Business gasta la **asignación de la organización** (límites de sesión y semana del plan de IA ligado a tu plan Business), compartida por el equipo con permiso `panfilo.use`. Cuando se agota, entran los **créditos** comprados.',
-          'Paquetes de créditos (USD): **Starter** **2500** / **$5**, **Growth** **10000** / **$18**, **Scale** **30000** / **$49**. Compra con facturación (`billing.manage`) en una organización **verificada** con **plan**.',
+          '**Panfilo.ai** en Business gasta la **asignación de la organización** (límites de sesión y semana del plan de IA ligado a tu plan Business **Passaport** / **Trip** / **VISA**), compartida por el equipo con permiso `panfilo.use`. Cuando se agota, entran los **créditos** comprados.',
+          '**Starter**, **Growth** y **Scale** **no** son planes de la organización. Son **paquetes de créditos** (USD) para seguir usando **Panfilo.ai** tras la asignación: **Starter** **2500** / **$5**, **Growth** **10000** / **$18**, **Scale** **30000** / **$49**. Compra con facturación (`billing.manage`) en una organización **verificada** que ya tenga un **plan** activo.',
           'El asistente **lee** el contexto permitido y propone cambios en **tarjetas Confirmar** (borrador de vacante, producto de la tienda, campaña Ads vinculada). Sin confirmación, **no publica** ni cobra anuncios.',
           '**Nunca clasifica ni decide sobre personas**. Los números de **audiencia** solo muestran grupos de **≥ 20**, redondeados **hacia abajo a decenas** — nunca listas individuales ni `journey_profiles`.',
         ],
         examples: [
-          'Con la asignación agotada, compras **Growth** (**10000** créditos por **$18**) y el equipo sigue conversando en la misma cartera de la organización.',
+          'Con la asignación agotada, compras **Growth** (**10000** créditos por **$18**) y el equipo sigue conversando en la misma cartera de la organización — el plan sigue siendo **Passaport**, **Trip** o **VISA**, no “Growth”.',
           'El asistente propone un **DRAFT** de vacante: solo después de tocar **Confirmar** el borrador queda guardado para que el equipo lo revise.',
+        ],
+                tables: [
+          {
+            caption: 'Paquetes de créditos Panfilo.ai (no son planes)',
+            head: ['Paquete', 'Créditos', 'Precio (USD)'],
+            rows: [
+              ['**Starter**', '**2500**', '**$5**'],
+              ['**Growth**', '**10000**', '**$18**'],
+              ['**Scale**', '**30000**', '**$49**'],
+            ],
+          },
         ],
         items: [
           'Explica el pedido con hechos de la organización, sin datos sensibles de clientes.',
@@ -647,6 +774,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         ],
         alerts: [
           '**Panfilo.ai** **no rankea personas**. Si debes decidir sobre un candidato, usa el pipeline de **vacantes** y el juicio humano.',
+          'No confundas **Starter** con **Passaport**: uno es saldo de conversación; el otro es la suscripción que abre Business.',
         ],
       },
       {
@@ -660,6 +788,16 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         examples: [
           'Eliges **Trip** (**$149** / **6 meses**) → pides transferencia → referencia **HB-…** → pagas y envías comprobante → el personal aprueba → `paid_until` / `active_until` avanzan **6 meses**.',
           'Con tarjeta: checkout **HandyPay** (**business_plan**) → vuelves a `/plan` → confirmación y webhook registran el pago **una vez**.',
+        ],
+                tables: [
+          {
+            caption: 'Cómo pagar el plan',
+            head: ['Método', 'Cómo', 'Cuándo se activa'],
+            rows: [
+              ['**Transferencia**', 'Referencia **HB-…** + comprobante en soporte', 'Tras la **aprobación** del personal'],
+              ['**Tarjeta**', '**HandyPay** con purpose **business_plan**', 'Tras confirmación / webhook (**una vez**)'],
+            ],
+          },
         ],
         items: [
           'Copia la referencia **HB-…** exactamente en la transferencia.',
@@ -755,8 +893,9 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         heading: 'Forfaits Passaport, Trip et VISA',
         quote: 'Les trois forfaits partagent les mêmes capacités ; changent la **durée** et le **prix en USD**.',
         paragraphs: [
+          'Les **forfaits de l’organisation** (**Passaport**, **Trip**, **VISA**) sont l’**abonnement** **HIMMIH Business**. Ce ne sont pas les packs de crédits **Panfilo.ai** (**Starter** / **Growth** / **Scale**) ni l’onglet **Passaporte** d’**Advocacia**.',
           'Les forfaits sont en **dollars américains (USD)** et vendus uniquement sur business.immitrip.com : **Passaport** **$29** / **1 mois**, **Trip** **$149** / **6 mois**, **VISA** **$249** / **12 mois**.',
-          'Tous incluent jusqu’à **10 membres** (propriétaire et invitations en attente compris) et jusqu’à **10 offres ouvertes**, plus **Talents** et **Panfilo.ai** pour business lorsque ces produits sont actifs.',
+          'Tous incluent jusqu’à **10 membres** (propriétaire et invitations en attente compris) et jusqu’à **10 offres ouvertes**, plus **Talents** et **Panfilo.ai** pour business lorsque ces produits sont actifs. Les **fonctionnalités sont les mêmes** pour les trois — changent surtout la durée et le coût mensuel effectif.',
           'Le **mois gratuit** (par défaut : places **Passaport**, **30 jours**) a lieu **une fois par organisation** quand la **vérification** survient avec les forfaits activés — ou, si vous étiez déjà vérifié, quand l’interrupteur des forfaits s’allume pour la première fois.',
           'Quand le forfait se termine, **rien n’est supprimé** : la tâche quotidienne **met en pause** les **offres ouvertes**. Membres, candidatures et pipeline restent. Renouvelez à temps si vous voulez rouvrir.',
         ],
@@ -765,11 +904,34 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**VISA** **$249** sur **12 mois** ≈ **$20,75**/mois — le plus bas coût mensuel effectif des trois.',
           'Avec le **mois gratuit** (**30 jours**, places **Passaport**) : vous utilisez le produit sans payer ce mois-là ; puis choisissez **Passaport**, **Trip** ou **VISA** pour continuer.',
         ],
+                tables: [
+          {
+            caption: 'Forfaits de l’organisation',
+            head: ['Forfait', 'Prix (USD)', 'Durée', '≈ / mois'],
+            rows: [
+              ['**Passaport**', '**$29**', '**1 mois**', '**$29**'],
+              ['**Trip**', '**$149**', '**6 mois**', '≈ **$24,83**'],
+              ['**VISA**', '**$249**', '**12 mois**', '≈ **$20,75**'],
+            ],
+          },
+          {
+            caption: 'Ne pas confondre ces noms',
+            head: ['Nom', 'Ce que c’est', 'Où ça apparaît'],
+            rows: [
+              ['**Passaport**', 'Forfait / abonnement de l’**organisation**', 'Page **Forfait** de Business'],
+              ['**Starter** / **Growth** / **Scale**', 'Packs de **crédits** **Panfilo.ai**', 'Achat de crédits (après l’allocation)'],
+              ['**Passaporte**', 'Onglet **Advocacia** (peut être un placeholder)', 'Section **Advocacia**'],
+            ],
+          },
+        ],
         items: [
           'Comparez durée et coût mensuel effectif, pas seulement le prix affiché.',
           'Vérifiez si le **mois gratuit** est encore disponible pour votre organisation.',
           'Qui paie a besoin de **billing.manage**.',
           'Un paiement conserve le prix du moment ; un changement futur de catalogue ne modifie pas ce qui est déjà payé.',
+        ],
+        alerts: [
+          '**Passaport** ≠ **Starter**. **Passaport** / **Trip** / **VISA** = forfait de l’organisation. **Starter** / **Growth** / **Scale** = packs de crédits **Panfilo.ai** (seulement après l’allocation). **Passaporte** dans Advocacia = onglet de la zone juridique, pas un forfait.',
         ],
       },
       {
@@ -833,7 +995,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         paragraphs: [
           'La zone **Advocacia** sur **HIMMIH Business** rassemble le travail de cabinet lié à l’immigration et à la relocalisation : chat **Panfilo.ai**, **Sala do Caso** (approbations humaines) et liste des **Casos**.',
           'Dans **Casos** vous ouvrez des dossiers, checklists et liens optionnels au compte **HIMMIH TRIP** de la personne. La **Sala do Caso** est où vous confirmez ou refusez les actions préparées par l’assistant — pas de décisions invisibles seulement dans le chat.',
-          'Les sections **Passaporte**, **Formulários** et **Clientes** peuvent encore apparaître comme **espaces réservés** ou avis « arrive ensuite » : soyez honnête avec l’équipe — utilisez ce qui fonctionne déjà (**Panfilo.ai**, **Sala do Caso**, **Casos**) et ne promettez pas de PDF officiels automatiques si la page dit que le mappage arrive plus tard.',
+          'Les sections **Passaporte**, **Formulários** et **Clientes** sont des **onglets d’Advocacia** (elles peuvent encore être des **espaces réservés**). **Passaporte** ici n’est **pas** le forfait **Passaport** de l’organisation ni le pack de crédits **Starter**.',
           'Les documents produits par l’assistant sont des **brouillons pour revue humaine**. Un avocat de l’organisation confirme avant tout envoi au client ou à l’autorité.',
         ],
         items: [
@@ -843,21 +1005,32 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'Ne dites jamais au client qu’un brouillon de l’assistant est déjà un acte officiel.',
         ],
         alerts: [
-          '**Passaporte**, **Formulários** et **Clientes** peuvent être incomplets. N’inventez pas de fonctionnalités : suivez le texte de la page et la **Sala do Caso**.',
+          '**Passaporte** (Advocacia) ≠ **Passaport** (forfait). Si l’onglet est un placeholder, n’inventez pas de fonctionnalités : suivez le texte de la page et la **Sala do Caso**.',
         ],
       },
       {
         heading: 'Panfilo.ai pour business',
         quote: 'Allocation **partagée par l’organisation** ; changements seulement avec une carte **Confirmer**.',
         paragraphs: [
-          '**Panfilo.ai** sur Business dépense l’**allocation de l’organisation** (limites de session et de semaine du forfait IA lié à votre forfait Business), partagée par l’équipe avec `panfilo.use`. Quand l’allocation est épuisée, les **crédits** achetés prennent le relais.',
-          'Packs de crédits (USD) : **Starter** **2500** / **$5**, **Growth** **10000** / **$18**, **Scale** **30000** / **$49**. Achetez avec la facturation (`billing.manage`) dans une organisation **vérifiée** avec **forfait**.',
+          '**Panfilo.ai** sur Business dépense l’**allocation de l’organisation** (limites de session et de semaine du forfait IA lié à votre forfait Business **Passaport** / **Trip** / **VISA**), partagée par l’équipe avec `panfilo.use`. Quand l’allocation est épuisée, les **crédits** achetés prennent le relais.',
+          '**Starter**, **Growth** et **Scale** ne sont **pas** des forfaits d’organisation. Ce sont des **packs de crédits** (USD) pour continuer **Panfilo.ai** après l’allocation : **Starter** **2500** / **$5**, **Growth** **10000** / **$18**, **Scale** **30000** / **$49**. Achetez avec la facturation (`billing.manage`) dans une organisation **vérifiée** qui a déjà un **forfait** actif.',
           'L’assistant **lit** le contexte autorisé et propose des changements sur des **cartes Confirmer** (brouillon d’offre, produit boutique, campagne Ads liée). Sans confirmation, il **ne publie pas** et ne facture pas les annonces.',
           'Il **ne classe jamais et ne décide jamais sur des personnes**. Les chiffres d’**audience** ne montrent que des groupes de **≥ 20**, arrondis **vers le bas à la dizaine** — jamais de listes individuelles ni `journey_profiles`.',
         ],
         examples: [
-          'Allocation épuisée : vous achetez **Growth** (**10000** crédits pour **$18**) et l’équipe continue sur le même portefeuille de l’organisation.',
+          'Allocation épuisée : vous achetez **Growth** (**10000** crédits pour **$18**) et l’équipe continue sur le même portefeuille de l’organisation — le forfait reste **Passaport**, **Trip** ou **VISA**, pas « Growth ».',
           'L’assistant propose un **DRAFT** d’offre : seulement après **Confirmer** le brouillon est enregistré pour revue par l’équipe.',
+        ],
+                tables: [
+          {
+            caption: 'Packs de crédits Panfilo.ai (pas des forfaits)',
+            head: ['Pack', 'Crédits', 'Prix (USD)'],
+            rows: [
+              ['**Starter**', '**2500**', '**$5**'],
+              ['**Growth**', '**10000**', '**$18**'],
+              ['**Scale**', '**30000**', '**$49**'],
+            ],
+          },
         ],
         items: [
           'Expliquez la demande avec des faits d’organisation, sans données sensibles de clients.',
@@ -867,6 +1040,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         ],
         alerts: [
           '**Panfilo.ai** **ne classe pas les personnes**. Pour décider d’un candidat, utilisez le pipeline des **offres** et le jugement humain.',
+          'Ne confondez pas **Starter** avec **Passaport** : l’un est un solde de conversation ; l’autre est l’abonnement qui ouvre Business.',
         ],
       },
       {
@@ -880,6 +1054,16 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         examples: [
           'Vous choisissez **Trip** (**$149** / **6 mois**) → demandez un virement → référence **HB-…** → payez et envoyez la preuve → le personnel approuve → `paid_until` / `active_until` avancent de **6 mois**.',
           'Avec carte : checkout **HandyPay** (**business_plan**) → retour à `/plan` → confirmation et webhook enregistrent le paiement **une fois**.',
+        ],
+                tables: [
+          {
+            caption: 'Comment payer le forfait',
+            head: ['Méthode', 'Comment', 'Quand ça s’active'],
+            rows: [
+              ['**Virement**', 'Référence **HB-…** + preuve dans le support', 'Après **approbation** du personnel'],
+              ['**Carte**', '**HandyPay** avec purpose **business_plan**', 'Après confirmation / webhook (**une fois**)'],
+            ],
+          },
         ],
         items: [
           'Copiez la référence **HB-…** exactement sur le virement.',
@@ -975,8 +1159,9 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         heading: 'Mipango Passaport, Trip na VISA',
         quote: 'Mipango mitatu inashiriki uwezo ule ule; inabadilisha **muda** na **bei ya USD**.',
         paragraphs: [
+          '**Mipango ya shirika** (**Passaport**, **Trip**, **VISA**) ni **usajili** wa **HIMMIH Business**. Si vifurushi vya kredit vya **Panfilo.ai** (**Starter** / **Growth** / **Scale**) wala kichupo cha **Passaporte** ndani ya **Advocacia**.',
           'Mipango iko kwa **dola za Marekani (USD)** na inauzwa tu kwenye business.immitrip.com: **Passaport** **$29** / **mwezi 1**, **Trip** **$149** / **miezi 6**, **VISA** **$249** / **miezi 12**.',
-          'Zote zinajumuisha hadi **wanachama 10** (mmiliki na mialiko inayosubiri inahesabiwa) na hadi **kazi 10 zilizo wazi**, pamoja na **Talents** na **Panfilo.ai** kwa business bidhaa hizo zikiwa zimewashwa.',
+          'Zote zinajumuisha hadi **wanachama 10** (mmiliki na mialiko inayosubiri inahesabiwa) na hadi **kazi 10 zilizo wazi**, pamoja na **Talents** na **Panfilo.ai** kwa business bidhaa hizo zikiwa zimewashwa. **Vipengele ni sawa** kwa tatu — kinachobadilika hasa ni muda na gharama halisi ya mwezi.',
           '**Mwezi wa bure** (chaguo-msingi: nafasi za **Passaport**, **siku 30**) hutokea **mara moja kwa shirika** **uthibitisho** unapotokea mipango ikiwa imewashwa — au, ikiwa tayari umethibitishwa, swichi ya mipango inapowashwa mara ya kwanza.',
           'Mpango unapoisha, **hakuna kinachofutwa**: kazi ya kila siku **inasitisha** **kazi zilizo wazi**. Wanachama, maombi na bomba vinabaki. Sasisha kwa wakati ukitaka kufungua tena.',
         ],
@@ -985,11 +1170,34 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**VISA** **$249** kwa **miezi 12** ≈ **$20.75**/mwezi — gharama ya chini zaidi kwa mwezi kati ya tatu.',
           'Ukiwa na **mwezi wa bure** (**siku 30**, nafasi za **Passaport**): unatumia bidhaa bila kulipa mwezi huo; kisha chagua **Passaport**, **Trip** au **VISA** kuendelea.',
         ],
+                tables: [
+          {
+            caption: 'Mipango ya shirika',
+            head: ['Mpango', 'Bei (USD)', 'Muda', '≈ / mwezi'],
+            rows: [
+              ['**Passaport**', '**$29**', '**mwezi 1**', '**$29**'],
+              ['**Trip**', '**$149**', '**miezi 6**', '≈ **$24.83**'],
+              ['**VISA**', '**$249**', '**miezi 12**', '≈ **$20.75**'],
+            ],
+          },
+          {
+            caption: 'Usichanganye majina haya',
+            head: ['Jina', 'Ni nini', 'Inaonekana wapi'],
+            rows: [
+              ['**Passaport**', 'Mpango / usajili wa **shirika**', 'Ukurasa wa **Mpango** wa Business'],
+              ['**Starter** / **Growth** / **Scale**', 'Vifurushi vya **kredit** vya **Panfilo.ai**', 'Ununuzi wa kredit (baada ya mgao)'],
+              ['**Passaporte**', 'Kichupo cha **Advocacia** (kinaweza kuwa placeholder)', 'Sehemu ya **Advocacia**'],
+            ],
+          },
+        ],
         items: [
           'Linganisha muda na gharama halisi ya mwezi, si bei ya lebo tu.',
           'Thibitisha kama **mwezi wa bure** bado unapatikana kwa shirika lako.',
           'Anayelipa anahitaji **billing.manage**.',
           'Malipo huhifadhi bei ya wakati huo; mabadiliko ya baadaye ya katalogi hayabadilishi ulicholipa.',
+        ],
+        alerts: [
+          '**Passaport** ≠ **Starter**. **Passaport** / **Trip** / **VISA** = mpango wa shirika. **Starter** / **Growth** / **Scale** = vifurushi vya kredit vya **Panfilo.ai** (baada ya mgao tu). **Passaporte** katika Advocacia = kichupo cha eneo la kisheria, si mpango.',
         ],
       },
       {
@@ -1053,7 +1261,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         paragraphs: [
           'Eneo la **Advocacia** kwenye **HIMMIH Business** linakusanya kazi ya ofisi ya uhamiaji na uhamishaji: gumzo la **Panfilo.ai**, **Sala do Caso** (idhini za binadamu) na orodha ya **Casos**.',
           'Katika **Casos** unafungua kesi, orodha za ukaguzi na viungo vya hiari kwa akaunti ya **HIMMIH TRIP** ya mtu. **Sala do Caso** ndipo unathibitisha au kukataa vitendo vilivyotayarishwa na msaidizi — hakuna maamuzi yasiyoonekana katika gumzo pekee.',
-          'Sehemu za **Passaporte**, **Formulários** na **Clientes** zinaweza bado kuonekana kama **nafasi zilizohifadhiwa** au arifa za “zinakuja baadaye”: kuwa mwaminifu kwa timu — tumia kinachofanya kazi tayari (**Panfilo.ai**, **Sala do Caso**, **Casos**) na usiahidi PDF rasmi za kiotomatiki ukurasa ukisema ramani bado inakuja.',
+          'Sehemu za **Passaporte**, **Formulários** na **Clientes** ni **vichupo vya Advocacia** (vinaweza bado kuwa **nafasi zilizohifadhiwa**). **Passaporte** hapa **si** mpango wa shirika **Passaport** wala kifurushi cha kredit **Starter**.',
           'Nyaraka zinazotengenezwa na msaidizi ni **rasimu kwa ukaguzi wa binadamu**. Wakili wa shirika anathibitisha kabla ya kutuma kwa mteja au mamlaka.',
         ],
         items: [
@@ -1063,21 +1271,32 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'Usimwambie mteja kwamba rasimu ya msaidizi tayari ni tendo rasmi.',
         ],
         alerts: [
-          '**Passaporte**, **Formulários** na **Clientes** zinaweza kuwa hazijakamilika. Usibuni vipengele: fuata maandishi ya ukurasa na **Sala do Caso**.',
+          '**Passaporte** (Advocacia) ≠ **Passaport** (mpango). Kichupo kikiwa placeholder, usibuni vipengele: fuata maandishi ya ukurasa na **Sala do Caso**.',
         ],
       },
       {
         heading: 'Panfilo.ai kwa business',
         quote: 'Mgao **unaoshirikiwa na shirika**; mabadiliko tu kwa kadi ya **Confirm**.',
         paragraphs: [
-          '**Panfilo.ai** kwenye Business hutumia **mgao wa shirika** (mipaka ya kikao na wiki kutoka mpango wa AI uliounganishwa na mpango wako wa Business), unaoshirikiwa na timu yenye `panfilo.use`. Mgao ukiisha, **kredit** zilizonunuliwa zinalipa.',
-          'Vifurushi vya kredit (USD): **Starter** **2500** / **$5**, **Growth** **10000** / **$18**, **Scale** **30000** / **$49**. Nunua kwa bili (`billing.manage`) katika shirika **lililothibitishwa** lenye **mpango**.',
+          '**Panfilo.ai** kwenye Business hutumia **mgao wa shirika** (mipaka ya kikao na wiki kutoka mpango wa AI uliounganishwa na mpango wako wa Business **Passaport** / **Trip** / **VISA**), unaoshirikiwa na timu yenye `panfilo.use`. Mgao ukiisha, **kredit** zilizonunuliwa zinalipa.',
+          '**Starter**, **Growth** na **Scale** **si** mipango ya shirika. Ni **vifurushi vya kredit** (USD) kuendelea kutumia **Panfilo.ai** baada ya mgao: **Starter** **2500** / **$5**, **Growth** **10000** / **$18**, **Scale** **30000** / **$49**. Nunua kwa bili (`billing.manage`) katika shirika **lililothibitishwa** ambalo tayari lina **mpango** hai.',
           'Msaidizi **anasoma** muktadha unaoruhusiwa na anapendekeza mabadiliko kwenye **kadi za Confirm** (rasimu ya kazi, bidhaa ya duka, kampeni ya Ads iliyounganishwa). Bila uthibitisho, **hachapishi** wala kutoza matangazo.',
           '**Kamwe haorodheshi wala kuamua kuhusu watu**. Takwimu za **hadhira** zinaonyesha tu vikundi vya **≥ 20**, vilivyozungushwa **chini hadi makumi** — kamwe orodha binafsi wala `journey_profiles`.',
         ],
         examples: [
-          'Mgao ukiisha, unanunua **Growth** (**kredit 10000** kwa **$18**) na timu inaendelea kuzungumza kwenye pochi ile ile ya shirika.',
+          'Mgao ukiisha, unanunua **Growth** (**kredit 10000** kwa **$18**) na timu inaendelea kuzungumza kwenye pochi ile ile ya shirika — mpango unabaki **Passaport**, **Trip** au **VISA**, si “Growth”.',
           'Msaidizi anapendekeza **DRAFT** ya kazi: baada tu ya kugusa **Confirm** rasimu inahifadhiwa timu iikague.',
+        ],
+                tables: [
+          {
+            caption: 'Vifurushi vya kredit vya Panfilo.ai (si mipango)',
+            head: ['Kifurushi', 'Kredit', 'Bei (USD)'],
+            rows: [
+              ['**Starter**', '**2500**', '**$5**'],
+              ['**Growth**', '**10000**', '**$18**'],
+              ['**Scale**', '**30000**', '**$49**'],
+            ],
+          },
         ],
         items: [
           'Eleza ombi kwa ukweli wa shirika, bila data nyeti za wateja.',
@@ -1087,6 +1306,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         ],
         alerts: [
           '**Panfilo.ai** **haorodheshi watu**. Ukihitaji kuamua kuhusu mgombeaji, tumia bomba la **kazi** na hukumu ya binadamu.',
+          'Usichanganye **Starter** na **Passaport**: moja ni salio la mazungumzo; nyingine ni usajili unaofungua Business.',
         ],
       },
       {
@@ -1100,6 +1320,16 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         examples: [
           'Unachagua **Trip** (**$149** / **miezi 6**) → omba uhamisho → rejea **HB-…** → lipa na tuma uthibitisho → wafanyakazi wanaidhinisha → `paid_until` / `active_until` zinasonga **miezi 6**.',
           'Kwa kadi: checkout ya **HandyPay** (**business_plan**) → rudi `/plan` → uthibitisho na webhook hurekodi malipo **mara moja**.',
+        ],
+                tables: [
+          {
+            caption: 'Jinsi ya kulipa mpango',
+            head: ['Njia', 'Jinsi', 'Inaanza lini'],
+            rows: [
+              ['**Uhamisho**', 'Rejea **HB-…** + uthibitisho kwenye support', 'Baada ya **idhinisho** la wafanyakazi'],
+              ['**Kadi**', '**HandyPay** yenye purpose **business_plan**', 'Baada ya uthibitisho / webhook (**mara moja**)'],
+            ],
+          },
         ],
         items: [
           'Nakili rejea **HB-…** haswa kwenye uhamisho.',
