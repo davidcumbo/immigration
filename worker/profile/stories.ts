@@ -10,7 +10,7 @@ import { callUserRpc, callUserSelect, type SupabaseRpcEnv } from '../supabaseRpc
 export const PROFILE_STORIES_ROUTE = '/api/profile/stories';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DEFAULT_LIMIT = 12;
+const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 24;
 const BURST_MAX = 40;
 const HOURLY_MAX = 400;
