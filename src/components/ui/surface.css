@@ -163,6 +163,15 @@
 .ui-bar {
   /* Same formula as contactProfile.css `--contact-toolbar-top`. */
   --ui-bar-sticky-top: max(0px, calc(env(safe-area-inset-top) - 10px));
+  /* Topic-chat HEADER glass — one definition for every page bar and the topic
+     header (topicChatSkin.css only overrides `--ui-bar-frost-base` to the topic
+     colour). Not the opaque black `--ui-glass-bar` strip.
+     Exceptions: Feed (`site-navbar`), Profile (`.contact-profile-toolbar`),
+     Group (`.group-bar`). */
+  --ui-bar-frost-base: var(--color-background);
+  --ui-bar-frost-mix: 35%;
+  --ui-bar-frost-solid: 88%;
+  --ui-bar-frost-blur: blur(3px);
   position: sticky;
   top: var(--ui-bar-sticky-top);
   z-index: 20;
@@ -175,10 +184,26 @@
      the bar 10px higher than /profile/edit at every width. */
   margin: var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) calc(-1 * var(--ui-gutter, 4px)) 18px;
   padding: 10px var(--ui-gutter, 4px);
-  /* Liquid Glass: the page scrolls under a translucent, blurred bar, as on iOS 26. */
-  background: var(--ui-glass-bar);
-  -webkit-backdrop-filter: blur(20px) saturate(1.8);
-  backdrop-filter: blur(20px) saturate(1.8);
+  color: var(--color-foreground);
+  background: color-mix(in srgb, var(--ui-bar-frost-base) var(--ui-bar-frost-mix), transparent);
+  -webkit-backdrop-filter: var(--ui-bar-frost-blur);
+  backdrop-filter: var(--ui-bar-frost-blur);
+}
+/* Group cover bar keeps its own chrome (topicChatSkin.css) — transparent over the picture. */
+body .ui-bar.group-bar {
+  color: inherit;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ui-bar:not(.group-bar) {
+    background: color-mix(in srgb, var(--ui-bar-frost-base) var(--ui-bar-frost-solid), transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ui-bar:not(.group-bar) {
+    background: color-mix(in srgb, var(--ui-bar-frost-base) var(--ui-bar-frost-solid), transparent);
+  }
 }
 @media (min-width: 768px) {
   .ui-bar {
@@ -197,6 +222,11 @@
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Foreground ink in every look (Escuro / Claro / Pink / mono) — same as topic chat title.
+   Group cover keeps white title while condensed (topicChatSkin.css); do not override it. */
+:is(#root, body) .ui-bar:not(.group-bar) :is(h1, .ui-bar-title) {
+  color: var(--color-foreground);
 }
 /* A section label a link lands on (its id: `?section=…` scrolls to it) stops under the stuck
    bar, not behind it — the bar's 58px plus the 18px it keeps below itself. */
@@ -1635,7 +1665,8 @@ body .ui-pill--liquid:not(.ui-pill--primary) {
 }
 /* Where the device cannot blur, glass falls back to the opaque surface it replaces. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .ui-bar, body .site-navbar { background: var(--color-background); }
+  /* `.ui-bar` frost fallback is with the bar rules above; Feed navbar stays opaque. */
+  body .site-navbar { background: var(--color-background); }
   body .ui-control, body .ui-glass-float,
   body .ui-control--liquid:not(.ui-control--primary),
   body .ui-pill--liquid:not(.ui-pill--primary) { background: var(--color-surface-2); }

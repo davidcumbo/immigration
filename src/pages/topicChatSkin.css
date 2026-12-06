@@ -9,34 +9,19 @@
   box-shadow: 0 100px 0 100px var(--topic-bg);
 }
 /* Header floats over the messages; the composer floats over the bottom.
-   Light frost under the controls — guide backdrop strength (guide.css
-   --guide-backdrop-blur 3px), no brightness dim, thin veil — so messages
-   behind the bar stay readable (owner 2026-11-19: "reduza o fusco"). */
+   Frost + control glass come from `.ui-bar` / org bar rules in surface.css and
+   organization.css — this header only points `--ui-bar-frost-base` at the topic
+   colour (owner 2026-11-19: "reduza o fusco"). */
 .topic-skin > .flex { position: relative; }
 .topic-skin header.ui-bar {
+  --ui-bar-frost-base: var(--topic-bg);
   position: absolute;
   top: 0;
   right: 0;
   left: 0;
   z-index: 5;
   margin: 0;
-  background: color-mix(in srgb, var(--topic-bg) 35%, transparent);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-  color: var(--color-foreground);
   padding-top: max(10px, env(safe-area-inset-top));
-}
-@media (prefers-reduced-transparency: reduce) {
-  .topic-skin header.ui-bar {
-    background: color-mix(in srgb, var(--topic-bg) 88%, transparent);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .topic-skin header.ui-bar {
-    background: color-mix(in srgb, var(--topic-bg) 88%, transparent);
-  }
 }
 .topic-skin header.ui-bar h1 {
   color: var(--color-foreground);
@@ -46,21 +31,6 @@
 :is(#root, body) .topic-skin header.ui-bar.market-bar.org-bar h1 {
   left: 56px;
   right: 150px;
-}
-body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child {
-  gap: 8px;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-body .topic-skin header.ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(.ui-control, .ui-pill) {
-  border: 1px solid var(--ui-glass-border);
-  background: var(--ui-glass-bg);
-  box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
-  -webkit-backdrop-filter: blur(28px) saturate(1.8);
-  backdrop-filter: blur(28px) saturate(1.8);
 }
 .topic-skin .topic-messages {
   position: absolute;
