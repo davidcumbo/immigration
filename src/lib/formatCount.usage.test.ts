@@ -17,7 +17,7 @@ describe('platform counts use formatCount', () => {
     'src/pages/ChatGroupPage.tsx',
     'src/components/PollDetailView.tsx',
     'src/components/PollResultsModal.tsx',
-    'src/pages/EventsPage.tsx',
+    'src/components/EventsMeetupCard.tsx',
     'src/pages/EventDetailPage.tsx',
     'src/components/shorts/ViralShortsRow.tsx',
   ])('%s imports formatCount', (file) => {
