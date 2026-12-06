@@ -1,38 +1,29 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, PlusCircle, Users } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
-import { formatCount } from '../lib/formatCount';
 import { EVENT_CATEGORIES } from '../lib/eventCategories';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState } from '../components/ui/Surface';
 import { PageFilterBar, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
+import { EventsMeetupCard, type EventsMeetupRow } from '../components/EventsMeetupCard';
 import '../components/ui/listRows.css';
+import '../components/eventsMeetup.css';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 
-interface EventRow {
-  id: string;
+type EventRow = EventsMeetupRow & {
   organizer_id: string;
-  title: string;
-  category: string;
   description: string | null;
-  city: string;
-  event_date: string;
-  start_time: string;
-  end_time: string | null;
-  max_participants: number | null;
-  participant_count: number;
-  countries: { name: string } | null;
-}
+};
 
-/** The events, as Settings lists its own: a group of rows for what is coming, one for what is done. */
+/** Events page — photo meetup cards (Em breve rail + upcoming stack), HIMMIH chrome. */
 export function EventsPage() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { profile } = useAuth();
   const { data: events = [], isLoading, isError } = useQuery({
     ...publicContentQueryOptions(),
@@ -40,7 +31,7 @@ export function EventsPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('events')
-        .select('id, organizer_id, title, category, description, city, event_date, start_time, end_time, max_participants, participant_count, countries(name)')
+        .select('id, organizer_id, title, category, description, city, event_date, start_time, end_time, max_participants, participant_count, countries(name), organizer:profiles!events_organizer_id_fkey(full_name, avatar_url)')
         .order('event_date', { ascending: true });
       if (error) throw error;
       return (data || []) as unknown as EventRow[];
@@ -59,7 +50,6 @@ export function EventsPage() {
     return Array.from(names).sort();
   }, [events]);
 
-  // What the filters let through, split by whether the event has ended.
   const { upcoming, completed } = useMemo(() => {
     const now = new Date();
     const query = searchQuery.trim().toLowerCase();
@@ -76,45 +66,15 @@ export function EventsPage() {
     return { upcoming: upcomingRows, completed: completedRows };
   }, [events, searchQuery, selectedCountry, selectedCategory, onlyMine, profile?.id]);
 
-  const eventRow = (event: EventRow) => {
-    const day = new Date(`${event.event_date}T00:00:00`);
-    const place = [event.city, event.countries?.name].filter(Boolean).join(', ');
-    return (
-      <Link key={event.id} to={`/eventos/${event.id}`} className="ui-list-row">
-        <span className="ui-row-thumb shrink-0">
-          <span className="flex flex-col items-center leading-none">
-            <span>{day.getDate()}</span>
-            <span className="mt-0.5 text-xs font-semibold">{day.toLocaleDateString(language, { month: 'short' })}</span>
-          </span>
-        </span>
-        <span className="ui-list-main">
-          <span className="ui-list-title">{event.title}</span>
-          <span className="ui-list-desc">{t(`eventCategory_${event.category}`)} · {place}</span>
-          <span className="ui-list-desc">{day.toLocaleDateString(language)} · {event.start_time?.slice(0, 5)}</span>
-        </span>
-        <span className="ui-list-desc flex shrink-0 items-center gap-1">
-          <Users size={14} aria-hidden="true" /> {formatCount(event.participant_count, language)}{event.max_participants ? `/${formatCount(event.max_participants, language)}` : ''}
-        </span>
-        <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-      </Link>
-    );
-  };
+  // Nearest meetups in the horizontal rail; the rest (and a wide stack) stay below.
+  const happeningSoon = upcoming.slice(0, 8);
+  const upcomingRest = upcoming.slice(8);
 
   return (
     <div className="ui-shell settings-shell pb-16">
       <PageHeader showOnMobile backTo="/" title={t('events')} />
 
-      <div className="ui-list-page">
-        {canCreate && (
-          <section className="ui-card">
-            <Link to="/eventos/criar" className="ui-list-row" data-guide="events-create">
-              <PlusCircle className="ui-list-icon" aria-hidden="true" />
-              <span className="ui-list-main ui-list-title">{t('createEvent')}</span>
-              <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-            </Link>
-          </section>
-        )}
-
+      <div className="ui-list-page events-meetup-page">
         <PageFilterBar
           label={t('filters') || 'Filtrar por:'}
           searchValue={searchQuery}
@@ -143,15 +103,17 @@ export function EventsPage() {
 
         {isLoading ? (
           <section aria-busy="true">
-            <h2 className="ui-list-heading">{t('upcomingEvents')}</h2>
-            <div className="ui-card">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="ui-list-row">
-                  <Skeleton className="h-11 w-11 shrink-0" />
-                  <span className="ui-list-main">
+            <div className="events-meetup-section-head">
+              <h2>{t('eventsHappeningSoon') || t('upcomingEvents')}</h2>
+            </div>
+            <div className="events-meetup-rail">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="events-meetup-card" aria-hidden>
+                  <Skeleton className="h-[10.5rem] w-full rounded-none" />
+                  <div className="events-meetup-body">
                     <Skeleton className="h-4 w-48 max-w-full" />
-                    <Skeleton className="h-3 w-32 max-w-full" />
-                  </span>
+                    <Skeleton className="h-3 w-36 max-w-full" />
+                  </div>
                 </div>
               ))}
             </div>
@@ -160,27 +122,85 @@ export function EventsPage() {
           <UiEmptyState title={<span className="text-error">{t('cmGenericError')}</span>} />
         ) : upcoming.length === 0 && completed.length === 0 ? (
           <UiEmptyState
-            icon={<Users size={26} />}
+            icon={<UsersEmpty />}
             title={t('noResultsForFilter')}
-            action={canCreate && <Link to="/eventos/criar" className="ui-pill ui-pill--primary">{t('createEvent')}</Link>}
+            action={canCreate && (
+              <Link to="/eventos/criar" className="ui-pill ui-pill--primary" data-guide="events-create">
+                {t('createEvent')}
+              </Link>
+            )}
           />
         ) : (
           <>
-            {upcoming.length > 0 && (
+            <section data-guide="events-list">
+              <div className="events-meetup-section-head">
+                <h2>{t('eventsHappeningSoon') || t('upcomingEvents')}</h2>
+                {canCreate && (
+                  <Link to="/eventos/criar" className="events-meetup-create" data-guide="events-create">
+                    <Plus size={15} aria-hidden />
+                    {t('createEvent')}
+                  </Link>
+                )}
+              </div>
+              {happeningSoon.length > 0 ? (
+                <div className="events-meetup-rail" data-testid="events-happening-rail">
+                  {happeningSoon.map((event, index) => (
+                    <EventsMeetupCard key={event.id} event={event} priority={index === 0} />
+                  ))}
+                </div>
+              ) : canCreate ? (
+                <Link to="/eventos/criar" className="events-meetup-host-cta" data-guide="events-create">
+                  <span className="events-meetup-host-cta-icon" aria-hidden>
+                    <Plus size={22} />
+                  </span>
+                  <span className="events-meetup-host-cta-copy">
+                    <p className="events-meetup-host-cta-title">{t('eventsHostEmptyTitle')}</p>
+                    <p className="events-meetup-host-cta-desc">{t('eventsHostEmptyDesc')}</p>
+                  </span>
+                </Link>
+              ) : (
+                <UiEmptyState title={t('noResultsForFilter')} />
+              )}
+            </section>
+
+            {upcomingRest.length > 0 && (
               <section>
-                <h2 className="ui-list-heading">{t('upcomingEvents')}</h2>
-                <div className="ui-card" data-guide="events-list">{upcoming.map(eventRow)}</div>
+                <div className="events-meetup-section-head">
+                  <h2>{t('upcomingEvents')}</h2>
+                </div>
+                <div className="events-meetup-stack" data-testid="events-upcoming-stack">
+                  {upcomingRest.map((event) => (
+                    <EventsMeetupCard key={event.id} event={event} wide />
+                  ))}
+                </div>
               </section>
             )}
+
             {completed.length > 0 && (
               <section>
-                <h2 className="ui-list-heading">{t('completedEvents')}</h2>
-                <div className="ui-card">{completed.map(eventRow)}</div>
+                <div className="events-meetup-section-head">
+                  <h2>{t('completedEvents')}</h2>
+                </div>
+                <div className="events-meetup-stack" data-testid="events-completed-stack">
+                  {completed.map((event) => (
+                    <EventsMeetupCard key={event.id} event={event} wide />
+                  ))}
+                </div>
               </section>
             )}
           </>
         )}
       </div>
     </div>
+  );
+}
+
+function UsersEmpty() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="9" cy="7" r="4" stroke="currentColor" strokeWidth="2" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }
