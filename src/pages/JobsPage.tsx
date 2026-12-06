@@ -10,7 +10,6 @@ import { fetchPublicJob } from '../lib/publicSeoDetail';
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDialog, filterInputClassName, filterSelectClassName } from '../components/ui/PageFilters';
-import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
 import { UiEmptyState } from '../components/ui/Surface';
 import { JobCardSkeleton } from '../components/ui/Skeleton';
 import { TalentTabs } from '../components/talentProfile/TalentTabs';
@@ -189,6 +188,7 @@ function JobsList() {
   const f = useFormatters();
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   // `?location=` (Paths deep links) seeds a city/country filter applied to the loaded jobs.
   const [location, setLocation] = useState(() => searchParams.get('location')?.trim() ?? '');
   const [workplace, setWorkplace] = useState<string>('');
@@ -227,11 +227,23 @@ function JobsList() {
   return (
     <>
       <div className="ui-shell ui-shell--wide">
-        <PageHeader title={t('talentJobsTitle')} subtitle={t('talentJobsSubtitle')} />
+        <PageHeader
+          title={t('talentJobsTitle')}
+          subtitle={t('talentJobsSubtitle')}
+          search={{
+            open: showSearch,
+            value: query,
+            onValueChange: setQuery,
+            onOpenChange: (open) => {
+              setShowSearch(open);
+              if (!open) jobResults.current?.focus({ preventScroll: true });
+            },
+            placeholder: t('talentSearch'),
+            label: t('talentSearch'),
+            closeLabel: t('close') || 'Close',
+          }}
+        />
         <TalentTabs signedIn={Boolean(session)} />
-        {/* The search is the Especialistas page's own (the owner, 2026-10-29): the reader's avatar,
-            the field and the round blue control (DirectorySearchBar); the place and the workplace
-            are the filters behind the funnel in the bar, as there. */}
         <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
           <input className={`${filterInputClassName} w-full`} value={location} onChange={(e) => setLocation(e.target.value)} placeholder={t('talentLocation')} aria-label={t('talentLocation')} />
           <select className={`${filterSelectClassName} w-full`} value={workplace} onChange={(e) => setWorkplace(e.target.value)} aria-label={t('talentAnyWorkplace')}>
@@ -239,12 +251,6 @@ function JobsList() {
             {WORKPLACES.map((w) => <option key={w} value={w}>{t(`talentWorkplace${w}`)}</option>)}
           </select>
         </FilterDialog>
-        <DirectorySearchBar
-          value={query}
-          onChange={setQuery}
-          onSubmit={() => jobResults.current?.focus({ preventScroll: true })}
-          label={t('talentSearch')}
-        />
       </div>
       <div ref={jobResults} tabIndex={-1} className="ui-shell ui-shell--wide outline-none">
         {jobs === null ? (

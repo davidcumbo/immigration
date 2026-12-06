@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 const page = readFileSync(path.join(process.cwd(), 'src/pages/AccommodationsPage.tsx'), 'utf8');
 
 describe('accommodations directory matches platform chrome', () => {
-  it('uses the shared directory search, filter dialog and empty state', () => {
-    expect(page).toContain('DirectorySearchBar');
+  it('uses the header lupa search, filter dialog and empty state', () => {
+    expect(page).toContain('search={{');
+    expect(page).toContain('showSearch');
+    expect(page).not.toContain('DirectorySearchBar');
     expect(page).toContain('FilterDialog');
     expect(page).toContain('UiEmptyState');
     expect(page).not.toContain('PageFilterBar');

@@ -28,6 +28,7 @@ export function CountriesPage() {
   const language = geoLanguage(appLanguage);
   const text = countryGuideText(language);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const [continent, setContinent] = useState<GeoContinent | 'all'>('all');
 
   const sections = useMemo(() => {
@@ -51,14 +52,21 @@ export function CountriesPage() {
     // country under its continent, each a row that opens its page.
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="relative z-10 mx-auto max-w-2xl px-1 pb-32 sm:px-4">
-        <PageHeader backTo="/" title={t('destinationCountries')} />
+        <PageHeader
+          backTo="/"
+          title={t('destinationCountries')}
+          search={{
+            open: showSearch,
+            value: searchQuery,
+            onValueChange: setSearchQuery,
+            onOpenChange: setShowSearch,
+            placeholder: t('searchCountries'),
+            label: t('searchCountries'),
+            closeLabel: t('close') || 'Close',
+          }}
+        />
         <div className="ui-list-page">
-          <PageFilterBar
-            label={t('filters')}
-            searchValue={searchQuery}
-            onSearchChange={setSearchQuery}
-            searchPlaceholder={t('searchCountries')}
-          >
+          <PageFilterBar label={t('filters')}>
             <select value={continent} onChange={(e) => setContinent(e.target.value as GeoContinent | 'all')} className={filterSelectClassName}>
               <option value="all">{t('allContinents')}</option>
               {GEO_CONTINENTS.map((key) => <option key={key} value={key}>{t(CONTINENT_LABEL[key])}</option>)}

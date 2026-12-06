@@ -198,6 +198,7 @@ export function BlogPage() {
   const deepLinkSlug = pathSlug ?? legacySlug;
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [showSearch, setShowSearch] = useState(false);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [savedPosts, setSavedPosts] = useState<string[]>([]);
 
@@ -685,15 +686,21 @@ export function BlogPage() {
   return (
     <div id="blog-container" className="ui-shell ui-shell--wide mb-12">
       {/* Header Panel */}
-      <PageHeader backTo="/" title={t('emigrationBlogTitle')} />
+      <PageHeader
+        backTo="/"
+        title={t('emigrationBlogTitle')}
+        search={{
+          open: showSearch,
+          value: searchQuery,
+          onValueChange: setSearchQuery,
+          onOpenChange: setShowSearch,
+          placeholder: t('searchGuidesVisasCountries'),
+          label: t('searchGuidesVisasCountries'),
+          closeLabel: t('close') || 'Close',
+        }}
+      />
 
-      <PageFilterBar
-        label={t('filters') || 'Filtrar por:'}
-        searchValue={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder={t('searchGuidesVisasCountries')}
-        className="mb-6"
-      >
+      <PageFilterBar label={t('filters') || 'Filtrar por:'}>
         <select
           value={activeSection === 'artigos' ? selectedCategory : newsCategory}
           onChange={(event) => activeSection === 'artigos'

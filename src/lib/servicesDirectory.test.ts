@@ -158,8 +158,10 @@ describe('a service card shows nothing that does not exist', () => {
     expect(PAGE).toContain('<button type="button" onClick={() => openBooking(service.businessId, service.id)} className="ui-pill ui-pill--primary" data-guide="service-book">');
     // The owner, 2026-10-17: "o input de pesquisa deve ser exactamente como o de especialistas"; "ponha o
     // botão de filtro lá no canto superior direito, com filtros completos".
-    expect(PAGE).toContain('<DirectorySearchBar');
-    expect(readSource('src/pages/SpecialistsPage.tsx')).toContain('<DirectorySearchBar');
+    expect(PAGE).toContain('search={{');
+    expect(PAGE).toContain('showSearch');
+    expect(PAGE).not.toContain('<DirectorySearchBar');
+    expect(readSource('src/pages/SpecialistsPage.tsx')).toContain('search={{');
     expect(PAGE).not.toContain('PageFilterBar');
     expect(PAGE).toContain("<FilterDialog title={t('filters')} triggerLabel={t('filters')}>");
     for (const key of ['sort', 'category', 'location', 'currency', 'maxPrice', 'maxDuration', 'minRating', 'verifiedOnly']) {

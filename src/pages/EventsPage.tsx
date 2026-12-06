@@ -38,6 +38,7 @@ export function EventsPage() {
     },
   });
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [onlyMine, setOnlyMine] = useState(false);
@@ -71,16 +72,23 @@ export function EventsPage() {
 
   return (
     <div className="ui-shell settings-shell pb-16">
-      <PageHeader showOnMobile backTo="/" title={t('events')} />
+      <PageHeader
+        showOnMobile
+        backTo="/"
+        title={t('events')}
+        search={{
+          open: showSearch,
+          value: searchQuery,
+          onValueChange: setSearchQuery,
+          onOpenChange: setShowSearch,
+          placeholder: t('search') || 'Pesquisar',
+          label: t('search') || 'Pesquisar',
+          closeLabel: t('close') || 'Close',
+        }}
+      />
 
       <div className="ui-list-page events-meetup-page">
-        <PageFilterBar
-          label={t('filters') || 'Filtrar por:'}
-          searchValue={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={t('search') || 'Pesquisar'}
-          className="mb-0"
-        >
+        <PageFilterBar label={t('filters') || 'Filtrar por:'}>
           {canCreate && (
             <button onClick={() => setOnlyMine(!onlyMine)} className={filterToggleClassName(onlyMine)}>
               {t('myCreatedEvents')}

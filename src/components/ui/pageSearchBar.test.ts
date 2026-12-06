@@ -2,28 +2,49 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../../test/readSource';
 
 /**
- * Every page's search is the Especialistas one — the avatar, the field, the round blue control —
- * except the platform's own search page (the owner, 2026-10-29).
+ * Platform search buttons match the group-topic lupa (PageHeader.search / ExpandingSearchBar).
+ * Busca (/search) and Feed keep their own (the owner, 2026-12-06).
  */
-describe('one search bar across the platform', () => {
-  it('PageFilterBar draws the specialists\' DirectorySearchBar, with no card, its filters behind the funnel', () => {
+describe('group-topic lupa across the platform', () => {
+  it('PageFilterBar is filters-only — no DirectorySearchBar', () => {
     const bar = readSource('src/components/ui/PageFilters.tsx');
+    expect(bar).toContain('PageHeader.search');
+    expect(bar).toContain('never DirectorySearchBar here');
     const body = bar.slice(bar.indexOf('export function PageFilterBar'));
-    expect(body).toContain('<DirectorySearchBar');
-    expect(body).not.toContain("'ui-card flex flex-col gap-3 p-4'");
+    expect(body).not.toContain('<DirectorySearchBar');
     expect(body).toContain('<FilterDialog');
   });
 
   it.each([
-    'src/pages/EventsPage.tsx', 'src/pages/CountriesPage.tsx', 'src/pages/RelationshipsPage.tsx',
-    'src/pages/CommunityPage.tsx', 'src/pages/ScholarshipsPage.tsx', 'src/pages/BlogPage.tsx', 'src/pages/AccommodationsPage.tsx',
-    'src/components/community/CommunityEventsTab.tsx', 'src/components/community/CommunityMembersTab.tsx',
-    'src/pages/SpecialistsPage.tsx', 'src/pages/ServicesPage.tsx', 'src/pages/EducationPage.tsx', 'src/pages/JobsPage.tsx',
-  ])('%s searches with that bar', (file) => {
-    expect(readSource(file)).toMatch(/<(PageFilterBar|DirectorySearchBar)\b/);
+    'src/pages/EventsPage.tsx',
+    'src/pages/CountriesPage.tsx',
+    'src/pages/RelationshipsPage.tsx',
+    'src/pages/CommunityPage.tsx',
+    'src/pages/ScholarshipsPage.tsx',
+    'src/pages/BlogPage.tsx',
+    'src/pages/AccommodationsPage.tsx',
+    'src/pages/SpecialistsPage.tsx',
+    'src/pages/ServicesPage.tsx',
+    'src/pages/EducationPage.tsx',
+    'src/pages/JobsPage.tsx',
+    'src/pages/MyGroups.tsx',
+  ])('%s uses PageHeader.search (group-topic lupa)', (file) => {
+    const src = readSource(file);
+    expect(src).toMatch(/search=\{/);
+    expect(src).toContain('showSearch');
+    expect(src).not.toContain('<DirectorySearchBar');
   });
 
-  it('Meus Grupos uses the header lupa that expands like the group-topic chat bar', () => {
+  it.each([
+    'src/components/community/CommunityEventsTab.tsx',
+    'src/components/community/CommunityMembersTab.tsx',
+  ])('%s uses ExpandingSearchBar', (file) => {
+    const src = readSource(file);
+    expect(src).toContain('<ExpandingSearchBar');
+    expect(src).not.toContain('<DirectorySearchBar');
+  });
+
+  it('Meus Grupos and PageHeader keep the filled expanding field', () => {
     const page = readSource('src/pages/MyGroups.tsx');
     const header = readSource('src/components/ui/PageHeader.tsx');
     expect(page).not.toContain('<PageFilterBar');
@@ -31,12 +52,33 @@ describe('one search bar across the platform', () => {
     expect(page).toContain('showSearch');
     expect(header).toContain('variant="filled"');
     expect(header).toContain('search.onOpenChange(true)');
-    expect(header).toContain('<Search size={20}');
+    expect(header).toContain('<Search size={18}');
+  });
+
+  it('HIMMIH BUY search uses ExpandingSearchBar', () => {
+    const controls = readSource('src/components/market/marketControls.tsx');
+    expect(controls).toContain('<ExpandingSearchBar');
+    expect(controls).not.toContain('directory-search');
+    expect(controls).not.toContain('market-search-avatar');
+  });
+
+  it('Messages inbox search opens as a lupa then expands', () => {
+    const page = readSource('src/pages/MessagesPage.tsx');
+    expect(page).toContain('showConversationSearch');
+    expect(page).toContain('setShowConversationSearch(true)');
+    expect(page).toContain('<Search size={18}');
   });
 
   it('the search page keeps its own field', () => {
     const search = readSource('src/pages/SearchPage.tsx');
     expect(search).toContain('variant="filled"');
     expect(search).not.toContain('<DirectorySearchBar');
+    expect(search).not.toContain('showSearch');
+  });
+
+  it('Feed keeps its own search entry (not the group-topic lupa)', () => {
+    const feed = readSource('src/components/Feed.tsx');
+    expect(feed).not.toContain('showSearch');
+    expect(feed).not.toContain('<ExpandingSearchBar');
   });
 });

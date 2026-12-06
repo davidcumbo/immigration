@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 
-/** The Empregos search is the Especialistas one (the owner, 2026-10-29). */
+/** Empregos search is the group-topic lupa on PageHeader (the owner, 2026-12-06). */
 describe('the jobs page search', () => {
   const jobs = readSource('src/pages/JobsPage.tsx');
-  it('uses the specialists\' search bar, with the filters behind the funnel, and no filter card', () => {
-    expect(readSource('src/pages/SpecialistsPage.tsx')).toContain('<DirectorySearchBar');
-    expect(jobs).toContain('<DirectorySearchBar');
+  it('uses PageHeader.search with filters behind the funnel, and no DirectorySearchBar', () => {
+    expect(readSource('src/pages/SpecialistsPage.tsx')).toContain('search={{');
+    expect(jobs).toContain('search={{');
+    expect(jobs).toContain('showSearch');
+    expect(jobs).not.toContain('<DirectorySearchBar');
     expect(jobs).toContain("<FilterDialog title={t('filters')} triggerLabel={t('filters')}>");
     expect(jobs).not.toContain('<PageFilterBar');
   });

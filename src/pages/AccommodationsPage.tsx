@@ -17,7 +17,6 @@ import { AccommodationCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState, UiField } from '../components/ui/Surface';
 import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
-import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
 import { Switch } from '../components/ui/Switch';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
@@ -40,6 +39,7 @@ export function AccommodationsPage() {
   // location_country — so a Paths "Find accommodation" action for Porto arrives filtered.
   // Initial value only; clearing it restores the unfiltered list.
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get('q')?.trim() ?? '');
+  const [showSearch, setShowSearch] = useState(() => Boolean(searchParams.get('q')?.trim()));
   const [selectedType, setSelectedType] = useState('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [savedAccIds, setSavedAccIds] = useState<Set<string>>(new Set());
@@ -182,6 +182,18 @@ export function AccommodationsPage() {
         <PageHeader
           backTo="/"
           title={t('accommodations')}
+          search={{
+            open: showSearch,
+            value: searchTerm,
+            onValueChange: setSearchTerm,
+            onOpenChange: (open) => {
+              setShowSearch(open);
+              if (!open) resultsHeading.current?.focus({ preventScroll: true });
+            },
+            placeholder: t('searchAccommodations') || 'Pesquisar alojamentos...',
+            label: t('searchAccommodations') || 'Pesquisar',
+            closeLabel: t('close') || 'Close',
+          }}
           right={session ? (
             <button type="button" onClick={() => setShowCreateModal(true)} className="ui-pill ui-pill--primary">
               <Plus size={18} aria-hidden="true" />
@@ -204,12 +216,6 @@ export function AccommodationsPage() {
               <option value="shared_room">{t('sharedRoom') || 'Quarto Partilhado'}</option>
             </select>
           </FilterDialog>
-          <DirectorySearchBar
-            value={searchTerm}
-            onChange={setSearchTerm}
-            onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
-            label={t('searchAccommodations') || 'Pesquisar alojamentos...'}
-          />
 
           {loading ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">

@@ -30,6 +30,7 @@ export function ScholarshipsPage() {
   const { t } = useLanguage();
   const [selectedLevel, setSelectedLevel] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   // A page at a time, searched on the server (hooks/useDirectoryList.ts); the level is applied
   // by the database while browsing, and to what a search found.
   const directory = useDirectoryList<Scholarship>({
@@ -121,16 +122,23 @@ export function ScholarshipsPage() {
   return (
     <div className="ui-page min-h-screen bg-background" data-loading={loading}>
       <div className="ui-shell">
-        <PageHeader backTo="/" title={t('globalScholarships')} />
+        <PageHeader
+          backTo="/"
+          title={t('globalScholarships')}
+          search={{
+            open: showSearch,
+            value: searchTerm,
+            onValueChange: setSearchTerm,
+            onOpenChange: setShowSearch,
+            placeholder: t('searchScholarships') || 'Pesquisar bolsas, instituições ou países...',
+            label: t('searchScholarships') || 'Pesquisar',
+            closeLabel: t('close') || 'Close',
+          }}
+        />
         <div className="ui-list-page content-page">
           <p className="content-intro">{t('fundingEducationDesc')}</p>
 
-          <PageFilterBar
-            label={t('filters') || 'Filtrar por:'}
-            searchValue={searchTerm}
-            onSearchChange={setSearchTerm}
-            searchPlaceholder={t('searchScholarships') || 'Pesquisar bolsas, instituições ou países...'}
-          >
+          <PageFilterBar label={t('filters') || 'Filtrar por:'}>
             <select value={selectedLevel} onChange={(e) => setSelectedLevel(e.target.value)} className={filterSelectClassName} aria-label={t('studyLevel')}>
               {LEVELS.map(level => (
                 <option key={level.id} value={level.id}>{level.label}</option>

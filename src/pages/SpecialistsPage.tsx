@@ -18,7 +18,6 @@ import { fetchSpecialistsByIds, fetchSpecialistsPage, type Specialist, type Spec
 import { useDirectoryList } from '../hooks/useDirectoryList';
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import { VerifiedBadge } from '../components/VerifiedBadge';
-import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
 import '../components/ui/listRows.css';
 import '../components/specialists/specialists.css';
 
@@ -26,6 +25,7 @@ export function SpecialistsPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   // The results heading: where a submitted search sends the focus.
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const [filterCategory, setFilterCategory] = useState('all');
@@ -128,7 +128,22 @@ export function SpecialistsPage() {
   // trigger, the search as the comment composer, the section's name, then the cards two across on a phone.
   return (
     <div className="ui-shell ui-shell--wide" data-loading={loading}>
-      <PageHeader backTo="/" title={t('internationalSpecialists')} />
+      <PageHeader
+        backTo="/"
+        title={t('internationalSpecialists')}
+        search={{
+          open: showSearch,
+          value: searchTerm,
+          onValueChange: setSearchTerm,
+          onOpenChange: (open) => {
+            setShowSearch(open);
+            if (!open) resultsHeading.current?.focus({ preventScroll: true });
+          },
+          placeholder: t('searchSpecialists') || 'Pesquisar especialistas...',
+          label: t('searchSpecialists') || 'Pesquisar',
+          closeLabel: t('close') || 'Close',
+        }}
+      />
       <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
         <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className={filterSelectClassName} aria-label={t('category')}>
           <option value="all">{t('allCategories') || 'Qualquer Categoria'}</option>
@@ -143,13 +158,6 @@ export function SpecialistsPage() {
           ))}
         </select>
       </FilterDialog>
-
-      <DirectorySearchBar
-        value={searchTerm}
-        onChange={setSearchTerm}
-        onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
-        label={t('searchSpecialists') || 'Pesquisar especialistas...'}
-      />
 
       <h2 ref={resultsHeading} tabIndex={-1} className="ui-list-heading specialist-results-label">{sectionLabel}</h2>
       {loadingCards ? (

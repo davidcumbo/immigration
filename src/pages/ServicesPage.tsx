@@ -9,7 +9,6 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState } from '../components/ui/Surface';
 import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
-import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { queryKeys } from '../lib/queryKeys';
@@ -27,6 +26,7 @@ export function ServicesPage() {
   const locale = localeTag(language);
   const { openBooking } = useBooking();
   const [searchTerm, setSearchTerm] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const [filters, setFilters] = useState<ServiceFilters>(DEFAULT_SERVICE_FILTERS);
   const setFilter = <K extends keyof ServiceFilters>(key: K, value: ServiceFilters[K]) => setFilters((current) => ({ ...current, [key]: value }));
   // The results heading: where a submitted search sends the focus.
@@ -71,7 +71,22 @@ export function ServicesPage() {
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="ui-shell">
-        <PageHeader backTo="/" title={t('availableServices') || 'Serviços Disponíveis'} />
+        <PageHeader
+          backTo="/"
+          title={t('availableServices') || 'Serviços Disponíveis'}
+          search={{
+            open: showSearch,
+            value: searchTerm,
+            onValueChange: setSearchTerm,
+            onOpenChange: (open) => {
+              setShowSearch(open);
+              if (!open) resultsHeading.current?.focus({ preventScroll: true });
+            },
+            placeholder: t('searchServices') || 'Procurar serviços ou empresas...',
+            label: t('searchServices') || 'Pesquisar',
+            closeLabel: t('close') || 'Close',
+          }}
+        />
         <div className="ui-list-page content-page">
           {/* Every filter, in the dialog behind the round control at the bar's top right corner. */}
           <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
@@ -107,14 +122,6 @@ export function ServicesPage() {
               <option value="verified">{t('serviceVerifiedOnly')}</option>
             </select>
           </FilterDialog>
-
-          {/* The same search as the specialists' page. */}
-          <DirectorySearchBar
-            value={searchTerm}
-            onChange={setSearchTerm}
-            onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
-            label={t('searchServices') || 'Procurar serviços ou empresas...'}
-          />
 
           {directory.isLoading ? (
             <div className="ui-card" aria-busy="true">

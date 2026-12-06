@@ -5,7 +5,6 @@ import { Filter, Search, X, type LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { usePlatformReducedMotion } from './PlatformMotion';
 import { cn } from '../../lib/utils';
-import { DirectorySearchBar } from './DirectorySearchBar';
 import { motionDurations, motionSprings } from '../../lib/motion';
 
 type SearchFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
@@ -100,16 +99,18 @@ export function SearchField({
 type PageFilterBarProps = {
   label?: React.ReactNode;
   children?: React.ReactNode;
-  searchValue: string;
-  onSearchChange: (value: string) => void;
-  searchPlaceholder: string;
-  /** No longer drawn (the bar has no clear button); kept so callers need not change. */
+  /**
+   * Search moved to PageHeader.search / ExpandingSearchBar (group-topic lupa).
+   * Props kept optional so older call sites compile while they migrate.
+   */
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
+  searchPlaceholder?: string;
   onSearchClear?: () => void;
   onSearchKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   searchAutoFocus?: boolean;
   searchClassName?: string;
   onSearchSubmit?: () => void;
-  /** No longer drawn (the bar's control is the round blue search); kept so callers need not change. */
   searchActionLabel?: React.ReactNode;
   className?: string;
 };
@@ -244,41 +245,20 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
   );
 }
 
+/**
+ * Filters only (funnel in the page header). Search is the group-topic lupa on
+ * PageHeader.search — never DirectorySearchBar here. Busca (/search) and Feed keep their own.
+ */
 export function PageFilterBar({
   label,
   children,
-  searchValue,
-  onSearchChange,
-  searchPlaceholder,
-  onSearchKeyDown,
-  searchAutoFocus,
-  searchClassName,
-  onSearchSubmit,
-  className,
 }: PageFilterBarProps) {
   const hasFilters = React.Children.count(children) > 0;
-
-  // Every page's search is the Especialistas one (the owner, 2026-10-29: "todas as páginas … exactamente
-  // assim, excepto a página de pesquisa"): the reader's avatar, the field and the round blue control —
-  // DirectorySearchBar — with no card around it. The filters stay behind the funnel in the page's bar.
-  // Submitting runs the page's own search when it has one; otherwise it puts the keyboard away, as
-  // the list already follows the typing.
-  const submit = onSearchSubmit ?? (() => {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  });
+  if (!hasFilters) return null;
   return (
-    <>
-      <DirectorySearchBar
-        value={searchValue}
-        onChange={onSearchChange}
-        onSubmit={submit}
-        label={searchPlaceholder}
-        onKeyDown={onSearchKeyDown}
-        autoFocus={searchAutoFocus}
-        className={cn(searchClassName, className)}
-      />
-      {hasFilters && <FilterDialog title={label} triggerLabel={typeof label === 'string' ? label : 'Filtros'}>{children}</FilterDialog>}
-    </>
+    <FilterDialog title={label} triggerLabel={typeof label === 'string' ? label : 'Filtros'}>
+      {children}
+    </FilterDialog>
   );
 }
 

@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.373** |
-| **Name** | **Events page meetup cards** |
+| **Version** | **1.0.374** |
+| **Name** | **Group-topic search lupa everywhere** |
 | **Declared** | 2026-12-06
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.374 — Group-topic search lupa everywhere
+
+- Every platform search control matches the group-topic header lupa (expand into filled field)
+- Exceptions: Busca (`/search`) and Feed keep their own entry points
+- PageFilterBar is filters-only; directories use `PageHeader.search` / `ExpandingSearchBar`
 
 ## 1.0.373 — Events page meetup cards
 

@@ -137,8 +137,9 @@ export function PageHeader({
                   className={control}
                   aria-label={search.label}
                   title={search.label}
+                  data-guide="directory-search"
                 >
-                  <Search size={20} />
+                  <Search size={18} />
                 </button>
               ) : null}
               <div id="page-header-filter-actions" className="flex items-center" />

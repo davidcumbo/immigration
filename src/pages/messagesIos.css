@@ -170,6 +170,8 @@
   font-size: calc(16px * var(--a11y-text, 1)); font-weight: 600; font-family: inherit;
 }
 .imsg-search input::placeholder { color: var(--imsg-sub); opacity: 1; }
+.imsg-search--expanding { min-width: 0; }
+.imsg-bottombar > .ui-control { margin-left: auto; }
 
 .imsg-empty { padding: 64px 32px; text-align: center; color: var(--imsg-sub); font-size: calc(15px * var(--a11y-text, 1)); font-weight: 600; }
 
