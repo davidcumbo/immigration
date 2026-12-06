@@ -39,6 +39,7 @@ export function CreatorExplorerFeaturedCard({
   const imageUrl = item.imageUrl ? mediaSrc(item.imageUrl) : null;
   const coverImage = canvasUrls?.webp
     || (imageUrl && isPickedCover(item.imageUrl) ? imageUrl : null);
+  const hasPlainImage = Boolean(item.imageUrl) && !coverImage;
   const title = item.title && item.title !== '—' ? item.title : undefined;
   const plainContent = (item.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   const contentHtml = plainContent
@@ -82,10 +83,10 @@ export function CreatorExplorerFeaturedCard({
         clamped
       />
     );
-  } else if (imageUrl) {
+  } else if (hasPlainImage && item.imageUrl) {
     body = (
       <img
-        src={imageUrl}
+        src={mediaSrc(item.imageUrl)}
         alt=""
         className="h-full w-full object-cover"
         loading="lazy"
