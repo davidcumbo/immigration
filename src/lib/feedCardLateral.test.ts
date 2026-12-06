@@ -30,6 +30,8 @@ describe('feed card lateral inset matches posts on phone', () => {
     const explorers = read('src/components/ViralExplorersFeedCard.tsx');
     expect(explorers).toContain('FEED_SIDE_INSET_MX');
     expect(explorers).toContain('FEED_SIDE_INSET_X');
+    const poll = read('src/components/PollFeedCard.tsx');
+    expect(poll).toContain('FEED_SIDE_INSET_MX');
   });
 
   it('feed list still cancels the page gutter so posts stay edge-aligned', () => {

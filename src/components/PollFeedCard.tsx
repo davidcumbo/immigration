@@ -7,6 +7,7 @@ import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { Session } from '@supabase/supabase-js';
 import { Avatar } from './Avatar';
 import { cn, formatRelativeTime } from '../lib/utils';
+import { FEED_SIDE_INSET_MX } from '../lib/feedSideInset';
 import { useLanguage } from '../lib/LanguageContext';
 import type { PostProps } from './PostCard';
 
@@ -43,7 +44,8 @@ export function PollFeedCard({ post, session, className, priority = false }: Pol
       viewport={{ once: true, amount: 0.14 }}
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn(
-        "bg-surface border border-border rounded-sm overflow-hidden",
+        // Same 14px side inset as other bordered Home discovery cards (help, topics).
+        `${FEED_SIDE_INSET_MX} bg-surface border border-border rounded-[var(--ui-radius)] overflow-hidden`,
         className
       )}
     >

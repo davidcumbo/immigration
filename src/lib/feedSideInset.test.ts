@@ -18,7 +18,7 @@ describe('feed side inset — same as PostCard content edge', () => {
     expect(post).toContain('px-[14px]');
   });
 
-  it('wires suggestion rails, help, explorers, topics, stories and Shorts to the token', () => {
+  it('wires suggestion rails, help, explorers, topics, stories, Shorts and polls to the token', () => {
     const files = [
       'src/components/CommunitySuggestions.tsx',
       'src/components/PeopleSuggestions.tsx',
@@ -27,12 +27,31 @@ describe('feed side inset — same as PostCard content edge', () => {
       'src/components/GroupTopicFeedCard.tsx',
       'src/components/TurismoFeedCard.tsx',
       'src/components/shorts/ViralShortsRow.tsx',
+      'src/components/PollFeedCard.tsx',
     ];
     for (const file of files) {
       const src = readSource(file);
       expect(src, file).toContain('feedSideInset');
       expect(src, file).toMatch(/FEED_SIDE_INSET_(X|MX)/);
     }
+  });
+
+  it('inventories every Feed.tsx draw path against an inset policy', () => {
+    const feed = readSource('src/components/Feed.tsx');
+    // Full-bleed media twins (outer edge = list edge after HOME_FEED_LAYOUT.list -mx-1).
+    expect(feed).toContain('PostCard');
+    expect(feed).toContain('AdFeedCard');
+    // Bordered / rail discovery — must use FEED_SIDE_INSET (14px = PostCard content).
+    expect(feed).toContain('PollFeedCard');
+    expect(feed).toContain('CommunitySuggestions');
+    expect(feed).toContain('PeopleSuggestions');
+    expect(feed).toContain('GroupTopicFeedCard');
+    expect(feed).toContain('ViralExplorersFeedCard');
+    expect(feed).toContain('PlacesToVisitFeedCard');
+    expect(feed).toContain('ViralShortsRow');
+    expect(feed).toContain('TurismoFeedCard');
+    expect(feed).toContain('EventFeedCard');
+    expect(feed).toContain('CommunityHelpFeedCard');
   });
 
   it('keeps event and places CSS on the same 14px rail inset', () => {
