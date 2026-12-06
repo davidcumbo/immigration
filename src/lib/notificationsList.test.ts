@@ -103,8 +103,10 @@ describe('what the page reads', () => {
     expect(PAGE_SOURCE).not.toMatch(/from\('notifications'\)\.select\('\*'\)/);
   });
 
-  it('reads only the columns a row draws', () => {
-    expect(PAGE_SOURCE).toContain('.select(NOTIFICATION_COLUMNS)');
+  it('reads only the columns a row draws (activity fields when live)', () => {
+    expect(PAGE_SOURCE).toContain('NOTIFICATION_COLUMNS_ACTIVITY');
+    expect(PAGE_SOURCE).toContain('NOTIFICATION_COLUMNS_BASE');
+    expect(NOTIFICATION_COLUMNS).toContain('actor_avatar');
     expect(NOTIFICATION_COLUMNS).not.toContain('email');
   });
 

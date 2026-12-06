@@ -21,7 +21,12 @@ export function unreadIdsInPage(items: readonly NotificationItem[]): string[] {
 }
 
 /** Only what a row draws. `select('*')` also carried the e-mail delivery fields (email_params). */
-export const NOTIFICATION_COLUMNS = 'id, title, content, type, created_at, is_read, link_path';
+export const NOTIFICATION_COLUMNS_BASE = 'id, title, content, type, created_at, is_read, link_path';
+/** Activity tray fields (actor face + content thumb). Needs 20261206070000. */
+export const NOTIFICATION_COLUMNS_ACTIVITY =
+  `${NOTIFICATION_COLUMNS_BASE}, actor_id, actor_avatar, preview_media`;
+/** Prefer activity columns; callers fall back to BASE when the migration is not live. */
+export const NOTIFICATION_COLUMNS = NOTIFICATION_COLUMNS_ACTIVITY;
 
 export interface NotificationItem {
   id: string;
@@ -31,6 +36,25 @@ export interface NotificationItem {
   created_at: string;
   is_read: boolean;
   link_path: string | null;
+  actor_id?: string | null;
+  actor_avatar?: string | null;
+  preview_media?: string | null;
+}
+
+/** Social / discovery types drawn like the activity tray (face, action, optional thumb). */
+export const ACTIVITY_NOTIFICATION_TYPES = new Set([
+  'post_like',
+  'short_like',
+  'post_comment',
+  'people_suggestion',
+  'community_suggestion',
+  'new_companion',
+  'group_topic_created',
+  'dating_solo_match',
+]);
+
+export function isActivityNotificationType(type: string | null | undefined): boolean {
+  return typeof type === 'string' && ACTIVITY_NOTIFICATION_TYPES.has(type);
 }
 
 export interface NotificationCursor {

@@ -25,8 +25,9 @@ describe('engagement notifications', () => {
     expect(MIGRATION).toContain('on conflict (dedupe_key) do nothing');
   });
 
-  it('offers Acompanhar de volta on new_companion rows via the existing follow helper', () => {
+  it('offers Acompanhar on companion and people-suggestion rows via the existing follow helper', () => {
     expect(PAGE).toContain("type === 'new_companion'");
+    expect(PAGE).toContain("type === 'people_suggestion'");
     expect(PAGE).toContain('accompanyBack');
     expect(PAGE).toContain("from '../lib/recommendations/accompany'");
     expect(PAGE).toContain('followUser');
@@ -36,6 +37,7 @@ describe('engagement notifications', () => {
 
 const SUGGESTION_MIGRATION = readSource('supabase/migrations/20261205080000_suggestion_notifications.sql');
 const SUGGESTION_JOB = readSource('worker/jobs/suggestionNotify.ts');
+const ACTIVITY_MIGRATION = readSource('supabase/migrations/20261206070000_notification_activity_tray.sql');
 
 describe('suggestion notifications', () => {
   it('ticks people + community suggestions once per day via service-role RPC', () => {
@@ -47,9 +49,27 @@ describe('suggestion notifications', () => {
     expect(SUGGESTION_JOB).toContain('suggestion_notify_tick');
   });
 
-  it('maps suggestion types to tray icons without a new browser write', () => {
+  it('maps suggestion types without a new browser write', () => {
     expect(PAGE).toContain("type === 'people_suggestion'");
     expect(PAGE).toContain("type === 'community_suggestion'");
     expect(PAGE).not.toMatch(/supabase\.from\(\s*['"]notifications['"]\)\.insert/);
+  });
+});
+
+describe('activity tray notifications', () => {
+  it('stores actor face + content preview and notifies short likes', () => {
+    expect(ACTIVITY_MIGRATION).toContain('actor_avatar');
+    expect(ACTIVITY_MIGRATION).toContain('preview_media');
+    expect(ACTIVITY_MIGRATION).toContain("'short_like'");
+    expect(ACTIVITY_MIGRATION).toContain('trg_short_likes_notify');
+    expect(ACTIVITY_MIGRATION).toContain('display,avatarUrl');
+  });
+
+  it('groups Featured / Yesterday / Last 7 days and draws face + thumb', () => {
+    expect(PAGE).toContain("'featured'");
+    expect(PAGE).toContain("'yesterday'");
+    expect(PAGE).toContain('<Avatar');
+    expect(PAGE).toContain('preview_media');
+    expect(PAGE).toContain('NOTIFICATION_COLUMNS_ACTIVITY');
   });
 });

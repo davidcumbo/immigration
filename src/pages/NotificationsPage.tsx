@@ -3,6 +3,7 @@ import { AlertCircle, Bell, CalendarCheck, CalendarClock, CalendarX, CheckCircle
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Avatar } from '../components/Avatar';
 import { Skeleton } from '../components/ui/Skeleton';
 import '../components/ui/listRows.css';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -11,6 +12,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
+import { mediaSrc } from '../lib/platform';
 import { queryKeys } from '../lib/queryKeys';
 import { useReconnectEffect } from '../lib/networkStatus';
 import { formatNotificationTime } from '../lib/notificationTime';
@@ -18,8 +20,10 @@ import { subscribeNotificationArrivals } from '../lib/notificationBroadcast';
 import { patchSessionPulse, useSessionPulse } from '../lib/sessionPulse';
 import {
   NOTIFICATIONS_PAGE_SIZE,
-  NOTIFICATION_COLUMNS,
+  NOTIFICATION_COLUMNS_ACTIVITY,
+  NOTIFICATION_COLUMNS_BASE,
   appendNotificationPage,
+  isActivityNotificationType,
   mergeNotificationHead,
   nextNotificationCursor,
   olderThanFilter,
@@ -32,26 +36,34 @@ import { fetchAccompanyStatus, followUser } from '../lib/recommendations/accompa
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 
 type Notification = NotificationItem;
-type Period = 'today' | 'recent' | 'older';
+/** Featured = unread social/discovery; then Yesterday / Last 7 days / Earlier. */
+type Period = 'featured' | 'yesterday' | 'recent' | 'older';
 type FilterValue = 'all' | 'unread';
 
 /** Older notifications start loading this far before the reader reaches the end of the list. */
 const LOAD_MORE_MARGIN = '0px 0px 400px 0px';
 
 const copy = {
-  en: { filter: 'Filter', all: 'All', unread: 'Unread', today: 'Today', recent: 'Last 7 days', older: 'Earlier', clear: 'Clear notifications', emptyFiltered: 'No unread notifications', back: 'Go back', remove: 'Delete notification', loadOlderFailed: 'Older notifications could not be loaded.', retry: 'Try again', expand: 'Expand', collapse: 'Collapse' },
-  pt: { filter: 'Filtro', all: 'Todas', unread: 'Não lidas', today: 'Hoje', recent: 'Últimos 7 dias', older: 'Anteriores', clear: 'Limpar notificações', emptyFiltered: 'Sem notificações não lidas', back: 'Voltar', remove: 'Eliminar notificação', loadOlderFailed: 'Não foi possível carregar notificações anteriores.', retry: 'Tentar novamente', expand: 'Expandir', collapse: 'Recolher' },
-  fr: { filter: 'Filtrer', all: 'Toutes', unread: 'Non lues', today: 'Aujourd’hui', recent: '7 derniers jours', older: 'Précédentes', clear: 'Effacer les notifications', emptyFiltered: 'Aucune notification non lue', back: 'Retour', remove: 'Supprimer la notification', loadOlderFailed: 'Impossible de charger les notifications précédentes.', retry: 'Réessayer', expand: 'Développer', collapse: 'Réduire' },
-  es: { filter: 'Filtro', all: 'Todas', unread: 'No leídas', today: 'Hoy', recent: 'Últimos 7 días', older: 'Anteriores', clear: 'Borrar notificaciones', emptyFiltered: 'No hay notificaciones sin leer', back: 'Volver', remove: 'Eliminar notificación', loadOlderFailed: 'No se pudieron cargar las notificaciones anteriores.', retry: 'Reintentar', expand: 'Expandir', collapse: 'Contraer' },
+  en: { filter: 'Filter', all: 'All', unread: 'Unread', featured: 'Featured', yesterday: 'Yesterday', recent: 'Last 7 days', older: 'Earlier', clear: 'Clear notifications', emptyFiltered: 'No unread notifications', back: 'Go back', remove: 'Delete notification', loadOlderFailed: 'Older notifications could not be loaded.', retry: 'Try again', expand: 'Expand', collapse: 'Collapse', joinGroup: 'Open' },
+  pt: { filter: 'Filtro', all: 'Todas', unread: 'Não lidas', featured: 'Em destaque', yesterday: 'Ontem', recent: 'Últimos 7 dias', older: 'Anteriores', clear: 'Limpar notificações', emptyFiltered: 'Sem notificações não lidas', back: 'Voltar', remove: 'Eliminar notificação', loadOlderFailed: 'Não foi possível carregar notificações anteriores.', retry: 'Tentar novamente', expand: 'Expandir', collapse: 'Recolher', joinGroup: 'Abrir' },
+  fr: { filter: 'Filtrer', all: 'Toutes', unread: 'Non lues', featured: 'À la une', yesterday: 'Hier', recent: '7 derniers jours', older: 'Précédentes', clear: 'Effacer les notifications', emptyFiltered: 'Aucune notification non lue', back: 'Retour', remove: 'Supprimer la notification', loadOlderFailed: 'Impossible de charger les notifications précédentes.', retry: 'Réessayer', expand: 'Développer', collapse: 'Réduire', joinGroup: 'Ouvrir' },
+  es: { filter: 'Filtro', all: 'Todas', unread: 'No leídas', featured: 'Destacadas', yesterday: 'Ayer', recent: 'Últimos 7 días', older: 'Anteriores', clear: 'Borrar notificaciones', emptyFiltered: 'No hay notificaciones sin leer', back: 'Volver', remove: 'Eliminar notificación', loadOlderFailed: 'No se pudieron cargar las notificaciones anteriores.', retry: 'Reintentar', expand: 'Expandir', collapse: 'Contraer', joinGroup: 'Abrir' },
 } as const;
 
-function getPeriod(createdAt: string): Period {
+function dayOffset(createdAt: string): number {
   const now = new Date();
   const date = new Date(createdAt);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const notificationDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const difference = Math.floor((today - notificationDay) / 86_400_000);
-  return difference <= 0 ? 'today' : difference < 7 ? 'recent' : 'older';
+  return Math.floor((today - notificationDay) / 86_400_000);
+}
+
+function getPeriod(item: Notification): Period {
+  if (!item.is_read && isActivityNotificationType(item.type)) return 'featured';
+  const difference = dayOffset(item.created_at);
+  if (difference === 1) return 'yesterday';
+  if (difference < 7) return 'recent';
+  return 'older';
 }
 
 export function NotificationsPage() {
@@ -84,15 +96,22 @@ export function NotificationsPage() {
 
   /** One page of this account's notifications, newest first, strictly older than `after`. */
   const readPage = async (after: ReturnType<typeof nextNotificationCursor>) => {
-    let query = supabase
-      .from('notifications')
-      .select(NOTIFICATION_COLUMNS)
-      .eq('user_id', userId!);
-    if (after) query = query.or(olderThanFilter(after));
-    const { data, error } = await query
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(NOTIFICATIONS_PAGE_SIZE);
+    const run = async (columns: string) => {
+      let query = supabase
+        .from('notifications')
+        .select(columns)
+        .eq('user_id', userId!);
+      if (after) query = query.or(olderThanFilter(after));
+      return query
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(NOTIFICATIONS_PAGE_SIZE);
+    };
+    // Prefer activity columns; fall back when 20261206070000 is not live yet.
+    let { data, error } = await run(NOTIFICATION_COLUMNS_ACTIVITY);
+    if (error && /actor_avatar|preview_media|actor_id|column/i.test(error.message || '')) {
+      ({ data, error } = await run(NOTIFICATION_COLUMNS_BASE));
+    }
     if (error) throw error;
     return (data || []) as Notification[];
   };
@@ -230,7 +249,13 @@ export function NotificationsPage() {
 
   const grouped = useMemo(() => {
     const visible = filter === 'unread' ? notifications.filter(item => !item.is_read) : notifications;
-    return visible.reduce<Record<Period, Notification[]>>((groups, item) => { groups[getPeriod(item.created_at)].push(item); return groups; }, { today: [], recent: [], older: [] });
+    return visible.reduce<Record<Period, Notification[]>>(
+      (groups, item) => {
+        groups[getPeriod(item)].push(item);
+        return groups;
+      },
+      { featured: [], yesterday: [], recent: [], older: [] },
+    );
   }, [filter, notifications]);
   const visibleCount = Object.values(grouped).flat().length;
   const locale = { en: 'en-US', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES', sw: 'sw' }[language];
@@ -272,10 +297,22 @@ export function NotificationsPage() {
             </div>
           )}
           {/* Each period one list, like the platform's other lists (the owner, 2026-10-24). */}
-          {(['today', 'recent', 'older'] as Period[]).map(period => grouped[period].length > 0 && <section key={period} className="pt-5" aria-labelledby={`notifications-${period}`}>
+          {(['featured', 'yesterday', 'recent', 'older'] as Period[]).map(period => grouped[period].length > 0 && <section key={period} className="pt-5" aria-labelledby={`notifications-${period}`}>
             <h2 id={`notifications-${period}`} className="ui-list-heading">{labels[period]}</h2>
             <div className="ui-card divide-y divide-border"><AnimatePresence initial={false} mode="popLayout">
-              {grouped[period].map(item => <NotificationRow key={item.id} notification={item} locale={locale} removeLabel={labels.remove} expandLabel={labels.expand} collapseLabel={labels.collapse} onOpen={() => item.link_path && navigate(item.link_path)} onDelete={() => void deleteNotification(item.id)} />)}
+              {grouped[period].map(item => (
+                <NotificationRow
+                  key={item.id}
+                  notification={item}
+                  locale={locale}
+                  removeLabel={labels.remove}
+                  expandLabel={labels.expand}
+                  collapseLabel={labels.collapse}
+                  joinGroupLabel={labels.joinGroup}
+                  onOpen={() => item.link_path && navigate(item.link_path)}
+                  onDelete={() => void deleteNotification(item.id)}
+                />
+              ))}
             </AnimatePresence></div>
           </section>)}
           {/* The end of the list: older pages load from here. While one is on its way, a row
@@ -323,12 +360,13 @@ function companionIdFromPath(linkPath: string | null | undefined): string | null
   return match?.[1] ?? null;
 }
 
-function NotificationRow({ notification, locale, removeLabel, expandLabel, collapseLabel, onOpen, onDelete }: {
+function NotificationRow({ notification, locale, removeLabel, expandLabel, collapseLabel, joinGroupLabel, onOpen, onDelete }: {
   notification: Notification;
   locale: string;
   removeLabel: string;
   expandLabel: string;
   collapseLabel: string;
+  joinGroupLabel: string;
   onOpen: () => void;
   onDelete: () => void;
 }) {
@@ -337,18 +375,27 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
   const queryClient = useQueryClient();
   const viewerId = session?.user?.id;
   const type = typeof notification.type === 'string' ? notification.type : '';
-  const companionId = type === 'new_companion' ? companionIdFromPath(notification.link_path) : null;
-  const accompanyKey = queryKeys.accompany.status(viewerId, companionId ?? '');
+  const profileTargetId =
+    type === 'new_companion' || type === 'people_suggestion'
+      ? (notification.actor_id || companionIdFromPath(notification.link_path))
+      : null;
+  const accompanyKey = queryKeys.accompany.status(viewerId, profileTargetId ?? '');
   const accompanyQuery = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: accompanyKey,
-    queryFn: () => fetchAccompanyStatus(companionId as string),
-    enabled: Boolean(viewerId && companionId),
+    queryFn: () => fetchAccompanyStatus(profileTargetId as string),
+    enabled: Boolean(viewerId && profileTargetId),
     staleTime: 10 * 60_000,
     retry: false,
   });
   const [accompanyBusy, setAccompanyBusy] = useState(false);
-  const showAccompanyBack = Boolean(companionId) && accompanyQuery.isSuccess && !accompanyQuery.data?.following;
+  const showAccompany =
+    Boolean(profileTargetId)
+    && accompanyQuery.isSuccess
+    && !accompanyQuery.data?.following;
+  const showOpenGroup = type === 'community_suggestion' && Boolean(notification.link_path);
+  const isLike = type === 'post_like' || type === 'short_like' || type === 'dating_solo_match';
+  const preview = notification.preview_media ? mediaSrc(notification.preview_media) : null;
   const Icon = type.includes('panfilo') ? Sparkles
     : type.includes('document') ? FileText
     : type.includes('reminder') ? Clock
@@ -357,7 +404,7 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
     : type === 'scheduling_setup' ? CalendarClock
     : type.includes('confirmed') || type.includes('approved') ? CheckCircle
     : type.includes('booking') || type.includes('appointment') ? CalendarCheck
-    : type === 'post_like' || type === 'dating_solo_match' ? Heart
+    : isLike ? Heart
     : type === 'post_comment' || type.includes('comment') ? MessageCircle
     : type === 'group_topic_created' || type.includes('topic') ? MessagesSquare
     : type === 'people_suggestion' ? UserPlus
@@ -368,6 +415,7 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
   const textRef = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
+  const hasFace = Boolean(notification.actor_avatar);
 
   useEffect(() => {
     const el = textRef.current;
@@ -377,27 +425,47 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
     setOverflows(el.scrollHeight > el.clientHeight + 1);
   }, [notification.title, notification.content, expanded]);
 
-  const accompanyBack = async (event: React.MouseEvent) => {
+  const accompany = async (event: React.MouseEvent) => {
     event.stopPropagation();
-    if (!companionId || accompanyBusy) return;
+    if (!profileTargetId || accompanyBusy) return;
     setAccompanyBusy(true);
     queryClient.setQueryData(accompanyKey, { following: true });
     try {
-      await followUser(companionId);
+      await followUser(profileTargetId);
       queryClient.invalidateQueries({ queryKey: accompanyKey });
       queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
     } catch (error) {
       queryClient.setQueryData(accompanyKey, { following: false });
-      console.error('Acompanhar de volta failed:', error);
+      console.error('Acompanhar failed:', error);
     } finally {
       setAccompanyBusy(false);
     }
   };
 
   return <motion.article layout exit={{ opacity: 0, x: 20 }} className={cn('group relative flex min-h-24 gap-3 px-4 py-4 sm:gap-4', notification.link_path && 'cursor-pointer')} onClick={onOpen}>
-    {/* The delete button sits under the avatar (the owner, 2026-10-24). */}
+    {/* Face (or type icon) on the left; delete under it (the owner, 2026-10-24). */}
     <div className="flex shrink-0 flex-col items-center gap-1">
-      <div className="relative grid size-12 place-items-center rounded-full bg-surface-2 text-foreground sm:size-14"><Icon size={24} strokeWidth={1.8} />{!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}</div>
+      <div className="relative size-12 shrink-0 sm:size-14">
+        {hasFace ? (
+          <Avatar
+            src={notification.actor_avatar}
+            userId={notification.actor_id}
+            alt=""
+            className="size-12 rounded-full sm:size-14"
+            storyRing="none"
+          />
+        ) : (
+          <div className="grid size-full place-items-center rounded-full bg-surface-2 text-foreground">
+            <Icon size={24} strokeWidth={1.8} />
+          </div>
+        )}
+        {isLike && hasFace && (
+          <span className="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full border-2 border-background bg-surface-2 text-foreground">
+            <Heart size={11} className="fill-current" aria-hidden="true" />
+          </span>
+        )}
+        {!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}
+      </div>
       <button type="button" aria-label={removeLabel} onClick={event => { event.stopPropagation(); onDelete(); }} className="grid size-9 place-items-center rounded-full text-muted-foreground opacity-70 transition-all hover:bg-surface-2 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"><Trash2 size={17} /></button>
     </div>
     <div className="min-w-0 flex-1 self-center">
@@ -423,17 +491,41 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
           {expanded ? collapseLabel : expandLabel}
         </button>
       )}
-      {showAccompanyBack && (
-        <button
-          type="button"
-          onClick={accompanyBack}
-          disabled={accompanyBusy}
-          className="ui-pill ui-pill--primary mb-2 mt-1"
-        >
-          {t('accompanyBack') || 'Acompanhar de volta'}
-        </button>
-      )}
       {time && <time className="block text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}
     </div>
+    {(showAccompany || showOpenGroup || preview) && (
+      <div className="flex shrink-0 flex-col items-end justify-center gap-2 self-center">
+        {preview && (
+          <img
+            src={preview}
+            alt=""
+            className="size-12 rounded-md object-cover sm:size-14"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+          />
+        )}
+        {showAccompany && (
+          <button
+            type="button"
+            onClick={accompany}
+            disabled={accompanyBusy}
+            className="ui-pill ui-pill--primary"
+          >
+            {type === 'new_companion'
+              ? (t('accompanyBack') || 'Acompanhar de volta')
+              : (t('accompany') || 'Acompanhar')}
+          </button>
+        )}
+        {showOpenGroup && !showAccompany && (
+          <button
+            type="button"
+            onClick={(event) => { event.stopPropagation(); onOpen(); }}
+            className="ui-pill ui-pill--primary"
+          >
+            {joinGroupLabel}
+          </button>
+        )}
+      </div>
+    )}
   </motion.article>;
 }
