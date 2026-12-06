@@ -1038,7 +1038,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "get_relocation_case",
-    description: "One relocation case: stage, destination, checklist task counts and employee journey progress counts (never the employee's documents or notes). Open the link for names.",
+    description: "One relocation case: organization stage/checklist plus, when the person has granted access, a summary of their Relocação dashboard (progress and document counts). Open the link for the full file.",
     input: {
       type: "object",
       properties: {
@@ -1053,10 +1053,14 @@ const DEFINITIONS: BusinessToolDefinition[] = [
     forModel: (result) => {
       const value = (result ?? {}) as Record<string, any>;
       const progress = (value.employee_progress ?? {}) as Record<string, unknown>;
+      const dash = (value.shared_dashboard ?? null) as Record<string, any> | null;
+      const dashTasks = (dash?.tasks ?? {}) as Record<string, unknown>;
+      const dashDocs = (dash?.documents ?? {}) as Record<string, unknown>;
       return {
         id: isUuid(value.id) ? value.id : null,
         status: str(value.status, 20),
         stage: str(value.stage, 40),
+        link_status: str(value.link_status, 20),
         destination: str(value.destination_country, 2),
         city: str(value.destination_city, 80),
         origin: str(value.origin_country, 2),
@@ -1066,10 +1070,18 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           status: str(task.status, 20),
           due: day(task.due_date),
         })),
-        employee_progress: {
+        employee_progress: value.employee_progress == null ? null : {
           stage: str(progress.stage, 40),
-          open_tasks: num(progress.open_tasks),
-          done_tasks: num(progress.done_tasks),
+          tasks_total: num(progress.tasks_total),
+          tasks_done: num(progress.tasks_done),
+          progress_percent: num(progress.progress_percent),
+        },
+        shared_dashboard: dash == null ? null : {
+          progress_percent: num(dashTasks.progress_percent),
+          tasks_total: num(dashTasks.total),
+          tasks_done: num(dashTasks.done),
+          documents_total: num(dashDocs.total),
+          documents_pending: num(dashDocs.pending),
         },
         link: isUuid(value.id) ? `/advocacia/casos/${value.id}` : null,
       };
@@ -1077,7 +1089,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "suggest_relocation_documents",
-    description: "Suggests checklist documents/steps the organization should handle for a relocation case, from the case stage and destination — never opens the employee's personal journey files. Read-only guidance for the team.",
+    description: "Suggests checklist documents/steps the organization should handle for a relocation case, from the case stage and destination — does not invent the person's private notes. Read-only guidance for the team.",
     input: {
       type: "object",
       properties: {

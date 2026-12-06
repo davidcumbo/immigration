@@ -113,7 +113,7 @@ const pt: SitePage = {
           type: 'ul',
           items: [
             '**Consigo e com quem escolher.** O perfil, as publicações e os comentários são vistos conforme as definições de visibilidade que escolher. Ao marcar uma consulta, o especialista recebe os dados necessários para a realizar.',
-            '**Organizações, com o seu consentimento.** Se ligar o seu plano de relocação a uma organização, ela vê apenas a fase e o número de tarefas, não o conteúdo.',
+            '**Organizações, com o seu consentimento.** Se ceder a uma organização o acesso ao Painel de Relocação, ela vê esse painel (visão do plano, tarefas, documentos, orçamento, marcos e avaliação). Nada é partilhado até ceder o acesso, e pode terminar quando quiser.',
             '**Organizações, só em números.** No HIMMIH Business, o Panfilo.ai pode dizer a uma organização quantos membros mostram no perfil um país de destino, o país onde estão ou um interesse de viagem, e quantos perfis profissionais visíveis às organizações procuram um país: apenas totais arredondados de grupos de 20 pessoas ou mais, nunca uma lista de pessoas nem os dados de um membro.',
             '**Prestadores de serviços** que tratam dados em nosso nome, listados abaixo. Escolhemos prestadores que oferecem garantias adequadas e que só podem usar os dados para nos prestar o serviço.',
             '**Autoridades**, quando a lei o exigir ou para proteger direitos, a segurança e a comunidade.',
@@ -345,7 +345,7 @@ const en: SitePage = {
           type: 'ul',
           items: [
             '**With you and whoever you choose.** Your profile, posts and comments are seen according to the visibility settings you choose. When you book a consultation, the specialist receives the data needed to carry it out.',
-            '**Organizations, with your consent.** If you link your relocation plan to an organization, it sees only the stage and the number of tasks, not the content.',
+            '**Organizations, with your consent.** If you grant an organization access to your Relocação dashboard, it sees that dashboard (plan overview, tasks, documents, budget, milestones and assessment). Nothing is shared until you grant access, and you can end it at any time.',
             "**Organizations, in numbers only.** In HIMMIH Business, Panfilo.ai can tell an organization how many members show on their profile a destination country, the country they are in or a travel interest, and how many Professional Profiles visible to organizations look for a country: only rounded totals of groups of 20 people or more, never a list of people or any member's details.",
             '**Service providers** that handle data on our behalf, listed below. We choose providers that offer adequate safeguards and may use the data only to provide us with the service.',
             '**Authorities**, when the law requires it or to protect rights, safety and the community.',
@@ -577,7 +577,7 @@ const fr: SitePage = {
           type: 'ul',
           items: [
             "**Avec vous et avec qui vous choisissez.** Votre profil, vos publications et vos commentaires sont visibles selon les paramètres de visibilité choisis. Lorsque vous réservez une consultation, le spécialiste reçoit les données nécessaires pour la réaliser.",
-            "**Organisations, avec votre consentement.** Si vous reliez votre plan de relocalisation à une organisation, elle voit seulement l'étape et le nombre de tâches, pas le contenu.",
+            "**Organisations, avec votre consentement.** Si vous cédez à une organisation l'accès à votre tableau Relocação, elle voit ce tableau (aperçu du plan, tâches, documents, budget, jalons et évaluation). Rien n'est partagé tant que vous n'avez pas cédé l'accès, et vous pouvez y mettre fin quand vous voulez.",
             "**Organisations, seulement en chiffres.** Dans HIMMIH Business, Panfilo.ai peut indiquer à une organisation combien de membres affichent sur leur profil un pays de destination, le pays où ils se trouvent ou un intérêt de voyage, et combien de profils professionnels visibles par les organisations visent un pays : uniquement des totaux arrondis de groupes de 20 personnes ou plus, jamais une liste de personnes ni les données d'un membre.",
             "**Prestataires de services** qui traitent des données pour notre compte, listés ci-dessous. Nous choisissons des prestataires offrant des garanties adéquates, qui ne peuvent utiliser les données que pour nous fournir le service.",
             "**Autorités**, lorsque la loi l'exige ou pour protéger les droits, la sécurité et la communauté.",
@@ -809,7 +809,7 @@ const es: SitePage = {
           type: 'ul',
           items: [
             '**Con usted y con quien elija.** Su perfil, publicaciones y comentarios se ven según los ajustes de visibilidad que elija. Al reservar una consulta, el especialista recibe los datos necesarios para realizarla.',
-            '**Organizaciones, con su consentimiento.** Si vincula su plan de reubicación a una organización, esta ve solo la fase y el número de tareas, no el contenido.',
+            '**Organizaciones, con su consentimiento.** Si concede a una organización acceso a su panel de reubicación, esta ve ese panel (resumen del plan, tareas, documentos, presupuesto, hitos y evaluación). Nada se comparte hasta que conceda el acceso, y puede terminarlo cuando quiera.',
             '**Organizaciones, solo en cifras.** En HIMMIH Business, Panfilo.ai puede decir a una organización cuántos miembros muestran en su perfil un país de destino, el país donde están o un interés de viaje, y cuántos perfiles profesionales visibles para las organizaciones buscan un país: solo totales redondeados de grupos de 20 personas o más, nunca una lista de personas ni los datos de un miembro.',
             '**Proveedores de servicios** que tratan datos por cuenta nuestra, indicados abajo. Elegimos proveedores que ofrecen garantías adecuadas y que solo pueden usar los datos para prestarnos el servicio.',
             '**Autoridades**, cuando la ley lo exija o para proteger derechos, la seguridad y a la comunidad.',
@@ -1041,7 +1041,7 @@ const sw: SitePage = {
           type: 'ul',
           items: [
             '**Na wewe na yeyote unayemchagua.** Wasifu, machapisho na maoni yako yanaonekana kulingana na mipangilio ya mwonekano unayoichagua. Unapoweka nafasi ya mashauriano, mtaalamu anapokea data zinazohitajika ili kuyafanya.',
-            '**Mashirika, kwa ridhaa yako.** Ukiunganisha mpango wako wa uhamishaji na shirika, linaona tu hatua na idadi ya kazi, si maudhui.',
+            '**Mashirika, kwa ridhaa yako.** Ukitolea shirika ufikiaji wa paneli yako ya Relocation, linaona paneli hiyo (muhtasari wa mpango, kazi, nyaraka, bajeti, hatua kuu na tathmini). Hakuna kinachoshirikiwa hadi utoe ufikiaji, na unaweza kusitisha wakati wowote.',
             '**Mashirika, kwa idadi pekee.** Katika HIMMIH Business, Panfilo.ai inaweza kuliambia shirika ni wanachama wangapi wanaonyesha kwenye wasifu wao nchi ya kwenda, nchi waliyopo au nia ya kusafiri, na ni Wasifu wa Kitaaluma wangapi unaoonekana kwa mashirika unaotafuta nchi fulani: jumla zilizokadiriwa tu za makundi ya watu 20 au zaidi, kamwe si orodha ya watu wala maelezo ya mwanachama yeyote.',
             '**Watoa huduma** wanaoshughulikia data kwa niaba yetu, walioorodheshwa hapa chini. Tunachagua watoa huduma wanaotoa kinga za kutosha na wanaoweza kutumia data tu kutupa huduma.',
             '**Mamlaka**, pale sheria inapotaka au ili kulinda haki, usalama na jumuiya.',

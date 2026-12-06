@@ -8,8 +8,8 @@
 import { FEATURES_UPDATED } from './featureDates';
 import type { SiteSlug } from './types';
 
-/** 2026-11-18: card payments name HandyPay (which uses Stripe); the seller stays unnamed until the admin form is filled. */
-export const PRIVACY_UPDATED = '2026-11-18';
+/** 2026-12-06: organization Relocação access mirrors the travel dashboard after the person grants it. */
+export const PRIVACY_UPDATED = '2026-12-06';
 /** Cookies moved on 2026-11-18 with Privacy: the card payment page may set its own cookies. */
 export const COOKIES_UPDATED = '2026-11-18';
 /** About moved on 2026-11-06 (HIMMIH TRIP; Kiswahili joins the languages it is available in). */

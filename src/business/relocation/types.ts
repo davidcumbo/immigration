@@ -86,12 +86,120 @@ export interface LinkedPlan {
   updated_at: string | null;
 }
 
+/** Live Relocação dashboard mirror — only present after the person grants access (`link_status = linked`). */
+export interface SharedDashboardProfile {
+  full_name: string | null;
+  origin_country: string | null;
+  destination_country: string | null;
+  nationality: string | null;
+  purpose: string | null;
+  goal_type: string | null;
+  visa_type: string | null;
+  current_stage: string | null;
+  planning_stage: string | null;
+  timeline: string | null;
+  travel_date: string | null;
+  initial_budget: number | null;
+  budget_currency: string | null;
+  current_city: string | null;
+  current_job_title: string | null;
+  updated_at: string | null;
+}
+
+export interface SharedDashboardTask {
+  id: string;
+  title: string;
+  status: string;
+  priority: string;
+  due_date: string | null;
+  stage: string | null;
+  category: string;
+  source: string;
+}
+
+export interface SharedDashboardDocument {
+  id: string;
+  title: string;
+  level: number;
+  status: string;
+  uploaded: boolean;
+  ai_verified: boolean;
+}
+
+export interface SharedMoneyTotal {
+  currency: string;
+  total: number;
+}
+
+export interface SharedDashboardMilestone {
+  id: string;
+  title: string;
+  stage: string | null;
+  target_date: string | null;
+  reached_at: string | null;
+}
+
+export interface SharedDashboardActivity {
+  id: string;
+  actor: string;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  created_at: string;
+}
+
+export interface SharedDashboard {
+  generated_at: string;
+  profile: SharedDashboardProfile | null;
+  tasks: {
+    total: number;
+    done: number;
+    todo: number;
+    in_progress: number;
+    blocked: number;
+    overdue: number;
+    progress_percent: number;
+    items: SharedDashboardTask[];
+  };
+  documents: {
+    total: number;
+    uploaded: number;
+    approved: number;
+    needs_correction: number;
+    pending: number;
+    items: SharedDashboardDocument[];
+  };
+  budget: {
+    items: number;
+    planned: SharedMoneyTotal[];
+    spent: SharedMoneyTotal[];
+    by_category: Array<SharedMoneyTotal & { category: string }>;
+  };
+  milestones: {
+    reached: number;
+    total: number;
+    upcoming: SharedDashboardMilestone[];
+  };
+  assessment: {
+    id: string;
+    destination_country: string;
+    destination_code: string | null;
+    created_at: string;
+    summary: string;
+    pathways: number;
+    top: { name: string; eligibility: string } | null;
+  } | null;
+  activity: SharedDashboardActivity[];
+}
+
 export interface RelocationCaseDetail extends RelocationCaseRow {
   notes: string | null;
   tasks: RelocationTask[];
   events: RelocationEvent[];
   employee_progress: EmployeeProgress | null;
   linked_plan: LinkedPlan | null;
+  /** Null while the invite is pending or nobody is linked. */
+  shared_dashboard: SharedDashboard | null;
 }
 
 export interface RelocationSummary {

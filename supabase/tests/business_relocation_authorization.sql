@@ -171,6 +171,7 @@ select pg_temp.expect_error(format($q$select public.business_relocation_invite_e
 select pg_temp.check((public.business_relocation_invite_employee(pg_temp.id('OA'), pg_temp.id('C1'), current_setting('test.E_username')) ->> 'link_status') = 'invited', 'invited by username');
 select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee' ->> 'id') = pg_temp.id('E')::text, 'the invited account shows on the case');
 select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee_progress') = 'null'::jsonb, 'still no progress: nothing is shared before acceptance');
+select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'shared_dashboard') = 'null'::jsonb, 'shared dashboard stays null while invite is pending');
 select pg_temp.expect_error(format($q$select public.business_relocation_invite_employee(%L, %L, %L)$q$, pg_temp.id('OA'), pg_temp.id('C1'), current_setting('test.E_username')), 'already linked');
 reset role;
 select pg_temp.check((select count(*) from public.notifications n where n.user_id = pg_temp.id('E') and n.type = 'relocation_case' and n.link_path = '/relocation') = 1, 'the person is told, on immitrip.com');
@@ -191,8 +192,8 @@ select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_t
                      and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee_progress' ->> 'tasks_done')::int = 1
                      and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee_progress' ->> 'tasks_overdue')::int = 1
                      and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee_progress' ->> 'progress_percent')::int = 33, 'once linked, the organization sees the stage and the counts');
-select pg_temp.check(not (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee_progress') ? 'tasks'
-                     and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1'))::text !~ 'Book the consulate'), 'and never a task title');
+select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'shared_dashboard' -> 'tasks' ->> 'total')::int = 3
+                     and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'shared_dashboard' -> 'tasks' -> 'items' -> 0 ->> 'title') is not null, 'once linked, shared dashboard mirrors Relocação tasks');
 select pg_temp.check((public.business_relocation_summary(pg_temp.id('OA')) ->> 'linked')::int = 1, 'the summary counts the link');
 reset role;
 select pg_temp.check((select count(*) from public.notifications n where n.user_id = pg_temp.id('H') and n.type = 'relocation_case') = 1, 'the case''s creator is told of the answer');
@@ -220,7 +221,10 @@ select set_config('test.C_OPEN', (public.business_relocation_open_from_person(pg
 select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) ->> 'link_status') = 'invited', 'open_from_person invites');
 select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) -> 'employee' ->> 'id') = pg_temp.id('F')::text, 'open_from_person attaches the person');
 select pg_temp.check(char_length(public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) ->> 'employee_name') >= 2, 'open_from_person seeds a name');
-select pg_temp.check((select c.destination_country is null from public.organization_relocation_cases c where c.id = pg_temp.id('C_OPEN')), 'open_from_person allows a null destination until the plan or org fills it');
+select pg_temp.check((select c.destination_country is null and c.origin_country is null and c.role_title is null and c.target_date is null
+                        from public.organization_relocation_cases c where c.id = pg_temp.id('C_OPEN')),
+                     'open_from_person does not seed journey fields while invite is pending');
+select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C_OPEN')) -> 'shared_dashboard') = 'null'::jsonb, 'open_from_person keeps dashboard private until access is granted');
 select pg_temp.expect_error(format($q$select public.business_relocation_open_from_person(%L, %L)$q$, pg_temp.id('OA'), pg_temp.id('F')), 'already has an open case');
 reset role;
 select pg_temp.check((select count(*) from public.notifications n where n.user_id = pg_temp.id('F') and n.type = 'relocation_case' and n.link_path = '/relocation') = 1, 'open_from_person notifies the person');
