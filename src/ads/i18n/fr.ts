@@ -45,8 +45,10 @@ const fr: Record<string, string> = {
   'nav.help': 'Aide',
   'nav.education': 'Formation',
   'nav.admin': 'Administration des publicités',
+  'nav.section.primary': 'Gestionnaire de pubs',
   'nav.section.business': 'Entreprise',
   'nav.section.staff': 'Équipe HIMMIH TRIP',
+  'nav.section.shortcuts': 'Raccourcis',
 
   'tier.basic': 'Compte professionnel',
   'tier.business': 'Compte entreprise',

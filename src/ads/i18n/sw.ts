@@ -50,8 +50,10 @@ const sw: Record<string, string> = {
   'nav.help': 'Msaada',
   'nav.education': 'Mafunzo',
   'nav.admin': 'Usimamizi wa Matangazo',
+  'nav.section.primary': 'Kidhibiti cha matangazo',
   'nav.section.business': 'Biashara',
   'nav.section.staff': 'Wafanyakazi wa HIMMIH TRIP',
+  'nav.section.shortcuts': 'Njia za mkato',
 
   'tier.basic': 'Akaunti ya kitaaluma',
   'tier.business': 'Akaunti ya biashara',

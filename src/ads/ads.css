@@ -485,6 +485,64 @@ body {
   .ads-nav-link:hover { background: var(--ads-hover); color: var(--ads-text); }
   .ads-nav-link.active { background: var(--ads-accent-soft); color: var(--ads-text); box-shadow: inset 3px 0 0 var(--ads-accent); }
 
+  /* Phone menu sheet: grouped cards + icon discs. */
+  .ads-menu-sheet {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ads-menu-group {
+    min-width: 0;
+    border: 1px solid var(--ads-border);
+    border-radius: 18px;
+    background: var(--ads-surface-2);
+    padding: 0.35rem;
+    overflow: hidden;
+  }
+  .ads-menu-group-title {
+    margin: 0;
+    padding: 0.55rem 0.75rem 0.3rem;
+    font-size: calc(0.6875rem * var(--a11y-text, 1));
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ads-muted);
+  }
+  .ads-menu-group-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .ads-nav-link--sheet {
+    width: 100%;
+    height: 2.85rem;
+    gap: 0.8rem;
+    padding: 0 0.45rem 0 0.35rem;
+    border-radius: 14px;
+    box-shadow: none;
+  }
+  .ads-nav-link--sheet:hover { background: var(--ads-hover); }
+  .ads-nav-link--sheet.active {
+    background: var(--ads-accent-soft);
+    color: var(--ads-text);
+    box-shadow: none;
+  }
+  .ads-nav-icon {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    border-radius: 999px;
+    border: 1px solid var(--ads-border);
+    background: var(--ads-surface);
+    color: var(--ads-text);
+  }
+  .ads-nav-link--sheet.active .ads-nav-icon {
+    border-color: transparent;
+    background: var(--ads-accent);
+    color: var(--ads-accent-text);
+  }
+
   .ads-tab {
     height: 2.25rem;
     padding: 0 0.15rem;
