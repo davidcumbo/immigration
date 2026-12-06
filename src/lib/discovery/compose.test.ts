@@ -199,6 +199,32 @@ describe('composing the feed with the discovery mix', () => {
     }
   });
 
+  it('pulls event carousels out of the chronological stream into discovery slots', () => {
+    const eventGroup = {
+      id: 'event-group-e0',
+      type: 'event_group',
+      events: [{ id: 'e0', title: 'Workshop' }],
+      timestamp: new Date().toISOString(),
+    };
+    const items = [eventGroup, ...Array.from({ length: 24 }, (_, index) => post(`p${index}`))];
+    const prepared = feed(wide(), 3).prepareWith(items);
+    expect(prepared.stream.some((item: any) => item.type === 'event_group')).toBe(false);
+    expect(prepared.heldEvents).toHaveLength(1);
+    expect(prepared.stream[0]?.type).toBe('post');
+
+    const composed = feed(wide(), 3).run(items, true, {
+      availablePeople: 0,
+      availableCommunities: 0,
+      availableTopics: 0,
+      availablePlaces: 0,
+      availableExplorers: 0,
+    });
+    const types = kinds(composed);
+    expect(types).toContain('event_group');
+    // Never glued under the mode bar above every post — at least one post comes first.
+    expect(types.indexOf('event_group')).toBeGreaterThan(types.indexOf('post'));
+  });
+
   it('stops offering a rail once its loaded people are spent', () => {
     const composed = feed().run(
       Array.from({ length: 60 }, (_, index) => post(`p${index}`)),
@@ -225,6 +251,7 @@ describe('composing the feed with the discovery mix', () => {
     const prepared = feed().prepareWith([post('p0'), story('s0'), post('p1'), post('p2'), post('p3')]);
     expect(prepared.stream.every((item: any) => item.type === 'post')).toBe(true);
     expect(prepared.held).toHaveLength(1);
+    expect(prepared.heldEvents).toHaveLength(0);
   });
 
   it('does not move anything already drawn when the next page arrives', () => {

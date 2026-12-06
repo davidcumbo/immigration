@@ -113,6 +113,21 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(explorers).toContain("markSuggestionRailShown(viewerId, 'explorers')");
   });
 
+  it('keeps event carousels on discovery slots with a Ver todos header', () => {
+    expect(FEED).toContain("item.type === 'event_group'");
+    expect(FEED).toContain('<EventFeedCard');
+    const compose = readSource('src/lib/discovery/compose.ts');
+    expect(compose).toContain("item.type === 'event_group'");
+    expect(compose).toContain('heldEvents');
+    expect(compose).toContain("kind === 'events'");
+    const card = readSource('src/components/EventFeedCard.tsx');
+    expect(card).toContain('orderEventFeedCards');
+    expect(card).toContain('event-feed-see-all');
+    expect(card).toContain('to="/eventos"');
+    expect(card).toContain("t('events')");
+    expect(card).toContain("t('viewAllPlural')");
+  });
+
   it('counts impressions over what is drawn, not over what was loaded', () => {
     // A story row held back for a discovery slot has been seen by nobody, and the engine's
     // 7-day record is what the cadence reads back.

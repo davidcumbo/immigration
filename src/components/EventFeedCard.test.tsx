@@ -9,6 +9,9 @@ import { resolve } from 'node:path';
 vi.mock('../lib/LanguageContext', () => ({
   useLanguage: () => ({
     t: (key: string) => ({
+      events: 'Eventos',
+      viewAllPlural: 'Ver Todos',
+      seeAll: 'Ver tudo',
       eventFeedLabel: 'Evento',
       eventFeedGoing: '{n} a ir',
       eventFeedBeFirst: 'Seja o primeiro',
@@ -26,6 +29,9 @@ vi.mock('../lib/LanguageContext', () => ({
 }));
 vi.mock('./ui/PlatformMotion', () => ({ usePlatformReducedMotion: () => true }));
 vi.mock('../lib/shareSheet', () => ({ shareSheet: vi.fn(async () => 'unavailable') }));
+vi.mock('../lib/eventFeedOrder', () => ({
+  orderEventFeedCards: (events: unknown[]) => events,
+}));
 
 import { EventFeedCard } from './EventFeedCard';
 
@@ -63,7 +69,10 @@ const render = (events: unknown[]) => act(() => root.render(
 describe('the event card in the feed', () => {
   it('uses the Visitas-style photo shell with date and action divisions over the image', () => {
     render([event()]);
-    expect(host.querySelector('.event-feed-title')?.textContent).toBe('Evento');
+    expect(host.querySelector('.event-feed-title')?.textContent).toBe('Eventos');
+    const seeAll = host.querySelector('[data-testid="event-feed-see-all"]');
+    expect(seeAll?.textContent).toBe('Ver Todos');
+    expect(seeAll?.getAttribute('href')).toBe('/eventos');
     expect(host.querySelector('.event-feed-card')).not.toBeNull();
     expect(host.querySelector('.event-feed-media')).not.toBeNull();
     expect(host.querySelector('.event-feed-date-rail')).not.toBeNull();
@@ -93,5 +102,7 @@ describe('the event card in the feed', () => {
     expect(css).toContain('.event-feed-date-rail');
     expect(css).toContain('.event-feed-actions');
     expect(css).toContain('grid-template-columns');
+    expect(css).toContain('.event-feed-header');
+    expect(css).toContain('.event-feed-see-all');
   });
 });

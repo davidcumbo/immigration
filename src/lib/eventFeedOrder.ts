@@ -1,0 +1,62 @@
+/**
+ * Home feed event carousel order — dynamic, not a static date/created list.
+ *
+ * The discovery mix decides WHERE the event rail lands; this decides WHICH
+ * card is first in the rail. Order is stable within a short time bucket so
+ * React re-renders do not reshuffle under the thumb, then rotates so the
+ * carousel is not the same sequence every visit / every few minutes.
+ */
+
+const BUCKET_MS = 3 * 60 * 1000;
+
+function hashSeed(parts: readonly string[], bucket: number): number {
+  let h = (bucket * 2654435761) >>> 0;
+  for (const part of parts) {
+    for (let i = 0; i < part.length; i += 1) {
+      h = Math.imul(h ^ part.charCodeAt(i), 16777619);
+    }
+    h = Math.imul(h ^ 0x9e3779b9, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Fisher–Yates with a deterministic seed (mulberry32). */
+function shuffleWithSeed<T>(items: readonly T[], seed: number): T[] {
+  const out = items.slice();
+  let state = seed >>> 0;
+  const next = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(next() * (i + 1));
+    const tmp = out[i]!;
+    out[i] = out[j]!;
+    out[j] = tmp;
+  }
+  return out;
+}
+
+/**
+ * Order event cards for the feed rail. Same ids + same time bucket → same
+ * order; a later bucket (or a different set of ids) yields a different order.
+ */
+export function orderEventFeedCards<T extends { id: string }>(
+  events: readonly T[],
+  nowMs: number = Date.now(),
+): T[] {
+  if (!Array.isArray(events) || events.length <= 1) {
+    return Array.isArray(events) ? events.slice() : [];
+  }
+  const ids = events.map((row) => String(row?.id ?? '')).filter(Boolean);
+  if (ids.length <= 1) return events.slice();
+  const bucket = Math.floor(nowMs / BUCKET_MS);
+  const seed = hashSeed(ids, bucket);
+  return shuffleWithSeed(events, seed);
+}
+
+/** Exposed for tests — bucket length in ms. */
+export const EVENT_FEED_ORDER_BUCKET_MS = BUCKET_MS;
