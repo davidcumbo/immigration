@@ -51,14 +51,15 @@ export function ViralExplorersFeedCard({
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn('mb-4 w-full min-w-0', className)}
     >
-      <header className="viral-explorers-head px-1 mb-3">
+      <header className="viral-explorers-head mb-3 px-[14px]">
         <p className="flex items-center gap-2 text-[length:calc(16px*var(--a11y-text,1))] font-extrabold text-foreground">
           <Flame size={18} className="shrink-0 text-hashtag" aria-hidden />
           {t('viralExplorersTitle') || 'Exploradores virais'}
         </p>
       </header>
 
-      <section className="ui-card overflow-hidden w-full min-w-0 border border-border">
+      {/* 14px side inset — same as PostCard content / suggestion rails / help. */}
+      <section className="ui-card mx-[14px] min-w-0 overflow-hidden border border-border">
         <ul className="divide-y divide-border">
           {people.map((person, index) => {
             const known = person.countryCode ? countryByCode(person.countryCode) : null;

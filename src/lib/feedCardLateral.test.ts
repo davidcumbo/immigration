@@ -6,18 +6,15 @@ const root = process.cwd();
 const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
 /**
- * Phone Home feed: non-post cards must approach the side edge the same way
- * PostCard does (HOME_FEED_LAYOUT.list `-mx-1` cancels page `px-1` → flush).
- * Rails must not add their own 12–16px side padding on mobile.
+ * Phone Home feed discovery rails: 14px side inset matching PostCard content
+ * (`px-[14px]`), not flush to the screen after HOME_FEED_LAYOUT.list `-mx-1`.
  */
 describe('feed card lateral inset matches posts on phone', () => {
-  it('event and places rails have no mobile side padding', () => {
+  it('event and places rails use 14px side inset', () => {
     const events = read('src/components/eventFeed.css');
     const places = read('src/components/placesToVisitFeed.css');
-    expect(events).toMatch(/\.event-feed-rail \{[^}]*padding:\s*0 0 0\.25rem/);
-    expect(events).not.toMatch(/\.event-feed-rail \{[^}]*padding:\s*0 1rem/);
-    expect(places).toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 0 0\.25rem/);
-    expect(places).not.toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 1rem/);
+    expect(events).toMatch(/\.event-feed-rail \{[^}]*padding:\s*0 14px 0\.25rem/);
+    expect(places).toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 14px 0\.25rem/);
   });
 
   it('turismo story strip stays edge-aligned; suggestion rails match PostCard 14px inset', () => {
@@ -34,9 +31,12 @@ describe('feed card lateral inset matches posts on phone', () => {
     expect(people).not.toContain('px-0 pb-1');
   });
 
-  it('community help cards use the same 14px side inset', () => {
+  it('community help and viral explorers use the same 14px side inset', () => {
     const help = read('src/components/CommunityHelpFeedCard.tsx');
     expect(help).toContain('mx-[14px]');
+    const explorers = read('src/components/ViralExplorersFeedCard.tsx');
+    expect(explorers).toContain('mx-[14px]');
+    expect(explorers).toContain('px-[14px]');
   });
 
   it('feed list still cancels the page gutter so posts stay edge-aligned', () => {
