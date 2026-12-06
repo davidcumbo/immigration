@@ -13,7 +13,7 @@ const PICTURES = '/market-categories/v1/';
 
 /**
  * The categories as a grid with no frame at all (owner's rule, 2026-10-09): a picture and a name per
- * category, each one the way into that category's page, where its products and its search live.
+ * category, each one the way into that category's page (products live there; search is on `/market`).
  * `exclude` leaves out the category being shown, for the "other categories" at the foot of its page.
  */
 export function MarketCategoryGrid({ label, exclude }: { label: string; exclude?: string }) {

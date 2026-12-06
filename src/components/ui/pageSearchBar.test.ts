@@ -28,6 +28,7 @@ describe('group-topic lupa across the platform', () => {
     'src/pages/EducationPage.tsx',
     'src/pages/JobsPage.tsx',
     'src/pages/MyGroups.tsx',
+    'src/pages/MarketPage.tsx',
   ])('%s uses PageHeader.search (group-topic lupa)', (file) => {
     const src = readSource(file);
     expect(src).toMatch(/search=\{/);
@@ -68,11 +69,15 @@ describe('group-topic lupa across the platform', () => {
     expect(surface).toContain('.ui-bar:has(input.ui-search-filled) .ui-bar-side');
   });
 
-  it('HIMMIH BUY search uses ExpandingSearchBar', () => {
+  it('HIMMIH BUY product search is the front-page PageHeader lupa', () => {
     const controls = readSource('src/components/market/marketControls.tsx');
-    expect(controls).toContain('<ExpandingSearchBar');
+    const market = readSource('src/pages/MarketPage.tsx');
+    expect(controls).toContain('<ExpandingSearchBar'); // organization shop still expands this way
     expect(controls).not.toContain('directory-search');
     expect(controls).not.toContain('market-search-avatar');
+    expect(market).toContain('marketSearchPlaceholder');
+    expect(market).toContain('search={{');
+    expect(market).not.toContain('<MarketSearchBar');
   });
 
   it('Messages inbox search opens as a lupa then expands', () => {

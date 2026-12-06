@@ -20,6 +20,7 @@ import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOp
 import { useDirectoryList } from '../hooks/useDirectoryList';
 import { useGoBack } from '../hooks/useGoBack';
 import { businessOrigin, navigateToTrustedBusinessOrigin } from '../lib/businessHandoff';
+import { isDirectorySearch } from '../lib/directoryList';
 import { fetchMarketItem, fetchMarketItemsByIds, fetchMarketPage, fetchMarketWallet, fetchMyPurchases, type MarketItem } from '../lib/marketDirectory';
 import {
   CONDITION_LABEL_KEY, DEFAULT_MARKET_FILTERS, MARKET_CATEGORIES, MARKET_CONDITIONS, MARKET_FALLBACK_IMAGE, MARKET_KINDS,
@@ -30,11 +31,12 @@ import { rankSimilarProducts } from '../lib/marketSimilar';
 import { CoinAmount } from '../components/CoinAmount';
 import { MarketProductCard } from '../components/market/MarketProductCard';
 import { MarketCategoryGrid } from '../components/market/MarketCategoryGrid';
-import { CartControl, MarketSearchBar, SellControl, useMarketSaving } from '../components/market/marketControls';
+import { CartControl, SellControl, useMarketSaving } from '../components/market/marketControls';
 import { MarketDeliveryRows, MarketDetailRows, MarketPrice, MarketRating, MarketTags, useMarketText } from '../components/market/MarketListingFacts';
 import { organizationPath } from '../lib/organizationPage';
 import '../components/market/market.css';
 import { mediaSrc } from '../lib/platform';
+import { SEARCH_MAX_QUERY_LENGTH } from '../lib/searchClient';
 
 /**
  * HIMMIH BUY on immitrip.com: the catalogue and the buying. Every product is sold by an
@@ -42,9 +44,9 @@ import { mediaSrc } from '../lib/platform';
  * (business.immitrip.com/market), so this page carries no form and no shop: one call per page
  * of a category, one for a product, one for the buyer's own orders, and the purchase.
  *
- * Three screens: `/market` (the categories, and the buyer's orders), `/market/category/:categoryId`
- * (that category's products and its search) and `/market/:id` (one product). React Router keeps this
- * one component mounted between them, so the search survives a visit to a product and back.
+ * Three screens: `/market` (categories + product search lupa), `/market/category/:categoryId`
+ * (that category's products) and `/market/:id` (one product). Search lives on the front page
+ * (owner, 2026-12-06) — not inside a category.
  */
 
 const fallbackImage = MARKET_FALLBACK_IMAGE;
@@ -92,32 +94,35 @@ export function MarketPage() {
   const [marketSearch] = useSearchParams();
   const purchasesOpen = marketSearch.get('view') === 'purchases';
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const [filters, setFilters] = useState<MarketBrowseFilters>(DEFAULT_MARKET_FILTERS);
   const setFilter = <K extends keyof MarketBrowseFilters>(key: K, value: MarketBrowseFilters[K]) =>
     setFilters((current) => ({ ...current, [key]: value }));
-  // The search and the filters belong to one category: another category, or the categories page,
-  // starts clean; a product opened in between keeps them for the way back.
+  // Filters belong to one category: another category, or the categories page, starts clean; a
+  // product opened in between keeps them for the way back. Front-page search is cleared when
+  // entering a category (search lives only on `/market`).
   const [scope, setScope] = useState<string | null>(category?.id ?? null);
   const nextScope = itemId ? scope : category?.id ?? null;
   if (nextScope !== scope) {
     setScope(nextScope);
     setSearchQuery('');
+    setShowSearch(false);
     setFilters(DEFAULT_MARKET_FILTERS);
   }
   const categoryFilters: MarketBrowseFilters = { ...filters, subcategory: category?.id ?? 'all' };
+  const frontSearching = !category && !itemId && !purchasesOpen && isDirectorySearch(searchQuery);
 
   const saving = useMarketSaving();
 
-  // A category's products, a page at a time and searched on the server (hooks/useDirectoryList.ts):
-  // the category and the filters are applied by the database while browsing, and to what a search
-  // found. Nothing is asked for on the categories page.
+  // Category browse, or front-page product search (hooks/useDirectoryList.ts). The front page
+  // asks for rows only once the lupa has a real query — never a full catalogue dump.
   const directory = useDirectoryList<MarketItem>({
     queryKey: [...queryKeys.market.list(), categoryFilters.subcategory, filters.sort, filters.condition, filters.kind],
     search: searchQuery,
     searchType: 'market_item',
     browse: (range) => fetchMarketPage(range, categoryFilters, fallbackImage),
     hydrate: (ids) => fetchMarketItemsByIds(ids, fallbackImage),
-    enabled: Boolean(category) && !itemId,
+    enabled: !itemId && !purchasesOpen && (Boolean(category) || frontSearching),
   });
   const purchases = useQuery({
     ...sensitiveQueryOptions(),
@@ -547,9 +552,9 @@ export function MarketPage() {
   // A category that does not exist (an old link, a typo) leads back to the categories.
   if (categoryId && !category) return <Navigate to="/market" replace />;
 
-  // ── a category's page (/market/category/:categoryId): its search, its products, the others ──
+  // ── a category's page (/market/category/:categoryId): its products, the others ──
   if (category) {
-    const sectionLabel = directory.searching ? t('marketResults') : t(SORT_LABEL_KEY[filters.sort]);
+    const sectionLabel = t(SORT_LABEL_KEY[filters.sort]);
     // Opening another category keeps the previous one's rows on screen while its own load; none of
     // them is in this category, so that moment is the loading state, not "nothing found".
     const loadingRows = directory.isLoading || (directory.isUpdating && items.length === 0);
@@ -590,14 +595,7 @@ export function MarketPage() {
           </select>
         </FilterDialog>
 
-        <MarketSearchBar
-          value={searchQuery}
-          onChange={setSearchQuery}
-          onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
-          label={t('marketSearchPlaceholder')}
-        />
-
-        <h2 ref={resultsHeading} tabIndex={-1} className="ui-section-label market-results-label">{sectionLabel}</h2>
+        <h2 className="ui-section-label market-results-label">{sectionLabel}</h2>
         {loadingRows ? (
           <div className="market-grid" aria-busy="true" aria-label={t('searchingRealAds')}>
             {Array.from({ length: 8 }, (_, index) => (
@@ -611,9 +609,7 @@ export function MarketPage() {
               </div>
             ))}
           </div>
-        ) : items.length === 0 && !directory.isError && !(directory.searching && directory.hasMore) ? (
-          // A search answers for every category and this page keeps its own, so an empty page of
-          // results with more behind it is not "nothing found": "Ver mais" stays, the verdict waits.
+        ) : items.length === 0 && !directory.isError ? (
           <UiEmptyState
             icon={<ShoppingBag size={26} />}
             title={t('noProductFound')}
@@ -650,12 +646,74 @@ export function MarketPage() {
     );
   }
 
-  // ── the market's front page: the categories ─────────────────────────────────────────────────
+  // ── the market's front page: categories + product search lupa ───────────────────────────────
   if (!purchasesOpen) {
+    const searchActive = showSearch || searchQuery.trim().length > 0;
+    const loadingRows = frontSearching && (directory.isLoading || (directory.isUpdating && items.length === 0));
     return (
       <div className="ui-shell ui-shell--wide">
-        <PageHeader className="market-bar" backTo="/" title={t('migrantMarketTitle')} left={leftControl} right={bar} />
-        <MarketCategoryGrid label={t('marketCategories')} />
+        <PageHeader
+          className="market-bar"
+          backTo="/"
+          title={t('migrantMarketTitle')}
+          left={leftControl} right={bar}
+          search={{
+            open: showSearch,
+            value: searchQuery,
+            onValueChange: (next) => setSearchQuery(next.slice(0, SEARCH_MAX_QUERY_LENGTH)),
+            onOpenChange: (open) => {
+              setShowSearch(open);
+              if (!open) setSearchQuery('');
+            },
+            placeholder: t('marketSearchPlaceholder'),
+            label: t('marketSearchPlaceholder'),
+            closeLabel: t('close') || 'Close',
+          }}
+        />
+        {searchActive ? (
+          <>
+            <h2 ref={resultsHeading} tabIndex={-1} className="ui-section-label market-results-label">
+              {frontSearching ? t('marketResults') : t('marketSearchPlaceholder')}
+            </h2>
+            {loadingRows ? (
+              <div className="market-grid" aria-busy="true" aria-label={t('searchingRealAds')}>
+                {Array.from({ length: 8 }, (_, index) => (
+                  <div key={index} className="market-cell" aria-hidden="true">
+                    <Skeleton className="aspect-square w-full rounded-2xl" />
+                    <div className="market-cell-body">
+                      <Skeleton className="h-3.5 w-5/6" />
+                      <Skeleton className="h-3.5 w-1/2" />
+                      <Skeleton className="h-5 w-2/5" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : frontSearching && items.length === 0 && !directory.isError && !(directory.searching && directory.hasMore) ? (
+              <UiEmptyState
+                icon={<ShoppingBag size={26} />}
+                title={t('noProductFound')}
+                desc={t('noResultsForFilter')}
+              />
+            ) : frontSearching ? (
+              <div className={cn('market-grid transition-opacity', directory.isUpdating && 'opacity-60')} aria-busy={directory.isUpdating}>
+                {items.map((item) => (
+                  <MarketProductCard
+                    key={item.id}
+                    item={item}
+                    isOwn={item.isMine}
+                    saved={saving.savedIds.has(item.id)}
+                    canSave={saving.canSave}
+                    saving={saving.pendingId === item.id}
+                    onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
+                  />
+                ))}
+              </div>
+            ) : null}
+            {frontSearching && !loadingRows && <DirectoryFooter {...directory} />}
+          </>
+        ) : (
+          <MarketCategoryGrid label={t('marketCategories')} />
+        )}
         {checkoutModal}
       </div>
     );
