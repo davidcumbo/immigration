@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BadgeCheck, BookOpen, CheckCircle2, ChevronRight, Circle, Clapperboard,
-  Globe2, HeartHandshake, Megaphone, MessageSquare, Package, Play, Search, Settings, Star, Wallet,
+  BadgeCheck, BookOpen, CheckCircle2, ChevronRight, Circle,
+  Globe2, HeartHandshake, Megaphone, MessageSquare, Package, Search, Settings, Star, Wallet,
 } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -16,10 +16,10 @@ import { fillCopy, formatBookingWhen, viewerTimeZone } from '../../lib/bookingTi
 import { formatMoney } from '../../lib/money';
 import { formatRelativeTime } from '../../lib/utils';
 import { hubLatestPostPreview } from '../../lib/hubLatestPostPreview';
-import { mediaSrc } from '../../lib/platform';
-import { fetchPlaybackTokens, shortMediaUrl, type ShortPlaybackToken } from '../../lib/shortsClient';
+import { fetchPlaybackTokens, type ShortPlaybackToken } from '../../lib/shortsClient';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { HUB_SECTION_META } from './hubSections';
+import { HubLatestPostFace } from './HubLatestPostFace';
 import { Avatar } from '../Avatar';
 import { VerifiedBadge } from '../VerifiedBadge';
 import { DashPage, DashRing, type DashRingTone } from '../../dashboard/DashKit';
@@ -268,11 +268,6 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
     return () => { cancelled = true; };
   }, [latest?.id, latest?.kind]);
 
-  const shortCoverSrc = latestPreview?.kind === 'short'
-    ? (shortMediaUrl(latestPreview.shortId, latestPreview.posterPath, shortToken)
-      || shortMediaUrl(latestPreview.shortId, latestPreview.thumbnailPath, shortToken))
-    : null;
-
   const monetizeCards = [
     {
       key: 'finance',
@@ -506,7 +501,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
           {/* Compact latest preview (screenshot size) + stacked metric cards with numbers. No action buttons. */}
           <button
             type="button"
-            className={`dash-creator-latest${latestPreview?.kind === 'short' ? ' dash-creator-latest--short' : ''}`}
+            className={`dash-creator-latest${latestPreview?.kind === 'short' ? ' dash-creator-latest--short' : ' dash-creator-latest--post'}`}
             onClick={() => {
               if (!latest?.id) {
                 navigate(`${publicHref}?tab=posts`);
@@ -515,71 +510,11 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
               navigate(latest.kind === 'short' ? `/shorts/${latest.id}` : `/post/${latest.id}`);
             }}
           >
-            <div className="dash-creator-latest-face">
-              {latestPreview?.kind === 'short' && (
-                shortCoverSrc ? (
-                  <img
-                    src={mediaSrc(shortCoverSrc)}
-                    alt=""
-                    className="dash-creator-latest-media dash-creator-latest-media--short"
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="dash-creator-latest-media dash-creator-latest-media--short dash-creator-latest-media--text" aria-hidden="true">
-                    {latestPreview.excerpt
-                      ? <span>{latestPreview.excerpt}</span>
-                      : <Clapperboard className="h-8 w-8" aria-hidden="true" />}
-                  </div>
-                )
-              )}
-              {latestPreview?.kind === 'image' && (
-                <img
-                  src={mediaSrc(latestPreview.src)}
-                  alt=""
-                  className="dash-creator-latest-media"
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                />
-              )}
-              {latestPreview?.kind === 'video' && (
-                <img
-                  src={mediaSrc(latestPreview.src)}
-                  srcSet={latestPreview.srcSet}
-                  sizes="(max-width: 640px) 55vw, 220px"
-                  alt=""
-                  className="dash-creator-latest-media"
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                />
-              )}
-              {latestPreview?.kind === 'background' && (
-                <div className="dash-creator-latest-media" style={{ background: latestPreview.css }} aria-hidden="true" />
-              )}
-              {latestPreview?.kind === 'text' && (
-                <div className="dash-creator-latest-media dash-creator-latest-media--text" aria-hidden="true">
-                  <span>{latestPreview.excerpt}</span>
-                </div>
-              )}
-              {!latestPreview && (
-                <div className="dash-creator-latest-media dash-creator-latest-media--text" aria-hidden="true">
-                  <span>{t('hubCreatorNoPostsYet')}</span>
-                </div>
-              )}
-              {(latest?.title || latest?.content) && latestPreview?.kind !== 'text' && (
-                <p className="dash-creator-latest-caption !text-white">
-                  {latest.title || latest.content}
-                </p>
-              )}
-              {latestPreview?.kind === 'short' && (
-                <span className="dash-creator-latest-badge" aria-hidden="true">
-                  <Play className="h-3 w-3" fill="currentColor" />
-                </span>
-              )}
-            </div>
+            <HubLatestPostFace
+              latest={latest}
+              shortToken={shortToken}
+              emptyLabel={t('hubCreatorNoPostsYet')}
+            />
             <div className="dash-creator-latest-foot">
               <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
