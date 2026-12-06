@@ -75,6 +75,8 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('dash-creator-rating');
     expect(overview).toContain('VerifiedBadge');
     expect(overview).toContain('hubReviews');
+    expect(overview).toContain("onNavigate('mypage')");
+    expect(overview).not.toContain('dash-creator-profile-name" onClick={() => navigate(publicHref)}');
     expect(overview).not.toContain('dash-creator-followers');
     expect(overview).not.toMatch(/dash-creator-analytics-extra[\s\S]*hubRating/);
     // Pending is only a funnel row, not a standalone card above Marcações por mês.

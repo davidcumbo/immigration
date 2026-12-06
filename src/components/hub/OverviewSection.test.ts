@@ -246,6 +246,17 @@ describe('the Creator Dashboard shell', () => {
     expect(host.textContent).toContain('↑ 100%');
   });
 
+  it('opens My Page when the specialist name at the top is pressed', async () => {
+    mocks.fetchHubOverview.mockResolvedValue(OVERVIEW);
+    mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
+    const onNavigate = vi.fn();
+    await renderOverview(onNavigate);
+    act(() => {
+      host.querySelector('.dash-creator-profile-name')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onNavigate).toHaveBeenCalledWith('mypage');
+  });
+
   it('still shows the tools when analytics and revenue cannot be read', async () => {
     mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, activeClients: 3 });
     mocks.fetchHubAnalytics.mockRejectedValue(new Error('offline'));

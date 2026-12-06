@@ -400,7 +400,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
         <div className="dash-creator-profile">
           <Avatar src={business.logo_url ?? ''} className="dash-photo" />
           <div className="dash-creator-profile-copy">
-            <button type="button" className="dash-creator-profile-name" onClick={() => navigate(publicHref)}>
+            <button type="button" className="dash-creator-profile-name" onClick={() => onNavigate('mypage')}>
               <span>{displayName}</span>
               {business.is_verified && (
                 <VerifiedBadge size={16} label={t('verified') || 'Verificado'} />
