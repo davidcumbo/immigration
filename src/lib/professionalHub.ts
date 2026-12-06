@@ -249,6 +249,21 @@ export interface HubAnalyticsCommentRow {
   author_avatar: string | null;
 }
 
+/** One booking still due in the specialist's current week (hub_analytics). */
+export interface HubAnalyticsAppointmentRow {
+  id: string;
+  status: string;
+  starts_at: string;
+  ends_at: string;
+  time_zone: string;
+  zone_assumed: boolean;
+  mode: string;
+  client_id: string | null;
+  client_name: string | null;
+  client_avatar: string | null;
+  service_title: string | null;
+}
+
 export interface HubAnalytics {
   followers: number;
   posts: number;
@@ -267,6 +282,7 @@ export interface HubAnalytics {
   posts_this_week: number;
   stories_this_week: number;
   comments_this_week: number;
+  /** Unanswered post comments created this week (business timezone). */
   unanswered_comments: number;
   /** Lifetime views across posts + Shorts + stories + specialist profile opens. */
   views: number;
@@ -281,6 +297,8 @@ export interface HubAnalytics {
   follows_prev_28d: number;
   latest_post: HubAnalyticsLatestPost | null;
   unanswered_comment_rows: HubAnalyticsCommentRow[];
+  /** Approved/pending bookings with starts_at still ahead in this week. */
+  appointments_this_week: HubAnalyticsAppointmentRow[];
 }
 
 export async function fetchHubOverview(): Promise<HubOverview> {

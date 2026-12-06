@@ -50,6 +50,7 @@ const ANALYTICS = {
   follows_prev_28d: 1,
   latest_post: null,
   unanswered_comment_rows: [],
+  appointments_this_week: [],
 };
 
 const EMPTY = {

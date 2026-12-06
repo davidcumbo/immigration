@@ -12,7 +12,7 @@ import { sensitiveQueryOptions } from '../../lib/queryOptions';
 import { queryKeys } from '../../lib/queryKeys';
 import { HUB_SECTIONS, fetchHubAnalytics, fetchHubFinance, fetchHubOverview, hubQueryKeys, type HubSection } from '../../lib/professionalHub';
 import { fetchMyServices, type MyServices } from '../../lib/serviceCatalog';
-import { fillCopy } from '../../lib/bookingTime';
+import { fillCopy, formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
 import { formatMoney } from '../../lib/money';
 import { formatRelativeTime } from '../../lib/utils';
 import { hubLatestPostPreview } from '../../lib/hubLatestPostPreview';
@@ -22,7 +22,7 @@ import { Avatar } from '../Avatar';
 import { VerifiedBadge } from '../VerifiedBadge';
 import { DashPage, DashRing, type DashRingTone } from '../../dashboard/DashKit';
 
-type PanelTab = 'analytics' | 'content' | 'community' | 'monetize';
+type PanelTab = 'analytics' | 'content' | 'community' | 'services' | 'monetize';
 type Period = '28d' | '7d' | 'today';
 type IconTone = 'blue' | 'purple' | 'pink' | 'accent' | 'good';
 
@@ -30,6 +30,7 @@ const PANEL_TABS: ReadonlyArray<{ id: PanelTab; labelKey: string; fallback: stri
   { id: 'analytics', labelKey: 'hubNavAnalytics', fallback: 'Analytics' },
   { id: 'content', labelKey: 'hubNavContent', fallback: 'Content' },
   { id: 'community', labelKey: 'hubCreatorCommunity', fallback: 'Community' },
+  { id: 'services', labelKey: 'hubNavServices', fallback: 'Services' },
   { id: 'monetize', labelKey: 'hubCreatorMonetize', fallback: 'Monetize' },
 ];
 
@@ -74,8 +75,8 @@ function toneIconClass(base: string, tone: IconTone): string {
 
 /**
  * The specialist's dashboard (the owner, 2026-10-25 / 2026-12-06): Creator Dashboard layout —
- * Analytics / Content / Community / Monetize / Other — with the kit's information colours inside
- * `.dash`, reading only the Hub aggregates already on the panel (no new database calls).
+ * Analytics / Content / Community / Services / Monetize / Other — with the kit's information colours
+ * inside `.dash`, reading only the Hub aggregates already on the panel (no new database calls).
  */
 export function OverviewSection({ business, displayName, publicHref, onNavigate, toolQuery = '' }: {
   business: HubBusinessProfile;
@@ -94,6 +95,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
   const analyticsRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLElement>(null);
   const communityRef = useRef<HTMLElement>(null);
+  const servicesRef = useRef<HTMLElement>(null);
   const monetizeRef = useRef<HTMLElement>(null);
 
   const overview = useQuery({
@@ -205,9 +207,11 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
     { key: 'follows', label: t('hubFunnelFollowers'), value: stats ? number(stats.followers) : null },
   ];
 
-  // Community mirrors the Creator reference: unanswered comments with relative time only.
-  // Pending bookings / Panfilo sit in the updates banner, not this list.
-  const communityRows = (stats?.unanswered_comment_rows ?? []).map((row) => ({
+  // Community this week: unanswered comments created this week only.
+  // This week's appointments live under Serviços (not Community).
+  const weekCommentRows = stats?.unanswered_comment_rows ?? [];
+  const weekAppointments = stats?.appointments_this_week ?? [];
+  const communityRows = weekCommentRows.map((row) => ({
     key: `comment-${row.id}`,
     name: row.author_name || t('hubUnknownClient'),
     meta: row.created_at
@@ -217,8 +221,27 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
     avatar: row.author_avatar,
     onOpen: () => navigate(row.post_id ? `/post/${row.post_id}` : publicHref),
   }));
+  const serviceWeekRows = weekAppointments.map((row) => ({
+    key: `booking-${row.id}`,
+    name: row.client_name || t('hubUnknownClient'),
+    meta: formatBookingWhen(
+      {
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        timeZone: row.time_zone || 'UTC',
+        zoneAssumed: Boolean(row.zone_assumed),
+      },
+      'specialist',
+      viewerTimeZone(),
+      locale,
+      t,
+    ),
+    text: row.service_title || t('hubNavSchedule'),
+    avatar: row.client_avatar,
+    onOpen: () => onNavigate('schedule'),
+  }));
 
-  const unanswered = stats?.unanswered_comments ?? 0;
+  const unanswered = stats?.unanswered_comments ?? weekCommentRows.length;
   const latest = stats?.latest_post ?? null;
   const latestPreview = hubLatestPostPreview(latest);
 
@@ -297,6 +320,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
       analytics: analyticsRef.current,
       content: contentRef.current,
       community: communityRef.current,
+      services: servicesRef.current,
       monetize: monetizeRef.current,
     };
     map[tab]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -524,7 +548,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
           <p className="dash-creator-section-desc">
-            {fillCopy(t('hubCreatorUnanswered'), { count: String(unanswered) })}
+            {fillCopy(t('hubCreatorUnansweredThisWeek'), { count: String(unanswered) })}
           </p>
         </div>
         {loading ? (
@@ -538,6 +562,40 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
                 {row.avatar !== undefined
                   ? <Avatar src={row.avatar ?? ''} className="dash-photo" />
                   : <span className="dash-avatar" style={{ background: 'var(--dash-blue)' }} aria-hidden="true"><MessageSquare className="h-4 w-4" /></span>}
+                <span className="dash-creator-community-main">
+                  <p className="dash-creator-community-name">
+                    {row.name}
+                    <span className="dash-creator-community-meta"> · {row.meta}</span>
+                  </p>
+                  <p className="dash-creator-community-text">{row.text}</p>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section ref={servicesRef} id="hub-creator-services" aria-labelledby="hub-creator-services-title" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div>
+          <button type="button" id="hub-creator-services-title" className="dash-creator-section-title" onClick={() => onNavigate('services')}>
+            {t('hubNavServices')}
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <p className="dash-creator-section-desc">
+            {fillCopy(t('hubCreatorAppointmentsThisWeek'), { count: String(serviceWeekRows.length) })}
+          </p>
+        </div>
+        {loading ? (
+          <div className="dash-skeleton" style={{ height: 96 }} />
+        ) : serviceWeekRows.length === 0 ? (
+          <p className="dash-empty"><Package className="mr-2 inline h-4 w-4" aria-hidden="true" />{t('hubCreatorServicesWeekEmpty')}</p>
+        ) : (
+          <div className="dash-creator-community">
+            {serviceWeekRows.map((row) => (
+              <button key={row.key} type="button" className="dash-creator-community-row" onClick={row.onOpen}>
+                {row.avatar !== undefined
+                  ? <Avatar src={row.avatar ?? ''} className="dash-photo" />
+                  : <span className="dash-avatar" style={{ background: 'var(--dash-accent)' }} aria-hidden="true"><Package className="h-4 w-4" /></span>}
                 <span className="dash-creator-community-main">
                   <p className="dash-creator-community-name">
                     {row.name}
