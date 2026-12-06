@@ -188,9 +188,9 @@ export function PanfiloCaseDesk() {
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
               {t('advocacia.sala.openChat')}
             </Link>
-            <Link to="/advocacia/casos" className="dash-btn">
+            <Link to="/conexoes" className="dash-btn">
               <ClipboardList className="h-4 w-4" aria-hidden="true" />
-              {t('advocacia.tab.casos')}
+              {t('nav.conexoes')}
             </Link>
           </div>
         )}
@@ -315,7 +315,7 @@ export function PanfiloCaseDesk() {
         </DashCard>
 
         <DashCard span={12} index={next()} title={t('panfilo.desk.cases')} description={t('advocacia.sala.casesBody')}
-          action={<Link to="/advocacia/casos" className="dash-btn">{t('advocacia.sala.seeRelocation')}</Link>}>
+          action={<Link to="/conexoes" className="dash-btn">{t('advocacia.sala.seeRelocation')}</Link>}>
           {cases.length === 0 ? (
             <p className="dash-empty">{t('panfilo.desk.noCases')}</p>
           ) : (

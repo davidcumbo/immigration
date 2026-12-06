@@ -40,6 +40,7 @@ const OrderView = lazy(() => import('./market/OrderView').then((m) => ({ default
 const PanfiloCaseDesk = lazy(() => import('./pages/PanfiloCaseDesk').then((m) => ({ default: m.PanfiloCaseDesk })));
 const RelocationHome = lazy(() => import('./relocation/RelocationHome').then((m) => ({ default: m.RelocationHome })));
 const RelocationCase = lazy(() => import('./relocation/RelocationCase').then((m) => ({ default: m.RelocationCase })));
+const ConexoesHome = lazy(() => import('./conexoes/ConexoesHome').then((m) => ({ default: m.ConexoesHome })));
 const PlanPage = lazy(() => import('./plans/PlanPage').then((m) => ({ default: m.PlanPage })));
 // Panfilo.ai for business: its chat, Markdown and credits load only when it is opened (now under Advocacia).
 const PanfiloPage = lazy(() => import('./panfilo/PanfiloPage').then((m) => ({ default: m.PanfiloPage })));
@@ -53,7 +54,7 @@ const EducationPage = lazy(() => import('./education/EducationPage').then((m) =>
 
 function RelocationCaseRedirect() {
   const { id } = useParams();
-  return <Navigate to={id ? `/advocacia/casos/${id}` : '/advocacia/casos'} replace />;
+  return <Navigate to={id ? `/conexoes/casos/${id}` : '/conexoes'} replace />;
 }
 
 function Page({ children }: { children: ReactNode }) {
@@ -132,27 +133,25 @@ function BusinessRoutes() {
         <Route path="/activity" element={withOrg(allowed(can('audit.read'), <Page><Activity /></Page>))} />
         {/* Plans: every member sees where the organization stands; the database decides who pays. */}
         <Route path="/plan" element={withOrg(allowed(bootstrap.flags['business.plans.enabled'] === true || isStaff, <Page><PlanPage /></Page>))} />
-        {/* Advocacia — immigration practice hub (Panfilo.ai + Sala do Caso + casos + Passaporte). */}
+        {/* Conexões — invites / Painel de Viagem + hired talent (outside Advocacia). */}
+        <Route path="/conexoes" element={withOrg(allowed(
+          (can('relocation.read') && relocationOpen) || (can('talent.read') && talentOpen),
+          <Page><ConexoesHome /></Page>,
+        ))} />
+        <Route path="/conexoes/casos/:id" element={relocation(<RelocationCase />)} />
+        {/* Advocacia — immigration practice hub (Panfilo.ai + Sala + Passaporte). Casos moved to Conexões. */}
         <Route path="/advocacia" element={<Navigate to="/advocacia/panfilo" replace />} />
         <Route path="/advocacia/panfilo" element={advocacia(<PanfiloPage />)} />
         <Route path="/advocacia/sala" element={advocacia(<PanfiloCaseDesk />)} />
-        <Route path="/advocacia/casos" element={advocacia(
-          relocationOpen && can('relocation.read')
-            ? <RelocationHome />
-            : <ComingSoon product="relocation" />,
-        )} />
-        <Route path="/advocacia/casos/:id" element={advocacia(
-          relocationOpen && can('relocation.read')
-            ? <RelocationCase />
-            : <ComingSoon product="relocation" />,
-        )} />
+        <Route path="/advocacia/casos" element={<Navigate to="/conexoes" replace />} />
+        <Route path="/advocacia/casos/:id" element={<RelocationCaseRedirect />} />
         <Route path="/advocacia/passaporte" element={advocacia(<AdvocaciaPassaporte />)} />
         <Route path="/advocacia/formularios" element={advocacia(<AdvocaciaFormularios />)} />
         <Route path="/advocacia/clientes" element={advocacia(<AdvocaciaClientes />)} />
         {/* Legacy Panfilo / Relocation URLs keep working. */}
         <Route path="/panfilo" element={<Navigate to="/advocacia/panfilo" replace />} />
         <Route path="/panfilo/cases" element={<Navigate to="/advocacia/sala" replace />} />
-        <Route path="/relocation" element={<Navigate to="/advocacia/casos" replace />} />
+        <Route path="/relocation" element={<Navigate to="/conexoes" replace />} />
         <Route path="/relocation/:id" element={<RelocationCaseRedirect />} />
         <Route path="/jobs" element={talent(<TalentHome />)} />
         <Route path="/jobs/new" element={talent(<JobEditor />, can('talent.manage'))} />

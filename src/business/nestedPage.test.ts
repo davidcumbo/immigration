@@ -3,6 +3,7 @@ import { isBusinessNestedPage } from './nestedPage';
 
 describe('isBusinessNestedPage', () => {
   it('hides shell chrome on case detail and other object pages', () => {
+    expect(isBusinessNestedPage('/conexoes/casos/abc-123')).toBe(true);
     expect(isBusinessNestedPage('/advocacia/casos/abc-123')).toBe(true);
     expect(isBusinessNestedPage('/jobs/abc')).toBe(true);
     expect(isBusinessNestedPage('/jobs/abc/edit')).toBe(true);
@@ -18,6 +19,7 @@ describe('isBusinessNestedPage', () => {
 
   it('keeps shell chrome on lists and hub tabs', () => {
     expect(isBusinessNestedPage('/')).toBe(false);
+    expect(isBusinessNestedPage('/conexoes')).toBe(false);
     expect(isBusinessNestedPage('/advocacia/casos')).toBe(false);
     expect(isBusinessNestedPage('/advocacia/panfilo')).toBe(false);
     expect(isBusinessNestedPage('/jobs')).toBe(false);

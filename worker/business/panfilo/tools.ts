@@ -1007,7 +1007,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           destination: str(row.destination_country, 2),
           date: day(row.target_date),
           stage: str(row.stage, 30),
-          link: isUuid(row.id) ? `/advocacia/casos/${row.id}` : null,
+          link: isUuid(row.id) ? `/conexoes/casos/${row.id}` : null,
         })),
       };
     },
@@ -1032,7 +1032,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
         city: str(row.destination_city, 80),
         target_date: day(row.target_date),
         open_tasks: num(row.open_tasks),
-        link: isUuid(row.id) ? `/advocacia/casos/${row.id}` : null,
+        link: isUuid(row.id) ? `/conexoes/casos/${row.id}` : null,
       })),
     }),
   },
@@ -1083,7 +1083,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           documents_total: num(dashDocs.total),
           documents_pending: num(dashDocs.pending),
         },
-        link: isUuid(value.id) ? `/advocacia/casos/${value.id}` : null,
+        link: isUuid(value.id) ? `/conexoes/casos/${value.id}` : null,
       };
     },
   },
@@ -1118,7 +1118,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
           "Request employee consent for any document the org must file on their behalf",
           "Schedule kickoff with the employee using the case checklist (do not open their private journey files)",
         ],
-        link: isUuid(value.id) ? `/advocacia/casos/${value.id}` : null,
+        link: isUuid(value.id) ? `/conexoes/casos/${value.id}` : null,
         note: "Suggestions for the organization only; employee journey documents stay private.",
       };
     },
@@ -1153,7 +1153,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
     run: async (args, deps) => {
       await call(deps, "business_relocation_set_stage", { p_case_id: args.case_id, p_stage: args.stage });
       console.log(JSON.stringify({ event: "business_panfilo_relocation_stage_set" }));
-      return { id: args.case_id, stage: args.stage, link: `/advocacia/casos/${args.case_id}` };
+      return { id: args.case_id, stage: args.stage, link: `/conexoes/casos/${args.case_id}` };
     },
   },
   {

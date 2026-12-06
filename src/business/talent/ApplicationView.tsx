@@ -173,6 +173,13 @@ export function ApplicationView() {
             </Card>
           )}
           {closed && <Notice>{t('talent.closedApplication')}</Notice>}
+          {app.stage === 'HIRED' && (
+            <Card title={t('nav.conexoes')} description={t('talent.hiredConexoesHint')}>
+              <Link to="/conexoes" className="biz-btn-primary">
+                {t('talent.openInConexoes')}
+              </Link>
+            </Card>
+          )}
           <Card title={t('talent.interviews')}
             actions={manage && !closed && <button type="button" className="biz-btn h-8" onClick={() => setScheduling(true)}><CalendarClock className="h-4 w-4" aria-hidden="true" />{t('talent.schedule')}</button>}>
             {app.interviews.length === 0 ? <p className="text-sm text-biz-muted">{t('talent.noInterviews')}</p> : (

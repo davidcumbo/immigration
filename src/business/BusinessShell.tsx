@@ -21,7 +21,12 @@ import { isBusinessNestedPage } from './nestedPage';
 function useNavGroups() {
   const { bootstrap, organization, can } = useBusiness();
   const switchedOn = (item: NavItem) => !item.flag || bootstrap?.flags[item.flag] === true || Boolean(bootstrap?.access.is_staff);
-  const group = (section: NavItem['section']) => BUSINESS_NAV.filter((item) => item.section === section && (!item.permission || can(item.permission)) && switchedOn(item));
+  const permitted = (item: NavItem) => {
+    if (item.permission) return can(item.permission);
+    if (item.anyOf && item.anyOf.length > 0) return item.anyOf.some((permission) => can(permission));
+    return true;
+  };
+  const group = (section: NavItem['section']) => BUSINESS_NAV.filter((item) => item.section === section && permitted(item) && switchedOn(item));
   return {
     primary: organization ? group('primary') : [],
     products: organization ? group('products') : [],
@@ -380,7 +385,6 @@ export function BusinessShell({ children }: { children: ReactNode }) {
 const ADVOCACIA_DRAWER_LINKS = [
   { to: '/advocacia/panfilo', label: 'advocacia.tab.panfilo', end: true },
   { to: '/advocacia/sala', label: 'advocacia.tab.sala', end: true },
-  { to: '/advocacia/casos', label: 'advocacia.tab.casos', end: false },
   { to: '/advocacia/passaporte', label: 'advocacia.tab.passaporte', end: true },
   { to: '/advocacia/formularios', label: 'advocacia.tab.formularios', end: true },
   { to: '/advocacia/clientes', label: 'advocacia.tab.clientes', end: true },

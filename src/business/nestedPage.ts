@@ -5,6 +5,7 @@ import { matchPath } from 'react-router-dom';
  * shell topbar (visão geral + Advocacia pills) stays hidden so only the page chrome shows.
  */
 const NESTED_PATTERNS = [
+  '/conexoes/casos/:id',
   '/advocacia/casos/:id',
   '/jobs/new',
   '/jobs/applications/:id',

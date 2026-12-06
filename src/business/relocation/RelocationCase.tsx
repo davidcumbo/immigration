@@ -136,11 +136,11 @@ export function RelocationCase() {
 
   return (
     <div className="flex flex-col gap-5" data-testid="business-relocation-case">
-      <Link to="/advocacia/casos" className="inline-flex items-center gap-1 text-sm font-semibold text-biz-muted hover:text-biz-text">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t('relocation.backToCases')}
+      <Link to="/conexoes" className="inline-flex items-center gap-1 text-sm font-semibold text-biz-muted hover:text-biz-text">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t('conexoes.back')}
       </Link>
       <PageHeader
-        eyebrow={t('advocacia.casos.title')}
+        eyebrow={t('conexoes.caseEyebrow')}
         title={<span className="flex flex-wrap items-center gap-2">{row.employee_name}<StageBadge stage={row.stage} /><CaseStatusBadge status={row.status} /><LinkBadge status={row.link_status} /></span>}
         description={[row.role_title && linked ? row.role_title : null, routeLine].filter(Boolean).join(' · ')}
         actions={manage && (

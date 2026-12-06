@@ -33,4 +33,16 @@ describe('BUSINESS_NAV', () => {
     });
     expect(BUSINESS_NAV.some((item) => item.to === '/panfilo')).toBe(false);
   });
+
+  it('exposes Conexões for relocation or talent (outside Advocacia)', () => {
+    const conexoes = BUSINESS_NAV.find((item) => item.to === '/conexoes');
+    expect(conexoes).toMatchObject({
+      label: 'nav.conexoes',
+      section: 'products',
+      anyOf: ['relocation.read', 'talent.read'],
+    });
+    expect(conexoes?.permission).toBeUndefined();
+    expect(BUSINESS_NAV.some((item) => item.to === '/relocation')).toBe(false);
+    expect(BUSINESS_NAV.some((item) => item.to === '/advocacia/casos')).toBe(false);
+  });
 });

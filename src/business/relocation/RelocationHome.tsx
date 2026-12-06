@@ -19,9 +19,10 @@ type Filter = typeof FILTERS[number];
 type CreateStep = 'closed' | 'choose' | 'manual' | 'link-pick';
 
 /**
- * Advocacia → Casos: professional case desk (same DashKit as Visão geral).
+ * Conexões → Ligações: Painel de Viagem invites and relocation cases (DashKit).
+ * When `embedded`, the Conexões shell already draws the page chrome.
  */
-export function RelocationHome() {
+export function RelocationHome({ embedded = false }: { embedded?: boolean } = {}) {
   const { organization, can } = useBusiness();
   const { t } = useBusinessT();
   const navigate = useNavigate();
@@ -57,7 +58,7 @@ export function RelocationHome() {
       p_case: caseInputToJson(input),
     });
     closeCreate(true);
-    navigate(`/advocacia/casos/${created.id}`);
+    navigate(`/conexoes/casos/${created.id}`);
   }
 
   /** @ search → case + invite in one step (no form). Person fields fill when they accept. */
@@ -76,7 +77,7 @@ export function RelocationHome() {
         p_user_id: linkPerson.id,
       });
       closeCreate(true);
-      navigate(`/advocacia/casos/${created.id}`);
+      navigate(`/conexoes/casos/${created.id}`);
     } catch (err) {
       setLinkError(err instanceof Error ? err.message : t('error.generic'));
     } finally {
@@ -136,19 +137,27 @@ export function RelocationHome() {
   let order = 0;
   const next = () => order++;
 
-  return (
-    <DashPage testId="business-relocation">
-      <DashGreeting
-        text={t('advocacia.casos.panelTitle')}
-        subtitle={t('advocacia.casos.lead')}
-        actions={manage ? (
-          <div className="dash-actions">
-            <button type="button" className="dash-btn dash-btn--accent" onClick={openNewCase}>
-              <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
-            </button>
-          </div>
-        ) : undefined}
-      />
+  const body = (
+    <>
+      {!embedded ? (
+        <DashGreeting
+          text={t('conexoes.linksTitle')}
+          subtitle={t('conexoes.linksLead')}
+          actions={manage ? (
+            <div className="dash-actions">
+              <button type="button" className="dash-btn dash-btn--accent" onClick={openNewCase}>
+                <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
+              </button>
+            </div>
+          ) : undefined}
+        />
+      ) : manage ? (
+        <div className="dash-actions mb-4 justify-end">
+          <button type="button" className="dash-btn dash-btn--accent" onClick={openNewCase}>
+            <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
+          </button>
+        </div>
+      ) : null}
 
       <ErrorNote message={cases.error ?? linkError} onRetry={() => { cases.reload(); summary.reload(); setLinkError(null); }} />
 
@@ -194,7 +203,7 @@ export function RelocationHome() {
             <ul className="dash-rows">
               {stats.upcoming.map((item) => (
                 <li key={item.id}>
-                  <Link to={`/advocacia/casos/${item.id}`} className="dash-row">
+                  <Link to={`/conexoes/casos/${item.id}`} className="dash-row">
                     <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="dash-row-main">
                       <span className="dash-row-title">{item.employee_name}</span>
@@ -301,7 +310,7 @@ export function RelocationHome() {
             <ul className="dash-rows">
               {visible.map((row) => (
                 <li key={row.id}>
-                  <Link to={`/advocacia/casos/${row.id}`} className="dash-row">
+                  <Link to={`/conexoes/casos/${row.id}`} className="dash-row">
                     <span className="dash-row-main min-w-0">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="dash-row-title">{row.employee_name}</span>
@@ -357,6 +366,11 @@ export function RelocationHome() {
           onSubmit={(input) => create(input)}
         />
       )}
-    </DashPage>
+    </>
   );
+
+  if (embedded) {
+    return <div data-testid="business-relocation">{body}</div>;
+  }
+  return <DashPage testId="business-relocation">{body}</DashPage>;
 }

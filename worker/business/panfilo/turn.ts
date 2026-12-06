@@ -78,7 +78,7 @@ export interface BusinessPlanDeps extends ToolRoundsDeps {
 }
 
 /** The internal pages an answer may link: sections, and the items the data or the tools named. */
-const SECTION_PATHS = new Set(["/", "/market", "/market/new", "/market/orders", "/jobs", "/jobs/new", "/talents", "/relocation", "/ads", "/plan", "/members", "/organization", "/partners", "/panfilo"]);
+const SECTION_PATHS = new Set(["/", "/market", "/market/new", "/market/orders", "/jobs", "/jobs/new", "/talents", "/relocation", "/conexoes", "/ads", "/plan", "/members", "/organization", "/partners", "/panfilo", "/advocacia"]);
 const ITEM_PATH = /\/(?:market|jobs|talents|relocation)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/edit)?/gi;
 /** A Markdown link; its address may hold one level of parentheses (so "javascript:alert(1)" is read whole). */
 const MARKDOWN_LINK = /\[([^\]\n]{1,300})\]\(((?:[^()\s]|\([^()\s]*\)){1,400})\)/g;

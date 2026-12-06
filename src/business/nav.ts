@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, BookOpen, Briefcase, Building2, Gem, Handshake, LayoutDashboard, Megaphone, Scale, ShieldCheck, Sparkles, Store, UserSearch, Users } from 'lucide-react';
+import { Activity, BadgeCheck, BookOpen, Briefcase, Building2, Gem, Handshake, LayoutDashboard, Link2, Megaphone, Scale, ShieldCheck, Sparkles, Store, UserSearch, Users } from 'lucide-react';
 import type { BusinessPermission } from './permissions';
 
 export interface NavItem {
@@ -9,6 +9,8 @@ export interface NavItem {
   section: 'primary' | 'products' | 'staff';
   /** Shown only to roles that hold this permission (the database re-checks regardless). */
   permission?: BusinessPermission;
+  /** Shown when the member holds any of these (OR). Ignored when `permission` is set. */
+  anyOf?: readonly BusinessPermission[];
   /** When set, shown only while this bootstrap flag is on (staff still see it for testing). */
   flag?: string;
 }
@@ -26,6 +28,8 @@ export const BUSINESS_NAV: readonly NavItem[] = [
   // HIMMIH Talent, in two places: Jobs (your openings and their applicants) and Talents (find people).
   { to: '/jobs', label: 'nav.jobs', icon: Briefcase, section: 'products', permission: 'talent.read' },
   { to: '/talents', label: 'nav.talents', icon: UserSearch, section: 'products', permission: 'talent.read' },
+  // Conexões: invites / Painel de Viagem links + hired talent follow-up (employers & agencies — not Advocacia).
+  { to: '/conexoes', label: 'nav.conexoes', icon: Link2, section: 'products', anyOf: ['relocation.read', 'talent.read'] },
   // HIMMIH BUY: the organization's shop — products, stock, orders; what it sells shows on immitrip.com.
   { to: '/market', label: 'nav.market', icon: Store, section: 'products', permission: 'market.read' },
   { to: '/partners', label: 'nav.partners', icon: Handshake, section: 'products', permission: 'partners.read' },
