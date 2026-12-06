@@ -7,18 +7,32 @@ import { supabase } from './supabase';
  * (community_groups' own policy decides) before the limit is applied, so a hidden group never
  * takes a place in the list.
  */
-const MEMBER_GROUP_SELECT = 'group:community_groups!group_members_group_id_fkey!inner(id, name, flag, host_country_code)';
+const MEMBER_GROUP_SELECT = 'group:community_groups!group_members_group_id_fkey!inner(id, name, flag, host_country_code, system_key)';
 
 export interface MemberGroup {
   id: string;
   name: string;
   flag: string | null;
   host_country_code: string | null;
+  system_key?: string | null;
 }
 
 export async function fetchMemberGroups(userId: string, limit?: number): Promise<MemberGroup[]> {
   const query = supabase.from('group_members').select(MEMBER_GROUP_SELECT).eq('user_id', userId);
   const { data, error } = await (limit === undefined ? query : query.limit(limit));
   if (error) throw error;
-  return (data ?? []).map((row) => row.group);
+  // Hidden platform shells (CHAT DE EVENTO) never appear in Meus Grupos / profile.
+  const groups: MemberGroup[] = [];
+  for (const row of data ?? []) {
+    const group = row.group;
+    if (!group?.id || group.system_key) continue;
+    groups.push({
+      id: group.id,
+      name: group.name,
+      flag: group.flag,
+      host_country_code: group.host_country_code,
+      system_key: group.system_key,
+    });
+  }
+  return groups;
 }
