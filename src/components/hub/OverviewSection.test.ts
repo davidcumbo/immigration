@@ -214,6 +214,11 @@ describe('the Creator Dashboard shell', () => {
     expect(host.querySelector('.dash-creator-week')?.textContent).not.toContain('comments');
     expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(4);
     expect(host.querySelector('.dash-creator-content')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-stack')).toBeNull();
+    expect(host.querySelector('.dash-creator-latest-foot')).toBeNull();
+    expect(host.querySelector('.dash-creator-latest-face.feed-post-face')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-latest-meta')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-latest-time')).not.toBeNull();
     expect(host.querySelector('.dash-creator-latest-media--text')).not.toBeNull();
     expect(host.querySelector('.dash-creator-latest-media--text')?.textContent).toContain('Massive Terminal');
     expect(host.querySelector('.dash-creator-rail')).not.toBeNull();

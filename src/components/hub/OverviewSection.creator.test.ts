@@ -59,11 +59,27 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('visibleOther');
   });
 
-  it('previews the latest post with a lightweight helper (image / video still / text), never an empty media box', () => {
+  it('previews the latest post as a real PostCard shell (author • time + feed-post-face), Short cover, no buttons or side chrome', () => {
     expect(overview).toContain('hubLatestPostPreview');
     expect(overview).toContain("latestPreview?.kind === 'image'");
     expect(overview).toContain("latestPreview?.kind === 'video'");
     expect(overview).toContain("latestPreview?.kind === 'text'");
+    expect(overview).toContain("latestPreview?.kind === 'short'");
+    expect(overview).toContain('fetchPlaybackTokens');
+    expect(overview).toContain('shortMediaUrl');
+    expect(overview).toContain('feed-post-face');
+    expect(overview).toContain('aspect-[4/5]');
+    expect(overview).toContain('formatRelativeTime(latest.created_at');
+    expect(overview).toContain('dash-creator-latest-badge');
     expect(overview).not.toContain('mediaSrc(latest.image_url)');
+    expect(overview).not.toContain('dash-creator-stack');
+    expect(overview).not.toContain('contentStack');
+    expect(overview).not.toContain('Globe2');
+    expect(overview).not.toContain('dash-creator-latest-foot');
+    expect(css).toContain('dash-creator-latest-face');
+    expect(css).toContain('background: transparent');
+    expect(css).not.toContain('dash-creator-stack-card');
+    expect(css).not.toContain('.dash-creator-latest-foot');
   });
 });
+
