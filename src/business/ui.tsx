@@ -326,7 +326,7 @@ export function Dialog({ open, title, onClose, children, footer, side = false }:
         aria-labelledby={titleId}
         tabIndex={-1}
         className={side
-          ? 'platform-drawer biz-modal-drawer flex h-full w-[min(18rem,85vw)] max-w-[85vw] flex-col border-r border-biz-border bg-biz-sidebar'
+          ? 'platform-drawer biz-modal-drawer flex h-full w-full max-w-full flex-col border-r border-biz-border bg-biz-sidebar sm:w-[min(22rem,92vw)] sm:max-w-[92vw]'
           : 'platform-panel biz-modal-panel flex w-full max-h-[min(92dvh,92svh,92vh)] flex-col rounded-t-xl border border-biz-border bg-biz-surface sm:max-h-[min(90dvh,90svh,90vh)] sm:max-w-lg sm:rounded-xl'}
       >
         <div className="biz-modal-head sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-biz-border bg-biz-surface px-3 sm:px-4">

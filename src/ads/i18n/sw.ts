@@ -54,6 +54,9 @@ const sw: Record<string, string> = {
   'nav.section.business': 'Biashara',
   'nav.section.staff': 'Wafanyakazi wa HIMMIH TRIP',
   'nav.section.shortcuts': 'Njia za mkato',
+  'nav.yourShortcuts': 'Njia zako za mkato',
+  'nav.seeMore': 'Ona zaidi',
+  'nav.seeLess': 'Ona chache',
 
   'tier.basic': 'Akaunti ya kitaaluma',
   'tier.business': 'Akaunti ya biashara',

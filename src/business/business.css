@@ -491,57 +491,95 @@ body {
   .biz-nav-link:hover { background: var(--biz-hover); color: var(--biz-text); }
   .biz-nav-link.active { background: var(--biz-accent-soft); color: var(--biz-text); box-shadow: inset 3px 0 0 var(--biz-accent); }
 
-  /* Phone menu sheet: grouped cards + icon discs (organized, professional). */
+  /* Phone menu sheet: profile, horizontal shortcuts, standalone rows, chevron footer. */
   .biz-menu-sheet {
     min-width: 0;
     max-width: 100%;
   }
   .biz-menu-profile {
     padding: 0.15rem;
-    border-radius: 18px;
-    border: 1px solid var(--biz-border);
+    border-radius: 14px;
+    border: 0;
     background: var(--biz-surface-2);
   }
   .biz-menu-profile .biz-switcher {
     border: 0;
     background: transparent;
     min-height: 3.5rem;
-    border-radius: 14px;
+    border-radius: 12px;
   }
   .biz-menu-profile .biz-switcher:hover { background: var(--biz-hover); }
-  .biz-menu-group {
-    min-width: 0;
-    border: 1px solid var(--biz-border);
-    border-radius: 18px;
-    background: var(--biz-surface-2);
-    padding: 0.35rem;
-    overflow: hidden;
-  }
-  .biz-menu-group-title {
-    margin: 0;
-    padding: 0.55rem 0.75rem 0.3rem;
-    font-size: calc(0.6875rem * var(--a11y-text, 1));
+  .biz-menu-heading {
+    margin: 0 0 0.65rem;
+    padding: 0 0.15rem;
+    font-size: calc(1.05rem * var(--a11y-text, 1));
     font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--biz-muted);
+    line-height: 1.2;
+    color: var(--biz-text);
   }
-  .biz-menu-group-list {
+  .biz-menu-shortcuts {
     display: flex;
+    gap: 0.65rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 0 0.1rem 0.15rem;
+  }
+  .biz-menu-shortcuts::-webkit-scrollbar { display: none; }
+  .biz-menu-shortcut {
+    flex: 0 0 auto;
+    display: flex;
+    width: 4.75rem;
     flex-direction: column;
-    gap: 0.15rem;
+    align-items: center;
+    gap: 0.4rem;
+    text-decoration: none;
+    color: var(--biz-text);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .biz-menu-shortcut-face {
+    display: grid;
+    place-items: center;
+    width: 4.75rem;
+    height: 4.75rem;
+    border-radius: 14px;
+    background: var(--biz-surface-2);
+    color: var(--biz-text);
+  }
+  .biz-menu-shortcut-label {
+    width: 100%;
+    text-align: center;
+    font-size: calc(0.6875rem * var(--a11y-text, 1));
+    font-weight: 700;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .biz-menu-divider {
+    height: 1px;
+    margin: 0.15rem 0;
+    background: var(--biz-border);
   }
   .biz-nav-link--sheet {
+    display: flex;
     width: 100%;
-    height: 2.85rem;
-    gap: 0.8rem;
-    padding: 0 0.45rem 0 0.35rem;
-    border-radius: 14px;
+    min-height: 3.25rem;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.65rem 0.9rem;
+    border-radius: 12px;
     box-shadow: none;
     text-align: left;
-    background: transparent;
+    background: var(--biz-surface-2);
     border: 0;
+    color: var(--biz-text);
+    font-weight: 700;
+    font-size: calc(0.9375rem * var(--a11y-text, 1));
     cursor: pointer;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
   }
   .biz-nav-link--sheet:hover { background: var(--biz-hover); }
   .biz-nav-link--sheet.active {
@@ -549,21 +587,24 @@ body {
     color: var(--biz-text);
     box-shadow: none;
   }
+  .biz-nav-link--more {
+    justify-content: center;
+  }
   .biz-nav-icon {
     display: grid;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 1.75rem;
+    height: 1.75rem;
     flex-shrink: 0;
-    border-radius: 999px;
-    border: 1px solid var(--biz-border);
-    background: var(--biz-surface);
+    border-radius: 0;
+    border: 0;
+    background: transparent;
     color: var(--biz-text);
   }
   .biz-nav-link--sheet.active .biz-nav-icon {
     border-color: transparent;
-    background: var(--biz-accent);
-    color: var(--biz-accent-text);
+    background: transparent;
+    color: var(--biz-accent);
   }
 
   .biz-tab {

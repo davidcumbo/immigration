@@ -56,47 +56,134 @@ function SidebarLink({ item, collapsed, onNavigate, sheet = false }: {
       onClick={onNavigate}
     >
       {sheet
-        ? <span className="ads-nav-icon" aria-hidden="true"><Icon className="h-[1.05rem] w-[1.05rem]" /></span>
+        ? <span className="ads-nav-icon" aria-hidden="true"><Icon className="h-5 w-5" /></span>
         : <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
       {!collapsed && <span className="truncate">{item.label}</span>}
     </NavLink>
   );
 }
 
-function MenuGroup({ title, children }: { title?: string; children: ReactNode }) {
+function ShortcutTile({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+  const Icon = item.icon;
   return (
-    <section className="ads-menu-group">
-      {title ? <p className="ads-menu-group-title">{title}</p> : null}
-      <div className="ads-menu-group-list">{children}</div>
-    </section>
+    <NavLink to={item.to} end={item.to === '/'} className="ads-menu-shortcut" onClick={onNavigate} data-testid="ads-menu-shortcut">
+      <span className="ads-menu-shortcut-face" aria-hidden="true"><Icon className="h-7 w-7" /></span>
+      <span className="ads-menu-shortcut-label">{item.label}</span>
+    </NavLink>
   );
 }
 
-function NavSections({ collapsed, isStaff, onNavigate, sheet = false }: {
-  collapsed: boolean; isStaff: boolean; onNavigate?: () => void; sheet?: boolean;
+function MenuChevronRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="ads-nav-link ads-nav-link--sheet ads-nav-link--chevron" onClick={onClick}>
+      <span className="ads-nav-icon" aria-hidden="true">{icon}</span>
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+      <ChevronDown className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+    </button>
+  );
+}
+
+const MENU_ROW_PREVIEW = 5;
+
+/** Phone drawer: shortcuts rail + standalone rows + chevron footer (same pattern as Business). */
+function PhoneMenuBody({ isStaff, onNavigate }: { isStaff: boolean; onNavigate: () => void }) {
+  const { t } = useAdsT();
+  const { account, markSignedOut } = useAds();
+  const [theme] = useAdsTheme();
+  const navigate = useNavigate();
+  const [showMore, setShowMore] = useState(false);
+  const group = (section: NavItem['section']) => ADS_NAV.filter((item) => item.section === section && navVisible(item, account?.role, isStaff));
+  // Horizontal tiles = account/business shortcuts; main campaign tools stay as full rows (reference layout).
+  const shortcuts = group('business');
+  const tools = [...group('primary'), ...(isStaff ? group('staff') : [])];
+  const footer = group('footer');
+  const visible = showMore ? tools : tools.slice(0, MENU_ROW_PREVIEW);
+  const canToggle = tools.length > MENU_ROW_PREVIEW;
+
+  return (
+    <div className="ads-menu-sheet flex flex-col gap-4 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]" data-testid="ads-phone-menu">
+      <div className="ads-menu-profile shrink-0">
+        <AccountSwitcher />
+      </div>
+
+      {shortcuts.length > 0 && (
+        <section className="ads-menu-shortcuts-block shrink-0" aria-label={t('nav.yourShortcuts')}>
+          <p className="ads-menu-heading">{t('nav.yourShortcuts')}</p>
+          <div className="ads-menu-shortcuts" data-testid="ads-menu-shortcuts">
+            {shortcuts.map((item) => (
+              <ShortcutTile key={item.to} item={item} onNavigate={onNavigate} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <nav aria-label={t('shell.navLabel')} className="ads-menu-rows flex flex-col gap-2.5">
+        {visible.map((item) => (
+          <SidebarLink key={item.to} item={item} collapsed={false} onNavigate={onNavigate} sheet />
+        ))}
+        {canToggle && (
+          <button
+            type="button"
+            className="ads-nav-link ads-nav-link--sheet ads-nav-link--more"
+            data-testid="ads-menu-see-more"
+            onClick={() => setShowMore((v) => !v)}
+          >
+            <span className="truncate font-bold">{showMore ? t('nav.seeLess') : t('nav.seeMore')}</span>
+          </button>
+        )}
+      </nav>
+
+      <div className="ads-menu-divider" aria-hidden="true" />
+
+      <div className="ads-menu-rows flex flex-col gap-2.5" data-testid="ads-menu-footer">
+        {footer.map((item) => {
+          const Icon = item.icon;
+          return (
+            <MenuChevronRow
+              key={item.to}
+              icon={<Icon className="h-5 w-5" />}
+              label={item.label}
+              onClick={() => { onNavigate(); navigate(item.to); }}
+            />
+          );
+        })}
+        <MenuChevronRow icon={<ThemeIcon theme={theme} className="h-5 w-5" />} label={t('looks.title')} onClick={() => { onNavigate(); navigate('/appearance'); }} />
+        <MenuChevronRow icon={<Accessibility className="h-5 w-5" />} label={t('looks.accessibilityTitle')} onClick={() => { onNavigate(); navigate('/accessibility'); }} />
+        <MenuChevronRow
+          icon={<ArrowUpRight className="h-5 w-5" />}
+          label={t('user.openHimmih')}
+          onClick={() => { onNavigate(); navigateToTrustedOrigin(`${socialOrigin()}/`); }}
+        />
+        <MenuChevronRow
+          icon={<LogOut className="h-5 w-5" />}
+          label={t('user.signOut')}
+          onClick={() => {
+            onNavigate();
+            void logout().finally(() => {
+              markSignedOut();
+              navigate('/', { replace: true });
+            });
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function NavSections({ collapsed, isStaff }: {
+  collapsed: boolean; isStaff: boolean;
 }) {
   const { t } = useAdsT();
   const { account } = useAds();
-  // Only what this member's role allows (nav.ts navVisible).
+  // Only what this member's role allows (nav.ts navVisible). Desktop sidebar only.
   const group = (section: NavItem['section']) => ADS_NAV.filter((item) => item.section === section && navVisible(item, account?.role, isStaff));
   const primary = group('primary');
   const business = group('business');
   const staff = isStaff ? group('staff') : [];
   const footer = group('footer');
   const link = (item: NavItem) => (
-    <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} sheet={sheet} />
+    <SidebarLink key={item.to} item={item} collapsed={collapsed} />
   );
-
-  if (sheet) {
-    return (
-      <div className="ads-menu-sheet flex min-h-0 flex-1 flex-col gap-3">
-        {primary.length > 0 && <MenuGroup title={t('nav.section.primary')}>{primary.map(link)}</MenuGroup>}
-        {business.length > 0 && <MenuGroup title={t('nav.section.business')}>{business.map(link)}</MenuGroup>}
-        {staff.length > 0 && <MenuGroup title={t('nav.section.staff')}>{staff.map(link)}</MenuGroup>}
-        {footer.length > 0 && <MenuGroup title={t('nav.section.shortcuts')}>{footer.map(link)}</MenuGroup>}
-      </div>
-    );
-  }
 
   const heading = (label: string) => (collapsed
     ? <div className="mx-3 my-2 border-t border-ads-border" aria-hidden="true" />
@@ -339,9 +426,7 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
         </Dialog>
 
         <Dialog open={drawer} title="HIMMIH Ads" onClose={() => setDrawer(false)} side>
-          <nav aria-label={t('shell.navLabel')} className="ads-menu-sheet flex min-h-full flex-col overflow-y-auto p-3">
-            <NavSections collapsed={false} isStaff={isStaff} onNavigate={() => setDrawer(false)} sheet />
-          </nav>
+          <PhoneMenuBody isStaff={isStaff} onNavigate={() => setDrawer(false)} />
         </Dialog>
 
         <div className="flex min-w-0 flex-1 flex-col">
