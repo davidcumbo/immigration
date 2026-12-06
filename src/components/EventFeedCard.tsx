@@ -8,7 +8,10 @@ import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { formatCount } from '../lib/formatCount';
 import { feedLocation } from '../lib/feedLocation';
-import { placeFeedCoverSrc } from '../lib/placeFeedCover';
+import {
+  eventFeedCanvasCoverDataUrl,
+  eventFeedCoverSrc,
+} from '../lib/eventFeedCover';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { shareSheet } from '../lib/shareSheet';
 import './eventFeed.css';
@@ -145,16 +148,42 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const [failedAvatars, setFailedAvatars] = useState<Set<string>>(() => new Set());
+  /** Preferred network covers that failed — fall back to Canvas location art. */
+  const [failedCovers, setFailedCovers] = useState<Set<string>>(() => new Set());
 
   const rows = useMemo(
     () => (Array.isArray(events) ? events.filter((row) => row && row.id) : []),
     [events],
   );
 
+  const canvasByEvent = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const event of rows) {
+      map.set(
+        event.id,
+        eventFeedCanvasCoverDataUrl({
+          city: event.city,
+          countryName: event.country_name,
+          category: event.category,
+        }),
+      );
+    }
+    return map;
+  }, [rows]);
+
   if (rows.length === 0) return null;
 
   const markAvatarFailed = (url: string) => {
     setFailedAvatars((current) => {
+      if (current.has(url)) return current;
+      const next = new Set(current);
+      next.add(url);
+      return next;
+    });
+  };
+
+  const markCoverFailed = (url: string) => {
+    setFailedCovers((current) => {
       if (current.has(url)) return current;
       const next = new Set(current);
       next.add(url);
@@ -205,9 +234,16 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
           const clock = formatClock(event.start_time, language);
           const when = daysUntilLabel(event.event_date, language, t);
           const place = feedLocation(event);
-          const cover = placeFeedCoverSrc(
-            `${event.id}:${event.city || ''}:${event.country_name || ''}:${event.category || ''}`,
-          );
+          const preferred = eventFeedCoverSrc({
+            city: event.city,
+            countryName: event.country_name,
+            category: event.category,
+          });
+          const canvasCover = canvasByEvent.get(event.id) || '';
+          const useCanvas = !preferred
+            || preferred.startsWith('data:')
+            || failedCovers.has(preferred);
+          const cover = useCanvas ? (canvasCover || preferred) : preferred;
           const avatars = (event.participant_avatars || []).filter((url) => typeof url === 'string' && url.trim());
           const liveFaces = avatars.filter((url) => !failedAvatars.has(url)).slice(0, 3);
           const going = Math.max(0, Number(event.participant_count) || 0);
@@ -222,15 +258,20 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
               className="event-feed-card"
               data-event-card={event.id}
             >
-              <img
-                src={mediaSrc(cover)}
-                alt=""
-                className="event-feed-media"
-                loading={index === 0 && priority ? 'eager' : 'lazy'}
-                decoding="async"
-                referrerPolicy="no-referrer"
-                draggable={false}
-              />
+              {cover ? (
+                <img
+                  src={cover.startsWith('data:') ? cover : mediaSrc(cover)}
+                  alt=""
+                  className="event-feed-media"
+                  loading={index === 0 && priority ? 'eager' : 'lazy'}
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  onError={() => {
+                    if (!cover.startsWith('data:')) markCoverFailed(cover);
+                  }}
+                />
+              ) : null}
               <div className="event-feed-scrim" aria-hidden />
 
               <div className="event-feed-date-rail" aria-hidden>

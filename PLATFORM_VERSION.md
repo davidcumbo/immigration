@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.370** |
-| **Name** | **Event meetup group chat** |
-| **Declared** | 2026-12-05
+| **Version** | **1.0.371** |
+| **Name** | **Event feed glass + Canvas cover** |
+| **Declared** | 2026-12-06
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.371 — Event feed glass + Canvas cover
+
+- Event rail letters read clearly (stronger scrim + text-shadow on title / place / proof)
+- Date column and action bar use organised frosted glass (blur, hairlines, inset edge)
+- Covers are country-true when possible; otherwise **Canvas** art keyed to city + country (never a hashed photo of another place)
 
 ## 1.0.370 — Event meetup group chat
 

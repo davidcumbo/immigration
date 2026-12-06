@@ -35,6 +35,29 @@ Object.assign(globalThis, {
   ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
 });
 
+// jsdom has no Canvas 2D — stub so location covers do not spam the suite.
+HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
+  fillRect: vi.fn(),
+  fillText: vi.fn(),
+  strokeRect: vi.fn(),
+  beginPath: vi.fn(),
+  moveTo: vi.fn(),
+  lineTo: vi.fn(),
+  closePath: vi.fn(),
+  fill: vi.fn(),
+  save: vi.fn(),
+  restore: vi.fn(),
+  createLinearGradient: () => ({ addColorStop: vi.fn() }),
+  createRadialGradient: () => ({ addColorStop: vi.fn() }),
+  fillStyle: '',
+  strokeStyle: '',
+  lineWidth: 1,
+  font: '',
+  textAlign: 'left',
+  textBaseline: 'alphabetic',
+})) as never;
+HTMLCanvasElement.prototype.toDataURL = vi.fn(() => 'data:image/jpeg;base64,TEST') as never;
+
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => { host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); });
@@ -90,5 +113,14 @@ describe('the event card in the feed', () => {
     expect(css).toContain('.event-feed-date-rail');
     expect(css).toContain('.event-feed-actions');
     expect(css).toContain('grid-template-columns');
+    expect(css).toContain('backdrop-filter');
+    expect(css).toContain('text-shadow');
+  });
+
+  it('covers from country/location helpers, not a hashed foreign stock still', () => {
+    const source = readFileSync(resolve(__dirname, './EventFeedCard.tsx'), 'utf8');
+    expect(source).toContain('eventFeedCoverSrc');
+    expect(source).toContain('eventFeedCanvasCoverDataUrl');
+    expect(source).not.toContain('placeFeedCoverSrc');
   });
 });
