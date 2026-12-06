@@ -33,6 +33,12 @@ export interface LegalUi {
   breadcrumbLabel: string;
   /** Alternative text of the social card (the logo on black). */
   socialImageAlt: string;
+  /** Section index label (Tema / Theme / …) — same chrome as formação. */
+  sectionLabel: string;
+  searchPlaceholder: string;
+  filterSections: string;
+  filterAll: string;
+  emptySearch: string;
 }
 
 export const LEGAL_UI: Record<Lang, LegalUi> = {
@@ -61,6 +67,11 @@ export const LEGAL_UI: Record<Lang, LegalUi> = {
     tocLabel: 'Índice do documento',
     breadcrumbLabel: 'Localização',
     socialImageAlt: 'Logótipo da HIMMIH TRIP: um avião sobre o nome HIMMIH TRIP',
+    sectionLabel: 'Secção',
+    searchPlaceholder: 'Pesquisar neste documento…',
+    filterSections: 'Secções do documento',
+    filterAll: 'Todas as secções',
+    emptySearch: 'Nenhuma secção corresponde à pesquisa. Tenta outras palavras ou limpa o filtro.',
   },
   en: {
     home: 'HIMMIH TRIP',
@@ -87,6 +98,11 @@ export const LEGAL_UI: Record<Lang, LegalUi> = {
     tocLabel: 'Document contents',
     breadcrumbLabel: 'Breadcrumb',
     socialImageAlt: 'HIMMIH TRIP logo: an airplane above the name HIMMIH TRIP',
+    sectionLabel: 'Section',
+    searchPlaceholder: 'Search this document…',
+    filterSections: 'Document sections',
+    filterAll: 'All sections',
+    emptySearch: 'No section matches your search. Try other words or clear the filter.',
   },
   fr: {
     home: 'HIMMIH TRIP',
@@ -113,6 +129,11 @@ export const LEGAL_UI: Record<Lang, LegalUi> = {
     tocLabel: 'Sommaire du document',
     breadcrumbLabel: "Fil d'Ariane",
     socialImageAlt: 'Logo HIMMIH TRIP : un avion au-dessus du nom HIMMIH TRIP',
+    sectionLabel: 'Section',
+    searchPlaceholder: 'Rechercher dans ce document…',
+    filterSections: 'Sections du document',
+    filterAll: 'Toutes les sections',
+    emptySearch: 'Aucune section ne correspond à la recherche. Essaie d’autres mots ou efface le filtre.',
   },
   es: {
     home: 'HIMMIH TRIP',
@@ -139,6 +160,11 @@ export const LEGAL_UI: Record<Lang, LegalUi> = {
     tocLabel: 'Índice del documento',
     breadcrumbLabel: 'Ruta de navegación',
     socialImageAlt: 'Logotipo de HIMMIH TRIP: un avión sobre el nombre HIMMIH TRIP',
+    sectionLabel: 'Sección',
+    searchPlaceholder: 'Buscar en este documento…',
+    filterSections: 'Secciones del documento',
+    filterAll: 'Todas las secciones',
+    emptySearch: 'Ninguna sección coincide con la búsqueda. Prueba otras palabras o limpia el filtro.',
   },
   sw: {
     home: 'HIMMIH TRIP',
@@ -165,6 +191,11 @@ export const LEGAL_UI: Record<Lang, LegalUi> = {
     tocLabel: 'Yaliyomo kwenye hati',
     breadcrumbLabel: 'Mahali ulipo',
     socialImageAlt: 'Nembo ya HIMMIH TRIP: ndege juu ya jina HIMMIH TRIP',
+    sectionLabel: 'Sehemu',
+    searchPlaceholder: 'Tafuta katika hati hii…',
+    filterSections: 'Sehemu za hati',
+    filterAll: 'Sehemu zote',
+    emptySearch: 'Hakuna sehemu inayolingana na utafutaji. Jaribu maneno mengine au futa kichujio.',
   },
 };
 

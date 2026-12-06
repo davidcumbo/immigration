@@ -1,6 +1,6 @@
-/* Creator education — dense reading layout (tight gaps like a feed list). */
+/* Shared dense reading layout — formação, legal pages, Panfilo.ai guide. */
 
-.creator-edu-zoom {
+.guide-zoom {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -11,18 +11,18 @@
   background: var(--color-surface-2, #131315);
 }
 
-.creator-edu-zoom .vision-size-track {
+.guide-zoom .vision-size-track {
   flex: 1;
   min-width: 0;
   margin-top: 0;
   gap: 8px;
 }
 
-.creator-edu-zoom .vision-size-marks {
+.guide-zoom .vision-size-marks {
   display: none;
 }
 
-.creator-edu-zoom .vision-size-value {
+.guide-zoom__value {
   flex: none;
   min-width: 3.25rem;
   text-align: right;
@@ -32,15 +32,15 @@
   color: var(--color-muted-foreground);
 }
 
-.creator-edu-zoom .vision-size-a--small {
+.guide-zoom .vision-size-a--small {
   font-size: calc(12px * var(--a11y-text, 1));
 }
 
-.creator-edu-zoom .vision-size-a--large {
+.guide-zoom .vision-size-a--large {
   font-size: calc(18px * var(--a11y-text, 1));
 }
 
-.creator-edu-hero {
+.guide-hero {
   margin: 0 0 8px;
   font-size: calc(22px * var(--a11y-text, 1));
   font-weight: 900;
@@ -49,7 +49,7 @@
   color: var(--color-foreground);
 }
 
-.creator-edu-lede {
+.guide-lede {
   margin: 0 0 10px;
   font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
@@ -57,21 +57,31 @@
   color: var(--color-muted-foreground);
 }
 
-.creator-edu-list {
+.guide-meta {
+  margin: 0 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: calc(12px * var(--a11y-text, 1));
+  font-weight: 700;
+  color: var(--color-muted-foreground);
+}
+
+.guide-list {
   margin: 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--color-border);
 }
 
-.creator-edu-section {
+.guide-section {
   margin: 0;
   padding: 10px 0 12px;
   border-bottom: 1px solid var(--color-border);
   scroll-margin-top: 5.5rem;
 }
 
-.creator-edu-section__index {
+.guide-section__index {
   display: block;
   margin: 0 0 2px;
   font-size: calc(11px * var(--a11y-text, 1));
@@ -81,7 +91,7 @@
   color: var(--color-accent);
 }
 
-.creator-edu-section__title {
+.guide-section__title {
   margin: 0;
   font-size: calc(16px * var(--a11y-text, 1));
   font-weight: 800;
@@ -89,7 +99,7 @@
   color: var(--color-foreground);
 }
 
-.creator-edu-quote {
+.guide-quote {
   margin: 8px 0 0;
   padding: 6px 0 6px 10px;
   border-left: 3px solid var(--color-accent);
@@ -100,13 +110,13 @@
   color: var(--color-foreground);
 }
 
-.creator-edu-body {
+.guide-body {
   margin: 8px 0 0;
   display: grid;
   gap: 6px;
 }
 
-.creator-edu-body p {
+.guide-body > p {
   margin: 0;
   font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
@@ -114,14 +124,13 @@
   color: var(--color-foreground);
 }
 
-/* Warning / liability lines — always error red (owner: formation alerts). */
-.creator-edu-alerts {
+.guide-alerts {
   margin: 10px 0 0;
   display: grid;
   gap: 8px;
 }
 
-.creator-edu-alert {
+.guide-alert {
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--color-error, #ff5a5f);
@@ -133,40 +142,137 @@
   color: var(--color-error, #ff5a5f);
 }
 
-.creator-edu-alert .creator-edu-strong {
+.guide-alert .guide-strong {
   color: var(--color-error, #ff5a5f);
   font-weight: 900;
 }
 
-.creator-edu-points {
+.guide-points {
   margin: 8px 0 0;
   padding: 0 0 0 1.1rem;
   display: grid;
   gap: 4px;
 }
 
-.creator-edu-points li {
+.guide-points li {
   font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: calc(1.4 * var(--a11y-leading, 1));
   color: var(--color-muted-foreground);
 }
 
-.creator-edu-actions {
+.guide-actions {
   margin-top: 8px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.creator-edu-empty {
+.guide-empty {
   margin: 12px 0;
   font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
   color: var(--color-muted-foreground);
 }
 
-.creator-edu-strong {
+.guide-strong {
   font-weight: 900;
   color: var(--color-foreground);
+}
+
+/* Legal pages in guide reading mode keep block widgets, denser section chrome. */
+.lp.lp--guide .lp-wrap {
+  max-width: none;
+  padding: 0 0 2rem;
+}
+
+.lp.lp--guide .lp-crumbs {
+  margin-bottom: 6px;
+}
+
+.lp.lp--guide .lp-hero {
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.lp.lp--guide .lp-kicker {
+  margin: 0 0 4px;
+  font-size: calc(11px * var(--a11y-text, 1));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.lp.lp--guide .lp-title {
+  margin: 0 0 8px;
+  font-size: calc(22px * var(--a11y-text, 1));
+  font-weight: 900;
+  line-height: calc(1.2 * var(--a11y-leading, 1));
+  letter-spacing: -0.01em;
+}
+
+.lp.lp--guide .lp-intro {
+  margin: 0 0 8px;
+  font-size: calc(14px * var(--a11y-text, 1));
+  font-weight: 600;
+  line-height: calc(1.45 * var(--a11y-leading, 1));
+  color: var(--color-muted-foreground);
+}
+
+.lp.lp--guide .lp-meta {
+  margin: 0 0 10px;
+  font-size: calc(12px * var(--a11y-text, 1));
+  font-weight: 700;
+}
+
+.lp.lp--guide .lp-layout {
+  display: block;
+}
+
+.lp.lp--guide .lp-toc {
+  display: none;
+}
+
+.lp.lp--guide .lp-body {
+  margin: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.lp.lp--guide .lp-section {
+  margin: 0;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--color-border);
+  scroll-margin-top: 5.5rem;
+}
+
+.lp.lp--guide .lp-section:first-child {
+  border-top: 0;
+}
+
+.lp.lp--guide .guide-section__index {
+  margin-bottom: 2px;
+}
+
+:is(#root, body) .lp.lp--guide .lp-h2 {
+  margin: 0;
+  font-size: calc(16px * var(--a11y-text, 1));
+  font-weight: 800;
+  line-height: calc(1.25 * var(--a11y-leading, 1));
+}
+
+.lp.lp--guide.lp--legal .lp-h2::before {
+  content: none;
+}
+
+.lp.lp--guide .lp-summary {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--ui-radius, 12px);
+  background: var(--color-surface-2, #131315);
+}
+
+.lp.lp--guide .lp-footer {
+  margin-top: 16px;
 }
