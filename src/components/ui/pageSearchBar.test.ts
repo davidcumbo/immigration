@@ -55,6 +55,19 @@ describe('group-topic lupa across the platform', () => {
     expect(header).toContain('<Search size={18}');
   });
 
+  it('open lupa field spans between the bar side controls (not md:w-80)', () => {
+    const field = readSource('src/components/ui/PageFilters.tsx');
+    const header = readSource('src/components/ui/PageHeader.tsx');
+    const surface = readSource('src/components/ui/surface.css');
+    const filledBlock = field.slice(field.indexOf('export function SearchField'));
+    expect(filledBlock).toContain("!filled && 'md:w-80'");
+    expect(header).toContain('ui-bar--search-open');
+    expect(header).toContain('ui-bar-side--fit');
+    expect(header).toContain('ui-bar-search');
+    expect(surface).toContain('.ui-bar-side--fit');
+    expect(surface).toContain('.ui-bar:has(input.ui-search-filled) .ui-bar-side');
+  });
+
   it('HIMMIH BUY search uses ExpandingSearchBar', () => {
     const controls = readSource('src/components/market/marketControls.tsx');
     expect(controls).toContain('<ExpandingSearchBar');

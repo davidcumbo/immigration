@@ -28,7 +28,7 @@ export function ExpandingSearchBar({
 }) {
   if (open) {
     return (
-      <div className={cn('flex min-w-0 items-center gap-2', className)}>
+      <div className={cn('flex w-full min-w-0 items-center gap-2', className)}>
         <SearchField
           variant="filled"
           value={value}

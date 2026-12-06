@@ -42,7 +42,13 @@ export function SearchField({
   const filled = variant === 'filled';
   const canSubmit = Boolean(onSubmit && value.trim());
   return (
-    <div className={cn('relative w-full shrink-0 md:w-80', wrapperClassName)}>
+    <div className={cn(
+      'relative w-full min-w-0 shrink-0',
+      // Outlined directory fields stay compact on desktop; filled lupa-expand fields
+      // always stretch edge-to-edge between the bar's side controls.
+      !filled && 'md:w-80',
+      wrapperClassName,
+    )}>
       <Icon
         size={filled ? 16 : 14}
         aria-hidden="true"
