@@ -18,7 +18,7 @@ import { mediaSrc, siteUrl } from '../lib/platform';
 import { shareSheet } from '../lib/shareSheet';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { StorySequenceCreateCard } from './StorySequenceCreateCard';
-import { FEED_SIDE_INSET_X } from '../lib/feedSideInset';
+import { FEED_SIDE_INSET_MX, FEED_SIDE_INSET_X } from '../lib/feedSideInset';
 
 interface TurismoPost {
   id: string;
@@ -247,7 +247,7 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
         </div>
       </div>
 
-      {author.description && <p className="mx-2 mt-0.5 truncate text-sm font-semibold text-muted-foreground">{author.description}</p>}
+      {author.description && <p className={`${FEED_SIDE_INSET_MX} mt-0.5 truncate text-sm font-semibold text-muted-foreground`}>{author.description}</p>}
 
       <div className="mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2">
         <button type="button" onClick={(event) => void handleReaction(authorStories, event)} className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground", allStoriesReacted && "text-accent")} aria-label={t('like')}>
