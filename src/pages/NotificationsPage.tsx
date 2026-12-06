@@ -113,7 +113,7 @@ export function NotificationsPage() {
       ({ data, error } = await run(NOTIFICATION_COLUMNS_BASE));
     }
     if (error) throw error;
-    return (data || []) as Notification[];
+    return (data ?? []) as unknown as Notification[];
   };
 
   /** Mark only the unread rows in a loaded page — never every unread for the account. */
