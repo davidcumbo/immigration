@@ -60,4 +60,15 @@ describe('feed side inset — same as PostCard content edge', () => {
       expect(feed).toContain(`'${type}'`);
     }
   });
+
+  it('keeps full-bleed PostCard and Ad faces (no discovery side inset on the media shell)', () => {
+    // Their outer edge is the list edge (HOME_FEED_LAYOUT.list -mx-1). Discovery
+    // cards inset to the PostCard *content* padding instead.
+    const post = readSource('src/components/PostCard.tsx');
+    const ad = readSource('src/components/AdFeedCard.tsx');
+    expect(post).not.toContain('FEED_SIDE_INSET');
+    expect(ad).not.toContain('FEED_SIDE_INSET');
+    expect(post).toContain('feed-post-face');
+    expect(ad).toContain('ui-card--flush');
+  });
 });
