@@ -386,7 +386,10 @@ describe('Destinos: a country\'s page', () => {
 
   // The public-route list itself (and that the bare list is not in it) is pinned by publicRouteNarrowing.test.ts.
   it('the page owns its head on its path, which App\'s title hook leaves alone', () => {
-    expect(readSource('src/App.tsx')).toContain("location.pathname.startsWith('/countries/')) return undefined;");
+    const app = readSource('src/App.tsx');
+    // Country detail (and other pages with their own head) skip App's generic title hook.
+    expect(app).toContain("location.pathname.startsWith('/countries/')");
+    expect(app).toMatch(/startsWith\('\/countries\/'\)[\s\S]{0,120}return undefined;/);
   });
 
   it('the list and the country page are two routes, two pages', () => {
