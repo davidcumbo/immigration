@@ -269,79 +269,154 @@ export function RelocationHome({ embedded = false, listFocus = false }: { embedd
           </DashCard>
         )}
 
-        <DashCard
-          span={12}
-          index={next()}
-          title={t('relocation.cases')}
-          description={cases.data ? t('advocacia.casos.listHint', { count: cases.data.length }) : undefined}
-          action={cases.data && cases.data.length > 0 ? (
-            <div className="dash-tabs" role="group" aria-label={t('relocation.filterByStatus')}>
-              {FILTERS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className="dash-tab"
-                  aria-pressed={filter === value}
-                  aria-selected={filter === value}
-                  onClick={() => setFilter(value)}
-                >
-                  {value === 'all' ? t('relocation.filter.all') : t(`relocation.status.${value}`)}
-                  {value !== 'all' ? ` ${count(value)}` : ''}
-                </button>
-              ))}
-            </div>
-          ) : manage ? (
-            <button type="button" className="dash-btn dash-btn--ink" onClick={openNewCase}>
-              <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
-            </button>
-          ) : undefined}
-        >
-          {!cases.data && !cases.error ? (
-            <Spinner />
-          ) : cases.data && cases.data.length === 0 ? (
-            <EmptyState
-              icon={<Compass className="h-6 w-6" aria-hidden="true" />}
-              title={t('relocation.noCases')}
-              body={t('relocation.noCasesBody')}
-              action={manage && (
-                <button type="button" className="dash-btn dash-btn--accent" onClick={openNewCase}>
-                  <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
-                </button>
-              )}
-            />
-          ) : visible.length === 0 ? (
-            <p className="dash-empty">{t('relocation.noCasesInFilter')}</p>
-          ) : (
-            <ul className="dash-rows">
-              {visible.map((row) => (
-                <li key={row.id}>
-                  <Link to={`/conexoes/casos/${row.id}`} className="dash-row">
-                    <span className="dash-row-main min-w-0">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="dash-row-title">{row.employee_name}</span>
-                        <StageBadge stage={row.stage} />
-                        <CaseStatusBadge status={row.status} />
-                        <LinkBadge status={row.link_status} />
-                      </span>
-                      <span className="dash-row-desc">
+        {listFocus ? (
+          <div className="dash-span-12" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {cases.data && cases.data.length > 0 && (
+              <div className="dash-creator-periods" role="group" aria-label={t('relocation.filterByStatus')}>
+                {FILTERS.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className="dash-creator-period"
+                    aria-pressed={filter === value}
+                    onClick={() => setFilter(value)}
+                  >
+                    {value === 'all' ? t('relocation.filter.all') : t(`relocation.status.${value}`)}
+                    {value !== 'all' ? ` ${count(value)}` : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!cases.data && !cases.error ? (
+              <Spinner />
+            ) : cases.data && cases.data.length === 0 ? (
+              <EmptyState
+                icon={<Compass className="h-6 w-6" aria-hidden="true" />}
+                title={t('relocation.noCases')}
+                body={t('relocation.noCasesBody')}
+                action={manage && (
+                  <button type="button" className="dash-btn dash-btn--accent" onClick={openNewCase}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
+                  </button>
+                )}
+              />
+            ) : visible.length === 0 ? (
+              <p className="dash-empty">{t('relocation.noCasesInFilter')}</p>
+            ) : (
+              <div className="dash-creator-community">
+                {visible.map((row) => (
+                  <Link key={row.id} to={`/conexoes/casos/${row.id}`} className="dash-creator-community-row">
+                    <span
+                      className="dash-avatar"
+                      style={{
+                        background: row.link_status === 'linked' ? 'var(--dash-good)' : 'var(--dash-blue)',
+                        color: '#ffffff',
+                      }}
+                      aria-hidden="true"
+                    >
+                      {row.link_status === 'linked' ? <Users className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+                    </span>
+                    <span className="dash-creator-community-main min-w-0">
+                      <p className="dash-creator-community-name">
+                        {row.employee_name}
+                        <span className="dash-creator-community-meta">
+                          {' · '}
+                          {t(`relocation.stage.${row.stage}`)}
+                          {row.status !== 'open' ? ` · ${t(`relocation.status.${row.status}`)}` : ''}
+                        </span>
+                      </p>
+                      <p className="dash-creator-community-text">
                         {row.role_title ? `${row.role_title} · ` : ''}
                         {row.origin_country ? `${countryName(row.origin_country)} → ` : ''}
                         {countryName(row.destination_country)}
-                        {row.destination_city ? ` (${row.destination_city})` : ''}
-                        {row.target_date ? ` · ${t('relocation.target', { date: formatDate(row.target_date) })}` : ''}
-                        {` · ${t('relocation.tasksOpen', { open: row.tasks_open, total: row.tasks_total })}`}
-                        {row.budget_amount !== null && row.budget_currency ? ` · ${money(row.budget_amount, row.budget_currency)}` : ''}
-                      </span>
+                        {row.target_date ? ` · ${formatDate(row.target_date)}` : ''}
+                      </p>
                     </span>
-                    {row.link_status === 'linked'
-                      ? <Users className="h-4 w-4 shrink-0 text-biz-accent-text" aria-hidden="true" />
-                      : <ArrowUpRight className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />}
+                    {row.link_status !== 'none' && (
+                      <span className={`dash-chip${row.link_status === 'linked' ? ' dash-chip--good' : row.link_status === 'invited' ? ' dash-chip--accent' : ''}`}>
+                        {t(`relocation.link.${row.link_status}`)}
+                      </span>
+                    )}
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </DashCard>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <DashCard
+            span={12}
+            index={next()}
+            title={t('relocation.cases')}
+            description={cases.data ? t('advocacia.casos.listHint', { count: cases.data.length }) : undefined}
+            action={cases.data && cases.data.length > 0 ? (
+              <div className="dash-tabs" role="group" aria-label={t('relocation.filterByStatus')}>
+                {FILTERS.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className="dash-tab"
+                    aria-pressed={filter === value}
+                    aria-selected={filter === value}
+                    onClick={() => setFilter(value)}
+                  >
+                    {value === 'all' ? t('relocation.filter.all') : t(`relocation.status.${value}`)}
+                    {value !== 'all' ? ` ${count(value)}` : ''}
+                  </button>
+                ))}
+              </div>
+            ) : manage ? (
+              <button type="button" className="dash-btn dash-btn--ink" onClick={openNewCase}>
+                <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
+              </button>
+            ) : undefined}
+          >
+            {!cases.data && !cases.error ? (
+              <Spinner />
+            ) : cases.data && cases.data.length === 0 ? (
+              <EmptyState
+                icon={<Compass className="h-6 w-6" aria-hidden="true" />}
+                title={t('relocation.noCases')}
+                body={t('relocation.noCasesBody')}
+                action={manage && (
+                  <button type="button" className="dash-btn dash-btn--accent" onClick={openNewCase}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />{t('relocation.newCase')}
+                  </button>
+                )}
+              />
+            ) : visible.length === 0 ? (
+              <p className="dash-empty">{t('relocation.noCasesInFilter')}</p>
+            ) : (
+              <ul className="dash-rows">
+                {visible.map((row) => (
+                  <li key={row.id}>
+                    <Link to={`/conexoes/casos/${row.id}`} className="dash-row">
+                      <span className="dash-row-main min-w-0">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="dash-row-title">{row.employee_name}</span>
+                          <StageBadge stage={row.stage} />
+                          <CaseStatusBadge status={row.status} />
+                          <LinkBadge status={row.link_status} />
+                        </span>
+                        <span className="dash-row-desc">
+                          {row.role_title ? `${row.role_title} · ` : ''}
+                          {row.origin_country ? `${countryName(row.origin_country)} → ` : ''}
+                          {countryName(row.destination_country)}
+                          {row.destination_city ? ` (${row.destination_city})` : ''}
+                          {row.target_date ? ` · ${t('relocation.target', { date: formatDate(row.target_date) })}` : ''}
+                          {` · ${t('relocation.tasksOpen', { open: row.tasks_open, total: row.tasks_total })}`}
+                          {row.budget_amount !== null && row.budget_currency ? ` · ${money(row.budget_amount, row.budget_currency)}` : ''}
+                        </span>
+                      </span>
+                      {row.link_status === 'linked'
+                        ? <Users className="h-4 w-4 shrink-0" style={{ color: 'var(--dash-good)' }} aria-hidden="true" />
+                        : <ArrowUpRight className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DashCard>
+        )}
       </DashGrid>
 
       <NewCaseChooser

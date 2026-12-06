@@ -20,6 +20,7 @@ import { HiredConnections } from './HiredConnections';
 import { ComingSoon } from '../pages/ComingSoon';
 
 type PanelTab = 'overview' | 'links' | 'hired' | 'tools';
+type Period = '28d' | '7d' | 'today';
 
 const TAB_META: Record<PanelTab, { labelKey: string; fallback: string }> = {
   overview: { labelKey: 'conexoes.tab.overview', fallback: 'Overview' },
@@ -28,9 +29,61 @@ const TAB_META: Record<PanelTab, { labelKey: string; fallback: string }> = {
   tools: { labelKey: 'conexoes.shortcuts', fallback: 'Shortcuts' },
 };
 
+const PERIODS: ReadonlyArray<{ id: Period; labelKey: string; fallback: string }> = [
+  { id: '28d', labelKey: 'conexoes.period.28d', fallback: '28 days' },
+  { id: '7d', labelKey: 'conexoes.period.7d', fallback: '7 days' },
+  { id: 'today', labelKey: 'conexoes.period.today', fallback: 'Today' },
+];
+
 function share(done: number, goal: number): number {
   if (goal <= 0) return done > 0 ? 100 : 0;
   return Math.min(100, Math.max(0, (done / goal) * 100));
+}
+
+function periodStart(period: Period, at: Date = new Date()): Date {
+  const start = new Date(at);
+  if (period === 'today') {
+    start.setHours(0, 0, 0, 0);
+    return start;
+  }
+  start.setDate(start.getDate() - (period === '7d' ? 7 : 28));
+  return start;
+}
+
+function previousWindow(period: Period, at: Date = new Date()): { start: Date; end: Date } {
+  const end = periodStart(period, at);
+  const start = new Date(end);
+  if (period === 'today') {
+    start.setDate(start.getDate() - 1);
+    return { start, end };
+  }
+  start.setDate(start.getDate() - (period === '7d' ? 7 : 28));
+  return { start, end };
+}
+
+function inRange(iso: string | null | undefined, start: Date, endExclusive?: Date): boolean {
+  if (!iso) return false;
+  const time = Date.parse(iso);
+  if (!Number.isFinite(time)) return false;
+  if (time < start.getTime()) return false;
+  if (endExclusive && time >= endExclusive.getTime()) return false;
+  return true;
+}
+
+function deltaClass(change: number | null): string {
+  if (change === null || change === 0) return 'dash-delta dash-delta--flat';
+  return change > 0 ? 'dash-delta dash-delta--up' : 'dash-delta dash-delta--down';
+}
+
+function formatDelta(change: number | null): string {
+  if (change === null) return '↑ 0%';
+  const arrow = change > 0 ? '↑' : change < 0 ? '↓' : '↑';
+  return `${arrow} ${Math.abs(change)}%`;
+}
+
+function pctDelta(current: number, previous: number): number | null {
+  if (previous <= 0) return current > 0 ? 100 : 0;
+  return Math.round(((current - previous) / previous) * 100);
 }
 
 /**
@@ -58,6 +111,7 @@ export function ConexoesHome() {
   }, [showLinks, showHired]);
 
   const [tab, setTab] = useState<PanelTab>('overview');
+  const [period, setPeriod] = useState<Period>('28d');
   const active = tabs.includes(tab) ? tab : 'overview';
 
   const orgArgs = organization ? { p_org_id: organization.id } : null;
@@ -166,23 +220,64 @@ export function ConexoesHome() {
     });
   }
 
-  const metrics: Array<{ key: string; label: string; value: number | null }> = [];
-  if (showLinks && overdue > 0) {
-    metrics.push({ key: 'overdue', label: t('conexoes.metric.overdue'), value: loadingOverview ? null : overdue });
-  }
+  const now = new Date();
+  const windowStart = periodStart(period, now);
+  const prev = previousWindow(period, now);
+  const casesInPeriod = caseRows.filter((row) => inRange(row.created_at, windowStart));
+  const casesPrev = caseRows.filter((row) => inRange(row.created_at, prev.start, prev.end));
+  const linkedInPeriod = caseRows.filter((row) => row.link_status === 'linked' && inRange(row.updated_at, windowStart)).length;
+  const linkedPrev = caseRows.filter((row) => row.link_status === 'linked' && inRange(row.updated_at, prev.start, prev.end)).length;
+  const invitedInPeriod = caseRows.filter((row) => row.link_status === 'invited' && inRange(row.updated_at, windowStart)).length;
+  const invitedPrev = caseRows.filter((row) => row.link_status === 'invited' && inRange(row.updated_at, prev.start, prev.end)).length;
+  const hiredInPeriod = hiredRows.filter((row) => inRange(row.stage_changed_at || row.created_at, windowStart)).length;
+  const hiredPrev = hiredRows.filter((row) => inRange(row.stage_changed_at || row.created_at, prev.start, prev.end)).length;
+
+  const metrics: Array<{ key: string; label: string; value: number | null; delta: number | null }> = [];
   if (showLinks) {
     metrics.push(
-      { key: 'open', label: t('conexoes.metric.open'), value: loadingOverview ? null : open },
-      { key: 'linked', label: t('conexoes.metric.linked'), value: loadingOverview ? null : linked },
-      { key: 'invited', label: t('conexoes.metric.invited'), value: loadingOverview ? null : invited },
-      { key: 'tasks', label: t('conexoes.metric.tasks'), value: loadingOverview ? null : openTasks },
+      {
+        key: 'new',
+        label: t('conexoes.metric.newCases'),
+        value: loadingOverview ? null : casesInPeriod.length,
+        delta: loadingOverview ? null : pctDelta(casesInPeriod.length, casesPrev.length),
+      },
+      {
+        key: 'linkedPeriod',
+        label: t('conexoes.metric.linked'),
+        value: loadingOverview ? null : linkedInPeriod,
+        delta: loadingOverview ? null : pctDelta(linkedInPeriod, linkedPrev),
+      },
+      {
+        key: 'invitedPeriod',
+        label: t('conexoes.metric.invited'),
+        value: loadingOverview ? null : invitedInPeriod,
+        delta: loadingOverview ? null : pctDelta(invitedInPeriod, invitedPrev),
+      },
     );
   }
   if (showHired) {
-    metrics.push(
-      { key: 'hired', label: t('conexoes.metric.hired'), value: loadingOverview ? null : hiredRows.length },
-      { key: 'hiredInvited', label: t('conexoes.metric.hiredInvited'), value: loadingOverview ? null : hiredWithInvite },
-    );
+    metrics.push({
+      key: 'hiredPeriod',
+      label: t('conexoes.metric.hired'),
+      value: loadingOverview ? null : hiredInPeriod,
+      delta: loadingOverview ? null : pctDelta(hiredInPeriod, hiredPrev),
+    });
+  }
+  if (showLinks && metrics.length < 4) {
+    metrics.push({
+      key: 'open',
+      label: t('conexoes.metric.open'),
+      value: loadingOverview ? null : open,
+      delta: null,
+    });
+  }
+  if (showLinks && overdue > 0 && metrics.length < 6) {
+    metrics.push({
+      key: 'overdue',
+      label: t('conexoes.metric.overdue'),
+      value: loadingOverview ? null : overdue,
+      delta: null,
+    });
   }
 
   const bannerCount = (showLinks ? needLink.length + overdue : 0) + (showHired ? Math.max(0, hiredRows.length - hiredWithInvite) : 0);
@@ -327,12 +422,28 @@ export function ConexoesHome() {
                   {t('conexoes.analytics')}
                 </h2>
               </div>
+              <div className="dash-creator-periods" role="group" aria-label={t('conexoes.periodLabel')}>
+                {PERIODS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="dash-creator-period"
+                    aria-pressed={period === item.id}
+                    onClick={() => setPeriod(item.id)}
+                  >
+                    {t(item.labelKey) || item.fallback}
+                  </button>
+                ))}
+              </div>
               <div className="dash-creator-metrics" style={{ marginTop: 12 }}>
                 {metrics.slice(0, 6).map((metric) => (
                   <div key={metric.key} className="dash-creator-metric">
                     <p className="dash-creator-metric-label">{metric.label}</p>
                     {metric.value === null ? skeleton : (
                       <p className="dash-creator-metric-value">{formatCount(metric.value)}</p>
+                    )}
+                    {metric.delta === null ? null : (
+                      <span className={`${deltaClass(metric.delta)} dash-creator-metric-delta`}>{formatDelta(metric.delta)}</span>
                     )}
                   </div>
                 ))}

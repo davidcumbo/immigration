@@ -2113,6 +2113,11 @@ const sw: Record<string, string> = {
   'conexoes.shortcut.jobsBody': 'Fungua bomba la Kazi',
   'conexoes.other': 'Zaidi',
   'conexoes.banner.attention': 'vipengee {count} vinahitaji uangalifu',
+  'conexoes.periodLabel': 'Kipindi',
+  'conexoes.period.28d': 'siku 28',
+  'conexoes.period.7d': 'siku 7',
+  'conexoes.period.today': 'Leo',
+  'conexoes.metric.newCases': 'Miunganisho mipya',
   'talent.openInConexoes': 'Fuatilia katika Miunganisho',
   'talent.hiredConexoesHint': 'Mtu huyu ameajiriwa. Endelea uhusiano katika Miunganisho — mwalike kushiriki paneli ya safari.',
 };

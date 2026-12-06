@@ -2106,6 +2106,11 @@ const pt: Record<string, string> = {
   'conexoes.shortcut.jobsBody': 'Abrir o pipeline de Empregos',
   'conexoes.other': 'Mais',
   'conexoes.banner.attention': '{count} itens pedem atenção',
+  'conexoes.periodLabel': 'Período',
+  'conexoes.period.28d': '28 dias',
+  'conexoes.period.7d': '7 dias',
+  'conexoes.period.today': 'Hoje',
+  'conexoes.metric.newCases': 'Novas ligações',
   'talent.openInConexoes': 'Acompanhar em Conexões',
   'talent.hiredConexoesHint': 'Esta pessoa está contratada. Continue a relação em Conexões — convide a partilhar o Painel de Viagem.',
 };

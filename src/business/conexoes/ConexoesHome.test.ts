@@ -67,6 +67,9 @@ describe('Conexões specialist dashboard', () => {
     expect(source).toContain('dash-creator-rail');
     expect(source).toContain('dash-creator-other');
     expect(source).toContain('dash-creator-community');
+    expect(source).toContain('dash-creator-periods');
+    expect(source).toContain('dash-creator-period');
+    expect(source).toContain('dash-creator-metric-delta');
     expect(source).toContain('DashRing');
     expect(source).toContain('DashBars');
     expect(source).toContain('DashMeter');
@@ -76,6 +79,9 @@ describe('Conexões specialist dashboard', () => {
     expect(source).toContain('conexoes-tools');
     expect(source).toContain('scrollIntoView');
     expect(source).toContain('listFocus');
+    expect(source).toContain("tone: 'blue'");
+    expect(source).toContain("tone: 'purple'");
+    expect(source).toMatch(/tone:.*'pink'/);
     // Specialist pattern: sections stay mounted; tabs only scroll (no exclusive panel swap).
     expect(source).not.toMatch(/active === 'overview' &&/);
     expect(source).not.toMatch(/active === 'links' && showLinks && \(/);
@@ -90,13 +96,16 @@ describe('Conexões specialist dashboard', () => {
     expect(source).not.toContain('text-biz-');
   });
 
-  it('RelocationHome can hide overview charts when listFocus', () => {
+  it('RelocationHome listFocus uses Creator community rows and period pills', () => {
     const source = fs.readFileSync(
       path.join(process.cwd(), 'src/business/relocation/RelocationHome.tsx'),
       'utf8',
     );
     expect(source).toContain('listFocus');
     expect(source).toContain('!listFocus');
+    expect(source).toContain('dash-creator-community');
+    expect(source).toContain('dash-creator-period');
+    expect(source).toContain('dash-chip');
   });
 });
 
