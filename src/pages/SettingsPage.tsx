@@ -459,17 +459,29 @@ export function SettingsPage() {
             ) : (
               visibleSettingsGroups.map((group) => (
                 <SettingsGroup key={group.id} title={group.title}>
-                  {group.items.map((item) => (
-                    <SettingsLink
-                      key={item.id}
-                      icon={item.icon}
-                      label={item.label}
-                      desc={item.desc}
-                      value={item.value}
-                      onClick={item.onClick}
-                      guide={item.guide}
-                    />
-                  ))}
+                  {group.items.map((item) =>
+                    item.guide === 'settings-accessibility' ? (
+                      <SettingsLink
+                        key={item.id}
+                        icon={item.icon}
+                        label={item.label}
+                        desc={item.desc}
+                        value={item.value}
+                        onClick={item.onClick}
+                        guide="settings-accessibility"
+                      />
+                    ) : (
+                      <SettingsLink
+                        key={item.id}
+                        icon={item.icon}
+                        label={item.label}
+                        desc={item.desc}
+                        value={item.value}
+                        onClick={item.onClick}
+                        guide={item.guide}
+                      />
+                    ),
+                  )}
                 </SettingsGroup>
               ))
             )}
