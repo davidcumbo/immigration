@@ -63,4 +63,11 @@ describe('page headers use topic-chat header glass', () => {
     expect(profile).toContain('.contact-profile-toolbar');
     expect(topic).toContain('body .ui-bar.org-bar.group-bar');
   });
+
+  it('Messages inbox bar keeps topic glass controls (no opaque surface fill)', () => {
+    const messages = read('src/pages/messagesIos.css');
+    expect(messages).toContain('.imsg .imsg-uibar {');
+    expect(messages).not.toContain('.imsg .imsg-uibar .ui-control { background: var(--color-surface-2); }');
+  });
 });
+

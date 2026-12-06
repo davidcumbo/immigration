@@ -372,13 +372,10 @@
   background: var(--imsg-blue); color: var(--color-accent-foreground, #000000); font-size: calc(10px * var(--a11y-text, 1)); font-weight: 700; line-height: calc(16px * var(--a11y-text, 1)); text-align: center;
 }
 
-/* The inbox header is the Edit Profile page's .ui-bar; here it sits at the top of the inbox
-   column rather than in a page shell, so it drops the shell's negative gutter margin — but it
-   keeps the bar's own top offset, its 10px/10px padding and its 18px gap below, or the inbox
-   header would sit 10px above every other page's. The glass comes from `.ui-bar` too: the
-   background is not overridden any more, so conversations scroll under it as on the reference. */
+/* The inbox header is the shared `.ui-bar` frost + round glass controls (topic-chat
+   header chrome in surface.css). Only the inbox column margins differ — no opaque
+   surface fill on the buttons (that read as a black card under them). */
 .imsg .imsg-uibar { margin: var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) 0 18px; padding: 10px 16px; }
-.imsg .imsg-uibar .ui-control { background: var(--color-surface-2); }
 .imsg .imsg-subtitle { margin: 0 0 6px; padding: 0 16px; }
 .imsg .imsg-scroll { padding-top: 4px; }
 .imsg-reply button { flex: none; color: var(--imsg-sub); }
