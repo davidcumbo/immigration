@@ -8,6 +8,7 @@ import { cn, formatRelativeTime } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { PostCarousel } from './PostCarousel';
 import { feedLocation } from '../lib/feedLocation';
+import { FEED_SIDE_INSET_MX } from '../lib/feedSideInset';
 
 interface HelpItem {
   id: string;
@@ -53,8 +54,8 @@ export function CommunityHelpFeedCard({ requests, className, priority = false }:
       viewport={{ once: true, amount: 0.14 }}
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn(
-        // 14px side inset — same as PostCard content / suggestion rails (owner, 2026-12-06).
-        "relative mx-[14px] mb-4 overflow-hidden rounded-[var(--ui-radius)] border border-border bg-surface",
+        // Same lateral inset as PostCard content (lib/feedSideInset.ts).
+        `relative ${FEED_SIDE_INSET_MX} mb-4 overflow-hidden rounded-[var(--ui-radius)] border border-border bg-surface`,
         className
       )}
     >

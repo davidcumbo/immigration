@@ -6,8 +6,9 @@ const root = process.cwd();
 const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
 /**
- * Phone Home feed discovery rails: 14px side inset matching PostCard content
- * (`px-[14px]`), not flush to the screen after HOME_FEED_LAYOUT.list `-mx-1`.
+ * Phone Home feed: discovery rails/cards share PostCard's 14px content edge
+ * (`lib/feedSideInset.ts`). Full-bleed post/ad media stay edge-aligned via
+ * HOME_FEED_LAYOUT.list `-mx-1`.
  */
 describe('feed card lateral inset matches posts on phone', () => {
   it('event and places rails use 14px side inset', () => {
@@ -17,26 +18,18 @@ describe('feed card lateral inset matches posts on phone', () => {
     expect(places).toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 14px 0\.25rem/);
   });
 
-  it('turismo story strip stays edge-aligned; suggestion rails match PostCard 14px inset', () => {
-    const turismo = read('src/components/TurismoFeedCard.tsx');
-    expect(turismo).toContain('overflow-x-auto overscroll-x-contain"');
-    expect(turismo).not.toMatch(/overflow-x-auto overscroll-x-contain px-2/);
+  it('suggestion rails, help and explorers use the shared feed side inset token', () => {
     const community = read('src/components/CommunitySuggestions.tsx');
     const people = read('src/components/PeopleSuggestions.tsx');
-    expect(community).toContain('suggestion-rail');
-    // Suggestion cards must not kiss the screen edge — PostCard content uses px-[14px].
-    expect(community).toContain('px-[14px] pb-1');
+    expect(community).toContain('FEED_SIDE_INSET_X');
+    expect(people).toContain('FEED_SIDE_INSET_X');
     expect(community).not.toContain('px-0 pb-1');
-    expect(people).toContain('px-[14px] pb-1');
     expect(people).not.toContain('px-0 pb-1');
-  });
-
-  it('community help and viral explorers use the same 14px side inset', () => {
     const help = read('src/components/CommunityHelpFeedCard.tsx');
-    expect(help).toContain('mx-[14px]');
+    expect(help).toContain('FEED_SIDE_INSET_MX');
     const explorers = read('src/components/ViralExplorersFeedCard.tsx');
-    expect(explorers).toContain('mx-[14px]');
-    expect(explorers).toContain('px-[14px]');
+    expect(explorers).toContain('FEED_SIDE_INSET_MX');
+    expect(explorers).toContain('FEED_SIDE_INSET_X');
   });
 
   it('feed list still cancels the page gutter so posts stay edge-aligned', () => {

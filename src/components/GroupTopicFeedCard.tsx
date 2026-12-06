@@ -16,6 +16,7 @@ import {
 } from '../lib/groupTopicFeed';
 import { groupTopicFeedLabelKey } from '../lib/groupTopicFeedLabel';
 import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
+import { FEED_SIDE_INSET_MX } from '../lib/feedSideInset';
 
 interface GroupTopicFeedCardProps {
   topic: TopicCard;
@@ -74,7 +75,7 @@ export function GroupTopicFeedCard({
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.14 }}
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
-      className={cn('mb-4 w-full min-w-0', className)}
+      className={cn(`mb-4 min-w-0 ${FEED_SIDE_INSET_MX}`, className)}
     >
       <Link
         to={groupTopicChatHref(topic)}
@@ -82,7 +83,7 @@ export function GroupTopicFeedCard({
         aria-label={`${topic.name}${topic.group_name ? ` — ${topic.group_name}` : ''}`}
       >
         <div
-          className="relative w-full overflow-hidden rounded-sm border border-border px-3 pb-3 pt-3.5 text-center sm:px-4 sm:pb-3.5 sm:pt-4"
+          className="relative w-full overflow-hidden rounded-[var(--ui-radius)] border border-border px-3 pb-3 pt-3.5 text-center sm:px-4 sm:pb-3.5 sm:pt-4"
           style={{ backgroundColor: fill.background, color: fill.color }}
         >
           <span

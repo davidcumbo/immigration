@@ -18,6 +18,7 @@ import { mediaSrc, siteUrl } from '../lib/platform';
 import { shareSheet } from '../lib/shareSheet';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { StorySequenceCreateCard } from './StorySequenceCreateCard';
+import { FEED_SIDE_INSET_X } from '../lib/feedSideInset';
 
 interface TurismoPost {
   id: string;
@@ -226,7 +227,7 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
           <ChevronRight size={18} />
         </button>
 
-        <div ref={scrollRef} onScroll={updateScrollState} className="scrollbar-hide flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain" style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}>
+        <div ref={scrollRef} onScroll={updateScrollState} className={`scrollbar-hide flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain ${FEED_SIDE_INSET_X}`} style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}>
           {authorStories.map((post, index) => (
             <button
               type="button"
