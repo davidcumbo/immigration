@@ -43,6 +43,7 @@ const SECTION_IDS = [
   'services',
   'mentoring',
   'engagement',
+  'article_recs',
   'rules',
   'panfilo',
   'business',
@@ -61,7 +62,7 @@ const COMPANIONS_SERVICES = SERVICE_CREATE_MIN_COMPANIONS;
 export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGuide> = {
   pt: {
     title: 'Formação de criador',
-    intro: 'Guia prático do painel de especialista: **companheiros**, **marcações**, **serviços**, **horários**, **mentorias**, **engajamento** e regras. Escrito para quem começa — leitura clara, passos concretos, sem jargão desnecessário.',
+    intro: 'Guia prático do painel de especialista: **companheiros**, **marcações**, **serviços**, **horários**, **mentorias**, **engajamento**, **recomendações de artigos** e regras. Escrito para quem começa — leitura clara, passos concretos, sem jargão desnecessário.',
     themeLabel: 'Tema',
     searchPlaceholder: 'Pesquisar na formação…',
     filterThemes: 'Temas da formação',
@@ -193,6 +194,23 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         ],
       },
       {
+        heading: 'Crescer rápido com **artigos recomendados**',
+        quote: 'Cada **Sim** num artigo teu abre o teu perfil, posts e Shorts aos companheiros e acompanhados de quem recomendou.',
+        paragraphs: [
+          'Nos teus artigos, a plataforma pergunta no topo e no fim: **“Recomendas este conteúdo?”** com **Sim** ou **Não**.',
+          'Quanto mais leitores disserem **Sim**, mais os **companheiros** e **acompanhados** dessas pessoas veem os teus artigos, posts, Shorts e perfil nos feeds — é assim que sobes ao topo de muita gente, de forma orgânica.',
+          'As **avaliações** que os clientes deixam na tua página **restringem** esse impulso: mesmo com muitos **Sim**, uma média fraca de avaliações corta o alcance. Cuida do serviço e das avaliações com o mesmo cuidado que das publicações.',
+          'Escreve artigos úteis e honestos; o pedido de recomendação já está no leitor. Não cries atalhos nem peças votos em troca de nada fora das regras.',
+        ],
+        items: [
+          'Publica artigos claros sobre o que realmente sabes ajudar.',
+          'Responde a quem comenta o artigo — a conversa gera mais leituras e mais **Sim**.',
+          'Mantém **avaliações** de clientes sólidas: elas protegem ou limitam as recomendações.',
+          'Combina artigos com posts e Shorts: o impulso social espalha todo o teu conteúdo.',
+          'Lê esta formação e mede no painel o que cresce depois de cada artigo forte.',
+        ],
+      },
+      {
         heading: 'Regras para não seres **banido** ou **restringido**',
         quote: 'Promete só o que a plataforma e a tua ética profissional permitem cumprir.',
         paragraphs: [
@@ -263,7 +281,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
 
   en: {
     title: 'Creator education',
-    intro: 'A practical guide to the specialist hub: **companions**, **bookings**, **services**, **schedule**, **mentoring**, **engagement** and rules. Written for beginners — clear reading, concrete steps, no needless jargon.',
+    intro: 'A practical guide to the specialist hub: **companions**, **bookings**, **services**, **schedule**, **mentoring**, **engagement**, **article recommendations** and rules. Written for beginners — clear reading, concrete steps, no needless jargon.',
     themeLabel: 'Theme',
     searchPlaceholder: 'Search this guide…',
     filterThemes: 'Guide themes',
@@ -395,6 +413,23 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         ],
       },
       {
+        heading: 'Grow fast with **recommended articles**',
+        quote: 'Every **Yes** on your article opens your profile, posts and Shorts to the companions and people accompanied by whoever recommended you.',
+        paragraphs: [
+          'On your articles, the platform asks at the top and at the end: **“Do you recommend this content?”** with **Yes** or **No**.',
+          'The more readers say **Yes**, the more those people’s **companions** and **accompanied** contacts see your articles, posts, Shorts and profile in their feeds — that is how you rise for many people, organically.',
+          '**Client ratings** on your page **restrict** that boost: even with many **Yes** votes, a weak average rating cuts reach. Care for service and ratings as carefully as for publishing.',
+          'Write useful, honest articles; the recommendation ask is already in the reader. Do not create shortcuts or trade votes outside the rules.',
+        ],
+        items: [
+          'Publish clear articles about what you truly help with.',
+          'Reply to article comments — conversation brings more reads and more **Yes**.',
+          'Keep solid client **ratings**: they protect or limit recommendations.',
+          'Pair articles with posts and Shorts: the social boost spreads all your content.',
+          'Read this guide and watch the hub after each strong article.',
+        ],
+      },
+      {
         heading: 'Rules so you are not **banned** or **restricted**',
         quote: 'Promise only what the platform and your professional ethics let you deliver.',
         paragraphs: [
@@ -465,7 +500,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
 
   es: {
     title: 'Formación de creador',
-    intro: 'Guía práctica del panel de especialista: **compañeros**, **citas**, **servicios**, **horario**, **mentorías**, **interacción** y reglas. Pensada para quien empieza — lectura clara, pasos concretos, sin jerga innecesaria.',
+    intro: 'Guía práctica del panel de especialista: **compañeros**, **citas**, **servicios**, **horario**, **mentorías**, **interacción**, **recomendaciones de artículos** y reglas. Pensada para quien empieza — lectura clara, pasos concretos, sin jerga innecesaria.',
     themeLabel: 'Tema',
     searchPlaceholder: 'Buscar en la formación…',
     filterThemes: 'Temas de la formación',
@@ -597,6 +632,23 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         ],
       },
       {
+        heading: 'Crecer rápido con **artículos recomendados**',
+        quote: 'Cada **Sí** en un artículo tuyo abre tu perfil, posts y Shorts a los compañeros y acompañados de quien te recomendó.',
+        paragraphs: [
+          'En tus artículos, la plataforma pregunta arriba y abajo: **“¿Recomiendas este contenido?”** con **Sí** o **No**.',
+          'Cuantos más lectores digan **Sí**, más **compañeros** y **acompañados** de esas personas ven tus artículos, posts, Shorts y perfil en sus feeds — así subes al tope de mucha gente, de forma orgánica.',
+          'Las **valoraciones** de clientes en tu página **restringen** ese impulso: aunque tengas muchos **Sí**, una media débil corta el alcance. Cuida el servicio y las valoraciones tanto como las publicaciones.',
+          'Escribe artículos útiles y honestos; la pregunta de recomendación ya está en el lector. No crees atajos ni pidas votos fuera de las reglas.',
+        ],
+        items: [
+          'Publica artículos claros sobre lo que de verdad sabes ayudar.',
+          'Responde a quien comenta el artículo — la conversación trae más lecturas y más **Sí**.',
+          'Mantén **valoraciones** sólidas: protegen o limitan las recomendaciones.',
+          'Combina artículos con posts y Shorts: el impulso social reparte todo tu contenido.',
+          'Lee esta formación y mira el panel después de cada artículo fuerte.',
+        ],
+      },
+      {
         heading: 'Reglas para no ser **baneado** o **restringido**',
         quote: 'Promete solo lo que la plataforma y tu ética profesional permiten cumplir.',
         paragraphs: [
@@ -667,7 +719,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
 
   fr: {
     title: 'Formation créateur',
-    intro: 'Guide pratique du tableau de bord spécialiste : **compagnons**, **rendez-vous**, **services**, **horaires**, **mentorat**, **engagement** et règles. Écrit pour les débutants — lecture claire, étapes concrètes, sans jargon inutile.',
+    intro: 'Guide pratique du tableau de bord spécialiste : **compagnons**, **rendez-vous**, **services**, **horaires**, **mentorat**, **engagement**, **recommandations d’articles** et règles. Écrit pour les débutants — lecture claire, étapes concrètes, sans jargon inutile.',
     themeLabel: 'Thème',
     searchPlaceholder: 'Rechercher dans la formation…',
     filterThemes: 'Thèmes de la formation',
@@ -799,6 +851,23 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         ],
       },
       {
+        heading: 'Grandir vite avec des **articles recommandés**',
+        quote: 'Chaque **Oui** sur ton article ouvre ton profil, tes posts et Shorts aux compagnons et accompagnés de celui qui t’a recommandé.',
+        paragraphs: [
+          'Sur tes articles, la plateforme demande en haut et en bas : **« Recommandes-tu ce contenu ? »** avec **Oui** ou **Non**.',
+          'Plus de lecteurs disent **Oui**, plus les **compagnons** et **accompagnés** de ces personnes voient tes articles, posts, Shorts et profil dans leurs fils — c’est ainsi que tu montes pour beaucoup de monde, de façon organique.',
+          'Les **avis** clients sur ta page **restreignent** cet élan : même avec beaucoup de **Oui**, une moyenne faible coupe la portée. Soigne le service et les avis autant que les publications.',
+          'Écris des articles utiles et honnêtes ; la question de recommandation est déjà dans le lecteur. Pas de raccourcis ni d’échanges de votes hors règles.',
+        ],
+        items: [
+          'Publie des articles clairs sur ce que tu aides vraiment.',
+          'Réponds aux commentaires de l’article — la conversation amène plus de lectures et plus de **Oui**.',
+          'Garde des **avis** clients solides : ils protègent ou limitent les recommandations.',
+          'Associe articles, posts et Shorts : l’élan social diffuse tout ton contenu.',
+          'Lis cette formation et regarde le tableau après chaque article fort.',
+        ],
+      },
+      {
         heading: 'Règles pour ne pas être **banni** ou **restreint**',
         quote: 'Promets seulement ce que la plateforme et ton éthique te permettent de tenir.',
         paragraphs: [
@@ -869,7 +938,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
 
   sw: {
     title: 'Elimu ya mtayarishaji',
-    intro: 'Mwongozo wa paneli ya mtaalamu: **wenza**, **miadi**, **huduma**, **ratiba**, **ushauri**, **ushiriki** na sheria. Umeandikwa kwa anayeanza — kusoma kwa uwazi, hatua halisi, bila maneno magumu yasiyo ya lazima.',
+    intro: 'Mwongozo wa paneli ya mtaalamu: **wenza**, **miadi**, **huduma**, **ratiba**, **ushauri**, **ushiriki**, **mapendekezo ya makala** na sheria. Umeandikwa kwa anayeanza — kusoma kwa uwazi, hatua halisi, bila maneno magumu yasiyo ya lazima.',
     themeLabel: 'Mada',
     searchPlaceholder: 'Tafuta katika elimu…',
     filterThemes: 'Mada za elimu',
@@ -998,6 +1067,23 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'Swali likiwa gumu, elekeza kwenye **huduma** sahihi.',
           'Shukuru **maoni** yenye manufaa.',
           'Pima ubora: mazungumzo yanayokuwa **miadi** yana thamani zaidi.',
+        ],
+      },
+      {
+        heading: 'Kukua haraka kwa **makala zilizopendekezwa**',
+        quote: 'Kila **Ndiyo** kwenye makala yako inafungua wasifu, post na Shorts kwa wenza na unaowaambatana wa aliyekupendekeza.',
+        paragraphs: [
+          'Kwenye makala zako, jukwaa linauliza juu na chini: **“Je, unapendekeza maudhui haya?”** kwa **Ndiyo** au **Hapana**.',
+          'Kadri wasomaji wanasema **Ndiyo**, ndivyo **wenza** na **unaowaambatana** wa watu hao wanaona makala, post, Shorts na wasifu wako kwenye feed zao — ndivyo unavyopanda juu kwa watu wengi, kwa njia ya asili.',
+          '**Tathmini** za wateja kwenye ukurasa wako **zinazuia** msukumo huo: hata ukiwa na **Ndiyo** nyingi, wastani dhaifu unapunguza ufikiaji. Tunza huduma na tathmini kama unavyotunza machapisho.',
+          'Andika makala zenye manufaa na uaminifu; swali la pendekezo tayari lipo kwa msomaji. Usitengeneze njia za mkato wala kuomba kura nje ya sheria.',
+        ],
+        items: [
+          'Chapisha makala wazi kuhusu unachosaidia kweli.',
+          'Jibu maoni ya makala — mazungumzo huleta usomaji zaidi na **Ndiyo** zaidi.',
+          'Dumisha **tathmini** thabiti za wateja: zinalinda au kupunguza mapendekezo.',
+          'Unganisha makala na post na Shorts: msukumo wa kijamii unasambaza maudhui yako yote.',
+          'Soma mwongozo huu na angalia paneli baada ya kila makala yenye nguvu.',
         ],
       },
       {

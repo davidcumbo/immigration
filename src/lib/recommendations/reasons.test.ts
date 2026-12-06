@@ -86,7 +86,7 @@ describe('badge visibility', () => {
 
 describe('the closed vocabulary', () => {
   it('exposes every key so the locale test can assert all four languages have them', () => {
-    expect(RECOMMENDATION_REASON_KEYS.length).toBe(17);
+    expect(RECOMMENDATION_REASON_KEYS.length).toBe(18);
     for (const key of RECOMMENDATION_REASON_KEYS) {
       expect(key.startsWith('recReason')).toBe(true);
     }

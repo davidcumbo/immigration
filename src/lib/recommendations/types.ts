@@ -141,6 +141,7 @@ export type RecReasonCode =
   | 'topic'
   | 'discovery'
   | 'popular'
+  | 'article_recommended'
   | 'own'
   | 'recent';
 

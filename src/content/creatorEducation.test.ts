@@ -59,9 +59,24 @@ describe('creator education content', () => {
     }
   });
 
-  it('covers comments, mentoring, rules, Panfilo, Business and Ads', () => {
-    for (const id of ['engagement', 'mentoring', 'rules', 'panfilo', 'business', 'ads'] as const) {
+  it('covers comments, article recommendations, mentoring, rules, Panfilo, Business and Ads', () => {
+    for (const id of ['engagement', 'article_recs', 'mentoring', 'rules', 'panfilo', 'business', 'ads'] as const) {
       expect(CREATOR_EDUCATION_SECTION_IDS).toContain(id);
+    }
+  });
+
+  it('teaches article Yes/No recommendations and rating gates in every language', () => {
+    for (const lang of LANGS) {
+      const section = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'article_recs');
+      const blob = plainText(`${section?.paragraphs.join(' ') ?? ''} ${section?.items?.join(' ') ?? ''}`).toLowerCase();
+      expect(
+        /recomen|recommend|recommand|pendekeza/.test(blob),
+        `${lang} article_recs must talk about recommendations`,
+      ).toBe(true);
+      expect(
+        /avalia|rating|avis|valoraci|tathmini/.test(blob),
+        `${lang} article_recs must mention client ratings restricting boost`,
+      ).toBe(true);
     }
   });
 

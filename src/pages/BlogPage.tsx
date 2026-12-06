@@ -47,6 +47,7 @@ import { ImageUpload } from '../components/ImageUpload';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useHubBusinessProfile, isPublishingSpecialist } from '../lib/professionalHub';
 import { mediaSrc, siteUrl } from '../lib/platform';
+import { ArticleRecommendPrompt } from '../components/blog/ArticleRecommendPrompt';
 
 // Shape shared by the hardcoded news defaults below and rows fetched from `blog_posts`.
 // `urgency` is only set on news items — articles leave it undefined.
@@ -655,7 +656,21 @@ export function BlogPage() {
         {/* Article Body */}
         <div id="blog-reader-body" className="ui-card ui-card--flush ui-card--padded prose dark:prose-invert max-w-none text-foreground md:p-10">
           {activeReadingPost.content !== undefined ? (
-            renderFormattedContent(activeReadingPost.content)
+            <>
+              <ArticleRecommendPrompt
+                articleId={activeReadingPost.id}
+                isNews={isNewsPost(activeReadingPost)}
+                isAuthor={!!user && activeReadingPost.author_id === user.id}
+                placement="top"
+              />
+              {renderFormattedContent(activeReadingPost.content)}
+              <ArticleRecommendPrompt
+                articleId={activeReadingPost.id}
+                isNews={isNewsPost(activeReadingPost)}
+                isAuthor={!!user && activeReadingPost.author_id === user.id}
+                placement="bottom"
+              />
+            </>
           ) : articleFailed || slugPost === null ? (
             <p role="alert" className="text-sm font-semibold text-error">{t('articleLoadError') || 'Não foi possível carregar o artigo.'}</p>
           ) : (

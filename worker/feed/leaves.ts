@@ -111,7 +111,8 @@ export function isViewerVector(value: unknown): value is ViewerVector {
     && isStringList(value.shortsHidden) && (value.seenShorts === undefined || isStringList(value.seenShorts))
     && isStringList(value.likedShorts) && isStringList(value.savedShorts)
     && (value.repostedShorts === undefined || isStringList(value.repostedShorts))
-    && isNumberMap(value.storyAuthorsEngaged);
+    && isNumberMap(value.storyAuthorsEngaged)
+    && (value.endorsedAuthors === undefined || isStringList(value.endorsedAuthors));
 }
 
 /** A hydrated card, as get_cached_feed_page / feed_hydrate_posts build it. */
@@ -226,6 +227,7 @@ export function coldViewerVector(userId: string): ViewerVector {
     savedShorts: [],
     repostedShorts: [],
     storyAuthorsEngaged: {},
+    endorsedAuthors: [],
   };
 }
 

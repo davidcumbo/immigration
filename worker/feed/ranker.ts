@@ -107,6 +107,11 @@ export interface ViewerVector {
   /** The viewer's reposted Shorts (2026-10-24). Absent from a vector cached before then. */
   repostedShorts?: string[];
   storyAuthorsEngaged: Record<string, number>;
+  /**
+   * Specialist authors whose articles were recommended (Sim) by people this viewer
+   * accompanies or who accompany them. Absent on vectors cached before that migration.
+   */
+  endorsedAuthors?: string[];
 }
 
 export interface RankedItem {
@@ -174,8 +179,10 @@ export function reasonFor(
   business: string | null | undefined,
   isSocial: boolean,
   isExploration: boolean,
+  isArticleEndorsed = false,
 ): string {
   if (isSocial) return 'social';
+  if (isArticleEndorsed) return 'article_recommended';
   if (business && sets.followedBusinesses.has(business)) return 'followed';
   if (author && sets.followedUsers.has(author)) return 'followed';
   const countryWeight = weight(vector.country, country);
@@ -205,6 +212,7 @@ export interface ViewerSets {
   likedShorts: Set<string>;
   savedShorts: Set<string>;
   repostedShorts: Set<string>;
+  endorsedAuthors: Set<string>;
 }
 
 export function viewerSets(vector: ViewerVector): ViewerSets {
@@ -222,6 +230,7 @@ export function viewerSets(vector: ViewerVector): ViewerSets {
     seenStories: set(vector.seenStories),
     shortCategories: set(vector.shortCategories),
     shortsHidden: set(vector.shortsHidden),
+    endorsedAuthors: set(vector.endorsedAuthors),
     seenShorts: set(vector.seenShorts),
     likedShorts: set(vector.likedShorts),
     savedShorts: set(vector.savedShorts),
@@ -312,26 +321,29 @@ export function rankPosts(pool: readonly PoolPost[], vector: ViewerVector, setti
   const wQuality = knob(w, 'w_quality', 1.5, 0, 20);
   const wFreshness = knob(w, 'w_freshness', 2.5, 0, 20);
   const wExploration = knob(w, 'w_exploration', 0.8, 0, 20);
+  const wArticleRec = knob(w, 'w_article_rec', 2.8, 0, 20);
   const penaltySeen = knob(w, 'penalty_seen', 2.5, 0, 20);
 
-  interface Scored { post: PoolPost; score: number; isFollowed: boolean; groupKey: string; topicKey: string }
+  interface Scored { post: PoolPost; score: number; isFollowed: boolean; isArticleEndorsed: boolean; groupKey: string; topicKey: string }
   const scored: Scored[] = [];
   for (const post of candidates) {
     const topics = Array.isArray(post.topics) ? post.topics : [];
     if (isBlocked(vector, post.id, post.author_id, post.country_id, topics, sets)) continue;
     const isFollowed = (!!post.business_id && sets.followedBusinesses.has(post.business_id))
       || (!!post.author_id && sets.followedUsers.has(post.author_id));
+    const isArticleEndorsed = !!post.author_id && sets.endorsedAuthors.has(post.author_id);
     const engagement = postEngagement(post);
     const quality = Math.min(1, Math.log(1 + engagement) / Math.log(100));
     const score = wInterest * topicMatch(vector, topics)
       + wCountry * weight(vector.country, post.country_id)
       + wSocial * (isFollowed ? 1 : 0)
+      + wArticleRec * (isArticleEndorsed ? 1 : 0)
       + wQuality * quality
       + wFreshness * freshness(post.created_at, halfLife, ctx.nowMs)
       + wExploration * exploration(post.id, vector.userId)
       - (sets.seenPosts.has(post.id) ? penaltySeen : 0);
     scored.push({
-      post, score, isFollowed,
+      post, score, isFollowed, isArticleEndorsed,
       groupKey: post.business_id ?? post.author_id ?? post.id,
       topicKey: topics[0] ?? '~none~',
     });
@@ -363,7 +375,17 @@ export function rankPosts(pool: readonly PoolPost[], vector: ViewerVector, setti
   return scored.map((item) => ({
     id: item.post.id,
     score: Math.round(item.score * 10_000) / 10_000,
-    reason: reasonFor(vector, sets, item.post.topics, item.post.country_id, item.post.author_id, item.post.business_id, item.isFollowed, false),
+    reason: reasonFor(
+      vector,
+      sets,
+      item.post.topics,
+      item.post.country_id,
+      item.post.author_id,
+      item.post.business_id,
+      item.isFollowed,
+      false,
+      item.isArticleEndorsed,
+    ),
   }));
 }
 
@@ -380,6 +402,7 @@ export function rankStories(pool: readonly PoolStory[], vector: ViewerVector, se
   const wCountry = knob(w, 'w_country', 1.0, 0, 20);
   const wFreshness = knob(w, 'w_freshness', 3.0, 0, 20);
   const wVelocity = knob(w, 'w_velocity', 2.5, 0, 20);
+  const wArticleRec = knob(w, 'w_article_rec', 2.0, 0, 20);
   const penaltySeen = knob(w, 'penalty_seen', 4.0, 0, 20);
   const engaged = vector.storyAuthorsEngaged ?? {};
 
@@ -397,10 +420,12 @@ export function rankStories(pool: readonly PoolStory[], vector: ViewerVector, se
     const sharedGroups = (story.author_groups ?? []).filter((group) => sets.joinedGroups.has(group)).length;
     const pastEngagement = weight(engaged, story.user_id);
     const accompanied = sets.followedUsers.has(story.user_id);
+    const articleEndorsed = sets.endorsedAuthors.has(story.user_id);
     let score = own ? 1000 : 0;
     if (personalized) {
       score += wSocial * Math.min(1, sharedGroups * 0.4 + pastEngagement * 0.3)
         + wAccompany * (accompanied ? 1 : 0)
+        + wArticleRec * (articleEndorsed ? 1 : 0)
         + wInterest * topicMatch(vector, topics)
         + wCountry * weight(vector.country, story.country_id);
     }
@@ -445,6 +470,7 @@ export function rankViralShorts(
   const affFollowing = knob(r, 'affinity_following', 0.45, 0, 10);
   const affCategory = knob(r, 'affinity_category', 0.18, 0, 10);
   const affCountry = knob(r, 'affinity_country', 0.12, 0, 10);
+  const affArticleRec = knob(r, 'affinity_article_rec', 0.55, 0, 10);
   const limit = Math.max(1, Math.min(30, ctx.limit));
   const sets = viewerSets(vector);
   const exclude = new Set(ctx.exclude.slice(0, 200));
@@ -460,7 +486,8 @@ export function rankViralShorts(
       + 0.5 * freshness(publishedAt, halfLife, ctx.nowMs)
       + (sets.followedBusinesses.has(short.business_page_id) ? affFollowing : 0)
       + (short.category && sets.shortCategories.has(short.category) ? affCategory : 0)
-      + (short.country_name && vector.viewerCountry && short.country_name === vector.viewerCountry ? affCountry : 0);
+      + (short.country_name && vector.viewerCountry && short.country_name === vector.viewerCountry ? affCountry : 0)
+      + (short.author_user_id && sets.endorsedAuthors.has(short.author_user_id) ? affArticleRec : 0);
     scored.push({ short, score, publishedMs: Date.parse(publishedAt) || 0 });
   }
   scored.sort((a, b) => b.score - a.score || b.publishedMs - a.publishedMs);
