@@ -306,7 +306,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
     { key: 'settings', label: t('settings') || 'Settings', icon: Settings, tone: 'blue', waiting: 0, onOpen: () => navigate('/profile/edit?section=specialist') },
     { key: 'support', label: t('hubCreatorSupport'), icon: HeartHandshake, tone: 'pink', waiting: 0, onOpen: () => onNavigate('messages') },
     { key: 'education', label: t('hubCreatorEducation'), icon: BookOpen, tone: 'purple', waiting: 0, onOpen: () => navigate('/blog') },
-    { key: 'explorer', label: t('hubCreatorExplorer'), icon: Search, tone: 'good', waiting: 0, onOpen: () => navigate(publicHref) },
+    { key: 'explorer', label: t('hubCreatorExplorer'), icon: Search, tone: 'good', waiting: 0, onOpen: () => navigate('/creator-explorer') },
   ];
   for (const id of HUB_SECTIONS.filter((section) => !OTHER_EXCLUDE.has(section))) {
     const meta = HUB_SECTION_META[id];

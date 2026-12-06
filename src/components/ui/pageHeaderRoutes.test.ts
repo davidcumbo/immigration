@@ -64,6 +64,7 @@ describe('page-by-page header routes (except Feed)', () => {
     { path: '/search', file: 'SearchPage.tsx', kind: 'page-header' },
     { path: '/people', file: 'PeoplePage.tsx', kind: 'page-header' },
     { path: '/discover-communities', file: 'DiscoverCommunitiesPage.tsx', kind: 'page-header' },
+    { path: '/creator-explorer', file: 'CreatorExplorerPage.tsx', kind: 'page-header' },
     { path: '/statistics', file: 'ScholarshipsPage.tsx', kind: 'page-header' },
     { path: '/countries/:id', file: 'CountryDetailPage.tsx', kind: 'immersive-fixed' },
     { path: '/profile', file: 'ProfilePage.tsx', kind: 'profile-toolbar' },
