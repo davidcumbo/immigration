@@ -79,7 +79,7 @@ async function invoke(
 export async function handleArticleRecommendGet(
   request: Request,
   env: ArticleRecommendEnv,
-  getUserId: (token: string | null, env: ArticleRecommendEnv) => Promise<string | null>,
+  getUserId: (token: string | null) => Promise<string | null>,
 ): Promise<Response> {
   const url = new URL(request.url);
   const articleId = url.searchParams.get('articleId');
@@ -89,7 +89,7 @@ export async function handleArticleRecommendGet(
 
   const auth = request.headers.get('Authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : null;
-  const userId = await getUserId(token, env);
+  const userId = await getUserId(token);
   if (!userId || !token) return json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
 
   try {
@@ -103,12 +103,12 @@ export async function handleArticleRecommendGet(
 export async function handleArticleRecommendPost(
   request: Request,
   env: ArticleRecommendEnv,
-  getUserId: (token: string | null, env: ArticleRecommendEnv) => Promise<string | null>,
+  getUserId: (token: string | null) => Promise<string | null>,
   readBoundedJson: <T>(request: Request, maxBytes: number) => Promise<T>,
 ): Promise<Response> {
   const auth = request.headers.get('Authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : null;
-  const userId = await getUserId(token, env);
+  const userId = await getUserId(token);
   if (!userId || !token) return json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
 
   let body: { articleId?: unknown; recommend?: unknown };

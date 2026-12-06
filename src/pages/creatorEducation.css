@@ -105,6 +105,30 @@
   color: var(--color-foreground);
 }
 
+/* Warning / liability lines — always error red (owner: formation alerts). */
+.creator-edu-alerts {
+  margin: 10px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.creator-edu-alert {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-error, #ff5a5f);
+  border-radius: var(--ui-radius, 12px);
+  background: var(--color-surface-2, #131315);
+  font-size: calc(13px * var(--a11y-text, 1));
+  font-weight: 800;
+  line-height: calc(1.4 * var(--a11y-leading, 1));
+  color: var(--color-error, #ff5a5f);
+}
+
+.creator-edu-alert .creator-edu-strong {
+  color: var(--color-error, #ff5a5f);
+  font-weight: 900;
+}
+
 .creator-edu-points {
   margin: 8px 0 0;
   padding: 0 0 0 1.1rem;

@@ -48,6 +48,7 @@ function sectionBlob(section: CreatorEducationSection): string {
     section.quote ?? '',
     ...section.paragraphs,
     ...(section.items ?? []),
+    ...(section.alerts ?? []),
   ].join('\n')).toLocaleLowerCase();
 }
 
@@ -183,6 +184,15 @@ export function CreatorEducationPage() {
                         </p>
                       ))}
                     </div>
+                    {section.alerts && section.alerts.length > 0 ? (
+                      <div className="creator-edu-alerts" role="alert">
+                        {section.alerts.map((alert, alertIndex) => (
+                          <p key={`${section.id}-a-${alertIndex}`} className="creator-edu-alert">
+                            <EduInline source={alert} />
+                          </p>
+                        ))}
+                      </div>
+                    ) : null}
                     {section.items && section.items.length > 0 ? (
                       <ul className="creator-edu-points">
                         {section.items.map((item, itemIndex) => (

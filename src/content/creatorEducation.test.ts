@@ -24,6 +24,7 @@ function guideStrings(lang: CreatorEducationLang): string[] {
       section.quote,
       ...section.paragraphs,
       ...(section.items ?? []),
+      ...(section.alerts ?? []),
     ]),
   ];
 }
@@ -94,6 +95,49 @@ describe('creator education content', () => {
         /coment|comment|commentaire|comentario|maoni/.test(blob),
         `${lang} engagement must talk about comments`,
       ).toBe(true);
+    }
+  });
+
+  it('teaches strong participation in target community chats in every language', () => {
+    for (const lang of LANGS) {
+      const companions = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'companions');
+      const engagement = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'engagement');
+      const blob = plainText([
+        ...(companions?.paragraphs ?? []),
+        ...(companions?.items ?? []),
+        ...(engagement?.paragraphs ?? []),
+        ...(engagement?.items ?? []),
+      ].join(' ')).toLowerCase();
+      expect(
+        /chat|grupo|group|groupe|jamii|comunidad|communaut/.test(blob),
+        `${lang} must advise community chat participation`,
+      ).toBe(true);
+      expect(
+        /confian|trust|confiance|confianza|uaminifu|segura|safety|s[eé]curit|usalama/.test(blob),
+        `${lang} must link chats to trust/safety`,
+      ).toBe(true);
+    }
+  });
+
+  it('ships red trust/legal alerts on key themes in every language', () => {
+    for (const lang of LANGS) {
+      for (const id of ['companions', 'engagement', 'mentoring', 'rules'] as const) {
+        const section = CREATOR_EDUCATION[lang].sections.find((s) => s.id === id);
+        expect(section?.alerts?.length ?? 0, `${lang} ${id} needs alerts`).toBeGreaterThanOrEqual(1);
+        const blob = plainText((section?.alerts ?? []).join(' ')).toLowerCase();
+        expect(
+          /den[uú]nc|report|signal|ripoti|crimin|penal|jinai|krimina/.test(blob),
+          `${lang} ${id} alerts must mention reports or criminal liability`,
+        ).toBe(true);
+        expect(
+          /himmih/.test(blob),
+          `${lang} ${id} alerts must state HIMMIH control`,
+        ).toBe(true);
+        expect(
+          /receita|revenue|revenu|ingreso|mapato|trabalh|work|travail|trabaj|kazi|apoi|support|soutien|apoy/.test(blob),
+          `${lang} ${id} alerts must steer toward work, support and revenue`,
+        ).toBe(true);
+      }
     }
   });
 

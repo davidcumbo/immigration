@@ -8072,10 +8072,10 @@ const handlers = {
         return await handleAdInventoryPreview(request, env);
       }
       if (pathname === "/api/articles/recommend" && request.method === "GET") {
-        return await handleArticleRecommendGet(request, env, getUserId);
+        return await handleArticleRecommendGet(request, env, (token) => getUserId(token, env));
       }
       if (pathname === "/api/articles/recommend" && request.method === "POST") {
-        return await handleArticleRecommendPost(request, env, getUserId, readBoundedJson);
+        return await handleArticleRecommendPost(request, env, (token) => getUserId(token, env), readBoundedJson);
       }
       if (pathname === "/api/social/stamp" && request.method === "POST") {
         return await handleSocialStamp(request, env);
