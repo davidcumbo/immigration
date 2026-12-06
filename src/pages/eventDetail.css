@@ -38,10 +38,6 @@
   color: var(--color-muted-foreground);
 }
 
-.ev-detail-share {
-  margin-left: auto;
-}
-
 .ev-detail-title {
   margin: 0;
   font-size: calc(1.55rem * var(--a11y-text, 1));
