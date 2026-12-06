@@ -1,0 +1,98 @@
+import type { SharedDashboardProfile } from './types';
+
+/** Every shared profile field the member Painel holds — the case planning tool must show each. */
+export const CASE_PANEL_PROFILE_FIELDS = [
+  'full_name',
+  'date_of_birth',
+  'origin_country',
+  'destination_country',
+  'nationality',
+  'marital_status',
+  'number_of_dependents',
+  'purpose',
+  'goal_type',
+  'visa_type',
+  'current_status',
+  'current_stage',
+  'planning_stage',
+  'timeline',
+  'travel_date',
+  'initial_budget',
+  'budget_currency',
+  'financial_capacity',
+  'current_country',
+  'current_city',
+  'legal_status',
+  'has_been_in_destination_country',
+  'education_level',
+  'field_of_study',
+  'institution_name',
+  'graduation_year',
+  'current_job_title',
+  'years_of_experience',
+  'professional_field',
+  'has_job_offer_in_destination',
+  'monthly_income_range',
+  'savings_range',
+  'has_sponsor',
+  'previous_visa_refusal',
+  'previous_deportation',
+  'previous_illegal_entry',
+  'has_valid_visa',
+  'risk_level',
+  'updated_at',
+] as const satisfies readonly (keyof SharedDashboardProfile)[];
+
+export type CasePanelProfileField = (typeof CASE_PANEL_PROFILE_FIELDS)[number];
+
+/** i18n key (business) for each dossier row. */
+export const CASE_PANEL_PROFILE_LABEL: Record<CasePanelProfileField, string> = {
+  full_name: 'relocation.journeyFullName',
+  date_of_birth: 'relocation.journeyDob',
+  origin_country: 'relocation.field.originCountry',
+  destination_country: 'relocation.field.destinationCountry',
+  nationality: 'relocation.journeyNationality',
+  marital_status: 'relocation.journeyMarital',
+  number_of_dependents: 'relocation.journeyDependentsCount',
+  purpose: 'advocacia.casos.goalType',
+  goal_type: 'advocacia.casos.goalType',
+  visa_type: 'advocacia.casos.visaType',
+  current_status: 'relocation.journeyCurrentStatus',
+  current_stage: 'relocation.journeyStageLabel',
+  planning_stage: 'relocation.journeyPlanningStage',
+  timeline: 'relocation.journeyTimeline',
+  travel_date: 'relocation.field.targetDate',
+  initial_budget: 'relocation.journeyBudgetInitial',
+  budget_currency: 'relocation.panel.budgetCurrency',
+  financial_capacity: 'relocation.panel.financialCapacity',
+  current_country: 'relocation.journeyCurrentCountry',
+  current_city: 'relocation.panel.currentCity',
+  legal_status: 'relocation.journeyLegalStatus',
+  has_been_in_destination_country: 'relocation.journeyBeenThere',
+  education_level: 'relocation.journeyEducation',
+  field_of_study: 'relocation.journeyFieldOfStudy',
+  institution_name: 'relocation.journeyInstitution',
+  graduation_year: 'relocation.journeyGraduation',
+  current_job_title: 'relocation.field.roleTitle',
+  years_of_experience: 'relocation.journeyExperience',
+  professional_field: 'relocation.journeyProfession',
+  has_job_offer_in_destination: 'relocation.journeyJobOffer',
+  monthly_income_range: 'relocation.journeyIncome',
+  savings_range: 'relocation.journeySavings',
+  has_sponsor: 'relocation.journeySponsor',
+  previous_visa_refusal: 'relocation.journeyVisaRefusal',
+  previous_deportation: 'relocation.journeyDeportation',
+  previous_illegal_entry: 'relocation.journeyIllegalEntry',
+  has_valid_visa: 'relocation.journeyValidVisa',
+  risk_level: 'relocation.journeyRisk',
+  updated_at: 'relocation.panel.profileUpdated',
+};
+
+export function casePanelYesNo(
+  t: (key: string) => string,
+  value: boolean | null | undefined,
+): string {
+  if (value === true) return t('relocation.yes');
+  if (value === false) return t('relocation.no');
+  return '—';
+}

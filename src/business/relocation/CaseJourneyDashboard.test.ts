@@ -28,17 +28,43 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     }
   });
 
-  it('mirrors member tool hubs with nested screens (financial / logistics / relocation)', () => {
-    expect(SOURCE).toContain("onOpenScreen('planned')");
+  it('mirrors member tool hubs with nested screens (financial / logistics / relocation / docs / prep / programs / extra)', () => {
+    expect(SOURCE).toContain("onOpenScreen('income')");
     expect(SOURCE).toContain("onOpenScreen('expenses')");
     expect(SOURCE).toContain("onOpenScreen('packing')");
     expect(SOURCE).toContain("onOpenScreen('arrival')");
     expect(SOURCE).toContain("onOpenScreen('contacts')");
     expect(SOURCE).toContain("onOpenScreen('tasks-pending')");
+    expect(SOURCE).toContain("onOpenScreen('origin')");
+    expect(SOURCE).toContain("onOpenScreen('destination')");
+    expect(SOURCE).toContain("onOpenScreen('generate')");
+    expect(SOURCE).toContain("onOpenScreen('chat')");
+    expect(SOURCE).toContain("onOpenScreen('guide')");
+    expect(SOURCE).toContain("onOpenScreen('dv_lottery')");
+    expect(SOURCE).toContain("onOpenScreen('express_entry')");
+    expect(SOURCE).toContain("onOpenScreen('other_programs')");
+    expect(SOURCE).toContain("onOpenScreen('courses')");
+    expect(SOURCE).toContain("onOpenScreen('notes')");
+    expect(SOURCE).toContain("onOpenScreen('activity')");
+    expect(SOURCE).toContain("onOpenScreen('budget')");
+    expect(SOURCE).toContain("onOpenTool('relocation')");
+    expect(SOURCE).toContain('category === \'income\'');
+    expect(SOURCE).toContain('docs.needs_correction');
+    expect(SOURCE).toContain('biz-journey-paper');
+    expect(SOURCE).toContain('biz-journey-chips');
     expect(SOURCE).toContain('relocation.panel.financialSummary');
     expect(SOURCE).toContain('relocation.panel.yourLists');
     expect(SOURCE).toContain('ValueRow');
     expect(SOURCE).toContain('ChecklistRow');
+  });
+
+  it('keeps programs and courses on the member Painel tool homes (not swapped)', () => {
+    const programsBlock = SOURCE.slice(SOURCE.indexOf("tool === 'programs'"), SOURCE.indexOf("tool === 'extra'"));
+    const extraBlock = SOURCE.slice(SOURCE.indexOf("tool === 'extra'"));
+    expect(programsBlock).toContain('dv_lottery');
+    expect(programsBlock).not.toContain('dashboard.courses');
+    expect(extraBlock).toContain("onOpenScreen('courses')");
+    expect(extraBlock).toContain('dashboard.courses');
   });
 
   it('keeps Business isolation — no social JourneyMeter / MyJourneyPage imports', () => {
@@ -53,6 +79,9 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(CSS).toContain('.biz-journey-row');
     expect(CSS).toContain('.biz-journey-meter');
     expect(CSS).toContain('.biz-journey-badge');
+    expect(CSS).toContain('.biz-journey-chips');
+    expect(CSS).toContain('.biz-journey-paper');
+    expect(CSS).toContain('.biz-journey-paper-body');
   });
 
   it('shows the Painel only after link_status=linked; invite/pending otherwise', () => {
