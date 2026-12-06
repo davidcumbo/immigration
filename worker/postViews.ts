@@ -4,8 +4,6 @@
  * (no new supabase.rpc site); the Worker calls them with the viewer's token.
  */
 
-import { readBoundedJson } from './readBoundedJson';
-
 export const POST_VIEWS_ROUTE = '/api/posts/views';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -22,7 +20,7 @@ export type PostViewsDeps = {
     token: string,
   ) => Promise<{ ok: boolean; status: number; data: unknown }>;
   json: (body: unknown, status?: number, headers?: Record<string, string>) => Response;
-  readBoundedJson: typeof readBoundedJson;
+  readBoundedJson: (request: Request, maxBytes: number) => Promise<unknown>;
 };
 
 export function parsePostViewIds(raw: unknown): string[] {
