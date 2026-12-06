@@ -184,15 +184,20 @@ export function CaseJourneyDashboard({
   const destinationLabel = profile?.destination_country ? countryName(profile.destination_country) : t('relocation.panel.destinationTbd');
   const routeLine = `${originLabel} — ${destinationLabel}`;
 
-  const nextTitle = t(`relocation.panel.next.${progress.nextKind}.title` as 'relocation.panel.next.start.title');
-  const nextDesc = t(`relocation.panel.next.${progress.nextKind}.description` as 'relocation.panel.next.start.description');
+  const nextTitle = progress.nextKind === 'documents' && progress.nextDocumentTitle
+    ? progress.nextDocumentTitle
+    : t(`relocation.panel.next.${progress.nextKind}.title` as 'relocation.panel.next.start.title');
+  const nextDesc = progress.nextKind === 'documents' && progress.nextDocumentTitle
+    ? t('relocation.panel.next.documents.namedDescription')
+    : t(`relocation.panel.next.${progress.nextKind}.description` as 'relocation.panel.next.start.description');
   const nextTool: PanelView =
     progress.nextKind === 'documents' || progress.nextKind === 'generate-docs' ? 'documents'
       : progress.nextKind === 'financial' ? 'financial'
         : progress.nextKind === 'prep' ? 'prep'
           : progress.nextKind === 'logistics' ? 'logistics'
             : progress.nextKind === 'discover' ? 'planning'
-              : 'overview';
+              : progress.nextKind === 'start' || progress.nextKind === 'profile' ? 'planning'
+                : 'overview';
 
   const docsBadge = casePanelDocsBadge(dashboard);
   const moneyBadge = casePanelMoneyBadge(dashboard, money);
@@ -315,6 +320,24 @@ export function CaseJourneyDashboard({
           />
         </CardShell>
 
+        {!profile?.planning_stage ? (
+          <section data-testid="case-panel-entry-pending">
+            <Heading>{t('relocation.panel.entryHeading')}</Heading>
+            <CardShell flush>
+              <div className="biz-journey-row">
+                <span className="biz-journey-main">
+                  <span className="biz-journey-desc">{t('relocation.panel.entryBody')}</span>
+                </span>
+              </div>
+              <Row
+                icon={Compass}
+                title={t('relocation.panel.openPlanning')}
+                onOpen={() => openTool('planning')}
+              />
+            </CardShell>
+          </section>
+        ) : null}
+
         {(profile?.planning_stage === 'exploring' || profile?.planning_stage === 'has_plans' || dashboard.plan_outputs?.discovery_plan) ? (
           <section>
             <Heading>{t('relocation.panel.organiseIdea')}</Heading>
@@ -324,6 +347,16 @@ export function CaseJourneyDashboard({
                   <span className="biz-journey-desc">{t('relocation.panel.organiseIdeaBody')}</span>
                 </span>
               </div>
+              {dashboard.plan_outputs?.discovery_plan ? (
+                <div className="biz-journey-block">
+                  <p className="biz-journey-section-label">{t('relocation.journeyDiscoveryPlan')}</p>
+                  <div className="biz-journey-paper-body" style={{ maxHeight: 160, overflow: 'hidden' }}>
+                    <ChatMarkdown components={ANSWER_MARKDOWN}>
+                      {dashboard.plan_outputs.discovery_plan.slice(0, 600)}
+                    </ChatMarkdown>
+                  </div>
+                </div>
+              ) : null}
               <Row
                 icon={Compass}
                 title={t('relocation.panel.openPlanning')}
@@ -1048,31 +1081,57 @@ function ToolPanel({
     const prep = dashboard.plan_outputs?.interview_prep_content;
     if (screen === 'chat') {
       return (
-        <CardShell>
-          <EmptyLine text={t('relocation.panel.toolEmpty.prepChat')} />
-        </CardShell>
+        <div className="biz-journey-list" data-testid="case-panel-prep-chat">
+          <section>
+            <Heading>{t('relocation.panel.prepPractice')}</Heading>
+            <CardShell>
+              <p className="biz-journey-prose">{t('relocation.panel.prepPracticeBody')}</p>
+              <EmptyLine text={t('relocation.panel.toolEmpty.prepChat')} />
+            </CardShell>
+          </section>
+        </div>
       );
     }
     if (screen === 'guide') {
       return (
-        <CardShell>
-          {prep ? (
-            <div className="biz-journey-paper-body" data-testid="case-panel-prep-guide">
-              <ChatMarkdown components={ANSWER_MARKDOWN}>{prep}</ChatMarkdown>
-            </div>
-          ) : (
-            <EmptyLine text={t('relocation.panel.toolEmpty.prep')} />
-          )}
-        </CardShell>
+        <div className="biz-journey-list" data-testid="case-panel-prep-guide">
+          <CardShell>
+            {prep ? (
+              <div className="biz-journey-paper-body">
+                <ChatMarkdown components={ANSWER_MARKDOWN}>{prep}</ChatMarkdown>
+              </div>
+            ) : (
+              <EmptyLine text={t('relocation.panel.toolEmpty.prep')} />
+            )}
+          </CardShell>
+        </div>
       );
     }
     return (
       <div className="biz-journey-list" data-testid="case-panel-prep">
+        {!prep ? (
+          <section>
+            <Heading>{t('relocation.panel.prepPractice')}</Heading>
+            <CardShell>
+              <p className="biz-journey-prose">{t('relocation.panel.prepPracticeBody')}</p>
+            </CardShell>
+          </section>
+        ) : null}
         <section>
           <Heading>{t('relocation.panel.yourLists')}</Heading>
           <CardShell flush>
-            <Row icon={Mic} title={t('relocation.panel.prepChat')} onOpen={() => onOpenScreen('chat')} />
-            <Row icon={CircleHelp} title={t('relocation.panel.prepGuide')} onOpen={() => onOpenScreen('guide')} />
+            <Row
+              icon={Mic}
+              title={t('relocation.panel.prepChat')}
+              desc={t('relocation.panel.prepChatNote')}
+              onOpen={() => onOpenScreen('chat')}
+            />
+            <Row
+              icon={CircleHelp}
+              title={t('relocation.panel.prepGuide')}
+              desc={t('relocation.panel.prepGuideNote')}
+              onOpen={() => onOpenScreen('guide')}
+            />
           </CardShell>
         </section>
       </div>

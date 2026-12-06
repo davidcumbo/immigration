@@ -53,6 +53,8 @@ export interface CasePanelProgress {
   phases: CasePanelPhase[];
   nextKind: 'start' | 'discover' | 'profile' | 'generate-docs' | 'documents' | 'financial' | 'prep' | 'logistics';
   statusLabel: string;
+  /** Next document that needs work — used for the process "Continue" row title. */
+  nextDocumentTitle: string | null;
 }
 
 /** Progress / next-step model aligned with MyJourneyPage (derived only from shared_dashboard). */
@@ -122,7 +124,15 @@ export function casePanelProgress(dashboard: SharedDashboard): CasePanelProgress
 
   const statusLabel = (profile?.current_status || profile?.planning_stage || profile?.current_stage || '—').toString();
 
-  return { readiness, overall, phaseIndex, phases, nextKind, statusLabel };
+  return {
+    readiness,
+    overall,
+    phaseIndex,
+    phases,
+    nextKind,
+    statusLabel,
+    nextDocumentTitle: nextRequiredDocument?.title ?? null,
+  };
 }
 
 export function casePanelDocsBadge(dashboard: SharedDashboard): string | undefined {

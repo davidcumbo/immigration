@@ -23,6 +23,9 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(SOURCE).toContain('ChatMarkdown');
     expect(SOURCE).toContain('case-panel-document-detail');
     expect(SOURCE).toContain('relocation.panel.progressOf');
+    expect(SOURCE).toContain('nextDocumentTitle');
+    expect(SOURCE).toContain('case-panel-entry-pending');
+    expect(SOURCE).toContain('relocation.panel.prepPractice');
     expect(SOURCE).toContain('biz-journey-meter');
     expect(SOURCE).toContain('data-testid="case-journey-dashboard"');
   });

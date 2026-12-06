@@ -137,6 +137,7 @@ describe('casePanelModel — Painel parity helpers', () => {
     expect(progress.statusLabel).toBe('intake');
     // Plan signals are filled but readiness is still low → next step stays on the profile.
     expect(progress.nextKind).toBe('profile');
+    expect(progress.nextDocumentTitle).toBe('Passaporte');
     expect(progress.readiness).toBeLessThan(80);
     expect(progress.overall).toBeGreaterThanOrEqual(0);
     expect(progress.overall).toBeLessThanOrEqual(100);
