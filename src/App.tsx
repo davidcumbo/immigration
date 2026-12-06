@@ -324,10 +324,10 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   // screen): like the auth screens it has no navigation bars around it.
   const isAuthPage = ['/auth', '/reset-password'].includes(location.pathname) ||
     (location.pathname === '/' && !session);
-  // Home shows the site header again, trimmed to just the logo/name and search
+  // Home shows the site header again, trimmed to just the logo/name
   // (see Navigation.tsx's `isHome` branches) — Create Post/messages/notifications/
-  // avatar stay out of it, since Feed's own mode bar (Feed.tsx) already carries
-  // all of those.
+  // avatar/search stay out of it, since Feed's own mode bar (Feed.tsx) already
+  // carries all of those.
   // A video session is a full-screen call: no bar, no rail, no dock — the same bare frame as
   // Shorts' canvas, and like the auth screens nothing floats over it either.
   const isCallRoute = /^\/session\/[^/]+$/.test(location.pathname);
