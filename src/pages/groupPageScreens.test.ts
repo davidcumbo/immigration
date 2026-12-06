@@ -55,7 +55,8 @@ describe('the group page opens its screens by ?section=', () => {
   });
 
   it('opens a topic under the same bar an organization page uses', () => {
-    expect(PAGE).toContain('<header className="ui-bar market-bar org-bar">');
+    // Open lupa adds ui-bar--search-open (Back + Close/Search only) — same market/org bar.
+    expect(PAGE).toContain("cn('ui-bar market-bar org-bar', showSearch && 'ui-bar--search-open')");
     expect(PAGE).not.toContain('topic-bar');
   });
 
