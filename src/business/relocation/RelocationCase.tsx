@@ -135,12 +135,13 @@ export function RelocationCase() {
       : `${row.origin_country ? `${countryName(row.origin_country)} → ` : ''}${row.destination_country ? countryName(row.destination_country) : '—'}${row.destination_city ? ` (${row.destination_city})` : ''}`;
 
   return (
-    <div className="flex flex-col gap-5" data-testid="business-relocation-case">
+    <div className="flex flex-col gap-5" data-testid="business-relocation-case" data-link-status={row.link_status}>
       <Link to="/conexoes" className="inline-flex items-center gap-1 text-sm font-semibold text-biz-muted hover:text-biz-text">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t('conexoes.back')}
       </Link>
+      {/* Linked cases are the person's Painel de Viagem; office chrome stays secondary below. */}
       <PageHeader
-        eyebrow={t('conexoes.caseEyebrow')}
+        eyebrow={linked ? t('relocation.journeyMirrorTitle') : t('conexoes.caseEyebrow')}
         title={<span className="flex flex-wrap items-center gap-2">{row.employee_name}<StageBadge stage={row.stage} /><CaseStatusBadge status={row.status} /><LinkBadge status={row.link_status} /></span>}
         description={[row.role_title && linked ? row.role_title : null, routeLine].filter(Boolean).join(' · ')}
         actions={manage && (
@@ -156,24 +157,36 @@ export function RelocationCase() {
       <ErrorNote message={error ?? detail.error} onRetry={detail.reload} />
       {closed && <Notice tone="neutral">{t('relocation.closedNotice', { date: formatDate(row.closed_at) })}</Notice>}
       {pendingInvite && <Notice tone="info">{t('relocation.invitePendingBanner')}</Notice>}
-      {linked && <Notice tone="info">{t('advocacia.casos.syncedFromJourney')}</Notice>}
 
-      <RelocationEmployeeLinkCard
-        row={row}
-        manage={manage}
-        closed={closed}
-        busy={busy}
-        onInvite={async (person) => {
-          await run('invite', () => call('business_relocation_invite_employee', {
-            p_case_id: row.id,
-            p_user_id: person.id,
-            p_username: person.username || null,
-          }));
-        }}
-        onUnlink={unlink}
-      />
-
-      {dashboard ? <CaseJourneyDashboard dashboard={dashboard} /> : null}
+      {/* Until access is granted: invite / pending only — never a fake Painel. */}
+      {!linked ? (
+        <RelocationEmployeeLinkCard
+          row={row}
+          manage={manage}
+          closed={closed}
+          busy={busy}
+          onInvite={async (person) => {
+            await run('invite', () => call('business_relocation_invite_employee', {
+              p_case_id: row.id,
+              p_user_id: person.id,
+              p_username: person.username || null,
+            }));
+          }}
+          onUnlink={unlink}
+        />
+      ) : (
+        <>
+          <CaseJourneyDashboard dashboard={dashboard!} employee={row.employee} />
+          <RelocationEmployeeLinkCard
+            row={row}
+            manage={manage}
+            closed={closed}
+            busy={busy}
+            onInvite={async () => undefined}
+            onUnlink={unlink}
+          />
+        </>
+      )}
 
       <section className="flex flex-col gap-5" aria-label={t('relocation.officeSection')}>
         <div>
