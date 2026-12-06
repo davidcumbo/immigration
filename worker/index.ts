@@ -161,6 +161,11 @@ import {
   viralExplorersFeedDeps,
   handleViralExplorersFeed,
 } from './feed/viralExplorers';
+import {
+  CREATOR_EXPLORER_ROUTE,
+  creatorExplorerDeps,
+  handleCreatorExplorer,
+} from './feed/creatorExplorer';
 import { POST_VIEWS_ROUTE, handlePostViews } from './postViews';
 import {
   COUNTRY_VISITORS_ROUTE,
@@ -644,6 +649,7 @@ const GET_API_PATHS = new Set([
   GROUP_TOPICS_FEED_ROUTE,
   PLACES_TO_VISIT_FEED_ROUTE,
   VIRAL_EXPLORERS_FEED_ROUTE,
+  CREATOR_EXPLORER_ROUTE,
   COUNTRY_VISITORS_ROUTE,
   "/api/reference/geo",
   "/api/home/sidebar",
@@ -8150,6 +8156,14 @@ const handlers = {
       }
       if (pathname === VIRAL_EXPLORERS_FEED_ROUTE && request.method === "GET") {
         return await handleViralExplorersFeed(request, url, viralExplorersFeedDeps(env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        }));
+      }
+      if (pathname === CREATOR_EXPLORER_ROUTE && request.method === "GET") {
+        return await handleCreatorExplorer(request, url, creatorExplorerDeps(env, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
