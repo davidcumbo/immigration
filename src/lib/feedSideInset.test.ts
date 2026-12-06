@@ -34,6 +34,11 @@ describe('feed side inset — same as Notifications cards', () => {
       expect(src, file).toContain('feedSideInset');
       expect(src, file).toMatch(/FEED_SIDE_INSET_(X|MX)/);
     }
+    // Help is a horizontal rail of separate cards (not one PostCarousel shell).
+    const help = readSource('src/components/CommunityHelpFeedCard.tsx');
+    expect(help).toContain('FEED_SIDE_INSET_X');
+    expect(help).toContain('snap-x');
+    expect(help).not.toMatch(/from ['"]\.\/PostCarousel['"]/);
   });
 
   it('inventories every Feed.tsx draw path against an inset policy', () => {

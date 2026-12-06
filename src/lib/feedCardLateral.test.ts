@@ -26,7 +26,9 @@ describe('feed card lateral inset matches notifications on phone', () => {
     expect(community).not.toContain('px-0 pb-1');
     expect(people).not.toContain('px-0 pb-1');
     const help = read('src/components/CommunityHelpFeedCard.tsx');
-    expect(help).toContain('FEED_SIDE_INSET_MX');
+    expect(help).toContain('FEED_SIDE_INSET_X');
+    expect(help).toContain('snap-x');
+    expect(help).not.toMatch(/from ['"]\.\/PostCarousel['"]/);
     const explorers = read('src/components/ViralExplorersFeedCard.tsx');
     expect(explorers).toContain('FEED_SIDE_INSET_MX');
     expect(explorers).toContain('FEED_SIDE_INSET_X');

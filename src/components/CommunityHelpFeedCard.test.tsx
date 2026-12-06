@@ -27,15 +27,24 @@ const row = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe('the community-help card in the feed', () => {
-  it('says "Ajuda Comunitária" in bold at the top, shows the title, and has no hands icon', () => {
-    act(() => root.render(<MemoryRouter><CommunityHelpFeedCard requests={[row()]} /></MemoryRouter>));
-    const label = host.querySelector('p.font-bold');
-    expect(label?.textContent).toBe('Ajuda Comunitária');
-    expect(host.querySelector('.ui-row-title')?.textContent).toBe('Legalização');
+  it('shows the section title once and a separate rail card per request', () => {
+    act(() => root.render(
+      <MemoryRouter>
+        <CommunityHelpFeedCard requests={[row(), row({ id: 'h2', title: 'Renda' })]} />
+      </MemoryRouter>,
+    ));
+    const heading = host.querySelector('h2');
+    expect(heading?.textContent).toBe('Ajuda Comunitária');
+    expect(host.querySelector('[data-testid="community-help-rail"]')).toBeTruthy();
+    expect(host.querySelectorAll('[data-testid^="community-help-card-"]')).toHaveLength(2);
+    expect(host.querySelector('[data-testid="community-help-card-h1"]')?.textContent).toContain('Legalização');
+    expect(host.querySelector('[data-testid="community-help-card-h2"]')?.textContent).toContain('Renda');
     expect(host.querySelector('.lucide-hand-heart')).toBeNull();
     expect(host.textContent).not.toContain('cmHelpSectionTitle');
     expect(host.textContent).toContain('100%');
-    expect(host.firstElementChild?.className ?? '').toContain('mx-1 sm:mx-0');
+    // Rail uses the Notifications-matching phone inset (no single full-width shell).
+    expect(host.querySelector('[data-testid="community-help-rail"]')?.className ?? '').toContain('px-1');
+    expect(host.querySelector('[data-testid="community-help-rail"]')?.className ?? '').toContain('sm:px-0');
   });
 
   it('shows the purpose under the title, and nothing extra when the request has none', () => {
