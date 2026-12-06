@@ -6,37 +6,43 @@ const root = process.cwd();
 const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
 /**
- * Phone Home feed: non-post cards must approach the side edge the same way
- * PostCard does (HOME_FEED_LAYOUT.list `-mx-1` cancels page `px-1` → flush).
- * Rails must not add their own 12–16px side padding on mobile.
+ * Phone Home feed: discovery rails/cards share the Notifications list card
+ * gutter (`px-1` / 4px via `lib/feedSideInset.ts`). Full-bleed post/ad media
+ * stay edge-aligned via HOME_FEED_LAYOUT.list `-mx-1`.
  */
-describe('feed card lateral inset matches posts on phone', () => {
-  it('event and places rails have no mobile side padding', () => {
+describe('feed card lateral inset matches notifications on phone', () => {
+  it('event and places rails use 4px side inset', () => {
     const events = read('src/components/eventFeed.css');
     const places = read('src/components/placesToVisitFeed.css');
-    expect(events).toMatch(/\.event-feed-rail \{[^}]*padding:\s*0 0 0\.25rem/);
-    expect(events).not.toMatch(/\.event-feed-rail \{[^}]*padding:\s*0 1rem/);
-    expect(places).toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 0 0\.25rem/);
-    expect(places).not.toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 1rem/);
+    expect(events).toMatch(/\.event-feed-rail \{[^}]*padding:\s*0 4px 0\.25rem/);
+    expect(places).toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 4px 0\.25rem/);
   });
 
-  it('turismo story strip and suggestion rails do not inset past the post edge', () => {
-    const turismo = read('src/components/TurismoFeedCard.tsx');
-    expect(turismo).toContain('overflow-x-auto overscroll-x-contain"');
-    expect(turismo).not.toMatch(/overflow-x-auto overscroll-x-contain px-2/);
+  it('suggestion rails, help and explorers use the shared feed side inset token', () => {
     const community = read('src/components/CommunitySuggestions.tsx');
     const people = read('src/components/PeopleSuggestions.tsx');
-    expect(community).toContain('suggestion-rail');
-    expect(community).toContain('px-0 pb-1');
-    expect(community).not.toMatch(/suggestion-rail[^"]*px-3 pb-1 sm:gap-3 sm:px-4/);
-    expect(people).toContain('px-0 pb-1');
-    expect(people).not.toMatch(/suggestion-rail[^"]*px-3 pb-1 sm:gap-3 sm:px-4/);
+    expect(community).toContain('FEED_SIDE_INSET_X');
+    expect(people).toContain('FEED_SIDE_INSET_X');
+    expect(community).not.toContain('px-0 pb-1');
+    expect(people).not.toContain('px-0 pb-1');
+    const help = read('src/components/CommunityHelpFeedCard.tsx');
+    expect(help).toContain('FEED_SIDE_INSET_MX');
+    const explorers = read('src/components/ViralExplorersFeedCard.tsx');
+    expect(explorers).toContain('FEED_SIDE_INSET_MX');
+    expect(explorers).toContain('FEED_SIDE_INSET_X');
+    const poll = read('src/components/PollFeedCard.tsx');
+    expect(poll).toContain('FEED_SIDE_INSET_MX');
   });
 
   it('feed list still cancels the page gutter so posts stay edge-aligned', () => {
     const shell = read('src/components/HomeFeedShell.tsx');
     expect(shell).toContain("page: 'max-w-6xl mx-auto px-1 sm:px-4");
     expect(shell).toContain("list: '-mx-1 flex min-w-0 flex-col gap-[14px]");
+  });
+
+  it('Notifications list keeps the same phone card gutter the feed token mirrors', () => {
+    const notif = read('src/pages/NotificationsPage.tsx');
+    expect(notif).toContain('px-1 sm:px-4 md:px-0');
   });
 
   it('event detail cancels the shell gutter on phone so cards match feed posts', () => {

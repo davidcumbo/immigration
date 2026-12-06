@@ -12,6 +12,7 @@ import { flagEmoji } from '../lib/countryGuide';
 import { formatCount } from '../lib/formatCount';
 import { markSuggestionRailShown } from '../lib/suggestionRailFocus';
 import { markViralExplorersFeedSeen, type ViralExplorer } from '../lib/viralExplorersFeed';
+import { FEED_SIDE_INSET_MX, FEED_SIDE_INSET_X } from '../lib/feedSideInset';
 
 /**
  * Home Feed "Exploradores virais" — Visitas leaderboard (no rank digits, no hint line).
@@ -51,14 +52,15 @@ export function ViralExplorersFeedCard({
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn('mb-4 w-full min-w-0', className)}
     >
-      <header className="viral-explorers-head px-1 mb-3">
+      <header className={`viral-explorers-head mb-3 ${FEED_SIDE_INSET_X}`}>
         <p className="flex items-center gap-2 text-[length:calc(16px*var(--a11y-text,1))] font-extrabold text-foreground">
           <Flame size={18} className="shrink-0 text-hashtag" aria-hidden />
           {t('viralExplorersTitle') || 'Exploradores virais'}
         </p>
       </header>
 
-      <section className="ui-card overflow-hidden w-full min-w-0 border border-border">
+      {/* Same lateral inset as PostCard content (lib/feedSideInset.ts). */}
+      <section className={`ui-card ${FEED_SIDE_INSET_MX} min-w-0 overflow-hidden border border-border`}>
         <ul className="divide-y divide-border">
           {people.map((person, index) => {
             const known = person.countryCode ? countryByCode(person.countryCode) : null;

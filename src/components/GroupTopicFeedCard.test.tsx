@@ -59,7 +59,9 @@ describe('GroupTopicFeedCard', () => {
       );
     });
     const cardRoot = host.firstElementChild as HTMLElement;
-    expect(cardRoot?.className).toMatch(/\bw-full\b/);
+    // Outer shell uses Notifications-matching side inset (mx-1 on phone), not full-bleed.
+    expect(cardRoot?.className).toMatch(/\bmx-1\b/);
+    expect(cardRoot?.className).toMatch(/\bsm:mx-0\b/);
     expect(cardRoot?.className).toMatch(/\bmin-w-0\b/);
     const link = host.querySelector('a');
     expect(link?.getAttribute('href')).toBe(

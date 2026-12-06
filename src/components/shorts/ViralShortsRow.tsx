@@ -20,6 +20,7 @@ import { Avatar } from '../Avatar';
 import { cn } from '../../lib/utils';
 import { formatCount } from '../../lib/formatCount';
 import { mediaSrc } from '../../lib/platform';
+import { FEED_SIDE_INSET_X } from '../../lib/feedSideInset';
 
 interface ViralShortsRowProps {
   /** Off while the viewer has no session — every Shorts RPC is authenticated-only. */
@@ -201,7 +202,7 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
         <div
           ref={scrollRef}
           onScroll={updateScrollState}
-          className="scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-1"
+          className={`scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain ${FEED_SIDE_INSET_X} pb-1`}
           // Both axes, same as TurismoFeedCard: `pan-y` alone leaves a horizontal snap
           // carousel un-swipeable by touch while still allowing the page to scroll.
           style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
