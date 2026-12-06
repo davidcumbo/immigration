@@ -3333,6 +3333,8 @@ const sw: Record<string, string> = {
   "lastParticipation": "Ushiriki wa Mwisho",
   "inPersonCommunity": "Jumuiya ya Ana kwa Ana",
   "inPersonCommunityMember": "Mwanachama wa Jumuiya ya Ana kwa Ana",
+  "eventsCreateOwnTitle": "Unda mkutano wako",
+  "eventsCreateOwnDesc": "na tutawaalika watu katika mji wako.",
   "eventsHappeningSoon": "Karibuni",
   "eventsSpotsLeft": "nafasi {n}",
   "eventsHostedBy": "Mwenyeji {name}",

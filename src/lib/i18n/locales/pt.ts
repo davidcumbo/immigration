@@ -3339,6 +3339,8 @@ const pt: Record<string, string> = {
   "lastParticipation": "Última Participação",
   "inPersonCommunity": "Comunidade Presencial",
   "inPersonCommunityMember": "Membro da Comunidade Presencial",
+  "eventsCreateOwnTitle": "Crie o seu próprio evento",
+  "eventsCreateOwnDesc": "e convidamos pessoas da sua cidade.",
   "eventsHappeningSoon": "Em breve",
   "eventsSpotsLeft": "{n} lugares",
   "eventsHostedBy": "Organizado por {name}",

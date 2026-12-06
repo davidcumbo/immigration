@@ -3339,6 +3339,8 @@ const en: Record<string, string> = {
   "lastParticipation": "Last Participation",
   "inPersonCommunity": "In-Person Community",
   "inPersonCommunityMember": "In-Person Community Member",
+  "eventsCreateOwnTitle": "Create your own meetup",
+  "eventsCreateOwnDesc": "and we'll invite people in your city.",
   "eventsHappeningSoon": "Happening soon",
   "eventsSpotsLeft": "{n} spots left",
   "eventsHostedBy": "Hosted by {name}",

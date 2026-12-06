@@ -10,7 +10,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState } from '../components/ui/Surface';
 import { PageFilterBar, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
-import { EventsMeetupCard, type EventsMeetupRow } from '../components/EventsMeetupCard';
+import { EventsMeetupCard, EventsMeetupCreateCard, type EventsMeetupRow } from '../components/EventsMeetupCard';
 import '../components/ui/listRows.css';
 import '../components/eventsMeetup.css';
 import { queryKeys } from '../lib/queryKeys';
@@ -146,19 +146,12 @@ export function EventsPage() {
                   {happeningSoon.map((event, index) => (
                     <EventsMeetupCard key={event.id} event={event} priority={index === 0} />
                   ))}
+                  <EventsMeetupCreateCard />
                 </div>
-              ) : canCreate ? (
-                <Link to="/eventos/criar" className="events-meetup-host-cta" data-guide="events-create">
-                  <span className="events-meetup-host-cta-icon" aria-hidden>
-                    <Plus size={22} />
-                  </span>
-                  <span className="events-meetup-host-cta-copy">
-                    <p className="events-meetup-host-cta-title">{t('eventsHostEmptyTitle')}</p>
-                    <p className="events-meetup-host-cta-desc">{t('eventsHostEmptyDesc')}</p>
-                  </span>
-                </Link>
               ) : (
-                <UiEmptyState title={t('noResultsForFilter')} />
+                <div className="events-meetup-rail" data-testid="events-happening-rail">
+                  <EventsMeetupCreateCard />
+                </div>
               )}
             </section>
 
@@ -171,9 +164,18 @@ export function EventsPage() {
                   {upcoming.map((event) => (
                     <EventsMeetupCard key={event.id} event={event} wide />
                   ))}
+                  <Link to="/eventos/criar" className="events-meetup-host-cta" data-testid="events-upcoming-create-cta">
+                    <span className="events-meetup-host-cta-icon" aria-hidden>
+                      <Plus size={22} />
+                    </span>
+                    <span className="events-meetup-host-cta-copy">
+                      <p className="events-meetup-host-cta-title">{t('eventsHostEmptyTitle')}</p>
+                      <p className="events-meetup-host-cta-desc">{t('eventsHostEmptyDesc')}</p>
+                    </span>
+                  </Link>
                 </div>
-              ) : canCreate ? (
-                <Link to="/eventos/criar" className="events-meetup-host-cta" data-guide="events-create-upcoming">
+              ) : (
+                <Link to="/eventos/criar" className="events-meetup-host-cta" data-testid="events-upcoming-create-cta">
                   <span className="events-meetup-host-cta-icon" aria-hidden>
                     <Plus size={22} />
                   </span>
@@ -182,8 +184,6 @@ export function EventsPage() {
                     <p className="events-meetup-host-cta-desc">{t('eventsHostEmptyDesc')}</p>
                   </span>
                 </Link>
-              ) : (
-                <UiEmptyState title={t('noResultsForFilter')} />
               )}
             </section>
 

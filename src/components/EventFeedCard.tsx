@@ -11,7 +11,9 @@ import { feedLocation } from '../lib/feedLocation';
 import { placeFeedCoverSrc } from '../lib/placeFeedCover';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { shareSheet } from '../lib/shareSheet';
+import { EventsMeetupCreateCard } from './EventsMeetupCard';
 import './eventFeed.css';
+import './eventsMeetup.css';
 
 interface EventItem {
   id: string;
@@ -316,6 +318,7 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
             </article>
           );
         })}
+        <EventsMeetupCreateCard guide="feed-events-create-rail" />
       </div>
     </motion.div>
   );

@@ -71,6 +71,9 @@ describe('the event card in the feed', () => {
     expect(host.querySelector('.event-feed-name')?.textContent).toBe('Café com Rebecca');
     expect(host.querySelector('.event-feed-actions')?.querySelectorAll('.event-feed-action')).toHaveLength(3);
     expect(host.querySelector('.event-feed-action span')?.textContent).toBe('Eu vou');
+    const create = host.querySelector('[data-testid="events-meetup-create-card"]');
+    expect(create?.getAttribute('href')).toBe('/eventos/criar');
+    expect(host.querySelector('.event-feed-rail')?.lastElementChild).toBe(create);
   });
 
   it('shows participant social proof from count and optional faces', () => {

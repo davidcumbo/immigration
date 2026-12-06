@@ -60,7 +60,7 @@ const open = async () => {
 };
 
 describe('Events page meetup photo cards', () => {
-  it('shows Em breve rail and Upcoming events stack below, completed in a stack', async () => {
+  it('shows Em breve rail ending with Create your own meetup, Upcoming stack below', async () => {
     await open();
     const rail = host.querySelector('[data-testid="events-happening-rail"]')!;
     const cards = Array.from(rail.querySelectorAll('[data-testid="events-meetup-card"]'));
@@ -68,8 +68,13 @@ describe('Events page meetup photo cards', () => {
     expect(cards[0].textContent).toContain('Encontro');
     expect(cards[0].textContent).toMatch(/eventFeedGoing|42/);
     expect(cards[0].querySelector('img.events-meetup-media')).not.toBeNull();
+    const createCard = rail.querySelector('[data-testid="events-meetup-create-card"]')!;
+    expect(createCard.getAttribute('href')).toBe('/eventos/criar');
+    expect(createCard.textContent).toContain('eventsCreateOwnTitle');
+    expect(rail.lastElementChild).toBe(createCard);
     const upcomingStack = host.querySelector('[data-testid="events-upcoming-stack"]')!;
     expect(Array.from(upcomingStack.querySelectorAll('[data-testid="events-meetup-card"]')).map((r) => r.getAttribute('href'))).toEqual(['/eventos/a', '/eventos/c']);
+    expect(upcomingStack.querySelector('[data-testid="events-upcoming-create-cta"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="events-completed-stack"] [data-testid="events-meetup-card"]')!.getAttribute('href')).toBe('/eventos/b');
     expect(host.querySelector('a.ui-list-row')).toBeNull();
   });
@@ -82,15 +87,17 @@ describe('Events page meetup photo cards', () => {
     expect(host.querySelector('[data-testid="events-completed-stack"]')).toBeNull();
   });
 
-  it('offers creating an event as a pill in the Em breve header for leaders', async () => {
+  it('always ends the rail with Create your own meetup; leaders also get the header pill', async () => {
     await open();
-    expect(host.querySelector('a[href="/eventos/criar"]')).toBeNull();
+    expect(host.querySelector('a.events-meetup-create')).toBeNull();
+    expect(host.querySelector('[data-testid="events-meetup-create-card"]')!.getAttribute('href')).toBe('/eventos/criar');
     act(() => root.unmount());
     root = createRoot(host);
     mocks.profile = { id: 'u1', role: 'user', platform_role: 'leader' };
     await open();
     const create = host.querySelector('a.events-meetup-create[href="/eventos/criar"]')!;
     expect(create.textContent).toContain('createEvent');
+    expect(host.querySelector('[data-testid="events-meetup-create-card"]')).not.toBeNull();
   });
 
   it('says nothing matched, with a way to create one for a leader', async () => {

@@ -7,6 +7,7 @@ import {
   Heart,
   Music,
   PartyPopper,
+  Plus,
   Tent,
   Users,
   type LucideIcon,
@@ -172,6 +173,27 @@ export function EventsMeetupCard({ event, wide = false, priority = false }: Even
           ) : null}
         </div>
       </div>
+    </Link>
+  );
+}
+
+/** Last card in the Em breve / feed rail — always invite creating a meetup. */
+export function EventsMeetupCreateCard({ guide = 'events-create-rail' }: { guide?: string }) {
+  const { t } = useLanguage();
+  return (
+    <Link
+      to="/eventos/criar"
+      className="events-meetup-create-card"
+      data-testid="events-meetup-create-card"
+      data-guide={guide}
+    >
+      <span className="events-meetup-create-card-icon" aria-hidden>
+        <Plus size={22} />
+      </span>
+      <span>
+        <p className="events-meetup-create-card-title">{t('eventsCreateOwnTitle')}</p>
+        <p className="events-meetup-create-card-desc">{t('eventsCreateOwnDesc')}</p>
+      </span>
     </Link>
   );
 }
