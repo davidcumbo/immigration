@@ -48,15 +48,35 @@ describe('specialist Creator Dashboard layout', () => {
     expect(css).toContain('color-mix(in srgb, var(--dash-muted) 55%, var(--dash-text))');
     expect(css).toContain('.dash-creator-week .dash-ring-track');
     expect(css).toContain('.dash-creator-metric');
-    expect(css).toContain('background: var(--dash-tile)');
-    expect(css).toContain(':root[data-theme="light"] .dash-creator-metric');
-    expect(css).toContain('background: var(--dash-card)');
+    // Platform card fill (not recessed tile); orange/blue/purple/pink accents stay on rings/icons.
+    expect(css).toMatch(/\.dash-creator-metric \{[\s\S]*?background: var\(--dash-card\)/);
+    expect(css).toContain('--dash-accent:');
+    expect(css).toContain('.dash-ring-fill--blue');
+    expect(css).toContain('.dash-creator-rail-icon--purple');
   });
 
   it('keeps panel tool search wired for Monetize / Other', () => {
     expect(overview).toContain('toolQuery');
     expect(overview).toContain('visibleMonetize');
     expect(overview).toContain('visibleOther');
+  });
+
+  it('hosts Análises tools on the main panel without repeating Views / Engagement / Companions', () => {
+    expect(overview).toContain('dash-creator-analytics-extra');
+    expect(overview).toContain('bookingStatusPending');
+    expect(overview).toContain('hubBookingsByMonth');
+    expect(overview).toContain('hubRating');
+    expect(overview).toContain('hubDashConfirmRate');
+    expect(overview).toContain('hubFunnel');
+    expect(overview).toContain('DashBars');
+    expect(overview).toContain('DashMeter');
+    expect(overview).toContain('monthBars');
+    expect(overview).toContain('confirmedShare');
+    expect(overview).toContain('funnelTop');
+    // Keep the block before Última publicação (content section).
+    expect(overview.indexOf('dash-creator-analytics-extra')).toBeLessThan(overview.indexOf('hub-creator-content'));
+    expect(css).toContain('.dash-creator-analytics-extra');
+    expect(css).toContain('.dash-creator-metric--pending');
   });
 
   it('keeps compact Latest post beside Views / engagement / follows cards (no earnings, Short cover, no action buttons)', () => {

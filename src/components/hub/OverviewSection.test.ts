@@ -212,7 +212,20 @@ describe('the Creator Dashboard shell', () => {
     expect(host.querySelectorAll('.dash-creator-week-item')).toHaveLength(3);
     expect(host.textContent).toContain('hubCreatorWeekBookings');
     expect(host.querySelector('.dash-creator-week')?.textContent).not.toContain('comments');
-    expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(4);
+    // Period metrics (4) + Pending from Análises (1) — Views/Engagement/Companions not duplicated below.
+    expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(5);
+    expect(host.querySelector('.dash-creator-analytics-extra')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-metric--pending')?.textContent).toContain('bookingStatusPending');
+    expect(host.textContent).toContain('hubBookingsByMonth');
+    expect(host.textContent).toContain('hubRating');
+    expect(host.textContent).toContain('hubDashConfirmRate');
+    expect(host.textContent).toContain('hubFunnel');
+    expect(host.querySelector('.dash-creator-analytics-extra .dash-bars')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-analytics-extra .dash-ring')).not.toBeNull();
+    // Before Última publicação / Content.
+    const extra = host.querySelector('.dash-creator-analytics-extra');
+    const content = host.querySelector('#hub-creator-content');
+    expect(extra && content && Boolean(extra.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(host.querySelector('.dash-creator-content')).not.toBeNull();
     expect(host.querySelectorAll('.dash-creator-stack-card')).toHaveLength(3);
     expect(host.querySelector('.dash-creator-latest-foot')).not.toBeNull();

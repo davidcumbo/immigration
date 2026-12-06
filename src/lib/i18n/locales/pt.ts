@@ -4525,6 +4525,7 @@ const pt: Record<string, string> = {
   "hubCreatorEarnings": "Ganhos de criador",
   "hubCreatorEarningsHint": "Ganhar PanfiloCoins com conteúdo (publicações, Shorts, guias) ainda não existe. Quando existir, os valores pendentes e disponíveis aparecem aqui — nenhum valor é estimado entretanto.",
   "hubAnalyticsDesc": "Apenas métricas que a plataforma mede hoje.",
+  "hubAnalyticsOnHome": "As métricas de análise estão no painel principal — abre a Visão geral para as ver.",
   "hubFunnel": "Percurso até ao cliente",
   "hubFunnelFollowers": "Companheiros",
   "hubFunnelClients": "Clientes",

@@ -1,7 +1,7 @@
 import type React from 'react';
 import {
   LayoutDashboard, Users, Calendar, CalendarClock, Package, MessageSquare, Image as ImageIcon,
-  Wallet, BarChart2, Building2, Sparkles,
+  Wallet, Building2, Sparkles,
 } from 'lucide-react';
 import type { HubSection } from '../../lib/professionalHub';
 
@@ -20,6 +20,5 @@ export const HUB_SECTION_META: Record<HubSection, {
   messages: { icon: MessageSquare, labelKey: 'hubNavMessages', fallback: 'Mensagens' },
   content: { icon: ImageIcon, labelKey: 'hubNavContent', fallback: 'Conteúdo' },
   finance: { icon: Wallet, labelKey: 'hubNavFinance', fallback: 'Finanças' },
-  analytics: { icon: BarChart2, labelKey: 'hubNavAnalytics', fallback: 'Análises' },
   mypage: { icon: Building2, labelKey: 'hubNavMyPage', fallback: 'A minha página' },
 };

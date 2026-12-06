@@ -23,7 +23,6 @@ export const HUB_SECTIONS = [
   'messages',
   'content',
   'finance',
-  'analytics',
   'mypage',
 ] as const;
 

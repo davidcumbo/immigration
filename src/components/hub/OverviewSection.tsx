@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BadgeCheck, BookOpen, CheckCircle2, ChevronRight, Circle,
-  Globe2, HeartHandshake, Megaphone, MessageSquare, Package, Search, Settings, Star, Wallet,
+  BadgeCheck, BookOpen, Calendar, CheckCircle2, ChevronRight, Circle,
+  Globe2, HeartHandshake, Megaphone, MessageSquare, Package, Search, Settings, Star, Users, Wallet,
 } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -22,7 +22,7 @@ import { HUB_SECTION_META } from './hubSections';
 import { HubLatestPostFace } from './HubLatestPostFace';
 import { Avatar } from '../Avatar';
 import { VerifiedBadge } from '../VerifiedBadge';
-import { DashPage, DashRing, type DashRingTone } from '../../dashboard/DashKit';
+import { DashBars, DashMeter, DashPage, DashRing, type DashRingTone } from '../../dashboard/DashKit';
 
 type PanelTab = 'analytics' | 'content' | 'community' | 'services' | 'monetize';
 type Period = '28d' | '7d' | 'today';
@@ -148,6 +148,25 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
   const last = months.at(-1)?.total ?? 0;
   const before = months.at(-2)?.total ?? 0;
   const monthChange = before > 0 ? Math.round(((last - before) / before) * 100) : (last > 0 ? 100 : 0);
+  const monthBars = months.map((m) => ({
+    key: m.month,
+    label: new Date(`${m.month}-01T00:00:00`).toLocaleDateString(locale, { month: 'short' }),
+    value: m.total,
+  }));
+  const bookingsMonthDelta = before > 0 ? Math.round(((last - before) / before) * 100) : null;
+  const ratingLabel = stats?.rating == null
+    ? null
+    : new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(stats.rating);
+  const confirmedShare = stats && stats.bookings_total > 0
+    ? (stats.bookings_approved / stats.bookings_total) * 100
+    : 0;
+  const funnel = [
+    { key: 'followers', label: t('hubFunnelFollowers'), value: stats?.followers ?? 0, icon: Users },
+    { key: 'clients', label: t('hubFunnelClients'), value: stats?.distinct_clients ?? 0, icon: Users },
+    { key: 'bookings', label: t('hubFunnelBookings'), value: stats?.bookings_total ?? 0, icon: Calendar },
+    { key: 'approved', label: t('hubFunnelApproved'), value: stats?.bookings_approved ?? 0, icon: CheckCircle2 },
+  ] as const;
+  const funnelTop = funnel[0].value || 1;
   const revenue = money?.currencyTotals ?? [];
   const main = revenue[0];
 
@@ -459,10 +478,9 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
 
         <div>
           <div className="dash-creator-section-head">
-            <button type="button" id="hub-creator-analytics-title" className="dash-creator-section-title" onClick={() => onNavigate('analytics')}>
+            <h2 id="hub-creator-analytics-title" className="dash-creator-section-title" style={{ cursor: 'default' }}>
               {t('hubNavAnalytics')}
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </h2>
           </div>
           <div className="dash-creator-periods" role="group" aria-label={t('hubCreatorPeriodLabel')}>
             {PERIODS.map((item) => (
@@ -485,6 +503,110 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
                 <span className={`${deltaClass(metric.delta)} dash-creator-metric-delta`}>{formatDelta(metric.delta)}</span>
               </div>
             ))}
+          </div>
+
+          {/* Análises tools that were only on the dedicated page — Pending, Marcações/mês, Avaliação.
+              Views / Interação / Companheiros already live in the period metrics above: do not repeat them. */}
+          <div className="dash-creator-analytics-extra">
+            <div className={`dash-creator-metric dash-creator-metric--pending${stats && stats.bookings_pending > 0 ? ' is-accent' : ''}`}>
+              <p className="dash-creator-metric-label">{t('bookingStatusPending')}</p>
+              {stats ? (
+                <p className="dash-creator-metric-value">{number(stats.bookings_pending)}</p>
+              ) : skeleton}
+            </div>
+
+            <div className="dash-card dash-creator-analytics-card">
+              <div className="dash-card-head">
+                <h3 className="dash-card-title">{t('hubBookingsByMonth')}</h3>
+                {bookingsMonthDelta === null ? null : (
+                  <span
+                    className={`dash-delta ${bookingsMonthDelta > 0 ? 'dash-delta--up' : bookingsMonthDelta < 0 ? 'dash-delta--down' : 'dash-delta--flat'}`}
+                    title={t('hubDashVsPreviousMonth')}
+                  >
+                    {bookingsMonthDelta > 0 ? '+' : ''}{bookingsMonthDelta}%
+                  </span>
+                )}
+              </div>
+              {analytics.isPending ? (
+                <div className="dash-skeleton" style={{ height: 140 }} />
+              ) : monthBars.length === 0 || monthBars.every((bar) => bar.value === 0) ? (
+                <p className="dash-empty">{t('hubNoBookingsYet')}</p>
+              ) : (
+                <DashBars data={monthBars} label={t('hubBookingsByMonth')} format={number} />
+              )}
+            </div>
+
+            <div className="dash-card dash-creator-analytics-card">
+              <div className="dash-card-head">
+                <h3 className="dash-card-title">{t('hubRating')}</h3>
+              </div>
+              {analytics.isPending ? (
+                skeleton
+              ) : (
+                <>
+                  <p className="dash-figure">{ratingLabel ?? '—'}</p>
+                  <DashMeter value={stats?.rating ?? 0} max={5} label={t('hubRating')} />
+                  <p className="dash-card-desc dash-muted-text">
+                    {stats?.reviews_count ?? 0}{' '}
+                    {t('hubReviews')}
+                  </p>
+                </>
+              )}
+            </div>
+
+            {/* Before Última publicação: confirm-rate + funnel (not repeated elsewhere on home). */}
+            <div className="dash-card dash-creator-analytics-card">
+              <div className="dash-card-head">
+                <div className="dash-min0">
+                  <h3 className="dash-card-title">{t('hubDashConfirmRate')}</h3>
+                  {stats ? (
+                    <p className="dash-card-desc dash-muted-text">
+                      {number(stats.bookings_approved)} / {number(stats.bookings_total)}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              {analytics.isPending || !stats ? (
+                <div className="dash-skeleton" style={{ height: 80 }} />
+              ) : (
+                <div className="flex items-center gap-4">
+                  <DashRing value={confirmedShare} label={`${Math.round(confirmedShare)}%`} />
+                  <ul className="dash-rows min-w-0 flex-1">
+                    <li className="dash-row">
+                      <span className="dash-row-main dash-row-title">{t('hubFunnelApproved')}</span>
+                      <span className="dash-chip dash-chip--good">{number(stats.bookings_approved)}</span>
+                    </li>
+                    <li className="dash-row">
+                      <span className="dash-row-main dash-row-title">{t('bookingStatusPending')}</span>
+                      <span className="dash-chip dash-chip--accent">{number(stats.bookings_pending)}</span>
+                    </li>
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            <div className="dash-card dash-creator-analytics-card">
+              <div className="dash-card-head">
+                <h3 className="dash-card-title">{t('hubFunnel')}</h3>
+              </div>
+              {analytics.isPending ? (
+                <div className="dash-skeleton" style={{ height: 160 }} />
+              ) : (
+                <ul className="dash-rows">
+                  {funnel.map((step) => {
+                    const Icon = step.icon;
+                    return (
+                      <li key={step.key} className="dash-row hubd-offer-step">
+                        <Icon className="h-4 w-4 shrink-0 dash-muted-text" aria-hidden="true" />
+                        <span className="dash-row-main dash-row-title">{step.label}</span>
+                        <span className="dash-row-value">{number(step.value)}</span>
+                        <DashMeter value={step.value} max={funnelTop} label={step.label} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
       </section>

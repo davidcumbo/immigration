@@ -43,11 +43,12 @@ describe('the owner’s page row', () => {
 });
 
 describe('hub sections', () => {
-  it('exposes exactly the eleven workspace sections, with Horário beside Agenda and Panfilo.ai after Serviços', () => {
+  it('exposes exactly the ten workspace sections, with Horário beside Agenda and Panfilo.ai after Serviços (Análises lives on Overview)', () => {
     expect([...HUB_SECTIONS]).toEqual([
       'overview', 'clients', 'schedule', 'availability', 'services', 'panfilo', 'messages',
-      'content', 'finance', 'analytics', 'mypage',
+      'content', 'finance', 'mypage',
     ]);
+    expect(isHubSection('analytics')).toBe(false);
   });
 
   it('opens Modo PANFILO.ai from the URL, as ?section=panfilo', () => {
