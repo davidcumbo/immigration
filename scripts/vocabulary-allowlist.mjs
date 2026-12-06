@@ -163,6 +163,8 @@ export const ALLOWLIST = [
   { file: 'src/components/InteractiveMenu.test.tsx', tokens: ["'LinkedIn'"], why: 'label: a benefit as a specialist writes it' },
   { file: ['src/content/legal/privacy.ts'], tokens: ['Google (Gemini)', 'OpenAI', 'YouTube'], why: 'label: the privacy policy must name the third-party providers the code uses' },
   { file: ['src/content/legal/cookies.ts', 'src/content/legal/accessibility.ts'], tokens: ['YouTube'], why: 'label: the legal pages name the embedded third-party video provider' },
+  { file: 'src/content/creatorEducation.ts', tokens: ['YouTube'], why: 'label: creator education teaches publishing external videos from that host' },
+  { file: 'src/content/creatorEducation.test.ts', tokens: ['YouTube', 'youtube'], why: 'label: asserts the guide names that external video host' },
   { file: 'src/content/legal/content.test.ts', tokens: ['/linkedin|indeed|glassdoor|google (?:for )?jobs/i'], why: 'label: the test that keeps outside job boards out of the legal text' },
 
   // ── data ────────────────────────────────────────────────────────────────────────────────────

@@ -65,8 +65,8 @@ describe('creator education content', () => {
     }
   });
 
-  it('covers comments, article recommendations, mentoring, rules, Panfilo, Business and Ads', () => {
-    for (const id of ['engagement', 'article_recs', 'mentoring', 'rules', 'panfilo', 'business', 'ads'] as const) {
+  it('covers comments, article recommendations, external videos, mentoring, rules, Panfilo, Business and Ads', () => {
+    for (const id of ['engagement', 'article_recs', 'external_videos', 'mentoring', 'rules', 'panfilo', 'business', 'ads'] as const) {
       expect(CREATOR_EDUCATION_SECTION_IDS).toContain(id);
     }
   });
@@ -82,6 +82,57 @@ describe('creator education content', () => {
       expect(
         /avalia|rating|avis|valoraci|tathmini/.test(blob),
         `${lang} article_recs must mention client ratings restricting boost`,
+      ).toBe(true);
+    }
+  });
+
+  it('teaches the real YouTube publish flow, dual-platform growth and views from HIMMIH TRIP', () => {
+    for (const lang of LANGS) {
+      const section = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'external_videos');
+      const intro = plainText(CREATOR_EDUCATION[lang].intro).toLowerCase();
+      const blob = plainText([
+        section?.heading ?? '',
+        section?.quote ?? '',
+        ...(section?.paragraphs ?? []),
+        ...(section?.items ?? []),
+      ].join(' ')).toLowerCase();
+      expect(/youtube/.test(intro), `${lang} intro must mention YouTube`).toBe(true);
+      expect(/youtube/.test(blob), `${lang} external_videos must name YouTube`).toBe(true);
+      expect(
+        /link|enlace|lien|kiungo/.test(blob),
+        `${lang} external_videos must teach publishing by link (not a file upload)`,
+      ).toBe(true);
+      expect(
+        /hashtag|frase de direção|route phrase|frase de dirección|phrase de direction|sentensi ya mwelekeo/.test(blob),
+        `${lang} external_videos must require hashtags and route phrase`,
+      ).toBe(true);
+      expect(
+        /não pode ser editada|cannot be edited|no puede editarse|ne peut pas être modifiée|haliwezi kuhaririwa/.test(blob),
+        `${lang} external_videos must warn video posts are not editable`,
+      ).toBe(true);
+      expect(
+        /duas plataformas|two platforms|deux plateformes|dos plataformas|majukwaa mawili/.test(blob),
+        `${lang} external_videos must teach dual-platform growth`,
+      ).toBe(true);
+      expect(
+        /diferencial|differentiator|différentiel|tofauti/.test(blob),
+        `${lang} external_videos must state the HIMMIH TRIP differentiator`,
+      ).toBe(true);
+      expect(
+        /visualiza|views|vues|mitazamo/.test(blob),
+        `${lang} external_videos must teach YouTube views from HIMMIH TRIP`,
+      ).toBe(true);
+      expect(
+        /ganhos|earnings|gains|ganancias|mapato/.test(blob),
+        `${lang} external_videos must mention earnings`,
+      ).toBe(true);
+      expect(
+        /melhor lugar|best place|meilleur endroit|mejor lugar|sehemu bora/.test(blob),
+        `${lang} external_videos must say HIMMIH TRIP is the best place to grow`,
+      ).toBe(true);
+      expect(
+        /criatividade|creativity|créativité|creatividad|ubunifu/.test(blob),
+        `${lang} external_videos must celebrate creativity`,
       ).toBe(true);
     }
   });
