@@ -23,7 +23,24 @@ describe('normalizeCreatorExplorer', () => {
           kind: 'short',
           title: 'Clip',
           image_url: '/s.webp',
+          poster_path: 'shorts/thumbnails/s1/poster.webp',
+          thumbnail_path: 'shorts/thumbnails/s1/thumb.webp',
           views_count: 50,
+          author_id: '34a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          author_name: 'Ana',
+          author_username: 'ana',
+          author_avatar: '/a.jpg',
+        },
+        {
+          id: '64a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          kind: 'post',
+          title: 'Visa tip',
+          content: 'Bring the form',
+          background_id: 'portugal-lisboa',
+          text_align: 'left',
+          vertical_align: 'top',
+          image_url: '/covers/picked.webp',
+          views_count: 90,
           author_id: '34a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
           author_name: 'Ana',
           author_username: 'ana',
@@ -36,7 +53,19 @@ describe('normalizeCreatorExplorer', () => {
       bookingCount: 8,
       isVerified: true,
     });
-    expect(out.content[0]).toMatchObject({ kind: 'short', viewsCount: 50 });
+    expect(out.content[0]).toMatchObject({
+      kind: 'short',
+      viewsCount: 50,
+      posterPath: 'shorts/thumbnails/s1/poster.webp',
+      thumbnailPath: 'shorts/thumbnails/s1/thumb.webp',
+    });
+    expect(out.content[1]).toMatchObject({
+      kind: 'post',
+      backgroundId: 'portugal-lisboa',
+      textAlign: 'left',
+      verticalAlign: 'top',
+      content: 'Bring the form',
+    });
   });
 
   it('returns empty lists on garbage', () => {

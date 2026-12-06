@@ -27,8 +27,15 @@ export interface CreatorExplorerContent {
   id: string;
   kind: 'post' | 'short';
   title: string;
+  content: string | null;
   imageUrl: string | null;
   videoUrl: string | null;
+  backgroundId: string | null;
+  textAlign: string | null;
+  verticalAlign: string | null;
+  /** Short cover paths (token-gated). */
+  posterPath: string | null;
+  thumbnailPath: string | null;
   viewsCount: number;
   authorId: string;
   authorName: string;
@@ -99,6 +106,12 @@ export function normalizeCreatorExplorer(payload: unknown): CreatorExplorerPaylo
     const imageRaw = row.image_url ?? row.imageUrl;
     const videoRaw = row.video_url ?? row.videoUrl;
     const avatarRaw = row.author_avatar ?? row.authorAvatar;
+    const contentRawText = row.content;
+    const backgroundRaw = row.background_id ?? row.backgroundId;
+    const posterRaw = row.poster_path ?? row.posterPath;
+    const thumbRaw = row.thumbnail_path ?? row.thumbnailPath;
+    const textAlignRaw = row.text_align ?? row.textAlign;
+    const verticalAlignRaw = row.vertical_align ?? row.verticalAlign;
     seenContent.add(key);
     content.push({
       id: row.id.toLowerCase(),
@@ -107,8 +120,18 @@ export function normalizeCreatorExplorer(payload: unknown): CreatorExplorerPaylo
         typeof row.title === 'string' ? row.title : '',
         120,
       ).trim() || '—',
+      content: typeof contentRawText === 'string'
+        ? normalizeUserText(contentRawText, 180).trim() || null
+        : null,
       imageUrl: typeof imageRaw === 'string' ? (safeHref(imageRaw, { allowRelative: true }) ?? null) : null,
       videoUrl: typeof videoRaw === 'string' ? (safeHref(videoRaw, { allowRelative: true }) ?? null) : null,
+      backgroundId: typeof backgroundRaw === 'string' && backgroundRaw.trim()
+        ? backgroundRaw.trim().slice(0, 120)
+        : null,
+      textAlign: typeof textAlignRaw === 'string' ? textAlignRaw.trim().slice(0, 16) : null,
+      verticalAlign: typeof verticalAlignRaw === 'string' ? verticalAlignRaw.trim().slice(0, 16) : null,
+      posterPath: typeof posterRaw === 'string' && posterRaw.trim() ? posterRaw.trim().slice(0, 512) : null,
+      thumbnailPath: typeof thumbRaw === 'string' && thumbRaw.trim() ? thumbRaw.trim().slice(0, 512) : null,
       viewsCount: nonNegInt(row.views_count ?? row.viewsCount),
       authorId: authorRaw.toLowerCase(),
       authorName: normalizeUserText(

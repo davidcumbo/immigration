@@ -1,32 +1,27 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Eye, Play, Search, Users } from 'lucide-react';
+import { ChevronDown, Search, Users } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { fetchCreatorExplorer } from '../lib/creatorExplorer';
-import { externalVideoIdOf, externalVideoStill } from '../lib/externalVideo';
 import { formatCount } from '../lib/formatCount';
-import { mediaSrc } from '../lib/platform';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { fetchPlaybackTokens, type ShortPlaybackToken } from '../lib/shortsClient';
 import { Avatar } from '../components/Avatar';
+import { CreatorExplorerFeaturedCard } from '../components/CreatorExplorerFeaturedCard';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 
 type Scope = 'for_you' | 'all';
 
-function contentThumb(imageUrl: string | null, videoUrl: string | null): string | null {
-  if (imageUrl) return mediaSrc(imageUrl);
-  const id = externalVideoIdOf(videoUrl);
-  return id ? externalVideoStill(id, 'mq') : null;
-}
-
 export function CreatorExplorerPage() {
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const viewerId = user?.id ?? '';
   const [scope, setScope] = useState<Scope>('all');
+  const [shortTokens, setShortTokens] = useState<Record<string, ShortPlaybackToken>>({});
 
   const query = useQuery({
     queryKey: ['creator-explorer', viewerId],
@@ -46,6 +41,25 @@ export function CreatorExplorerPage() {
     const rest = creators.filter((c) => !preferred.some((p) => p.id === c.id));
     return [...preferred, ...rest];
   }, [creators, scope]);
+
+  const shortIds = useMemo(
+    () => content.filter((item) => item.kind === 'short').map((item) => item.id),
+    [content],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (shortIds.length === 0) {
+      setShortTokens({});
+      return;
+    }
+    void fetchPlaybackTokens(shortIds).then((tokens) => {
+      if (!cancelled) setShortTokens(tokens);
+    }).catch(() => {
+      if (!cancelled) setShortTokens({});
+    });
+    return () => { cancelled = true; };
+  }, [shortIds.join('|')]);
 
   const loading = query.isPending;
 
@@ -112,8 +126,11 @@ export function CreatorExplorerPage() {
             {shownCreators.map((creator) => (
               <li key={creator.id} className="w-28 shrink-0 text-center">
                 <Link to={`/profile/${creator.id}`} className="block">
-                  <Avatar src={creator.avatarUrl ?? ''} className="mx-auto h-24 w-24" />
-                  <p className="mt-2 truncate text-sm font-bold">
+                  <Avatar
+                    src={creator.avatarUrl ?? ''}
+                    className="mx-auto h-24 w-24 overflow-hidden rounded-full"
+                  />
+                  <p className="mt-2 truncate text-sm font-bold text-accent">
                     {creator.fullName}
                     {creator.isVerified && (
                       <span className="ml-1 inline-flex align-middle">
@@ -156,7 +173,6 @@ export function CreatorExplorerPage() {
         ) : (
           <ul className="mt-4 -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {content.map((item) => {
-              const thumb = contentThumb(item.imageUrl, item.videoUrl);
               const href = item.kind === 'short' ? `/shorts/${item.id}` : `/post/${item.id}`;
               return (
                 <li key={`${item.kind}-${item.id}`} className="w-40 shrink-0">
@@ -164,35 +180,11 @@ export function CreatorExplorerPage() {
                     to={href}
                     className="relative block overflow-hidden rounded-2xl border border-border bg-surface-2"
                   >
-                    <div className="relative aspect-[3/4] w-full bg-input">
-                      {thumb ? (
-                        <img
-                          src={mediaSrc(thumb)}
-                          alt=""
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted-foreground">
-                          {item.title}
-                        </div>
-                      )}
-                      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-1 p-2">
-                        <span className="inline-flex max-w-[75%] items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[length:calc(10px*var(--a11y-text,1))] font-semibold !text-white">
-                          <Avatar src={item.authorAvatar ?? ''} className="h-5 w-5" />
-                          <span className="truncate">{item.authorName}</span>
-                        </span>
-                        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white" aria-hidden="true">
-                          {item.kind === 'short' ? <Play className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                        </span>
-                      </div>
-                      <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[length:calc(10px*var(--a11y-text,1))] font-semibold !text-white">
-                        <Eye className="h-3 w-3" aria-hidden="true" />
-                        {formatCount(item.viewsCount, language)}
-                      </span>
-                    </div>
+                    <CreatorExplorerFeaturedCard
+                      item={item}
+                      shortToken={shortTokens[item.id]}
+                      language={language}
+                    />
                   </Link>
                 </li>
               );
