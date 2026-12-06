@@ -1762,7 +1762,7 @@ export function StoryLightbox({
                     aria-label={t('selectPhotoOrVideo')}
                     className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/40 text-white"
                   >
-                    <Plus size={20} />
+                    <Plus size={20} strokeWidth={4.5} />
                     <input
                       type="file"
                       accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}

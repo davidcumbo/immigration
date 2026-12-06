@@ -702,6 +702,8 @@ const fr: Record<string, string> = {
   "storySequenceCollapse": "Réduire la séquence",
   "storySequenceExpand": "Afficher la séquence",
   "storySequenceTooMany": "Seules les 8 premières photos ont été ajoutées.",
+  "storySequenceCreateTitle": "Créez votre séquence de photos",
+  "storySequenceCreateDesc": "et rendez votre moment viral.",
   "storySequenceMixed": "Choisis uniquement des photos (jusqu’à 8), ou une seule vidéo.",
   "storySequenceEmpty": "Choisis au moins une photo ou une vidéo.",
   "storySequenceNoImages": "Choisis des photos JPEG, PNG ou WebP, ou une vidéo MP4.",

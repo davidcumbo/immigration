@@ -299,6 +299,12 @@
   color: var(--color-accent-text);
 }
 
+/* Thick + must read on the accent disc (same weight as Home create). */
+.events-meetup-create-card-icon svg,
+.events-meetup-host-cta-icon svg {
+  stroke-width: 4.5;
+}
+
 .events-meetup-create-card-title {
   margin: 0;
   font-size: calc(1.05rem * var(--a11y-text, 1));
