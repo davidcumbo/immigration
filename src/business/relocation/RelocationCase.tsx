@@ -44,9 +44,9 @@ function EventLine({ event }: { event: RelocationEvent }) {
 }
 
 /**
- * One relocation case: its stage and status, the details, the person (invited by username, and
- * the progress they chose to share), the organization's checklist, the private notes and the
- * timeline. Everything that changes goes through a business_relocation_* function.
+ * One relocation case: its stage and status, the details, the person (invited via @ search by
+ * user id), the progress they chose to share, the organization's checklist, the private notes
+ * and the timeline. Everything that changes goes through a business_relocation_* function.
  */
 export function RelocationCase() {
   const { id } = useParams<{ id: string }>();
@@ -190,8 +190,12 @@ export function RelocationCase() {
           manage={manage}
           closed={closed}
           busy={busy}
-          onInvite={async (handle) => {
-            await run('invite', () => call('business_relocation_invite_employee', { p_case_id: row.id, p_username: handle }));
+          onInvite={async (person) => {
+            await run('invite', () => call('business_relocation_invite_employee', {
+              p_case_id: row.id,
+              p_user_id: person.id,
+              p_username: person.username || null,
+            }));
           }}
           onUnlink={unlink}
         />

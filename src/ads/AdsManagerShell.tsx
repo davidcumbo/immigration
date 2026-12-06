@@ -340,7 +340,7 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
 
           {account && <div className="border-b border-ads-border px-3 py-2 sm:hidden"><AccountSwitcher /></div>}
 
-          <main id="ads-main" className="min-w-0 flex-1 px-3 pb-24 pt-5 sm:px-6 lg:pb-10">
+          <main id="ads-main" className="ads-main min-w-0 flex-1 px-3 pb-24 pt-5 sm:px-6 lg:pb-10">
             <RouteTransition transitionKey={location.pathname} className="mx-auto w-full max-w-[1400px]">{children}</RouteTransition>
           </main>
         </div>

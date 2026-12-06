@@ -893,6 +893,71 @@ body {
   }
 }
 
+
+/* ── Modals, cards and shells across desktop / tablet / phone / tiny ───────────────── */
+.biz-modal-backdrop {
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+  box-sizing: border-box;
+}
+.biz-modal-panel,
+.biz-modal-drawer {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.biz-modal-footer > :is(.biz-btn, .biz-btn-primary) {
+  flex: 1 1 auto;
+  min-width: min(100%, 8.5rem);
+  justify-content: center;
+}
+.biz-modal-body :where(img, video, canvas, iframe, table) {
+  max-width: 100%;
+}
+.biz-modal-body :where(.grid) {
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .biz-modal-panel {
+    max-height: min(96dvh, 96vh);
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+  .biz-modal-footer {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+  .biz-modal-footer > :is(.biz-btn, .biz-btn-primary) {
+    flex: 1 1 calc(50% - 0.25rem);
+  }
+}
+@media (max-width: 380px) {
+  .biz-modal-body { padding: 0.75rem; }
+  .biz-modal-footer > :is(.biz-btn, .biz-btn-primary) {
+    flex: 1 1 100%;
+  }
+  .biz-card { border-radius: 14px; }
+  .biz-page,
+  .biz-main,
+  main.biz-main {
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+}
+/* Keep product grids from forcing horizontal page scroll on narrow devices. */
+.biz-shell,
+.biz-layout,
+.biz-page,
+.biz-main {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.biz-card,
+.biz-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* ── The first-visit guide (src/guide/guide.css) in HIMMIH Business's colours ─────────────────────────
    The guide draws only with --guide-* names; here they take this app's tokens, so the bubble, its
    edge and the ring follow the theme, the looks and high contrast like every other surface. */

@@ -29,7 +29,7 @@ export function Card({ title, actions, children, className = '', flush = false, 
   return (
     <section className={`ads-card dash-enter ${className}`}>
       {(title || actions) && (
-        <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-1">
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-3 pt-3 pb-1 sm:px-5 sm:pt-4">
           <div className="min-w-0">
             {title && <h2 className="fs-15 font-semibold text-ads-text">{title}</h2>}
             {description && <p className="mt-0.5 text-xs text-ads-muted">{description}</p>}
@@ -37,7 +37,7 @@ export function Card({ title, actions, children, className = '', flush = false, 
           {actions}
         </header>
       )}
-      <div className={flush ? '' : 'p-5 pt-3'}>{children}</div>
+      <div className={flush ? '' : 'p-3 pt-3 sm:p-5 sm:pt-3'}>{children}</div>
     </section>
   );
 }
@@ -259,18 +259,30 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
   }, [open]);
   if (!open) return null;
   return (
-    <div className={`platform-backdrop fixed inset-0 z-50 flex ${side ? 'justify-start' : 'items-end justify-center sm:items-center'} bg-black/60`}
-      onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+    <div
+      className={`platform-backdrop ads-modal-backdrop fixed inset-0 z-50 flex ${side ? 'justify-start' : 'items-end justify-center sm:items-center'} bg-black/60`}
+      onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         className={side
-          ? 'platform-drawer flex h-full w-72 max-w-[85vw] flex-col border-r border-ads-border bg-ads-sidebar'
-          : `platform-panel flex max-h-[90vh] w-full flex-col rounded-t-xl border border-ads-border bg-ads-surface sm:rounded-xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-ads-border px-4">
-          <h2 id={titleId} className="text-sm font-bold text-ads-text">{title}</h2>
-          <button type="button" className="ads-icon-btn" onClick={onClose} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden="true" /></button>
+          ? 'platform-drawer ads-modal-drawer flex h-full w-[min(18rem,85vw)] max-w-[85vw] flex-col border-r border-ads-border bg-ads-sidebar'
+          : `platform-panel ads-modal-panel flex w-full max-h-[min(92dvh,92vh)] flex-col rounded-t-xl border border-ads-border bg-ads-surface sm:max-h-[min(90dvh,90vh)] sm:rounded-xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+      >
+        <div className="ads-modal-head flex h-12 shrink-0 items-center justify-between gap-2 border-b border-ads-border px-3 sm:px-4">
+          <h2 id={titleId} className="min-w-0 truncate text-sm font-bold text-ads-text">{title}</h2>
+          <button type="button" className="ads-icon-btn shrink-0" onClick={onClose} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden="true" /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
-        {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-ads-border px-4 py-3">{footer}</div>}
+        <div className="ads-modal-body min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3 sm:p-4">{children}</div>
+        {footer && (
+          <div className="ads-modal-footer flex shrink-0 flex-wrap items-stretch justify-end gap-2 border-t border-ads-border px-3 py-3 sm:px-4">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

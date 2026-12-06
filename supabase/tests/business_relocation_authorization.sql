@@ -206,8 +206,8 @@ select pg_temp.act('H'); set local role authenticated;
 select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) ->> 'link_status') = 'declined'
                      and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee') = 'null'::jsonb
                      and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee_progress') = 'null'::jsonb, 'the organization sees the link ended and no account');
--- The organization can invite again, and can end a link itself.
-select pg_temp.check((public.business_relocation_invite_employee(pg_temp.id('OA'), pg_temp.id('C1'), current_setting('test.E_username')) ->> 'link_status') = 'invited', 'invited again after a decline');
+-- The organization can invite again by the @-search user id (no typed username), then end the link.
+select pg_temp.check((public.business_relocation_invite_employee(pg_temp.id('OA'), pg_temp.id('C1'), null, pg_temp.id('E')) ->> 'link_status') = 'invited', 'invited again by user id after a decline');
 select pg_temp.check((public.business_relocation_unlink_employee(pg_temp.id('OA'), pg_temp.id('C1')) ->> 'link_status') = 'revoked', 'the organization withdraws its invitation');
 select pg_temp.check((select c.employee_user_id is null from public.organization_relocation_cases c where c.id = pg_temp.id('C1')), 'the account reference is gone');
 reset role;

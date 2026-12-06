@@ -272,7 +272,7 @@ export function BusinessShell({ children }: { children: ReactNode }) {
       </header>
       <div className="flex">
         <Rail />
-        <main ref={main} id="biz-main" className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7" tabIndex={-1}>
+        <main ref={main} id="biz-main" className="biz-main mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7" tabIndex={-1}>
           {children}
         </main>
       </div>

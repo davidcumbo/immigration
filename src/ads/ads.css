@@ -539,3 +539,65 @@ body {
   --guide-edge-mid: rgba(0, 0, 0, 0.1);
 }
 
+/* ── Modals, cards and shells across desktop / tablet / phone / tiny ───────────────── */
+.ads-modal-backdrop {
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+  box-sizing: border-box;
+}
+.ads-modal-panel,
+.ads-modal-drawer {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ads-modal-footer > :is(.ads-btn, .ads-btn-primary) {
+  flex: 1 1 auto;
+  min-width: min(100%, 8.5rem);
+  justify-content: center;
+}
+.ads-modal-body :where(img, video, canvas, iframe, table) {
+  max-width: 100%;
+}
+.ads-modal-body :where(.grid) {
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .ads-modal-panel {
+    max-height: min(96dvh, 96vh);
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+  .ads-modal-footer {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+  .ads-modal-footer > :is(.ads-btn, .ads-btn-primary) {
+    flex: 1 1 calc(50% - 0.25rem);
+  }
+}
+@media (max-width: 380px) {
+  .ads-modal-body { padding: 0.75rem; }
+  .ads-modal-footer > :is(.ads-btn, .ads-btn-primary) {
+    flex: 1 1 100%;
+  }
+  .ads-card { border-radius: 14px; }
+  .ads-page,
+  .ads-main,
+  main.ads-main {
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+}
+.ads-shell,
+.ads-layout,
+.ads-page,
+.ads-main {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.ads-card,
+.ads-panel {
+  min-width: 0;
+  max-width: 100%;
+}
