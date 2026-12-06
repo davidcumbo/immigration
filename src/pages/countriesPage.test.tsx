@@ -389,7 +389,8 @@ describe('Destinos: a country\'s page', () => {
     const app = readSource('src/App.tsx');
     // Country detail (and other pages with their own head) skip App's generic title hook.
     expect(app).toContain("location.pathname.startsWith('/countries/')");
-    expect(app).toMatch(/startsWith\('\/countries\/'\)[\s\S]{0,120}return undefined;/);
+    // Other SEO pages (formação) share the same early-return block; keep room for those lines.
+    expect(app).toMatch(/startsWith\('\/countries\/'\)[\s\S]{0,400}return undefined;/);
   });
 
   it('the list and the country page are two routes, two pages', () => {

@@ -8,6 +8,7 @@ import { useAdsT } from '../i18n';
 // Title, body and link label are read through t(): help.<key>.title|body|link.
 // The text is for everyone; the link only for a role that can open where it goes.
 const TOPICS: Array<{ key: string; to?: string; needs?: AdsPermission }> = [
+  { key: 'education', to: '/formacao' },
   { key: 'goLive', to: '/campaigns/new', needs: 'campaigns.write' },
   { key: 'delivery' },
   { key: 'billing', to: '/billing', needs: 'billing.read' },

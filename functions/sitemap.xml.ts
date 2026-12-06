@@ -38,6 +38,9 @@ import { COUNTRY_PAGE_CODES, countryPagePath } from "../src/lib/countryPaths";
 
 /** Keep in step with CREATOR_EDUCATION_UPDATED in src/lib/creatorEducationSeo.ts. */
 const CREATOR_EDUCATION_UPDATED = "2026-12-06";
+/** Keep in step with BUSINESS_EDUCATION_UPDATED / ADS_EDUCATION_UPDATED in src/guide/education/. */
+const BUSINESS_EDUCATION_UPDATED = "2026-12-06";
+const ADS_EDUCATION_UPDATED = "2026-12-06";
 
 interface Env {
   /** Service binding to the backend Worker (see wrangler.jsonc). */
@@ -58,6 +61,8 @@ const STATIC_ROUTES: { path: string; changefreq: string; priority: string; lastm
   { path: "/cookies", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.cookies },
   { path: "/accessibility", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.accessibility },
   { path: "/creator-education", changefreq: "weekly", priority: "0.7", lastmod: CREATOR_EDUCATION_UPDATED },
+  { path: "/business-education", changefreq: "weekly", priority: "0.7", lastmod: BUSINESS_EDUCATION_UPDATED },
+  { path: "/ads-education", changefreq: "weekly", priority: "0.7", lastmod: ADS_EDUCATION_UPDATED },
 ];
 
 interface SitemapEntry { id?: string; slug?: string; lastmod?: string | null }

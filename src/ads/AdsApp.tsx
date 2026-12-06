@@ -29,6 +29,7 @@ const Team = lazy(() => import('./pages/Team').then((m) => ({ default: m.Team })
 const Verification = lazy(() => import('./pages/Verification').then((m) => ({ default: m.Verification })));
 const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })));
 const Help = lazy(() => import('./pages/Help').then((m) => ({ default: m.Help })));
+const EducationPage = lazy(() => import('./education/EducationPage').then((m) => ({ default: m.EducationPage })));
 const AppearancePage = lazy(() => import('./pages/Appearance').then((m) => ({ default: m.AppearancePage })));
 const AccessibilityPage = lazy(() => import('./pages/Accessibility').then((m) => ({ default: m.AccessibilityPage })));
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
@@ -81,6 +82,7 @@ function AdsRoutes() {
         <Route path="/verification" element={withAccount(<Page><Verification /></Page>)} />
         <Route path="/settings" element={withAccount(<Page><SettingsPage /></Page>)} />
         <Route path="/help" element={<Page><Help /></Page>} />
+        <Route path="/formacao" element={withAccount(<Page><EducationPage /></Page>)} />
         {/* The account's look, and Acessibilidade (Visão, motion): for every signed-in member, with or without an advertiser account. */}
         <Route path="/appearance" element={<Page><AppearancePage /></Page>} />
         <Route path="/accessibility" element={<Page><AccessibilityPage /></Page>} />

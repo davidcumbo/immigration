@@ -42,6 +42,7 @@ const es: Record<string, string> = {
   'nav.verification': 'Verificación',
   'nav.settings': 'Configuración',
   'nav.help': 'Ayuda',
+  'nav.education': 'Formación',
   'nav.admin': 'Administración de anuncios',
   'nav.section.business': 'Empresa',
   'nav.section.staff': 'Equipo HIMMIH TRIP',
@@ -755,6 +756,9 @@ const es: Record<string, string> = {
   'settings.what': 'Qué',
 
   'help.description': 'Cómo funciona HIMMIH Ads.',
+  'help.education.title': 'Formación del equipo',
+  'help.education.body': 'Guía paso a paso de depósitos, campañas, creativos, presupuestos, suelos CPM/CPC e informes — con ejemplos calculados.',
+  'help.education.link': 'Abrir formación',
   'help.goLive.title': 'Cómo se activa una campaña',
   'help.goLive.body': 'Crea un borrador, envíalo y su presupuesto total se reserva de tu saldo prepago. HIMMIH TRIP revisa cada campaña manualmente; pagar nunca aprueba un anuncio. Las campañas aprobadas empiezan en su fecha de inicio.',
   'help.goLive.link': 'Crear una campaña',

@@ -378,6 +378,7 @@ const en: Record<string, string> = {
   'nav.members': 'Team',
   'nav.organization': 'Organization',
   'nav.overview': 'Overview',
+  'nav.education': 'Training',
   'nav.partners': 'Partners',
   'nav.section.products': 'Products',
   'nav.section.staff': 'HIMMIH TRIP staff',

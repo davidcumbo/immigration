@@ -372,6 +372,7 @@ const fr: Record<string, string> = {
   'nav.members': 'Équipe',
   'nav.organization': 'Organisation',
   'nav.overview': 'Vue d\'ensemble',
+  'nav.education': 'Formation',
   'nav.partners': 'Partenaires',
   'nav.section.products': 'Produits',
   'nav.section.staff': 'Équipe HIMMIH TRIP',
