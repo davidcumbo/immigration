@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowUpRight, Bell, Check, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, Image as ImageIcon, LogOut, Menu, Plus, Target,
+  ArrowUpRight, Bell, Check, ChevronDown, ChevronsLeft, ChevronsRight, CircleHelp, Image as ImageIcon, LogOut, Menu, Plus, Target,
   MoreHorizontal, LayoutDashboard, BarChart3, Wallet, Search,
   Accessibility,
 } from 'lucide-react';
@@ -78,7 +78,7 @@ function MenuChevronRow({ icon, label, onClick }: { icon: ReactNode; label: stri
     <button type="button" className="ads-nav-link ads-nav-link--sheet ads-nav-link--chevron" onClick={onClick}>
       <span className="ads-nav-icon" aria-hidden="true">{icon}</span>
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-      <ChevronRight className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+      <ChevronDown className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
     </button>
   );
 }
@@ -93,8 +93,9 @@ function PhoneMenuBody({ isStaff, onNavigate }: { isStaff: boolean; onNavigate: 
   const navigate = useNavigate();
   const [showMore, setShowMore] = useState(false);
   const group = (section: NavItem['section']) => ADS_NAV.filter((item) => item.section === section && navVisible(item, account?.role, isStaff));
-  const shortcuts = group('primary');
-  const tools = [...group('business'), ...(isStaff ? group('staff') : [])];
+  // Horizontal tiles = account/business shortcuts; main campaign tools stay as full rows (reference layout).
+  const shortcuts = group('business');
+  const tools = [...group('primary'), ...(isStaff ? group('staff') : [])];
   const footer = group('footer');
   const visible = showMore ? tools : tools.slice(0, MENU_ROW_PREVIEW);
   const canToggle = tools.length > MENU_ROW_PREVIEW;

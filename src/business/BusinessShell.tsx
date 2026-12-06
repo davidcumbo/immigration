@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Accessibility, ArrowUpRight, Check, ChevronDown, ChevronRight, Contrast, Heart, LayoutDashboard, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
+import { Accessibility, ArrowUpRight, Check, ChevronDown, Contrast, Heart, LayoutDashboard, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
 import { useBusiness } from './BusinessContext';
 import { logout } from './api';
 import { BusinessLogo } from './Brand';
@@ -82,7 +82,7 @@ function MenuChevronRow({
     <button type="button" className="biz-nav-link biz-nav-link--sheet biz-nav-link--chevron" onClick={onClick}>
       <span className="biz-nav-icon" aria-hidden="true">{icon}</span>
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-      <ChevronRight className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+      <ChevronDown className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
     </button>
   );
 }

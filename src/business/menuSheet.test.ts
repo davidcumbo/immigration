@@ -15,10 +15,14 @@ describe('Business and Ads menu sheet', () => {
     expect(bizShell).toContain('biz-menu-see-more');
     expect(bizShell).toContain('biz-nav-link--chevron');
     expect(bizShell).toContain('nav.yourShortcuts');
+    expect(bizShell).toMatch(/const tools = \[\.\.\.primary, \.\.\.staff\]/);
     expect(adsShell).toContain('PhoneMenuBody');
     expect(adsShell).toContain('ads-menu-shortcuts');
     expect(adsShell).toContain('ads-menu-see-more');
     expect(adsShell).toContain('ads-nav-link--chevron');
+    // Ads: campaign tools are full rows; business section feeds the shortcut tiles.
+    expect(adsShell).toMatch(/shortcuts = group\('business'\)/);
+    expect(adsShell).toMatch(/tools = \[\.\.\.group\('primary'\)/);
   });
 
   it('styles shortcut tiles and full-width standalone rows', () => {
