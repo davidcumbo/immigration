@@ -8,7 +8,7 @@
  * viewer's own cached vector.
  *
  * WHAT THIS REUSES, AND WHY NOTHING NEW WAS BUILT. The Home aggregator already does this exact job
- * for its six-short row, so this route is composition, not new machinery:
+ * for its Home Shorts rail (up to ten posters), so this route is composition, not new machinery:
  *
  *   loadShortPool        `feed_pool_shorts_viral` under cacheKeys.feedPool('shorts_viral'), TTL
  *                        FEED_POOL (10 min), refreshed by the Worker's cron every 5 min. ZERO

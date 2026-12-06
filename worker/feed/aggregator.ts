@@ -63,7 +63,8 @@ import {
 /** Capacity-100k: first page and infinite scroll use 10 posts (never OFFSET). */
 export const HOME_PAGE_SIZE = 10;
 export const HOME_STORIES_LIMIT = 12;
-export const HOME_SHORTS_LIMIT = 6;
+/** Match the Home Shorts rail ceiling (`VIRAL_ROW_LIMIT` in ViralShortsRow). */
+export const HOME_SHORTS_LIMIT = 10;
 /**
  * Ranked ids kept in the Home session. Capped well below the shared pool size so page-0
  * under multi-k concurrent isolations does not materialise 20k reason maps (Worker OOM).
