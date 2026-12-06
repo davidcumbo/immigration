@@ -300,10 +300,11 @@
   color: #000000;
 }
 
-/* Thick + must read on the accent disc (same weight as Home create). */
+/* Ultra-black filled + from CreateCirclePlus — keep overflow so arms are not clipped. */
 .events-meetup-create-card-icon svg,
 .events-meetup-host-cta-icon svg {
-  stroke-width: 4.5;
+  display: block;
+  flex-shrink: 0;
   overflow: visible;
 }
 

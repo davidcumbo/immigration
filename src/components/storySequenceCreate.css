@@ -39,7 +39,8 @@
 }
 
 .story-sequence-create-card-icon svg {
-  stroke-width: 4.5;
+  display: block;
+  flex-shrink: 0;
   overflow: visible;
 }
 
