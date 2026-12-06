@@ -15,6 +15,7 @@
 import { access, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildStaticPages } from '../src/lib/staticPages';
+import { buildCreatorEducationStaticPage } from '../src/lib/creatorEducationSeo';
 
 async function main(): Promise<void> {
   const distDir = path.resolve(process.argv[2] ?? 'dist');
@@ -27,6 +28,12 @@ async function main(): Promise<void> {
     await writeFile(path.join(distDir, fileName), html);
     console.log(`prerender: ${path.join(path.basename(distDir), fileName)} (${Math.round(html.length / 1024)} KB)`);
   }
+
+  const creatorEducationHtml = buildCreatorEducationStaticPage(indexHtml);
+  await writeFile(path.join(distDir, 'creator-education.html'), creatorEducationHtml);
+  console.log(
+    `prerender: ${path.join(path.basename(distDir), 'creator-education.html')} (${Math.round(creatorEducationHtml.length / 1024)} KB)`,
+  );
 }
 
 main().catch((error: unknown) => {

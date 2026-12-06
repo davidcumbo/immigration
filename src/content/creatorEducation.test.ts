@@ -15,6 +15,8 @@ const LANGS: CreatorEducationLang[] = ['pt', 'en', 'es', 'fr', 'sw'];
 function guideStrings(lang: CreatorEducationLang): string[] {
   const guide = CREATOR_EDUCATION[lang];
   return [
+    guide.heroTitle,
+    guide.seoDescription,
     guide.intro,
     guide.ctaPanfilo,
     guide.ctaBusiness,
@@ -34,6 +36,9 @@ describe('creator education content', () => {
     for (const lang of LANGS) {
       const guide = CREATOR_EDUCATION[lang];
       expect(guide.title.trim().length).toBeGreaterThan(3);
+      expect(guide.heroTitle).toMatch(/HIMMIH TRIP/);
+      expect(guide.seoDescription.trim().length).toBeGreaterThan(40);
+      expect(guide.seoDescription).not.toContain('**');
       expect(guide.intro.trim().length).toBeGreaterThan(40);
       expect(guide.searchPlaceholder.trim().length).toBeGreaterThan(3);
       expect(guide.filterThemes.trim().length).toBeGreaterThan(3);

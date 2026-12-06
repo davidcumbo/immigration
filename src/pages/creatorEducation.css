@@ -40,6 +40,15 @@
   font-size: calc(18px * var(--a11y-text, 1));
 }
 
+.creator-edu-hero {
+  margin: 0 0 8px;
+  font-size: calc(22px * var(--a11y-text, 1));
+  font-weight: 900;
+  line-height: calc(1.2 * var(--a11y-leading, 1));
+  letter-spacing: -0.01em;
+  color: var(--color-foreground);
+}
+
 .creator-edu-lede {
   margin: 0 0 10px;
   font-size: calc(14px * var(--a11y-text, 1));

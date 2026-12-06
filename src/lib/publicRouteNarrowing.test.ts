@@ -86,8 +86,8 @@ describe('strategic SEO surface stays public', () => {
     expect(block).toMatch(/search/);
   });
 
-  it('keeps auth, password recovery and the five legal/institutional pages public', () => {
-    for (const route of ['/auth', '/reset-password', '/terms', '/privacy', '/cookies', '/about', '/accessibility']) {
+  it('keeps auth, password recovery, institutional pages and creator education public', () => {
+    for (const route of ['/auth', '/reset-password', '/terms', '/privacy', '/cookies', '/about', '/accessibility', '/creator-education']) {
       expect(block).toContain(`'${route}'`);
     }
   });
