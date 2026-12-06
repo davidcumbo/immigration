@@ -73,7 +73,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
   pt: {
     title: 'Formação de criador',
     heroTitle: 'Formação para CRIADORES DA HIMMIH TRIP.',
-    seoDescription: 'Formação para criadores da HIMMIH TRIP: companheiros, chats de comunidade, marcações, serviços, engajamento, recomendações de artigos e regras — guia claro para especialistas.',
+    seoDescription: 'Formação para criadores da HIMMIH TRIP: companheiros, chats de comunidade, marcações, serviços, engajamento, recomendações de artigos, vídeos do YouTube e regras — guia claro para especialistas.',
     intro: 'Guia prático do painel de especialista: **companheiros**, **chats de comunidade**, **marcações**, **serviços**, **horários**, **mentorias**, **engajamento**, **recomendações de artigos**, **vídeos do YouTube** e regras. Escrito para quem começa — leitura clara, passos concretos, sem jargão desnecessário.',
     themeLabel: 'Tema',
     searchPlaceholder: 'Pesquisar na formação…',
@@ -326,7 +326,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
   en: {
     title: 'Creator education',
     heroTitle: 'Training for HIMMIH TRIP CREATORS.',
-    seoDescription: 'Creator training on HIMMIH TRIP: companions, community chats, bookings, services, engagement, article recommendations and rules — a clear guide for specialists.',
+    seoDescription: 'Creator training on HIMMIH TRIP: companions, community chats, bookings, services, engagement, article recommendations, YouTube videos and rules — a clear guide for specialists.',
     intro: 'A practical guide to the specialist hub: **companions**, **community chats**, **bookings**, **services**, **schedule**, **mentoring**, **engagement**, **article recommendations**, **YouTube videos** and rules. Written for beginners — clear reading, concrete steps, no needless jargon.',
     themeLabel: 'Theme',
     searchPlaceholder: 'Search this guide…',
@@ -579,7 +579,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
   es: {
     title: 'Formación de creador',
     heroTitle: 'Formación para CREADORES DE HIMMIH TRIP.',
-    seoDescription: 'Formación para creadores de HIMMIH TRIP: compañeros, chats de comunidad, citas, servicios, interacción, recomendaciones de artículos y reglas — guía clara para especialistas.',
+    seoDescription: 'Formación para creadores de HIMMIH TRIP: compañeros, chats de comunidad, citas, servicios, interacción, recomendaciones de artículos, vídeos de YouTube y reglas — guía clara para especialistas.',
     intro: 'Guía práctica del panel de especialista: **compañeros**, **citas**, **servicios**, **horario**, **mentorías**, **interacción**, **recomendaciones de artículos**, **vídeos de YouTube** y reglas. Pensada para quien empieza — lectura clara, pasos concretos, sin jerga innecesaria.',
     themeLabel: 'Tema',
     searchPlaceholder: 'Buscar en la formación…',
@@ -832,7 +832,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
   fr: {
     title: 'Formation créateur',
     heroTitle: 'Formation pour les CRÉATEURS DE HIMMIH TRIP.',
-    seoDescription: 'Formation pour créateurs HIMMIH TRIP : compagnons, chats de communauté, rendez-vous, services, engagement, recommandations d’articles et règles — guide clair pour spécialistes.',
+    seoDescription: 'Formation pour créateurs HIMMIH TRIP : compagnons, chats de communauté, rendez-vous, services, engagement, recommandations d’articles, vidéos YouTube et règles — guide clair pour spécialistes.',
     intro: 'Guide pratique du tableau de bord spécialiste : **compagnons**, **rendez-vous**, **services**, **horaires**, **mentorat**, **engagement**, **recommandations d’articles**, **vidéos YouTube** et règles. Écrit pour les débutants — lecture claire, étapes concrètes, sans jargon inutile.',
     themeLabel: 'Thème',
     searchPlaceholder: 'Rechercher dans la formation…',
@@ -1085,7 +1085,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
   sw: {
     title: 'Elimu ya mtayarishaji',
     heroTitle: 'Elimu kwa WATAYARISHAJI WA HIMMIH TRIP.',
-    seoDescription: 'Elimu ya watayarishaji wa HIMMIH TRIP: wenza, gumzo za jamii, miadi, huduma, ushiriki, mapendekezo ya makala na sheria — mwongozo wazi kwa wataalamu.',
+    seoDescription: 'Elimu ya watayarishaji wa HIMMIH TRIP: wenza, gumzo za jamii, miadi, huduma, ushiriki, mapendekezo ya makala, video za YouTube na sheria — mwongozo wazi kwa wataalamu.',
     intro: 'Mwongozo wa paneli ya mtaalamu: **wenza**, **miadi**, **huduma**, **ratiba**, **ushauri**, **ushiriki**, **mapendekezo ya makala**, **video za YouTube** na sheria. Umeandikwa kwa anayeanza — kusoma kwa uwazi, hatua halisi, bila maneno magumu yasiyo ya lazima.',
     themeLabel: 'Mada',
     searchPlaceholder: 'Tafuta katika elimu…',
