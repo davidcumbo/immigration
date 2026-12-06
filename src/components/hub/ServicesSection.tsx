@@ -5,12 +5,13 @@ import { Package, Plus, Video } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
-import { fillCopy } from '../../lib/bookingTime';
+import { fillCopy, formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
 import { invalidateScheduling } from '../../lib/bookings';
 import { localeTag } from '../../lib/i18n/language';
 import { queryKeys } from '../../lib/queryKeys';
 import { sensitiveQueryOptions } from '../../lib/queryOptions';
 import { rpcRefusal } from '../../lib/rpcFallback';
+import { fetchHubAnalytics, hubQueryKeys } from '../../lib/professionalHub';
 import {
   CONFIRMATION_LABEL_KEYS, fetchMyServices, removeService, saveService, serviceErrorMessageKey, serviceStatusKey,
   type MyServices, type ServiceOwner,
@@ -22,10 +23,12 @@ import {
 import { useAccompanyRelationship } from '../../hooks/useAccompanyRelationship';
 import { serviceFacts } from '../booking/ServiceCard';
 import { CompanionsGate } from '../CompanionsGate';
+import { Avatar } from '../Avatar';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DashCard, DashCluster, DashFigure, DashGrid, DashPage } from '../../dashboard/DashKit';
 import { OfferFailure } from './OfferKit';
 import { ServiceEditor } from './ServiceEditor';
+import '../../dashboard/hub-agenda.css';
 
 /** The colour of a service's status chip: green while it takes bookings, orange while it waits for review, red once refused. */
 function statusChip(service: ServiceOwner): string {
@@ -91,7 +94,7 @@ function ServiceRow({ service, videoOpen, busy, onEdit, onResubmit, onTogglePaus
  * and invalidates the scheduling caches, so the Agenda and the public page agree with what was just saved.
  */
 export function ServicesSection() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { user } = useAuth();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
@@ -100,6 +103,7 @@ export function ServicesSection() {
   const [removing, setRemoving] = useState<ServiceOwner | null>(null);
   const accompanyRel = useAccompanyRelationship(viewerId || null, 'hub-services', { includeCounts: Boolean(viewerId) });
   const canCreateService = hasCompanionsForServiceCreate(accompanyRel.companionCount);
+  const locale = localeTag(language);
 
   const { data, isError, refetch } = useQuery<MyServices>({
     queryKey: queryKeys.bookings.myServices(viewerId),
@@ -107,6 +111,14 @@ export function ServicesSection() {
     enabled: viewerId !== '',
     ...sensitiveQueryOptions(),
   });
+
+  const analytics = useQuery({
+    queryKey: hubQueryKeys.analytics(viewerId),
+    queryFn: fetchHubAnalytics,
+    enabled: viewerId !== '',
+    ...sensitiveQueryOptions(),
+  });
+  const weekAppointments = analytics.data?.appointments_this_week ?? [];
 
   const pause = useMutation({
     mutationFn: (service: ServiceOwner) => saveService(service.id, { paused: !service.paused }),
@@ -174,7 +186,54 @@ export function ServicesSection() {
           <DashCard index={next()} lift title={t('hubUpcomingAppointments')}>
             {data ? <DashFigure value={services.reduce((sum, service) => sum + service.upcomingCount, 0)} small /> : skeleton}
           </DashCard>
+          <DashCard index={next()} lift title={t('hubCreatorWeekAppointments')}>
+            {analytics.isPending
+              ? skeleton
+              : <DashFigure value={weekAppointments.length} small />}
+          </DashCard>
         </DashCluster>
+
+        <DashCard
+          span={12}
+          index={next()}
+          title={t('hubCreatorWeekAppointments')}
+          description={fillCopy(t('hubCreatorAppointmentsThisWeek'), { count: String(weekAppointments.length) })}
+        >
+          {analytics.isPending ? (
+            <div className="dash-skeleton" style={{ height: 96 }} />
+          ) : weekAppointments.length === 0 ? (
+            <p className="dash-empty">{t('hubCreatorServicesWeekEmpty')}</p>
+          ) : (
+            <ul className="dash-rows">
+              {weekAppointments.map((row) => (
+                <li key={row.id} className="dash-row dash-row--wrap">
+                  <Avatar src={row.client_avatar ?? ''} className="dash-photo" />
+                  <span className="dash-row-main">
+                    <span className="dash-row-title dash-row-title--wrap">{row.client_name || t('hubUnknownClient')}</span>
+                    <span className="dash-row-desc">
+                      {formatBookingWhen(
+                        {
+                          startsAt: row.starts_at,
+                          endsAt: row.ends_at,
+                          timeZone: row.time_zone || 'UTC',
+                          zoneAssumed: Boolean(row.zone_assumed),
+                        },
+                        'specialist',
+                        viewerTimeZone(),
+                        locale,
+                        t,
+                      )}
+                    </span>
+                    <span className="dash-row-desc">{row.service_title || t('hubNavSchedule')}</span>
+                  </span>
+                  <span className="dash-row-actions">
+                    <Link to="/dashboard?section=schedule" className="dash-btn">{t('hubNavSchedule')}</Link>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashCard>
 
         <DashCard span={12} index={next()} className="hubd-offer-head" title={t('hubNavServices')} description={t('serviceListDesc')}
           action={(

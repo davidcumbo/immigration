@@ -109,7 +109,7 @@ const ANALYTICS = {
     likes_count: 1,
     comments_count: 2,
     views_count: 5,
-  },
+  }, // no image → text tile preview (hubLatestPostPreview)
   unanswered_comment_rows: [
     {
       id: 'c-1',
@@ -120,6 +120,7 @@ const ANALYTICS = {
       author_avatar: null,
     },
   ],
+  appointments_this_week: [],
 };
 
 const FINANCE = {
@@ -196,20 +197,25 @@ describe('the setup checklist', () => {
 });
 
 describe('the Creator Dashboard shell', () => {
-  it('draws the four pills, This week rings, Analytics grid, Content, Community, Monetize and Other', async () => {
+  it('draws the pills, This week rings, Analytics, Content, Community, Services, Monetize and Other', async () => {
     mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, rating: 4.5, reviewsCount: 4 });
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
     await renderOverview();
     expect(host.querySelector('[role="tablist"]')).not.toBeNull();
-    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(4);
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(5);
     expect(host.textContent).toContain('hubCreatorThisWeek');
     expect(host.querySelector('#hub-creator-analytics')).not.toBeNull();
     expect(host.querySelector('#hub-creator-content')).not.toBeNull();
     expect(host.querySelector('#hub-creator-community')).not.toBeNull();
+    expect(host.querySelector('#hub-creator-services')).not.toBeNull();
     expect(host.querySelector('#hub-creator-monetize')).not.toBeNull();
     expect(host.querySelectorAll('.dash-creator-week-item')).toHaveLength(3);
+    expect(host.textContent).toContain('hubCreatorWeekBookings');
+    expect(host.querySelector('.dash-creator-week')?.textContent).not.toContain('comments');
     expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(4);
     expect(host.querySelector('.dash-creator-content')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-latest-media--text')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-latest-media--text')?.textContent).toContain('Massive Terminal');
     expect(host.querySelector('.dash-creator-rail')).not.toBeNull();
     expect(host.querySelector('.dash-creator-other')).not.toBeNull();
     expect(host.textContent).toContain('€');
@@ -256,26 +262,31 @@ describe('community rows and tools', () => {
     expect(host.querySelectorAll('.dash-creator-community-row')).toHaveLength(1);
   });
 
-  it('does not mix upcoming bookings into Community', async () => {
-    mocks.fetchHubOverview.mockResolvedValue({
-      ...OVERVIEW,
-      upcomingAppointments: [{
+  it('keeps this week’s appointments under Services, not Community', async () => {
+    mocks.fetchHubOverview.mockResolvedValue(OVERVIEW);
+    mocks.fetchHubAnalytics.mockResolvedValue({
+      ...ANALYTICS,
+      appointments_this_week: [{
         id: 'a-1',
         status: 'approved',
-        startsAt: '2026-10-21T09:30:00.000Z',
-        endsAt: '2026-10-21T10:30:00.000Z',
-        timeZone: 'Europe/Lisbon',
-        zoneAssumed: false,
+        starts_at: '2026-12-07T09:30:00.000Z',
+        ends_at: '2026-12-07T10:30:00.000Z',
+        time_zone: 'Europe/Lisbon',
+        zone_assumed: false,
         mode: 'standard',
-        clientId: 'c-1',
-        clientName: 'Bruno',
-        clientAvatar: null,
-        serviceTitle: 'Consulta',
+        client_id: 'c-1',
+        client_name: 'Bruno',
+        client_avatar: null,
+        service_title: 'Consulta',
       }],
     });
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
     await renderOverview();
-    expect(host.textContent).not.toContain('Bruno');
-    expect(host.textContent).toContain('Lameki Falimu');
+    const community = host.querySelector('#hub-creator-community');
+    const services = host.querySelector('#hub-creator-services');
+    expect(community?.textContent).toContain('Lameki Falimu');
+    expect(community?.textContent).not.toContain('Bruno');
+    expect(services?.textContent).toContain('Bruno');
+    expect(services?.textContent).toContain('Consulta');
   });
 });

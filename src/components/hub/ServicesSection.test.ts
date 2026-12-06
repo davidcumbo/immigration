@@ -171,8 +171,8 @@ describe('ServicesSection', () => {
     ]));
     await renderSection();
     const figures = Array.from(host!.querySelectorAll('.dash-figure')).map((figure) => figure.textContent);
-    // One active and unpaused service; four bookings ahead across all of them.
-    expect(figures).toEqual(['1', '4']);
+    // One active and unpaused service; four bookings ahead; week appointments from hub_analytics (none in this fixture).
+    expect(figures).toEqual(['1', '4', '0']);
   });
 
   it('colours the status of each service: green while it takes bookings, orange in review, red once refused, grey paused', async () => {

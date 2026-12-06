@@ -80,7 +80,7 @@ export function ContentSection() {
               {isLoading ? skeleton : <DashFigure value={data?.posts ?? 0} format={number} small />}
             </DashCard>
 
-            <DashCard index={next()} lift title={t('hubFunnelFollowers') || 'Seguidores'}>
+            <DashCard index={next()} lift title={t('hubFunnelFollowers') || t('companions')}>
               {isLoading ? skeleton : <DashFigure value={data?.followers ?? 0} format={number} small />}
             </DashCard>
 

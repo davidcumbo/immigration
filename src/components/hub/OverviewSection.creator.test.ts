@@ -10,10 +10,11 @@ describe('specialist Creator Dashboard layout', () => {
   const overview = readFileSync(new URL('./OverviewSection.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../../dashboard/dashboard.css', import.meta.url), 'utf8');
 
-  it('keeps the Analytics / Content / Community / Monetize / Other organisation', () => {
+  it('keeps the Analytics / Content / Community / Services / Monetize / Other organisation', () => {
     expect(overview).toContain('hub-creator-analytics');
     expect(overview).toContain('hub-creator-content');
     expect(overview).toContain('hub-creator-community');
+    expect(overview).toContain('hub-creator-services');
     expect(overview).toContain('hub-creator-monetize');
     expect(overview).toContain('hubCreatorThisWeek');
     expect(overview).toContain('hubCreatorOther');
@@ -28,6 +29,9 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('posts_this_week');
     expect(overview).toContain('views_28d');
     expect(overview).toContain('unanswered_comment_rows');
+    expect(overview).toContain('appointments_this_week');
+    expect(overview).toContain('hubCreatorWeekBookings');
+    expect(overview).toContain('WEEK_GOALS');
     expect(overview).toContain('latest_post');
   });
 
@@ -53,5 +57,13 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('toolQuery');
     expect(overview).toContain('visibleMonetize');
     expect(overview).toContain('visibleOther');
+  });
+
+  it('previews the latest post with a lightweight helper (image / video still / text), never an empty media box', () => {
+    expect(overview).toContain('hubLatestPostPreview');
+    expect(overview).toContain("latestPreview?.kind === 'image'");
+    expect(overview).toContain("latestPreview?.kind === 'video'");
+    expect(overview).toContain("latestPreview?.kind === 'text'");
+    expect(overview).not.toContain('mediaSrc(latest.image_url)');
   });
 });
