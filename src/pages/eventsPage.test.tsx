@@ -26,10 +26,19 @@ vi.mock('../lib/placeFeedCover', () => ({
   placeFeedCoverSrc: () => '/covers/places-praca-comercio-lisboa.webp',
 }));
 vi.mock('../components/Avatar', () => ({ Avatar: () => <span /> }));
+vi.mock('../components/ui/PlatformMotion', () => ({ usePlatformReducedMotion: () => true }));
+vi.mock('../lib/shareSheet', () => ({ shareSheet: vi.fn(async () => 'unavailable') }));
+vi.mock('../lib/eventFeedOrder', () => ({
+  orderEventFeedCards: (events: unknown[]) => events,
+}));
 
 import { EventsPage } from './EventsPage';
 
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(globalThis, {
+  IS_REACT_ACT_ENVIRONMENT: true,
+  IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } },
+  ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+});
 
 const day = (offset: number) => new Date(Date.now() + offset * 86400e3).toISOString().slice(0, 10);
 const event = (id: string, title: string, offset: number, extra: Record<string, unknown> = {}) => ({
@@ -60,23 +69,38 @@ const open = async () => {
 };
 
 describe('Events page meetup photo cards', () => {
-  it('shows Em breve rail ending with Create your own meetup, Upcoming stack below', async () => {
+  it('shows Em breve rail in the feed event-card design, Upcoming stack below', async () => {
     await open();
     const rail = host.querySelector('[data-testid="events-happening-rail"]')!;
-    const cards = Array.from(rail.querySelectorAll('[data-testid="events-meetup-card"]'));
-    expect(cards.map((r) => r.getAttribute('href'))).toEqual(['/eventos/a', '/eventos/c']);
+    expect(rail.className).toContain('event-feed-rail');
+    const cards = Array.from(rail.querySelectorAll('.event-feed-card'));
+    expect(cards.map((r) => r.getAttribute('data-event-card'))).toEqual(['a', 'c']);
     expect(cards[0].textContent).toContain('Encontro');
     expect(cards[0].textContent).toMatch(/eventFeedGoing|42/);
-    expect(cards[0].querySelector('img.events-meetup-media')).not.toBeNull();
+    expect(cards[0].querySelector('img.event-feed-media')).not.toBeNull();
+    expect(cards[0].querySelector('.event-feed-date-rail')).not.toBeNull();
+    expect(cards[0].querySelector('.event-feed-actions')).not.toBeNull();
+    expect(host.querySelector('.event-feed-header')).toBeNull();
     const createCard = rail.querySelector('[data-testid="events-meetup-create-card"]')!;
     expect(createCard.getAttribute('href')).toBe('/eventos/criar');
     expect(createCard.textContent).toContain('eventsCreateOwnTitle');
     expect(rail.lastElementChild).toBe(createCard);
     const upcomingStack = host.querySelector('[data-testid="events-upcoming-stack"]')!;
+    expect(upcomingStack.className).toContain('events-meetup-stack');
     expect(Array.from(upcomingStack.querySelectorAll('[data-testid="events-meetup-card"]')).map((r) => r.getAttribute('href'))).toEqual(['/eventos/a', '/eventos/c']);
+    expect(upcomingStack.querySelectorAll('.events-meetup-card--wide').length).toBe(2);
     expect(upcomingStack.querySelector('[data-testid="events-upcoming-create-cta"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="events-completed-stack"] [data-testid="events-meetup-card"]')!.getAttribute('href')).toBe('/eventos/b');
     expect(host.querySelector('a.ui-list-row')).toBeNull();
+  });
+
+  it('lays upcoming and completed meetups in a shorter two-column grid', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const css = readFileSync(join(process.cwd(), 'src/components/eventsMeetup.css'), 'utf8');
+    expect(css).toMatch(/\.events-meetup-stack \{[\s\S]*grid-template-columns:\s*repeat\(2,/);
+    expect(css).toMatch(/\.events-meetup-card--wide \.events-meetup-media-wrap \{[\s\S]*aspect-ratio:\s*5 \/ 3/);
+    expect(css).toMatch(/\.events-meetup-host-cta \{[\s\S]*grid-column:\s*1 \/ -1/);
   });
 
   it('keeps Upcoming events below even when only one meetup exists', async () => {

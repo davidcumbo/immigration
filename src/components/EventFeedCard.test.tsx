@@ -95,6 +95,23 @@ describe('the event card in the feed', () => {
     expect(host.querySelector('.event-feed-proof-face')).toBeNull();
   });
 
+  it('can drop the feed header for the Events page Em breve rail', () => {
+    act(() => root.render(
+      <MemoryRouter>
+        <EventFeedCard
+          events={[event()] as never}
+          session={null}
+          hideHeader
+          railTestId="events-happening-rail"
+          createGuide="events-create-rail"
+        />
+      </MemoryRouter>,
+    ));
+    expect(host.querySelector('.event-feed-header')).toBeNull();
+    expect(host.querySelector('[data-testid="events-happening-rail"] .event-feed-card')).not.toBeNull();
+    expect(host.querySelector('[data-testid="events-meetup-create-card"]')?.getAttribute('data-guide')).toBe('events-create-rail');
+  });
+
   it('keeps the photo-card CSS next to the Visitas rail pattern', () => {
     const css = readFileSync(resolve(__dirname, './eventFeed.css'), 'utf8');
     expect(css).toContain('.event-feed-card');

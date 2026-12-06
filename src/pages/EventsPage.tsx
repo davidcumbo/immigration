@@ -10,10 +10,12 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState } from '../components/ui/Surface';
 import { PageFilterBar, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
-import { EventsMeetupCard, EventsMeetupCreateCard, type EventsMeetupRow } from '../components/EventsMeetupCard';
+import { EventsMeetupCard, type EventsMeetupRow } from '../components/EventsMeetupCard';
+import { EventFeedCard } from '../components/EventFeedCard';
 import { CreateCirclePlus } from '../components/ui/CreateCirclePlus';
 import '../components/ui/listRows.css';
 import '../components/eventsMeetup.css';
+import '../components/eventFeed.css';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 
@@ -22,10 +24,29 @@ type EventRow = EventsMeetupRow & {
   description: string | null;
 };
 
-/** Events page — photo meetup cards (Em breve rail + upcoming stack), HIMMIH chrome. */
+function toFeedEvent(row: EventRow) {
+  const avatar = row.organizer?.avatar_url?.trim();
+  return {
+    id: row.id,
+    type: 'event',
+    title: row.title,
+    description: row.description || undefined,
+    category: row.category,
+    city: row.city,
+    country_name: row.countries?.name,
+    event_date: row.event_date,
+    start_time: row.start_time,
+    participant_count: row.participant_count,
+    max_participants: row.max_participants,
+    participant_avatars: avatar ? [avatar] : [],
+    timestamp: `${row.event_date}T${row.start_time || '00:00:00'}`,
+  };
+}
+
+/** Events page — Em breve uses feed event cards; upcoming/completed stay two-column meetup cards. */
 export function EventsPage() {
   const { t } = useLanguage();
-  const { profile } = useAuth();
+  const { profile, session } = useAuth();
   const { data: events = [], isLoading, isError } = useQuery({
     ...publicContentQueryOptions(),
     queryKey: queryKeys.events.list(),
@@ -68,8 +89,8 @@ export function EventsPage() {
     return { upcoming: upcomingRows, completed: completedRows };
   }, [events, searchQuery, selectedCountry, selectedCategory, onlyMine, profile?.id]);
 
-  // Em breve = nearest in the horizontal rail; Próximos Eventos always lists upcoming below.
-  const happeningSoon = upcoming.slice(0, 8);
+  // Em breve = nearest in the feed-style rail; Próximos Eventos always lists upcoming below.
+  const happeningSoonFeed = useMemo(() => upcoming.slice(0, 8).map(toFeedEvent), [upcoming]);
 
   return (
     <div className="ui-shell settings-shell pb-16">
@@ -114,14 +135,10 @@ export function EventsPage() {
             <div className="events-meetup-section-head">
               <h2>{t('eventsHappeningSoon') || t('upcomingEvents')}</h2>
             </div>
-            <div className="events-meetup-rail">
+            <div className="event-feed-rail" data-testid="events-happening-rail">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="events-meetup-card" aria-hidden>
-                  <Skeleton className="h-[10.5rem] w-full rounded-none" />
-                  <div className="events-meetup-body">
-                    <Skeleton className="h-4 w-48 max-w-full" />
-                    <Skeleton className="h-3 w-36 max-w-full" />
-                  </div>
+                <div key={i} className="event-feed-card" aria-hidden>
+                  <Skeleton className="absolute inset-0 h-full w-full rounded-[22px]" />
                 </div>
               ))}
             </div>
@@ -150,18 +167,16 @@ export function EventsPage() {
                   </Link>
                 )}
               </div>
-              {happeningSoon.length > 0 ? (
-                <div className="events-meetup-rail" data-testid="events-happening-rail">
-                  {happeningSoon.map((event, index) => (
-                    <EventsMeetupCard key={event.id} event={event} priority={index === 0} />
-                  ))}
-                  <EventsMeetupCreateCard />
-                </div>
-              ) : (
-                <div className="events-meetup-rail" data-testid="events-happening-rail">
-                  <EventsMeetupCreateCard />
-                </div>
-              )}
+              <EventFeedCard
+                events={happeningSoonFeed}
+                session={session}
+                priority
+                hideHeader
+                showCreateWhenEmpty
+                railTestId="events-happening-rail"
+                createGuide="events-create-rail"
+                className="mb-0"
+              />
             </section>
 
             <section>
