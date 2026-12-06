@@ -88,7 +88,7 @@ const MENU_ROW_PREVIEW = 5;
 /** Phone drawer: shortcuts rail + standalone rows + chevron footer (same pattern as Business). */
 function PhoneMenuBody({ isStaff, onNavigate }: { isStaff: boolean; onNavigate: () => void }) {
   const { t } = useAdsT();
-  const { account } = useAds();
+  const { account, markSignedOut } = useAds();
   const [theme] = useAdsTheme();
   const navigate = useNavigate();
   const [showMore, setShowMore] = useState(false);
@@ -159,7 +159,10 @@ function PhoneMenuBody({ isStaff, onNavigate }: { isStaff: boolean; onNavigate: 
           label={t('user.signOut')}
           onClick={() => {
             onNavigate();
-            void logout().finally(() => { window.location.assign('/'); });
+            void logout().finally(() => {
+              markSignedOut();
+              navigate('/', { replace: true });
+            });
           }}
         />
       </div>
