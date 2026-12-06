@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.375** |
-| **Name** | **Open lupa search spans the bar** |
+| **Version** | **1.0.376** |
+| **Name** | **Page headers sticky at profile level** |
 | **Declared** | 2026-12-06
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.376 — Page headers sticky at profile level
+
+- Every `.ui-bar` sticks with the same `top` as the profile toolbar (safe-area on phone; under the site navbar from 768px)
+- Navbar hide-on-scroll-down is Feed/Home only — all other page headers stay put while scrolling
 
 ## 1.0.375 — Open lupa search spans the bar
 

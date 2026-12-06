@@ -156,10 +156,15 @@
 }
 
 /* Sticky page bar: a control on each side, the title between them. The gutter
-   falls back so the bar also works on a page not yet wrapped in `.ui-page`. */
+   falls back so the bar also works on a page not yet wrapped in `.ui-page`.
+   Sticky `top` matches the profile toolbar (`.contact-profile-toolbar`): on a phone
+   the controls stay under the notch while stuck; from 768px the bar stops under the
+   fixed site navbar — same line the profile uses (`--contact-toolbar-top`). */
 .ui-bar {
+  /* Same formula as contactProfile.css `--contact-toolbar-top`. */
+  --ui-bar-sticky-top: max(0px, calc(env(safe-area-inset-top) - 10px));
   position: sticky;
-  top: 0;
+  top: var(--ui-bar-sticky-top);
   z-index: 20;
   display: flex;
   align-items: center;
@@ -174,6 +179,11 @@
   background: var(--ui-glass-bar);
   -webkit-backdrop-filter: blur(20px) saturate(1.8);
   backdrop-filter: blur(20px) saturate(1.8);
+}
+@media (min-width: 768px) {
+  .ui-bar {
+    --ui-bar-sticky-top: calc(2rem + env(safe-area-inset-top));
+  }
 }
 :is(#root, body) .ui-bar :is(h1, .ui-bar-title) {
   margin: 0;
