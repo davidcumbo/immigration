@@ -334,11 +334,16 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   const hideNavbar = isAuthPage || isCallRoute;
 
   const searchParams = new URLSearchParams(location.search);
-  const isChatOpenOnMobile = (location.pathname === '/messages' && searchParams.has('id')) ||
-                           location.pathname.startsWith('/chat-group');
-  // The messages inbox and chat draw their own bottom chrome (a floating search bar, the
-  // composer), so the platform's bottom bar stays off the whole route — not only once a
-  // conversation is open — and `main` stops reserving the space it would have taken.
+  // Conversation chat open: DM thread, or a group/event topic room. The collapsed
+  // footer FAB stays off those screens only (owner, 2026-12-06); inbox / group mast /
+  // every other page keeps it.
+  const isConversationChat =
+    (location.pathname === '/messages' && searchParams.has('id')) ||
+    (location.pathname.startsWith('/chat-group') && searchParams.has('topic'));
+  // Navbar still hides for the whole chat-group surface on a phone (its own cover bar).
+  const isChatOpenOnMobile =
+    (location.pathname === '/messages' && searchParams.has('id')) ||
+    location.pathname.startsWith('/chat-group');
   const isMessagesRoute = location.pathname === '/messages';
   // Shorts renders its own edge-to-edge `100dvh` video canvas and draws it BEHIND
   // the still-visible, floating (fixed-position) Navbar/BottomNav rather than boxed
@@ -379,8 +384,9 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           // Clears the fixed Sidebar: its own left offset plus its width, so the
           // content starts flush against the rail instead of under it.
           (!isAuthPage && !isCallRoute) && "md:pl-[296px] lg:pl-[392px]",
-          // Matches BottomNav (bottom 1.25rem + 44px pill + gap); grows with safe-area.
-          !isShortsRoute && !isMessagesRoute && !isChatOpenOnMobile && !isAuthPage && !isCallRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0",
+          // Matches collapsed BottomNav FAB (1.25rem + 44px circle + gap); grows with safe-area.
+          // Conversation chats leave the FAB off; Shorts / inbox / profile keep clearance.
+          !isConversationChat && !isAuthPage && !isCallRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative",
           // Not on Shorts: it is a fixed full-screen canvas, and easing its padding away
           // (the Navbar's 2rem, on the way in from another page) slid every control 32px
@@ -400,7 +406,7 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           </div>
         </main>
         {chrome && !isAuthPage && !isCallRoute && (
-          <div className={cn((isChatOpenOnMobile || isImmersiveTopRoute || isMessagesRoute) ? "hidden md:block" : "block")}>
+          <div className={cn(isConversationChat ? 'hidden' : 'block')}>
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}

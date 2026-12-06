@@ -294,34 +294,16 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
 export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
   const location = useLocation();
   const { t } = useLanguage();
-  const { addToast } = useToast();
   // The menu reads whether to show "Namoro & Amizade" when it opens; the press starts it.
   const prefetchDatingParticipating = usePrefetchDatingParticipating();
 
-  // Floating, but out of the way while reading — hides the instant the user
-  // scrolls down (into content), reappears immediately on any upward scroll,
-  // and always stays visible near the top so it's not hidden on first load.
-  // Direction-based rather than an idle timer: instant response either way,
-  // no waiting for scrolling to "stop" before it reacts.
-  const [isVisible, setIsVisible] = useState(true);
-  const lastScrollYRef = useRef(0);
-
+  // Collapsed by default into a bottom-left circle; tap expands the full footer
+  // pill (owner, 2026-12-06). Route changes fold it again so the next page starts
+  // clear. Conversation chats hide this component from App.tsx.
+  const [expanded, setExpanded] = useState(false);
   useEffect(() => {
-    const handleScroll = () => {
-      const currentY = window.scrollY;
-      const lastY = lastScrollYRef.current;
-      if (currentY < 80) {
-        setIsVisible(true);
-      } else if (currentY > lastY + 4) {
-        setIsVisible(false);
-      } else if (currentY < lastY - 4) {
-        setIsVisible(true);
-      }
-      lastScrollYRef.current = currentY;
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    setExpanded(false);
+  }, [location.pathname, location.search]);
 
   // No unread badge is rendered in this bar (see navItems below), so BottomNav
   // deliberately holds no unread state or subscription. It used to open its own
@@ -457,7 +439,7 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
       dragX.set(0);
       swipeArmedRef.current = false;
     };
-  }, [dragX]);
+  }, [dragX, expanded]);
 
   // A barra é toda feita de <Link>: sem isto, largar o dedo sobre um ícone no
   // fim do deslize navegava para essa página.
@@ -481,85 +463,135 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
     { icon: Menu, label: t('menu'), onClick: onMenuClick, onPointerDown: prefetchDatingParticipating },
   ];
 
-  // Shorts is a full-screen video surface, so the bar does not draw over it — it would
-  // float on top of someone's video and of the card's own action rail. Deliberately a
-  // RENDER guard rather than an early return above the hooks: every hook in this component
-  // still runs, so the rules of hooks hold and the scroll/pointer effects simply find no
-  // node. Leaving Shorts is the back arrow its own header draws over the video.
-  if (location.pathname.startsWith('/shorts')) return null;
+  const activeItem =
+    navItems.find((item) =>
+      item.path
+        ? location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+        : false,
+    ) ?? navItems[0];
+  const FabIcon = activeItem.icon;
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [expanded]);
 
   return (
-    <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-0 right-0 z-50 flex justify-center px-3 md:hidden pointer-events-none">
-      <motion.nav
-        ref={navRef}
-        animate={{ y: isVisible ? 0 : 24, opacity: isVisible ? 1 : 0 }}
-        transition={{ type: "spring", damping: 28, stiffness: 300 }}
-        onClickCapture={swallowClickAfterSwipe}
-        onDragStart={(e) => e.preventDefault()}
-        // pan-y: o browser fica com o scroll vertical e devolve-nos o
-        // horizontal. Sem isto o gesto lateral vira scroll da página e os
-        // pointermove nunca chegam. A barra não rola na horizontal de qualquer
-        // forma, por isso é seguro deixar sempre posto.
-        style={{ x: dragX, touchAction: 'pan-y' }}
-        className={cn(
-          // Phone footer pill: taller than the old 34px so the glyphs read heavier
-          // (owner, 2026-11-18). Full width less the wrapper's 12px — no `max-w-*`.
-          "ui-glass-float ui-glass-float--liquid h-[44px] w-full border rounded-full flex items-center justify-around px-3 select-none transition-colors",
-          swipeArmed ? "border-accent" : "border-border",
-          isVisible ? "pointer-events-auto" : "pointer-events-none"
-        )}
-      >
-        {navItems.map((item) => {
-          // A nested route is still its parent's destination — a shared Short opened at
-          // /shorts/:id is the Shorts tab, so the icon stays filled instead of leaving the
-          // bar looking like nowhere is selected. "/" is exempt by construction: nothing
-          // starts with "//".
-          const isActive = item.path
-            ? location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
-            : false;
-          const isHeart = item.path === '/relationships';
-
-          if (item.onClick) {
-            return (
-              <button
-                key={item.label}
-                onPointerDown={item.onPointerDown}
-                onClick={item.onClick}
-                aria-label={item.label}
-                className="grid h-10 w-10 place-items-center rounded-full transition-all active:scale-90 text-foreground/70 hover:bg-foreground/5"
-              >
-                <item.icon size={22} strokeWidth={2.5} />
-              </button>
-            );
-          }
-
-          return (
-            <Link
-              key={item.label}
-              to={item.path!}
-              aria-label={item.label}
-              aria-current={isActive ? 'page' : undefined}
+    <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-0 right-0 z-50 md:hidden pointer-events-none">
+      <AnimatePresence initial={false}>
+        {!expanded ? (
+          <motion.div
+            key="footer-fab"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.85 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+            className="pointer-events-auto absolute bottom-0 left-3"
+          >
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              aria-label={t('footerNavOpen')}
+              aria-expanded={false}
+              title={t('footerNavOpen')}
+              className="ui-control h-11 w-11"
+            >
+              <FabIcon size={22} strokeWidth={2.5} aria-hidden="true" className="fill-current" />
+            </button>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="footer-expanded"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+            className="pointer-events-auto absolute inset-x-0 bottom-0 flex justify-center px-3"
+          >
+            <button
+              type="button"
+              aria-label={t('footerNavClose')}
+              className="absolute inset-x-0 -top-[100vh] bottom-0 cursor-default"
+              onClick={() => setExpanded(false)}
+            />
+            <motion.nav
+              ref={navRef}
+              onClickCapture={swallowClickAfterSwipe}
+              onDragStart={(e) => e.preventDefault()}
+              // pan-y: o browser fica com o scroll vertical e devolve-nos o
+              // horizontal. Sem isto o gesto lateral vira scroll da página e os
+              // pointermove nunca chegam. A barra não rola na horizontal de qualquer
+              // forma, por isso é seguro deixar sempre posto.
+              style={{ x: dragX, touchAction: 'pan-y' }}
               className={cn(
-                // Touch target fills the 44px pill; glyph is 22px with a heavier stroke so
-                // the drawing reads more loaded than the old 18px outline.
-                "grid h-10 w-10 place-items-center rounded-full transition-all active:scale-90 relative",
-                isActive ? "text-foreground" : "text-foreground/70 hover:bg-foreground/5"
+                // Phone footer pill: taller than the old 34px so the glyphs read heavier
+                // (owner, 2026-11-18). Full width less the wrapper's 12px — no `max-w-*`.
+                'relative ui-glass-float ui-glass-float--liquid h-[44px] w-full border rounded-full flex items-center justify-around px-3 select-none transition-colors',
+                swipeArmed ? 'border-accent' : 'border-border',
               )}
             >
-              <item.icon
-                size={22}
-                strokeWidth={2.5}
-                className={cn(
-                  // The current destination is filled, the rest are outlines —
-                  // the same way the reference marks it.
-                  isActive && (isHeart ? "fill-current" : "fill-current"),
-                  !isActive && isHeart && "animate-pulse text-accent"
-                )}
-              />
-            </Link>
-          );
-        })}
-      </motion.nav>
+              {navItems.map((item) => {
+                // A nested route is still its parent's destination — a shared Short opened at
+                // /shorts/:id is the Shorts tab, so the icon stays filled instead of leaving the
+                // bar looking like nowhere is selected. "/" is exempt by construction: nothing
+                // starts with "//".
+                const isActive = item.path
+                  ? location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+                  : false;
+                const isHeart = item.path === '/relationships';
+
+                if (item.onClick) {
+                  return (
+                    <button
+                      key={item.label}
+                      onPointerDown={item.onPointerDown}
+                      onClick={() => {
+                        setExpanded(false);
+                        item.onClick?.();
+                      }}
+                      aria-label={item.label}
+                      className="grid h-10 w-10 place-items-center rounded-full transition-all active:scale-90 text-foreground/70 hover:bg-foreground/5"
+                    >
+                      <item.icon size={22} strokeWidth={2.5} />
+                    </button>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={item.label}
+                    to={item.path!}
+                    aria-label={item.label}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => setExpanded(false)}
+                    className={cn(
+                      // Touch target fills the 44px pill; glyph is 22px with a heavier stroke so
+                      // the drawing reads more loaded than the old 18px outline.
+                      'grid h-10 w-10 place-items-center rounded-full transition-all active:scale-90 relative',
+                      isActive ? 'text-foreground' : 'text-foreground/70 hover:bg-foreground/5',
+                    )}
+                  >
+                    <item.icon
+                      size={22}
+                      strokeWidth={2.5}
+                      className={cn(
+                        // The current destination is filled, the rest are outlines —
+                        // the same way the reference marks it.
+                        isActive && (isHeart ? 'fill-current' : 'fill-current'),
+                        !isActive && isHeart && 'animate-pulse text-accent',
+                      )}
+                    />
+                  </Link>
+                );
+              })}
+            </motion.nav>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
