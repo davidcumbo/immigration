@@ -32,7 +32,7 @@ describe('event meetup group chat (hidden CHAT DE EVENTO shell)', () => {
 
   it('hides the CHAT DE EVENTO shell from Meus Grupos', () => {
     expect(GROUPS).toContain('system_key');
-    expect(GROUPS).toContain('!group.system_key');
+    expect(GROUPS).toContain('if (!group?.id || group.system_key) continue');
   });
 
   it('wires Worker routes for ensure + inbox', () => {
