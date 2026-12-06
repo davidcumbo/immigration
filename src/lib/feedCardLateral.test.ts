@@ -21,10 +21,10 @@ describe('feed card lateral inset matches notifications on phone', () => {
   it('community/people suggestion rails use the 16px Notifications chrome inset', () => {
     const community = read('src/components/CommunitySuggestions.tsx');
     const people = read('src/components/PeopleSuggestions.tsx');
+    const inset = read('src/lib/feedSideInset.ts');
     expect(community).toContain('FEED_SUGGESTION_INSET_X');
     expect(people).toContain('FEED_SUGGESTION_INSET_X');
-    expect(community).toContain('px-4 sm:px-0');
-    expect(people).toContain('px-4 sm:px-0');
+    expect(inset).toContain("FEED_SUGGESTION_INSET_X = 'px-4 sm:px-0'");
     expect(community).not.toContain('px-0 pb-1');
     expect(people).not.toContain('px-0 pb-1');
   });
