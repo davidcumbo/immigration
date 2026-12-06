@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BadgeCheck, BookOpen, CheckCircle2, ChevronRight, Circle,
-  Globe2, HeartHandshake, Megaphone, MessageSquare, Package, Search, Settings, Star, Wallet,
+  BadgeCheck, BookOpen, Calendar, CheckCircle2, ChevronRight, Circle,
+  Globe2, HeartHandshake, Megaphone, MessageSquare, Package, Search, Settings, Star, Users, Wallet,
 } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -157,6 +157,16 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
   const ratingLabel = stats?.rating == null
     ? null
     : new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(stats.rating);
+  const confirmedShare = stats && stats.bookings_total > 0
+    ? (stats.bookings_approved / stats.bookings_total) * 100
+    : 0;
+  const funnel = [
+    { key: 'followers', label: t('hubFunnelFollowers'), value: stats?.followers ?? 0, icon: Users },
+    { key: 'clients', label: t('hubFunnelClients'), value: stats?.distinct_clients ?? 0, icon: Users },
+    { key: 'bookings', label: t('hubFunnelBookings'), value: stats?.bookings_total ?? 0, icon: Calendar },
+    { key: 'approved', label: t('hubFunnelApproved'), value: stats?.bookings_approved ?? 0, icon: CheckCircle2 },
+  ] as const;
+  const funnelTop = funnel[0].value || 1;
   const revenue = money?.currencyTotals ?? [];
   const main = revenue[0];
 
@@ -542,6 +552,60 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
                     {t('hubReviews')}
                   </p>
                 </>
+              )}
+            </div>
+
+            {/* Before Última publicação: confirm-rate + funnel (not repeated elsewhere on home). */}
+            <div className="dash-card dash-creator-analytics-card">
+              <div className="dash-card-head">
+                <div className="dash-min0">
+                  <h3 className="dash-card-title">{t('hubDashConfirmRate')}</h3>
+                  {stats ? (
+                    <p className="dash-card-desc dash-muted-text">
+                      {number(stats.bookings_approved)} / {number(stats.bookings_total)}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              {analytics.isPending || !stats ? (
+                <div className="dash-skeleton" style={{ height: 80 }} />
+              ) : (
+                <div className="flex items-center gap-4">
+                  <DashRing value={confirmedShare} label={`${Math.round(confirmedShare)}%`} />
+                  <ul className="dash-rows min-w-0 flex-1">
+                    <li className="dash-row">
+                      <span className="dash-row-main dash-row-title">{t('hubFunnelApproved')}</span>
+                      <span className="dash-chip dash-chip--good">{number(stats.bookings_approved)}</span>
+                    </li>
+                    <li className="dash-row">
+                      <span className="dash-row-main dash-row-title">{t('bookingStatusPending')}</span>
+                      <span className="dash-chip dash-chip--accent">{number(stats.bookings_pending)}</span>
+                    </li>
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            <div className="dash-card dash-creator-analytics-card">
+              <div className="dash-card-head">
+                <h3 className="dash-card-title">{t('hubFunnel')}</h3>
+              </div>
+              {analytics.isPending ? (
+                <div className="dash-skeleton" style={{ height: 160 }} />
+              ) : (
+                <ul className="dash-rows">
+                  {funnel.map((step) => {
+                    const Icon = step.icon;
+                    return (
+                      <li key={step.key} className="dash-row hubd-offer-step">
+                        <Icon className="h-4 w-4 shrink-0 dash-muted-text" aria-hidden="true" />
+                        <span className="dash-row-main dash-row-title">{step.label}</span>
+                        <span className="dash-row-value">{number(step.value)}</span>
+                        <DashMeter value={step.value} max={funnelTop} label={step.label} />
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </div>
           </div>

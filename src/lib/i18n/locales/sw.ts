@@ -4518,6 +4518,7 @@ const sw: Record<string, string> = {
   "hubCreatorEarnings": "Mapato ya watayarishi",
   "hubCreatorEarningsHint": "Kupata PanfiloCoins kutokana na maudhui (machapisho, Shorts, miongozo) bado hakupo. Kutakapokuwepo, kiasi kinachosubiri na kinachopatikana kitaonekana hapa — hakuna kinachokadiriwa kwa sasa.",
   "hubAnalyticsDesc": "Vipimo tu ambavyo jukwaa linavipima kweli leo.",
+  "hubAnalyticsOnHome": "Vipimo vya uchambuzi viko kwenye paneli kuu — fungua Muhtasari ili uone.",
   "hubFunnel": "Njia ya kuwa mteja",
   "hubFunnelFollowers": "Wandani",
   "hubFunnelClients": "Wateja",

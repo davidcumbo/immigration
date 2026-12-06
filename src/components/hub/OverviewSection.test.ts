@@ -218,7 +218,14 @@ describe('the Creator Dashboard shell', () => {
     expect(host.querySelector('.dash-creator-metric--pending')?.textContent).toContain('bookingStatusPending');
     expect(host.textContent).toContain('hubBookingsByMonth');
     expect(host.textContent).toContain('hubRating');
+    expect(host.textContent).toContain('hubDashConfirmRate');
+    expect(host.textContent).toContain('hubFunnel');
     expect(host.querySelector('.dash-creator-analytics-extra .dash-bars')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-analytics-extra .dash-ring')).not.toBeNull();
+    // Before Última publicação / Content.
+    const extra = host.querySelector('.dash-creator-analytics-extra');
+    const content = host.querySelector('#hub-creator-content');
+    expect(extra && content && Boolean(extra.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(host.querySelector('.dash-creator-content')).not.toBeNull();
     expect(host.querySelectorAll('.dash-creator-stack-card')).toHaveLength(3);
     expect(host.querySelector('.dash-creator-latest-foot')).not.toBeNull();

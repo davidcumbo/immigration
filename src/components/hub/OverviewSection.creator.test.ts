@@ -64,9 +64,15 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('bookingStatusPending');
     expect(overview).toContain('hubBookingsByMonth');
     expect(overview).toContain('hubRating');
+    expect(overview).toContain('hubDashConfirmRate');
+    expect(overview).toContain('hubFunnel');
     expect(overview).toContain('DashBars');
     expect(overview).toContain('DashMeter');
     expect(overview).toContain('monthBars');
+    expect(overview).toContain('confirmedShare');
+    expect(overview).toContain('funnelTop');
+    // Keep the block before Última publicação (content section).
+    expect(overview.indexOf('dash-creator-analytics-extra')).toBeLessThan(overview.indexOf('hub-creator-content'));
     expect(css).toContain('.dash-creator-analytics-extra');
     expect(css).toContain('.dash-creator-metric--pending');
   });
