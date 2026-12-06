@@ -38,4 +38,11 @@ describe('feed card lateral inset matches posts on phone', () => {
     expect(shell).toContain("page: 'max-w-6xl mx-auto px-1 sm:px-4");
     expect(shell).toContain("list: '-mx-1 flex min-w-0 flex-col gap-[14px]");
   });
+
+  it('event detail cancels the shell gutter on phone so cards match feed posts', () => {
+    const css = read('src/pages/eventDetail.css');
+    expect(css).toMatch(/\.ev-detail \{[^}]*margin-inline:\s*calc\(-1 \* var\(--ui-gutter/);
+    expect(css).not.toMatch(/\.ev-detail \{[^}]*padding:\s*0\.5rem 1rem 2rem/);
+    expect(css).toMatch(/\.ev-detail \{[^}]*padding:\s*0\.5rem 0 2rem/);
+  });
 });
