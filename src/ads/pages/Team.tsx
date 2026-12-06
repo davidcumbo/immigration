@@ -81,7 +81,7 @@ export function Team() {
                       <td className="text-xs">{t('team.himmihAccount')} · <span className="font-mono">{m.user_id.slice(0, 8)}</span></td>
                       <td>
                         {editable ? (
-                          <select className="ads-select h-8 w-48" value={m.role} disabled={busy} aria-label={t('team.roleFor', { name: m.name || t('team.member') })}
+                          <select className="ads-select h-8 w-full max-w-[12rem]" value={m.role} disabled={busy} aria-label={t('team.roleFor', { name: m.name || t('team.member') })}
                             onChange={(e) => run(() => rpc('ads_set_member_role', { p_account_id: account.id, p_user_id: m.user_id, p_role: e.target.value }), t('team.roleUpdated'))}>
                             {assignable.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
                           </select>

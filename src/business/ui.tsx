@@ -210,7 +210,7 @@ export function EmptyState({ title, body, action, icon }: { title: string; body?
 export function Field({ label, hint, children, htmlFor, required = false }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string; required?: boolean }) {
   const { t } = useBusinessT();
   return (
-    <div>
+    <div className="biz-field min-w-0 max-w-full">
       <label className="biz-label" htmlFor={htmlFor}>
         {label}{required && <span className="sr-only"> ({t('common.required')})</span>}{required && <span aria-hidden="true"> *</span>}
       </label>
@@ -333,7 +333,7 @@ export function Dialog({ open, title, onClose, children, footer, side = false }:
           <h2 id={titleId} className="min-w-0 truncate text-sm font-bold text-biz-text">{title}</h2>
           <button type="button" className="biz-icon-btn shrink-0" onClick={onClose} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden="true" /></button>
         </div>
-        <div ref={body} className="biz-modal-body min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3 sm:p-4">{children}</div>
+        <div ref={body} className="biz-modal-body min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto overscroll-contain p-3 sm:p-4">{children}</div>
         {footer && (
           <div className="biz-modal-footer flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t border-biz-border px-3 py-3 sm:px-4">
             {footer}

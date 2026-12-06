@@ -67,7 +67,7 @@ function PlanEditor({ plan, isNew, onClose, onSaved }: { plan: AdminPlan; isNew:
           icon="check"
         />
       </>}>
-      <form id="biz-plan-editor" onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+      <form id="biz-plan-editor" onSubmit={save} className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         {isNew && (
           <Field label={t('admin.plans.code')} htmlFor="biz-plan-code" hint={t('admin.plans.codeHint')} required>
             <input id="biz-plan-code" className="biz-input" value={draft.code} maxLength={31} required onChange={(e) => set({ code: e.target.value.toLowerCase() })} />
@@ -216,7 +216,7 @@ function GrantPlan({ plans, onDone }: { plans: AdminPlan[]; onDone(): void }) {
         )
       )}
       {picked && (
-        <form onSubmit={grant} className="mt-4 grid gap-4 sm:grid-cols-2">
+        <form onSubmit={grant} className="mt-4 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <p className="text-sm font-bold text-biz-text sm:col-span-2">{picked.name}</p>
           <Field label={t('admin.plans.plan')} htmlFor="biz-grant-plan">
             <select id="biz-grant-plan" className="biz-select" value={planCode} onChange={(e) => setPlanCode(e.target.value)}>

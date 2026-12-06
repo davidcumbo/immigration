@@ -161,7 +161,7 @@ function AddFundsDialog({ open, onClose, accountId, currency, min, max, suggeste
               ))}
             </div>
             <Field label={t('billing.amountLabel', { currency })} htmlFor="deposit-amount" hint={t('billing.amountHint', { min: formatMoney(min, currency), max: formatMoney(max, currency) })}>
-              <input id="deposit-amount" className="ads-input w-48" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <input id="deposit-amount" className="ads-input w-full max-w-xs" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </Field>
           </>
         )}

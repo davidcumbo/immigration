@@ -136,7 +136,7 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, banner, dest
           icon="check"
         />
       </>}>
-      <form id="relocation-case-form" className="flex flex-col gap-4" onSubmit={submit} noValidate>
+      <form id="relocation-case-form" className="flex w-full min-w-0 max-w-full flex-col gap-4" onSubmit={submit} noValidate>
         {banner}
         <Field
           label={t('relocation.field.employeeName')}
@@ -157,7 +157,7 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, banner, dest
         <Field label={t('relocation.field.roleTitle')} htmlFor="rc-role">
           <input id="rc-role" className="biz-input" value={input.role_title} maxLength={120} autoComplete="off" onChange={(e) => set('role_title', e.target.value)} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('relocation.field.originCountry')} htmlFor="rc-origin">
             <select id="rc-origin" className="biz-select" value={input.origin_country} onChange={(e) => set('origin_country', e.target.value)}>
               <option value="">{t('relocation.field.noCountry')}</option>
@@ -171,7 +171,7 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, banner, dest
             </select>
           </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('relocation.field.destinationCity')} htmlFor="rc-city">
             <input id="rc-city" className="biz-input" value={input.destination_city} maxLength={120} autoComplete="off" onChange={(e) => set('destination_city', e.target.value)} />
           </Field>
@@ -179,7 +179,7 @@ export function CaseForm({ open, title, initial, onClose, onSubmit, banner, dest
             <input id="rc-date" type="date" className="biz-input" value={input.target_date} onChange={(e) => set('target_date', e.target.value)} />
           </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('relocation.field.budget')} htmlFor="rc-budget" hint={t('relocation.field.budgetHint')}>
             <input id="rc-budget" type="number" min={0} step="0.01" className="biz-input" value={input.budget_amount ?? ''} inputMode="decimal"
               onChange={(e) => set('budget_amount', e.target.value === '' ? null : Number(e.target.value))} />

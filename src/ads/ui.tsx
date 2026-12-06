@@ -198,7 +198,7 @@ export function EmptyState({ title, body, action, icon }: { title: string; body?
 
 export function Field({ label, hint, children, htmlFor }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string }) {
   return (
-    <div>
+    <div className="ads-field min-w-0 max-w-full">
       <label className="ads-label" htmlFor={htmlFor}>{label}</label>
       {children}
       {hint && <p className="ads-hint">{hint}</p>}
@@ -339,7 +339,7 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
           <h2 id={titleId} className="min-w-0 truncate text-sm font-bold text-ads-text">{title}</h2>
           <button type="button" className="ads-icon-btn shrink-0" onClick={onClose} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden="true" /></button>
         </div>
-        <div ref={body} className="ads-modal-body min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3 sm:p-4">{children}</div>
+        <div ref={body} className="ads-modal-body min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto overscroll-contain p-3 sm:p-4">{children}</div>
         {footer && (
           <div className="ads-modal-footer flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t border-ads-border px-3 py-3 sm:px-4">
             {footer}

@@ -189,7 +189,7 @@ function PageLinkCard({ org, onChanged }: { org: OrganizationDetail; onChanged()
         </div>
       ) : pages.data && pages.data.length > 0 ? (
         <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-[14rem] flex-1">
+          <div className="min-w-0 max-w-full flex-1 sm:min-w-[14rem]">
             <Field label={t('settings.choosePage')} htmlFor="biz-page">
               <select id="biz-page" className="biz-select" value={choice} onChange={(e) => setChoice(e.target.value)}>
                 <option value="">{t('form.choose')}</option>

@@ -56,7 +56,7 @@ function ScheduleDialog({ open, onClose, onDone, applicationId }: { open: boolea
         <Field label={t('talent.field.when')} htmlFor="int-when" required>
           <input id="int-when" className="biz-input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('talent.field.duration')} htmlFor="int-duration">
             <select id="int-duration" className="biz-select" value={duration} onChange={(e) => setDuration(e.target.value)}>
               {[15, 30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{t('talent.minutes', { count: m })}</option>)}

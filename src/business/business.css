@@ -340,7 +340,11 @@ body {
   .biz-input,
   .biz-select,
   .biz-textarea {
+    display: block;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     background: var(--biz-surface-2);
     border: 1px solid var(--biz-border);
     border-radius: 12px;
@@ -349,7 +353,23 @@ body {
     height: 2.5rem;
     font-size: calc(0.8125rem * var(--a11y-text, 1));
   }
-  .biz-textarea { height: auto; padding: 0.6rem 0.85rem; }  .biz-select { padding-right: 2rem; }
+  .biz-textarea { height: auto; padding: 0.6rem 0.85rem; resize: vertical; }
+  /* Long <option> labels must not stretch the control past its column. */
+  .biz-select {
+    padding-right: 2rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .biz-input[type="date"],
+  .biz-input[type="datetime-local"],
+  .biz-input[type="time"],
+  .biz-input[type="month"],
+  .biz-input[type="week"],
+  .biz-input[type="number"] {
+    min-width: 0;
+    max-width: 100%;
+  }
   .biz-input:focus,
   .biz-select:focus,
   .biz-textarea:focus { border-color: var(--biz-accent); outline: none; box-shadow: 0 0 0 1px var(--biz-accent); }
@@ -978,6 +998,56 @@ body {
 .biz-panel {
   min-width: 0;
   max-width: 100%;
+}
+
+/*
+ * Form / field / card contract (Business never loads social index.css).
+ * Native selects with long options and date fields otherwise blow past the
+ * column, and a finger swipe can pan the sheet sideways.
+ */
+#root form,
+.biz-modal-body form,
+.biz-card form {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#root form :where(fieldset, input, textarea, select, button),
+.biz-modal-body form :where(fieldset, input, textarea, select, button),
+.biz-card form :where(fieldset, input, textarea, select, button) {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#root form :where(.grid, .flex) > *,
+.biz-modal-body form :where(.grid, .flex) > *,
+.biz-card form :where(.grid, .flex) > *,
+.biz-field {
+  min-width: 0;
+  max-width: 100%;
+}
+.biz-modal-body {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+.biz-modal-body :where(img, video, canvas, iframe, table, pre) {
+  max-width: 100%;
+}
+.biz-hint {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 639px) {
+  #root form :where(
+    [class~="grid-cols-2"],
+    [class~="grid-cols-3"],
+    [class~="grid-cols-4"]
+  ):not([data-form-columns="keep"]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }
 
 /* ── The first-visit guide (src/guide/guide.css) in HIMMIH Business's colours ─────────────────────────

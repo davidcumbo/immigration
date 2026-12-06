@@ -333,7 +333,11 @@ body {
   .ads-input,
   .ads-select,
   .ads-textarea {
+    display: block;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     background: var(--ads-surface-2);
     border: 1px solid var(--ads-border);
     border-radius: 12px;
@@ -342,8 +346,23 @@ body {
     height: 2.25rem;
     font-size: calc(0.8125rem * var(--a11y-text, 1));
   }
-  .ads-textarea { height: auto; padding: 0.5rem 0.7rem; }
-  .ads-select { padding-right: 2rem; }
+  .ads-textarea { height: auto; padding: 0.5rem 0.7rem; resize: vertical; }
+  /* Long <option> labels must not stretch the control past its column. */
+  .ads-select {
+    padding-right: 2rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ads-input[type="date"],
+  .ads-input[type="datetime-local"],
+  .ads-input[type="time"],
+  .ads-input[type="month"],
+  .ads-input[type="week"],
+  .ads-input[type="number"] {
+    min-width: 0;
+    max-width: 100%;
+  }
   .ads-input:focus,
   .ads-select:focus,
   .ads-textarea:focus { border-color: var(--ads-accent); outline: none; box-shadow: 0 0 0 1px var(--ads-accent); }
@@ -624,4 +643,54 @@ body {
 .ads-panel {
   min-width: 0;
   max-width: 100%;
+}
+
+/*
+ * Form / field / card contract (Ads never loads social index.css).
+ * Native selects with long options and date fields otherwise blow past the
+ * column, and a finger swipe can pan the sheet sideways.
+ */
+#root form,
+.ads-modal-body form,
+.ads-card form {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#root form :where(fieldset, input, textarea, select, button),
+.ads-modal-body form :where(fieldset, input, textarea, select, button),
+.ads-card form :where(fieldset, input, textarea, select, button) {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#root form :where(.grid, .flex) > *,
+.ads-modal-body form :where(.grid, .flex) > *,
+.ads-card form :where(.grid, .flex) > *,
+.ads-field {
+  min-width: 0;
+  max-width: 100%;
+}
+.ads-modal-body {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+.ads-modal-body :where(img, video, canvas, iframe, table, pre) {
+  max-width: 100%;
+}
+.ads-hint {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 639px) {
+  #root form :where(
+    [class~="grid-cols-2"],
+    [class~="grid-cols-3"],
+    [class~="grid-cols-4"]
+  ):not([data-form-columns="keep"]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }

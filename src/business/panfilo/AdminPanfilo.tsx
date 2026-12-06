@@ -62,7 +62,7 @@ function PackEditor({ pack, isNew, onClose, onSaved }: { pack: AdminPack; isNew:
           icon="check"
         />
       </>}>
-      <form id="biz-pack-editor" onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+      <form id="biz-pack-editor" onSubmit={save} className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={t('admin.panfilo.packCode')} htmlFor="biz-pack-code" hint={t('admin.plans.codeHint')}>
           <input id="biz-pack-code" className="biz-input" value={draft.code} maxLength={31} disabled={!isNew} required onChange={(e) => set({ code: e.target.value.toLowerCase() })} />
         </Field>
@@ -196,7 +196,7 @@ function GrantCredits({ onDone }: { onDone(): void }) {
         )
       )}
       {picked && (
-        <form onSubmit={grant} className="mt-4 grid gap-4 sm:grid-cols-2">
+        <form onSubmit={grant} className="mt-4 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <p className="text-sm font-bold text-biz-text sm:col-span-2">{picked.name}</p>
           <Field label={t('admin.panfilo.packCredits')} htmlFor="biz-grant-credits">
             <input id="biz-grant-credits" className="biz-input" type="number" min={1} max={10000000} step={100} value={credits} onChange={(e) => setCredits(Number(e.target.value))} />
