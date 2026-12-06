@@ -541,6 +541,19 @@ function ToolPanel({
             <Row icon={DollarSign} title={t('relocation.panel.budgetCard')} value={money(spentTotal, currency)} onOpen={() => onOpenScreen('budget')} />
             <Row icon={FileText} title={t('relocation.journeyActivity')} value={String(dashboard.activity.length)} onOpen={() => onOpenScreen('activity')} />
           </CardShell>
+          {pendingTasks.length > 0 ? (
+            <CardShell flush>
+              <div className="biz-journey-section-label">{t('relocation.panel.nextTasks')}</div>
+              {pendingTasks.slice(0, 5).map((task) => (
+                <div key={task.id} className="biz-journey-row" data-task-id={task.id}>
+                  <span className="biz-journey-main">
+                    <span className="biz-journey-title">{task.title}</span>
+                    <span className="biz-journey-desc">{taskMeta(task)}</span>
+                  </span>
+                </div>
+              ))}
+            </CardShell>
+          ) : null}
         </section>
         {dashboard.assessment ? (
           <section>

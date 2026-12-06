@@ -2047,6 +2047,7 @@ const en: Record<string, string> = {
   'relocation.panel.tasksLiveInPlan': 'Tasks live in the Relocação plan.',
   'relocation.panel.notesUpdated': 'Notes updated',
   'relocation.panel.snapshotAt': 'Panel snapshot',
+  'relocation.panel.nextTasks': 'Next tasks',
   'relocation.panel.tools': 'Your tools',
   'relocation.panel.readiness': 'Profile readiness for AI',
   'relocation.panel.readinessMore': 'Fill in more fields for a more accurate AI analysis.',

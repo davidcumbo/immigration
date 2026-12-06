@@ -2042,6 +2042,7 @@ const pt: Record<string, string> = {
   'relocation.panel.tasksLiveInPlan': 'As tarefas ficam no plano de Relocação.',
   'relocation.panel.notesUpdated': 'Notas atualizadas',
   'relocation.panel.snapshotAt': 'Instantâneo do painel',
+  'relocation.panel.nextTasks': 'Próximas tarefas',
   'relocation.panel.tools': 'As tuas ferramentas',
   'relocation.panel.readiness': 'Prontidão do Perfil para IA',
   'relocation.panel.readinessMore': 'Preencha mais campos para uma análise de IA mais precisa.',

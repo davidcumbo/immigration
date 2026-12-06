@@ -2049,6 +2049,7 @@ const sw: Record<string, string> = {
   'relocation.panel.tasksLiveInPlan': 'Kazi ziko katika mpango wa Relocação.',
   'relocation.panel.notesUpdated': 'Madokezo yamesasishwa',
   'relocation.panel.snapshotAt': 'Picha ya paneli',
+  'relocation.panel.nextTasks': 'Kazi zijazo',
   'relocation.panel.tools': 'Zana zako',
   'relocation.panel.readiness': 'Utayari wa wasifu kwa AI',
   'relocation.panel.readinessMore': 'Jaza sehemu zaidi kwa uchambuzi sahihi zaidi wa AI.',
