@@ -212,14 +212,18 @@ describe('the Creator Dashboard shell', () => {
     expect(host.querySelectorAll('.dash-creator-week-item')).toHaveLength(3);
     expect(host.textContent).toContain('hubCreatorWeekBookings');
     expect(host.querySelector('.dash-creator-week')?.textContent).not.toContain('comments');
-    // Period metrics (4) + Pending from Análises (1) — Views/Engagement/Companions not duplicated below.
-    expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(5);
+    // Period metrics only (4) — Pending is a funnel row, not a standalone card.
+    expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(4);
     expect(host.querySelector('.dash-creator-analytics-extra')).not.toBeNull();
-    expect(host.querySelector('.dash-creator-metric--pending')?.textContent).toContain('bookingStatusPending');
+    expect(host.querySelector('.dash-creator-metric--pending')).toBeNull();
+    expect(host.querySelector('.dash-creator-profile-name')?.querySelector('svg.verified-badge')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-rating')?.textContent).toMatch(/hubReviews/);
+    expect(host.querySelector('.dash-creator-followers')).toBeNull();
     expect(host.textContent).toContain('hubBookingsByMonth');
-    expect(host.textContent).toContain('hubRating');
+    expect(host.querySelector('.dash-creator-analytics-extra')?.textContent).not.toContain('hubRating');
     expect(host.textContent).toContain('hubDashConfirmRate');
     expect(host.textContent).toContain('hubFunnel');
+    expect(host.querySelector('.dash-creator-analytics-extra')?.textContent).not.toContain('hubFunnelFollowers');
     expect(host.querySelector('.dash-creator-analytics-extra .dash-bars')).not.toBeNull();
     expect(host.querySelector('.dash-creator-analytics-extra .dash-ring')).not.toBeNull();
     // Before Última publicação / Content.
@@ -240,6 +244,17 @@ describe('the Creator Dashboard shell', () => {
     expect(host.textContent).toContain('€');
     // 4 bookings this month against 2 the month before → +100% on the Analytics delta.
     expect(host.textContent).toContain('↑ 100%');
+  });
+
+  it('opens My Page when the specialist name at the top is pressed', async () => {
+    mocks.fetchHubOverview.mockResolvedValue(OVERVIEW);
+    mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
+    const onNavigate = vi.fn();
+    await renderOverview(onNavigate);
+    act(() => {
+      host.querySelector('.dash-creator-profile-name')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onNavigate).toHaveBeenCalledWith('mypage');
   });
 
   it('still shows the tools when analytics and revenue cannot be read', async () => {

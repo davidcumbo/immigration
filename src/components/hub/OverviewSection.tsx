@@ -160,8 +160,8 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
   const confirmedShare = stats && stats.bookings_total > 0
     ? (stats.bookings_approved / stats.bookings_total) * 100
     : 0;
+  // Companheiros stay in period metrics / content stack — not under the name and not in this funnel.
   const funnel = [
-    { key: 'followers', label: t('hubFunnelFollowers'), value: stats?.followers ?? 0, icon: Users },
     { key: 'clients', label: t('hubFunnelClients'), value: stats?.distinct_clients ?? 0, icon: Users },
     { key: 'bookings', label: t('hubFunnelBookings'), value: stats?.bookings_total ?? 0, icon: Calendar },
     { key: 'approved', label: t('hubFunnelApproved'), value: stats?.bookings_approved ?? 0, icon: CheckCircle2 },
@@ -400,16 +400,26 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
         <div className="dash-creator-profile">
           <Avatar src={business.logo_url ?? ''} className="dash-photo" />
           <div className="dash-creator-profile-copy">
-            <button type="button" className="dash-creator-profile-name" onClick={() => navigate(publicHref)}>
-              {displayName}
+            <button type="button" className="dash-creator-profile-name" onClick={() => onNavigate('mypage')}>
+              <span>{displayName}</span>
+              {business.is_verified && (
+                <VerifiedBadge size={16} label={t('verified') || 'Verificado'} />
+              )}
               <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
-            <p className="dash-creator-followers">
-              {stats ? `${number(stats.followers)} ${t('hubFunnelFollowers').toLowerCase()}` : skeleton}
-              {business.is_verified && (
-                <span className="ml-2 inline-flex align-middle">
-                  <VerifiedBadge size={13} />
-                </span>
+            <p className="dash-creator-rating">
+              {analytics.isPending ? (
+                skeleton
+              ) : (
+                <>
+                  <Star className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{ratingLabel ?? '—'}</span>
+                  <span className="dash-creator-rating-sep" aria-hidden="true">·</span>
+                  <span>
+                    {number(stats?.reviews_count ?? 0)}{' '}
+                    {t('hubReviews')}
+                  </span>
+                </>
               )}
             </p>
           </div>
@@ -505,16 +515,10 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
             ))}
           </div>
 
-          {/* Análises tools that were only on the dedicated page — Pending, Marcações/mês, Avaliação.
-              Views / Interação / Companheiros already live in the period metrics above: do not repeat them. */}
+          {/* Análises tools on the main panel — Marcações/mês, Avaliação, confirm-rate, funnel.
+              Views / Interação / Companheiros already live in the period metrics above: do not repeat them.
+              Pending stays only as a funnel row (not a standalone card above Marcações por mês). */}
           <div className="dash-creator-analytics-extra">
-            <div className={`dash-creator-metric dash-creator-metric--pending${stats && stats.bookings_pending > 0 ? ' is-accent' : ''}`}>
-              <p className="dash-creator-metric-label">{t('bookingStatusPending')}</p>
-              {stats ? (
-                <p className="dash-creator-metric-value">{number(stats.bookings_pending)}</p>
-              ) : skeleton}
-            </div>
-
             <div className="dash-card dash-creator-analytics-card">
               <div className="dash-card-head">
                 <h3 className="dash-card-title">{t('hubBookingsByMonth')}</h3>
@@ -536,25 +540,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
               )}
             </div>
 
-            <div className="dash-card dash-creator-analytics-card">
-              <div className="dash-card-head">
-                <h3 className="dash-card-title">{t('hubRating')}</h3>
-              </div>
-              {analytics.isPending ? (
-                skeleton
-              ) : (
-                <>
-                  <p className="dash-figure">{ratingLabel ?? '—'}</p>
-                  <DashMeter value={stats?.rating ?? 0} max={5} label={t('hubRating')} />
-                  <p className="dash-card-desc dash-muted-text">
-                    {stats?.reviews_count ?? 0}{' '}
-                    {t('hubReviews')}
-                  </p>
-                </>
-              )}
-            </div>
-
-            {/* Before Última publicação: confirm-rate + funnel (not repeated elsewhere on home). */}
+            {/* Before Última publicação: confirm-rate + funnel (rating sits under the specialist name). */}
             <div className="dash-card dash-creator-analytics-card">
               <div className="dash-card-head">
                 <div className="dash-min0">
