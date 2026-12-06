@@ -10,9 +10,9 @@
    class — `body .ui-page [class*="rounded-"]` — so the cover, the logo and the tile skeletons here are
    plain divs: a `rounded-sm` Skeleton would out-rank the radii below.) */
 
-/* ── the bar over the cover: transparent while the name is still on the page, glass once it is under it.
-   Its title is centred on the bar itself (out of the flow), so the right-hand capsule can be exactly as wide
-   as its controls and the bar stays 58px tall — the height the cover is pulled up by. */
+/* ── the bar over the cover: transparent while the name is still on the page, topic-header frost
+   once the name is under it. Title is centred out of the flow; right-hand controls are individual
+   round glass (same as the topic chat header), and the bar stays 58px tall. */
 body .ui-bar.org-bar { transition: background-color 160ms ease; }
 body .ui-bar.org-bar.org-bar--quiet {
   background: transparent;
