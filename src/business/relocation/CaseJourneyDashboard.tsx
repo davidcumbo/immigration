@@ -555,6 +555,32 @@ function ToolPanel({
             </CardShell>
           ) : null}
         </section>
+        <section>
+          <Heading>{t('relocation.journeyDocuments')}</Heading>
+          <CardShell flush>
+            <ValueRow label={t('relocation.panel.docsUploaded')} value={`${docs.uploaded}/${docs.total}`} />
+            <ValueRow label={t('relocation.panel.docsApproved')} value={String(docs.approved)} accent />
+            <ValueRow label={t('relocation.panel.docsPending')} value={String(docs.pending)} />
+            {docs.needs_correction > 0 ? (
+              <ValueRow label={t('relocation.panel.docsNeedsCorrection')} value={String(docs.needs_correction)} />
+            ) : null}
+            {docs.items[0] ? (
+              <div className="biz-journey-row" data-doc-id={docs.items[0].id}>
+                <span className="biz-journey-main">
+                  <span className="biz-journey-title">{docs.items[0].title}</span>
+                  <span className="biz-journey-desc">
+                    {[
+                      docs.items[0].uploaded ? t('relocation.panel.docUploaded') : t('relocation.panel.docMissing'),
+                      docs.items[0].ai_verified ? t('relocation.panel.docVerified') : null,
+                    ].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+              </div>
+            ) : (
+              <EmptyLine text={t('relocation.journeyDocumentsEmpty')} />
+            )}
+          </CardShell>
+        </section>
         {dashboard.assessment ? (
           <section>
             <Heading>{t('relocation.journeyAssessment')}</Heading>
