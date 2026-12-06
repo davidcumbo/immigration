@@ -23,7 +23,8 @@
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
-  padding: 0 1rem 0.25rem;
+  /* Same lateral approach as PostCard on the phone feed (list -mx-1 → edge). */
+  padding: 0 0 0.25rem;
   scrollbar-width: none;
 }
 .event-feed-rail::-webkit-scrollbar {
