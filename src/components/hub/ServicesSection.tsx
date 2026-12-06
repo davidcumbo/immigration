@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Package, Plus, Video } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
@@ -98,12 +98,24 @@ export function ServicesSection() {
   const { user } = useAuth();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const viewerId = user?.id ?? '';
   const [editor, setEditor] = useState<{ service: ServiceOwner | null } | null>(null);
   const [removing, setRemoving] = useState<ServiceOwner | null>(null);
   const accompanyRel = useAccompanyRelationship(viewerId || null, 'hub-services', { includeCounts: Boolean(viewerId) });
   const canCreateService = hasCompanionsForServiceCreate(accompanyRel.companionCount);
   const locale = localeTag(language);
+
+  // Conteúdo → "Criar serviço" lands with ?create=1; open the editor once, then clear the flag.
+  // Wait until companion counts resolve so a still-loading gate does not drop the intent.
+  useEffect(() => {
+    if (searchParams.get('create') !== '1') return;
+    if (accompanyRel.companionCount === null) return;
+    const params = new URLSearchParams(searchParams);
+    params.delete('create');
+    setSearchParams(params, { replace: true });
+    if (canCreateService) setEditor({ service: null });
+  }, [searchParams, setSearchParams, canCreateService, accompanyRel.companionCount]);
 
   const { data, isError, refetch } = useQuery<MyServices>({
     queryKey: queryKeys.bookings.myServices(viewerId),

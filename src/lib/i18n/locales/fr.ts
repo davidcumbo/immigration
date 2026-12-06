@@ -4503,6 +4503,8 @@ const fr: Record<string, string> = {
   "hubNoLeadsToAnswer": "Aucune demande en attente de réponse.",
   "hubNoClientsToMessage": "Aucun client à contacter.",
   "hubContentDesc": "La présence sociale de votre page professionnelle.",
+  "hubContentCreate": "Créer du contenu",
+  "hubCreateShort": "Créer un Short",
   "hubContentPostsDesc": "Publiez et gérez les publications de votre page.",
   "hubContentShortsDesc": "Vidéos courtes associées à votre page.",
   "hubCreatorEconomy": "Économie de créateur",
