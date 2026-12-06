@@ -56,11 +56,11 @@ describe('creator education SEO', () => {
     expect(html).toContain(`href="https://immitrip.com${CREATOR_EDUCATION_PATH}"`);
   });
 
-  it('wires the page to EduInline for the intro and a single H1 hero', () => {
+  it('wires the page to GuideInline for the intro and a single H1 hero', () => {
     const page = readFileSync(new URL('../pages/CreatorEducationPage.tsx', import.meta.url), 'utf8');
-    expect(page).toContain('creator-edu-hero');
+    expect(page).toContain('guide-hero');
     expect(page).toContain('guide.heroTitle');
-    expect(page).toContain('<EduInline source={guide.intro}');
+    expect(page).toContain('<GuideInline source={guide.intro}');
     expect(page).toContain('titleAs="p"');
     expect(page).toContain('buildCreatorEducationHeadSeo');
   });

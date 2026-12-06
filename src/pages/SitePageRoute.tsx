@@ -1,15 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { PageHeader } from '../components/ui/PageHeader';
+import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
+import { GuideZoom, textScaleChosen } from '../components/guideReading/GuideZoom';
 import { SitePageView } from '../components/legal/SitePageView';
 import '../components/legal/legal.css';
+import '../components/guideReading/guideReading.css';
+import '../components/settings/settings.css';
+import './screenLists.css';
 import { getSitePage } from '../content/legal';
 import { sellerLawLine, sellerOperatorLine, type PublicSeller } from '../content/legal/sellerCopy';
-import type { SiteSlug } from '../content/legal/types';
+import { plainText } from '../content/legal/inline';
+import { blockTexts } from '../content/legal/text';
+import { LEGAL_UI } from '../content/legal/ui';
+import type { Section, SiteSlug } from '../content/legal/types';
 import { readLegalSeller } from '../lib/legalSellerClient';
 import { useAuth } from '../lib/AuthContext';
 import { removeSeoStatic } from '../lib/bootSplash';
 import { useLanguage } from '../lib/LanguageContext';
+import { subscribeVisionPreferences } from '../lib/visionPreferences';
+
+function sectionBlob(section: Section): string {
+  return plainText([
+    section.heading,
+    ...section.blocks.flatMap(blockTexts),
+  ].join('\n')).toLocaleLowerCase();
+}
 
 /**
  * The route behind /about, /terms, /privacy, /cookies and /accessibility. The words live in
@@ -17,14 +33,23 @@ import { useLanguage } from '../lib/LanguageContext';
  * data — is applied by usePageTitle in App.tsx; and scripts/prerender-static-pages.ts writes the same
  * article into dist/<page>.html at build time so search engines read it without running JavaScript.
  *
+ * Browser chrome matches formação: header search, section filter, reading zoom.
  * The bar's title is a paragraph, not an H1: the article carries the page's one H1.
  */
 export function SitePageRoute({ slug }: { slug: SiteSlug }) {
   const { hash } = useLocation();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const { session } = useAuth();
   const page = getSitePage(slug, language);
+  const ui = LEGAL_UI[page.lang];
   const [seller, setSeller] = useState<PublicSeller | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const query = useDeferredValue(search.trim().toLocaleLowerCase());
+  const [themeFilter, setThemeFilter] = useState('all');
+  const [scale, setScale] = useState(textScaleChosen);
+
+  useEffect(() => subscribeVisionPreferences(() => setScale(textScaleChosen())), []);
 
   useEffect(() => {
     if (slug !== 'terms' && slug !== 'privacy') return;
@@ -52,14 +77,84 @@ export function SitePageRoute({ slug }: { slug: SiteSlug }) {
     if (!hash) return;
     let id = hash.slice(1);
     try { id = decodeURIComponent(id); } catch { /* keep the raw fragment */ }
+    setThemeFilter(id);
     document.getElementById(id)?.scrollIntoView();
   }, [hash, page]);
 
+  const visibleSectionIds = useMemo(() => {
+    return page.sections
+      .filter((section) => {
+        if (themeFilter !== 'all' && section.id !== themeFilter) return false;
+        if (!query) return true;
+        return sectionBlob(section).includes(query);
+      })
+      .map((section) => section.id);
+  }, [page.sections, query, themeFilter]);
+
+  const jumpTo = (id: string) => {
+    if (id === 'all') return;
+    setThemeFilter(id);
+    requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
   return (
-    <div className="px-4 sm:px-6 lg:px-8">
-      <PageHeader titleAs="p" backTo="/" title={page.nav} />
-      <div className="lp-route">
-        <SitePageView page={page} year={new Date().getFullYear()} interactive showSignUp={!session} seller={sellerLines} />
+    <div className="ui-page min-h-screen bg-background text-foreground">
+      <div className="ui-shell settings-shell screen-list pb-16">
+        <PageHeader
+          showOnMobile
+          titleAs="p"
+          backTo="/"
+          title={page.nav}
+          search={{
+            open: searchOpen,
+            value: search,
+            onValueChange: setSearch,
+            onOpenChange: (open) => {
+              setSearchOpen(open);
+              if (!open) setSearch('');
+            },
+            placeholder: ui.searchPlaceholder,
+            label: ui.searchPlaceholder,
+            closeLabel: t('close') || 'Close',
+          }}
+        />
+        <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
+          <label className="grid gap-1.5">
+            <span className="text-xs font-bold text-muted-foreground">{ui.filterSections}</span>
+            <select
+              aria-label={ui.filterSections}
+              value={themeFilter}
+              className={filterSelectClassName}
+              onChange={(event) => {
+                const next = event.target.value;
+                setThemeFilter(next);
+                if (next !== 'all') jumpTo(next);
+              }}
+            >
+              <option value="all">{ui.filterAll}</option>
+              {page.sections.map((section, index) => (
+                <option key={section.id} value={section.id}>
+                  {String(index + 1).padStart(2, '0')} · {plainText(section.heading)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </FilterDialog>
+
+        <div className="ui-list-page">
+          <GuideZoom scale={scale} onScaleChange={setScale} label={t('a11yTextSize')} />
+          <SitePageView
+            page={page}
+            year={new Date().getFullYear()}
+            interactive
+            guideReading
+            visibleSectionIds={visibleSectionIds}
+            showSignUp={!session}
+            seller={sellerLines}
+          />
+        </div>
       </div>
     </div>
   );

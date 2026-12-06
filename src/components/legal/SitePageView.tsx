@@ -258,6 +258,13 @@ export interface SitePageViewProps {
   year: number;
   /** Print / copy-link buttons (legal documents) and the highlighted table-of-contents entry: browser only. */
   interactive?: boolean;
+  /**
+   * Browser reading shell (search / section filter / zoom) — same organisation as formação.
+   * Hides the sidebar TOC (the filter replaces it) and uses dense section chrome.
+   */
+  guideReading?: boolean;
+  /** When set, only these section ids are drawn (search / theme filter). */
+  visibleSectionIds?: string[] | null;
   /** Create-account and sign-in buttons under the About hero: for visitors who are signed out. */
   showSignUp?: boolean;
   /**
@@ -267,16 +274,32 @@ export interface SitePageViewProps {
   seller?: { operator: string | null; law: string | null } | null;
 }
 
-export function SitePageView({ page, year, interactive = false, showSignUp = false, seller = null }: SitePageViewProps) {
+export function SitePageView({
+  page,
+  year,
+  interactive = false,
+  guideReading = false,
+  visibleSectionIds = null,
+  showSignUp = false,
+  seller = null,
+}: SitePageViewProps) {
   const ui = LEGAL_UI[page.lang];
   const isAbout = page.layout === 'about';
   const minutes = readingMinutes(page);
   const ids = page.sections.map((section) => section.id);
-  const activeId = useActiveSection(ids, interactive && !isAbout);
+  const showToc = !isAbout && !guideReading;
+  const activeId = useActiveSection(ids, interactive && showToc);
   const related = relatedSlugs(page.slug).map((slug) => getSitePage(slug, page.lang));
+  const visible = visibleSectionIds
+    ? page.sections.filter((section) => visibleSectionIds.includes(section.id))
+    : page.sections;
 
   return (
-    <article className={`lp lp--${page.layout}`} lang={page.lang} data-page={page.slug}>
+    <article
+      className={`lp lp--${page.layout}${guideReading ? ' lp--guide' : ''}`}
+      lang={page.lang}
+      data-page={page.slug}
+    >
       <div className="lp-wrap">
         <nav className="lp-crumbs" aria-label={ui.breadcrumbLabel}>
           <ol>
@@ -313,8 +336,12 @@ export function SitePageView({ page, year, interactive = false, showSignUp = fal
           </aside>
         ) : null}
 
+        {guideReading && visible.length === 0 ? (
+          <p className="guide-empty">{ui.emptySearch}</p>
+        ) : null}
+
         <div className="lp-layout">
-          {isAbout ? null : (
+          {showToc ? (
             <nav className="lp-toc" aria-label={ui.tocLabel}>
               <p className="lp-toc-title">{ui.onThisPage}</p>
               <ol>
@@ -325,24 +352,32 @@ export function SitePageView({ page, year, interactive = false, showSignUp = fal
                 ))}
               </ol>
             </nav>
-          )}
+          ) : null}
 
           <div className="lp-body">
-            {page.sections.map((section) => (
-              <section key={section.id} id={section.id} className="lp-section" aria-labelledby={`${section.id}-heading`}>
-                <h2 id={`${section.id}-heading`} className="lp-h2">{section.heading}</h2>
-                {section.blocks.map((block, index) => (
-                  <Fragment key={index}>
-                    {seller?.law && section.id === 'governing-law' && index === 0 && block.type === 'p'
-                      ? <p>{seller.law}</p>
-                      : <BlockView block={block} ui={ui} />}
-                    {seller?.operator && index === 0 && (section.id === 'service' || section.id === 'controller')
-                      ? <p>{seller.operator}</p>
-                      : null}
-                  </Fragment>
-                ))}
-              </section>
-            ))}
+            {visible.map((section) => {
+              const index = page.sections.findIndex((entry) => entry.id === section.id) + 1;
+              return (
+                <section key={section.id} id={section.id} className="lp-section" aria-labelledby={`${section.id}-heading`}>
+                  {guideReading ? (
+                    <span className="guide-section__index">
+                      {ui.sectionLabel} {String(index).padStart(2, '0')}
+                    </span>
+                  ) : null}
+                  <h2 id={`${section.id}-heading`} className="lp-h2">{section.heading}</h2>
+                  {section.blocks.map((block, blockIndex) => (
+                    <Fragment key={blockIndex}>
+                      {seller?.law && section.id === 'governing-law' && blockIndex === 0 && block.type === 'p'
+                        ? <p>{seller.law}</p>
+                        : <BlockView block={block} ui={ui} />}
+                      {seller?.operator && blockIndex === 0 && (section.id === 'service' || section.id === 'controller')
+                        ? <p>{seller.operator}</p>
+                        : null}
+                    </Fragment>
+                  ))}
+                </section>
+              );
+            })}
           </div>
         </div>
 

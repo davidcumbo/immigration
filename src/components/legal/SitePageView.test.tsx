@@ -68,6 +68,16 @@ describe('SitePageView: layouts', () => {
     expect(doc.querySelector('.lp-summary h2')?.textContent).toBe('Em resumo');
   });
 
+  it('in guide reading mode hides the sidebar TOC and numbers sections like formação', () => {
+    const doc = render(
+      <SitePageView page={SITE_PAGES.terms.pt} year={2026} interactive guideReading />,
+    );
+    expect(doc.querySelector('article')?.className).toContain('lp--guide');
+    expect(doc.querySelector('.lp-toc')).toBeNull();
+    expect(doc.querySelector('.guide-section__index')?.textContent).toMatch(/Secção\s+01/);
+    expect(doc.querySelectorAll('.lp-actions button')).toHaveLength(2);
+  });
+
   it('gives About no table of contents and, to visitors who are signed out, the sign-up buttons', () => {
     const signedOut = renderPage('about', 'en', { showSignUp: true });
     expect(signedOut.querySelector('.lp-toc')).toBeNull();
