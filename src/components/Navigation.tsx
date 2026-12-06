@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Search, Bell, User, Menu, MessageSquare, Users, LayoutDashboard, LogIn, ArrowLeft, GraduationCap, MapPin, X, Plane, Calendar, Building2, Briefcase, Send, Wrench, Award, Info, TrendingUp, ShoppingBag, Loader2, MoreHorizontal, Zap, Edit3, Clapperboard, type LucideIcon } from 'lucide-react';
+import { Home, Bell, User, Menu, MessageSquare, Users, LayoutDashboard, LogIn, ArrowLeft, GraduationCap, MapPin, X, Plane, Calendar, Building2, Briefcase, Send, Wrench, Award, Info, TrendingUp, ShoppingBag, Loader2, MoreHorizontal, Zap, Edit3, Clapperboard, type LucideIcon } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -32,7 +32,6 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   const { language, setLanguage, t } = useLanguage();
   const { addToast } = useToast();
   const [showLangMenu, setShowLangMenu] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -41,9 +40,10 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   // the header hides. Every other route keeps its header put (profile / `.ui-bar`).
   const isNavVisible = useHeaderScrollVisibility();
 
-  // Home keeps the full logo/search/icons bar on mobile. Every other route gets
-  // a minimal "← Page Name" header on mobile instead — see the mobile-only block
-  // below. Desktop is unaffected either way (its own "hidden md:flex" blocks).
+  // Home keeps the logo/icons bar on mobile. Every other route gets a minimal
+  // "← Page Name" header on mobile instead — see the mobile-only block below.
+  // Desktop is unaffected either way (its own "hidden md:flex" blocks). Search
+  // lives in Feed's mode bar / page lupas — not as a field in this site header.
   const isHome = location.pathname === '/';
   const pageTitleKey = getPageTitleKey(location.pathname);
   const mobilePageTitle = (pageTitleKey && t(pageTitleKey)) || location.pathname.split('/').filter(Boolean)[0] || '';
@@ -68,21 +68,6 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
     }
     const segments = location.pathname.split('/').filter(Boolean);
     navigate(segments.length > 1 ? `/${segments.slice(0, -1).join('/')}` : '/');
-  };
-
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const query = searchQuery.trim();
-    if (!query) return;
-
-    // A public id names a person: the redirect route resolves it to their profile.
-    if (query.toUpperCase().startsWith('EDXIMMIG-USR-')) {
-      navigate(`/profile-redirect/${encodeURIComponent(query.toUpperCase())}`);
-      setSearchQuery('');
-      return;
-    }
-
-    navigate(`/search?q=${encodeURIComponent(query)}`);
   };
 
   const languages: { code: Language; label: string; flag: string }[] = [
@@ -188,46 +173,17 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
         </div>
       )}
 
-      {/* Search Bar, centred in the header. Narrower than before (max-w-[690px] -> 420px) —
-          the owner's call, a compact search box rather than one stretching most of
-          the header. */}
-      <div className="flex-1 hidden md:flex justify-center max-w-[420px]">
-        <form onSubmit={handleSearch} className="w-full">
-          <div className="relative group">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-foreground">
-              <Search size={18} />
-            </div>
-            {/* dark:bg-background (pure black, matching the header behind it) and
-                dark:border-transparent on the resting state only — hover/focus keep
-                their own bg/border, since those are real interaction feedback. Same
-                reasoning as the other header chrome: against solid black, the
-                idle `bg-input`/`border-border` combo read as a lighter box. */}
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('searchPlaceholder') || 'Pesquisar no HIMMIH TRIP...'}
-              className="w-full bg-input dark:bg-background border border-border dark:border-transparent hover:border-muted-foreground focus:border-accent rounded-[var(--ui-radius)] py-1 pl-10 pr-4 text-base font-medium text-foreground placeholder:text-muted-foreground outline-none transition-all"
-            />
-          </div>
-        </form>
-      </div>
-
-      {/* Right: User Stats & Actions */}
+      {/* Right: User Stats & Actions. No desktop search field here — Feed mode bar
+          and page lupas own search (owner, 2026-12-06). */}
       <div className="flex items-center gap-4 ml-auto">
         <div className="flex items-center gap-2">
-          {/* This used to be a mobile-only Search button, shown on Home alone (internal
-              pages use the back+title header instead, which has no room for it). Home's
-              own Feed now carries a search icon in its mode bar instead — mobile AND
-              desktop — so this button has no route left to render on and was removed. */}
-
           {session ? (
             <>
               {/* Create Post Button. Home-only route used to also get a mobile icon
                   version of this right here — removed along with this desktop one: on
-                  Home the header is trimmed to just the logo/name and search, since
-                  Feed's own mode bar already carries Create Post (and messages,
-                  notifications, avatar) at every width. */}
+                  Home the header is trimmed to just the logo/name, since Feed's own
+                  mode bar already carries Create Post (and messages, notifications,
+                  avatar, search) at every width. */}
               {!isHome && (
                 <Link
                   to="/profile?create=true"
