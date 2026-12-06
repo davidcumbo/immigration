@@ -231,12 +231,15 @@ describe('GET /api/profile/view — Redis behaviour', () => {
     expect(response.status).toBe(200);
     // The block check (handleProfileView, "checked uncached on every request, BEFORE the
     // shared cache") is a real Postgres call that must run even on a cache hit — a blocked
-    // viewer must never read a warm cache straight through. This asserts that specific call
-    // and nothing else touches Postgres: the cached profile payload itself must not be
-    // re-fetched, which is the invariant this test actually exists to protect.
+    // viewer must never read a warm cache straight through. Specialist page-view counting
+    // also fires once (fire-and-forget). The cached profile payload itself must not be
+    // re-fetched — that is the invariant this test protects.
     const restCalls = calls.filter((c) => c.url.includes('/rest/v1/'));
-    expect(restCalls).toHaveLength(1);
-    expect(restCalls[0].url).toContain('users_are_blocked');
+    expect(restCalls.map((c) => c.url.replace(/^.*\/rpc\//, '').split('?')[0]).sort()).toEqual([
+      'increment_specialist_profile_view',
+      'users_are_blocked',
+    ]);
+    expect(calls.some((c) => c.url.includes('get_cached_profile_view'))).toBe(false);
     expect(calls.some((c) => c.url.includes('/auth/v1/user'))).toBe(true);
   });
 
