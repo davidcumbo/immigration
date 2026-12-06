@@ -216,10 +216,14 @@ describe('the Creator Dashboard shell', () => {
     expect(host.querySelectorAll('.dash-creator-metric')).toHaveLength(4);
     expect(host.querySelector('.dash-creator-analytics-extra')).not.toBeNull();
     expect(host.querySelector('.dash-creator-metric--pending')).toBeNull();
+    expect(host.querySelector('.dash-creator-profile-name')?.querySelector('svg.verified-badge')).not.toBeNull();
+    expect(host.querySelector('.dash-creator-rating')?.textContent).toMatch(/hubReviews/);
+    expect(host.querySelector('.dash-creator-followers')).toBeNull();
     expect(host.textContent).toContain('hubBookingsByMonth');
-    expect(host.textContent).toContain('hubRating');
+    expect(host.querySelector('.dash-creator-analytics-extra')?.textContent).not.toContain('hubRating');
     expect(host.textContent).toContain('hubDashConfirmRate');
     expect(host.textContent).toContain('hubFunnel');
+    expect(host.querySelector('.dash-creator-analytics-extra')?.textContent).not.toContain('hubFunnelFollowers');
     expect(host.querySelector('.dash-creator-analytics-extra .dash-bars')).not.toBeNull();
     expect(host.querySelector('.dash-creator-analytics-extra .dash-ring')).not.toBeNull();
     // Before Última publicação / Content.

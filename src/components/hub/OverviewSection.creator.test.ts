@@ -64,7 +64,6 @@ describe('specialist Creator Dashboard layout', () => {
   it('hosts Análises tools on the main panel without repeating Views / Engagement / Companions', () => {
     expect(overview).toContain('dash-creator-analytics-extra');
     expect(overview).toContain('hubBookingsByMonth');
-    expect(overview).toContain('hubRating');
     expect(overview).toContain('hubDashConfirmRate');
     expect(overview).toContain('hubFunnel');
     expect(overview).toContain('DashBars');
@@ -72,13 +71,25 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('monthBars');
     expect(overview).toContain('confirmedShare');
     expect(overview).toContain('funnelTop');
+    // Rating sits under the specialist name (badge beside the name); no Avalição card / no Companheiros under the name.
+    expect(overview).toContain('dash-creator-rating');
+    expect(overview).toContain('VerifiedBadge');
+    expect(overview).toContain('hubReviews');
+    expect(overview).not.toContain('dash-creator-followers');
+    expect(overview).not.toMatch(/dash-creator-analytics-extra[\s\S]*hubRating/);
     // Pending is only a funnel row, not a standalone card above Marcações por mês.
     expect(overview).not.toContain('dash-creator-metric--pending');
     expect(overview.indexOf('hubBookingsByMonth')).toBeLessThan(overview.indexOf('bookingStatusPending'));
+    // Funnel starts at Clientes — Companheiros only in period metrics / content stack.
+    const funnelBlock = overview.slice(overview.indexOf('const funnel = ['), overview.indexOf('] as const;', overview.indexOf('const funnel = [')));
+    expect(funnelBlock).toContain('hubFunnelClients');
+    expect(funnelBlock).not.toContain('hubFunnelFollowers');
     // Keep the block before Última publicação (content section).
     expect(overview.indexOf('dash-creator-analytics-extra')).toBeLessThan(overview.indexOf('hub-creator-content'));
     expect(css).toContain('.dash-creator-analytics-extra');
+    expect(css).toContain('.dash-creator-rating');
     expect(css).not.toContain('.dash-creator-metric--pending');
+    expect(css).not.toContain('.dash-creator-followers');
   });
 
   it('keeps compact Latest post beside Views / engagement / follows cards (no earnings, Short cover, no action buttons)', () => {
