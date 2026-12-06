@@ -2796,8 +2796,10 @@ export function MyJourneyPage() {
   // account the server keeps on the old /api/chat path keeps the discovery chat it had and no more.
   const panelChatAvailable = discoveryEngineRef.current !== 'legacy';
 
+  // `overflow-x: clip` on the root — never `overflow-hidden` / `overflow-y-auto`: that made
+  // the page a scroll box and killed sticky PageHeader (same lesson as contact-profile).
   return (
-    <div className="ui-page min-h-screen bg-background text-foreground pb-20 relative overflow-hidden font-sans" data-loading={loading}>
+    <div className="ui-page min-h-screen bg-background text-foreground pb-20 relative overflow-x-clip font-sans" data-loading={loading}>
       <main className="ui-shell ui-shell--column">
         {/* The bar carries the title between two controls, as the reference does. The
             route and the restart action belong to the page, not to the header. */}

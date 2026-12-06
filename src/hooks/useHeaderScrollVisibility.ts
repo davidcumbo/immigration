@@ -2,8 +2,9 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * True while near the top or scrolling up; false once scrolling down past a small threshold.
- * Drives the fixed top Navbar's mobile hide-on-scroll-down (Navigation.tsx) and Feed's sticky
- * mode bar, which reclaims the Navbar's 32px once it's hidden (Feed.tsx).
+ * Drives Feed/Home only: the Navbar's mobile hide-on-scroll-down (Navigation.tsx, `isHome`)
+ * and Feed's sticky mode bar, which reclaims the Navbar's 32px once it's hidden (Feed.tsx).
+ * Every other page keeps its header stuck (profile toolbar / `.ui-bar`).
  *
  * ONE answer for every reader (the owner, 2026-10-24: "a barra desaparece quando se clica
  * enquanto scrolling"): each reader used to keep its own copy, and a copy that started late — a

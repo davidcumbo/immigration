@@ -36,11 +36,9 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Mobile-only hide-on-scroll-down / show-on-scroll-up, at the owner's request.
-  // Shared with Feed's sticky mode bar (see useHeaderScrollVisibility) so it can
-  // reclaim this header's 32px the moment the header hides — the `max-md:` on the
-  // className below is what actually scopes the hiding to mobile; desktop reads
-  // this same value too but it has no visual effect there.
+  // Feed/Home only: hide-on-scroll-down / show-on-scroll-up. Shared with Feed's sticky
+  // mode bar (useHeaderScrollVisibility) so it can reclaim this header's 32px the moment
+  // the header hides. Every other route keeps its header put (profile / `.ui-bar`).
   const isNavVisible = useHeaderScrollVisibility();
 
   // Home keeps the full logo/search/icons bar on mobile. Every other route gets
@@ -126,10 +124,11 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       // there — see index.html's viewport-fit=cover, which is what makes env()
       // resolve to anything but 0 in the first place.
       "site-navbar fixed top-0 left-0 right-0 h-[calc(2rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] bg-surface dark:bg-background border-b border-border dark:border-transparent z-50 flex items-center px-4 gap-4 transition-transform duration-300",
-      // `max-md:` scopes the hide/show to mobile only — at `md` and up this class
-      // never applies, so isNavVisible has no visual effect there and the header
-      // stays put like before.
-      !isNavVisible && "max-md:-translate-y-full"
+      // Hide-on-scroll-down is Feed/Home only (the owner, 2026-12-06): every other
+      // page header must stay put while scrolling, the same way the profile toolbar
+      // stays. `max-md:` still scopes the translate to the phone; desktop is unchanged.
+      // Pages that draw `.ui-bar` already hide this navbar entirely on a phone.
+      isHome && !isNavVisible && "max-md:-translate-y-full"
     )}>
       {/* Left: Logo — visible on mobile only for Home; on internal routes it's
           desktop-only (mobile shows the back+title header below instead) */}
