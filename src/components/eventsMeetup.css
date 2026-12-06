@@ -291,18 +291,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
+  width: 3.25rem;
+  height: 3.25rem;
   flex-shrink: 0;
   border-radius: 999px;
   background: var(--color-accent);
-  color: var(--color-accent-text);
+  /* Ultra black in every look — never --color-accent-text. */
+  color: #000000;
 }
 
-/* Thick + must read on the accent disc (same weight as Home create). */
+/* Ultra-black filled + from CreateCirclePlus — keep overflow so arms are not clipped. */
 .events-meetup-create-card-icon svg,
 .events-meetup-host-cta-icon svg {
-  stroke-width: 4.5;
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+  fill: #000000 !important;
+  color: #000000 !important;
 }
 
 .events-meetup-create-card-title {
@@ -341,12 +346,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3rem;
+  height: 3rem;
   flex-shrink: 0;
   border-radius: 999px;
   background: var(--color-accent);
-  color: var(--color-accent-text);
+  color: #000000;
 }
 
 .events-meetup-host-cta-copy {
