@@ -194,6 +194,9 @@ select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_t
                      and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'employee_progress' ->> 'progress_percent')::int = 33, 'once linked, the organization sees the stage and the counts');
 select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'shared_dashboard' -> 'tasks' ->> 'total')::int = 3
                      and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'shared_dashboard' -> 'tasks' -> 'items' -> 0 ->> 'title') is not null, 'once linked, shared dashboard mirrors Relocação tasks');
+select pg_temp.check((public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'shared_dashboard') ? 'logistics'
+                     and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'shared_dashboard') ? 'documents'
+                     and (public.business_relocation_get_case(pg_temp.id('OA'), pg_temp.id('C1')) -> 'shared_dashboard' -> 'profile') ? 'current_stage', 'once linked, shared dashboard carries the full Painel de Viagem blocks');
 select pg_temp.check((public.business_relocation_summary(pg_temp.id('OA')) ->> 'linked')::int = 1, 'the summary counts the link');
 reset role;
 select pg_temp.check((select count(*) from public.notifications n where n.user_id = pg_temp.id('H') and n.type = 'relocation_case') = 1, 'the case''s creator is told of the answer');

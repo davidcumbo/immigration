@@ -5425,7 +5425,7 @@ const en: Record<string, string> = {
   "relocEmployerDesc": "An organization on HIMMIH Business asked to follow your Relocação dashboard. You share only if you grant access, and you can end it whenever you want.",
   "relocEmployerInvitedLine": "Invitation received on {date}",
   "relocEmployerLinkedLine": "Sharing since {date}",
-  "relocEmployerShares": "What they see after you accept: your Relocação dashboard (plan overview, tasks, documents, budget, milestones and assessment). Nothing is shared until you grant access.",
+  "relocEmployerShares": "What they see after you accept: your full Painel de Viagem (progress, stages, tasks, documents, budget, logistics, plans and more). Nothing is shared until you grant access.",
   "relocEmployerAccept": "Accept",
   "relocEmployerDecline": "Decline",
   "relocEmployerStop": "Stop sharing",

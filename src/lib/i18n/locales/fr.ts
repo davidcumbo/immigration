@@ -5425,7 +5425,7 @@ const fr: Record<string, string> = {
   "relocEmployerDesc": "Une organisation sur HIMMIH Business a demandé à suivre votre tableau Relocação. Vous ne partagez que si vous cédez l'accès, et vous pouvez y mettre fin quand vous voulez.",
   "relocEmployerInvitedLine": "Invitation reçue le {date}",
   "relocEmployerLinkedLine": "Partage depuis le {date}",
-  "relocEmployerShares": "Ce qu'elle voit après acceptation : votre tableau Relocação (aperçu du plan, tâches, documents, budget, jalons et évaluation). Rien n'est partagé tant que vous n'avez pas cédé l'accès.",
+  "relocEmployerShares": "Ce qu'elle voit après acceptation : votre tableau de voyage complet (progression, étapes, tâches, documents, budget, logistique, plans et plus). Rien n'est partagé tant que vous n'avez pas cédé l'accès.",
   "relocEmployerAccept": "Accepter",
   "relocEmployerDecline": "Refuser",
   "relocEmployerStop": "Arrêter le partage",

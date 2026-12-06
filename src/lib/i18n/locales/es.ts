@@ -5425,7 +5425,7 @@ const es: Record<string, string> = {
   "relocEmployerDesc": "Una organización en HIMMIH Business pidió acompañar tu panel de reubicación. Solo compartes si concedes el acceso, y puedes terminar cuando quieras.",
   "relocEmployerInvitedLine": "Invitación recibida el {date}",
   "relocEmployerLinkedLine": "Compartiendo desde {date}",
-  "relocEmployerShares": "Lo que ve cuando aceptas: tu panel de reubicación (resumen del plan, tareas, documentos, presupuesto, hitos y evaluación). Nada se comparte hasta que concedas el acceso.",
+  "relocEmployerShares": "Lo que ve cuando aceptas: tu panel de viaje completo (progreso, etapas, tareas, documentos, presupuesto, logística, planes y más). Nada se comparte hasta que concedas el acceso.",
   "relocEmployerAccept": "Aceptar",
   "relocEmployerDecline": "Rechazar",
   "relocEmployerStop": "Dejar de compartir",

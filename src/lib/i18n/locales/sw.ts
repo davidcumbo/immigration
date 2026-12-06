@@ -5414,7 +5414,7 @@ const sw: Record<string, string> = {
   "relocEmployerDesc": "Shirika kwenye HIMMIH Business limeomba kufuatilia paneli yako ya Relocation. Unashiriki tu ukitoa ufikiaji, na unaweza kusitisha wakati wowote upendapo.",
   "relocEmployerInvitedLine": "Mwaliko ulipokelewa tarehe {date}",
   "relocEmployerLinkedLine": "Unashiriki tangu {date}",
-  "relocEmployerShares": "Wanachokiona baada ya kukubali: paneli yako ya Relocation (muhtasari wa mpango, kazi, nyaraka, bajeti, hatua kuu na tathmini). Hakuna kinachoshirikiwa hadi utoe ufikiaji.",
+  "relocEmployerShares": "Wanachokiona baada ya kukubali: paneli yako kamili ya safari (maendeleo, hatua, kazi, nyaraka, bajeti, vifaa, mipango na zaidi). Hakuna kinachoshirikiwa hadi utoe ufikiaji.",
   "relocEmployerAccept": "Kubali",
   "relocEmployerDecline": "Kataa",
   "relocEmployerStop": "Acha kushiriki",

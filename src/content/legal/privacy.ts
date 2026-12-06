@@ -113,7 +113,7 @@ const pt: SitePage = {
           type: 'ul',
           items: [
             '**Consigo e com quem escolher.** O perfil, as publicações e os comentários são vistos conforme as definições de visibilidade que escolher. Ao marcar uma consulta, o especialista recebe os dados necessários para a realizar.',
-            '**Organizações, com o seu consentimento.** Se ceder a uma organização o acesso ao Painel de Relocação, ela vê esse painel (visão do plano, tarefas, documentos, orçamento, marcos e avaliação). Nada é partilhado até ceder o acesso, e pode terminar quando quiser.',
+            '**Organizações, com o seu consentimento.** Se ceder a uma organização o acesso ao Painel de Viagem, ela vê esse painel por completo (progresso, etapas, tarefas, documentos, orçamento, logística, planos e mais). Nada é partilhado até ceder o acesso, e pode terminar quando quiser.',
             '**Organizações, só em números.** No HIMMIH Business, o Panfilo.ai pode dizer a uma organização quantos membros mostram no perfil um país de destino, o país onde estão ou um interesse de viagem, e quantos perfis profissionais visíveis às organizações procuram um país: apenas totais arredondados de grupos de 20 pessoas ou mais, nunca uma lista de pessoas nem os dados de um membro.',
             '**Prestadores de serviços** que tratam dados em nosso nome, listados abaixo. Escolhemos prestadores que oferecem garantias adequadas e que só podem usar os dados para nos prestar o serviço.',
             '**Autoridades**, quando a lei o exigir ou para proteger direitos, a segurança e a comunidade.',
@@ -345,7 +345,7 @@ const en: SitePage = {
           type: 'ul',
           items: [
             '**With you and whoever you choose.** Your profile, posts and comments are seen according to the visibility settings you choose. When you book a consultation, the specialist receives the data needed to carry it out.',
-            '**Organizations, with your consent.** If you grant an organization access to your Relocação dashboard, it sees that dashboard (plan overview, tasks, documents, budget, milestones and assessment). Nothing is shared until you grant access, and you can end it at any time.',
+            '**Organizations, with your consent.** If you grant an organization access to your Painel de Viagem, it sees that dashboard in full (progress, stages, tasks, documents, budget, logistics, plans and more). Nothing is shared until you grant access, and you can end it at any time.',
             "**Organizations, in numbers only.** In HIMMIH Business, Panfilo.ai can tell an organization how many members show on their profile a destination country, the country they are in or a travel interest, and how many Professional Profiles visible to organizations look for a country: only rounded totals of groups of 20 people or more, never a list of people or any member's details.",
             '**Service providers** that handle data on our behalf, listed below. We choose providers that offer adequate safeguards and may use the data only to provide us with the service.',
             '**Authorities**, when the law requires it or to protect rights, safety and the community.',

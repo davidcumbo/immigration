@@ -5425,7 +5425,7 @@ const pt: Record<string, string> = {
   "relocEmployerDesc": "Uma organização no HIMMIH Business pediu para acompanhar o teu Painel de Relocação. Só partilhas se cederes o acesso, e podes terminar quando quiseres.",
   "relocEmployerInvitedLine": "Convite recebido em {date}",
   "relocEmployerLinkedLine": "A partilhar desde {date}",
-  "relocEmployerShares": "O que vê depois de aceitares: o teu Painel de Relocação (visão do plano, tarefas, documentos, orçamento, marcos e avaliação). Nada é partilhado até cederes o acesso.",
+  "relocEmployerShares": "O que vê depois de aceitares: o teu Painel de Viagem completo (progresso, etapas, tarefas, documentos, orçamento, logística, planos e mais). Nada é partilhado até cederes o acesso.",
   "relocEmployerAccept": "Aceitar",
   "relocEmployerDecline": "Recusar",
   "relocEmployerStop": "Terminar a partilha",

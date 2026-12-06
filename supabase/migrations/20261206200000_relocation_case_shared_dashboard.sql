@@ -2,7 +2,7 @@
 -- person grants access, Business receives a live mirror of their Relocação
 -- dashboard (same facts the Painel de Viagem Relocação tab shows).
 
--- ── Shared dashboard (linked only) ───────────────────────────────────────────
+-- ── Shared dashboard (linked only) — full Painel de Viagem mirror ────────────
 create or replace function public.business_relocation_shared_dashboard(
   c public.organization_relocation_cases
 )
@@ -21,6 +21,11 @@ declare
   v_milestones jsonb;
   v_assessment jsonb;
   v_activity jsonb;
+  v_logistics jsonb;
+  v_courses jsonb;
+  v_notes jsonb;
+  v_outputs jsonb;
+  v_dependents jsonb;
   v_total integer;
   v_done integer;
 begin
@@ -31,20 +36,43 @@ begin
 
   select jsonb_build_object(
     'full_name', p.full_name,
+    'date_of_birth', p.date_of_birth,
     'origin_country', public.paths_resolve_country(p.origin_country),
     'destination_country', public.paths_resolve_country(p.destination_country),
     'nationality', nullif(btrim(p.nationality), ''),
+    'marital_status', nullif(btrim(p.marital_status), ''),
+    'number_of_dependents', p.number_of_dependents,
     'purpose', nullif(btrim(p.purpose), ''),
     'goal_type', nullif(btrim(p.goal_type), ''),
     'visa_type', nullif(btrim(p.visa_type), ''),
+    'current_status', nullif(btrim(p.current_status), ''),
     'current_stage', nullif(btrim(p.current_stage), ''),
     'planning_stage', nullif(btrim(p.planning_stage), ''),
     'timeline', nullif(btrim(p.timeline), ''),
     'travel_date', p.travel_date,
     'initial_budget', p.initial_budget,
     'budget_currency', nullif(upper(btrim(coalesce(p.budget_currency, ''))), ''),
+    'financial_capacity', p.financial_capacity,
+    'current_country', public.paths_resolve_country(p.current_country),
     'current_city', left(nullif(btrim(p.current_city), ''), 120),
+    'legal_status', nullif(btrim(p.legal_status), ''),
+    'has_been_in_destination_country', p.has_been_in_destination_country,
+    'education_level', nullif(btrim(p.education_level), ''),
+    'field_of_study', left(nullif(btrim(p.field_of_study), ''), 160),
+    'institution_name', left(nullif(btrim(p.institution_name), ''), 160),
+    'graduation_year', nullif(btrim(p.graduation_year), ''),
     'current_job_title', left(nullif(btrim(p.current_job_title), ''), 120),
+    'years_of_experience', p.years_of_experience,
+    'professional_field', left(nullif(btrim(p.professional_field), ''), 120),
+    'has_job_offer_in_destination', p.has_job_offer_in_destination,
+    'monthly_income_range', nullif(btrim(p.monthly_income_range), ''),
+    'savings_range', nullif(btrim(p.savings_range), ''),
+    'has_sponsor', p.has_sponsor,
+    'previous_visa_refusal', p.previous_visa_refusal,
+    'previous_deportation', p.previous_deportation,
+    'previous_illegal_entry', p.previous_illegal_entry,
+    'has_valid_visa', p.has_valid_visa,
+    'risk_level', nullif(btrim(p.risk_level), ''),
     'updated_at', p.updated_at
   ) into v_profile
   from public.journey_profiles p
@@ -72,7 +100,7 @@ begin
                    x.due_date nulls last, x.sort_order, x.created_at
         ) as ord
         from public.journey_tasks x where x.user_id = v_uid
-      ) n where n.ord <= 40
+      ) n where n.ord <= 80
     ), '[]'::jsonb)
   ) into v_tasks from public.journey_tasks t where t.user_id = v_uid;
   v_tasks := coalesce(v_tasks, jsonb_build_object(
@@ -91,16 +119,22 @@ begin
     ),
     'items', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'id', n.id, 'title', left(n.title, 160), 'level', n.level,
+        'id', n.id,
+        'title', left(n.title, 160),
+        'description', left(nullif(btrim(n.description), ''), 400),
+        'level', n.level,
         'status', coalesce(n.status, 'pending'),
         'uploaded', n.storage_key is not null or n.image_url is not null,
-        'ai_verified', n.ai_verified
+        'ai_verified', n.ai_verified,
+        'is_pinned', coalesce(n.is_pinned, false),
+        'is_completed', coalesce(n.is_completed, false),
+        'ai_feedback', left(nullif(btrim(n.ai_feedback), ''), 600)
       ) order by n.level, n.created_at)
       from (
         select x.* from public.journey_documents x
          where x.user_id = v_uid
          order by x.level, x.created_at
-         limit 40
+         limit 80
       ) n
     ), '[]'::jsonb)
   ) into v_documents from public.journey_documents d where d.user_id = v_uid;
@@ -130,6 +164,26 @@ begin
           from public.journey_budget_items b where b.user_id = v_uid
          group by b.category, b.currency
       ) s
+    ), '[]'::jsonb),
+    'planned_items', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', b.id, 'label', left(b.label, 160), 'category', b.category,
+        'planned_amount', b.planned_amount, 'currency', b.currency, 'stage', b.stage
+      ) order by b.created_at)
+      from (
+        select x.* from public.journey_budget_items x where x.user_id = v_uid
+         order by x.created_at limit 60
+      ) b
+    ), '[]'::jsonb),
+    'expenses', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', e.id, 'description', left(e.description, 160), 'category', e.category,
+        'amount', e.amount, 'currency', coalesce(e.currency, 'EUR'), 'date', e.date
+      ) order by e.date desc nulls last, e.created_at desc)
+      from (
+        select x.* from public.journey_expenses x where x.user_id = v_uid
+         order by x.date desc nulls last, x.created_at desc limit 60
+      ) e
     ), '[]'::jsonb)
   ) into v_budget;
 
@@ -139,23 +193,112 @@ begin
     'upcoming', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', n.id, 'title', left(n.title, 160), 'stage', n.stage,
-        'target_date', n.target_date, 'reached_at', n.reached_at
+        'target_date', n.target_date, 'reached_at', n.reached_at,
+        'description', left(nullif(btrim(n.description), ''), 300)
       ) order by n.target_date nulls last, n.created_at)
       from (
         select x.* from public.journey_milestones x
          where x.user_id = v_uid and x.reached_at is null
          order by x.target_date nulls last, x.created_at
-         limit 12
+         limit 20
+      ) n
+    ), '[]'::jsonb),
+    'reached_items', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', n.id, 'title', left(n.title, 160), 'stage', n.stage,
+        'target_date', n.target_date, 'reached_at', n.reached_at
+      ) order by n.reached_at desc nulls last)
+      from (
+        select x.* from public.journey_milestones x
+         where x.user_id = v_uid and x.reached_at is not null
+         order by x.reached_at desc nulls last
+         limit 20
       ) n
     ), '[]'::jsonb)
   ) into v_milestones from public.journey_milestones m where m.user_id = v_uid;
+
+  select jsonb_build_object(
+    'packing', jsonb_build_object(
+      'total', (select count(*) from public.journey_packing_list p where p.user_id = v_uid),
+      'packed', (select count(*) from public.journey_packing_list p where p.user_id = v_uid and p.is_packed is true),
+      'items', coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', p.id, 'item', left(p.item, 160), 'category', p.category, 'is_packed', coalesce(p.is_packed, false)
+        ) order by p.created_at)
+        from (
+          select x.* from public.journey_packing_list x where x.user_id = v_uid
+           order by x.created_at limit 80
+        ) p
+      ), '[]'::jsonb)
+    ),
+    'arrival', jsonb_build_object(
+      'total', (select count(*) from public.journey_arrival_checklist a where a.user_id = v_uid),
+      'done', (select count(*) from public.journey_arrival_checklist a where a.user_id = v_uid and a.is_completed is true),
+      'items', coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', a.id, 'step', left(a.step, 200), 'is_completed', coalesce(a.is_completed, false)
+        ) order by a.created_at)
+        from (
+          select x.* from public.journey_arrival_checklist x where x.user_id = v_uid
+           order by x.created_at limit 80
+        ) a
+      ), '[]'::jsonb)
+    ),
+    'contacts', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', c2.id, 'name', left(c2.name, 120), 'phone', left(c2.phone, 40), 'type', c2.type
+      ) order by c2.created_at)
+      from (
+        select x.* from public.journey_emergency_contacts x where x.user_id = v_uid
+         order by x.created_at limit 40
+      ) c2
+    ), '[]'::jsonb)
+  ) into v_logistics;
+
+  select coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id', c3.id, 'name', left(c3.name, 160), 'institution', left(c3.institution, 160),
+      'status', c3.status, 'start_date', c3.start_date, 'end_date', c3.end_date
+    ) order by c3.created_at)
+    from (
+      select x.* from public.journey_courses x where x.user_id = v_uid
+       order by x.created_at limit 40
+    ) c3
+  ), '[]'::jsonb) into v_courses;
+
+  select jsonb_build_object(
+    'content', left(nullif(btrim(n.content), ''), 4000),
+    'updated_at', n.updated_at
+  ) into v_notes
+  from public.journey_notes n where n.user_id = v_uid;
+
+  select jsonb_build_object(
+    'discovery_plan', left(nullif(btrim(o.discovery_plan), ''), 8000),
+    'situation_analysis', left(nullif(btrim(o.situation_analysis), ''), 8000),
+    'interview_prep_content', left(nullif(btrim(o.interview_prep_content), ''), 8000),
+    'discovery_completed_at', o.discovery_completed_at,
+    'updated_at', o.updated_at
+  ) into v_outputs
+  from public.journey_ai_outputs o where o.user_id = v_uid;
+
+  select coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id', d.id, 'label', left(d.label, 120), 'relationship', d.relationship,
+      'age_band', d.age_band, 'needs_visa', d.needs_visa, 'needs_school', d.needs_school,
+      'notes', left(nullif(btrim(d.notes), ''), 300)
+    ) order by d.created_at)
+    from (
+      select x.* from public.journey_dependents x where x.user_id = v_uid
+       order by x.created_at limit 40
+    ) d
+  ), '[]'::jsonb) into v_dependents;
 
   select jsonb_build_object(
     'id', a.id,
     'destination_country', a.destination_country,
     'destination_code', a.destination_code,
     'created_at', a.created_at,
-    'summary', left(a.summary, 400),
+    'summary', left(a.summary, 800),
     'pathways', (select count(*) from public.immigration_assessment_pathways p where p.assessment_id = a.id),
     'top', (
       select jsonb_build_object('name', p.name, 'eligibility', p.eligibility)
@@ -163,7 +306,17 @@ begin
        where p.assessment_id = a.id
        order by p.rank
        limit 1
-    )
+    ),
+    'pathway_list', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'name', left(p.name, 160), 'eligibility', left(p.eligibility, 80), 'rank', p.rank
+      ) order by p.rank)
+      from (
+        select x.* from public.immigration_assessment_pathways x
+         where x.assessment_id = a.id
+         order by x.rank limit 12
+      ) p
+    ), '[]'::jsonb)
   ) into v_assessment
   from public.immigration_assessments a
   where a.user_id = v_uid
@@ -172,14 +325,16 @@ begin
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', e.id, 'actor', e.actor, 'action', e.action, 'entity', e.entity,
-    'entity_id', e.entity_id, 'created_at', e.created_at
+    'entity_id', e.entity_id,
+    'title', left(coalesce(e.details ->> 'title', e.details ->> 'label', e.action), 160),
+    'created_at', e.created_at
   ) order by e.created_at desc), '[]'::jsonb)
     into v_activity
     from (
       select x.* from public.journey_audit_events x
        where x.user_id = v_uid
        order by x.created_at desc
-       limit 12
+       limit 30
     ) e;
 
   return jsonb_build_object(
@@ -190,7 +345,14 @@ begin
       'total', 0, 'uploaded', 0, 'approved', 0, 'needs_correction', 0, 'pending', 0, 'items', '[]'::jsonb
     )),
     'budget', v_budget,
-    'milestones', coalesce(v_milestones, jsonb_build_object('reached', 0, 'total', 0, 'upcoming', '[]'::jsonb)),
+    'milestones', coalesce(v_milestones, jsonb_build_object(
+      'reached', 0, 'total', 0, 'upcoming', '[]'::jsonb, 'reached_items', '[]'::jsonb
+    )),
+    'logistics', v_logistics,
+    'courses', coalesce(v_courses, '[]'::jsonb),
+    'notes', v_notes,
+    'plan_outputs', v_outputs,
+    'dependents', coalesce(v_dependents, '[]'::jsonb),
     'assessment', v_assessment,
     'activity', coalesce(v_activity, '[]'::jsonb)
   );
