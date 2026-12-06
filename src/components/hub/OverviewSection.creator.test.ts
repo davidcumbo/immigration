@@ -41,5 +41,6 @@ describe('specialist Creator Dashboard layout', () => {
     expect(css).toMatch(/:root\[data-mode="pink"\][\s\S]*--dash-pink:/);
     expect(css).toContain('.dash-ring-fill--blue');
     expect(css).toContain('.dash-creator-period[aria-pressed="true"]');
+    expect(css).toContain('color-mix(in srgb, var(--dash-muted) 55%, var(--dash-text))');
   });
 });
