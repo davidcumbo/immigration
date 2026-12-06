@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Briefcase, Link2, Loader2 } from 'lucide-react';
+import { Briefcase, CheckCircle2, Link2, Loader2 } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Avatar, EmptyState, ErrorNote, Notice, Spinner } from '../ui';
+import { Avatar, EmptyState, ErrorNote, Spinner } from '../ui';
 import { formatDate } from '../format';
 import { useBusinessT } from '../i18n';
 import type { ApplicationRow } from '../talent/types';
@@ -11,7 +11,7 @@ import type { RelocationCaseDetail, RelocationCaseRow } from '../relocation/type
 
 /**
  * Hired Talent applicants in Conexões — follow people the organization already hired,
- * with a one-tap invite to share the Painel de Viagem when Relocation is open.
+ * laid out like the specialist community rows.
  */
 export function HiredConnections() {
   const { organization, can, bootstrap } = useBusiness();
@@ -72,8 +72,14 @@ export function HiredConnections() {
   const rows = hired.data ?? [];
 
   return (
-    <div className="flex flex-col gap-3" data-testid="conexoes-hired">
+    <div className="flex flex-col gap-4" data-testid="conexoes-hired">
+      <div>
+        <h2 id="conexoes-hired-title" className="dash-creator-section-title" style={{ cursor: 'default' }}>{t('conexoes.tab.hired')}</h2>
+        <p className="dash-creator-section-desc">{t('conexoes.hiredLead')}</p>
+      </div>
+
       <ErrorNote message={error} onRetry={() => setError(null)} />
+
       {rows.length === 0 ? (
         <EmptyState
           icon={<Briefcase className="h-6 w-6" aria-hidden="true" />}
@@ -82,31 +88,36 @@ export function HiredConnections() {
           action={<Link to="/jobs" className="dash-btn">{t('conexoes.openJobs')}</Link>}
         />
       ) : (
-        <>
-          <Notice tone="neutral">{t('conexoes.hiredHint')}</Notice>
-          <ul className="dash-rows">
-            {rows.map((row) => {
-              const userId = row.applicant_id ?? row.candidate.id;
-              const linked = userId ? linkedUserIds.has(userId) : false;
-              const existing = userId ? caseByUser.get(userId) : undefined;
-              return (
-                <li key={row.id} className="flex flex-col gap-3 border-b border-biz-border px-1 py-3 last:border-0 sm:flex-row sm:items-center">
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <Avatar name={row.candidate.full_name} url={row.candidate.avatar_url} size={40} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-bold text-biz-text">{row.candidate.full_name ?? t('members.unnamed')}</span>
-                      <span className="block truncate text-xs text-biz-muted">
-                        {row.job.title}
-                        {row.candidate.username ? ` · @${row.candidate.username}` : ''}
-                        {` · ${t('conexoes.hiredOn', { date: formatDate(row.stage_changed_at || row.created_at) })}`}
-                      </span>
+        <div className="dash-creator-community">
+          {rows.map((row) => {
+            const userId = row.applicant_id ?? row.candidate.id;
+            const linked = userId ? linkedUserIds.has(userId) : false;
+            const existing = userId ? caseByUser.get(userId) : undefined;
+            return (
+              <div key={row.id} className="dash-creator-community-row" style={{ cursor: 'default', alignItems: 'center' }}>
+                <Avatar name={row.candidate.full_name} url={row.candidate.avatar_url} size={40} />
+                <span className="dash-creator-community-main min-w-0 flex-1">
+                  <p className="dash-creator-community-name">
+                    {row.candidate.full_name ?? t('members.unnamed')}
+                    <span className="dash-creator-community-meta">
+                      {' · '}
+                      {t('conexoes.hiredOn', { date: formatDate(row.stage_changed_at || row.created_at) })}
                     </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+                  </p>
+                  <p className="dash-creator-community-text">
+                    {row.job.title}
+                    {row.candidate.username ? ` · @${row.candidate.username}` : ''}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
                     <Link to={`/jobs/applications/${row.id}`} className="dash-btn">{t('conexoes.openApplication')}</Link>
                     {existing ? (
                       <Link to={`/conexoes/casos/${existing.id}`} className="dash-btn dash-btn--accent">
-                        {linked ? t('conexoes.openLink') : t('conexoes.openCase')}
+                        {linked ? (
+                          <>
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            {t('conexoes.openLink')}
+                          </>
+                        ) : t('conexoes.openCase')}
                       </Link>
                     ) : canInvite && userId ? (
                       <button type="button" className="dash-btn dash-btn--accent" disabled={busyId !== null} onClick={() => void follow(row)}>
@@ -115,11 +126,11 @@ export function HiredConnections() {
                       </button>
                     ) : null}
                   </div>
-                </li>
-              );
-            })}
-          </ul>
-        </>
+                </span>
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );
