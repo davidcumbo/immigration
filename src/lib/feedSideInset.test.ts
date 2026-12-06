@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
-import { FEED_SIDE_INSET_MX, FEED_SIDE_INSET_PX, FEED_SIDE_INSET_X } from './feedSideInset';
+import {
+  FEED_SIDE_INSET_MX,
+  FEED_SIDE_INSET_PX,
+  FEED_SIDE_INSET_X,
+  FEED_SUGGESTION_INSET_MX,
+  FEED_SUGGESTION_INSET_PX,
+  FEED_SUGGESTION_INSET_X,
+} from './feedSideInset';
 
 /**
  * Every Home feed surface that is not a full-bleed PostCard / Ad face must use
- * the shared side inset so discovery cards match Notifications list cards
+ * the shared side inset so discovery cards match Notifications spacing
  * (owner, 2026-12-06: "espaço dos cards de notificações").
  */
 describe('feed side inset — same as Notifications cards', () => {
@@ -18,10 +25,24 @@ describe('feed side inset — same as Notifications cards', () => {
     expect(notif).toContain('ui-card divide-y divide-border');
   });
 
-  it('wires suggestion rails, help, explorers, topics, stories, Shorts and polls to the token', () => {
-    const files = [
+  it('exposes the 16px suggestion token matching Notifications page chrome (mx-4)', () => {
+    expect(FEED_SUGGESTION_INSET_PX).toBe(16);
+    expect(FEED_SUGGESTION_INSET_X).toBe('px-4 sm:px-0');
+    expect(FEED_SUGGESTION_INSET_MX).toBe('mx-4 sm:mx-0');
+    const notif = readSource('src/pages/NotificationsPage.tsx');
+    expect(notif).toContain('mx-4 sm:mx-6');
+  });
+
+  it('wires community/people rails to the suggestion inset; other discovery to the 4px token', () => {
+    for (const file of [
       'src/components/CommunitySuggestions.tsx',
       'src/components/PeopleSuggestions.tsx',
+    ]) {
+      const src = readSource(file);
+      expect(src, file).toContain('FEED_SUGGESTION_INSET_X');
+      expect(src, file).not.toMatch(/FEED_SIDE_INSET_(X|MX)/);
+    }
+    const files = [
       'src/components/CommunityHelpFeedCard.tsx',
       'src/components/ViralExplorersFeedCard.tsx',
       'src/components/GroupTopicFeedCard.tsx',

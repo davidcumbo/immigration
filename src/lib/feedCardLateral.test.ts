@@ -18,13 +18,18 @@ describe('feed card lateral inset matches notifications on phone', () => {
     expect(places).toMatch(/\.places-for-you-rail \{[^}]*padding:\s*0 4px 0\.25rem/);
   });
 
-  it('suggestion rails, help and explorers use the shared feed side inset token', () => {
+  it('community/people suggestion rails use the 16px Notifications chrome inset', () => {
     const community = read('src/components/CommunitySuggestions.tsx');
     const people = read('src/components/PeopleSuggestions.tsx');
-    expect(community).toContain('FEED_SIDE_INSET_X');
-    expect(people).toContain('FEED_SIDE_INSET_X');
+    const inset = read('src/lib/feedSideInset.ts');
+    expect(community).toContain('FEED_SUGGESTION_INSET_X');
+    expect(people).toContain('FEED_SUGGESTION_INSET_X');
+    expect(inset).toContain("FEED_SUGGESTION_INSET_X = 'px-4 sm:px-0'");
     expect(community).not.toContain('px-0 pb-1');
     expect(people).not.toContain('px-0 pb-1');
+  });
+
+  it('help, explorers and polls use the shared 4px feed side inset token', () => {
     const help = read('src/components/CommunityHelpFeedCard.tsx');
     expect(help).toContain('FEED_SIDE_INSET_X');
     expect(help).toContain('snap-x');
@@ -34,6 +39,11 @@ describe('feed card lateral inset matches notifications on phone', () => {
     expect(explorers).toContain('FEED_SIDE_INSET_X');
     const poll = read('src/components/PollFeedCard.tsx');
     expect(poll).toContain('FEED_SIDE_INSET_MX');
+  });
+
+  it('Notifications page chrome keeps mx-4 that suggestion rails mirror', () => {
+    const notif = read('src/pages/NotificationsPage.tsx');
+    expect(notif).toContain('mx-4 sm:mx-6');
   });
 
   it('feed list still cancels the page gutter so posts stay edge-aligned', () => {
