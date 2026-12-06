@@ -470,6 +470,18 @@ a.dash-btn { text-decoration: none; }
   border-radius: var(--dash-radius-sm); background: var(--dash-tile);
   border: 1px solid var(--dash-border);
 }
+/* Análises extras on the main panel (Pending + chart + rating) — no duplicate Views/Engagement/Companions. */
+.dash-creator-analytics-extra {
+  display: flex; flex-direction: column; gap: 10px; margin-top: 12px; min-width: 0;
+}
+.dash-creator-metric--pending.is-accent {
+  border-color: color-mix(in srgb, var(--dash-accent) 55%, var(--dash-border));
+  background: color-mix(in srgb, var(--dash-accent) 16%, var(--dash-tile));
+}
+.dash-creator-analytics-card { padding: 14px; }
+.dash-creator-analytics-card .dash-card-title:not(#dash) {
+  font-size: calc(15px * var(--a11y-text, 1));
+}
 /* On light looks, white cards read clearer against the soft canvas than near-canvas tiles. */
 :root[data-theme="light"] .dash-creator-metric,
 :root[data-mode="pink"] .dash-creator-metric,

@@ -59,6 +59,18 @@ describe('specialist Creator Dashboard layout', () => {
     expect(overview).toContain('visibleOther');
   });
 
+  it('hosts Análises tools on the main panel without repeating Views / Engagement / Companions', () => {
+    expect(overview).toContain('dash-creator-analytics-extra');
+    expect(overview).toContain('bookingStatusPending');
+    expect(overview).toContain('hubBookingsByMonth');
+    expect(overview).toContain('hubRating');
+    expect(overview).toContain('DashBars');
+    expect(overview).toContain('DashMeter');
+    expect(overview).toContain('monthBars');
+    expect(css).toContain('.dash-creator-analytics-extra');
+    expect(css).toContain('.dash-creator-metric--pending');
+  });
+
   it('keeps compact Latest post beside Views / engagement / follows cards (no earnings, Short cover, no action buttons)', () => {
     expect(overview).toContain('HubLatestPostFace');
     expect(overview).toContain('hubLatestPostPreview');

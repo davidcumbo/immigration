@@ -22,7 +22,7 @@ import { HUB_SECTION_META } from './hubSections';
 import { HubLatestPostFace } from './HubLatestPostFace';
 import { Avatar } from '../Avatar';
 import { VerifiedBadge } from '../VerifiedBadge';
-import { DashPage, DashRing, type DashRingTone } from '../../dashboard/DashKit';
+import { DashBars, DashMeter, DashPage, DashRing, type DashRingTone } from '../../dashboard/DashKit';
 
 type PanelTab = 'analytics' | 'content' | 'community' | 'services' | 'monetize';
 type Period = '28d' | '7d' | 'today';
@@ -148,6 +148,15 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
   const last = months.at(-1)?.total ?? 0;
   const before = months.at(-2)?.total ?? 0;
   const monthChange = before > 0 ? Math.round(((last - before) / before) * 100) : (last > 0 ? 100 : 0);
+  const monthBars = months.map((m) => ({
+    key: m.month,
+    label: new Date(`${m.month}-01T00:00:00`).toLocaleDateString(locale, { month: 'short' }),
+    value: m.total,
+  }));
+  const bookingsMonthDelta = before > 0 ? Math.round(((last - before) / before) * 100) : null;
+  const ratingLabel = stats?.rating == null
+    ? null
+    : new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(stats.rating);
   const revenue = money?.currencyTotals ?? [];
   const main = revenue[0];
 
@@ -485,6 +494,56 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
                 <span className={`${deltaClass(metric.delta)} dash-creator-metric-delta`}>{formatDelta(metric.delta)}</span>
               </div>
             ))}
+          </div>
+
+          {/* Análises tools that were only on the dedicated page — Pending, Marcações/mês, Avaliação.
+              Views / Interação / Companheiros already live in the period metrics above: do not repeat them. */}
+          <div className="dash-creator-analytics-extra">
+            <div className={`dash-creator-metric dash-creator-metric--pending${stats && stats.bookings_pending > 0 ? ' is-accent' : ''}`}>
+              <p className="dash-creator-metric-label">{t('bookingStatusPending')}</p>
+              {stats ? (
+                <p className="dash-creator-metric-value">{number(stats.bookings_pending)}</p>
+              ) : skeleton}
+            </div>
+
+            <div className="dash-card dash-creator-analytics-card">
+              <div className="dash-card-head">
+                <h3 className="dash-card-title">{t('hubBookingsByMonth')}</h3>
+                {bookingsMonthDelta === null ? null : (
+                  <span
+                    className={`dash-delta ${bookingsMonthDelta > 0 ? 'dash-delta--up' : bookingsMonthDelta < 0 ? 'dash-delta--down' : 'dash-delta--flat'}`}
+                    title={t('hubDashVsPreviousMonth')}
+                  >
+                    {bookingsMonthDelta > 0 ? '+' : ''}{bookingsMonthDelta}%
+                  </span>
+                )}
+              </div>
+              {analytics.isPending ? (
+                <div className="dash-skeleton" style={{ height: 140 }} />
+              ) : monthBars.length === 0 || monthBars.every((bar) => bar.value === 0) ? (
+                <p className="dash-empty">{t('hubNoBookingsYet')}</p>
+              ) : (
+                <DashBars data={monthBars} label={t('hubBookingsByMonth')} format={number} />
+              )}
+            </div>
+
+            <div className="dash-card dash-creator-analytics-card">
+              <div className="dash-card-head">
+                <h3 className="dash-card-title">{t('hubRating')}</h3>
+              </div>
+              {analytics.isPending ? (
+                skeleton
+              ) : (
+                <>
+                  <p className="dash-figure">{ratingLabel ?? '—'}</p>
+                  <DashMeter value={stats?.rating ?? 0} max={5} label={t('hubRating')} />
+                  <p className="dash-card-desc dash-muted-text">
+                    {stats?.reviews_count ?? 0}{' '}
+                    {t('hubReviews')}
+                  </p>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </section>

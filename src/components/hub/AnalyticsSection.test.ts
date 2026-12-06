@@ -53,20 +53,6 @@ const ANALYTICS = {
   appointments_this_week: [],
 };
 
-const EMPTY = {
-  ...ANALYTICS,
-  followers: 0,
-  distinct_clients: 0,
-  bookings_total: 0,
-  bookings_approved: 0,
-  bookings_pending: 0,
-  reviews_count: 0,
-  rating: null,
-  bookings_by_month: [],
-  views: 0,
-  engagement: 0,
-};
-
 let host: HTMLDivElement;
 let root: Root;
 
@@ -98,7 +84,6 @@ function card(title: string): HTMLElement {
 }
 
 beforeEach(() => {
-  // The figures count up from 0 unless the reader asked for less motion: here they show their value at once.
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }));
 });
 
@@ -109,35 +94,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('the specialist\'s analytics', () => {
-  it('shows the four figures, the pending one in orange while bookings wait', async () => {
+describe("the specialist's analytics (deep view — home owns the main figures)", () => {
+  it('keeps confirmation rate and the funnel, and does not repeat Views / chart / rating', async () => {
     mocks.fetchHubAnalytics.mockResolvedValue(ANALYTICS);
     await renderAnalytics();
-    expect(card('hubCreatorViews').querySelector('.dash-figure')?.textContent).toBe('1200');
-    expect(card('hubCreatorEngagement').querySelector('.dash-figure')?.textContent).toBe('80');
-    expect(card('hubFunnelFollowers').querySelector('.dash-figure')?.textContent).toBe('12');
-    const pending = card('bookingStatusPending');
-    expect(pending.querySelector('.dash-figure')?.textContent).toBe('2');
-    expect(pending.classList.contains('dash-card--accent')).toBe(true);
-    expect(card('hubFunnelFollowers').classList.contains('dash-card--accent')).toBe(false);
-  });
-
-  it('draws the bookings month by month, with how the latest month compares with the one before', async () => {
-    mocks.fetchHubAnalytics.mockResolvedValue(ANALYTICS);
-    await renderAnalytics();
-    const bars = card('hubBookingsByMonth');
-    expect(Array.from(bars.querySelectorAll('.dash-bar-value')).map((value) => value.textContent)).toEqual(['2', '2', '4']);
-    // 4 against 2: up a hundred per cent, in green.
-    expect(bars.querySelector('.dash-delta--up')?.textContent).toBe('+100%');
-  });
-
-  it('shows the rating on its meter, how many bookings were confirmed, and the path to a confirmed booking', async () => {
-    mocks.fetchHubAnalytics.mockResolvedValue(ANALYTICS);
-    await renderAnalytics();
-    const rating = card('hubRating');
-    expect(rating.textContent).toContain('4,5');
-    expect(rating.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('4.5');
-    expect(rating.textContent).toContain('4 hubReviews');
     const confirmed = card('hubDashConfirmRate');
     expect(confirmed.textContent).toContain('6 / 8');
     expect(confirmed.querySelector('.dash-ring')?.getAttribute('aria-label')).toBe('75%');
@@ -145,22 +105,13 @@ describe('the specialist\'s analytics', () => {
     expect(steps.map((step) => [step.getAttribute('aria-label'), step.getAttribute('aria-valuenow')])).toEqual([
       ['hubFunnelFollowers', '12'], ['hubFunnelClients', '5'], ['hubFunnelBookings', '8'], ['hubFunnelApproved', '6'],
     ]);
-  });
-
-  it('explains what views include, now that content views are measured', async () => {
-    mocks.fetchHubAnalytics.mockResolvedValue(ANALYTICS);
-    await renderAnalytics();
     expect(host.textContent).toContain('hubCreatorViewsNote');
-    expect(host.textContent).not.toContain('hubViewsNotMeasured');
-  });
-
-  it('says so when there is nothing to draw yet: no bookings, no rating', async () => {
-    mocks.fetchHubAnalytics.mockResolvedValue(EMPTY);
-    await renderAnalytics();
-    expect(card('hubBookingsByMonth').textContent).toContain('hubNoBookingsYet');
-    expect(card('hubBookingsByMonth').querySelector('.dash-delta')).toBeNull();
-    expect(card('hubRating').querySelector('.dash-figure')?.textContent).toBe('—');
-    expect(card('bookingStatusPending').classList.contains('dash-card--accent')).toBe(false);
+    // Moved to Overview — must not repeat here.
+    expect(host.querySelector('.dash-bars')).toBeNull();
+    expect(Array.from(host.querySelectorAll('.dash-card-title')).map((node) => node.textContent)).toEqual([
+      'hubDashConfirmRate',
+      'hubFunnel',
+    ]);
   });
 
   it('says in red that the figures could not be read, and reads them again on request', async () => {
@@ -172,7 +123,7 @@ describe('the specialist\'s analytics', () => {
       retry?.click();
     });
     await settle();
-    expect(card('hubFunnelFollowers').querySelector('.dash-figure')?.textContent).toBe('12');
+    expect(card('hubFunnel').textContent).toContain('12');
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 });

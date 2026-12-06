@@ -5,18 +5,15 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { fetchHubAnalytics, hubQueryKeys } from '../../lib/professionalHub';
-import { DashBars, DashCard, DashCluster, DashFigure, DashGrid, DashMeter, DashPage, DashRing } from '../../dashboard/DashKit';
+import { DashCard, DashGrid, DashMeter, DashPage, DashRing } from '../../dashboard/DashKit';
 import { OfferFailure } from './OfferKit';
 
 /**
- * Analytics.
+ * Analytics (deep view).
  *
- * Content views (posts + Shorts + stories + specialist profile opens), engagement and
- * follows come from hub_analytics after 20261206110000. Search impressions stay unmeasured.
- *
- * Drawn the way the panel's overview is: four counting figures (what waits for an answer in orange),
- * the bookings month by month against the month before, the rating, how many bookings were confirmed
- * and the path from follower to confirmed booking -- all from the one aggregate the Hub already reads.
+ * The main Creator Dashboard overview already shows Views / Engagement / Companions,
+ * Pending, Marcações por mês and Avaliação. This page keeps only what that home does
+ * not repeat: confirmation rate and the follower → booking funnel, plus the views note.
  */
 export function AnalyticsSection() {
   const { t, language } = useLanguage();
@@ -33,25 +30,10 @@ export function AnalyticsSection() {
 
   const locale = localeTag(language);
   const number = (n: number) => new Intl.NumberFormat(locale).format(Math.round(n));
-  const skeleton = <div className="dash-skeleton" style={{ height: 28 }} />;
-  const figure = (value: number | undefined) => (value === undefined ? skeleton : <DashFigure value={value} format={number} small />);
   let order = 0;
   const next = () => order++;
 
-  // The bookings month by month, and how the latest month compares with the one before.
-  const months = data?.bookings_by_month ?? [];
-  const monthBars = months.map((m) => ({
-    key: m.month,
-    label: new Date(`${m.month}-01T00:00:00`).toLocaleDateString(locale, { month: 'short' }),
-    value: m.total,
-  }));
-  const last = months.at(-1)?.total ?? 0;
-  const before = months.at(-2)?.total ?? 0;
-  const change = before > 0 ? Math.round(((last - before) / before) * 100) : null;
   const confirmed = data && data.bookings_total > 0 ? (data.bookings_approved / data.bookings_total) * 100 : 0;
-  const rating = data?.rating == null
-    ? null
-    : new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(data.rating);
 
   const funnel = [
     { key: 'followers', label: t('hubFunnelFollowers'), value: data?.followers ?? 0, icon: Users },
@@ -66,37 +48,7 @@ export function AnalyticsSection() {
       <p className="dash-subtitle">{t('hubAnalyticsDesc')}</p>
 
       <DashGrid>
-        <DashCluster span={12}>
-          <DashCard index={next()} lift title={t('hubCreatorViews')}>{figure(data?.views)}</DashCard>
-          <DashCard index={next()} lift title={t('hubCreatorEngagement')}>{figure(data?.engagement)}</DashCard>
-          <DashCard index={next()} lift title={t('hubFunnelFollowers')}>{figure(data?.followers)}</DashCard>
-          <DashCard index={next()} lift tone={data && data.bookings_pending > 0 ? 'accent' : 'default'} title={t('bookingStatusPending')}>
-            {figure(data?.bookings_pending)}
-          </DashCard>
-        </DashCluster>
-
-        <DashCard span={12} index={next()} title={t('hubBookingsByMonth')}
-          action={change === null ? undefined : (
-            <span className={`dash-delta ${change > 0 ? 'dash-delta--up' : change < 0 ? 'dash-delta--down' : 'dash-delta--flat'}`} title={t('hubDashVsPreviousMonth')}>
-              {change > 0 ? '+' : ''}{change}%
-            </span>
-          )}>
-          {isLoading ? <div className="dash-skeleton" style={{ height: 170 }} />
-            : monthBars.length === 0 || monthBars.every((bar) => bar.value === 0) ? <p className="dash-empty">{t('hubNoBookingsYet')}</p>
-              : <DashBars data={monthBars} label={t('hubBookingsByMonth')} format={number} />}
-        </DashCard>
-
-        <DashCard span={6} index={next()} lift title={t('hubRating')}>
-          {isLoading ? skeleton : (
-            <>
-              <p className="dash-figure">{rating ?? '—'}</p>
-              <DashMeter value={data?.rating ?? 0} max={5} label={t('hubRating')} />
-              <p className="dash-card-desc dash-muted-text">{data?.reviews_count ?? 0} {t('hubReviews')}</p>
-            </>
-          )}
-        </DashCard>
-
-        <DashCard span={6} index={next()} lift title={t('hubDashConfirmRate')}
+        <DashCard span={12} index={next()} lift title={t('hubDashConfirmRate')}
           description={data ? `${number(data.bookings_approved)} / ${number(data.bookings_total)}` : undefined}>
           {!data ? <div className="dash-skeleton" style={{ height: 80 }} /> : (
             <div className="flex items-center gap-4">
