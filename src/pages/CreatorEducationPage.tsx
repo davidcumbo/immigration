@@ -176,7 +176,7 @@ export function CreatorEducationPage() {
                     {section.id === 'panfilo' && (
                       <div className="guide-actions">
                         <Link to="/panfilo" className="ui-pill ui-pill--primary ui-pill--keep-label">
-                          <GuideInline source={guide.ctaPanfilo} />
+                          {plainText(guide.ctaPanfilo)}
                         </Link>
                         <Link to="/dashboard?section=panfilo" className="ui-pill ui-pill--keep-label">
                           {t('hubNavPanfilo')}
@@ -186,24 +186,24 @@ export function CreatorEducationPage() {
                     {section.id === 'services' && (
                       <div className="guide-actions">
                         <Link to="/dashboard?section=services" className="ui-pill ui-pill--primary ui-pill--keep-label">
-                          <GuideInline source={guide.ctaServices} />
+                          {plainText(guide.ctaServices)}
                         </Link>
                         <Link to="/dashboard?section=availability" className="ui-pill ui-pill--keep-label">
-                          <GuideInline source={guide.ctaSchedule} />
+                          {plainText(guide.ctaSchedule)}
                         </Link>
                       </div>
                     )}
                     {section.id === 'business' && (
                       <div className="guide-actions">
                         <Link to="/business-sso" className="ui-pill ui-pill--primary ui-pill--keep-label">
-                          <GuideInline source={guide.ctaBusiness} />
+                          {plainText(guide.ctaBusiness)}
                         </Link>
                       </div>
                     )}
                     {section.id === 'ads' && (
                       <div className="guide-actions">
                         <Link to="/ads-sso" className="ui-pill ui-pill--primary ui-pill--keep-label">
-                          <GuideInline source={guide.ctaAds} />
+                          {plainText(guide.ctaAds)}
                         </Link>
                       </div>
                     )}

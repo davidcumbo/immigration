@@ -52,6 +52,13 @@ describe('creator education content', () => {
       expect(guide.ctaPanfilo).toBeTruthy();
       expect(guide.ctaBusiness).toBeTruthy();
       expect(guide.ctaAds).toBeTruthy();
+      // Pill labels are plain text — ** marks would show as asterisks on the button.
+      for (const cta of [guide.ctaPanfilo, guide.ctaBusiness, guide.ctaAds, guide.ctaServices, guide.ctaSchedule]) {
+        expect(cta, lang).not.toContain('**');
+      }
+      for (const chrome of [guide.filterThemes, guide.filterAll, guide.themeLabel, guide.searchPlaceholder, guide.emptySearch, guide.title]) {
+        expect(chrome, lang).not.toContain('**');
+      }
     }
   });
 
