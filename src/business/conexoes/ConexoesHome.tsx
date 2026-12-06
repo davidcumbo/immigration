@@ -351,9 +351,7 @@ export function ConexoesHome() {
         data-testid="conexoes-overview"
       >
         <div className="dash-creator-profile">
-          {organization?.logo_url
-            ? <Avatar name={organization.name} url={organization.logo_url} size={44} />
-            : <DashAvatar name={organization?.name ?? t('conexoes.title')} />}
+          <DashAvatar name={organization?.name ?? t('conexoes.title')} />
           <div className="dash-creator-profile-copy">
             <button
               type="button"
@@ -361,6 +359,9 @@ export function ConexoesHome() {
               onClick={() => navigate('/organization')}
             >
               <span>{organization?.name ?? t('conexoes.title')}</span>
+              {organization?.verification_status === 'VERIFIED' ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--dash-blue)' }} aria-hidden="true" />
+              ) : null}
               <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
             <p className="dash-creator-rating">
