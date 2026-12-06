@@ -65,8 +65,8 @@ describe('creator education content', () => {
     }
   });
 
-  it('covers comments, article recommendations, mentoring, rules, Panfilo, Business and Ads', () => {
-    for (const id of ['engagement', 'article_recs', 'mentoring', 'rules', 'panfilo', 'business', 'ads'] as const) {
+  it('covers comments, article recommendations, external videos, mentoring, rules, Panfilo, Business and Ads', () => {
+    for (const id of ['engagement', 'article_recs', 'external_videos', 'mentoring', 'rules', 'panfilo', 'business', 'ads'] as const) {
       expect(CREATOR_EDUCATION_SECTION_IDS).toContain(id);
     }
   });
@@ -82,6 +82,41 @@ describe('creator education content', () => {
       expect(
         /avalia|rating|avis|valoraci|tathmini/.test(blob),
         `${lang} article_recs must mention client ratings restricting boost`,
+      ).toBe(true);
+    }
+  });
+
+  it('teaches YouTube / dual-platform growth and HIMMIH TRIP as the home of creativity', () => {
+    for (const lang of LANGS) {
+      const section = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'external_videos');
+      const intro = plainText(CREATOR_EDUCATION[lang].intro).toLowerCase();
+      const blob = plainText([
+        section?.heading ?? '',
+        section?.quote ?? '',
+        ...(section?.paragraphs ?? []),
+        ...(section?.items ?? []),
+      ].join(' ')).toLowerCase();
+      expect(/youtube/.test(intro), `${lang} intro must mention YouTube`).toBe(true);
+      expect(/youtube/.test(blob), `${lang} external_videos must name YouTube`).toBe(true);
+      expect(
+        /duas plataformas|two platforms|deux plateformes|dos plataformas|majukwaa mawili/.test(blob),
+        `${lang} external_videos must teach dual-platform growth`,
+      ).toBe(true);
+      expect(
+        /confiança|trust|confiance|confianza|uaminifu/.test(blob),
+        `${lang} external_videos must link to trust expansion`,
+      ).toBe(true);
+      expect(
+        /ganhos|earnings|gains|ganancias|mapato|receita|revenue|revenu|ingreso/.test(blob),
+        `${lang} external_videos must mention outside earnings`,
+      ).toBe(true);
+      expect(
+        /melhor lugar|best place|meilleur endroit|mejor lugar|sehemu bora/.test(blob),
+        `${lang} external_videos must say HIMMIH TRIP is the best place to grow`,
+      ).toBe(true);
+      expect(
+        /criatividade|creativity|créativité|creatividad|ubunifu/.test(blob),
+        `${lang} external_videos must celebrate creativity`,
       ).toBe(true);
     }
   });
