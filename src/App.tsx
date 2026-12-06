@@ -46,6 +46,7 @@ const PanfiloGuidePage = lazy(() => import('./pages/PanfiloGuidePage').then(m =>
 const DiscoverCommunitiesPage = lazy(() => import('./pages/DiscoverCommunitiesPage').then(m => ({ default: m.DiscoverCommunitiesPage })));
 const PeoplePage = lazy(() => import('./pages/PeoplePage').then(m => ({ default: m.PeoplePage })));
 const CreatorExplorerPage = lazy(() => import('./pages/CreatorExplorerPage').then(m => ({ default: m.CreatorExplorerPage })));
+const CreatorEducationPage = lazy(() => import('./pages/CreatorEducationPage').then(m => ({ default: m.CreatorEducationPage })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then(m => ({ default: m.SearchPage })));
 const PostPage = lazy(() => import('./pages/PostPage').then(m => ({ default: m.PostPage })));
 const ProfilePage = lazy(routeImporters['/profile']);
@@ -659,6 +660,7 @@ function AppContent() {
               <Route path="/people" element={session ? <PeoplePage /> : <Navigate to="/auth" replace />} />
               <Route path="/discover-communities" element={session ? <DiscoverCommunitiesPage /> : <Navigate to="/auth" replace />} />
               <Route path="/creator-explorer" element={session ? <CreatorExplorerPage /> : <Navigate to="/auth" replace />} />
+              <Route path="/creator-education" element={session ? <CreatorEducationPage /> : <Navigate to="/auth" replace />} />
               <Route path="/statistics" element={<ScholarshipsPage />} />
               <Route path="/statistics/:id" element={<ScholarshipsPage />} />
               <Route path="/countries/:id" element={<CountryDetailPage />} />
