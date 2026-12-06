@@ -70,18 +70,15 @@ describe("an organization's page", () => {
   });
 
   // The owner's rules of 2026-10-10, written down so a later change cannot undo them quietly.
-  it('lists the products as tiles right after the search, with the category in the filter and "Ver mais" only when there is more', () => {
+  it('lists the products as tiles under the header lupa, with the category in the filter and "Ver mais" only when there is more', () => {
     const PAGE = readSource('src/pages/OrganizationPage.tsx');
     // "Os produtos devem estar mesmo aí fora" / "a categoria deve estar no botão de filtro": no category section.
     expect(PAGE).not.toContain('MarketCategoryGrid');
     expect(PAGE).toContain("<FilterDialog title={t('filters')} triggerLabel={t('filters')}>");
-    // "Logo depois do botão de pesquisa, devem aparecer os produtos".
-    const search = PAGE.indexOf('<MarketSearchBar');
-    // The last one: the loading skeleton, earlier in the file, draws the same grid.
-    const tiles = PAGE.lastIndexOf('market-grid market-grid--tiles');
-    expect(search).toBeGreaterThan(-1);
-    expect(tiles).toBeGreaterThan(search);
-    expect(PAGE.slice(search, tiles)).not.toContain('<UiSectionLabel');
+    // Product search is the platform lupa in the bar (owner, 2026-12-06) — not a body MarketSearchBar, not the cart.
+    expect(PAGE).toContain('search={headerSearch}');
+    expect(PAGE).not.toContain('<MarketSearchBar');
+    expect(PAGE).not.toContain('CartControl');
     expect(PAGE).toContain('<MarketProductCard');
     expect(PAGE).toMatch(/<MarketProductCard[\s\S]*?\btile\b/);
     expect(readSource('src/components/market/MarketProductCard.tsx')).toContain("tile && 'market-cell--tile'");
