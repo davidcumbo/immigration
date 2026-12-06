@@ -291,12 +291,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
+  width: 3.25rem;
+  height: 3.25rem;
   flex-shrink: 0;
   border-radius: 999px;
   background: var(--color-accent);
-  /* Black on the accent disc — never --color-accent-text (blue-on-blue in Escuro). */
+  /* Ultra black in every look — never --color-accent-text. */
   color: #000000;
 }
 
@@ -306,6 +306,8 @@
   display: block;
   flex-shrink: 0;
   overflow: visible;
+  fill: #000000 !important;
+  color: #000000 !important;
 }
 
 .events-meetup-create-card-title {
@@ -344,8 +346,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3rem;
+  height: 3rem;
   flex-shrink: 0;
   border-radius: 999px;
   background: var(--color-accent);

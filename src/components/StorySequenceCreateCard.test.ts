@@ -4,7 +4,9 @@ import { readSource } from '../test/readSource';
 describe('create circles + sequence invite', () => {
   it('uses a shared ultra-black filled CreateCirclePlus on event create discs', () => {
     const plus = readSource('src/components/ui/CreateCirclePlus.tsx');
+    expect(plus).toContain("fill: '#000000'");
     expect(plus).toContain('fill="#000000"');
+    expect(plus).toContain('size = 36');
     expect(plus).toContain('<rect');
     expect(plus).not.toContain('lucide-react');
     const meetup = readSource('src/components/EventsMeetupCard.tsx');
@@ -13,17 +15,19 @@ describe('create circles + sequence invite', () => {
     const events = readSource('src/pages/EventsPage.tsx');
     expect(events).toContain('<CreateCirclePlus');
     const css = readSource('src/components/eventsMeetup.css');
-    // Accent discs keep #000000; --color-accent-text is blue in Escuro / deep blue in Claro.
     expect(css).toMatch(/\.events-meetup-create-card-icon \{[^}]*color:\s*#000000/);
     expect(css).toMatch(/\.events-meetup-host-cta-icon \{[^}]*color:\s*#000000/);
+    expect(css).toContain('fill: #000000 !important');
   });
 
   it('paints the sequence create + ultra black and large on the accent disc', () => {
     const css = readSource('src/components/storySequenceCreate.css');
     expect(css).toMatch(/\.story-sequence-create-card-icon \{[^}]*color:\s*#000000/);
     expect(css).not.toMatch(/\.story-sequence-create-card-icon \{[^}]*color:\s*var\(--color-accent-text\)/);
+    expect(css).toContain('fill: #000000 !important');
+    expect(css).toContain('width: 3.25rem');
     const card = readSource('src/components/StorySequenceCreateCard.tsx');
-    expect(card).toContain('size={compact ? 20 : 30}');
+    expect(card).toContain('size={compact ? 24 : 36}');
   });
 
   it('appends a create-sequence card at the end of feed and profile story strips', () => {

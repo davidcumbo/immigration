@@ -33,7 +33,7 @@ export function StorySequenceCreateCard({
         onClick={() => setOpen(true)}
       >
         <span className="story-sequence-create-card-icon" aria-hidden="true">
-          <CreateCirclePlus size={compact ? 20 : 30} />
+          <CreateCirclePlus size={compact ? 24 : 36} />
         </span>
         {!compact && (
           <span className="story-sequence-create-card-copy">

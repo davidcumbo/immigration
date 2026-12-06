@@ -29,12 +29,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
+  width: 3.25rem;
+  height: 3.25rem;
   flex-shrink: 0;
   border-radius: 999px;
   background: var(--color-accent);
-  /* Black on the accent disc — never --color-accent-text (that is the blue itself in Escuro). */
+  /* Ultra black in every look — never --color-accent-text. */
   color: #000000;
 }
 
@@ -42,6 +42,8 @@
   display: block;
   flex-shrink: 0;
   overflow: visible;
+  fill: #000000 !important;
+  color: #000000 !important;
 }
 
 .story-sequence-create-card-copy {
@@ -82,8 +84,8 @@
 }
 
 .story-sequence-create-card--compact .story-sequence-create-card-icon {
-  width: 2rem;
-  height: 2rem;
+  width: 2.35rem;
+  height: 2.35rem;
 }
 
 @media (min-width: 640px) {
