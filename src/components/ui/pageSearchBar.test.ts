@@ -70,6 +70,26 @@ describe('group-topic lupa across the platform', () => {
     expect(surface).toContain('.ui-bar:has(input.ui-search-filled) .ui-bar-side');
   });
 
+  it('open lupa keeps only Back + Close/Search and nearly fills the bar (platform-wide)', () => {
+    const header = readSource('src/components/ui/PageHeader.tsx');
+    const expanding = readSource('src/components/ui/ExpandingSearchBar.tsx');
+    const field = readSource('src/components/ui/PageFilters.tsx');
+    const surface = readSource('src/components/ui/surface.css');
+    // Left chrome (sell/home/…) leaves while open.
+    expect(header).toContain('{!search?.open && left}');
+    expect(header).toContain('inlineActions={false}');
+    expect(header).toContain('searchHasQuery');
+    // Empty → Close (X); typed → Search on the bar's right control.
+    expect(header).toMatch(/searchHasQuery \? \([\s\S]*?<Search size=\{18\} \/>[\s\S]*?<X size=\{18\} \/>/);
+    expect(expanding).toContain('inlineActions={false}');
+    expect(expanding).toContain('hasQuery');
+    expect(expanding).toMatch(/hasQuery \? \([\s\S]*?<Search size=\{18\} \/>[\s\S]*?<X size=\{18\} \/>/);
+    expect(field).toContain('inlineActions');
+    // Field nearly touches the two remaining controls.
+    expect(surface).toContain('.ui-bar--search-open');
+    expect(surface).toMatch(/\.ui-bar--search-open,\s*\n\.ui-bar:has\(input\.ui-search-filled\) \{\s*\n\s*gap: 4px;/);
+  });
+
   it('HIMMIH BUY product search is the front-page PageHeader lupa', () => {
     const controls = readSource('src/components/market/marketControls.tsx');
     const market = readSource('src/pages/MarketPage.tsx');

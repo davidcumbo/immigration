@@ -16,6 +16,12 @@ export type PageHeaderSearch = {
   /** Accessible name for the closed lupa and the open field. */
   label: string;
   closeLabel?: string;
+  /**
+   * When the open field has text, the right control is Search (not Close). Optional: run this
+   * on tap (e.g. focus results). Without it, Search dismisses the keyboard.
+   */
+  onSubmit?: () => void;
+  submitLabel?: string;
 };
 
 interface PageHeaderProps {
@@ -84,6 +90,17 @@ export function PageHeader({
     search.onValueChange('');
   };
 
+  const searchHasQuery = Boolean(search?.open && search.value.trim());
+  const runOpenSearch = () => {
+    if (!search) return;
+    if (search.onSubmit) {
+      search.onSubmit();
+      return;
+    }
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  };
+
   return (
     <>
       <header className={cn('ui-bar', search?.open && 'ui-bar--search-open', !showOnMobile && 'ui-bar--desktop', className)}>
@@ -97,7 +114,8 @@ export function PageHeader({
               <ArrowLeft size={20} />
             </button>
           )}
-          {left}
+          {/* Open lupa: only Back on the left — hide sell/home/extra chrome (owner, 2026-12-06). */}
+          {!search?.open && left}
         </div>
         {search?.open ? (
           <div className="ui-bar-search relative flex min-w-0 flex-1 items-center">
@@ -108,6 +126,7 @@ export function PageHeader({
               placeholder={search.placeholder}
               aria-label={search.label}
               autoFocus
+              inlineActions={false}
               wrapperClassName="w-full min-w-0 flex-1"
             />
           </div>
@@ -118,15 +137,27 @@ export function PageHeader({
         )}
         <div className={cn('ui-bar-side', search?.open && 'ui-bar-side--fit')}>
           {search?.open ? (
-            <button
-              type="button"
-              onClick={closeSearch}
-              className={control}
-              aria-label={search.closeLabel || 'Close'}
-              title={search.closeLabel || 'Close'}
-            >
-              <X size={18} />
-            </button>
+            searchHasQuery ? (
+              <button
+                type="button"
+                onClick={runOpenSearch}
+                className={control}
+                aria-label={search.submitLabel || search.label}
+                title={search.submitLabel || search.label}
+              >
+                <Search size={18} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={closeSearch}
+                className={control}
+                aria-label={search.closeLabel || 'Close'}
+                title={search.closeLabel || 'Close'}
+              >
+                <X size={18} />
+              </button>
+            )
           ) : (
             <>
               {right}

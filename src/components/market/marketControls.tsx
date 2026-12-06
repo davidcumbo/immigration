@@ -106,9 +106,11 @@ export function MarketSearchBar({ value, onChange, onSubmit, label }: { value: s
         setOpen(next);
         if (!next) onSubmit();
       }}
+      onSubmit={onSubmit}
       placeholder={label}
       label={label}
       closeLabel={t('close') || 'Close'}
+      submitLabel={t('search') || 'Search'}
       className="market-search"
     />
   );

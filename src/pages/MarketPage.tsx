@@ -665,9 +665,11 @@ export function MarketPage() {
               setShowSearch(open);
               if (!open) setSearchQuery('');
             },
+            onSubmit: () => resultsHeading.current?.focus({ preventScroll: true }),
             placeholder: t('marketSearchPlaceholder'),
             label: t('marketSearchPlaceholder'),
             closeLabel: t('close') || 'Close',
+            submitLabel: t('search') || 'Search',
           }}
         />
         {searchActive ? (

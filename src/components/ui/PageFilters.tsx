@@ -25,6 +25,11 @@ type SearchFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value
    * (the owner, 2026-10-29). The default keeps the outlined field every filter bar uses.
    */
   variant?: 'outlined' | 'filled';
+  /**
+   * Clear / submit chips drawn inside the pill. Open PageHeader / ExpandingSearchBar lupa
+   * turns these off — Close↔Search lives on the bar's right control (owner, 2026-12-06).
+   */
+  inlineActions?: boolean;
 };
 
 export function SearchField({
@@ -37,10 +42,12 @@ export function SearchField({
   wrapperClassName,
   className,
   variant = 'outlined',
+  inlineActions = true,
   ...inputProps
 }: SearchFieldProps) {
   const filled = variant === 'filled';
-  const canSubmit = Boolean(onSubmit && value.trim());
+  const canSubmit = Boolean(inlineActions && onSubmit && value.trim());
+  const showClear = Boolean(inlineActions && value);
   return (
     <div className={cn(
       'relative w-full min-w-0 shrink-0',
@@ -64,11 +71,11 @@ export function SearchField({
           'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
           '[&::-webkit-search-cancel-button]:appearance-none',
           filled && 'ui-search-filled h-[38px] rounded-full border-0 hover:border-0 focus:border-0 focus:ring-0',
-          value && canSubmit && (filled ? 'pr-16' : 'pr-[4.25rem]'),
+          showClear && canSubmit && (filled ? 'pr-16' : 'pr-[4.25rem]'),
           className,
         )}
       />
-      {value && (
+      {showClear && (
         <button
           type="button"
           onClick={onClear || (() => onValueChange(''))}
