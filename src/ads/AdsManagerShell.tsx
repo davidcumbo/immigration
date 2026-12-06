@@ -18,6 +18,7 @@ import { VERIFICATION_LABELS } from './format';
 import { useAdsT } from './i18n';
 import { LanguageMenuItems } from './LanguageSwitcher';
 import { RouteTransition } from './motion';
+import { isAdsNestedPage } from './nestedPage';
 
 // ── Breadcrumb: pages name the object they show (e.g. a campaign) ─────────────────────────
 const CrumbContext = createContext<(crumb: string | null) => void>(() => undefined);
@@ -402,24 +403,28 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
     if (account && section && !navVisible(section, account.role, isStaff)) navigate('/', { replace: true });
   }, [account, section, isStaff, navigate]);
 
+  const hideShellTopbar = isAdsNestedPage(location.pathname);
+
   return (
     <CrumbContext.Provider value={setCrumb}>
-      <div className="ads-root flex" data-testid="ads-manager-shell">
+      <div className={`ads-root flex${hideShellTopbar ? ' ads-root--page-chrome' : ''}`} data-testid="ads-manager-shell">
         <a href="#ads-main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-ads-surface focus:px-3 focus:py-2">{t('shell.skip')}</a>
 
-        <aside aria-label={t('shell.navAria')}
-          className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-ads-border bg-ads-sidebar lg:flex ${collapsed ? 'w-16' : 'w-60'}`}>
-          <div className={`flex h-14 shrink-0 items-center border-b border-ads-border ${collapsed ? 'justify-center' : 'px-4'}`}>
-            <NavLink to="/" aria-label={t('shell.homeAria')}><AdsLogo collapsed={collapsed} /></NavLink>
-          </div>
-          <nav aria-label={t('shell.navLabel')} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
-            <NavSections collapsed={collapsed} isStaff={isStaff} />
-          </nav>
-          <button type="button" className="flex h-10 shrink-0 items-center justify-center gap-2 border-t border-ads-border text-xs font-semibold text-ads-muted hover:text-ads-text"
-            onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')} aria-pressed={collapsed}>
-            {collapsed ? <ChevronsRight className="h-4 w-4" aria-hidden="true" /> : <><ChevronsLeft className="h-4 w-4" aria-hidden="true" />{t('shell.collapse')}</>}
-          </button>
-        </aside>
+        {!hideShellTopbar && (
+          <aside aria-label={t('shell.navAria')}
+            className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-ads-border bg-ads-sidebar lg:flex ${collapsed ? 'w-16' : 'w-60'}`}>
+            <div className={`flex h-14 shrink-0 items-center border-b border-ads-border ${collapsed ? 'justify-center' : 'px-4'}`}>
+              <NavLink to="/" aria-label={t('shell.homeAria')}><AdsLogo collapsed={collapsed} /></NavLink>
+            </div>
+            <nav aria-label={t('shell.navLabel')} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
+              <NavSections collapsed={collapsed} isStaff={isStaff} />
+            </nav>
+            <button type="button" className="flex h-10 shrink-0 items-center justify-center gap-2 border-t border-ads-border text-xs font-semibold text-ads-muted hover:text-ads-text"
+              onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')} aria-pressed={collapsed}>
+              {collapsed ? <ChevronsRight className="h-4 w-4" aria-hidden="true" /> : <><ChevronsLeft className="h-4 w-4" aria-hidden="true" />{t('shell.collapse')}</>}
+            </button>
+          </aside>
+        )}
 
         <Dialog open={searchOpen} title={t('shell.search')} onClose={() => setSearchOpen(false)}>
           <div className="min-h-[16rem]"><CommandSearch autoFocus shortcut={false} onNavigate={() => setSearchOpen(false)} /></div>
@@ -430,56 +435,60 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
         </Dialog>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-ads-border bg-ads-bg px-3 sm:px-5">
-            <button type="button" className="ads-icon-btn lg:hidden" onClick={() => setDrawer(true)} aria-label={t('shell.openNav')}>
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="lg:hidden"><AdsLogo collapsed /></span>
-              <nav aria-label={t('shell.breadcrumb')} className="min-w-0">
-                <ol className="flex min-w-0 items-center gap-1.5 text-sm">
-                  {staffArea && <li className="hidden rounded border border-ads-border px-1.5 py-0.5 fs-11 font-bold uppercase tracking-wider text-ads-accent-text sm:block">{t('shell.staffBadge')}</li>}
-                  <li className={`truncate ${crumb ? 'text-ads-muted' : 'font-bold text-ads-text'}`}>
-                    {crumb && section ? <button type="button" className="hover:text-ads-text" onClick={() => navigate(section.to)}>{section.label}</button> : section?.label ?? 'HIMMIH Ads'}
-                  </li>
-                  {crumb && <li aria-hidden="true" className="text-ads-muted">/</li>}
-                  {crumb && <li aria-current="page" className="truncate font-bold text-ads-text">{crumb}</li>}
-                </ol>
-              </nav>
-            </div>
-            <div className="mx-auto hidden min-w-0 flex-1 justify-center px-4 lg:flex"><CommandSearch /></div>
-            <div className="ml-auto flex items-center gap-1.5 lg:ml-0">
-              <button type="button" className="ads-icon-btn lg:hidden" onClick={() => setSearchOpen(true)} aria-label={t('shell.searchAria')}>
-                <Search className="h-4 w-4" aria-hidden="true" />
+          {!hideShellTopbar && (
+            <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-ads-border bg-ads-bg px-3 sm:px-5" data-testid="ads-shell-topbar">
+              <button type="button" className="ads-icon-btn lg:hidden" onClick={() => setDrawer(true)} aria-label={t('shell.openNav')}>
+                <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
-              {account && <CreateMenu />}
-              <button type="button" className="ads-icon-btn hidden sm:inline-flex" onClick={() => navigate('/help')} aria-label={t('nav.help')}>
-                <CircleHelp className="h-4 w-4" aria-hidden="true" />
-              </button>
-              {account && <Notifications />}
-              <div className="hidden sm:block"><AccountSwitcher /></div>
-              <UserMenu />
-            </div>
-          </header>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="lg:hidden"><AdsLogo collapsed /></span>
+                <nav aria-label={t('shell.breadcrumb')} className="min-w-0">
+                  <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+                    {staffArea && <li className="hidden rounded border border-ads-border px-1.5 py-0.5 fs-11 font-bold uppercase tracking-wider text-ads-accent-text sm:block">{t('shell.staffBadge')}</li>}
+                    <li className={`truncate ${crumb ? 'text-ads-muted' : 'font-bold text-ads-text'}`}>
+                      {crumb && section ? <button type="button" className="hover:text-ads-text" onClick={() => navigate(section.to)}>{section.label}</button> : section?.label ?? 'HIMMIH Ads'}
+                    </li>
+                    {crumb && <li aria-hidden="true" className="text-ads-muted">/</li>}
+                    {crumb && <li aria-current="page" className="truncate font-bold text-ads-text">{crumb}</li>}
+                  </ol>
+                </nav>
+              </div>
+              <div className="mx-auto hidden min-w-0 flex-1 justify-center px-4 lg:flex"><CommandSearch /></div>
+              <div className="ml-auto flex items-center gap-1.5 lg:ml-0">
+                <button type="button" className="ads-icon-btn lg:hidden" onClick={() => setSearchOpen(true)} aria-label={t('shell.searchAria')}>
+                  <Search className="h-4 w-4" aria-hidden="true" />
+                </button>
+                {account && <CreateMenu />}
+                <button type="button" className="ads-icon-btn hidden sm:inline-flex" onClick={() => navigate('/help')} aria-label={t('nav.help')}>
+                  <CircleHelp className="h-4 w-4" aria-hidden="true" />
+                </button>
+                {account && <Notifications />}
+                <div className="hidden sm:block"><AccountSwitcher /></div>
+                <UserMenu />
+              </div>
+            </header>
+          )}
 
-          {account && <div className="border-b border-ads-border px-3 py-2 sm:hidden"><AccountSwitcher /></div>}
+          {!hideShellTopbar && account && <div className="border-b border-ads-border px-3 py-2 sm:hidden"><AccountSwitcher /></div>}
 
-          <main id="ads-main" className="ads-main min-w-0 flex-1 px-3 pb-24 pt-5 sm:px-6 lg:pb-10">
+          <main id="ads-main" className={`ads-main min-w-0 flex-1 px-3 pt-5 sm:px-6 ${hideShellTopbar ? 'pb-5 lg:pb-10' : 'pb-24 lg:pb-10'}`}>
             <RouteTransition transitionKey={location.pathname} className="mx-auto w-full max-w-[1400px]">{children}</RouteTransition>
           </main>
         </div>
 
-        {/* Mobile: monitoring-first tab bar; everything else is in the drawer. */}
-        <nav aria-label={t('shell.shortcutsAria')} className="fixed inset-x-0 bottom-0 z-30 grid border-t border-ads-border bg-ads-sidebar lg:hidden" style={{ gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))` }}>
-          {mobileTabs.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 fs-11 font-semibold ${isActive ? 'text-ads-accent-text' : 'text-ads-muted'}`}>
-              <Icon className="h-5 w-5" aria-hidden="true" />{label}
-            </NavLink>
-          ))}
-          <button type="button" onClick={() => setDrawer(true)} className="flex flex-col items-center gap-0.5 py-2 fs-11 font-semibold text-ads-muted">
-            <MoreHorizontal className="h-5 w-5" aria-hidden="true" />{t('shell.more')}
-          </button>
-        </nav>
+        {/* Mobile: monitoring-first tab bar; everything else is in the drawer. Hidden on nested object pages. */}
+        {!hideShellTopbar && (
+          <nav aria-label={t('shell.shortcutsAria')} className="fixed inset-x-0 bottom-0 z-30 grid border-t border-ads-border bg-ads-sidebar lg:hidden" style={{ gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))` }}>
+            {mobileTabs.map(({ to, label, icon: Icon }) => (
+              <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 fs-11 font-semibold ${isActive ? 'text-ads-accent-text' : 'text-ads-muted'}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />{label}
+              </NavLink>
+            ))}
+            <button type="button" onClick={() => setDrawer(true)} className="flex flex-col items-center gap-0.5 py-2 fs-11 font-semibold text-ads-muted">
+              <MoreHorizontal className="h-5 w-5" aria-hidden="true" />{t('shell.more')}
+            </button>
+          </nav>
+        )}
       </div>
     </CrumbContext.Provider>
   );
