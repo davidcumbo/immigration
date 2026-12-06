@@ -10,6 +10,8 @@ import { normalizeUserText } from './textSecurity';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const CREATOR_EXPLORER_LIMIT = 12;
+/** Max items drawn in each content column (articles / posts / videos / Shorts). */
+export const CREATOR_EXPLORER_COLUMN_LIMIT = 5;
 
 export interface CreatorExplorerCreator {
   id: string;
@@ -25,7 +27,7 @@ export interface CreatorExplorerCreator {
 
 export interface CreatorExplorerContent {
   id: string;
-  kind: 'post' | 'short' | 'article';
+  kind: 'post' | 'short' | 'article' | 'video';
   title: string;
   content: string | null;
   imageUrl: string | null;
@@ -104,6 +106,7 @@ export function normalizeCreatorExplorer(payload: unknown): CreatorExplorerPaylo
     const kind = row.kind === 'short' ? 'short'
       : row.kind === 'post' ? 'post'
       : row.kind === 'article' ? 'article'
+      : row.kind === 'video' ? 'video'
       : null;
     if (!kind) continue;
     const key = `${kind}:${row.id.toLowerCase()}`;

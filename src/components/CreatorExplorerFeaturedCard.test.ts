@@ -33,6 +33,28 @@ describe('CreatorExplorerFeaturedCard', () => {
     expect(page).toContain('item.slug');
   });
 
+  it('shows articles, posts, videos and Shorts as separate content columns (max 5 each)', () => {
+    expect(page).toContain('creatorExplorerArticles');
+    expect(page).toContain('creatorExplorerPosts');
+    expect(page).toContain('creatorExplorerVideos');
+    expect(page).toContain('creatorExplorerShorts');
+    expect(page).toContain('CREATOR_EXPLORER_COLUMN_LIMIT');
+    expect(page).toContain("kind === 'article'");
+    expect(page).toContain("kind === 'post'");
+    expect(page).toContain("kind === 'video'");
+    expect(page).toContain("kind === 'short'");
+    expect(page).toContain('creator-explorer-articles');
+    expect(page).toContain('creator-explorer-posts');
+    expect(page).toContain('creator-explorer-videos');
+    expect(page).toContain('creator-explorer-shorts');
+  });
+
+  it('prefers the external-video still for video tiles', () => {
+    expect(face).toContain("kind === 'video'");
+    expect(face).toContain('isVideo && videoId');
+    expect(face).toContain('externalVideoStill');
+  });
+
   it('keeps creator and author avatars circular', () => {
     expect(page).toMatch(/Avatar[\s\S]*rounded-full/);
     expect(face).toMatch(/Avatar[\s\S]*rounded-full/);

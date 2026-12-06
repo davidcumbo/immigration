@@ -68,6 +68,18 @@ describe('creator explorer feed', () => {
           author_avatar: '/a.jpg',
         },
         {
+          id: 'b4a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          kind: 'video',
+          title: 'Airport tip',
+          video_url: '/watch?v=abc',
+          engagement_score: 15,
+          views_count: 200,
+          author_id: '34a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          author_name: 'Ana Specialist',
+          author_username: 'ana',
+          author_avatar: '/a.jpg',
+        },
+        {
           id: 'a4a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
           kind: 'article',
           title: 'No slug',
@@ -83,7 +95,7 @@ describe('creator explorer feed', () => {
     });
     expect(out.creators).toHaveLength(1);
     expect(out.creators[0]).toMatchObject({ booking_count: 12, is_verified: true });
-    expect(out.content).toHaveLength(3);
+    expect(out.content).toHaveLength(4);
     expect(out.content[0]).toMatchObject({
       kind: 'post',
       background_id: 'portugal-lisboa',
@@ -99,6 +111,11 @@ describe('creator explorer feed', () => {
       kind: 'article',
       slug: 'path-to-stay',
       recommend_yes_count: 7,
+    });
+    expect(out.content[3]).toMatchObject({
+      kind: 'video',
+      video_url: '/watch?v=abc',
+      engagement_score: 15,
     });
   });
 });
