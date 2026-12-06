@@ -1174,7 +1174,7 @@ const en: Record<string, string> = {
   'settings.business.relocation.enabled': 'Relocation (relocation cases)',
   'product.relocation.title': 'Relocation',
   'product.relocation.body': 'Follow every person your organization is relocating: destination, deadline, budget, checklist and the progress the person agrees to share.',
-  'product.relocation.soon': 'Relocation opens as a HIMMIH Business product. Relocation cases will be managed here; the person being relocated decides, on HIMMIH TRIP, what they share.',
+  'product.relocation.soon': 'Relocation invites open inside Connections. The person decides on HIMMIH TRIP what they share; employers and agencies use the same Conexões hub.',
   'relocation.description': 'Who is moving, where and when; what the checklist still needs; how much was set aside; and who agreed to share the progress of their plan.',
   'relocation.newCase': 'New case',
   'relocation.editCase': 'Edit case',

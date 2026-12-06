@@ -1168,7 +1168,7 @@ const es: Record<string, string> = {
   'settings.business.relocation.enabled': 'Reubicación (casos de reubicación)',
   'product.relocation.title': 'Reubicación',
   'product.relocation.body': 'Acompañe a cada persona que su organización está reubicando: destino, plazo, presupuesto, lista de tareas y el progreso que la propia persona acepta compartir.',
-  'product.relocation.soon': 'La Reubicación abre como producto de HIMMIH Business. Los casos de reubicación se gestionarán aquí; la persona reubicada decide, en HIMMIH TRIP, qué comparte.',
+  'product.relocation.soon': 'Las invitaciones de reubicación se abren en Conexiones. La persona decide en HIMMIH TRIP qué comparte; empleadores y agencias usan el mismo hub.',
   'relocation.description': 'Quién se muda, adónde y cuándo; qué falta en la lista de tareas; cuánto se reservó; y quién aceptó compartir el progreso de su plan.',
   'relocation.newCase': 'Nuevo caso',
   'relocation.editCase': 'Editar caso',

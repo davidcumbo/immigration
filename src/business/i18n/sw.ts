@@ -1177,7 +1177,7 @@ const sw: Record<string, string> = {
   'settings.business.relocation.enabled': 'Uhamishaji (kesi za uhamishaji wa watu)',
   'product.relocation.title': 'Uhamishaji',
   'product.relocation.body': 'Fuatilia kila mtu ambaye shirika lako linamhamishia nchi nyingine: nchi lengwa, tarehe ya mwisho, bajeti, orodha ya kazi na maendeleo ambayo mtu huyo anakubali kushiriki.',
-  'product.relocation.soon': 'Uhamishaji unafunguliwa kama huduma ya HIMMIH Business. Kesi za uhamishaji zitasimamiwa hapa; mtu anayehamishwa ndiye anayeamua, kwenye HIMMIH TRIP, kile anachoshiriki.',
+  'product.relocation.soon': 'Mialiko ya uhamishaji inafunguka katika Miunganisho. Mtu anaamua kwenye HIMMIH TRIP kile anachoshiriki; waajiri na mashirika hutumia kitovu kile kile.',
   'relocation.description': 'Nani anahama, kwenda wapi na lini; kile ambacho orodha ya kazi bado inahitaji; kiasi kilichotengwa; na nani amekubali kushiriki maendeleo ya mpango wake.',
   'relocation.newCase': 'Kesi mpya',
   'relocation.editCase': 'Hariri kesi',

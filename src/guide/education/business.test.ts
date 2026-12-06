@@ -49,6 +49,7 @@ describe('BUSINESS_EDUCATION', () => {
       'members',
       'jobs',
       'talents',
+      'conexoes',
       'advocacia',
       'panfilo',
       'payments',

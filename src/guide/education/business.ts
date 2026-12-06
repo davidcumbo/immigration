@@ -1,5 +1,5 @@
 /**
- * HIMMIH Business product education — plans, jobs, Talents, Advocacia, Panfilo.ai.
+ * HIMMIH Business product education — plans, jobs, Talents, Conexões, Advocacia, Panfilo.ai.
  */
 
 import type {
@@ -18,6 +18,7 @@ export const BUSINESS_EDUCATION_SECTION_IDS = [
   'members',
   'jobs',
   'talents',
+  'conexoes',
   'advocacia',
   'panfilo',
   'payments',
@@ -32,8 +33,8 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
   pt: {
     title: 'Formação HIMMIH Business',
     heroTitle: 'Formação para organizações no HIMMIH Business.',
-    seoDescription: 'Guia prático do HIMMIH Business: organização, verificação, planos Passaport Trip e VISA, membros, vagas, Talents, Advocacia, Panfilo.ai e pagamentos HB.',
-    intro: 'Este guia explica, passo a passo, como uma **organização** usa o **HIMMIH Business**: criar a conta, **verificar**, escolher um **plano**, convidar a **equipa**, publicar **vagas**, descobrir **Talents**, trabalhar na **Advocacia** e falar com o **Panfilo.ai**. Números e regras são os da plataforma — não inventamos preços.',
+    seoDescription: 'Guia prático do HIMMIH Business: organização, verificação, planos Passaport Trip e VISA, membros, vagas, Talents, Conexões, Advocacia, Panfilo.ai e pagamentos HB.',
+    intro: 'Este guia explica, passo a passo, como uma **organização** usa o **HIMMIH Business**: criar a conta, **verificar**, escolher um **plano**, convidar a **equipa**, publicar **vagas**, descobrir **Talents**, usar **Conexões**, trabalhar na **Advocacia** e falar com o **Panfilo.ai**. Números e regras são os da plataforma — não inventamos preços.',
     themeLabel: 'Tema',
     searchPlaceholder: 'Pesquisar na formação…',
     filterThemes: 'Temas da formação',
@@ -49,7 +50,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           'O **HIMMIH Business** (business.immitrip.com) é a superfície para organizações: a mesma identidade do **HIMMIH TRIP**, com papéis, planos e produtos próprios.',
           'Não precisas de dominar tudo no primeiro dia. Trata cada tema deste guia como uma aula curta — completa uma, pratica, e passa à seguinte.',
           'Sem **organização**, o guia de primeira visita aponta para criar uma. Com organização, o mapa é: **verificar**, activar um **plano**, convidar **membros** e só então abrir **vagas**.',
-          'Os produtos (**Jobs**, **Talents**, **Advocacia**, **Panfilo.ai**) só abrem de forma útil quando a organização está **verificada** e o **plano** permite — as páginas avisam quando algo ainda está fechado.',
+          'Os produtos (**Jobs**, **Talents**, **Conexões**, **Advocacia**, **Panfilo.ai**) só abrem de forma útil quando a organização está **verificada** e o **plano** permite — as páginas avisam quando algo ainda está fechado.',
         ],
         items: [
           'Cria a **organização** com o nome legal correcto.',
@@ -192,18 +193,37 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         ],
       },
       {
-        heading: 'Advocacia: Panfilo, Sala do Caso e Casos',
-        quote: 'O núcleo útil hoje: **Panfilo.ai**, **Sala do Caso** e **Casos**. O resto pode ainda ser espaço reservado.',
+        heading: 'Conexões — convites e contratados',
+        quote: 'Um sítio só para o **Painel de Viagem** e para quem passou a **Contratado** — empregadores e agências incluídos.',
         paragraphs: [
-          'A área **Advocacia** no **HIMMIH Business** reúne o trabalho de escritório ligado a imigração e relocação: chat **Panfilo.ai**, **Sala do Caso** (aprovações humanas) e lista de **Casos**.',
-          'Em **Casos** abres processos, checklists e ligações opcionais à conta **HIMMIH TRIP** da pessoa. A **Sala do Caso** é onde confirmas ou rejeitas acções que o assistente preparou — nada de decisões invisíveis só no chat.',
+          '**Conexões** é a secção do **HIMMIH Business** onde convidas alguém a partilhar o **Painel de Viagem** e acompanhas talentos que a organização marcou como **Contratado** em **Empregos**.',
+          'Não fica dentro da **Advocacia**: um empregador ou uma agência de viagem usa a mesma funcionalidade sem ser escritório de advocacia. O acesso ao painel fica **pendente** até a pessoa ceder; depois a organização vê o painel completo que ela partilha.',
+          'Na aba de **contratados** abres a candidatura ou envias o convite de partilha sem sair de **Conexões**. Ligações antigas sob **Casos** da Advocacia ou **/relocation** redireccionam para aqui.',
+          'O convite e o espelho do painel respeitam a privacidade da pessoa: nada do plano dela é partilhado até aceitar, e pode revogar quando quiser.',
+        ],
+        items: [
+          'Abre **Conexões** para convidar o Painel de Viagem — não a Advocacia.',
+          'Marca **Contratado** em Empregos e acompanha a pessoa na aba de contratados.',
+          'Espera a pessoa ceder o acesso antes de tratar o painel como partilhado.',
+          'Usa a mesma secção se fores empregador, agência ou escritório.',
+        ],
+        alerts: [
+          '**Conexões** ≠ **Advocacia**. Ferramentas legais ficam na Advocacia; convites e contratados ficam em Conexões.',
+        ],
+      },
+      {
+        heading: 'Advocacia: Panfilo, Sala do Caso e ferramentas legais',
+        quote: 'O núcleo útil hoje: **Panfilo.ai**, **Sala do Caso**, **Passaporte** e formulários. Convites vivem em **Conexões**.',
+        paragraphs: [
+          'A área **Advocacia** no **HIMMIH Business** reúne as **ferramentas legais** do escritório: chat **Panfilo.ai**, **Sala do Caso** (aprovações humanas), **Passaporte**, **Formulários** e **Clientes**.',
+          'A **Sala do Caso** é onde confirmas ou rejeitas acções que o assistente preparou — nada de decisões invisíveis só no chat. Convites ao **Painel de Viagem** e acompanhamento de **contratados** estão em **Conexões**, fora desta área.',
           'As secções **Passaporte**, **Formulários** e **Clientes** são **abas da Advocacia** (podem ainda ser **espaços reservados**). **Passaporte** aqui **não** é o plano **Passaport** da organização nem o pacote **Starter** de créditos.',
           'Documentos gerados pelo assistente são **rascunhos para revisão humana**. Um advogado da organização confirma antes de qualquer envio ao cliente ou autoridade.',
         ],
         items: [
-          'Trabalha os **Casos** com checklist e datas claras.',
           'Usa a **Sala do Caso** para aprovar o que o **Panfilo.ai** preparou.',
-          'Lê os avisos de **Passaporte** / **Formulários** / **Clientes** — se forem placeholder, trata-os como tal.',
+          'Trata **Passaporte** / **Formulários** / **Clientes** como ferramentas legais — se forem placeholder, trata-os como tal.',
+          'Para convidar o Painel de Viagem, vai a **Conexões**.',
           'Nunca digas ao cliente que um rascunho do assistente já é um acto oficial.',
         ],
         alerts: [
@@ -298,8 +318,8 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
   en: {
     title: 'HIMMIH Business training',
     heroTitle: 'Training for organizations on HIMMIH Business.',
-    seoDescription: 'Practical HIMMIH Business guide: organization, verification, Passaport Trip and VISA plans, members, jobs, Talents, Advocacia, Panfilo.ai and HB payments.',
-    intro: 'This guide explains, step by step, how an **organization** uses **HIMMIH Business**: create the account, **verify**, choose a **plan**, invite the **team**, publish **jobs**, discover **Talents**, work in **Advocacia** and talk to **Panfilo.ai**. Numbers and rules are the platform’s — we do not invent prices.',
+    seoDescription: 'Practical HIMMIH Business guide: organization, verification, Passaport Trip and VISA plans, members, jobs, Talents, Connections, Advocacia, Panfilo.ai and HB payments.',
+    intro: 'This guide explains, step by step, how an **organization** uses **HIMMIH Business**: create the account, **verify**, choose a **plan**, invite the **team**, publish **jobs**, discover **Talents**, use **Connections**, work in **Advocacia** and talk to **Panfilo.ai**. Numbers and rules are the platform’s — we do not invent prices.',
     themeLabel: 'Theme',
     searchPlaceholder: 'Search the training…',
     filterThemes: 'Training themes',
@@ -315,7 +335,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**HIMMIH Business** (business.immitrip.com) is the surface for organizations: the same identity as **HIMMIH TRIP**, with its own roles, plans and products.',
           'You do not need to master everything on day one. Treat each theme in this guide as a short lesson — finish one, practise, then move on.',
           'Without an **organization**, the first-visit guide points you to create one. With an organization, the map is: **verify**, activate a **plan**, invite **members**, and only then open **jobs**.',
-          'Products (**Jobs**, **Talents**, **Advocacia**, **Panfilo.ai**) only become useful when the organization is **verified** and the **plan** allows them — pages say so when something is still closed.',
+          'Products (**Jobs**, **Talents**, **Connections**, **Advocacia**, **Panfilo.ai**) only become useful when the organization is **verified** and the **plan** allows them — pages say so when something is still closed.',
         ],
         items: [
           'Create the **organization** with the correct legal name.',
@@ -458,18 +478,37 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         ],
       },
       {
-        heading: 'Advocacia: Panfilo, case desk and Cases',
-        quote: 'What works today: **Panfilo.ai**, **Sala do Caso** and **Casos**. The rest may still be reserved space.',
+        heading: 'Connections — invites and hired people',
+        quote: 'One place for the **travel dashboard** and people marked **Hired** — employers and agencies included.',
         paragraphs: [
-          'The **Advocacia** area on **HIMMIH Business** gathers office work for immigration and relocation: **Panfilo.ai** chat, **Sala do Caso** (human approvals) and the **Casos** list.',
-          'In **Casos** you open matters, checklists and optional links to the person’s **HIMMIH TRIP** account. **Sala do Caso** is where you confirm or reject actions the assistant prepared — no invisible decisions only in chat.',
+          '**Connections** is the **HIMMIH Business** section where you invite someone to share the **Painel de Viagem** and follow talent the organization marked **Hired** in **Jobs**.',
+          'It does **not** live inside **Advocacia**: an employer or travel agency uses the same flow without being a law firm. Access stays **pending** until they grant it; then the organization sees the full dashboard they share.',
+          'On the **hired** tab you open the application or send the share invite without leaving **Connections**. Old **Casos** / **/relocation** links redirect here.',
+          'The invite and dashboard mirror respect the person’s privacy: nothing from their plan is shared until they accept, and they can revoke anytime.',
+        ],
+        items: [
+          'Open **Connections** to invite the travel dashboard — not Advocacia.',
+          'Mark **Hired** in Jobs and follow the person on the hired tab.',
+          'Wait until they grant access before treating the dashboard as shared.',
+          'Use the same section whether you are an employer, agency or firm.',
+        ],
+        alerts: [
+          '**Connections** ≠ **Advocacia**. Legal tools stay in Advocacia; invites and hired follow-up live in Connections.',
+        ],
+      },
+      {
+        heading: 'Advocacia: Panfilo, case desk and legal tools',
+        quote: 'What works today: **Panfilo.ai**, **Sala do Caso**, **Passaporte** and forms. Invites live in **Connections**.',
+        paragraphs: [
+          'The **Advocacia** area on **HIMMIH Business** gathers the firm’s **legal tools**: **Panfilo.ai** chat, **Sala do Caso** (human approvals), **Passaporte**, **Formulários** and **Clientes**.',
+          '**Sala do Caso** is where you confirm or reject actions the assistant prepared — no invisible decisions only in chat. Travel-dashboard invites and **hired** follow-up live in **Connections**, outside this area.',
           '**Passaporte**, **Formulários** and **Clientes** are **Advocacia tabs** (they may still be **placeholders**). **Passaporte** here is **not** the **Passaport** organization plan and **not** the **Starter** credit pack.',
           'Documents the assistant produces are **drafts for human review**. A lawyer in the organization confirms before any send to a client or authority.',
         ],
         items: [
-          'Work **Casos** with clear checklists and dates.',
           'Use **Sala do Caso** to approve what **Panfilo.ai** prepared.',
-          'Read the **Passaporte** / **Formulários** / **Clientes** notices — if they are placeholders, treat them as such.',
+          'Treat **Passaporte** / **Formulários** / **Clientes** as legal tools — if they are placeholders, treat them as such.',
+          'To invite the travel dashboard, go to **Connections**.',
           'Never tell a client that an assistant draft is already an official act.',
         ],
         alerts: [
@@ -564,8 +603,8 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
   es: {
     title: 'Formación HIMMIH Business',
     heroTitle: 'Formación para organizaciones en HIMMIH Business.',
-    seoDescription: 'Guía práctica de HIMMIH Business: organización, verificación, planes Passaport Trip y VISA, miembros, vacantes, Talents, Advocacia, Panfilo.ai y pagos HB.',
-    intro: 'Esta guía explica, paso a paso, cómo una **organización** usa **HIMMIH Business**: crear la cuenta, **verificar**, elegir un **plan**, invitar al **equipo**, publicar **vacantes**, descubrir **Talents**, trabajar en **Advocacia** y hablar con **Panfilo.ai**. Los números y reglas son los de la plataforma — no inventamos precios.',
+    seoDescription: 'Guía práctica de HIMMIH Business: organización, verificación, planes Passaport Trip y VISA, miembros, vacantes, Talents, Conexiones, Advocacia, Panfilo.ai y pagos HB.',
+    intro: 'Esta guía explica, paso a paso, cómo una **organización** usa **HIMMIH Business**: crear la cuenta, **verificar**, elegir un **plan**, invitar al **equipo**, publicar **vacantes**, descubrir **Talents**, usar **Conexiones**, trabajar en **Advocacia** y hablar con **Panfilo.ai**. Los números y reglas son los de la plataforma — no inventamos precios.',
     themeLabel: 'Tema',
     searchPlaceholder: 'Buscar en la formación…',
     filterThemes: 'Temas de la formación',
@@ -581,7 +620,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**HIMMIH Business** (business.immitrip.com) es la superficie para organizaciones: la misma identidad de **HIMMIH TRIP**, con roles, planes y productos propios.',
           'No necesitas dominarlo todo el primer día. Trata cada tema de esta guía como una clase corta — completa una, practica y pasa a la siguiente.',
           'Sin **organización**, la guía de primera visita apunta a crear una. Con organización, el mapa es: **verificar**, activar un **plan**, invitar **miembros** y solo entonces abrir **vacantes**.',
-          'Los productos (**Jobs**, **Talents**, **Advocacia**, **Panfilo.ai**) solo son útiles cuando la organización está **verificada** y el **plan** lo permite — las páginas avisan cuando algo sigue cerrado.',
+          'Los productos (**Jobs**, **Talents**, **Conexiones**, **Advocacia**, **Panfilo.ai**) solo son útiles cuando la organización está **verificada** y el **plan** lo permite — las páginas avisan cuando algo sigue cerrado.',
         ],
         items: [
           'Crea la **organización** con el nombre legal correcto.',
@@ -724,18 +763,37 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         ],
       },
       {
-        heading: 'Advocacia: Panfilo, Sala do Caso y Casos',
-        quote: 'El núcleo útil hoy: **Panfilo.ai**, **Sala do Caso** y **Casos**. El resto puede ser aún espacio reservado.',
+        heading: 'Conexiones — invitaciones y contratados',
+        quote: 'Un solo lugar para el **panel de viaje** y quienes pasaron a **Contratado** — empleadores y agencias incluidos.',
         paragraphs: [
-          'El área **Advocacia** en **HIMMIH Business** reúne el trabajo de despacho ligado a inmigración y reubicación: chat **Panfilo.ai**, **Sala do Caso** (aprobaciones humanas) y lista de **Casos**.',
-          'En **Casos** abres procesos, checklists y vínculos opcionales a la cuenta **HIMMIH TRIP** de la persona. La **Sala do Caso** es donde confirmas o rechazas acciones que el asistente preparó — nada de decisiones invisibles solo en el chat.',
+          '**Conexiones** es la sección de **HIMMIH Business** donde invitas a alguien a compartir el **Painel de Viagem** y sigues al talento marcado **Contratado** en **Empleos**.',
+          'No vive dentro de **Advocacia**: un empleador o una agencia de viajes usa el mismo flujo sin ser un despacho. El acceso queda **pendiente** hasta que concedan; después la organización ve el panel completo que comparten.',
+          'En la pestaña de **contratados** abres la candidatura o envías la invitación de compartir sin salir de **Conexiones**. Los enlaces antiguos de **Casos** o **/relocation** redirigen aquí.',
+          'La invitación y el espejo del panel respetan la privacidad de la persona: nada de su plan se comparte hasta que acepte, y puede revocar cuando quiera.',
+        ],
+        items: [
+          'Abre **Conexiones** para invitar al panel de viaje — no Advocacia.',
+          'Marca **Contratado** en Empleos y sigue a la persona en la pestaña de contratados.',
+          'Espera a que concedan el acceso antes de tratar el panel como compartido.',
+          'Usa la misma sección seas empleador, agencia o despacho.',
+        ],
+        alerts: [
+          '**Conexiones** ≠ **Advocacia**. Las herramientas legales quedan en Advocacia; invitaciones y contratados viven en Conexiones.',
+        ],
+      },
+      {
+        heading: 'Advocacia: Panfilo, Sala do Caso y herramientas legales',
+        quote: 'El núcleo útil hoy: **Panfilo.ai**, **Sala do Caso**, **Passaporte** y formularios. Las invitaciones viven en **Conexiones**.',
+        paragraphs: [
+          'El área **Advocacia** en **HIMMIH Business** reúne las **herramientas legales** del despacho: chat **Panfilo.ai**, **Sala do Caso** (aprobaciones humanas), **Passaporte**, **Formulários** y **Clientes**.',
+          'La **Sala do Caso** es donde confirmas o rechazas acciones que el asistente preparó — nada de decisiones invisibles solo en el chat. Las invitaciones al **panel de viaje** y el seguimiento de **contratados** están en **Conexiones**, fuera de esta área.',
           'Las secciones **Passaporte**, **Formulários** y **Clientes** son **pestañas de Advocacia** (pueden seguir siendo **marcadores de posición**). **Passaporte** aquí **no** es el plan **Passaport** de la organización ni el paquete de créditos **Starter**.',
           'Los documentos que produce el asistente son **borradores para revisión humana**. Un abogado de la organización confirma antes de cualquier envío al cliente o a la autoridad.',
         ],
         items: [
-          'Trabaja los **Casos** con checklist y fechas claras.',
           'Usa la **Sala do Caso** para aprobar lo que preparó **Panfilo.ai**.',
-          'Lee los avisos de **Passaporte** / **Formulários** / **Clientes** — si son placeholder, trátalos como tal.',
+          'Trata **Passaporte** / **Formulários** / **Clientes** como herramientas legales — si son placeholder, trátalos como tal.',
+          'Para invitar al panel de viaje, ve a **Conexiones**.',
           'Nunca digas al cliente que un borrador del asistente ya es un acto oficial.',
         ],
         alerts: [
@@ -830,8 +888,8 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
   fr: {
     title: 'Formation HIMMIH Business',
     heroTitle: 'Formation pour les organisations sur HIMMIH Business.',
-    seoDescription: 'Guide pratique HIMMIH Business : organisation, vérification, forfaits Passaport Trip et VISA, membres, offres, Talents, Advocacia, Panfilo.ai et paiements HB.',
-    intro: 'Ce guide explique, étape par étape, comment une **organisation** utilise **HIMMIH Business** : créer le compte, **vérifier**, choisir un **forfait**, inviter l’**équipe**, publier des **offres**, découvrir **Talents**, travailler dans **Advocacia** et parler à **Panfilo.ai**. Les chiffres et règles sont ceux de la plateforme — nous n’inventons pas les prix.',
+    seoDescription: 'Guide pratique HIMMIH Business : organisation, vérification, forfaits Passaport Trip et VISA, membres, offres, Talents, Connexions, Advocacia, Panfilo.ai et paiements HB.',
+    intro: 'Ce guide explique, étape par étape, comment une **organisation** utilise **HIMMIH Business** : créer le compte, **vérifier**, choisir un **forfait**, inviter l’**équipe**, publier des **offres**, découvrir **Talents**, utiliser **Connexions**, travailler dans **Advocacia** et parler à **Panfilo.ai**. Les chiffres et règles sont ceux de la plateforme — nous n’inventons pas les prix.',
     themeLabel: 'Thème',
     searchPlaceholder: 'Rechercher dans la formation…',
     filterThemes: 'Thèmes de la formation',
@@ -847,7 +905,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**HIMMIH Business** (business.immitrip.com) est la surface pour les organisations : la même identité que **HIMMIH TRIP**, avec ses propres rôles, forfaits et produits.',
           'Vous n’avez pas besoin de tout maîtriser le premier jour. Traitez chaque thème de ce guide comme une courte leçon — terminez-en une, pratiquez, puis passez à la suivante.',
           'Sans **organisation**, le guide de première visite pointe vers la création. Avec une organisation, la carte est : **vérifier**, activer un **forfait**, inviter des **membres**, puis seulement ouvrir des **offres**.',
-          'Les produits (**Jobs**, **Talents**, **Advocacia**, **Panfilo.ai**) ne deviennent utiles que lorsque l’organisation est **vérifiée** et que le **forfait** le permet — les pages le disent quand quelque chose est encore fermé.',
+          'Les produits (**Jobs**, **Talents**, **Connexions**, **Advocacia**, **Panfilo.ai**) ne deviennent utiles que lorsque l’organisation est **vérifiée** et que le **forfait** le permet — les pages le disent quand quelque chose est encore fermé.',
         ],
         items: [
           'Créez l’**organisation** avec le nom légal correct.',
@@ -990,18 +1048,37 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         ],
       },
       {
-        heading: 'Advocacia : Panfilo, Sala do Caso et Casos',
-        quote: 'Le noyau utile aujourd’hui : **Panfilo.ai**, **Sala do Caso** et **Casos**. Le reste peut encore être un espace réservé.',
+        heading: 'Connexions — invitations et embauchés',
+        quote: 'Un seul endroit pour le **tableau de voyage** et les personnes marquées **Embauché** — employeurs et agences inclus.',
         paragraphs: [
-          'La zone **Advocacia** sur **HIMMIH Business** rassemble le travail de cabinet lié à l’immigration et à la relocalisation : chat **Panfilo.ai**, **Sala do Caso** (approbations humaines) et liste des **Casos**.',
-          'Dans **Casos** vous ouvrez des dossiers, checklists et liens optionnels au compte **HIMMIH TRIP** de la personne. La **Sala do Caso** est où vous confirmez ou refusez les actions préparées par l’assistant — pas de décisions invisibles seulement dans le chat.',
+          '**Connexions** est la section **HIMMIH Business** où vous invitez quelqu’un à partager le **Painel de Viagem** et suivez les talents marqués **Embauché** dans **Emplois**.',
+          'Ce n’est **pas** dans **Advocacia** : un employeur ou une agence de voyage utilise le même flux sans être un cabinet. L’accès reste **en attente** jusqu’à ce qu’ils cèdent ; ensuite l’organisation voit le tableau complet qu’ils partagent.',
+          'Sur l’onglet **embauchés** vous ouvrez la candidature ou envoyez l’invitation de partage sans quitter **Connexions**. Les anciens liens **Casos** / **/relocation** redirigent ici.',
+          'L’invitation et le miroir du tableau respectent la vie privée de la personne : rien de son plan n’est partagé tant qu’elle n’accepte pas, et elle peut révoquer à tout moment.',
+        ],
+        items: [
+          'Ouvrez **Connexions** pour inviter le tableau de voyage — pas Advocacia.',
+          'Marquez **Embauché** dans Emplois et suivez la personne sur l’onglet embauchés.',
+          'Attendez qu’ils cèdent l’accès avant de traiter le tableau comme partagé.',
+          'Utilisez la même section que vous soyez employeur, agence ou cabinet.',
+        ],
+        alerts: [
+          '**Connexions** ≠ **Advocacia**. Les outils juridiques restent dans Advocacia ; invitations et embauchés vivent dans Connexions.',
+        ],
+      },
+      {
+        heading: 'Advocacia : Panfilo, Sala do Caso et outils juridiques',
+        quote: 'Le noyau utile aujourd’hui : **Panfilo.ai**, **Sala do Caso**, **Passaporte** et formulaires. Les invitations vivent dans **Connexions**.',
+        paragraphs: [
+          'La zone **Advocacia** sur **HIMMIH Business** rassemble les **outils juridiques** du cabinet : chat **Panfilo.ai**, **Sala do Caso** (approbations humaines), **Passaporte**, **Formulários** et **Clientes**.',
+          'La **Sala do Caso** est où vous confirmez ou refusez les actions préparées par l’assistant — pas de décisions invisibles seulement dans le chat. Les invitations au **tableau de voyage** et le suivi des **embauchés** sont dans **Connexions**, hors de cette zone.',
           'Les sections **Passaporte**, **Formulários** et **Clientes** sont des **onglets d’Advocacia** (elles peuvent encore être des **espaces réservés**). **Passaporte** ici n’est **pas** le forfait **Passaport** de l’organisation ni le pack de crédits **Starter**.',
           'Les documents produits par l’assistant sont des **brouillons pour revue humaine**. Un avocat de l’organisation confirme avant tout envoi au client ou à l’autorité.',
         ],
         items: [
-          'Travaillez les **Casos** avec checklist et dates claires.',
           'Utilisez la **Sala do Caso** pour approuver ce que **Panfilo.ai** a préparé.',
-          'Lisez les avis **Passaporte** / **Formulários** / **Clientes** — s’ils sont des placeholders, traitez-les comme tels.',
+          'Traitez **Passaporte** / **Formulários** / **Clientes** comme outils juridiques — s’ils sont des placeholders, traitez-les comme tels.',
+          'Pour inviter le tableau de voyage, allez dans **Connexions**.',
           'Ne dites jamais au client qu’un brouillon de l’assistant est déjà un acte officiel.',
         ],
         alerts: [
@@ -1096,8 +1173,8 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
   sw: {
     title: 'Elimu ya HIMMIH Business',
     heroTitle: 'Elimu kwa mashirika kwenye HIMMIH Business.',
-    seoDescription: 'Mwongozo wa HIMMIH Business: shirika, uthibitisho, mipango Passaport Trip na VISA, wanachama, kazi, Talents, Advocacia, Panfilo.ai na malipo HB.',
-    intro: 'Mwongozo huu unaeleza, hatua kwa hatua, jinsi **shirika** linavyotumia **HIMMIH Business**: fungua akaunti, **thibitisha**, chagua **mpango**, alika **timu**, chapisha **kazi**, gundua **Talents**, fanya kazi katika **Advocacia** na zungumza na **Panfilo.ai**. Nambari na sheria ni za jukwaa — hatubuni bei.',
+    seoDescription: 'Mwongozo wa HIMMIH Business: shirika, uthibitisho, mipango Passaport Trip na VISA, wanachama, kazi, Talents, Miunganisho, Advocacia, Panfilo.ai na malipo HB.',
+    intro: 'Mwongozo huu unaeleza, hatua kwa hatua, jinsi **shirika** linavyotumia **HIMMIH Business**: fungua akaunti, **thibitisha**, chagua **mpango**, alika **timu**, chapisha **kazi**, gundua **Talents**, tumia **Miunganisho**, fanya kazi katika **Advocacia** na zungumza na **Panfilo.ai**. Nambari na sheria ni za jukwaa — hatubuni bei.',
     themeLabel: 'Mada',
     searchPlaceholder: 'Tafuta katika elimu…',
     filterThemes: 'Mada za elimu',
@@ -1113,7 +1190,7 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
           '**HIMMIH Business** (business.immitrip.com) ni uso kwa mashirika: utambulisho ule ule wa **HIMMIH TRIP**, wenye majukumu, mipango na bidhaa zake.',
           'Huhitaji kujua yote siku ya kwanza. Chukulia kila mada ya mwongozo huu kama somo fupi — kamilisha moja, fanya mazoezi, kisha endelea.',
           'Bila **shirika**, mwongozo wa ziara ya kwanza unakupeleka kuunda. Ukiwa na shirika, ramani ni: **thibitisha**, washa **mpango**, alika **wanachama**, kisha fungua **kazi**.',
-          'Bidhaa (**Jobs**, **Talents**, **Advocacia**, **Panfilo.ai**) zinakuwa muhimu tu shirika likiwa **limethibitishwa** na **mpango** unaporuhusu — kurasa zinasema kinapofungwa bado.',
+          'Bidhaa (**Jobs**, **Talents**, **Miunganisho**, **Advocacia**, **Panfilo.ai**) zinakuwa muhimu tu shirika likiwa **limethibitishwa** na **mpango** unaporuhusu — kurasa zinasema kinapofungwa bado.',
         ],
         items: [
           'Unda **shirika** kwa jina halali sahihi.',
@@ -1256,18 +1333,37 @@ export const BUSINESS_EDUCATION: Record<ProductEducationLang, ProductEducationGu
         ],
       },
       {
-        heading: 'Advocacia: Panfilo, Sala do Caso na Casos',
-        quote: 'Msingi muhimu leo: **Panfilo.ai**, **Sala do Caso** na **Casos**. Mengine yanaweza bado kuwa nafasi iliyohifadhiwa.',
+        heading: 'Miunganisho — mialiko na walioajiriwa',
+        quote: 'Mahali pamoja pa **paneli ya safari** na watu waliowekwa **Walioajiriwa** — waajiri na mashirika yamejumuishwa.',
         paragraphs: [
-          'Eneo la **Advocacia** kwenye **HIMMIH Business** linakusanya kazi ya ofisi ya uhamiaji na uhamishaji: gumzo la **Panfilo.ai**, **Sala do Caso** (idhini za binadamu) na orodha ya **Casos**.',
-          'Katika **Casos** unafungua kesi, orodha za ukaguzi na viungo vya hiari kwa akaunti ya **HIMMIH TRIP** ya mtu. **Sala do Caso** ndipo unathibitisha au kukataa vitendo vilivyotayarishwa na msaidizi — hakuna maamuzi yasiyoonekana katika gumzo pekee.',
+          '**Miunganisho** ni sehemu ya **HIMMIH Business** ambapo unaalika mtu kushiriki **Painel de Viagem** na kufuatilia talanta ambazo shirika limeweka **Walioajiriwa** katika **Kazi**.',
+          'Haiishi ndani ya **Advocacia**: mwajiri au wakala wa safari hutumia mtiririko ule ule bila kuwa ofisi ya sheria. Ufikiaji unasubiri hadi watakapotoa; kisha shirika linaona paneli kamili wanayoshiriki.',
+          'Kwenye kichupo cha **walioajiriwa** unafungua ombi au kutuma mwaliko wa kushiriki bila kuondoka **Miunganisho**. Viungo vya zamani vya **Casos** / **/relocation** vinaelekeza hapa.',
+          'Mwaliko na kioo cha paneli vinaheshimu faragha ya mtu: hakuna chochote cha mpango wake kinachoshirikiwa hadi akubali, na anaweza kubatilisha wakati wowote.',
+        ],
+        items: [
+          'Fungua **Miunganisho** kuwalika paneli ya safari — si Advocacia.',
+          'Weka **Walioajiriwa** katika Kazi na ufuatilie mtu kwenye kichupo cha walioajiriwa.',
+          'Subiri watakapotoa ufikiaji kabla ya kuchukulia paneli kama iliyoshirikiwa.',
+          'Tumia sehemu ile ile iwe wewe ni mwajiri, wakala au ofisi.',
+        ],
+        alerts: [
+          '**Miunganisho** ≠ **Advocacia**. Zana za kisheria zinabaki Advocacia; mialiko na walioajiriwa wako katika Miunganisho.',
+        ],
+      },
+      {
+        heading: 'Advocacia: Panfilo, Sala do Caso na zana za kisheria',
+        quote: 'Msingi muhimu leo: **Panfilo.ai**, **Sala do Caso**, **Passaporte** na fomu. Mialiko iko katika **Miunganisho**.',
+        paragraphs: [
+          'Eneo la **Advocacia** kwenye **HIMMIH Business** linakusanya **zana za kisheria** za ofisi: gumzo la **Panfilo.ai**, **Sala do Caso** (idhini za binadamu), **Passaporte**, **Formulários** na **Clientes**.',
+          '**Sala do Caso** ndipo unathibitisha au kukataa vitendo vilivyotayarishwa na msaidizi — hakuna maamuzi yasiyoonekana katika gumzo pekee. Mialiko ya **paneli ya safari** na ufuatiliaji wa **walioajiriwa** uko katika **Miunganisho**, nje ya eneo hili.',
           'Sehemu za **Passaporte**, **Formulários** na **Clientes** ni **vichupo vya Advocacia** (vinaweza bado kuwa **nafasi zilizohifadhiwa**). **Passaporte** hapa **si** mpango wa shirika **Passaport** wala kifurushi cha kredit **Starter**.',
           'Nyaraka zinazotengenezwa na msaidizi ni **rasimu kwa ukaguzi wa binadamu**. Wakili wa shirika anathibitisha kabla ya kutuma kwa mteja au mamlaka.',
         ],
         items: [
-          'Fanya kazi **Casos** kwa orodha na tarehe wazi.',
           'Tumia **Sala do Caso** kuidhinisha kile **Panfilo.ai** alichotayarisha.',
-          'Soma arifa za **Passaporte** / **Formulários** / **Clientes** — zikiwa placeholder, zichukulie hivyo.',
+          'Chukulia **Passaporte** / **Formulários** / **Clientes** kama zana za kisheria — zikiwa placeholder, zichukulie hivyo.',
+          'Kuwaalika paneli ya safari, nenda **Miunganisho**.',
           'Usimwambie mteja kwamba rasimu ya msaidizi tayari ni tendo rasmi.',
         ],
         alerts: [

@@ -1168,7 +1168,7 @@ const fr: Record<string, string> = {
   'settings.business.relocation.enabled': 'Relocalisation (dossiers de relocalisation)',
   'product.relocation.title': 'Relocalisation',
   'product.relocation.body': 'Suivez chaque personne que votre organisation relocalise : destination, échéance, budget, liste de tâches et la progression que la personne accepte de partager.',
-  'product.relocation.soon': 'La Relocalisation ouvre comme produit HIMMIH Business. Les dossiers de relocalisation seront gérés ici ; la personne relocalisée décide, sur HIMMIH TRIP, ce qu\'elle partage.',
+  'product.relocation.soon': 'Les invitations de relocalisation s’ouvrent dans Connexions. La personne décide sur HIMMIH TRIP ce qu’elle partage ; employeurs et agences utilisent le même hub.',
   'relocation.description': 'Qui déménage, où et quand ; ce qu\'il reste à faire ; le budget réservé ; et qui a accepté de partager la progression de son plan.',
   'relocation.newCase': 'Nouveau dossier',
   'relocation.editCase': 'Modifier le dossier',
