@@ -26,10 +26,19 @@ vi.mock('../lib/placeFeedCover', () => ({
   placeFeedCoverSrc: () => '/covers/places-praca-comercio-lisboa.webp',
 }));
 vi.mock('../components/Avatar', () => ({ Avatar: () => <span /> }));
+vi.mock('../components/ui/PlatformMotion', () => ({ usePlatformReducedMotion: () => true }));
+vi.mock('../lib/shareSheet', () => ({ shareSheet: vi.fn(async () => 'unavailable') }));
+vi.mock('../lib/eventFeedOrder', () => ({
+  orderEventFeedCards: (events: unknown[]) => events,
+}));
 
 import { EventsPage } from './EventsPage';
 
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(globalThis, {
+  IS_REACT_ACT_ENVIRONMENT: true,
+  IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } },
+  ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+});
 
 const day = (offset: number) => new Date(Date.now() + offset * 86400e3).toISOString().slice(0, 10);
 const event = (id: string, title: string, offset: number, extra: Record<string, unknown> = {}) => ({
@@ -60,14 +69,18 @@ const open = async () => {
 };
 
 describe('Events page meetup photo cards', () => {
-  it('shows Em breve rail ending with Create your own meetup, Upcoming stack below', async () => {
+  it('shows Em breve rail in the feed event-card design, Upcoming stack below', async () => {
     await open();
     const rail = host.querySelector('[data-testid="events-happening-rail"]')!;
-    const cards = Array.from(rail.querySelectorAll('[data-testid="events-meetup-card"]'));
-    expect(cards.map((r) => r.getAttribute('href'))).toEqual(['/eventos/a', '/eventos/c']);
+    expect(rail.className).toContain('event-feed-rail');
+    const cards = Array.from(rail.querySelectorAll('.event-feed-card'));
+    expect(cards.map((r) => r.getAttribute('data-event-card'))).toEqual(['a', 'c']);
     expect(cards[0].textContent).toContain('Encontro');
     expect(cards[0].textContent).toMatch(/eventFeedGoing|42/);
-    expect(cards[0].querySelector('img.events-meetup-media')).not.toBeNull();
+    expect(cards[0].querySelector('img.event-feed-media')).not.toBeNull();
+    expect(cards[0].querySelector('.event-feed-date-rail')).not.toBeNull();
+    expect(cards[0].querySelector('.event-feed-actions')).not.toBeNull();
+    expect(host.querySelector('.event-feed-header')).toBeNull();
     const createCard = rail.querySelector('[data-testid="events-meetup-create-card"]')!;
     expect(createCard.getAttribute('href')).toBe('/eventos/criar');
     expect(createCard.textContent).toContain('eventsCreateOwnTitle');
