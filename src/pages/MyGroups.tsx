@@ -14,7 +14,7 @@ import { UiEmptyState } from '../components/ui/Surface';
 import { fetchMemberGroups, type MemberGroup } from '../lib/memberGroups';
 
 /** Columns this page shows — destination country is no longer used for layout. */
-const MY_GROUP_COLUMNS = 'id, name, flag';
+const MY_GROUP_COLUMNS = 'id, name, flag, system_key';
 
 export default function MyGroups() {
   const { t } = useLanguage();
@@ -67,7 +67,8 @@ export default function MyGroups() {
         ]);
 
         if (createdError) console.warn('Error fetching created groups in MyGroups:', createdError);
-        const createdGroups = (createdData as MemberGroup[]) || [];
+        const createdGroups = ((createdData as Array<MemberGroup & { system_key?: string | null }>) || [])
+          .filter((group) => group && group.id && !(group as { system_key?: string | null }).system_key);
 
         // Combine unique groups
         const map = new Map<string, MemberGroup>();

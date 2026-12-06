@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.370** |
-| **Name** | **Event meetup group chat** |
-| **Declared** | 2026-12-05
+| **Version** | **1.0.372** |
+| **Name** | **Hidden CHAT DE EVENTO shell** |
+| **Declared** | 2026-12-06
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.372 — Hidden CHAT DE EVENTO shell
+
+- One hidden platform group `CHAT DE EVENTO` (`system_key=event_chat`) — never listed in Comunidade / Meus Grupos
+- Each event gets a **topic** inside that shell (name = event title); topics cascade-delete with the event
+- Meetup chats appear only in the Messages inbox; leaving a topic always returns to `/messages`
+- Migrates legacy per-event groups onto the shell; event-topic RLS keeps shared membership from opening other meetups
 
 ## 1.0.370 — Event meetup group chat
 

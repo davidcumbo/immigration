@@ -283,7 +283,7 @@ export function EventDetailPage() {
         addToast(t('evGroupChatUnavailable'), 'error');
         return;
       }
-      navigate(chat.path, { state: { name: chat.name } });
+      navigate(chat.path, { state: { name: chat.name, eventChat: true } });
     } finally {
       setOpeningChat(false);
     }

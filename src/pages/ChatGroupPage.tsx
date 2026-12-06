@@ -590,12 +590,24 @@ export function ChatGroupPage() {
   // The flag image that could not be fetched — keyed by its country, so the next group still tries its own.
   const [failedFlagCode, setFailedFlagCode] = useState<string | null>(null);
   const [activeMessageMenuId, setActiveMessageMenuId] = useState<string | null>(null);
+  /** Hidden "CHAT DE EVENTO" shell — topics only in Messages; never a community hub. */
+  const [isEventChatShell, setIsEventChatShell] = useState(
+    () => Boolean((location.state as { eventChat?: boolean } | null)?.eventChat),
+  );
+  const eventChatTitle = (location.state as { name?: string } | null)?.name || '';
 
   useEffect(() => {
     if (id) {
       fetchGroupName();
     }
   }, [id]);
+
+  // Shell without a topic must never show the community page — send the reader to Messages.
+  useEffect(() => {
+    if (!isEventChatShell) return;
+    if (openedTopic) return;
+    navigate('/messages', { replace: true });
+  }, [isEventChatShell, openedTopic, navigate]);
 
   const isCreator = isAdmin || Boolean(groupCreatorId && currentUserId && groupCreatorId === currentUserId);
   const screen = visibleGroupScreen(section, isCreator);
@@ -676,6 +688,20 @@ export function ChatGroupPage() {
       
       if (error) throw error;
       if (data) {
+        const shell = (data as { system_key?: string | null }).system_key === 'event_chat';
+        setIsEventChatShell(shell);
+        if (shell) {
+          // Never surface the shell's internal name in the chrome — the topic title is the meetup.
+          setGroupName(eventChatTitle || t('evGroupChat') || 'Chat do grupo');
+          setGroupFlag('');
+          setGroupColor(data.color || '#1d9bf0');
+          setGroupBannerUrl('');
+          setGroupDescription('');
+          setGroupMembersCount(typeof data.members_count === 'number' ? data.members_count : null);
+          setGroupCreatedAt(data.created_at || null);
+          setGroupCreatorId(data.created_by || null);
+          return;
+        }
         const nationalityLabel = getNationalityLabel(data.country_code);
         // The group's own name, whole, as the table has it ("Angolanos em Portugal") — the
         // nationality alone ("Angolanos") only for a row that has no name.
@@ -697,6 +723,10 @@ export function ChatGroupPage() {
     } catch (err) {
       console.error('Error fetching group name:', err);
     }
+  };
+
+  const leaveEventChat = () => {
+    navigate('/messages', { replace: true });
   };
 
   /**
@@ -2213,7 +2243,9 @@ export function ChatGroupPage() {
       <div className="group-cover-lock">
       <PageHeader
         className={cn('market-bar org-bar group-bar', !nameUnderBar && !showGroupFind && 'org-bar--quiet')}
-        backTo="/community"
+        {...(isEventChatShell
+          ? { onBack: leaveEventChat }
+          : { backTo: '/community' })}
         titleAs="p"
         title={showGroupFind ? (
           <SearchField
@@ -2235,7 +2267,7 @@ export function ChatGroupPage() {
           >
             <X size={18} />
           </button>
-        ) : (
+        ) : isEventChatShell ? null : (
           <>
             <button
               type="button"
@@ -2378,7 +2410,7 @@ export function ChatGroupPage() {
                       liveliest first. Each row says what is real about it — who opened it, when, and how many
                       messages it holds. */}
                   <div className="ui-card" data-testid="group-topics">
-                    {isMember === true && (
+                    {isMember === true && !isEventChatShell && (
                       <GroupRow icon={Plus} accent label={t('groupNewTopic') || 'Novo tema'} onClick={() => setShowTopicSelector(true)} guide="group-new-topic" />
                     )}
                     {shownTopics.map((topic) => {
@@ -2527,6 +2559,10 @@ export function ChatGroupPage() {
                   <button
                     type="button"
                     onClick={() => {
+                        if (isEventChatShell) {
+                          leaveEventChat();
+                          return;
+                        }
                         setCurrentTopicId(null);
                         setShowSearch(false);
                         setSearchQuery('');
@@ -2538,8 +2574,8 @@ export function ChatGroupPage() {
                         }
                     }}
                     className="ui-control"
-                    aria-label={t('backToTopics')}
-                    title={t('backToTopics')}
+                    aria-label={isEventChatShell ? (t('back') || 'Voltar') : t('backToTopics')}
+                    title={isEventChatShell ? (t('back') || 'Voltar') : t('backToTopics')}
                   >
                     <ArrowLeft size={20} />
                   </button>
@@ -3389,7 +3425,7 @@ export function ChatGroupPage() {
                 </GroupAboutCard>
               </section>
               <div className="ui-card">
-                {isMember === true ? (
+                {isEventChatShell ? null : isMember === true ? (
                   <GroupRow icon={Plus} accent label={t('groupNewTopic') || 'Novo tema'} onClick={() => setShowTopicSelector(true)} />
                 ) : (
                   <GroupRow
@@ -3400,7 +3436,9 @@ export function ChatGroupPage() {
                     disabled={isJoining || isMember === null}
                   />
                 )}
-                <GroupRow icon={Shield} label={t('viewRules')} onClick={() => openScreen('rules')} />
+                {!isEventChatShell && (
+                  <GroupRow icon={Shield} label={t('viewRules')} onClick={() => openScreen('rules')} />
+                )}
               </div>
             </div>
           </aside>

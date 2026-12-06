@@ -111,8 +111,12 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
 
   useEffect(() => {
     const fetchGroups = async () => {
-      const { data } = await supabase.from('community_groups').select('id, name').order('name');
-      if (data) setAllCommunityGroups(data);
+      const { data } = await supabase.from('community_groups').select('id, name, system_key').order('name');
+      if (data) {
+        setAllCommunityGroups(
+          data.filter((group: { system_key?: string | null }) => !group.system_key),
+        );
+      }
     };
     fetchGroups();
   }, []);

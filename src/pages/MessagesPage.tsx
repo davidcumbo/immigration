@@ -1386,7 +1386,7 @@ export function MessagesPage({
                   className="imsg-row"
                   onClick={() => {
                     if (editMode) return;
-                    navigate(chat.path, { state: { name: chat.title } });
+                    navigate(chat.path, { state: { name: chat.title, eventChat: true } });
                   }}
                 >
                   <span className="imsg-avatar">
