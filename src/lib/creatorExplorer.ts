@@ -25,7 +25,7 @@ export interface CreatorExplorerCreator {
 
 export interface CreatorExplorerContent {
   id: string;
-  kind: 'post' | 'short';
+  kind: 'post' | 'short' | 'article';
   title: string;
   content: string | null;
   imageUrl: string | null;
@@ -36,6 +36,10 @@ export interface CreatorExplorerContent {
   /** Short cover paths (token-gated). */
   posterPath: string | null;
   thumbnailPath: string | null;
+  /** Article slug for /blog/:slug. */
+  slug: string | null;
+  recommendYesCount: number;
+  engagementScore: number;
   viewsCount: number;
   authorId: string;
   authorName: string;
@@ -97,7 +101,10 @@ export function normalizeCreatorExplorer(payload: unknown): CreatorExplorerPaylo
     if (!entry || typeof entry !== 'object') continue;
     const row = entry as Record<string, unknown>;
     if (typeof row.id !== 'string' || !UUID.test(row.id)) continue;
-    const kind = row.kind === 'short' ? 'short' : row.kind === 'post' ? 'post' : null;
+    const kind = row.kind === 'short' ? 'short'
+      : row.kind === 'post' ? 'post'
+      : row.kind === 'article' ? 'article'
+      : null;
     if (!kind) continue;
     const key = `${kind}:${row.id.toLowerCase()}`;
     if (seenContent.has(key)) continue;
@@ -112,6 +119,9 @@ export function normalizeCreatorExplorer(payload: unknown): CreatorExplorerPaylo
     const thumbRaw = row.thumbnail_path ?? row.thumbnailPath;
     const textAlignRaw = row.text_align ?? row.textAlign;
     const verticalAlignRaw = row.vertical_align ?? row.verticalAlign;
+    const slugRaw = row.slug;
+    // Articles need a slug to open /blog/:slug — drop incomplete rows.
+    if (kind === 'article' && (typeof slugRaw !== 'string' || !slugRaw.trim())) continue;
     seenContent.add(key);
     content.push({
       id: row.id.toLowerCase(),
@@ -132,6 +142,9 @@ export function normalizeCreatorExplorer(payload: unknown): CreatorExplorerPaylo
       verticalAlign: typeof verticalAlignRaw === 'string' ? verticalAlignRaw.trim().slice(0, 16) : null,
       posterPath: typeof posterRaw === 'string' && posterRaw.trim() ? posterRaw.trim().slice(0, 512) : null,
       thumbnailPath: typeof thumbRaw === 'string' && thumbRaw.trim() ? thumbRaw.trim().slice(0, 512) : null,
+      slug: typeof slugRaw === 'string' && slugRaw.trim() ? slugRaw.trim().slice(0, 160) : null,
+      recommendYesCount: nonNegInt(row.recommend_yes_count ?? row.recommendYesCount),
+      engagementScore: nonNegInt(row.engagement_score ?? row.engagementScore),
       viewsCount: nonNegInt(row.views_count ?? row.viewsCount),
       authorId: authorRaw.toLowerCase(),
       authorName: normalizeUserText(

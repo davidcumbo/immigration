@@ -40,11 +40,33 @@ describe('normalizeCreatorExplorer', () => {
           text_align: 'left',
           vertical_align: 'top',
           image_url: '/covers/picked.webp',
+          engagement_score: 42,
           views_count: 90,
           author_id: '34a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
           author_name: 'Ana',
           author_username: 'ana',
           author_avatar: '/a.jpg',
+        },
+        {
+          id: '74a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          kind: 'article',
+          title: 'Path to stay',
+          content: 'How to prepare',
+          image_url: '/covers/article.webp',
+          slug: 'path-to-stay',
+          recommend_yes_count: 7,
+          engagement_score: 7,
+          views_count: 7,
+          author_id: '34a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          author_name: 'Ana',
+          author_username: 'ana',
+          author_avatar: '/a.jpg',
+        },
+        {
+          id: '84a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          kind: 'article',
+          title: 'Missing slug',
+          author_id: '34a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
         },
       ],
     });
@@ -65,7 +87,14 @@ describe('normalizeCreatorExplorer', () => {
       textAlign: 'left',
       verticalAlign: 'top',
       content: 'Bring the form',
+      engagementScore: 42,
     });
+    expect(out.content[2]).toMatchObject({
+      kind: 'article',
+      slug: 'path-to-stay',
+      recommendYesCount: 7,
+    });
+    expect(out.content).toHaveLength(3);
   });
 
   it('returns empty lists on garbage', () => {

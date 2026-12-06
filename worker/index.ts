@@ -167,6 +167,7 @@ import {
   handleCreatorExplorer,
 } from './feed/creatorExplorer';
 import { POST_VIEWS_ROUTE, handlePostViews } from './postViews';
+import { handleArticleRecommendGet, handleArticleRecommendPost } from './articleRecommend';
 import {
   COUNTRY_VISITORS_ROUTE,
   countryVisitorsDeps,
@@ -587,6 +588,7 @@ const POST_API_PATHS = new Set([
   "/api/stories/publish",
   "/api/stories/playback-token",
   "/api/social/stamp",
+  "/api/articles/recommend",
   "/api/social/repost",
   "/api/social/save",
   "/api/social/short-like",
@@ -8068,6 +8070,12 @@ const handlers = {
       }
       if (pathname === "/api/social/ad-inventory-preview" && request.method === "GET") {
         return await handleAdInventoryPreview(request, env);
+      }
+      if (pathname === "/api/articles/recommend" && request.method === "GET") {
+        return await handleArticleRecommendGet(request, env, (token) => getUserId(token, env));
+      }
+      if (pathname === "/api/articles/recommend" && request.method === "POST") {
+        return await handleArticleRecommendPost(request, env, (token) => getUserId(token, env), readBoundedJson);
       }
       if (pathname === "/api/social/stamp" && request.method === "POST") {
         return await handleSocialStamp(request, env);

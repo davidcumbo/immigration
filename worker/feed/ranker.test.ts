@@ -99,6 +99,15 @@ describe('rankPosts (rec_feed_posts)', () => {
     expect(ranked.map((r) => r.reason)).toEqual(['country_and_topic', 'social', 'popular']);
   });
 
+  it('lifts a specialist endorsed by article recommendations above a fresher stranger', () => {
+    const ranked = rankPosts([
+      post(1),
+      post(8, { author_id: uuid(888) }),
+    ], vector({ endorsedAuthors: [uuid(888)] }), SETTINGS, { nowMs: NOW });
+    expect(ranked.map((r) => r.id)).toEqual([uuid(8), uuid(1)]);
+    expect(ranked[0]?.reason).toBe('article_recommended');
+  });
+
   it('drops blocked or suppressed content, and penalises what was already seen', () => {
     const ranked = rankPosts([
       post(1, { author_id: uuid(400) }), // blocked author

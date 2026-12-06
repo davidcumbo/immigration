@@ -32,6 +32,7 @@ const REASON_KEYS: Record<RecReasonCode, string> = {
   topic: 'recReasonTopic',
   discovery: 'recReasonDiscovery',
   popular: 'recReasonPopular',
+  article_recommended: 'recReasonArticleRecommended',
   own: 'recReasonOwn',
   recent: 'recReasonRecent',
 };

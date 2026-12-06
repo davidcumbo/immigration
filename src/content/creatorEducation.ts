@@ -17,6 +17,11 @@ export interface CreatorEducationSection {
   quote: string;
   paragraphs: string[];
   items?: string[];
+  /**
+   * Red warning lines (platform error tone). Use for trust / report / legal
+   * liability alerts that must stay visible in every look.
+   */
+  alerts?: string[];
 }
 
 export interface CreatorEducationGuide {
@@ -43,6 +48,7 @@ const SECTION_IDS = [
   'services',
   'mentoring',
   'engagement',
+  'article_recs',
   'rules',
   'panfilo',
   'business',
@@ -61,7 +67,7 @@ const COMPANIONS_SERVICES = SERVICE_CREATE_MIN_COMPANIONS;
 export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGuide> = {
   pt: {
     title: 'Formação de criador',
-    intro: 'Guia prático do painel de especialista: **companheiros**, **marcações**, **serviços**, **horários**, **mentorias**, **engajamento** e regras. Escrito para quem começa — leitura clara, passos concretos, sem jargão desnecessário.',
+    intro: 'Guia prático do painel de especialista: **companheiros**, **chats de comunidade**, **marcações**, **serviços**, **horários**, **mentorias**, **engajamento**, **recomendações de artigos** e regras. Escrito para quem começa — leitura clara, passos concretos, sem jargão desnecessário.',
     themeLabel: 'Tema',
     searchPlaceholder: 'Pesquisar na formação…',
     filterThemes: 'Temas da formação',
@@ -96,15 +102,20 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         paragraphs: [
           `Na **HIMMIH TRIP**, “**companheiros**” são pessoas que te acompanham. Precisas de pelo menos ${COMPANIONS_SPECIALIST} para registar a **página de especialista**, e de ${COMPANIONS_SERVICES} para criares **serviços**.`,
           'O crescimento sustentável vem de conteúdo útil (vistos, estudos, trabalho, família), presença constante e resposta aos **comentários**.',
+          'Participa com força nos **chats de comunidade** que forem o teu alvo: responde dúvidas, apoia e mostra o teu trabalho com respeito. Assim ganhas **confiança**, geras **segurança** e somas **companheiros** — e qualquer um pode solicitar os teus **serviços** com facilidade.',
           'Quem sente que foi ouvido acompanha-te com mais facilidade. Um post forte sem conversa depois perde força; um post simples com respostas claras cria hábito.',
           'Partilha a página pública e o teu trabalho. Nunca peças dados sensíveis, dinheiro antecipado ou “seguir” em troca de promessas vagas.',
         ],
         items: [
+          'Escolhe os **chats de comunidade** do teu público-alvo e entra todos os dias com respostas úteis.',
           'Publica posts e **Shorts** que resolvam dúvidas reais do teu público.',
           'Responde aos **comentários** desta semana (estão em Comunidade no painel).',
           'Mantém histórias e publicações regulares; o painel mostra metas simples.',
           'Explica no perfil o tipo de ajuda que dás e o que não fazes.',
           'Evita engodos: números inflados sem valor destroem a **confiança** a médio prazo.',
+        ],
+        alerts: [
+          'Evita sempre que possível passar **má impressão** ou **desconfiança**. Os membros podem **denunciar** e isso prejudica a tua conta. Em casos graves — **assédio**, abuso de **serviços** ou **ameaças** — podes ser localizado e **responder criminalmente**. A **HIMMIH** tem controlo de tudo. O melhor é trabalhar, apoiar e gerar **receitas** — é o que importa.',
         ],
       },
       {
@@ -174,6 +185,9 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'Resume no fim os próximos passos por escrito, com clareza.',
           'Nunca partilhes dados de um cliente noutro canal sem necessidade e consentimento.',
         ],
+        alerts: [
+          'Nas mentorias e no chat, evita qualquer atitude que gere **desconfiança**. **Denúncias** afectam a conta; **assédio**, abuso de **serviços** e **ameaças** podem ter **consequências criminais** — a **HIMMIH** tem controlo de tudo. Foca-te em apoiar bem e gerar **receitas** com trabalho sério.',
+        ],
       },
       {
         heading: '**Engajamento** e a importância dos **comentários**',
@@ -181,15 +195,36 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         paragraphs: [
           '**Engajamento** é a soma de likes, **comentários**, partilhas e visualizações. Não é um concurso de vaidade: é prova de que o conteúdo ajuda alguém.',
           'Responder a **comentários** multiplica o alcance: as pessoas voltam a quem conversa. Um comentário ignorado esfria a conversa.',
+          'Nos **chats de comunidade** do teu alvo, participa de forma forte e constante: ajuda sem pressão, explica com clareza e mostra que és de confiança. Essa presença gera **segurança**, mais **companheiros** e pedidos de **serviço** naturais.',
           'Prioriza os **comentários** sem resposta desta semana (Comunidade no painel). Responde com respeito, mesmo a dúvidas simples.',
           'Podes convidar à consulta certa sem pressão: “posso ajudar-te nisto numa sessão” funciona melhor do que spam.',
         ],
         items: [
-          'Reserva tempo diário só para **comentários**.',
-          'Não uses **comentários** para insultos, spam ou dados privados de terceiros.',
+          'Reserva tempo diário só para **comentários** e para os **chats de comunidade** do teu público.',
+          'Não uses **comentários** nem chats para insultos, spam ou dados privados de terceiros.',
           'Quando a dúvida for complexa, aponta para o serviço adequado.',
           'Agradece feedback útil — reforça o hábito de quem pergunta.',
           'Mede qualidade: conversas que terminam em marcação importam mais do que likes soltos.',
+        ],
+        alerts: [
+          'Má impressão e desconfiança destroem o teu trabalho. Evita-as sempre que possível: **denúncias** prejudicam a conta; **assédio**, abuso de **serviços** e **ameaças** podem levar a **responsabilidade criminal** — a **HIMMIH** tem controlo de tudo. Trabalha, apoia e gera **receitas**: é o que importa.',
+        ],
+      },
+      {
+        heading: 'Crescer rápido com **artigos recomendados**',
+        quote: 'Cada **Sim** num artigo teu abre o teu perfil, posts e Shorts aos companheiros e acompanhados de quem recomendou.',
+        paragraphs: [
+          'Nos teus artigos, a plataforma pergunta no topo e no fim: **“Recomendas este conteúdo?”** com **Sim** ou **Não**.',
+          'Quanto mais leitores disserem **Sim**, mais os **companheiros** e **acompanhados** dessas pessoas veem os teus artigos, posts, Shorts e perfil nos feeds — é assim que sobes ao topo de muita gente, de forma orgânica.',
+          'As **avaliações** que os clientes deixam na tua página **restringem** esse impulso: mesmo com muitos **Sim**, uma média fraca de avaliações corta o alcance. Cuida do serviço e das avaliações com o mesmo cuidado que das publicações.',
+          'Escreve artigos úteis e honestos; o pedido de recomendação já está no leitor. Não cries atalhos nem peças votos em troca de nada fora das regras.',
+        ],
+        items: [
+          'Publica artigos claros sobre o que realmente sabes ajudar.',
+          'Responde a quem comenta o artigo — a conversa gera mais leituras e mais **Sim**.',
+          'Mantém **avaliações** de clientes sólidas: elas protegem ou limitam as recomendações.',
+          'Combina artigos com posts e Shorts: o impulso social espalha todo o teu conteúdo.',
+          'Lê esta formação e mede no painel o que cresce depois de cada artigo forte.',
         ],
       },
       {
@@ -207,6 +242,9 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'Se a página for desactivada ou rejeitada, lê a mensagem da equipa e corrige o que pedirem.',
           'Documenta acordos importantes com o cliente de forma clara.',
           'Em dúvida, escolhe a opção mais transparente — a **confiança** é o activo principal.',
+        ],
+        alerts: [
+          'Evita sempre **má impressão** e **desconfiança**: membros podem **denunciar** e prejudicar a tua conta. Em casos graves — **assédio**, abuso de **serviços**, **ameaças** — podes ser localizado facilmente e **responder criminalmente**. A **HIMMIH** tem controlo de tudo. O melhor a fazer é trabalhar, apoiar e gerar **receitas** — é o que importa.',
         ],
       },
       {
@@ -263,7 +301,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
 
   en: {
     title: 'Creator education',
-    intro: 'A practical guide to the specialist hub: **companions**, **bookings**, **services**, **schedule**, **mentoring**, **engagement** and rules. Written for beginners — clear reading, concrete steps, no needless jargon.',
+    intro: 'A practical guide to the specialist hub: **companions**, **community chats**, **bookings**, **services**, **schedule**, **mentoring**, **engagement**, **article recommendations** and rules. Written for beginners — clear reading, concrete steps, no needless jargon.',
     themeLabel: 'Theme',
     searchPlaceholder: 'Search this guide…',
     filterThemes: 'Guide themes',
@@ -298,15 +336,20 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         paragraphs: [
           `On **HIMMIH TRIP**, “**companions**” are people who accompany you. You need at least ${COMPANIONS_SPECIALIST} to register a **specialist page**, and ${COMPANIONS_SERVICES} to create **services**.`,
           'Sustainable growth comes from useful content, steady presence and replies to **comments**.',
+          'Take a strong part in the **community chats** that match your audience: answer questions, support people and show your work with respect. That builds **trust**, creates **safety** and adds **companions** — so anyone can request your **services** easily.',
           'People who feel heard are more likely to accompany you. A strong post without conversation fades; a simple post with clear replies builds habit.',
           'Share your public page and your work. Never trade sensitive data, upfront cash or vague promises for follows.',
         ],
         items: [
+          'Pick the **community chats** for your target audience and show up every day with useful replies.',
           'Publish posts and **Shorts** that answer real questions.',
           'Reply to this week’s **comments** (Community on the hub).',
           'Keep a steady rhythm of stories and posts.',
           'State in your profile what help you give — and what you do not.',
           'Avoid gimmicks: inflated numbers without value destroy **trust**.',
+        ],
+        alerts: [
+          'Avoid giving a **bad impression** or raising **distrust** whenever you can. Members can **report** you and that harms your account. In serious cases — **harassment**, abuse of **services** or **threats** — you can be located and face **criminal liability**. **HIMMIH** has control of everything on the platform. The best path is to work, support people and earn **revenue** — that is what matters.',
         ],
       },
       {
@@ -376,6 +419,9 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'End with clear next steps in writing.',
           'Never share a client’s data on another channel without need and consent.',
         ],
+        alerts: [
+          'In mentoring and chat, avoid anything that creates **distrust**. **Reports** hurt the account; **harassment**, abuse of **services** and **threats** can bring **criminal consequences** — **HIMMIH** has control of everything. Focus on solid support and earning **revenue** through serious work.',
+        ],
       },
       {
         heading: '**Engagement** and why **comments** matter',
@@ -383,15 +429,36 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         paragraphs: [
           '**Engagement** is likes, **comments**, shares and views. It is not a vanity contest — it shows that content helps someone.',
           'Replying multiplies reach: people return to creators who converse. An ignored comment cools the thread.',
+          'In the **community chats** for your audience, participate strongly and often: help without pressure, explain clearly and show you are trustworthy. That presence builds **safety**, more **companions** and natural **service** requests.',
           'Prioritise this week’s unanswered **comments** (Community on the hub). Reply with respect, even to simple questions.',
           'You can invite the right consultation without pressure: “I can help with this in a session” beats spam.',
         ],
         items: [
-          'Reserve daily time for **comments** only.',
-          'Do not use **comments** for insults, spam or third-party private data.',
+          'Reserve daily time for **comments** and for the **community chats** of your audience.',
+          'Do not use **comments** or chats for insults, spam or third-party private data.',
           'When the question is complex, point to the right service.',
           'Thank useful feedback — it reinforces asking.',
           'Measure quality: conversations that become **bookings** matter more than lone likes.',
+        ],
+        alerts: [
+          'A bad impression and distrust destroy your work. Avoid them whenever you can: **reports** harm the account; **harassment**, abuse of **services** and **threats** can lead to **criminal liability** — **HIMMIH** has control of everything. Work, support people and earn **revenue**: that is what matters.',
+        ],
+      },
+      {
+        heading: 'Grow fast with **recommended articles**',
+        quote: 'Every **Yes** on your article opens your profile, posts and Shorts to the companions and people accompanied by whoever recommended you.',
+        paragraphs: [
+          'On your articles, the platform asks at the top and at the end: **“Do you recommend this content?”** with **Yes** or **No**.',
+          'The more readers say **Yes**, the more those people’s **companions** and **accompanied** contacts see your articles, posts, Shorts and profile in their feeds — that is how you rise for many people, organically.',
+          '**Client ratings** on your page **restrict** that boost: even with many **Yes** votes, a weak average rating cuts reach. Care for service and ratings as carefully as for publishing.',
+          'Write useful, honest articles; the recommendation ask is already in the reader. Do not create shortcuts or trade votes outside the rules.',
+        ],
+        items: [
+          'Publish clear articles about what you truly help with.',
+          'Reply to article comments — conversation brings more reads and more **Yes**.',
+          'Keep solid client **ratings**: they protect or limit recommendations.',
+          'Pair articles with posts and Shorts: the social boost spreads all your content.',
+          'Read this guide and watch the hub after each strong article.',
         ],
       },
       {
@@ -409,6 +476,9 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'If the page is deactivated or rejected, read the team message and fix what they ask.',
           'Document important client agreements clearly.',
           'When unsure, choose the most transparent option — **trust** is the main asset.',
+        ],
+        alerts: [
+          'Always avoid a **bad impression** and **distrust**: members can **report** you and harm your account. In serious cases — **harassment**, abuse of **services**, **threats** — you can be located easily and face **criminal liability**. **HIMMIH** has control of everything. The best thing to do is work, support people and earn **revenue** — that is what matters.',
         ],
       },
       {
@@ -465,7 +535,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
 
   es: {
     title: 'Formación de creador',
-    intro: 'Guía práctica del panel de especialista: **compañeros**, **citas**, **servicios**, **horario**, **mentorías**, **interacción** y reglas. Pensada para quien empieza — lectura clara, pasos concretos, sin jerga innecesaria.',
+    intro: 'Guía práctica del panel de especialista: **compañeros**, **citas**, **servicios**, **horario**, **mentorías**, **interacción**, **recomendaciones de artículos** y reglas. Pensada para quien empieza — lectura clara, pasos concretos, sin jerga innecesaria.',
     themeLabel: 'Tema',
     searchPlaceholder: 'Buscar en la formación…',
     filterThemes: 'Temas de la formación',
@@ -500,15 +570,20 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         paragraphs: [
           `En **HIMMIH TRIP**, los “**compañeros**” te acompañan. Necesitas al menos ${COMPANIONS_SPECIALIST} para registrar la **página de especialista** y ${COMPANIONS_SERVICES} para crear **servicios**.`,
           'El crecimiento sostenible viene de contenido útil, presencia constante y respuesta a **comentarios**.',
+          'Participa con fuerza en los **chats de comunidad** de tu público objetivo: responde dudas, apoya y muestra tu trabajo con respeto. Así ganas **confianza**, generas **seguridad** y sumas **compañeros** — y cualquiera puede solicitar tus **servicios** con facilidad.',
           'Quien se siente oído te acompaña con más facilidad. Un post fuerte sin conversación pierde fuerza; uno simple con respuestas claras crea hábito.',
           'Comparte tu página pública y tu trabajo. Nunca pidas datos sensibles, dinero por adelantado o promesas vagas a cambio de seguir.',
         ],
         items: [
+          'Elige los **chats de comunidad** de tu público y entra cada día con respuestas útiles.',
           'Publica posts y **Shorts** que resuelvan dudas reales.',
           'Responde a los **comentarios** de esta semana (Comunidad en el panel).',
           'Mantén un ritmo de historias y publicaciones.',
           'Explica en el perfil qué ayuda das y qué no haces.',
           'Evita trucos: números inflados sin valor destruyen la **confianza**.',
+        ],
+        alerts: [
+          'Evita siempre que puedas dar **mala impresión** o **desconfianza**. Los miembros pueden **denunciar** y eso perjudica tu cuenta. En casos graves — **acoso**, abuso de **servicios** o **amenazas** — puedes ser localizado y **responder penalmente**. **HIMMIH** tiene el control de todo. Lo mejor es trabajar, apoyar y generar **ingresos** — eso es lo que importa.',
         ],
       },
       {
@@ -578,6 +653,9 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'Al final, resume por escrito los siguientes pasos.',
           'Nunca compartas datos de un cliente en otro canal sin necesidad y consentimiento.',
         ],
+        alerts: [
+          'En las mentorías y el chat, evita cualquier actitud que genere **desconfianza**. Las **denuncias** afectan la cuenta; el **acoso**, el abuso de **servicios** y las **amenazas** pueden tener **consecuencias penales** — **HIMMIH** tiene el control de todo. Concéntrate en apoyar bien y generar **ingresos** con trabajo serio.',
+        ],
       },
       {
         heading: '**Interacción** y la importancia de los **comentarios**',
@@ -585,15 +663,36 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         paragraphs: [
           'La **interacción** es likes, **comentarios**, compartidos y vistas. No es un concurso de vanidad: demuestra que el contenido ayuda.',
           'Responder multiplica el alcance: la gente vuelve a quien conversa. Un comentario ignorado enfría el hilo.',
+          'En los **chats de comunidad** de tu público, participa con fuerza y constancia: ayuda sin presión, explica con claridad y demuestra que eres de confianza. Esa presencia genera **seguridad**, más **compañeros** y pedidos de **servicio** naturales.',
           'Prioriza los **comentarios** sin respuesta de esta semana (Comunidad). Responde con respeto, incluso a dudas simples.',
           'Puedes invitar a la consulta adecuada sin presión: “puedo ayudarte en una sesión” funciona mejor que el spam.',
         ],
         items: [
-          'Reserva tiempo diario solo para **comentarios**.',
-          'No uses **comentarios** para insultos, spam o datos privados de terceros.',
+          'Reserva tiempo diario para **comentarios** y para los **chats de comunidad** de tu público.',
+          'No uses **comentarios** ni chats para insultos, spam o datos privados de terceros.',
           'Si la duda es compleja, orienta al servicio correcto.',
           'Agradece el feedback útil.',
           'Mide calidad: conversaciones que terminan en cita importan más que likes sueltos.',
+        ],
+        alerts: [
+          'La mala impresión y la desconfianza destruyen tu trabajo. Evítalas siempre que puedas: las **denuncias** perjudican la cuenta; el **acoso**, el abuso de **servicios** y las **amenazas** pueden llevar a **responsabilidad penal** — **HIMMIH** tiene el control de todo. Trabaja, apoya y genera **ingresos**: eso es lo que importa.',
+        ],
+      },
+      {
+        heading: 'Crecer rápido con **artículos recomendados**',
+        quote: 'Cada **Sí** en un artículo tuyo abre tu perfil, posts y Shorts a los compañeros y acompañados de quien te recomendó.',
+        paragraphs: [
+          'En tus artículos, la plataforma pregunta arriba y abajo: **“¿Recomiendas este contenido?”** con **Sí** o **No**.',
+          'Cuantos más lectores digan **Sí**, más **compañeros** y **acompañados** de esas personas ven tus artículos, posts, Shorts y perfil en sus feeds — así subes al tope de mucha gente, de forma orgánica.',
+          'Las **valoraciones** de clientes en tu página **restringen** ese impulso: aunque tengas muchos **Sí**, una media débil corta el alcance. Cuida el servicio y las valoraciones tanto como las publicaciones.',
+          'Escribe artículos útiles y honestos; la pregunta de recomendación ya está en el lector. No crees atajos ni pidas votos fuera de las reglas.',
+        ],
+        items: [
+          'Publica artículos claros sobre lo que de verdad sabes ayudar.',
+          'Responde a quien comenta el artículo — la conversación trae más lecturas y más **Sí**.',
+          'Mantén **valoraciones** sólidas: protegen o limitan las recomendaciones.',
+          'Combina artículos con posts y Shorts: el impulso social reparte todo tu contenido.',
+          'Lee esta formación y mira el panel después de cada artículo fuerte.',
         ],
       },
       {
@@ -611,6 +710,9 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'Si la página se desactiva o rechaza, lee el mensaje del equipo y corrige.',
           'Documenta acuerdos importantes con claridad.',
           'En duda, elige la opción más transparente: la **confianza** es el activo principal.',
+        ],
+        alerts: [
+          'Evita siempre la **mala impresión** y la **desconfianza**: los miembros pueden **denunciar** y perjudicar tu cuenta. En casos graves — **acoso**, abuso de **servicios**, **amenazas** — puedes ser localizado fácilmente y **responder penalmente**. **HIMMIH** tiene el control de todo. Lo mejor es trabajar, apoyar y generar **ingresos** — eso es lo que importa.',
         ],
       },
       {
@@ -667,7 +769,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
 
   fr: {
     title: 'Formation créateur',
-    intro: 'Guide pratique du tableau de bord spécialiste : **compagnons**, **rendez-vous**, **services**, **horaires**, **mentorat**, **engagement** et règles. Écrit pour les débutants — lecture claire, étapes concrètes, sans jargon inutile.',
+    intro: 'Guide pratique du tableau de bord spécialiste : **compagnons**, **rendez-vous**, **services**, **horaires**, **mentorat**, **engagement**, **recommandations d’articles** et règles. Écrit pour les débutants — lecture claire, étapes concrètes, sans jargon inutile.',
     themeLabel: 'Thème',
     searchPlaceholder: 'Rechercher dans la formation…',
     filterThemes: 'Thèmes de la formation',
@@ -702,15 +804,20 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         paragraphs: [
           `Sur **HIMMIH TRIP**, les « **compagnons** » t’accompagnent. Il en faut au moins ${COMPANIONS_SPECIALIST} pour enregistrer une **page spécialiste**, et ${COMPANIONS_SERVICES} pour créer des **services**.`,
           'La croissance durable vient d’un contenu utile, d’une présence régulière et des réponses aux **commentaires**.',
+          'Participe fortement aux **chats de communauté** qui ciblent ton public : réponds, soutiens et montre ton travail avec respect. Tu gagnes de la **confiance**, tu crées de la **sécurité** et tu ajoutes des **compagnons** — ainsi n’importe qui peut demander tes **services** facilement.',
           'Qui se sent entendu t’accompagne plus facilement.',
           'Partage ta page publique et ton travail. Ne demande jamais de données sensibles en échange d’un suivi.',
         ],
         items: [
+          'Choisis les **chats de communauté** de ton public et sois présent chaque jour avec des réponses utiles.',
           'Publie des posts et **Shorts** qui répondent à de vraies questions.',
           'Réponds aux **commentaires** de cette semaine.',
           'Garde un rythme d’histoires et de publications.',
           'Explique dans le profil l’aide que tu donnes — et ce que tu ne fais pas.',
           'Évite les artifices : des chiffres gonflés détruisent la **confiance**.',
+        ],
+        alerts: [
+          'Évite autant que possible de donner une **mauvaise impression** ou de la **méfiance**. Les membres peuvent te **signaler** et cela nuit à ton compte. Dans les cas graves — **harcèlement**, abus de **services** ou **menaces** — tu peux être localisé et **répondre pénalement**. **HIMMIH** a le contrôle de tout. Le meilleur chemin est de travailler, soutenir et générer des **revenus** — c’est ce qui compte.',
         ],
       },
       {
@@ -780,6 +887,9 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'Termine par des prochaines étapes écrites.',
           'Ne partage jamais les données d’un client sans besoin et consentement.',
         ],
+        alerts: [
+          'Dans le mentorat et le chat, évite toute attitude qui crée de la **méfiance**. Les **signalements** touchent le compte ; le **harcèlement**, l’abus de **services** et les **menaces** peuvent avoir des **conséquences pénales** — **HIMMIH** a le contrôle de tout. Concentre-toi sur un bon soutien et des **revenus** issus d’un travail sérieux.',
+        ],
       },
       {
         heading: '**Engagement** et l’importance des **commentaires**',
@@ -787,15 +897,36 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         paragraphs: [
           'L’**engagement**, ce sont likes, **commentaires**, partages et vues. Ce n’est pas un concours de vanité.',
           'Répondre multiplie la portée : les gens reviennent vers qui converse.',
+          'Dans les **chats de communauté** de ton public, participe fortement et souvent : aide sans pression, explique clairement et montre que l’on peut te faire confiance. Cette présence crée de la **sécurité**, plus de **compagnons** et des demandes de **service** naturelles.',
           'Priorise les **commentaires** sans réponse de cette semaine.',
           'Tu peux inviter à la bonne consultation sans pression.',
         ],
         items: [
-          'Réserve du temps chaque jour pour les **commentaires**.',
-          'Pas d’insultes, de spam ni de données privées de tiers.',
+          'Réserve du temps chaque jour pour les **commentaires** et les **chats de communauté** de ton public.',
+          'Pas d’insultes, de spam ni de données privées de tiers dans les **commentaires** ou les chats.',
           'Si la question est complexe, oriente vers le bon service.',
           'Remercie les retours utiles.',
           'Mesure la qualité : les conversations qui deviennent **rendez-vous** comptent plus.',
+        ],
+        alerts: [
+          'Une mauvaise impression et la méfiance détruisent ton travail. Évite-les autant que possible : les **signalements** nuisent au compte ; le **harcèlement**, l’abus de **services** et les **menaces** peuvent entraîner une **responsabilité pénale** — **HIMMIH** a le contrôle de tout. Travaille, soutiens et génère des **revenus** : c’est ce qui compte.',
+        ],
+      },
+      {
+        heading: 'Grandir vite avec des **articles recommandés**',
+        quote: 'Chaque **Oui** sur ton article ouvre ton profil, tes posts et Shorts aux compagnons et accompagnés de celui qui t’a recommandé.',
+        paragraphs: [
+          'Sur tes articles, la plateforme demande en haut et en bas : **« Recommandes-tu ce contenu ? »** avec **Oui** ou **Non**.',
+          'Plus de lecteurs disent **Oui**, plus les **compagnons** et **accompagnés** de ces personnes voient tes articles, posts, Shorts et profil dans leurs fils — c’est ainsi que tu montes pour beaucoup de monde, de façon organique.',
+          'Les **avis** clients sur ta page **restreignent** cet élan : même avec beaucoup de **Oui**, une moyenne faible coupe la portée. Soigne le service et les avis autant que les publications.',
+          'Écris des articles utiles et honnêtes ; la question de recommandation est déjà dans le lecteur. Pas de raccourcis ni d’échanges de votes hors règles.',
+        ],
+        items: [
+          'Publie des articles clairs sur ce que tu aides vraiment.',
+          'Réponds aux commentaires de l’article — la conversation amène plus de lectures et plus de **Oui**.',
+          'Garde des **avis** clients solides : ils protègent ou limitent les recommandations.',
+          'Associe articles, posts et Shorts : l’élan social diffuse tout ton contenu.',
+          'Lis cette formation et regarde le tableau après chaque article fort.',
         ],
       },
       {
@@ -813,6 +944,9 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'Si la page est désactivée, lis le message de l’équipe et corrige.',
           'Documente clairement les accords importants.',
           'En cas de doute, choisis l’option la plus transparente.',
+        ],
+        alerts: [
+          'Évite toujours la **mauvaise impression** et la **méfiance** : les membres peuvent **signaler** et nuire à ton compte. Dans les cas graves — **harcèlement**, abus de **services**, **menaces** — tu peux être localisé facilement et **répondre pénalement**. **HIMMIH** a le contrôle de tout. Le mieux est de travailler, soutenir et générer des **revenus** — c’est ce qui compte.',
         ],
       },
       {
@@ -869,7 +1003,7 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
 
   sw: {
     title: 'Elimu ya mtayarishaji',
-    intro: 'Mwongozo wa paneli ya mtaalamu: **wenza**, **miadi**, **huduma**, **ratiba**, **ushauri**, **ushiriki** na sheria. Umeandikwa kwa anayeanza — kusoma kwa uwazi, hatua halisi, bila maneno magumu yasiyo ya lazima.',
+    intro: 'Mwongozo wa paneli ya mtaalamu: **wenza**, **miadi**, **huduma**, **ratiba**, **ushauri**, **ushiriki**, **mapendekezo ya makala** na sheria. Umeandikwa kwa anayeanza — kusoma kwa uwazi, hatua halisi, bila maneno magumu yasiyo ya lazima.',
     themeLabel: 'Mada',
     searchPlaceholder: 'Tafuta katika elimu…',
     filterThemes: 'Mada za elimu',
@@ -904,15 +1038,20 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         paragraphs: [
           `Katika **HIMMIH TRIP**, “**wenza**” ni wanaokuandamana. Unahitaji angalau ${COMPANIONS_SPECIALIST} kusajili **ukurasa wa mtaalamu**, na ${COMPANIONS_SERVICES} kuunda **huduma**.`,
           'Ukuaji endelevu unatokana na maudhui yenye manufaa, uwepo thabiti na majibu ya **maoni**.',
+          'Shiriki kwa nguvu katika **gumzo za jamii** zinazolenga hadhira yako: jibu maswali, saidia na onyesha kazi yako kwa heshima. Hivyo unapata **uaminifu**, unaunda **usalama** na unaongeza **wenza** — na mtu yeyote anaweza kuomba **huduma** zako kwa urahisi.',
           'Anayehisi amesikilizwa hukufuata kwa urahisi zaidi.',
           'Shiriki ukurasa wa umma na kazi yako. Usiombe data nyeti kwa ajili ya kufuatilia.',
         ],
         items: [
+          'Chagua **gumzo za jamii** za hadhira yako na uonekane kila siku kwa majibu yenye manufaa.',
           'Chapisha machapisho na **Shorts** zinazojibu maswali halisi.',
           'Jibu **maoni** ya wiki hii.',
           'Dumisha mdundo wa hadithi na machapisho.',
           'Eleza kwenye wasifu msaada unaotoa — na usichofanyi.',
           'Epuka mbinu bandia: nambari zilizopulizwa zinaharibu **uaminifu**.',
+        ],
+        alerts: [
+          'Epuka kadri uwezavyo kutoa **hisia mbaya** au **kutokuaminiana**. Wanachama wanaweza **kuripoti** na hiyo inadhuru akaunti yako. Katika visa vibaya — **unyanyasaji**, matumizi mabaya ya **huduma** au **vitisho** — unaweza kutambulika na **kujibu kijinai**. **HIMMIH** ina udhibiti wa kila kitu. Njia bora ni kufanya kazi, kusaidia na kupata **mapato** — ndiyo muhimu.',
         ],
       },
       {
@@ -982,6 +1121,9 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'Malizia kwa hatua zijazo kwa maandishi.',
           'Usishiriki data za mteja bila haja na idhini.',
         ],
+        alerts: [
+          'Katika ushauri na gumzo, epuka tabia yoyote inayoleta **kutokuaminiana**. **Ripoti** zinadhuru akaunti; **unyanyasaji**, matumizi mabaya ya **huduma** na **vitisho** vinaweza kuleta **madhara ya jinai** — **HIMMIH** ina udhibiti wa kila kitu. Zingatia kusaidia vizuri na kupata **mapato** kwa kazi ya kuaminika.',
+        ],
       },
       {
         heading: '**Ushiriki** na umuhimu wa **maoni**',
@@ -989,15 +1131,36 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
         paragraphs: [
           '**Ushiriki** ni likes, **maoni**, kushiriki na kutazama. Si shindano la kiburi.',
           'Kujibu kunaongeza ufikiaji: watu hurudi kwa anayezungumza.',
+          'Katika **gumzo za jamii** za hadhira yako, shiriki kwa nguvu na mara kwa mara: saidia bila shinikizo, eleza wazi na onyesha kuwa unaaminika. Uwepo huo unaunda **usalama**, **wenza** zaidi na maombi ya **huduma** ya asili.',
           'Tanguliza **maoni** yasiyojibiwa wiki hii.',
           'Unaweza kualika kwenye **ushauri** sahihi bila shinikizo.',
         ],
         items: [
-          'Weka muda wa kila siku kwa **maoni** pekee.',
-          'Usitumie **maoni** kwa matusi, spam wala data za wengine.',
+          'Weka muda wa kila siku kwa **maoni** na **gumzo za jamii** za hadhira yako.',
+          'Usitumie **maoni** wala gumzo kwa matusi, spam wala data za wengine.',
           'Swali likiwa gumu, elekeza kwenye **huduma** sahihi.',
           'Shukuru **maoni** yenye manufaa.',
           'Pima ubora: mazungumzo yanayokuwa **miadi** yana thamani zaidi.',
+        ],
+        alerts: [
+          'Hisia mbaya na kutokuaminiana vinaharibu kazi yako. Viepuke kadri uwezavyo: **ripoti** zinadhuru akaunti; **unyanyasaji**, matumizi mabaya ya **huduma** na **vitisho** vinaweza kuleta **dhima ya jinai** — **HIMMIH** ina udhibiti wa kila kitu. Fanya kazi, saidia na pata **mapato**: ndiyo muhimu.',
+        ],
+      },
+      {
+        heading: 'Kukua haraka kwa **makala zilizopendekezwa**',
+        quote: 'Kila **Ndiyo** kwenye makala yako inafungua wasifu, post na Shorts kwa wenza na unaowaambatana wa aliyekupendekeza.',
+        paragraphs: [
+          'Kwenye makala zako, jukwaa linauliza juu na chini: **“Je, unapendekeza maudhui haya?”** kwa **Ndiyo** au **Hapana**.',
+          'Kadri wasomaji wanasema **Ndiyo**, ndivyo **wenza** na **unaowaambatana** wa watu hao wanaona makala, post, Shorts na wasifu wako kwenye feed zao — ndivyo unavyopanda juu kwa watu wengi, kwa njia ya asili.',
+          '**Tathmini** za wateja kwenye ukurasa wako **zinazuia** msukumo huo: hata ukiwa na **Ndiyo** nyingi, wastani dhaifu unapunguza ufikiaji. Tunza huduma na tathmini kama unavyotunza machapisho.',
+          'Andika makala zenye manufaa na uaminifu; swali la pendekezo tayari lipo kwa msomaji. Usitengeneze njia za mkato wala kuomba kura nje ya sheria.',
+        ],
+        items: [
+          'Chapisha makala wazi kuhusu unachosaidia kweli.',
+          'Jibu maoni ya makala — mazungumzo huleta usomaji zaidi na **Ndiyo** zaidi.',
+          'Dumisha **tathmini** thabiti za wateja: zinalinda au kupunguza mapendekezo.',
+          'Unganisha makala na post na Shorts: msukumo wa kijamii unasambaza maudhui yako yote.',
+          'Soma mwongozo huu na angalia paneli baada ya kila makala yenye nguvu.',
         ],
       },
       {
@@ -1015,6 +1178,9 @@ export const CREATOR_EDUCATION: Record<CreatorEducationLang, CreatorEducationGui
           'Ukurasa ukizimwa, soma ujumbe wa timu na rekebisha.',
           'Andika makubaliano muhimu kwa uwazi.',
           'Ukiwa na shaka, chagua chaguo lenye uwazi zaidi.',
+        ],
+        alerts: [
+          'Epuka daima **hisia mbaya** na **kutokuaminiana**: wanachama wanaweza **kuripoti** na kudhuru akaunti yako. Katika visa vibaya — **unyanyasaji**, matumizi mabaya ya **huduma**, **vitisho** — unaweza kutambulika kwa urahisi na **kujibu kijinai**. **HIMMIH** ina udhibiti wa kila kitu. Bora zaidi ni kufanya kazi, kusaidia na kupata **mapato** — ndiyo muhimu.',
         ],
       },
       {

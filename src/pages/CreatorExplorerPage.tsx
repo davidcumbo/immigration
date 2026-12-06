@@ -173,7 +173,13 @@ export function CreatorExplorerPage() {
         ) : (
           <ul className="mt-4 -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {content.map((item) => {
-              const href = item.kind === 'short' ? `/shorts/${item.id}` : `/post/${item.id}`;
+              const href = item.kind === 'short'
+                ? `/shorts/${item.id}`
+                : item.kind === 'article' && item.slug
+                  ? `/blog/${encodeURIComponent(item.slug)}`
+                  : item.kind === 'article'
+                    ? '/blog'
+                    : `/post/${item.id}`;
               return (
                 <li key={`${item.kind}-${item.id}`} className="w-40 shrink-0">
                   <Link

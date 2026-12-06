@@ -24,6 +24,7 @@ function guideStrings(lang: CreatorEducationLang): string[] {
       section.quote,
       ...section.paragraphs,
       ...(section.items ?? []),
+      ...(section.alerts ?? []),
     ]),
   ];
 }
@@ -59,9 +60,24 @@ describe('creator education content', () => {
     }
   });
 
-  it('covers comments, mentoring, rules, Panfilo, Business and Ads', () => {
-    for (const id of ['engagement', 'mentoring', 'rules', 'panfilo', 'business', 'ads'] as const) {
+  it('covers comments, article recommendations, mentoring, rules, Panfilo, Business and Ads', () => {
+    for (const id of ['engagement', 'article_recs', 'mentoring', 'rules', 'panfilo', 'business', 'ads'] as const) {
       expect(CREATOR_EDUCATION_SECTION_IDS).toContain(id);
+    }
+  });
+
+  it('teaches article Yes/No recommendations and rating gates in every language', () => {
+    for (const lang of LANGS) {
+      const section = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'article_recs');
+      const blob = plainText(`${section?.paragraphs.join(' ') ?? ''} ${section?.items?.join(' ') ?? ''}`).toLowerCase();
+      expect(
+        /recomen|recommend|recommand|pendekeza/.test(blob),
+        `${lang} article_recs must talk about recommendations`,
+      ).toBe(true);
+      expect(
+        /avalia|rating|avis|valoraci|tathmini/.test(blob),
+        `${lang} article_recs must mention client ratings restricting boost`,
+      ).toBe(true);
     }
   });
 
@@ -79,6 +95,49 @@ describe('creator education content', () => {
         /coment|comment|commentaire|comentario|maoni/.test(blob),
         `${lang} engagement must talk about comments`,
       ).toBe(true);
+    }
+  });
+
+  it('teaches strong participation in target community chats in every language', () => {
+    for (const lang of LANGS) {
+      const companions = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'companions');
+      const engagement = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'engagement');
+      const blob = plainText([
+        ...(companions?.paragraphs ?? []),
+        ...(companions?.items ?? []),
+        ...(engagement?.paragraphs ?? []),
+        ...(engagement?.items ?? []),
+      ].join(' ')).toLowerCase();
+      expect(
+        /chat|grupo|group|groupe|jamii|comunidad|communaut/.test(blob),
+        `${lang} must advise community chat participation`,
+      ).toBe(true);
+      expect(
+        /confian|trust|confiance|confianza|uaminifu|segura|safety|s[eé]curit|usalama/.test(blob),
+        `${lang} must link chats to trust/safety`,
+      ).toBe(true);
+    }
+  });
+
+  it('ships red trust/legal alerts on key themes in every language', () => {
+    for (const lang of LANGS) {
+      for (const id of ['companions', 'engagement', 'mentoring', 'rules'] as const) {
+        const section = CREATOR_EDUCATION[lang].sections.find((s) => s.id === id);
+        expect(section?.alerts?.length ?? 0, `${lang} ${id} needs alerts`).toBeGreaterThanOrEqual(1);
+        const blob = plainText((section?.alerts ?? []).join(' ')).toLowerCase();
+        expect(
+          /den[uú]nc|report|signal|ripoti|crimin|penal|jinai|krimina/.test(blob),
+          `${lang} ${id} alerts must mention reports or criminal liability`,
+        ).toBe(true);
+        expect(
+          /himmih/.test(blob),
+          `${lang} ${id} alerts must state HIMMIH control`,
+        ).toBe(true);
+        expect(
+          /receita|revenue|revenu|ingreso|mapato|trabalh|work|travail|trabaj|kazi|apoi|support|soutien|apoy/.test(blob),
+          `${lang} ${id} alerts must steer toward work, support and revenue`,
+        ).toBe(true);
+      }
     }
   });
 

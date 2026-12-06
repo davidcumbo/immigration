@@ -42,7 +42,7 @@ export type CreatorExplorerCreator = {
 
 export type CreatorExplorerContent = {
   id: string;
-  kind: 'post' | 'short';
+  kind: 'post' | 'short' | 'article';
   title: string;
   content: string | null;
   image_url: string | null;
@@ -52,6 +52,9 @@ export type CreatorExplorerContent = {
   vertical_align: string | null;
   poster_path: string | null;
   thumbnail_path: string | null;
+  slug: string | null;
+  recommend_yes_count: number;
+  engagement_score: number;
   views_count: number;
   author_id: string;
   author_name: string;
@@ -112,7 +115,10 @@ export function normalizeCreatorExplorer(data: unknown): {
     if (!entry || typeof entry !== 'object') continue;
     const row = entry as Record<string, unknown>;
     if (typeof row.id !== 'string' || !UUID.test(row.id)) continue;
-    const kind = row.kind === 'short' ? 'short' : row.kind === 'post' ? 'post' : null;
+    const kind = row.kind === 'short' ? 'short'
+      : row.kind === 'post' ? 'post'
+      : row.kind === 'article' ? 'article'
+      : null;
     if (!kind) continue;
     const key = `${kind}:${row.id.toLowerCase()}`;
     if (seenContent.has(key)) continue;
@@ -126,6 +132,9 @@ export function normalizeCreatorExplorer(data: unknown): {
     const thumb = typeof row.thumbnail_path === 'string' ? row.thumbnail_path.trim().slice(0, 512) : '';
     const textAlign = typeof row.text_align === 'string' ? row.text_align.trim().slice(0, 16) : '';
     const verticalAlign = typeof row.vertical_align === 'string' ? row.vertical_align.trim().slice(0, 16) : '';
+    const slug = typeof row.slug === 'string' ? row.slug.trim().slice(0, 160) : '';
+    // Articles need a slug to open /blog/:slug — drop incomplete rows.
+    if (kind === 'article' && !slug) continue;
     seenContent.add(key);
     content.push({
       id: row.id.toLowerCase(),
@@ -139,6 +148,9 @@ export function normalizeCreatorExplorer(data: unknown): {
       vertical_align: verticalAlign || null,
       poster_path: poster || null,
       thumbnail_path: thumb || null,
+      slug: slug || null,
+      recommend_yes_count: nonNegInt(row.recommend_yes_count),
+      engagement_score: nonNegInt(row.engagement_score),
       views_count: nonNegInt(row.views_count),
       author_id: row.author_id.toLowerCase(),
       author_name: typeof row.author_name === 'string' ? row.author_name.trim().slice(0, 120) : '—',

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Eye, Play } from 'lucide-react';
+import { BookOpen, Eye, Play, ThumbsUp } from 'lucide-react';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import type { CreatorExplorerContent } from '../lib/creatorExplorer';
 import { resolveCanvasUrls } from '../lib/canvas/catalog';
@@ -15,7 +15,8 @@ import { PostCoverView } from './PostCoverView';
 /**
  * Featured Content tile on /creator-explorer.
  * Keeps the existing card size (w-40 · aspect 3/4). Posts use the real feed cover
- * face; Shorts use the token cover. Creator avatars are always circular.
+ * face; Shorts use the token cover; articles use the cover image. Creator avatars
+ * are always circular.
  */
 export function CreatorExplorerFeaturedCard({
   item,
@@ -27,7 +28,9 @@ export function CreatorExplorerFeaturedCard({
   language: string;
 }) {
   const isShort = item.kind === 'short';
-  const { data: canvasEntry } = useCanvasEntry(!isShort ? item.backgroundId : null);
+  const isArticle = item.kind === 'article';
+  const isPost = item.kind === 'post';
+  const { data: canvasEntry } = useCanvasEntry(isPost ? item.backgroundId : null);
   const canvasUrls = canvasEntry ? resolveCanvasUrls(canvasEntry, 'preview') : null;
 
   const shortCover = isShort
@@ -35,7 +38,7 @@ export function CreatorExplorerFeaturedCard({
       || shortMediaUrl(item.id, item.thumbnailPath, shortToken))
     : null;
 
-  const videoId = !isShort ? externalVideoIdOf(item.videoUrl) : null;
+  const videoId = isPost ? externalVideoIdOf(item.videoUrl) : null;
   const imageUrl = item.imageUrl ? mediaSrc(item.imageUrl) : null;
   const coverImage = canvasUrls?.webp
     || (imageUrl && isPickedCover(item.imageUrl) ? imageUrl : null);
@@ -70,7 +73,7 @@ export function CreatorExplorerFeaturedCard({
         {item.title}
       </div>
     );
-  } else if (coverImage) {
+  } else if (isPost && coverImage) {
     body = (
       <PostCoverView
         image={coverImage}
@@ -113,6 +116,14 @@ export function CreatorExplorerFeaturedCard({
     );
   }
 
+  const count = isArticle
+    ? (item.recommendYesCount || item.viewsCount)
+    : isPost && item.engagementScore > 0
+      ? item.engagementScore
+      : item.viewsCount;
+  const CountIcon = isArticle ? ThumbsUp : Eye;
+  const KindIcon = isShort ? Play : isArticle ? BookOpen : Eye;
+
   return (
     <div className="relative aspect-[3/4] w-full bg-input">
       {body}
@@ -126,12 +137,12 @@ export function CreatorExplorerFeaturedCard({
           <span className="truncate">{item.authorName}</span>
         </span>
         <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white" aria-hidden="true">
-          {isShort ? <Play className="h-3.5 w-3.5" fill="currentColor" /> : <Eye className="h-3.5 w-3.5" />}
+          <KindIcon className="h-3.5 w-3.5" fill={isShort ? 'currentColor' : undefined} />
         </span>
       </div>
       <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[length:calc(10px*var(--a11y-text,1))] font-semibold !text-white">
-        <Eye className="h-3 w-3" aria-hidden="true" />
-        {formatCount(item.viewsCount, language)}
+        <CountIcon className="h-3 w-3" aria-hidden="true" />
+        {formatCount(count, language)}
       </span>
     </div>
   );
