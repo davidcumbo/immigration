@@ -44,8 +44,14 @@ export type CreatorExplorerContent = {
   id: string;
   kind: 'post' | 'short';
   title: string;
+  content: string | null;
   image_url: string | null;
   video_url: string | null;
+  background_id: string | null;
+  text_align: string | null;
+  vertical_align: string | null;
+  poster_path: string | null;
+  thumbnail_path: string | null;
   views_count: number;
   author_id: string;
   author_name: string;
@@ -114,13 +120,25 @@ export function normalizeCreatorExplorer(data: unknown): {
     const image = typeof row.image_url === 'string' ? row.image_url.trim() : '';
     const video = typeof row.video_url === 'string' ? row.video_url.trim() : '';
     const avatar = typeof row.author_avatar === 'string' ? row.author_avatar.trim() : '';
+    const contentText = typeof row.content === 'string' ? row.content.trim().slice(0, 180) : '';
+    const background = typeof row.background_id === 'string' ? row.background_id.trim().slice(0, 120) : '';
+    const poster = typeof row.poster_path === 'string' ? row.poster_path.trim().slice(0, 512) : '';
+    const thumb = typeof row.thumbnail_path === 'string' ? row.thumbnail_path.trim().slice(0, 512) : '';
+    const textAlign = typeof row.text_align === 'string' ? row.text_align.trim().slice(0, 16) : '';
+    const verticalAlign = typeof row.vertical_align === 'string' ? row.vertical_align.trim().slice(0, 16) : '';
     seenContent.add(key);
     content.push({
       id: row.id.toLowerCase(),
       kind,
       title: typeof row.title === 'string' ? row.title.trim().slice(0, 120) : '—',
+      content: contentText || null,
       image_url: image && image.length <= 2048 ? image : null,
       video_url: video && video.length <= 2048 ? video : null,
+      background_id: background || null,
+      text_align: textAlign || null,
+      vertical_align: verticalAlign || null,
+      poster_path: poster || null,
+      thumbnail_path: thumb || null,
       views_count: nonNegInt(row.views_count),
       author_id: row.author_id.toLowerCase(),
       author_name: typeof row.author_name === 'string' ? row.author_name.trim().slice(0, 120) : '—',
