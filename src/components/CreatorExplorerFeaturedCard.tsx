@@ -30,6 +30,7 @@ export function CreatorExplorerFeaturedCard({
   const isShort = item.kind === 'short';
   const isArticle = item.kind === 'article';
   const isPost = item.kind === 'post';
+  const isVideo = item.kind === 'video';
   const { data: canvasEntry } = useCanvasEntry(isPost ? item.backgroundId : null);
   const canvasUrls = canvasEntry ? resolveCanvasUrls(canvasEntry, 'preview') : null;
 
@@ -38,7 +39,7 @@ export function CreatorExplorerFeaturedCard({
       || shortMediaUrl(item.id, item.thumbnailPath, shortToken))
     : null;
 
-  const videoId = isPost ? externalVideoIdOf(item.videoUrl) : null;
+  const videoId = (isPost || isVideo) ? externalVideoIdOf(item.videoUrl) : null;
   const imageUrl = item.imageUrl ? mediaSrc(item.imageUrl) : null;
   const coverImage = canvasUrls?.webp
     || (imageUrl && isPickedCover(item.imageUrl) ? imageUrl : null);
@@ -72,6 +73,17 @@ export function CreatorExplorerFeaturedCard({
       <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted-foreground">
         {item.title}
       </div>
+    );
+  } else if (isVideo && videoId) {
+    body = (
+      <img
+        src={mediaSrc(externalVideoStill(videoId, 'mq'))}
+        alt=""
+        className="h-full w-full object-cover"
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+      />
     );
   } else if (isPost && coverImage) {
     body = (
@@ -118,11 +130,11 @@ export function CreatorExplorerFeaturedCard({
 
   const count = isArticle
     ? (item.recommendYesCount || item.viewsCount)
-    : isPost && item.engagementScore > 0
+    : (isPost || isVideo) && item.engagementScore > 0
       ? item.engagementScore
       : item.viewsCount;
   const CountIcon = isArticle ? ThumbsUp : Eye;
-  const KindIcon = isShort ? Play : isArticle ? BookOpen : Eye;
+  const KindIcon = isShort || isVideo ? Play : isArticle ? BookOpen : Eye;
 
   return (
     <div className="relative aspect-[3/4] w-full bg-input">

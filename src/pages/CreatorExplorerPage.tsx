@@ -4,7 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Search, Users } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
-import { fetchCreatorExplorer } from '../lib/creatorExplorer';
+import {
+  CREATOR_EXPLORER_COLUMN_LIMIT,
+  fetchCreatorExplorer,
+  type CreatorExplorerContent,
+} from '../lib/creatorExplorer';
 import { formatCount } from '../lib/formatCount';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchPlaybackTokens, type ShortPlaybackToken } from '../lib/shortsClient';
@@ -15,6 +19,76 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 
 type Scope = 'for_you' | 'all';
+
+function contentHref(item: CreatorExplorerContent): string {
+  if (item.kind === 'short') return `/shorts/${item.id}`;
+  if (item.kind === 'article' && item.slug) return `/blog/${encodeURIComponent(item.slug)}`;
+  if (item.kind === 'article') return '/blog';
+  // Posts and external videos open the post page (player lives there).
+  return `/post/${item.id}`;
+}
+
+function takeColumn(items: CreatorExplorerContent[]): CreatorExplorerContent[] {
+  return items.slice(0, CREATOR_EXPLORER_COLUMN_LIMIT);
+}
+
+function ContentRail({
+  id,
+  title,
+  description,
+  items,
+  loading,
+  emptyLabel,
+  shortTokens,
+  language,
+  loadingLabel,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  items: CreatorExplorerContent[];
+  loading: boolean;
+  emptyLabel: string;
+  shortTokens: Record<string, ShortPlaybackToken>;
+  language: string;
+  loadingLabel: string;
+}) {
+  if (!loading && items.length === 0) return null;
+
+  return (
+    <section className="mt-10" aria-labelledby={id}>
+      <h2 id={id} className="text-xl font-black tracking-tight">
+        {title}
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+
+      {loading ? (
+        <div className="mt-4 flex gap-3 overflow-hidden" aria-busy="true" aria-label={loadingLabel}>
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="h-48 w-36 shrink-0 rounded-2xl" />
+          ))}
+        </div>
+      ) : (
+        <ul className="mt-4 -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {items.map((item) => (
+            <li key={`${item.kind}-${item.id}`} className="w-40 shrink-0">
+              <Link
+                to={contentHref(item)}
+                className="relative block overflow-hidden rounded-2xl border border-border bg-surface-2"
+              >
+                <CreatorExplorerFeaturedCard
+                  item={item}
+                  shortToken={shortTokens[item.id]}
+                  language={language}
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export function CreatorExplorerPage() {
   const { t, language } = useLanguage();
@@ -33,6 +107,23 @@ export function CreatorExplorerPage() {
   const creators = query.data?.creators ?? [];
   const content = query.data?.content ?? [];
 
+  const articles = useMemo(
+    () => takeColumn(content.filter((item) => item.kind === 'article')),
+    [content],
+  );
+  const posts = useMemo(
+    () => takeColumn(content.filter((item) => item.kind === 'post')),
+    [content],
+  );
+  const videos = useMemo(
+    () => takeColumn(content.filter((item) => item.kind === 'video')),
+    [content],
+  );
+  const shorts = useMemo(
+    () => takeColumn(content.filter((item) => item.kind === 'short')),
+    [content],
+  );
+
   const shownCreators = useMemo(() => {
     if (scope === 'all') return creators;
     // “For you”: prefer creators the member already has a signal for (companions / bookings),
@@ -42,10 +133,7 @@ export function CreatorExplorerPage() {
     return [...preferred, ...rest];
   }, [creators, scope]);
 
-  const shortIds = useMemo(
-    () => content.filter((item) => item.kind === 'short').map((item) => item.id),
-    [content],
-  );
+  const shortIds = useMemo(() => shorts.map((item) => item.id), [shorts]);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +150,11 @@ export function CreatorExplorerPage() {
   }, [shortIds.join('|')]);
 
   const loading = query.isPending;
+  const noContent = !loading
+    && articles.length === 0
+    && posts.length === 0
+    && videos.length === 0
+    && shorts.length === 0;
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-2xl bg-background px-4 pb-24 text-foreground">
@@ -153,51 +246,60 @@ export function CreatorExplorerPage() {
         )}
       </section>
 
-      <section className="mt-10" aria-labelledby="creator-explorer-top-content">
-        <h2 id="creator-explorer-top-content" className="text-xl font-black tracking-tight">
-          {t('creatorExplorerTopContent')}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t('creatorExplorerTopContentDesc')}</p>
+      <ContentRail
+        id="creator-explorer-articles"
+        title={t('creatorExplorerArticles')}
+        description={t('creatorExplorerArticlesDesc')}
+        items={articles}
+        loading={loading}
+        emptyLabel={t('creatorExplorerEmptyContent')}
+        shortTokens={shortTokens}
+        language={language}
+        loadingLabel={t('loading')}
+      />
 
-        {loading ? (
-          <div className="mt-4 flex gap-3 overflow-hidden" aria-busy="true">
-            {Array.from({ length: 3 }, (_, i) => (
-              <Skeleton key={i} className="h-48 w-36 shrink-0 rounded-2xl" />
-            ))}
-          </div>
-        ) : content.length === 0 ? (
-          <div className="py-10 text-center text-muted-foreground" role="status">
-            <Search size={32} className="mx-auto mb-3" aria-hidden="true" />
-            <p>{t('creatorExplorerEmptyContent')}</p>
-          </div>
-        ) : (
-          <ul className="mt-4 -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {content.map((item) => {
-              const href = item.kind === 'short'
-                ? `/shorts/${item.id}`
-                : item.kind === 'article' && item.slug
-                  ? `/blog/${encodeURIComponent(item.slug)}`
-                  : item.kind === 'article'
-                    ? '/blog'
-                    : `/post/${item.id}`;
-              return (
-                <li key={`${item.kind}-${item.id}`} className="w-40 shrink-0">
-                  <Link
-                    to={href}
-                    className="relative block overflow-hidden rounded-2xl border border-border bg-surface-2"
-                  >
-                    <CreatorExplorerFeaturedCard
-                      item={item}
-                      shortToken={shortTokens[item.id]}
-                      language={language}
-                    />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <ContentRail
+        id="creator-explorer-posts"
+        title={t('creatorExplorerPosts')}
+        description={t('creatorExplorerPostsDesc')}
+        items={posts}
+        loading={loading}
+        emptyLabel={t('creatorExplorerEmptyContent')}
+        shortTokens={shortTokens}
+        language={language}
+        loadingLabel={t('loading')}
+      />
+
+      <ContentRail
+        id="creator-explorer-videos"
+        title={t('creatorExplorerVideos')}
+        description={t('creatorExplorerVideosDesc')}
+        items={videos}
+        loading={loading}
+        emptyLabel={t('creatorExplorerEmptyContent')}
+        shortTokens={shortTokens}
+        language={language}
+        loadingLabel={t('loading')}
+      />
+
+      <ContentRail
+        id="creator-explorer-shorts"
+        title={t('creatorExplorerShorts')}
+        description={t('creatorExplorerShortsDesc')}
+        items={shorts}
+        loading={loading}
+        emptyLabel={t('creatorExplorerEmptyContent')}
+        shortTokens={shortTokens}
+        language={language}
+        loadingLabel={t('loading')}
+      />
+
+      {noContent ? (
+        <div className="mt-10 py-10 text-center text-muted-foreground" role="status">
+          <Search size={32} className="mx-auto mb-3" aria-hidden="true" />
+          <p>{t('creatorExplorerEmptyContent')}</p>
+        </div>
+      ) : null}
 
       <div className="mt-10">
         <Link

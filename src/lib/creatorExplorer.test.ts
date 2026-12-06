@@ -63,6 +63,18 @@ describe('normalizeCreatorExplorer', () => {
           author_avatar: '/a.jpg',
         },
         {
+          id: '94a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          kind: 'video',
+          title: 'Airport tip',
+          video_url: '/watch?v=abc',
+          engagement_score: 15,
+          views_count: 200,
+          author_id: '34a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
+          author_name: 'Ana',
+          author_username: 'ana',
+          author_avatar: '/a.jpg',
+        },
+        {
           id: '84a2f6b5-f65c-4a50-ab5e-e6bcaf3ea5bc',
           kind: 'article',
           title: 'Missing slug',
@@ -94,7 +106,17 @@ describe('normalizeCreatorExplorer', () => {
       slug: 'path-to-stay',
       recommendYesCount: 7,
     });
-    expect(out.content).toHaveLength(3);
+    expect(out.content[3]).toMatchObject({
+      kind: 'video',
+      engagementScore: 15,
+      videoUrl: '/watch?v=abc',
+    });
+    expect(out.content).toHaveLength(4);
+  });
+
+  it('exports a column cap of 5', async () => {
+    const { CREATOR_EXPLORER_COLUMN_LIMIT } = await import('./creatorExplorer');
+    expect(CREATOR_EXPLORER_COLUMN_LIMIT).toBe(5);
   });
 
   it('returns empty lists on garbage', () => {

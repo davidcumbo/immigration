@@ -42,7 +42,7 @@ export type CreatorExplorerCreator = {
 
 export type CreatorExplorerContent = {
   id: string;
-  kind: 'post' | 'short' | 'article';
+  kind: 'post' | 'short' | 'article' | 'video';
   title: string;
   content: string | null;
   image_url: string | null;
@@ -118,6 +118,7 @@ export function normalizeCreatorExplorer(data: unknown): {
     const kind = row.kind === 'short' ? 'short'
       : row.kind === 'post' ? 'post'
       : row.kind === 'article' ? 'article'
+      : row.kind === 'video' ? 'video'
       : null;
     if (!kind) continue;
     const key = `${kind}:${row.id.toLowerCase()}`;
