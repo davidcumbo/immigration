@@ -9,6 +9,12 @@ const WORKER = readSource('worker/index.ts');
 const SHELL = readSource('supabase/migrations/20261206020000_event_chat_hidden_shell.sql');
 
 describe('event meetup group chat (hidden CHAT DE EVENTO shell)', () => {
+  it('puts share in the PageHeader, not beside the title', () => {
+    expect(PAGE).toContain('right={shareControl}');
+    expect(PAGE).toContain("aria-label={t('share')}");
+    expect(PAGE).not.toContain('ev-detail-share');
+  });
+
   it('opens Group Chat through the Worker ensure path with eventChat state', () => {
     expect(PAGE).toContain("from '../lib/eventGroupChat'");
     expect(PAGE).toContain('fetchEventGroupChat');

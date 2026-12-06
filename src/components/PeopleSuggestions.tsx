@@ -200,11 +200,12 @@ export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, p
   if (!people.length) return null;
   return (
     <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-xl bg-background py-3 text-foreground">
-      <div className="mb-2 flex items-center justify-between gap-3 px-3 sm:px-4">
+      <div className="mb-2 flex items-center justify-between gap-3 px-1">
         <h2 id={titleId} className="text-base font-bold">{t('peopleSuggestionsTitle')}</h2>
         <Link to="/people" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>
       </div>
-      <ul className="suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:gap-3 sm:px-4">
+      {/* No side padding: same lateral approach as PostCard on the phone feed. */}
+      <ul className="suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-0 pb-1 sm:gap-3">
         {people.map((person, index) => <SuggestedPersonCard key={person.id} person={person} priority={priority && index < 3} feedStyle={feedStyle} onDismiss={onDismiss} dismissingId={dismissingId} />)}
       </ul>
     </section>

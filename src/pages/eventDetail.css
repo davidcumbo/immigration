@@ -4,7 +4,24 @@
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  padding: 0.5rem 1rem 2rem;
+  /* Phone: cancel ui-shell gutter so cards meet the same edge as feed posts
+     (HOME_FEED_LAYOUT.list -mx-1). From sm the shell gutter is already 16px. */
+  padding: 0.5rem 0 2rem;
+  margin-inline: calc(-1 * var(--ui-gutter, 4px));
+}
+
+/* Titles / meta keep a hair of inset; cards (.ev-detail-card, .ui-card) stay flush. */
+.ev-detail > :not(.ev-detail-card):not(.ui-card) {
+  padding-inline: 0.25rem;
+}
+
+@media (min-width: 640px) {
+  .ev-detail {
+    margin-inline: 0;
+  }
+  .ev-detail > :not(.ev-detail-card):not(.ui-card) {
+    padding-inline: 0;
+  }
 }
 
 .ev-detail-meta {
@@ -19,10 +36,6 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-muted-foreground);
-}
-
-.ev-detail-share {
-  margin-left: auto;
 }
 
 .ev-detail-title {

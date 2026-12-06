@@ -394,22 +394,25 @@ export function EventDetailPage() {
     </>
   );
 
+  const shareControl = (
+    <button
+      type="button"
+      className="ui-control"
+      onClick={() => setShowShare(true)}
+      aria-label={t('share')}
+      title={t('share')}
+    >
+      <Share2 size={18} />
+    </button>
+  );
+
   return (
     <div className="ui-shell settings-shell pb-28">
-      <PageHeader showOnMobile backTo="/eventos" title={t('events')} />
+      <PageHeader showOnMobile backTo="/eventos" title={t('events')} right={shareControl} />
 
       <div className="ev-detail">
         <div className="ev-detail-meta">
           <span className="ev-detail-cat">{categoryLabel}</span>
-          <button
-            type="button"
-            className="ui-control ev-detail-share"
-            onClick={() => setShowShare(true)}
-            aria-label={t('share')}
-            title={t('share')}
-          >
-            <Share2 size={18} />
-          </button>
         </div>
 
         <h1 className="ev-detail-title">{event.title}</h1>
