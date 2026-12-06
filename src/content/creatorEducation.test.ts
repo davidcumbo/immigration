@@ -4,12 +4,29 @@ import {
   CREATOR_EDUCATION_SECTION_IDS,
   type CreatorEducationLang,
 } from './creatorEducation';
+import { findInvalidInline, plainText } from './legal/inline';
 import {
   SERVICE_CREATE_MIN_COMPANIONS,
   SPECIALIST_MIN_COMPANIONS,
 } from '../lib/specialistCompanions';
 
 const LANGS: CreatorEducationLang[] = ['pt', 'en', 'es', 'fr', 'sw'];
+
+function guideStrings(lang: CreatorEducationLang): string[] {
+  const guide = CREATOR_EDUCATION[lang];
+  return [
+    guide.intro,
+    guide.ctaPanfilo,
+    guide.ctaBusiness,
+    guide.ctaAds,
+    ...guide.sections.flatMap((section) => [
+      section.heading,
+      section.quote,
+      ...section.paragraphs,
+      ...(section.items ?? []),
+    ]),
+  ];
+}
 
 describe('creator education content', () => {
   it('ships every language with the same section ids and CTAs', () => {
@@ -57,11 +74,23 @@ describe('creator education content', () => {
   it('stresses comment replies for engagement in every language', () => {
     for (const lang of LANGS) {
       const engagement = CREATOR_EDUCATION[lang].sections.find((s) => s.id === 'engagement');
-      const blob = `${engagement?.paragraphs.join(' ') ?? ''} ${engagement?.items?.join(' ') ?? ''}`.toLowerCase();
+      const blob = plainText(`${engagement?.paragraphs.join(' ') ?? ''} ${engagement?.items?.join(' ') ?? ''}`).toLowerCase();
       expect(
         /coment|comment|commentaire|comentario|maoni/.test(blob),
         `${lang} engagement must talk about comments`,
       ).toBe(true);
+    }
+  });
+
+  it('marks key teaching words with balanced **bold** in every language', () => {
+    for (const lang of LANGS) {
+      const strings = guideStrings(lang);
+      for (const source of strings) {
+        expect(findInvalidInline(source), `${lang}: ${source.slice(0, 80)}`).toEqual([]);
+      }
+      const joined = strings.join('\n');
+      expect(joined).toContain('**');
+      expect(joined).toMatch(/\*\*Panfilo\.ai\*\*/);
     }
   });
 });

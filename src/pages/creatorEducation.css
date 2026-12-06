@@ -132,3 +132,8 @@
   font-weight: 600;
   color: var(--color-muted-foreground);
 }
+
+.creator-edu-strong {
+  font-weight: 900;
+  color: var(--color-foreground);
+}

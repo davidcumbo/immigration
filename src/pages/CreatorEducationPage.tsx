@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Fragment, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
@@ -7,6 +7,7 @@ import {
   type CreatorEducationLang,
   type CreatorEducationSection,
 } from '../content/creatorEducation';
+import { parseInline, plainText } from '../content/legal/inline';
 import { useLanguage } from '../lib/LanguageContext';
 import {
   TEXT_SCALES,
@@ -21,13 +22,33 @@ import './creatorEducation.css';
 const LANGS = new Set<string>(['pt', 'en', 'fr', 'es', 'sw']);
 const percent = (scale: number) => `${Math.round(scale * 100)}%`;
 
+/** Safe **bold** (and refused links) via the platform inline parser — never HTML. */
+function EduInline({ source }: { source: string }) {
+  return (
+    <>
+      {parseInline(source).map((token, index) => {
+        if (token.kind === 'strong') {
+          return <strong key={index} className="creator-edu-strong">{token.text}</strong>;
+        }
+        if (token.kind === 'link') {
+          return <Link key={index} to={token.to}>{token.label}</Link>;
+        }
+        if (token.kind === 'mail') {
+          return <Fragment key={index}>{token.label}</Fragment>;
+        }
+        return <Fragment key={index}>{token.text}</Fragment>;
+      })}
+    </>
+  );
+}
+
 function sectionBlob(section: CreatorEducationSection): string {
-  return [
+  return plainText([
     section.heading,
     section.quote ?? '',
     ...section.paragraphs,
     ...(section.items ?? []),
-  ].join('\n').toLocaleLowerCase();
+  ].join('\n')).toLocaleLowerCase();
 }
 
 /**
@@ -147,17 +168,27 @@ export function CreatorEducationPage() {
                     <span className="creator-edu-section__index">
                       {guide.themeLabel} {String(index).padStart(2, '0')}
                     </span>
-                    <h2 className="creator-edu-section__title">{section.heading}</h2>
-                    {section.quote ? <blockquote className="creator-edu-quote">{section.quote}</blockquote> : null}
+                    <h2 className="creator-edu-section__title">
+                      <EduInline source={section.heading} />
+                    </h2>
+                    {section.quote ? (
+                      <blockquote className="creator-edu-quote">
+                        <EduInline source={section.quote} />
+                      </blockquote>
+                    ) : null}
                     <div className="creator-edu-body">
                       {section.paragraphs.map((paragraph, paragraphIndex) => (
-                        <p key={`${section.id}-p-${paragraphIndex}`}>{paragraph}</p>
+                        <p key={`${section.id}-p-${paragraphIndex}`}>
+                          <EduInline source={paragraph} />
+                        </p>
                       ))}
                     </div>
                     {section.items && section.items.length > 0 ? (
                       <ul className="creator-edu-points">
                         {section.items.map((item, itemIndex) => (
-                          <li key={`${section.id}-i-${itemIndex}`}>{item}</li>
+                          <li key={`${section.id}-i-${itemIndex}`}>
+                            <EduInline source={item} />
+                          </li>
                         ))}
                       </ul>
                     ) : null}
