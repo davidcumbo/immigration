@@ -2,13 +2,14 @@ import {
   TEXT_SCALES,
   setTextScale,
   textScaleChosen,
+  type TextScale,
 } from '../../lib/visionPreferences';
 
-const percent = (scale: number) => `${Math.round(scale * 100)}%`;
+const percent = (scale: TextScale) => `${Math.round(scale * 100)}%`;
 
 type GuideZoomProps = {
-  scale: number;
-  onScaleChange: (scale: number) => void;
+  scale: TextScale;
+  onScaleChange: (scale: TextScale) => void;
   label: string;
 };
 
@@ -47,3 +48,4 @@ export function GuideZoom({ scale, onScaleChange, label }: GuideZoomProps) {
 }
 
 export { textScaleChosen };
+export type { TextScale };
