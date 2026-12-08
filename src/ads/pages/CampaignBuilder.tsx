@@ -423,7 +423,7 @@ export function CampaignBuilder() {
             return (
               <li key={s.key} className="flex items-center">
                 <button type="button" disabled={disabled} aria-current={step === s.key ? 'step' : undefined} onClick={() => goTo(s.key)}
-                  className={`flex h-11 items-center gap-2 px-3 fs-13 font-semibold disabled:opacity-40 ${step === s.key ? 'text-ads-text' : 'text-ads-muted hover:text-ads-text'}`}>
+                  className={`flex h-11 items-center gap-2 px-3 fs-12 font-semibold disabled:opacity-40 ${step === s.key ? 'text-ads-text' : 'text-ads-muted hover:text-ads-text'}`}>
                   <span className={`flex h-5 w-5 items-center justify-center rounded-full fs-11 ${step === s.key ? 'bg-ads-accent font-extrabold text-black' : done ? 'bg-ads-hover text-ads-text' : 'border border-ads-border'}`}>
                     {done ? <Check className="h-3 w-3" aria-hidden="true" /> : i + 1}
                   </span>

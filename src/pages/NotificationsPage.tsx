@@ -404,7 +404,7 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
       <p
         ref={textRef}
         className={cn(
-          'mb-1 fs-15 leading-snug text-foreground sm:text-base',
+          'mb-1 fs-14 leading-snug text-foreground sm:text-base',
           !expanded && 'line-clamp-4',
         )}
       >

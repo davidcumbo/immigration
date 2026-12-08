@@ -514,14 +514,14 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                     showError={videoAttempted}
                     disabled={videoSubmitting}
                     previewTitle={newPostTitle}
-                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-15 text-foreground focus:border-accent outline-none transition-all placeholder:text-muted-foreground/50"
+                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 text-foreground focus:border-accent outline-none transition-all placeholder:text-muted-foreground/50"
                   />
                   <VideoTitleField
                     value={newPostTitle}
                     onChange={setNewPostTitle}
                     showError={videoAttempted}
                     disabled={videoSubmitting}
-                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-15 font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
                   />
                 </div>
               )}
@@ -553,7 +553,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                     onRouteChange={setVideoRoute}
                     showErrors={videoAttempted}
                     disabled={videoSubmitting}
-                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-15 font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
                   />
 
                   {/* Collapsed by default — this list can run to dozens of groups,

@@ -311,7 +311,7 @@ export function Billing() {
                     <tr key={e.transaction_id}>
                       <td className="whitespace-nowrap">{formatDate(e.created_at, true)}</td>
                       <td className="whitespace-nowrap font-semibold text-ads-text">{LEDGER_LABELS[e.entry_type] ?? e.entry_type}</td>
-                      <td className="max-w-[16rem]"><span className="block truncate">{e.campaign_name ?? e.reason ?? '—'}</span><span className="block font-mono text-[11px] text-ads-muted">{e.transaction_id.slice(0, 8)}</span></td>
+                      <td className="max-w-[16rem]"><span className="block truncate">{e.campaign_name ?? e.reason ?? '—'}</span><span className="block font-mono text-xs text-ads-muted">{e.transaction_id.slice(0, 8)}</span></td>
                       <td className="num">{e.delta_available_cents > 0 ? '+' : e.delta_available_cents < 0 ? '−' : ''}{formatMoney(e.amount_cents, e.currency)}</td>
                       <td className="num">{formatMoney(e.available_after_cents, e.currency)}</td>
                       <td>{t('billing.completed')}</td>

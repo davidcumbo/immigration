@@ -290,7 +290,7 @@ function AccountSwitcher() {
       <button type="button" aria-haspopup="menu" aria-expanded={menu.open} onClick={menu.toggle}
         className="flex h-9 max-w-[15rem] items-center gap-2 rounded-lg border border-ads-border bg-ads-surface px-2.5 text-left hover:bg-ads-hover">
         <span className="min-w-0">
-          <span className="block truncate fs-13 font-bold leading-tight text-ads-text">{account.name}</span>
+          <span className="block truncate fs-12 font-bold leading-tight text-ads-text">{account.name}</span>
           <span className="hidden truncate fs-11 leading-tight text-ads-muted sm:block">{t(`tier.${account.tier}`)}</span>
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 text-ads-muted" aria-hidden="true" />

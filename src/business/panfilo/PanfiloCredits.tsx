@@ -165,7 +165,7 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
 
         {pending ? (
           <section className="flex flex-col gap-3">
-            <h3 className="text-[15px] font-semibold text-biz-text">{created ? t('panfilo.credits.createdTitle') : t('panfilo.credits.pendingTitle')}</h3>
+            <h3 className="text-sm font-semibold text-biz-text">{created ? t('panfilo.credits.createdTitle') : t('panfilo.credits.pendingTitle')}</h3>
             <p className="text-sm text-biz-text-2">
               {t('panfilo.credits.pendingBody', { name: pending.pack_name, credits: formatCount(pending.credits), amount: formatUsd(pending.amount_cents), date: formatDate(pending.created_at) })}
             </p>
@@ -176,7 +176,7 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
           </section>
         ) : (
           <section className="flex flex-col gap-3">
-            <h3 className="text-[15px] font-semibold text-biz-text">{t('panfilo.credits.buy')}</h3>
+            <h3 className="text-sm font-semibold text-biz-text">{t('panfilo.credits.buy')}</h3>
             {!status.can_buy && <Notice>{t('panfilo.credits.onlyBilling')}</Notice>}
             {status.can_buy && !verified && <Notice tone="info">{t('panfilo.credits.verifyFirst')}</Notice>}
             {status.packs.length === 0 ? <p className="text-sm text-biz-muted">{t('panfilo.credits.noPacks')}</p> : (

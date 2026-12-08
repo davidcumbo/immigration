@@ -143,7 +143,7 @@ export function PublishBar({
                   <span
                     title={line}
                     className={cn(
-                      'flex min-w-0 flex-1 items-start gap-1 text-[13px] font-semibold leading-4',
+                      'flex min-w-0 flex-1 items-start gap-1 text-xs font-semibold leading-4',
                       failed ? 'text-error' : 'text-white',
                     )}
                   >
@@ -152,7 +152,7 @@ export function PublishBar({
                     <span className={cn('min-w-0', !failed && 'truncate')}>{line}</span>
                   </span>
                   {running && (
-                    <span className="shrink-0 tabular-nums text-[13px] font-black leading-4 text-white" aria-hidden="true">
+                    <span className="shrink-0 tabular-nums text-xs font-black leading-4 text-white" aria-hidden="true">
                       {percent}%
                     </span>
                   )}

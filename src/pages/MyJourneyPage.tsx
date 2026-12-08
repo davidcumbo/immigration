@@ -3131,7 +3131,7 @@ export function MyJourneyPage() {
                                         <select
                                           value={draft}
                                           onChange={(e) => setDraft(e.target.value)}
-                                          className="flex-1 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none"
+                                          className="flex-1 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-14 font-medium text-foreground outline-none"
                                         >
                                           <option value="">{t('selectOption')}</option>
                                           {spec.options?.map(opt => <option key={opt} value={opt}>{storedOptionLabel(opt, t)}</option>)}
@@ -3144,7 +3144,7 @@ export function MyJourneyPage() {
                                           rows={6}
                                           autoFocus
                                           placeholder={spec.placeholderKey ? t(spec.placeholderKey) : undefined}
-                                          className="flex-1 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none"
+                                          className="flex-1 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-14 font-medium text-foreground outline-none"
                                         />
                                       )}
                                       {(spec.kind === 'text' || spec.kind === 'number' || spec.kind === 'date') && (
@@ -3159,7 +3159,7 @@ export function MyJourneyPage() {
                                             }
                                           }}
                                           autoFocus
-                                          className="flex-1 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none"
+                                          className="flex-1 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-14 font-medium text-foreground outline-none"
                                         />
                                       )}
                                       <button

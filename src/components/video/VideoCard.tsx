@@ -76,7 +76,7 @@ export function VideoCard({
         </Link>
         <div className="min-w-0 flex-1">
           {opener('block text-foreground hover:text-accent', (
-            <span className="line-clamp-2 fs-14 font-bold leading-snug min-[360px]:fs-15">{title}</span>
+            <span className="line-clamp-2 fs-14 font-bold leading-snug min-[360px]:fs-14">{title}</span>
           ))}
           {/* A div, not a <p>: the page's `text-wrap: pretty` on paragraphs (index.css)
               outranks `truncate`, and a narrow column then broke this line in two. */}

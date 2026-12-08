@@ -826,7 +826,7 @@ const PostCardImpl: React.FC<{
             </div>
             <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
               <span
-                className="inline-flex h-6 items-center truncate fs-15 font-semibold leading-none text-foreground cursor-pointer hover:underline"
+                className="inline-flex h-6 items-center truncate fs-14 font-semibold leading-none text-foreground cursor-pointer hover:underline"
                 onClick={handleAuthorClick}
               >
                 {post.author.name}
@@ -1045,7 +1045,7 @@ const PostCardImpl: React.FC<{
             )}
           >
             <ReactionIcon kind="like" active={isStamped}><CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} /></ReactionIcon>
-            <span className="fs-13 font-normal tabular-nums">{formatCount(stampsCount, language)}</span>
+            <span className="fs-12 font-normal tabular-nums">{formatCount(stampsCount, language)}</span>
           </button>
 
           <button
@@ -1058,7 +1058,7 @@ const PostCardImpl: React.FC<{
             )}
           >
             <ReactionIcon kind="repost" active={isReposted}><Repeat2 size={18} /></ReactionIcon>
-            <span className="fs-13 font-normal tabular-nums">{formatCount(repostsCount, language)}</span>
+            <span className="fs-12 font-normal tabular-nums">{formatCount(repostsCount, language)}</span>
           </button>
 
           <div className="flex min-w-0 items-center gap-0.5">
@@ -1101,7 +1101,7 @@ const PostCardImpl: React.FC<{
       {/* On a video's page: the description in full, under the actions — the player first, then the words. */}
       {watch && processedContent && (
         <div className="mt-3 rounded-2xl bg-surface-2 px-4 py-3" data-testid="video-description">
-          {renderDescriptionHtml("prose dark:prose-invert max-w-none fs-15 leading-relaxed text-foreground")}
+          {renderDescriptionHtml("prose dark:prose-invert max-w-none fs-14 leading-relaxed text-foreground")}
         </div>
       )}
 

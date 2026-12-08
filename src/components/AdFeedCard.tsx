@@ -175,7 +175,7 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
             {advertiserInitial(unit.advertiser.name)}
           </span>
           <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
-            <span className="inline-flex h-6 min-w-0 items-center truncate fs-15 font-semibold leading-none text-foreground">
+            <span className="inline-flex h-6 min-w-0 items-center truncate fs-14 font-semibold leading-none text-foreground">
               {unit.advertiser.name}
             </span>
             {unit.advertiser.verified && (

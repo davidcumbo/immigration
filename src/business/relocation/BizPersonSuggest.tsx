@@ -138,7 +138,7 @@ export function BizPersonSuggest({
                     <span className="flex items-center gap-2">
                       <span className="block truncate text-sm font-bold text-biz-text">{person.full_name ?? person.username}</span>
                       {person.relation && (
-                        <span className="shrink-0 rounded border border-biz-border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-biz-muted">
+                        <span className="shrink-0 rounded border border-biz-border px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-biz-muted">
                           {t(`advocacia.casos.relation.${person.relation}`)}
                         </span>
                       )}
