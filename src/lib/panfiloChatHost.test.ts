@@ -11,6 +11,15 @@ describe('minimised Panfilo.ai matches the mentoring floating window pattern', (
     expect(host).toContain('minimizePanfiloJourneyChat');
   });
 
+  it('inherits CallMini phone vs desktop sizes for responsive minimise', () => {
+    const callMini = readSource('src/components/mentoring/call/CallMini.tsx');
+    expect(callMini).toContain('const PHONE = { width: 112, height: 160 }');
+    expect(callMini).toContain('const DESKTOP = { width: 176, height: 248 }');
+    expect(callMini).toContain('STORY_DESKTOP_BREAKPOINT');
+    expect(readSource('src/components/panfilo/PanfiloMini.tsx')).toContain('<CallMini');
+  });
+
+
   it('sign-out clears the chat like lib/activeCall.ts', () => {
     const auth = readSource('src/lib/AuthContext.tsx');
     expect(auth).toContain("import { clearActivePanfiloChat } from './activePanfiloChat';");

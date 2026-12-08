@@ -17,3 +17,15 @@ describe('Home stories strip preview performance', () => {
     expect(COVERFLOW).toContain('preloadOpening={false}');
   });
 });
+
+describe('sequential story image cards stay on media_url (unchanged by strip preview)', () => {
+  it('profile filmstrip still paints story media, not only the avatar', () => {
+    const sequence = readSource('src/components/ProfileStorySequence.tsx');
+    expect(sequence).toContain('mediaSrc(story.media_url)');
+  });
+
+  it('feed author story carousel still paints story media', () => {
+    const feed = readSource('src/components/TurismoFeedCard.tsx');
+    expect(feed).toContain('mediaSrc(post.media_url)');
+  });
+});
