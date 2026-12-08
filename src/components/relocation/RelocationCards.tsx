@@ -99,7 +99,7 @@ export function ActionPlanCard({ tasks, all, onAdd, onEdit, onToggle, busyId }: 
       {shown.length === 0 ? <p className="reloc-muted">{t('relocNoTasks')}</p> : (
         <ul className="reloc-list">
           {shown.map((task) => (
-            <li key={task.id} className={`reloc-row${task.status === 'done' ? ' reloc-row--done' : ''}`}>
+            <li key={task.id} className={`reloc-row reloc-row--stack${task.status === 'done' ? ' reloc-row--done' : ''}`}>
               <button type="button" className="reloc-row-main text-left" onClick={() => onEdit(task)}>
                 <p className="reloc-row-title">{task.title}</p>
                 <p className="reloc-row-meta">
@@ -198,14 +198,16 @@ export function TimelineCard({ milestones, onAdd, onReach, busyId }: { milestone
           {milestones.upcoming.map((milestone) => {
             const key = stageTitleKey(milestone.stage);
             return (
-              <li key={milestone.id} className="reloc-row">
-                <Flag size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                <div className="reloc-row-main">
-                  <p className="reloc-row-title">{milestone.title}</p>
-                  <p className="reloc-row-meta">
-                    {key && <span>{t(key)}</span>}
-                    {milestone.target_date && <span>{formatDate(milestone.target_date, language)}</span>}
-                  </p>
+              <li key={milestone.id} className="reloc-row reloc-row--stack">
+                <div className="reloc-row-body">
+                  <Flag size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+                  <div className="reloc-row-main">
+                    <p className="reloc-row-title">{milestone.title}</p>
+                    <p className="reloc-row-meta">
+                      {key && <span>{t(key)}</span>}
+                      {milestone.target_date && <span>{formatDate(milestone.target_date, language)}</span>}
+                    </p>
+                  </div>
                 </div>
                 <button type="button" className="reloc-btn reloc-btn--sm" disabled={busyId === milestone.id} onClick={() => onReach(milestone.id)}>{t('relocMarkReached')}</button>
               </li>

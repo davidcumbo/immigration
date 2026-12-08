@@ -82,6 +82,8 @@ describe('the action plan is the one list of the member\'s tasks', () => {
     expect(titles()).toEqual(['Pedir o registo criminal', 'Traduzir o diploma', 'Tirar fotografias', 'Abrir conta bancária']);
     // A completed task can be reopened from the same list.
     expect(host.querySelector('.reloc-row--done')?.textContent).toContain('relocReopen');
+    // Action sits under the copy so titles are not squeezed beside the button.
+    expect(host.querySelector('.reloc-row')?.classList.contains('reloc-row--stack')).toBe(true);
 
     act(() => button('relocTasksFewer')!.click());
     expect(titles()).toHaveLength(2);

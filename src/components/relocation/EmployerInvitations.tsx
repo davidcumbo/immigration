@@ -59,7 +59,7 @@ export function EmployerInvitations({ invitations, userId, onChanged }: { invita
       <p className="reloc-muted">{t('relocEmployerDesc')}</p>
       <ul className="reloc-list">
         {invitations.map((invitation) => (
-          <li key={invitation.id} className="reloc-row">
+          <li key={invitation.id} className="reloc-row reloc-row--stack">
             <div className="reloc-row-main">
               <p className="reloc-row-title">
                 {invitation.organization.name}

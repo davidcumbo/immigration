@@ -49,6 +49,27 @@ body .reloc-card { display: flex; flex-direction: column; gap: 10px; min-width: 
 a.reloc-row { color: inherit; text-decoration: none; }
 @media (hover: hover) { a.reloc-row:hover { border-color: var(--color-muted-foreground); } }
 
+/* Action rows with long copy: text uses the full width; Aceitar / Recusar / Terminar sit under it. */
+.reloc-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.reloc-row--stack .reloc-row-body {
+  display: flex; align-items: flex-start; gap: 10px; min-width: 0; width: 100%;
+}
+.reloc-row--stack .reloc-row-body > svg { flex: none; margin-top: 2px; }
+:is(#root, body) .reloc-row--stack .reloc-row-title {
+  overflow: visible; text-overflow: unset; white-space: normal;
+}
+.reloc-row--stack .reloc-proposal-actions {
+  display: flex; flex-wrap: wrap; gap: 8px; width: 100%;
+}
+.reloc-row--stack .reloc-proposal-actions > :is(.reloc-btn, .reloc-btn-primary),
+.reloc-row--stack > :is(.reloc-btn, .reloc-btn-primary) {
+  flex: 1 1 auto; min-width: min(100%, 9rem);
+}
+
 /* Buttons: the blue one carries black, bold letters (AGENTS.md); the plain one is an outline. */
 :is(#root, body) .reloc-btn, :is(#root, body) .reloc-btn-primary {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px;
