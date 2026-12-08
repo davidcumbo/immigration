@@ -43,8 +43,8 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // At least a screen tall: switching Texto/Vídeos never shortens the page under the bar
   // (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  // Solid sheet-top delimitation (white in dark / black in light) — flush 22px corners, joined to feed.
-  // No sticky/fixed: posts stay below in flow, never under the chrome.
+  // Solid sheet-top delimitation — card colour, 22px on every corner (incl. bottom), joined to feed.
+  // No sticky/fixed: posts stay below in flow, never under the chrome. No grabber handle (thin bar).
   modeBar: 'home-feed-mode-bar w-full overflow-hidden',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
@@ -162,7 +162,6 @@ function StaticModeBar() {
   const { t } = useLanguage();
   return (
     <div className={HOME_FEED_LAYOUT.sheetTop} aria-hidden="true">
-      <div className="home-feed-sheet-handle" />
       <nav className={HOME_FEED_LAYOUT.modeBar}>
         <div className={HOME_FEED_LAYOUT.modeBarRow}>
           <span className="ui-pill ui-pill--liquid ui-pill--primary flex-1">

@@ -568,9 +568,8 @@ export function Feed() {
       >
       <StoriesCoverflow />
       <div className={HOME_FEED_LAYOUT.sheet}>
-      {/* Solid mode bar = sheet top delimitation (white/dark · black/light); joined to feed. */}
+      {/* Solid mode bar = sheet top delimitation (card colour, 22px all corners); joined to feed. */}
       <div className={HOME_FEED_LAYOUT.sheetTop}>
-        <div className="home-feed-sheet-handle" aria-hidden />
         <div className={HOME_FEED_LAYOUT.modeBar}>
           <AnimatePresence initial={false}>
             {isCreateMenuOpen && !isPanfiloInputOpen && (
