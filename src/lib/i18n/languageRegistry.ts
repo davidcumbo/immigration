@@ -50,10 +50,10 @@ export const LANGUAGE_REGISTRY: readonly LanguageRegistryEntry[] = [
   { id: 'kg', nativeName: 'Kikongo', englishName: 'Kikongo', direction: 'ltr', availability: 'planned', intlTag: 'kg', version: '0' },
   { id: 'ln', nativeName: 'Lingála', englishName: 'Lingala', direction: 'ltr', availability: 'planned', intlTag: 'ln', version: '0' },
   /** Project-specific id until Ibinda / Fiote is officially validated. */
-  { id: 'ibinda', nativeName: 'Ibinda', englishName: 'Ibinda (Fiote)', direction: 'ltr', availability: 'planned', intlTag: 'ibinda', version: '0' },
+  { id: 'ibinda', nativeName: 'Ibinda', englishName: 'Ibinda (Fiote)', direction: 'ltr', availability: 'available', intlTag: 'ibinda', version: '1' },
 
   // ── Other African + Arabic (planned) ─────────────────────────────────────
-  { id: 'ha', nativeName: 'Hausa', englishName: 'Hausa', direction: 'ltr', availability: 'planned', intlTag: 'ha', version: '0' },
+  { id: 'ha', nativeName: 'Hausa', englishName: 'Hausa', direction: 'ltr', availability: 'available', intlTag: 'ha', version: '1' },
   { id: 'fon', nativeName: 'Fon', englishName: 'Fon', direction: 'ltr', availability: 'planned', intlTag: 'fon', version: '0' },
   { id: 'om', nativeName: 'Afaan Oromoo', englishName: 'Oromo', direction: 'ltr', availability: 'planned', intlTag: 'om', version: '0' },
   { id: 'ti', nativeName: 'ትግርኛ', englishName: 'Tigrinya', direction: 'ltr', availability: 'planned', intlTag: 'ti', version: '0' },
@@ -62,7 +62,7 @@ export const LANGUAGE_REGISTRY: readonly LanguageRegistryEntry[] = [
   { id: 'wo', nativeName: 'Wolof', englishName: 'Wolof', direction: 'ltr', availability: 'planned', intlTag: 'wo', version: '0' },
   { id: 'ff', nativeName: 'Fulfulde', englishName: 'Fulfulde', direction: 'ltr', availability: 'planned', intlTag: 'ff', version: '0' },
   { id: 'zgh', nativeName: 'ⵜⴰⵎⴰⵣⵉⵖⵜ', englishName: 'Tamazight', direction: 'ltr', availability: 'planned', intlTag: 'zgh', version: '0' },
-  { id: 'ar', nativeName: 'العربية', englishName: 'Arabic', direction: 'rtl', availability: 'planned', intlTag: 'ar', version: '0' },
+  { id: 'ar', nativeName: 'العربية', englishName: 'Arabic', direction: 'rtl', availability: 'available', intlTag: 'ar', version: '1' },
 ] as const;
 
 const byId = new Map(LANGUAGE_REGISTRY.map((entry) => [entry.id, entry]));

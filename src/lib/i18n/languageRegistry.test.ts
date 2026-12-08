@@ -10,12 +10,14 @@ import {
 } from './languageRegistry';
 
 describe('languageRegistry', () => {
-  it('keeps existing product languages available', () => {
-    expect(availableLanguageIds().sort()).toEqual(['en', 'es', 'fr', 'pt', 'sw'].sort());
+  it('keeps product languages with complete dictionaries available', () => {
+    expect(availableLanguageIds().sort()).toEqual(
+      ['ar', 'en', 'es', 'fr', 'ha', 'ibinda', 'pt', 'sw'].sort(),
+    );
   });
 
-  it('registers African + Arabic locales as non-available until human translations exist', () => {
-    for (const id of ['umb', 'kg', 'ln', 'ibinda', 'ha', 'fon', 'om', 'ti', 'so', 'zu', 'wo', 'ff', 'zgh', 'ar']) {
+  it('keeps remaining African locales planned until their dictionaries ship', () => {
+    for (const id of ['umb', 'kg', 'ln', 'fon', 'om', 'ti', 'so', 'zu', 'wo', 'ff', 'zgh']) {
       const entry = getLanguageEntry(id);
       expect(entry, id).toBeTruthy();
       expect(entry!.availability).not.toBe('available');

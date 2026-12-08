@@ -5,20 +5,23 @@ import { useLanguage, Language } from '../lib/LanguageContext';
 import { LANGUAGE_REGISTRY } from '../lib/i18n/languageRegistry';
 import './languageSymbolMenu.css';
 
+const LANGUAGES: { code: Language; label: string }[] = LANGUAGE_REGISTRY
+  .filter((entry) => entry.availability === 'available')
+  .map((entry) => ({ code: entry.id as Language, label: entry.nativeName }));
+
 /**
  * The language picker of the signed-out screens (/auth and the landing at /): only the languages
  * symbol, opening a small menu in the platform's liquid glass (`ui-liquid-dialog`, the measured
  * iOS 26 material — never a hand-made glass). Closes on a click elsewhere and on Escape.
  *
- * Planned registry locales are listed as disabled (“Em breve”) so the full catalogue is visible
- * without selecting a language that has no human dictionary yet.
+ * Only `available` registry locales are listed — each must ship a complete dictionary.
  */
 export function LanguageSymbolMenu() {
   const { language, setLanguage, t, languageLoading } = useLanguage();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
-  const current = LANGUAGE_REGISTRY.find((entry) => entry.id === language)?.nativeName ?? '';
+  const current = LANGUAGES.find((l) => l.code === language)?.label ?? '';
 
   useEffect(() => {
     if (!open) return;
@@ -62,32 +65,22 @@ export function LanguageSymbolMenu() {
             exit={{ opacity: 0, y: -6, scale: 0.96 }}
             transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
           >
-            {LANGUAGE_REGISTRY.map((entry) => {
-              const selectable = entry.availability === 'available';
-              const selected = language === entry.id;
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={selectable ? selected : undefined}
-                  aria-disabled={!selectable || undefined}
-                  disabled={!selectable}
-                  className="lang-symbol-item"
-                  onClick={() => {
-                    if (!selectable) return;
-                    setLanguage(entry.id as Language);
-                    setOpen(false);
-                  }}
-                >
-                  <span>
-                    {entry.nativeName}
-                    {!selectable ? ` · ${t('languageComingSoon') || 'Em breve'}` : ''}
-                  </span>
-                  {selected && selectable && <Check size={16} />}
-                </button>
-              );
-            })}
+            {LANGUAGES.map((lang) => (
+              <button
+                key={lang.code}
+                type="button"
+                role="menuitemradio"
+                aria-checked={language === lang.code}
+                className="lang-symbol-item"
+                onClick={() => {
+                  setLanguage(lang.code);
+                  setOpen(false);
+                }}
+              >
+                <span>{lang.label}</span>
+                {language === lang.code && <Check size={16} />}
+              </button>
+            ))}
           </motion.div>
         )}
       </AnimatePresence>

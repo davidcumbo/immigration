@@ -105,26 +105,23 @@ function languagePickOptions(
   ctx: MenuContext,
   L: (key: string, fallback: string) => string,
 ): CcPickOption[] {
-  return LANGUAGE_REGISTRY.map((entry: LanguageRegistryEntry) => {
-    const selectable = entry.availability === 'available';
-    const active = selectable && ctx.language === entry.id;
-    return {
-      id: entry.id,
-      glyph: languageGlyph(entry.id),
-      label: entry.nativeName,
-      name: `${entry.nativeName} (${entry.englishName})`,
-      hint: !selectable
-        ? L('languageComingSoon', 'Em breve')
-        : active
-          ? L('active', 'Ativo')
-          : L('inactive', 'Desativado'),
-      active,
-      tint: entry.id,
-      solid: true,
-      disabled: !selectable,
-      onSelect: selectable ? () => ctx.onSetLanguage(entry.id) : undefined,
-    };
-  });
+  // Policy: only fully translated (`available`) languages appear in the selector.
+  return LANGUAGE_REGISTRY
+    .filter((entry) => entry.availability === 'available')
+    .map((entry: LanguageRegistryEntry) => {
+      const active = ctx.language === entry.id;
+      return {
+        id: entry.id,
+        glyph: languageGlyph(entry.id),
+        label: entry.nativeName,
+        name: `${entry.nativeName} (${entry.englishName})`,
+        hint: active ? L('active', 'Ativo') : L('inactive', 'Desativado'),
+        active,
+        tint: entry.id,
+        solid: true,
+        onSelect: () => ctx.onSetLanguage(entry.id),
+      };
+    });
 }
 
 export interface CcPage {

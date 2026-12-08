@@ -175,15 +175,14 @@ describe('the platform menu is well formed', () => {
     expect(theme.options.map((o) => [o.id, o.tint, o.active, o.hint])).toEqual([
       ['dark', 'dark', true, 'Active'], ['light', 'light', false, 'Inactive'], ['pink', 'pink', false, 'Inactive'], ['mono', 'mono', false, 'Inactive'],
     ]);
-    const available = language.options.filter((o) => !o.disabled);
-    expect(available.map((o) => [o.id, o.glyph, o.label, o.active])).toEqual([
-      ['en', 'EN', 'English', false], ['pt', 'PT', 'Português', true], ['fr', 'FR', 'Français', false], ['es', 'ES', 'Español', false], ['sw', 'SW', 'Kiswahili', false],
-    ]);
-    // Full registry is visible: African + Arabic stay listed but not choosable until dictionaries ship.
-    expect(language.options.length).toBeGreaterThan(5);
-    expect(language.options.some((o) => o.id === 'ar' && o.disabled)).toBe(true);
-    expect(language.options.some((o) => o.id === 'umb' && o.disabled)).toBe(true);
-    expect(language.options.find((o) => o.id === 'ar')?.onSelect).toBeUndefined();
+    // Only fully translated (available) languages appear — including ar/ha/ibinda once dictionaries ship.
+    expect(language.options.map((o) => o.id).sort()).toEqual(
+      ['ar', 'en', 'es', 'fr', 'ha', 'ibinda', 'pt', 'sw'].sort(),
+    );
+    expect(language.options.every((o) => !o.disabled && o.onSelect)).toBe(true);
+    expect(language.options.some((o) => o.id === 'umb')).toBe(false);
+    const pt = language.options.find((o) => o.id === 'pt');
+    expect(pt?.active).toBe(true);
     // The languages' circles are their colour whole (the owner); the theme's are glass until chosen.
     expect(language.options.every((o) => o.solid)).toBe(true);
     expect(theme.options.some((o) => o.solid)).toBe(false);
