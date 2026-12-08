@@ -25,7 +25,8 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(SOURCE).toContain('relocation.panel.progressOf');
     expect(SOURCE).toContain('nextDocumentTitle');
     expect(SOURCE).toContain('case-panel-entry-pending');
-    expect(SOURCE).toContain('relocation.panel.prepPractice');
+    expect(SOURCE).toContain('case-panel-prep');
+    expect(SOURCE).toContain('interview_prep_content');
     expect(SOURCE).toContain('case-panel-has-plans');
     expect(SOURCE).toContain('case-panel-exploring');
     expect(SOURCE).toContain('case-panel-task-overdue');
@@ -33,15 +34,16 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(SOURCE).toContain('data-testid="case-journey-dashboard"');
   });
 
-  it('opens every Painel tool from shared_dashboard', () => {
+  it('opens every copied Painel tool from shared_dashboard', () => {
     expect(SOURCE).toContain('relocation.panel.tool.${tool}');
     expect(SOURCE).toContain('relocation.panel.tool.${view}');
     for (const tool of CASE_PANEL_TOOLS) {
       expect(SOURCE).toMatch(new RegExp(`tool === '${tool}'`));
     }
+    expect(SOURCE).not.toMatch(/tool === 'programs'/);
   });
 
-  it('mirrors member tool hubs with nested screens (financial / logistics / relocation / docs / prep / programs / extra)', () => {
+  it('mirrors member tool hubs with nested screens (financial / logistics / relocation / docs / prep guide / extra)', () => {
     expect(SOURCE).toContain("onOpenScreen('income')");
     expect(SOURCE).toContain("onOpenScreen('expenses')");
     expect(SOURCE).toContain("onOpenScreen('packing')");
@@ -51,11 +53,6 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(SOURCE).toContain("onOpenScreen('origin')");
     expect(SOURCE).toContain("onOpenScreen('destination')");
     expect(SOURCE).toContain("onOpenScreen('generate')");
-    expect(SOURCE).toContain("onOpenScreen('chat')");
-    expect(SOURCE).toContain("onOpenScreen('guide')");
-    expect(SOURCE).toContain("onOpenScreen('dv_lottery')");
-    expect(SOURCE).toContain("onOpenScreen('express_entry')");
-    expect(SOURCE).toContain("onOpenScreen('other_programs')");
     expect(SOURCE).toContain("onOpenScreen('courses')");
     expect(SOURCE).toContain("onOpenScreen('notes')");
     expect(SOURCE).toContain("onOpenScreen('activity')");
@@ -71,14 +68,14 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(SOURCE).toContain('ChecklistRow');
   });
 
-  it('keeps programs and courses on the member Painel tool homes (not swapped)', () => {
-    const programsBlock = SOURCE.slice(SOURCE.indexOf("tool === 'programs'"), SOURCE.indexOf("tool === 'extra'"));
+  it('does not copy member chat or Programs onto the case', () => {
+    expect(SOURCE).not.toContain("onOpenScreen('chat')");
+    expect(SOURCE).not.toContain("onOpenScreen('dv_lottery')");
+    expect(SOURCE).not.toContain("onOpenScreen('express_entry')");
+    expect(SOURCE).not.toContain("onOpenScreen('other_programs')");
+    expect(SOURCE).not.toContain('case-panel-programs');
+    expect(SOURCE).not.toContain('case-panel-prep-chat');
     const extraBlock = SOURCE.slice(SOURCE.indexOf("tool === 'extra'"));
-    expect(programsBlock).toContain('dv_lottery');
-    expect(programsBlock).toContain('case-panel-programs-dv');
-    expect(programsBlock).toContain('case-panel-programs-ee');
-    expect(programsBlock).toContain('relocation.panel.dvStep1');
-    expect(programsBlock).not.toContain('dashboard.courses');
     expect(extraBlock).toContain("onOpenScreen('courses')");
     expect(extraBlock).toContain('dashboard.courses');
   });

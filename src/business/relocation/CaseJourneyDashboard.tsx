@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  AlertCircle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Award, Briefcase, Check, CheckCircle2, ChevronRight, CircleHelp, Compass,
+  AlertCircle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Briefcase, Check, CheckCircle2, ChevronRight, CircleHelp, Compass,
   DollarSign, FileText, GraduationCap, MapPin, Mic, Plane, Plus, Shield, User,
 } from 'lucide-react';
 import { Avatar } from '../ui';
@@ -32,7 +32,6 @@ const TOOL_ICONS = {
   financial: DollarSign,
   prep: Mic,
   logistics: Briefcase,
-  programs: Award,
   extra: Plus,
 } as const;
 
@@ -1138,60 +1137,20 @@ function ToolPanel({
   }
 
   if (tool === 'prep') {
+    // Shared interview guide only — member chat / simulator is not copied onto the case.
     const prep = dashboard.plan_outputs?.interview_prep_content;
-    if (screen === 'chat') {
-      return (
-        <div className="biz-journey-list" data-testid="case-panel-prep-chat">
-          <section>
-            <Heading>{t('relocation.panel.prepPractice')}</Heading>
-            <CardShell>
-              <p className="biz-journey-prose">{t('relocation.panel.prepPracticeBody')}</p>
-              <EmptyLine text={t('relocation.panel.toolEmpty.prepChat')} />
-            </CardShell>
-          </section>
-        </div>
-      );
-    }
-    if (screen === 'guide') {
-      return (
-        <div className="biz-journey-list" data-testid="case-panel-prep-guide">
+    return (
+      <div className="biz-journey-list" data-testid="case-panel-prep">
+        <section>
+          <Heading>{t('relocation.panel.prepGuide')}</Heading>
           <CardShell>
             {prep ? (
-              <div className="biz-journey-paper-body">
+              <div className="biz-journey-paper-body" data-testid="case-panel-prep-guide">
                 <ChatMarkdown components={ANSWER_MARKDOWN}>{prep}</ChatMarkdown>
               </div>
             ) : (
               <EmptyLine text={t('relocation.panel.toolEmpty.prep')} />
             )}
-          </CardShell>
-        </div>
-      );
-    }
-    return (
-      <div className="biz-journey-list" data-testid="case-panel-prep">
-        {!prep ? (
-          <section>
-            <Heading>{t('relocation.panel.prepPractice')}</Heading>
-            <CardShell>
-              <p className="biz-journey-prose">{t('relocation.panel.prepPracticeBody')}</p>
-            </CardShell>
-          </section>
-        ) : null}
-        <section>
-          <Heading>{t('relocation.panel.yourLists')}</Heading>
-          <CardShell flush>
-            <Row
-              icon={Mic}
-              title={t('relocation.panel.prepChat')}
-              desc={t('relocation.panel.prepChatNote')}
-              onOpen={() => onOpenScreen('chat')}
-            />
-            <Row
-              icon={CircleHelp}
-              title={t('relocation.panel.prepGuide')}
-              desc={t('relocation.panel.prepGuideNote')}
-              onOpen={() => onOpenScreen('guide')}
-            />
           </CardShell>
         </section>
       </div>
@@ -1260,122 +1219,6 @@ function ToolPanel({
               title={t('relocation.panel.contacts')}
               value={String(logistics.contacts.length)}
               onOpen={() => onOpenScreen('contacts')}
-            />
-          </CardShell>
-        </section>
-      </div>
-    );
-  }
-
-  if (tool === 'programs') {
-    if (screen === 'dv_lottery') {
-      const steps = [
-        'relocation.panel.dvStep1',
-        'relocation.panel.dvStep2',
-        'relocation.panel.dvStep3',
-        'relocation.panel.dvStep4',
-        'relocation.panel.dvStep5',
-        'relocation.panel.dvStep6',
-      ] as const;
-      return (
-        <div className="biz-journey-list" data-testid="case-panel-programs-dv">
-          <section>
-            <Heading>{t('relocation.panel.programDvTitle')}</Heading>
-            <CardShell>
-              <p className="biz-journey-prose">{t('relocation.panel.programDvBody')}</p>
-              <p className="biz-journey-empty">{t('relocation.panel.programPersonalOnMember')}</p>
-            </CardShell>
-          </section>
-          <section>
-            <Heading>{t('relocation.panel.programDvSteps')}</Heading>
-            <CardShell flush>
-              {steps.map((key) => (
-                <ChecklistRow key={key} done={false} title={t(key)} />
-              ))}
-            </CardShell>
-          </section>
-        </div>
-      );
-    }
-    if (screen === 'express_entry') {
-      const reqs = [
-        'relocation.panel.eeReqLanguage',
-        'relocation.panel.eeReqEducation',
-        'relocation.panel.eeReqExperience',
-        'relocation.panel.eeReqFunds',
-      ] as const;
-      return (
-        <div className="biz-journey-list" data-testid="case-panel-programs-ee">
-          <section>
-            <Heading>{t('relocation.panel.programExpressTitle')}</Heading>
-            <CardShell>
-              <p className="biz-journey-prose">{t('relocation.panel.programExpressBody')}</p>
-            </CardShell>
-          </section>
-          <section>
-            <Heading>{t('relocation.panel.programExpressReqs')}</Heading>
-            <CardShell flush>
-              {reqs.map((key) => (
-                <div key={key} className="biz-journey-row">
-                  <Check className="biz-journey-icon" aria-hidden="true" />
-                  <span className="biz-journey-title">{t(key)}</span>
-                </div>
-              ))}
-            </CardShell>
-          </section>
-        </div>
-      );
-    }
-    if (screen === 'other_programs') {
-      const others = [
-        { title: 'relocation.panel.otherNomad', place: 'relocation.panel.otherNomadPlace', body: 'relocation.panel.otherNomadBody' },
-        { title: 'relocation.panel.otherStudy', place: 'relocation.panel.otherStudyPlace', body: 'relocation.panel.otherStudyBody' },
-        { title: 'relocation.panel.otherWork', place: 'relocation.panel.otherWorkPlace', body: 'relocation.panel.otherWorkBody' },
-      ] as const;
-      return (
-        <div className="biz-journey-list" data-testid="case-panel-programs-other">
-          <section>
-            <Heading>{t('relocation.panel.programOtherTitle')}</Heading>
-            <CardShell flush>
-              <div className="biz-journey-row">
-                <span className="biz-journey-desc">{t('relocation.panel.programOtherBody')}</span>
-              </div>
-              {others.map((row) => (
-                <div key={row.title} className="biz-journey-row">
-                  <span className="biz-journey-main">
-                    <span className="biz-journey-title">{t(row.title)}</span>
-                    <span className="biz-journey-desc">{t(row.place)}</span>
-                    <span className="biz-journey-desc">{t(row.body)}</span>
-                  </span>
-                </div>
-              ))}
-            </CardShell>
-          </section>
-        </div>
-      );
-    }
-    return (
-      <div className="biz-journey-list" data-testid="case-panel-programs">
-        <section>
-          <Heading>{t('relocation.panel.programRoutes')}</Heading>
-          <CardShell flush>
-            <Row
-              icon={Award}
-              title={t('relocation.panel.programDv')}
-              desc={t('relocation.panel.programDvNote')}
-              onOpen={() => onOpenScreen('dv_lottery')}
-            />
-            <Row
-              icon={Compass}
-              title={t('relocation.panel.programExpress')}
-              desc={t('relocation.panel.programExpressNote')}
-              onOpen={() => onOpenScreen('express_entry')}
-            />
-            <Row
-              icon={Plus}
-              title={t('relocation.panel.programOther')}
-              desc={t('relocation.panel.programOtherNote')}
-              onOpen={() => onOpenScreen('other_programs')}
             />
           </CardShell>
         </section>

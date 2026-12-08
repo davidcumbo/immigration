@@ -54,17 +54,19 @@ describe('CaseJourneyDashboard — shared_dashboard field coverage', () => {
     }
   });
 
-  it('mirrors JOURNEY_SCREENS hub ids for each tool', () => {
+  it('mirrors JOURNEY_SCREENS hub ids for copied tools (no chat / Programs)', () => {
     for (const screen of [
       'origin', 'destination', 'generate',
       'income', 'expenses',
-      'chat', 'guide',
       'packing', 'arrival', 'contacts',
-      'dv_lottery', 'express_entry', 'other_programs',
       'courses', 'notes',
     ]) {
       expect(SOURCE).toContain(`'${screen}'`);
     }
+    expect(SOURCE).not.toContain("'chat'");
+    expect(SOURCE).not.toContain("'dv_lottery'");
+    expect(SOURCE).not.toContain("'express_entry'");
+    expect(SOURCE).not.toContain("'other_programs'");
   });
 
   it('opens overview guide and document detail from shared facts', () => {

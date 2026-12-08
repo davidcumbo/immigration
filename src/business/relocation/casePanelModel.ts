@@ -1,6 +1,9 @@
 import type { SharedDashboard, SharedDashboardProfile } from './types';
 
-/** Tool ids mirror the Painel de Viagem home list (read-only on the case). */
+/**
+ * Tool ids mirror the Painel de Viagem home list (read-only on the case).
+ * Owner: do not copy member chat or Programs onto the case — those stay on the member Painel.
+ */
 export const CASE_PANEL_TOOLS = [
   'relocation',
   'planning',
@@ -8,7 +11,6 @@ export const CASE_PANEL_TOOLS = [
   'financial',
   'prep',
   'logistics',
-  'programs',
   'extra',
 ] as const;
 

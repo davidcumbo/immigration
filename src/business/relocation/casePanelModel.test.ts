@@ -27,10 +27,11 @@ function emptyDashboard(partial: Partial<SharedDashboard> = {}): SharedDashboard
 }
 
 describe('casePanelModel — Painel parity helpers', () => {
-  it('exposes the same eight tools as the member Painel home list', () => {
+  it('exposes Painel tools except chat/Programs (owner: stay on member)', () => {
     expect([...CASE_PANEL_TOOLS]).toEqual([
-      'relocation', 'planning', 'documents', 'financial', 'prep', 'logistics', 'programs', 'extra',
+      'relocation', 'planning', 'documents', 'financial', 'prep', 'logistics', 'extra',
     ]);
+    expect(CASE_PANEL_TOOLS).not.toContain('programs');
   });
 
   it('computes readiness from filled profile fields', () => {
