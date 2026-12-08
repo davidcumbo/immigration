@@ -25,20 +25,24 @@ export function extractExternalVideoUrl(text: string): string | null {
   return match ? match[0] : null;
 }
 
-type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw';
+type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln';
 
-// Compact relative timestamps ("agora mesmo", "há 2min", "há 1 dia", "há 1 sem",
-// "há 2 meses", "há 2 anos"), always lowercase. Centralized here because the same logic
-// used to be copy-pasted (and buggy) in feed cards.
-const relativeTimeUnits: Record<RelativeTimeLanguage, {
+type RelativeTimePack = {
   justNow: string;
+  /** Optional: ultra-short seconds line for digital Lingala feed chrome. */
+  second?: (n: number) => string;
   minute: (n: number) => string;
   hour: (n: number) => string;
   day: (n: number) => string;
   week: (n: number) => string;
   month: (n: number) => string;
   year: (n: number) => string;
-}> = {
+};
+
+// Compact relative timestamps ("agora mesmo", "há 2min", "Esali 2 min", …).
+// Digits always — never spelled-out numbers. Centralized here because the same
+// logic used to be copy-pasted (and buggy) in feed cards.
+const relativeTimeUnits: Record<RelativeTimeLanguage, RelativeTimePack> = {
   pt: {
     justNow: 'agora mesmo',
     minute: (n) => `há ${n}min`,
@@ -84,20 +88,40 @@ const relativeTimeUnits: Record<RelativeTimeLanguage, {
     month: (n) => (n === 1 ? 'mwezi 1 uliopita' : `miezi ${n} iliyopita`),
     year: (n) => (n === 1 ? 'mwaka 1 uliopita' : `miaka ${n} iliyopita`),
   },
+  // Modern Kinshasa / Brazzaville digital Lingala — short feed chrome.
+  ln: {
+    justNow: 'Sikawa',
+    second: (n) => `Esali ${n} s`,
+    minute: (n) => `Esali ${n} min`,
+    hour: (n) => `Esali ${n} h`,
+    day: (n) => (n === 1 ? 'Lobi' : `Esali ${n} mikolo`),
+    week: (n) => (n === 1 ? 'Esali pɔsɔ 1' : `Esali ${n} bapɔsɔ`),
+    month: (n) => (n === 1 ? 'Esali sanza 1' : `Esali ${n} basanza`),
+    year: (n) => {
+      if (n >= 5) return 'Kalakala';
+      return n === 1 ? 'Esali mobu 1' : `Esali ${n} mibu`;
+    },
+  },
 };
 
 /**
- * Relative timestamps for any UI language. African / Arabic locales map onto the
- * en/pt/fr/es/sw catalogue via the same delivery map notifications and e-mail use.
+ * Relative timestamps for any UI language. Locales with a native pack (e.g. Lingala)
+ * use it; others map onto en/pt/fr/es/sw via the delivery catalogue.
  */
 export function formatRelativeTime(timestamp: string | Date, language: string = 'pt'): string {
   const date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;
   const now = new Date();
   const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-  const catalogue = deliveryLanguage(language) as RelativeTimeLanguage;
+  const tag = String(language ?? '').split(/[-_]/)[0]?.toLowerCase() ?? '';
+  const catalogue = (
+    tag in relativeTimeUnits ? tag : deliveryLanguage(language)
+  ) as RelativeTimeLanguage;
   const unit = relativeTimeUnits[catalogue] ?? relativeTimeUnits.pt;
 
-  if (diffInSeconds < 60) return unit.justNow;
+  if (diffInSeconds < 8) return unit.justNow;
+  if (diffInSeconds < 60) {
+    return unit.second ? unit.second(diffInSeconds) : unit.justNow;
+  }
 
   const diffInMinutes = Math.floor(diffInSeconds / 60);
   if (diffInMinutes < 60) return unit.minute(diffInMinutes);

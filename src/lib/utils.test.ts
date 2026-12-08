@@ -49,9 +49,18 @@ describe('extractExternalVideoUrl', () => {
 });
 
 describe('formatRelativeTime', () => {
-  it('maps African UI languages onto the catalogue (Lingala → French copy)', () => {
+  it('uses a native Lingala pack (Kinshasa/Brazzaville digital) with digits', () => {
     const recent = new Date(Date.now() - 5_000).toISOString();
-    expect(formatRelativeTime(recent, 'ln')).toBe("à l'instant");
+    expect(formatRelativeTime(recent, 'ln')).toBe('Sikawa');
+    expect(formatRelativeTime(new Date(Date.now() - 25_000).toISOString(), 'ln')).toBe('Esali 25 s');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 60_000).toISOString(), 'ln')).toBe('Esali 3 min');
+    expect(formatRelativeTime(new Date(Date.now() - 2 * 3_600_000).toISOString(), 'ln')).toBe('Esali 2 h');
+    expect(formatRelativeTime(new Date(Date.now() - 1 * 86_400_000).toISOString(), 'ln')).toBe('Lobi');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'ln')).toBe('Esali 3 mikolo');
+  });
+
+  it('maps other African UI languages onto the delivery catalogue', () => {
+    const recent = new Date(Date.now() - 5_000).toISOString();
     expect(formatRelativeTime(recent, 'umb')).toBe('agora mesmo');
     expect(formatRelativeTime(recent, 'zu')).toBe('just now');
   });
