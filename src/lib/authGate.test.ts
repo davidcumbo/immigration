@@ -46,10 +46,16 @@ describe('AuthContext exposes a fast session-only loading flag', () => {
 
   it('the 8-second bootstrap failsafe also clears sessionLoading, not just loading', () => {
     const failsafeStart = AUTH_CONTEXT_SOURCE.indexOf('const failsafe = setTimeout(');
-    const failsafeEnd = AUTH_CONTEXT_SOURCE.indexOf('}, 8000);');
+    const failsafeEnd = AUTH_CONTEXT_SOURCE.indexOf('}, ACCOUNT_LOAD_TIMEOUT_MS);');
     expect(failsafeStart).toBeGreaterThan(-1);
     const failsafeBody = AUTH_CONTEXT_SOURCE.slice(failsafeStart, failsafeEnd);
     expect(failsafeBody).toContain('setSessionLoading(false)');
+  });
+
+  it('times out a hung account load so MISSING retries are not glued to a dead promise', () => {
+    expect(AUTH_CONTEXT_SOURCE).toMatch(/export const ACCOUNT_LOAD_TIMEOUT_MS = 8_000/);
+    expect(AUTH_CONTEXT_SOURCE).toMatch(/Promise\.race\(\[\s*loadSessionAccount\(id\),/);
+    expect(AUTH_CONTEXT_SOURCE).toMatch(/rejectAfter\(ACCOUNT_LOAD_TIMEOUT_MS/);
   });
 });
 
