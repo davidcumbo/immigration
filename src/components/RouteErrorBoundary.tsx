@@ -72,15 +72,16 @@ class RouteErrorBoundaryImpl extends React.Component<
             </h2>
             <div className="flex items-center justify-center gap-3 mt-5">
               <button
+                type="button"
                 onClick={this.handleRetry}
-                className="px-4 py-2 bg-cta text-cta-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-colors"
+                className="inline-flex min-h-10 items-center justify-center rounded-[var(--ui-radius,12px)] bg-accent px-4 text-xs font-black text-black hover:bg-accent-hover transition-colors"
               >
                 {t('tryAgain') || 'Try Again'}
               </button>
               <Link
                 to="/"
                 onClick={this.handleRetry}
-                className="px-4 py-2 bg-surface-2 border border-border text-foreground text-xs font-semibold rounded-sm hover:bg-border transition-colors"
+                className="inline-flex min-h-10 items-center justify-center rounded-[var(--ui-radius,12px)] bg-surface-2 border border-border px-4 text-xs font-semibold text-foreground hover:bg-border transition-colors"
               >
                 {t('backToHome') || 'Back to Home'}
               </Link>
