@@ -214,7 +214,7 @@ const SPEECH_LOCALE: Record<string, string> = {
   pt: 'pt-PT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR', sw: 'sw-TZ',
   umb: 'pt-PT', ibinda: 'pt-PT',
   ln: 'fr-FR', kg: 'fr-FR', fon: 'fr-FR', wo: 'fr-FR', ff: 'fr-FR',
-  zgh: 'fr-FR', ha: 'fr-FR', so: 'fr-FR', ti: 'fr-FR', ar: 'fr-FR',
+  zgh: 'fr-FR', ha: 'fr-FR', so: 'fr-FR', ar: 'fr-FR',
   zu: 'en-GB', om: 'en-GB',
 };
 const speechLocale = (language: string) => {

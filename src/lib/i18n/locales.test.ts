@@ -18,7 +18,6 @@ import om from './locales/om';
 import wo from './locales/wo';
 import ff from './locales/ff';
 import am from './locales/am';
-import ti from './locales/ti';
 import so from './locales/so';
 import zu from './locales/zu';
 import zgh from './locales/zgh';
@@ -36,7 +35,7 @@ import { SUPPORTED_LANGUAGES, detectBrowserLanguage, resolveInitialLanguage } fr
  * These tests are what replaces the guarantee the old shape gave for free.
  */
 
-const dictionaries = { en, pt, fr, es, sw, ha, ibinda, ar, umb, kg, ln, fon, om, wo, ff, am, ti, so, zu, zgh } as const;
+const dictionaries = { en, pt, fr, es, sw, ha, ibinda, ar, umb, kg, ln, fon, om, wo, ff, am, so, zu, zgh } as const;
 
 describe('locale dictionaries', () => {
   it('covers every supported language', () => {
@@ -85,6 +84,17 @@ describe('language resolution', () => {
     expect(SUPPORTED_LANGUAGES).not.toContain('de' as never);
     // resolveInitialLanguage ignores the unsupported value and detects instead;
     // jsdom reports an English navigator, so this lands on 'en'.
+    expect(resolveInitialLanguage()).toBe('en');
+    localStorage.removeItem('language');
+  });
+
+  it('ignores a removed Tigrinya preference and uses the default language', () => {
+    expect(SUPPORTED_LANGUAGES).not.toContain('ti' as never);
+    localStorage.setItem('language', 'ti');
+    expect(resolveInitialLanguage()).toBe('en');
+    localStorage.setItem('language', 'ti-ET');
+    expect(resolveInitialLanguage()).toBe('en');
+    localStorage.setItem('language', 'ti-ER');
     expect(resolveInitialLanguage()).toBe('en');
     localStorage.removeItem('language');
   });

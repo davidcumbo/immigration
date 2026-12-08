@@ -18,7 +18,7 @@ import {
 export type Language =
   | 'en' | 'pt' | 'fr' | 'es' | 'sw'
   | 'ha' | 'ibinda' | 'ar' | 'umb' | 'kg' | 'ln' | 'fon' | 'om' | 'wo' | 'ff'
-  | 'am' | 'ti' | 'so' | 'zu' | 'zgh';
+  | 'am' | 'so' | 'zu' | 'zgh';
 
 export const SUPPORTED_LANGUAGES: Language[] = availableLanguageIds() as Language[];
 

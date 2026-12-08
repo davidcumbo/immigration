@@ -98,7 +98,7 @@ const DEPLOY_PROMPTS = [
 
 const MEMBER_LOCALES = [
   'en', 'es', 'fr', 'pt', 'sw',
-  'am', 'ar', 'ha', 'ibinda', 'umb', 'kg', 'ln', 'fon', 'om', 'wo', 'ff', 'ti', 'so', 'zu', 'zgh',
+  'am', 'ar', 'ha', 'ibinda', 'umb', 'kg', 'ln', 'fon', 'om', 'wo', 'ff', 'so', 'zu', 'zgh',
 ].map((lang) => `src/lib/i18n/locales/${lang}.ts`);
 const BUSINESS_LOCALES = ['en', 'es', 'fr', 'pt', 'sw'].map((lang) => `src/business/i18n/${lang}.ts`);
 

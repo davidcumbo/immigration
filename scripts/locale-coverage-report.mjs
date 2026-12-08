@@ -28,7 +28,7 @@ const DELIVERY = {
   en: 'en', pt: 'pt', fr: 'fr', es: 'es', sw: 'sw',
   umb: 'pt', ibinda: 'pt',
   ln: 'fr', kg: 'fr', fon: 'fr', wo: 'fr', ff: 'fr',
-  zgh: 'fr', ha: 'fr', so: 'fr', ti: 'fr', ar: 'fr',
+  zgh: 'fr', ha: 'fr', so: 'fr', ar: 'fr',
   zu: 'en', om: 'en',
 };
 
