@@ -32,7 +32,6 @@ const FALLBACK: Readonly<Record<string, OfficialGeoLanguage>> = {
   zgh: 'fr',
   ha: 'fr',
   so: 'fr',
-  ti: 'fr',
   // Ethiopia — Amharic UI; catalogue/geo surfaces that only exist in en/pt/fr/es/sw use English.
   am: 'en',
   // Southern / East Africa — English is an official working language.

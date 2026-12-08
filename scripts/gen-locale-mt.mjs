@@ -24,7 +24,6 @@ const GT_TARGET = {
   so: 'so',
   zu: 'zu',
   om: 'om',
-  ti: 'ti',
   wo: 'wo',
   ln: 'ln',
   kg: 'kg',

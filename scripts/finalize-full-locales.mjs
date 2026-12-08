@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const NEW = ['umb', 'kg', 'ln', 'ibinda', 'ha', 'fon', 'om', 'ti', 'so', 'zu', 'wo', 'ff', 'zgh', 'ar'];
+const NEW = ['umb', 'kg', 'ln', 'ibinda', 'ha', 'fon', 'om', 'so', 'zu', 'wo', 'ff', 'zgh', 'ar'];
 const ALL = ['en', 'pt', 'fr', 'es', 'sw', ...NEW];
 
 function fail(msg) {

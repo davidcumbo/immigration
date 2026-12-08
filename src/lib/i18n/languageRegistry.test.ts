@@ -12,7 +12,7 @@ import {
 describe('languageRegistry', () => {
   it('keeps product languages with complete dictionaries available', () => {
     expect(availableLanguageIds().sort()).toEqual(
-      ['am', 'ar', 'en', 'es', 'ff', 'fon', 'fr', 'ha', 'ibinda', 'kg', 'ln', 'om', 'pt', 'so', 'sw', 'ti', 'umb', 'wo', 'zgh', 'zu'].sort(),
+      ['am', 'ar', 'en', 'es', 'ff', 'fon', 'fr', 'ha', 'ibinda', 'kg', 'ln', 'om', 'pt', 'so', 'sw', 'umb', 'wo', 'zgh', 'zu'].sort(),
     );
   });
 
