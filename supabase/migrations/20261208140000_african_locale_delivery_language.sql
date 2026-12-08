@@ -33,6 +33,7 @@ declare
   v_comment text;
   v_len int;
   v_trig text;
+  v_guard boolean := false;
 begin
   if not exists (
     select 1
@@ -54,9 +55,14 @@ begin
   end if;
 
   -- View + UPDATE OF trigger both pin the column type; drop, widen, restore.
-  -- guard_profiles_private_owner_rights fires on ALTER TABLE and casts
-  -- profiles_private::regclass, so it must be off while the view is absent.
-  alter event trigger guard_profiles_private_owner_rights disable;
+  -- Production carries guard_profiles_private_owner_rights (fires on ALTER TABLE and
+  -- casts profiles_private::regclass); disposable CI may not. Disable only when present.
+  select exists (
+    select 1 from pg_catalog.pg_event_trigger where evtname = 'guard_profiles_private_owner_rights'
+  ) into v_guard;
+  if v_guard then
+    alter event trigger guard_profiles_private_owner_rights disable;
+  end if;
 
   begin
     if to_regclass('public.profiles_private') is not null then
@@ -99,11 +105,15 @@ begin
       end if;
     end if;
   exception when others then
-    alter event trigger guard_profiles_private_owner_rights enable;
+    if v_guard then
+      alter event trigger guard_profiles_private_owner_rights enable;
+    end if;
     raise;
   end;
 
-  alter event trigger guard_profiles_private_owner_rights enable;
+  if v_guard then
+    alter event trigger guard_profiles_private_owner_rights enable;
+  end if;
 end
 $widen$;
 
