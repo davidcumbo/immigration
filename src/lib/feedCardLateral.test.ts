@@ -48,7 +48,7 @@ describe('feed card lateral inset matches notifications on phone', () => {
 
   it('feed list still cancels the page gutter so posts stay edge-aligned', () => {
     const shell = read('src/components/HomeFeedShell.tsx');
-    expect(shell).toContain("page: 'max-w-6xl mx-auto px-1 sm:px-4");
+    expect(shell).toContain("page: 'max-w-6xl mx-auto px-1 sm:px-4 pb-4 pt-1");
     expect(shell).toContain("list: '-mx-1 flex min-w-0 flex-col gap-[14px]");
   });
 

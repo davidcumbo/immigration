@@ -83,21 +83,24 @@ describe('one Home shape before and after the data', () => {
   const COVERFLOW = readSource('src/components/StoriesCoverflow.tsx');
 
   it('the feed builds its columns from the same layout the shell draws', () => {
-    for (const part of ['page', 'grid', 'column', 'columnInner', 'modeBar', 'modeBarRow', 'list', 'listInner', 'rail', 'railCard']) {
+    for (const part of ['stage', 'sheet', 'page', 'grid', 'column', 'columnInner', 'modeBar', 'modeBarRow', 'list', 'listInner', 'rail', 'railCard']) {
       expect(FEED, part).toContain(`HOME_FEED_LAYOUT.${part}`);
       expect(SHELL, part).toMatch(new RegExp(`\\b${part}: '`));
     }
   });
 
-  it('keeps stories above the feed and gives the mode bar the floating limited contour', () => {
-    // Stories stay at the top of Home (outside the reading column), then the mode bar.
-    expect(FEED.indexOf('<StoriesCoverflow />')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
-    // Same language as BottomNav: inset + capsule glass, not edge-flush on a phone.
+  it('keeps stories behind a country-style sheet and the mode bar contour inside it', () => {
+    // Stories behind the sheet (Destinos peek), then mode bar inside the sheet.
+    expect(FEED.indexOf('<StoriesCoverflow />')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.sheet'));
+    expect(FEED.indexOf('HOME_FEED_LAYOUT.sheet')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
+    expect(SHELL).toContain("stage: 'home-feed-stage'");
+    expect(SHELL).toContain("sheet: 'home-feed-sheet'");
+    expect(SHELL).toContain('home-feed-sheet-handle');
     expect(SHELL).toMatch(/modeBar: '[^']*mx-2[^']*rounded-full/);
     expect(SHELL).toContain('ui-glass-float--liquid');
   });
 
-  it('paints the stories carousel band white', () => {
+  it('paints the stories carousel band white behind the sheet', () => {
     expect(SHELL).toMatch(/home-stories-band[^"]*bg-white/);
     expect(SHELL).not.toMatch(/home-stories-band[^"]*bg-black/);
   });

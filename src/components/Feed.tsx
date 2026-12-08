@@ -564,40 +564,29 @@ export function Feed() {
 
   return (
     <PullToRefresh onRefresh={feed.refresh}>
-      {/* Full-bleed stories gallery: sits at the top of the page content and spans the
-          platform's full content width — deliberately outside the max-w wrappers below,
-          which cap everything else to the centered reading column. */}
-      <StoriesCoverflow />
-
+      {/* Destinos country peek: stories carousel behind; feed sheet overlaps with 22px top radius. */}
       <div
         data-static-shell={showFeedSkeleton ? 'home-feed' : undefined}
         aria-busy={showFeedSkeleton || undefined}
-        className={HOME_FEED_LAYOUT.page}
+        className={HOME_FEED_LAYOUT.stage}
       >
+      <StoriesCoverflow />
+      <div className={HOME_FEED_LAYOUT.sheet}>
+      <div className="home-feed-sheet-handle" aria-hidden />
+      <div className={HOME_FEED_LAYOUT.page}>
       <div className={HOME_FEED_LAYOUT.grid}>
 
-        {/* Left Column: Feed — pulled up over the stories band (HOME_FEED_LAYOUT.column) so the mode bar
-            sits 6 px under the circles, between the band and the posts. Fills the full grid column so the feed sits
-            flush against the sidebar. */}
+        {/* Left Column: Feed inside the sheet (mode bar + posts). */}
         <div className={HOME_FEED_LAYOUT.column}>
           <div ref={columnInner} className={HOME_FEED_LAYOUT.columnInner}>
-            {/* Mode bar. The same box as a post card's header row: same surface, border and
-                radius, 56px tall. It ducks under the site header at `top-8` — except on mobile
-                once the header has hidden itself on scroll-down, where it drops to `top-0`.
-                It sits OUTSIDE the list wrapper below on purpose: that wrapper is
-                `overflow-hidden`, which would kill `sticky`.
-
-                The + expands this same card in place — "post a story" grows in above the row,
-                "create a post" below it. `overflow-hidden` is what makes the height animation
-                clip cleanly. Narrower than the col-span-8 slot on desktop: a 480px
-                reading column. */}
+            {/* Mode bar inside the sheet. Sticky under the safe area on phone / under the
+                slim desktop Navbar. Outside the list wrapper so `overflow-hidden` does not
+                kill sticky. */}
             <div className={cn(
               // 14px to the first card comes from `.ui-card`'s own margin-bottom.
               // Liquid glass rather than the card's flat surface: this bar is sticky, so
               // the feed scrolls underneath it and there is something to see through.
               HOME_FEED_LAYOUT.modeBar,
-              // Phone Home has no site Navbar — stick under the safe area only. Desktop
-              // still clears the slim logo bar (`MODE_BAR_TOP_DESKTOP`).
               MODE_BAR_TOP_WITHOUT_HEADER,
               MODE_BAR_TOP_DESKTOP,
             )}>
@@ -1226,6 +1215,8 @@ export function Feed() {
 
         </div>
 
+      </div>
+      </div>
       </div>
       </div>
 

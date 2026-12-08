@@ -222,6 +222,35 @@
    its edges — never under the side rail or past the screen. */
 :is(#root, body) .cf-column { overflow-x: clip; }
 
+/*
+ * Home feed stage — Destinos country peek pattern (countryDetail.css):
+ * stories carousel sits behind; the feed sheet overlaps with a 22px top radius.
+ */
+:is(#root, body) .home-feed-stage {
+  position: relative;
+  width: 100%;
+}
+:is(#root, body) .home-feed-sheet {
+  position: relative;
+  z-index: 10;
+  /* Same peek overlap as `.country-globe-sheet--peek .country-globe-sheet-body`. */
+  margin-top: -3.75rem;
+  border-radius: 22px 22px 0 0;
+  background: var(--color-background, #000);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+  padding-top: 0.35rem;
+  min-height: 100dvh;
+}
+:is(#root, body) .home-feed-sheet-handle {
+  display: block;
+  width: 2.5rem;
+  height: 0.28rem;
+  margin: 0.2rem auto 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted-foreground, #818384) 55%, transparent);
+  pointer-events: none;
+}
+
 /* Idle collapse (StoriesCoverflow → StoriesStripFrame): same heights as the empty strip, soft
    height + card fade only — no Motion, no layout thrash on the feed. Ease-out, unhurried
    (the owner, 2026-11-10: suave, não muito rápido). */
