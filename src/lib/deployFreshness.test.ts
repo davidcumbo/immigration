@@ -233,6 +233,10 @@ describe('the root error boundary', () => {
     expect(reload).not.toHaveBeenCalled();
     expect(host.textContent).toContain('Something went wrong');
     expect(host.querySelector('button')?.textContent).toBe('Reload Page');
+    // Platform empty-state card (not a bare English strip on black).
+    expect(host.querySelector('[data-error-boundary="root"] .ui-empty')).toBeTruthy();
+    expect(host.querySelector('button')?.className).toMatch(/bg-accent/);
+    expect(host.querySelector('button')?.className).toMatch(/text-black/);
   });
 
   it('shows the error screen when offline rather than reloading into nothing', async () => {
@@ -240,6 +244,7 @@ describe('the root error boundary', () => {
     await mount();
     expect(reload).not.toHaveBeenCalled();
     expect(host.textContent).toContain('Something went wrong');
+    expect(host.querySelector('[data-error-boundary="root"]')).toBeTruthy();
   });
 });
 
