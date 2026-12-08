@@ -354,8 +354,8 @@ export function AdminPlans() {
         actions={canChange ? <button type="button" className="biz-btn" onClick={() => setEditing({ plan: BLANK_PLAN, isNew: true })}><Plus className="h-4 w-4" aria-hidden="true" />{t('admin.plans.new')}</button> : undefined}>
         <ul className="divide-y divide-biz-border">
           {plans.map((plan) => (
-            <li key={plan.code} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-              <span className="min-w-0">
+            <li key={plan.code} className="biz-action-row px-5">
+              <span className="biz-action-row-main min-w-0">
                 <span className="block text-sm font-bold text-biz-text">
                   {plan.name}{!plan.is_active && <span className="ml-2 text-xs font-semibold text-biz-muted">{t('admin.plans.hidden')}</span>}
                   {plan.featured && <span className="ml-2 text-xs font-semibold text-biz-accent-text">{t('plan.featured')}</span>}
@@ -364,7 +364,11 @@ export function AdminPlans() {
                   {formatUsd(plan.price_cents)} · {t('admin.plans.monthsShort', { count: plan.duration_months })} · {t('plan.includes.members', { count: plan.max_members })} · {t('plan.includes.jobs', { count: plan.max_open_jobs })}
                 </span>
               </span>
-              {canChange && <button type="button" className="biz-btn" onClick={() => setEditing({ plan, isNew: false })}>{t('common.edit')}</button>}
+              {canChange && (
+                <div className="biz-action-row-actions">
+                  <button type="button" className="biz-btn" onClick={() => setEditing({ plan, isNew: false })}>{t('common.edit')}</button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -393,15 +397,17 @@ export function AdminPlans() {
         {organizations.length === 0 ? <EmptyState title={t('admin.plans.noOrganizations')} /> : (
           <ul className="divide-y divide-biz-border">
             {organizations.map((org) => (
-              <li key={org.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold text-biz-text">{org.name}</span>
+              <li key={org.id} className="biz-action-row px-5">
+                <span className="biz-action-row-main min-w-0">
+                  <span className="block text-sm font-bold text-biz-text">{org.name}</span>
                   <span className="block text-xs text-biz-muted">
                     {countryName(org.country_code)} · {statusLabel(t, org.status)}{org.active_until ? ` · ${formatDate(org.active_until)}` : ''}
                   </span>
                 </span>
                 {canChange && org.status !== 'none' && (
-                  <button type="button" className="biz-btn" onClick={() => setEnding({ id: org.id, name: org.name })}>{t('admin.plans.end')}</button>
+                  <div className="biz-action-row-actions">
+                    <button type="button" className="biz-btn" onClick={() => setEnding({ id: org.id, name: org.name })}>{t('admin.plans.end')}</button>
+                  </div>
                 )}
               </li>
             ))}

@@ -85,14 +85,14 @@ export function BlockedAccounts() {
       {blocked.map((entry) => (
         <div
           key={entry.id}
-          className="flex items-center justify-between gap-3 rounded-sm border border-border bg-surface px-3 py-2"
+          className="flex flex-col gap-2 rounded-sm border border-border bg-surface px-3 py-2"
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
               <Avatar src={entry.avatarUrl ?? ''} userId={entry.id} className="h-full w-full object-cover" />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-foreground">
+              <span className="block text-sm font-medium text-foreground">
                 {entry.fullName || t('user')}
               </span>
               <span className="block text-xs text-muted-foreground">
@@ -103,7 +103,7 @@ export function BlockedAccounts() {
           <button
             type="button"
             onClick={() => void undoBlock(entry.id)}
-            className="shrink-0 rounded-sm border border-border bg-surface-2 px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-border"
+            className="self-stretch rounded-sm border border-border bg-surface-2 px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-border sm:self-start"
           >
             {t('recUnblock')}
           </button>

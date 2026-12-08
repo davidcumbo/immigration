@@ -35,8 +35,8 @@ export function Invitations() {
       <ErrorNote message={error} />
       <ul className="divide-y divide-ads-border">
         {invitations.map((invitation) => (
-          <li key={invitation.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+          <li key={invitation.id} className="ads-action-row">
+            <div className="ads-action-row-main">
               <p className="font-bold text-ads-text">{invitation.account_name}</p>
               <p className="text-sm text-ads-muted">
                 {[
@@ -46,7 +46,7 @@ export function Invitations() {
                 ].filter(Boolean).join(' · ')}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="ads-action-row-actions">
               <button type="button" className="ads-btn-primary" disabled={busy === invitation.id} onClick={() => respond(invitation.id, true)}>{t('invitations.accept')}</button>
               <button type="button" className="ads-btn" disabled={busy === invitation.id} onClick={() => respond(invitation.id, false)}>{t('invitations.decline')}</button>
             </div>

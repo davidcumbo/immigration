@@ -50,21 +50,25 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
 
   if (compact) {
     return (
-      <li ref={cardRef} className="suggestion-card suggestion-card--row flex min-w-0 items-center gap-2 py-3 sm:gap-3">
-        <Link to={`/profile/${encodeURIComponent(person.id)}`} onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)} className="shrink-0">
-          <Avatar priority={priority} src={person.avatarUrl} alt={person.name} userId={person.id} className="h-12 w-12 rounded-full sm:h-16 sm:w-16" />
-        </Link>
-        <Link to={`/profile/${encodeURIComponent(person.id)}`} onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)} className="min-w-0 flex-1">
-          <p className="truncate text-[length:calc(clamp(0.75rem,3.3vw,0.875rem)*var(--a11y-text,1))] font-bold leading-tight text-foreground sm:text-base" title={person.name}>{person.name}</p>
-          <p className="mt-1 truncate text-[length:calc(clamp(0.625rem,2.8vw,0.75rem)*var(--a11y-text,1))] leading-tight text-muted-foreground sm:text-xs" title={reason}>{reason}</p>
-        </Link>
-        <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
-          className="suggestion-card-action [&>button]:border-accent [&>button]:bg-accent [&>button]:text-black [&>button]:font-bold [&>button:hover]:bg-accent-hover w-[clamp(5.5rem,25vw,7rem)] min-w-0 shrink-0 sm:w-auto [&>button]:min-h-10 [&>button]:w-full [&>button]:rounded-lg [&>button]:gap-1 [&>button]:px-1 [&>button]:text-[length:calc(clamp(0.625rem,2.6vw,0.6875rem)*var(--a11y-text,1))] [&>button>svg:not(.animate-spin)]:hidden sm:[&>button]:px-2 sm:[&>button]:fs-11 sm:[&>button>svg:not(.animate-spin)]:block [&>button]:min-w-0 [&>button]:max-w-full [&>button]:whitespace-nowrap [&>button]:leading-tight [&>button]:tracking-normal [&>button>span]:min-w-0 [&>button>span]:truncate" />
-        <button type="button" onClick={() => onDismiss(person.id)} disabled={Boolean(dismissingId)}
-          aria-label={`${t('peopleDismiss')}: ${person.name}`}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground disabled:opacity-50">
-          {dismissing ? <Loader2 size={18} className="animate-spin" /> : <X size={18} />}
-        </button>
+      <li ref={cardRef} className="suggestion-card suggestion-card--row flex min-w-0 flex-col gap-2 py-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Link to={`/profile/${encodeURIComponent(person.id)}`} onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)} className="shrink-0">
+            <Avatar priority={priority} src={person.avatarUrl} alt={person.name} userId={person.id} className="h-12 w-12 rounded-full sm:h-16 sm:w-16" />
+          </Link>
+          <Link to={`/profile/${encodeURIComponent(person.id)}`} onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)} className="min-w-0 flex-1">
+            <p className="text-[length:calc(clamp(0.75rem,3.3vw,0.875rem)*var(--a11y-text,1))] font-bold leading-tight text-foreground sm:text-base" title={person.name}>{person.name}</p>
+            <p className="mt-1 text-[length:calc(clamp(0.625rem,2.8vw,0.75rem)*var(--a11y-text,1))] leading-snug text-muted-foreground sm:text-xs">{reason}</p>
+          </Link>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
+            className="suggestion-card-action [&>button]:border-accent [&>button]:bg-accent [&>button]:text-black [&>button]:font-bold [&>button:hover]:bg-accent-hover min-w-0 flex-1 sm:flex-none [&>button]:min-h-10 [&>button]:w-full [&>button]:rounded-lg [&>button]:gap-1 [&>button]:px-2 [&>button]:text-[length:calc(clamp(0.625rem,2.6vw,0.6875rem)*var(--a11y-text,1))] sm:[&>button]:px-3 sm:[&>button]:fs-11 [&>button]:min-w-0 [&>button]:max-w-full [&>button]:whitespace-nowrap [&>button]:leading-tight [&>button]:tracking-normal [&>button>span]:min-w-0 [&>button>span]:truncate" />
+          <button type="button" onClick={() => onDismiss(person.id)} disabled={Boolean(dismissingId)}
+            aria-label={`${t('peopleDismiss')}: ${person.name}`}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground disabled:opacity-50">
+            {dismissing ? <Loader2 size={18} className="animate-spin" /> : <X size={18} />}
+          </button>
+        </div>
       </li>
     );
   }

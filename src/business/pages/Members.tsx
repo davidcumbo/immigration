@@ -197,12 +197,14 @@ export function Members() {
               ) : (
                 <ul className="divide-y divide-biz-border">
                   {list.data.invitations.map((invitation) => (
-                    <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-biz-text">{invitation.full_name ?? t('members.unnamed')}</p>
+                    <li key={invitation.id} className="biz-action-row">
+                      <div className="biz-action-row-main min-w-0">
+                        <p className="text-sm font-bold text-biz-text">{invitation.full_name ?? t('members.unnamed')}</p>
                         <p className="text-xs text-biz-muted">{roleLabel(invitation.role)} · {t('members.expires', { date: formatDate(invitation.expires_at) })}</p>
                       </div>
-                      <button type="button" className="biz-btn" onClick={() => revoke(invitation.id)}>{t('members.revoke')}</button>
+                      <div className="biz-action-row-actions">
+                        <button type="button" className="biz-btn" onClick={() => revoke(invitation.id)}>{t('members.revoke')}</button>
+                      </div>
                     </li>
                   ))}
                 </ul>

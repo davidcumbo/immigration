@@ -84,10 +84,8 @@
 .dash-people .people-evidence { width: 112px; height: 112px; border-radius: 12px; object-fit: cover; background: var(--dash-card); }
 
 /* ── Rows ─────────────────────────────────────────────────────────────────────────────────── */
-/* The kit asks the text of a wrapping row for 280px before its actions may sit beside it; with a
-   photo, a flag or a mark in front that is more than a phone's card holds and the text fell under
-   the photo. These rows ask for less. */
-.dash-people .dash-row--wrap > .dash-row-main { flex-basis: 180px; }
+/* Action rows always stack the copy above the buttons (dashboard.css dash-row--wrap). */
+.dash-people .dash-row--wrap > .dash-row-main { flex-basis: 100%; }
 /* A row that is itself the button (an owner, a follower, a customer opens that person). */
 .dash-people .people-link { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 /* Words that must wrap instead of being cut with an ellipsis (a reason, a comment, an address). */

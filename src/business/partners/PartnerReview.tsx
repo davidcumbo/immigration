@@ -52,15 +52,17 @@ export function PartnerReview() {
         {partners.length === 0 ? <EmptyState title={t('admin.queueEmpty')} /> : (
           <ul className="divide-y divide-biz-border">
             {partners.map((p) => (
-              <li key={p.organization_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-biz-text">{p.organization} — {p.offering_name}</p>
+              <li key={p.organization_id} className="biz-action-row">
+                <div className="biz-action-row-main min-w-0">
+                  <p className="text-sm font-bold text-biz-text">{p.organization} — {p.offering_name}</p>
                   <p className="text-xs text-biz-muted">
                     {t(`partners.category.${p.category}`)} · {t(`partners.type.${p.partner_type}`)} · {t(`partners.model.${p.commercial_model}`)} · {verificationLabel(p.verification_status)}
                   </p>
                   <p className="text-xs text-biz-muted">{p.country_codes.map(countryName).join(', ')}{p.website_url ? ` · ${p.website_url}` : ''} · {formatDateTime(p.submitted_at)}</p>
                 </div>
-                <button type="button" className="biz-btn" onClick={() => setPending({ kind: 'partner', id: p.organization_id, title: p.organization })}>{t('admin.review')}</button>
+                <div className="biz-action-row-actions">
+                  <button type="button" className="biz-btn" onClick={() => setPending({ kind: 'partner', id: p.organization_id, title: p.organization })}>{t('admin.review')}</button>
+                </div>
               </li>
             ))}
           </ul>
@@ -70,9 +72,9 @@ export function PartnerReview() {
         {offers.length === 0 ? <EmptyState title={t('admin.queueEmpty')} /> : (
           <ul className="divide-y divide-biz-border">
             {offers.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-biz-text">{o.organization} — {o.name}</p>
+              <li key={o.id} className="biz-action-row">
+                <div className="biz-action-row-main min-w-0">
+                  <p className="text-sm font-bold text-biz-text">{o.organization} — {o.name}</p>
                   <p className="whitespace-pre-line text-xs text-biz-text-2">{o.description}</p>
                   <p className="text-xs text-biz-muted">
                     {t(`partners.category.${o.category}`)}
@@ -82,7 +84,9 @@ export function PartnerReview() {
                   </p>
                   {o.image_url && <img src={o.image_url} alt="" className="mt-2 h-16 w-28 rounded border border-biz-border object-cover" decoding="async" />}
                 </div>
-                <button type="button" className="biz-btn" onClick={() => setPending({ kind: 'offer', id: o.id, title: o.name })}>{t('admin.review')}</button>
+                <div className="biz-action-row-actions">
+                  <button type="button" className="biz-btn" onClick={() => setPending({ kind: 'offer', id: o.id, title: o.name })}>{t('admin.review')}</button>
+                </div>
               </li>
             ))}
           </ul>

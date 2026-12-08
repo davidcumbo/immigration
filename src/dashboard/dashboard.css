@@ -310,10 +310,22 @@ a.dash-tile:active { transform: scale(0.97); }
 /* A button's words stay on one line (the title and description beside it give way, not the button). */
 .dash-btn { white-space: nowrap; }
 .dash-row-actions { display: flex; flex: none; align-items: center; gap: 6px; }
-/* A row whose actions are words: they go under the text when the row is too narrow for both. */
-.dash-row--wrap { flex-wrap: wrap; }
-.dash-row--wrap > .dash-row-main { flex: 1 1 280px; }
-.dash-row--wrap > .dash-row-actions { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; }
+/* A row whose actions are words: the copy keeps the full width; Approve / Reject sit under it
+   (same rule as reloc-row--stack — side buttons must not squeeze a description into a thin column). */
+.dash-row--wrap, .dash-row--stack {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.dash-row--wrap > .dash-row-main, .dash-row--stack > .dash-row-main { flex: 1 1 100%; min-width: 0; }
+.dash-row--wrap > .dash-row-actions, .dash-row--stack > .dash-row-actions {
+  flex: 1 1 auto; flex-wrap: wrap; gap: 6px; width: 100%; max-width: 100%;
+}
+.dash-row--wrap > .dash-row-main > .dash-row-title,
+.dash-row--stack > .dash-row-main > .dash-row-title,
+.dash-row--wrap > .dash-row-main > .dash-row-desc,
+.dash-row--stack > .dash-row-main > .dash-row-desc {
+  white-space: normal; overflow: visible; text-overflow: unset; overflow-wrap: anywhere;
+}
 /* Forms (an article, a scholarship, a credit grant…): labelled fields in two columns, one on a phone;
    a dialog's title and its buttons. */
 .dash-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }

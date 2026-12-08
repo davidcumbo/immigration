@@ -264,6 +264,27 @@ body {
     padding-bottom: 0.45rem;
     box-sizing: border-box;
   }
+  /* Invite / review / account rows: copy full width, Aceitar / Recusar / Review under it
+     (same cramped-button rule as reloc-row--stack). */
+  .biz-action-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+  .biz-action-row-main { min-width: 0; }
+  .biz-action-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .biz-action-row-actions > :is(.biz-btn, .biz-btn-primary, a.biz-btn, a.biz-btn-primary) {
+    flex: 1 1 auto;
+    min-width: min(100%, 9rem);
+    justify-content: center;
+  }
   /* Phone: any icon+label biz button is icon-only — card wrap or a tight
      PageHeader row would otherwise stretch the pill. Text-only buttons
      (no svg) keep their words; opt out with biz-btn--keep-label. */

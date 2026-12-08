@@ -34,18 +34,18 @@ export function PendingInvitations() {
       <ErrorNote message={error} />
       <ul className="divide-y divide-biz-border">
         {invitations.map((invitation) => (
-          <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div className="flex min-w-0 items-start gap-3">
+          <li key={invitation.id} className="biz-action-row">
+            <div className="biz-action-row-main flex min-w-0 items-start gap-3">
               <Mail className="mt-0.5 h-4 w-4 shrink-0 text-biz-accent-text" aria-hidden="true" />
               <div className="min-w-0">
-                <p className="truncate font-bold text-biz-text">{invitation.organization_name}</p>
+                <p className="font-bold text-biz-text">{invitation.organization_name}</p>
                 <p className="text-xs text-biz-muted">
                   {t('invitations.detail', { role: roleLabel(invitation.role), date: formatDate(invitation.expires_at) })}
                   {invitation.invited_by ? ` · ${t('invitations.by', { name: invitation.invited_by })}` : ''}
                 </p>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="biz-action-row-actions">
               <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => respond(invitation.id, false)}>{t('invitations.decline')}</button>
               <button type="button" className="biz-btn-primary" disabled={busy !== null} onClick={() => respond(invitation.id, true)}>{t('invitations.accept')}</button>
             </div>

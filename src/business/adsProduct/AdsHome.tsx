@@ -83,9 +83,9 @@ export function AdsHome() {
         ) : (
           <ul className="divide-y divide-biz-border">
             {accounts.map((account) => (
-              <li key={account.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold text-biz-text">{account.name}</p>
+              <li key={account.id} className="biz-action-row">
+                <div className="biz-action-row-main min-w-0">
+                  <p className="font-bold text-biz-text">{account.name}</p>
                   <p className="text-xs text-biz-muted">
                     {t('ads.activeCampaigns', { count: account.active_campaigns })} · {t('ads.spendMonth', { amount: formatMoney(account.spend_month_cents, account.currency) })}
                   </p>
@@ -93,14 +93,14 @@ export function AdsHome() {
                     {account.my_role ? t('ads.yourRole', { role: t(`ads.role.${account.my_role}`) }) : t('ads.noAdsAccess')}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="biz-action-row-actions">
                   {account.my_role && (
-                    <a href={safeExternalHref(adsAccountUrl(account.id))} target="_blank" rel="noopener noreferrer" className="biz-btn h-8">
+                    <a href={safeExternalHref(adsAccountUrl(account.id))} target="_blank" rel="noopener noreferrer" className="biz-btn h-8 biz-btn--keep-label">
                       {t('ads.openAccount')}<ExternalLink className="h-4 w-4" aria-hidden="true" />
                     </a>
                   )}
                   {(isOwner || account.my_role === 'OWNER') && (
-                    <button type="button" className="biz-btn h-8" disabled={busy}
+                    <button type="button" className="biz-btn h-8 biz-btn--keep-label" disabled={busy}
                       onClick={() => { if (window.confirm(t('ads.unlinkConfirm', { name: account.name }))) void act(() => rpc('business_ads_unlink_account', { p_org_id: organization.id, p_account_id: account.id })); }}>
                       <Unlink className="h-4 w-4" aria-hidden="true" />{t('ads.unlink')}
                     </button>

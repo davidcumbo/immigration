@@ -43,30 +43,34 @@ export function SuggestedCommunityCard({ community, compact = false, borderless 
   const target = `/chat-group/${encodeURIComponent(community.id)}`;
   if (compact) {
     return (
-      <li ref={cardRef} className="suggestion-card suggestion-card--row flex min-w-0 items-center gap-2 py-4 sm:gap-3">
-        <Link to={target} onClick={open} aria-label={community.name}
-          className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-2">
-          {imageUrl && failedImage !== imageUrl
-            ? <img src={mediaSrc(imageUrl)} srcSet={flagCode ? `https://flagcdn.com/w320/${flagCode}.png 2x` : undefined} alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={() => setFailedImage(imageUrl)} />
-            : community.flag ? <span aria-hidden="true" className="max-w-full text-3xl leading-none">{community.flag}</span>
-            : <Users size={28} className="text-muted-foreground" />}
-        </Link>
-        <Link to={target} onClick={open} className="min-w-0 flex-1">
-          <p className="truncate text-[length:calc(clamp(0.75rem,3.3vw,0.875rem)*var(--a11y-text,1))] font-bold leading-tight text-foreground sm:text-base">{community.name}</p>
-          {community.members !== null && <p className="mt-1 truncate text-[length:calc(clamp(0.625rem,2.8vw,0.75rem)*var(--a11y-text,1))] leading-tight text-muted-foreground sm:text-xs">{formatCount(community.members, language)} {t('members')}</p>}
-          <p className="mt-1 truncate text-[length:calc(clamp(0.625rem,2.8vw,0.75rem)*var(--a11y-text,1))] leading-tight text-muted-foreground sm:text-xs">{reason}</p>
-        </Link>
-        <button type="button" onClick={() => actions.onJoin(community.id)} disabled={actions.busy} data-guide="community-join"
-          aria-label={`${t('communitySuggestionJoin')}: ${community.name}`}
-          className="suggestion-card-action flex min-h-10 w-[clamp(5.5rem,25vw,7rem)] min-w-0 max-w-full shrink-0 items-center justify-center gap-1 rounded-lg border-0 bg-accent px-1 text-[length:calc(clamp(0.625rem,2.6vw,0.6875rem)*var(--a11y-text,1))] font-bold tracking-normal text-black hover:bg-accent-hover disabled:opacity-50 sm:w-auto sm:px-3 sm:text-sm">
-          {actions.joiningId === community.id && <Loader2 size={16} className="shrink-0 animate-spin" />}
-          <span className="min-w-0">{t('communitySuggestionJoin')}</span>
-        </button>
-        <button type="button" onClick={() => actions.onDismiss(community.id)} disabled={actions.busy}
-          aria-label={`${t('communitySuggestionDismiss')}: ${community.name}`}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground disabled:opacity-50">
-          {actions.dismissingId === community.id ? <Loader2 size={18} className="animate-spin" /> : <X size={18} />}
-        </button>
+      <li ref={cardRef} className="suggestion-card suggestion-card--row flex min-w-0 flex-col gap-2 py-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Link to={target} onClick={open} aria-label={community.name}
+            className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-2">
+            {imageUrl && failedImage !== imageUrl
+              ? <img src={mediaSrc(imageUrl)} srcSet={flagCode ? `https://flagcdn.com/w320/${flagCode}.png 2x` : undefined} alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={() => setFailedImage(imageUrl)} />
+              : community.flag ? <span aria-hidden="true" className="max-w-full text-3xl leading-none">{community.flag}</span>
+              : <Users size={28} className="text-muted-foreground" />}
+          </Link>
+          <Link to={target} onClick={open} className="min-w-0 flex-1">
+            <p className="text-[length:calc(clamp(0.75rem,3.3vw,0.875rem)*var(--a11y-text,1))] font-bold leading-tight text-foreground sm:text-base">{community.name}</p>
+            {community.members !== null && <p className="mt-1 text-[length:calc(clamp(0.625rem,2.8vw,0.75rem)*var(--a11y-text,1))] leading-tight text-muted-foreground sm:text-xs">{formatCount(community.members, language)} {t('members')}</p>}
+            <p className="mt-1 text-[length:calc(clamp(0.625rem,2.8vw,0.75rem)*var(--a11y-text,1))] leading-snug text-muted-foreground sm:text-xs">{reason}</p>
+          </Link>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => actions.onJoin(community.id)} disabled={actions.busy} data-guide="community-join"
+            aria-label={`${t('communitySuggestionJoin')}: ${community.name}`}
+            className="suggestion-card-action flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border-0 bg-accent px-2 text-[length:calc(clamp(0.625rem,2.6vw,0.6875rem)*var(--a11y-text,1))] font-bold tracking-normal text-black hover:bg-accent-hover disabled:opacity-50 sm:flex-none sm:px-3 sm:text-sm">
+            {actions.joiningId === community.id && <Loader2 size={16} className="shrink-0 animate-spin" />}
+            <span className="min-w-0">{t('communitySuggestionJoin')}</span>
+          </button>
+          <button type="button" onClick={() => actions.onDismiss(community.id)} disabled={actions.busy}
+            aria-label={`${t('communitySuggestionDismiss')}: ${community.name}`}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground disabled:opacity-50">
+            {actions.dismissingId === community.id ? <Loader2 size={18} className="animate-spin" /> : <X size={18} />}
+          </button>
+        </div>
       </li>
     );
   }

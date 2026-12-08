@@ -170,45 +170,45 @@ export function CryptoWalletsSection({ canManage }: { canManage: boolean }) {
                       <CryptoQrFrame asset={network.qr_asset} label={`${asset.symbol} / ${network.name}`} />
                       <div className={cn('dash-row-main', !network.is_active && 'fin-off')}>
                         <span className="dash-row-title">{asset.symbol} / {network.name}</span>
-                        <span className="flex items-start gap-2">
-                          <span className="fin-mono min-w-0 break-all">{network.address}</span>
-                          <button
-                            type="button"
-                            className="dash-btn shrink-0"
-                            aria-label={t('payCryptoCopy') || 'Copiar endereço'}
-                            onClick={() => {
-                              navigator.clipboard?.writeText(network.address)
-                                .then(() => addToast(t('payCryptoCopied') || 'Endereço copiado.', 'success'))
-                                .catch(() => addToast(t('payCryptoCopyFailed') || 'Não foi possível copiar o endereço.', 'error'));
-                            }}
-                          >
-                            <Copy size={14} aria-hidden="true" /> {t('payCryptoCopy') || 'Copiar endereço'}
-                          </button>
-                        </span>
+                        <span className="fin-mono min-w-0 break-all">{network.address}</span>
                       </div>
-                      {canManage && (
-                        <div className="dash-row-actions">
-                          <button
-                            type="button"
-                            className="dash-btn"
-                            onClick={() => setNetworkForm({
-                              id: network.id,
-                              assetId: network.asset_id,
-                              name: network.name,
-                              chainKind: isCryptoChainKind(network.chain_kind) ? network.chain_kind : 'evm',
-                              address: network.address,
-                              qrAsset: network.qr_asset ?? '',
-                            })}
-                          >
-                            <Pencil size={14} aria-hidden="true" /> {t('finEdit') || 'Editar'}
-                          </button>
-                          <GateButton
-                            label={network.is_active ? (t('finDeactivate') || 'Desativar') : (t('finActivate') || 'Ativar')}
-                            saving={saving}
-                            onConfirm={(code) => toggleNetwork(network, code)}
-                          />
-                        </div>
-                      )}
+                      <div className="dash-row-actions">
+                        <button
+                          type="button"
+                          className="dash-btn"
+                          aria-label={t('payCryptoCopy') || 'Copiar endereço'}
+                          onClick={() => {
+                            navigator.clipboard?.writeText(network.address)
+                              .then(() => addToast(t('payCryptoCopied') || 'Endereço copiado.', 'success'))
+                              .catch(() => addToast(t('payCryptoCopyFailed') || 'Não foi possível copiar o endereço.', 'error'));
+                          }}
+                        >
+                          <Copy size={14} aria-hidden="true" /> {t('payCryptoCopy') || 'Copiar endereço'}
+                        </button>
+                        {canManage && (
+                          <>
+                            <button
+                              type="button"
+                              className="dash-btn"
+                              onClick={() => setNetworkForm({
+                                id: network.id,
+                                assetId: network.asset_id,
+                                name: network.name,
+                                chainKind: isCryptoChainKind(network.chain_kind) ? network.chain_kind : 'evm',
+                                address: network.address,
+                                qrAsset: network.qr_asset ?? '',
+                              })}
+                            >
+                              <Pencil size={14} aria-hidden="true" /> {t('finEdit') || 'Editar'}
+                            </button>
+                            <GateButton
+                              label={network.is_active ? (t('finDeactivate') || 'Desativar') : (t('finActivate') || 'Ativar')}
+                              saving={saving}
+                              onConfirm={(code) => toggleNetwork(network, code)}
+                            />
+                          </>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
