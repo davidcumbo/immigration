@@ -568,7 +568,7 @@ export function Feed() {
       >
       <StoriesCoverflow />
       <div className={HOME_FEED_LAYOUT.sheet}>
-      {/* Mode bar + black mate share the same 22px curve/height (casamento with the feed top). */}
+      {/* Black top band (curved) + mode bar inside — same height/curve (casamento). */}
       <div className={HOME_FEED_LAYOUT.sheetTop}>
         <div className={HOME_FEED_LAYOUT.modeBar}>
           <AnimatePresence initial={false}>

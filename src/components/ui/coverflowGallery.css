@@ -231,13 +231,15 @@
   width: 100%;
   /* Shared with Destinos country sheet (`country-globe-sheet`). */
   --home-sheet-radius: 22px;
+  /* Inset so the black top band’s curved extremities stay visible beside the bar. */
+  --home-bar-inset: 10px;
 }
 :is(#root, body) .home-feed-sheet {
   position: relative;
   z-index: 10;
   /* Same peek overlap as `.country-globe-sheet--peek .country-globe-sheet-body`. */
   margin-top: -3.75rem;
-  /* Top extremities = same curve token as the mode bar (casamento). */
+  /* Outer black silhouette over stories — same curve as the bar (casamento). */
   border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
   background: var(--color-background, #000);
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
@@ -246,24 +248,26 @@
   min-height: 100dvh;
 }
 /*
- * Black mate behind the mode bar — same height as the bar (wraps it) and the
- * exact same 22px curve on every corner, so the feed black is never a straight
- * cut at the top. In flow only (never sticky — would cover posts).
+ * Visible black top of the feed — same height as the mode bar (wraps it), top
+ * extremities curved with the same 22px as the bar. Side inset keeps that black
+ * curve readable instead of painting the bar edge-to-edge over it.
+ * In flow only (never sticky — would cover posts).
  */
 :is(#root, body) .home-feed-sheet-top {
   position: relative;
   z-index: 2;
   width: 100%;
   margin: 0;
-  padding: 0;
+  padding: 0 var(--home-bar-inset);
+  box-sizing: border-box;
   border: 0;
   background: var(--color-background, #000);
-  border-radius: var(--home-sheet-radius);
+  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
   overflow: hidden;
 }
 /*
- * Mode bar — solid card colour, same curve as the black mate (casamento).
- * No grabber handle: padding stays at the control row only so the bar stays thin.
+ * Mode bar — card colour, top curve matches the black band; bottom open into
+ * the feed black so chrome and canvas stay one joined sheet.
  */
 :is(#root, body) .home-feed-mode-bar {
   position: relative;
@@ -272,10 +276,8 @@
   max-width: none;
   margin: 0;
   border: 0;
-  /* Identical radius to `.home-feed-sheet-top` / sheet top extremities. */
-  border-radius: var(--home-sheet-radius);
+  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
   padding: 0;
-  /* Platform card fill — follows each theme/mode (`--color-surface` / `.ui-card`). */
   background: var(--color-surface, #0a0a0b);
   box-shadow: none;
   -webkit-backdrop-filter: none;
@@ -286,18 +288,14 @@
   content: none !important;
   display: none !important;
 }
-/*
- * Feed page black rises into the bar’s bottom curve — not a straight seam under the bar.
- * padding-top restores content so posts are not covered.
- */
+/* Continuous black feed under the bar — no straight seam, no nest overlay. */
 :is(#root, body) .home-feed-sheet-top + .home-feed-page,
 :is(#root, body) .home-feed-sheet > .home-feed-page {
   position: relative;
   z-index: 1;
-  margin-top: calc(-1 * var(--home-sheet-radius));
-  padding-top: var(--home-sheet-radius);
+  margin-top: 0;
+  padding-top: 0;
   background: var(--color-background, #000);
-  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
 }
 
 /* Idle collapse (StoriesCoverflow → StoriesStripFrame): same heights as the empty strip, soft
