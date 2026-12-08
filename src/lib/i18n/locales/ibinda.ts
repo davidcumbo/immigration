@@ -1,4 +1,5 @@
 // GENERATED FILE — machine-assisted translation from English.
+// Human review welcome; key set must stay identical across locales.
 
 const ibinda: Record<string, string> = {
   "adsMenuTitle": "Bima ya anúncio",
