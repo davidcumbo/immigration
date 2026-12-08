@@ -4,6 +4,7 @@ import { Lock, ArrowRight, Loader2, Info, CheckCircle2, Globe } from 'lucide-rea
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { useLanguage, Language } from '../lib/LanguageContext';
+import { LANGUAGE_REGISTRY } from '../lib/i18n/languageRegistry';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
@@ -19,13 +20,9 @@ export function ResetPassword() {
   const { addToast } = useToast();
   const navigate = useNavigate();
 
-  const languages: { code: Language; label: string; flag: string }[] = [
-    { code: 'en', label: 'English', flag: '🇺🇸' },
-    { code: 'pt', label: 'Português', flag: '🇵🇹' },
-    { code: 'fr', label: 'Français', flag: '🇫🇷' },
-    { code: 'es', label: 'Español', flag: '🇪🇸' },
-    { code: 'sw', label: 'Kiswahili', flag: '🇹🇿' },
-  ];
+  const languages: { code: Language; label: string }[] = LANGUAGE_REGISTRY
+    .filter((entry) => entry.availability === 'available')
+    .map((entry) => ({ code: entry.id as Language, label: entry.nativeName }));
 
   useEffect(() => {
     // Supabase handles the recovery token in the URL automatically.
@@ -113,7 +110,6 @@ export function ResetPassword() {
                       language === lang.code ? "text-accent bg-accent/10" : "text-muted-foreground"
                     )}
                   >
-                    <span className="text-base">{lang.flag}</span>
                     <span className="font-bold tracking-tight">{lang.label}</span>
                   </button>
                 ))}

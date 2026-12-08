@@ -38,6 +38,8 @@ export function useCommunityData() {
           id: group.id,
           name: group.name,
           country_code: group.country_code,
+          host_country_code: group.host_country_code,
+          category: group.category,
           flag: group.flag,
           member_count: group.members_count || 0
         });

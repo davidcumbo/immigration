@@ -70,13 +70,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
     navigate(segments.length > 1 ? `/${segments.slice(0, -1).join('/')}` : '/');
   };
 
-  const languages: { code: Language; label: string; flag: string }[] = [
-    { code: 'en', label: 'English', flag: '🇺🇸' },
-    { code: 'pt', label: 'Português', flag: '🇵🇹' },
-    { code: 'fr', label: 'Français', flag: '🇫🇷' },
-    { code: 'es', label: 'Español', flag: '🇪🇸' },
-    { code: 'sw', label: 'Kiswahili', flag: '🇹🇿' },
-  ];
+  // Language switcher lives in ControlCenter via SUPPORTED_LANGUAGES / languageRegistry.
 
   // `dark:bg-background` (pure black) instead of the surface grey: in dark mode the
   // header reads as part of the same black canvas as the page, like the Shorts player.

@@ -10,7 +10,11 @@
  * `**bold**` and `[label](target)`, where target is a page of this site or a contact address.
  */
 
-/** The languages of the app (src/lib/i18n/language.ts; a test keeps the two lists equal). */
+/**
+ * Institutional-page languages — the delivery catalogue (pt/en/fr/es/sw).
+ * UI can offer more locales; African/Arabic tags map here via `toLang` /
+ * `deliveryLanguage` so legal copy stays in the country's official language.
+ */
 export type Lang = 'pt' | 'en' | 'fr' | 'es' | 'sw';
 export const LANGS: readonly Lang[] = ['pt', 'en', 'fr', 'es', 'sw'];
 

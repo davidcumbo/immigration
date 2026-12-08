@@ -30,6 +30,27 @@ export function localeTag(language: string): string {
   return getLanguageEntry(language)?.intlTag ?? 'en-GB';
 }
 
+/**
+ * Related BCP-47 / ISO tags the device may report that map onto a registry id.
+ * Primary tags that already match a registry id (ln, ha, zu, …) need no entry.
+ */
+const BROWSER_LANGUAGE_ALIASES: Readonly<Record<string, Language>> = {
+  // Fulfulde / Pulaar family → ff
+  fuv: 'ff',
+  ffm: 'ff',
+  fuc: 'ff',
+  fue: 'ff',
+  fuf: 'ff',
+  // Tamazight / Berber family → zgh
+  tzm: 'zgh',
+  shi: 'zgh',
+  rif: 'zgh',
+  // Kikongo variants
+  kwy: 'kg',
+  // Modern Standard Arabic tag → ar
+  arb: 'ar',
+};
+
 export function detectBrowserLanguage(): Language {
   if (typeof navigator === 'undefined') return 'en';
   const candidates = navigator.languages?.length
@@ -37,8 +58,11 @@ export function detectBrowserLanguage(): Language {
     : [navigator.language];
   for (const candidate of candidates) {
     if (!candidate) continue;
-    const primary = candidate.split('-')[0].toLowerCase();
+    const normalized = candidate.toLowerCase().replace('_', '-');
+    const primary = normalized.split('-')[0];
     if (isAvailableLanguage(primary)) return primary as Language;
+    const aliased = BROWSER_LANGUAGE_ALIASES[primary];
+    if (aliased && isAvailableLanguage(aliased)) return aliased;
   }
   return 'en';
 }

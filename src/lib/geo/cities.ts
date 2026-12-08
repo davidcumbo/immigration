@@ -13,14 +13,11 @@
 
 import type { GeoCity, GeoCityRow, GeoLanguage } from './types';
 import { platformUrl } from '../platform';
+import { normalizeGeoText } from './normalize';
+
+export { normalizeGeoText } from './normalize';
 
 export const GEO_CITIES_BASE = '/geo/v1/cities';
-
-/** Must stay identical to normalizeGeoText in scripts/generate-geo-reference.mjs. */
-export function normalizeGeoText(value: string): string {
-  return value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ').trim();
-}
 
 interface CityFile {
   v: number;

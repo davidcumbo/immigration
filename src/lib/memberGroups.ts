@@ -7,13 +7,15 @@ import { supabase } from './supabase';
  * (community_groups' own policy decides) before the limit is applied, so a hidden group never
  * takes a place in the list.
  */
-const MEMBER_GROUP_SELECT = 'group:community_groups!group_members_group_id_fkey!inner(id, name, flag, host_country_code, system_key)';
+const MEMBER_GROUP_SELECT = 'group:community_groups!group_members_group_id_fkey!inner(id, name, flag, host_country_code, country_code, category, system_key)';
 
 export interface MemberGroup {
   id: string;
   name: string;
   flag: string | null;
   host_country_code: string | null;
+  country_code?: string | null;
+  category?: string | null;
   system_key?: string | null;
 }
 
@@ -31,6 +33,8 @@ export async function fetchMemberGroups(userId: string, limit?: number): Promise
       name: group.name,
       flag: group.flag,
       host_country_code: group.host_country_code,
+      country_code: group.country_code,
+      category: group.category,
       system_key: group.system_key,
     });
   }

@@ -94,4 +94,23 @@ describe('language resolution', () => {
   it('detects a supported language from the browser', () => {
     expect(SUPPORTED_LANGUAGES).toContain(detectBrowserLanguage());
   });
+
+  it('maps related device tags onto African registry ids', () => {
+    const original = navigator.languages;
+    Object.defineProperty(navigator, 'languages', {
+      configurable: true,
+      get: () => ['fuv-NG', 'en-US'],
+    });
+    expect(detectBrowserLanguage()).toBe('ff');
+    Object.defineProperty(navigator, 'languages', {
+      configurable: true,
+      get: () => ['tzm-MA'],
+    });
+    expect(detectBrowserLanguage()).toBe('zgh');
+    Object.defineProperty(navigator, 'languages', {
+      configurable: true,
+      get: () => original,
+    });
+  });
 });
+

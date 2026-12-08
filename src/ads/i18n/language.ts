@@ -12,6 +12,8 @@
  * advertiser makes in Ads itself — see `resolveInitialAdsLanguage`.
  */
 
+import { mappedDeliveryLanguage } from '../../lib/i18n/officialLanguageFallback';
+
 /** Kiswahili ('sw') is standard Swahili (Kiswahili sanifu), the form used across East Africa. */
 export type AdsLanguage = 'en' | 'pt' | 'es' | 'fr' | 'sw';
 
@@ -40,12 +42,21 @@ export function isAdsLanguage(value: unknown): value is AdsLanguage {
   return typeof value === 'string' && (ADS_LANGUAGES as readonly string[]).includes(value);
 }
 
+/** Accept a catalogue tag, or map an African / Arabic UI tag onto the Ads catalogue. */
+function resolveAdsLanguageTag(value: string | null | undefined): AdsLanguage | null {
+  if (!value) return null;
+  if (isAdsLanguage(value)) return value;
+  const mapped = mappedDeliveryLanguage(value);
+  return isAdsLanguage(mapped) ? mapped : null;
+}
+
 export function detectBrowserLanguage(): AdsLanguage {
   if (typeof navigator === 'undefined') return 'en';
   const candidates = navigator.languages?.length ? navigator.languages : [navigator.language];
   for (const candidate of candidates) {
-    const primary = candidate?.split('-')[0].toLowerCase();
-    if (isAdsLanguage(primary)) return primary;
+    const primary = candidate?.split(/[-_]/)[0]?.toLowerCase();
+    const resolved = resolveAdsLanguageTag(primary);
+    if (resolved) return resolved;
   }
   return 'en';
 }
@@ -86,8 +97,8 @@ export function resolveInitialAdsLanguage(search: string = typeof window === 'un
   const source = read(SOURCE_KEY);
   if (source === 'explicit' && isAdsLanguage(stored)) return stored;
 
-  const carried = new URLSearchParams(search).get('lang');
-  if (isAdsLanguage(carried)) {
+  const carried = resolveAdsLanguageTag(new URLSearchParams(search).get('lang'));
+  if (carried) {
     write(carried, 'inherited');
     return carried;
   }

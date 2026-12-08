@@ -7,6 +7,7 @@ import { Avatar } from '../Avatar';
 import { Skeleton } from '../ui/Skeleton';
 import { fill, type CountryGuideText } from '../../lib/countryGuide';
 import { formatCount } from '../../lib/formatCount';
+import { communityGroupDisplayName } from '../../lib/communityGroupLabel';
 import '../ui/listRows.css';
 
 interface CommunityGroupRow {
@@ -14,6 +15,9 @@ interface CommunityGroupRow {
   name: string;
   flag?: string | null;
   member_count?: number | null;
+  country_code?: string | null;
+  host_country_code?: string | null;
+  category?: string | null;
 }
 
 /**
@@ -93,16 +97,17 @@ export function CountryCommunity({ code, countryName, text }: { code: string; co
       <ul className="ui-card" aria-label={fill(text.communityGroupsOf, { country: countryName })}>
         {groups.map((group) => {
           const mine = myGroupIds.has(group.id);
+          const groupTitle = communityGroupDisplayName(group, language, t);
           return (
             <li key={group.id} className="ui-list-row" data-testid="country-community-group">
               <span className="my-group-flag" aria-hidden="true">{group.flag || '🌍'}</span>
               <span className="ui-list-main">
-                <span className="ui-list-title">{group.name}</span>
+                <span className="ui-list-title">{groupTitle}</span>
                 <span className="ui-list-desc flex items-center gap-1"><Users size={12} className="shrink-0" aria-hidden="true" /> {membersLabel(Number(group.member_count || 0))}</span>
               </span>
               <button
                 type="button"
-                onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
+                onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: groupTitle } })}
                 data-guide="country-group-enter"
                 aria-label={mine ? (t('groupOpen') || 'Abrir') : t('enterGroup')}
                 className={mine ? 'ui-pill' : 'ui-pill ui-pill--primary'}

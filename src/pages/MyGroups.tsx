@@ -12,12 +12,13 @@ import { PageHeader } from '../components/ui/PageHeader';
 import '../components/ui/listRows.css';
 import { UiEmptyState } from '../components/ui/Surface';
 import { fetchMemberGroups, type MemberGroup } from '../lib/memberGroups';
+import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 
-/** Columns this page shows — destination country is no longer used for layout. */
-const MY_GROUP_COLUMNS = 'id, name, flag, system_key';
+/** Columns this page shows — include codes so titles can localize without a second read. */
+const MY_GROUP_COLUMNS = 'id, name, flag, host_country_code, country_code, category, system_key';
 
 export default function MyGroups() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [showSearch, setShowSearch] = React.useState(false);
@@ -124,8 +125,11 @@ export default function MyGroups() {
     });
     const query = searchQuery.trim().toLowerCase();
     if (!query) return sorted;
-    return sorted.filter((group) => group.name.toLowerCase().includes(query));
-  }, [groups, pinnedIds, searchQuery]);
+    return sorted.filter((group) => {
+      const title = communityGroupDisplayName(group, language, t).toLowerCase();
+      return title.includes(query) || group.name.toLowerCase().includes(query);
+    });
+  }, [groups, pinnedIds, searchQuery, language, t]);
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-20">
@@ -192,17 +196,18 @@ export default function MyGroups() {
             {visibleGroups.map((group) => {
               const isPinned = pinnedIds.includes(group.id);
               const pinLabel = isPinned ? 'Desfixar grupo' : 'Fixar grupo no topo (máx 4)';
+              const groupTitle = communityGroupDisplayName(group, language, t);
               return (
                 <Link
                   key={group.id}
                   to={`/chat-group/${group.id}`}
-                  state={{ name: group.name }}
+                  state={{ name: groupTitle }}
                   data-testid="my-group-card"
                   className="ui-list-row"
                 >
                   <span className="my-group-flag" aria-hidden="true">{group.flag || '🌍'}</span>
                   <span className="ui-list-main">
-                    <span className="ui-list-title">{group.name}</span>
+                    <span className="ui-list-title">{groupTitle}</span>
                     <span className={cn('ui-list-desc flex items-center gap-1.5', isPinned && 'text-accent')}>
                       {isPinned ? <Pin size={12} className="shrink-0" /> : <MessageSquare size={12} className="shrink-0" />}
                       <span className="truncate">{isPinned ? t('pinned') : t('clickToChat')}</span>

@@ -21,6 +21,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { formatCount } from '../lib/formatCount';
 import { useLanguage } from '../lib/LanguageContext';
+import { spokenLanguageLabel } from '../lib/spokenLanguageLabel';
+import { localizedCityCountry, localizedCountryName } from '../lib/localizedPlaceName';
+import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { openMessages } from '../lib/desktopMessages';
@@ -1007,7 +1010,7 @@ export function ProfilePage() {
           <div className="min-w-0">
             <p className="text-xs font-semibold text-muted-foreground">{t('currentLocationLabel')}</p>
             <p className="text-sm font-semibold text-foreground">
-              {[profile.current_city, profile.country].filter(Boolean).join(', ')}
+              {localizedCityCountry(profile.current_city, profile.country, language)}
             </p>
           </div>
         </div>
@@ -1019,7 +1022,7 @@ export function ProfilePage() {
           <div className="min-w-0">
             <p className="text-xs font-semibold text-muted-foreground">{t('placeOfOrigin')}</p>
             <p className="text-sm font-semibold text-foreground">
-              {[profile.origin_city, profile.origin_country].filter(Boolean).join(', ')}
+              {localizedCityCountry(profile.origin_city, profile.origin_country, language)}
             </p>
           </div>
         </div>
@@ -1030,7 +1033,7 @@ export function ProfilePage() {
           <Plane size={16} className="text-muted-foreground shrink-0 mt-0.5" />
           <div className="min-w-0">
             <p className="text-xs font-semibold text-muted-foreground">{t('destinationCountry')}</p>
-            <p className="text-sm font-semibold text-foreground">{profile.destination_country}</p>
+            <p className="text-sm font-semibold text-foreground">{localizedCountryName(profile.destination_country, language) || profile.destination_country}</p>
           </div>
         </div>
       )}
@@ -1041,11 +1044,10 @@ export function ProfilePage() {
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-muted-foreground mb-1.5">{t('spokenLanguages')}</p>
             <div className="flex flex-wrap gap-1.5">
-              {/* Stored as display-ready strings (e.g. "Português"), unlike
-                  interests below — never pass these through t(). */}
+              {/* Stored as Portuguese display strings — localize via spokenLanguageLabel. */}
               {profile.spoken_languages.map((lang: string) => (
                 <span key={lang} className="text-xs bg-surface-2 text-muted-foreground px-2 py-0.5 rounded-sm border border-border font-medium">
-                  {lang}
+                  {spokenLanguageLabel(lang, t)}
                 </span>
               ))}
             </div>
@@ -1151,27 +1153,26 @@ export function ProfilePage() {
       {(profile.current_city || profile.country) && (
         <div className="ui-field">
           <span className="ui-field-label ui-field-label--inline">{t('currentLocationLabel')}</span>
-          <p className="ui-row-title">{[profile.current_city, profile.country].filter(Boolean).join(', ')}</p>
+          <p className="ui-row-title">{localizedCityCountry(profile.current_city, profile.country, language)}</p>
         </div>
       )}
       {(profile.origin_city || profile.origin_country) && (
         <div className="ui-field">
           <span className="ui-field-label ui-field-label--inline">{t('placeOfOrigin')}</span>
-          <p className="ui-row-title">{[profile.origin_city, profile.origin_country].filter(Boolean).join(', ')}</p>
+          <p className="ui-row-title">{localizedCityCountry(profile.origin_city, profile.origin_country, language)}</p>
         </div>
       )}
       {profile.destination_country && (
         <div className="ui-field">
           <span className="ui-field-label ui-field-label--inline">{t('destinationCountry')}</span>
-          <p className="ui-row-title">{profile.destination_country}</p>
+          <p className="ui-row-title">{localizedCountryName(profile.destination_country, language) || profile.destination_country}</p>
         </div>
       )}
       {profile.spoken_languages?.length > 0 && (
         <div className="ui-field">
           <span className="ui-field-label ui-field-label--inline">{t('spokenLanguages')}</span>
-          {/* Stored as display-ready strings — never through t(). */}
           <div className="ui-chips">
-            {profile.spoken_languages.map((lang: string) => <span key={lang} className="ui-chip ui-chip--sm">{lang}</span>)}
+            {profile.spoken_languages.map((lang: string) => <span key={lang} className="ui-chip ui-chip--sm">{spokenLanguageLabel(lang, t)}</span>)}
           </div>
         </div>
       )}
@@ -1306,17 +1307,19 @@ export function ProfilePage() {
             <p className="text-sm text-muted-foreground font-semibold">{t('noGroupFound')}</p>
           ) : (
             <div className="divide-y divide-border/50">
-              {userJoinedGroups.map((group: any) => (
-                <Link key={group.id} to={`/chat-group/${group.id}`} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+              {userJoinedGroups.map((group: any) => {
+                const groupTitle = communityGroupDisplayName(group, language, t);
+                return (
+                <Link key={group.id} to={`/chat-group/${group.id}`} state={{ name: groupTitle }} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                   <span className="w-10 h-10 rounded-sm bg-surface-2 border border-border/50 flex items-center justify-center text-sm font-bold text-foreground shrink-0">
-                    {group.flag ? group.flag : group.name?.charAt(0).toUpperCase()}
+                    {group.flag ? group.flag : groupTitle?.charAt(0).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="ui-row-title block truncate">{group.name}</span>
+                    <span className="ui-row-title block truncate">{groupTitle}</span>
                     <span className="text-xs text-muted-foreground font-bold block mt-0.5">{t('activeCommunity')}</span>
                   </span>
                 </Link>
-              ))}
+              );})}
             </div>
           )}
         </div>
@@ -1379,16 +1382,18 @@ export function ProfilePage() {
             <p className="ui-row-desc">{t('noGroupFound')}</p>
           </div>
         ) : (
-          userJoinedGroups.map((group: any) => (
-            <Link key={group.id} to={`/chat-group/${group.id}`} className="ui-row ui-row--media">
-              <span className="ui-row-thumb">{group.flag ? group.flag : group.name?.charAt(0).toUpperCase()}</span>
+          userJoinedGroups.map((group: any) => {
+            const groupTitle = communityGroupDisplayName(group, language, t);
+            return (
+            <Link key={group.id} to={`/chat-group/${group.id}`} state={{ name: groupTitle }} className="ui-row ui-row--media">
+              <span className="ui-row-thumb">{group.flag ? group.flag : groupTitle?.charAt(0).toUpperCase()}</span>
               <span className="min-w-0">
-                <span className="ui-row-title block truncate">{group.name}</span>
+                <span className="ui-row-title block truncate">{groupTitle}</span>
                 <span className="ui-row-desc block">{t('activeCommunity')}</span>
               </span>
               <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
             </Link>
-          ))
+          );})
         )}
         <Link to="/my-groups" className="ui-row">
           <span className="ui-row-title">{t('viewAllPlural')}</span>

@@ -50,6 +50,16 @@ describe('resolveInitialBusinessLanguage', () => {
     browserLanguages('ja-JP');
     expect(resolveInitialBusinessLanguage('?lang=<script>')).toBe('en');
   });
+
+  it('maps African / Arabic UI tags onto the Business catalogue (device + handoff)', () => {
+    browserLanguages('ln-CD', 'de-DE');
+    expect(resolveInitialBusinessLanguage('')).toBe('fr');
+    window.localStorage.clear();
+    browserLanguages('ja-JP');
+    expect(resolveInitialBusinessLanguage('?lang=umb')).toBe('pt');
+    window.localStorage.clear();
+    expect(resolveInitialBusinessLanguage('?lang=zu')).toBe('en');
+  });
 });
 
 describe('Kiswahili', () => {

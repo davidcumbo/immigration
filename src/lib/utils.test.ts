@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cn, getExternalVideoId, getExternalVideoEmbedUrl, extractExternalVideoUrl } from './utils';
+import { cn, formatRelativeTime, getExternalVideoId, getExternalVideoEmbedUrl, extractExternalVideoUrl } from './utils';
 
 describe('cn', () => {
   it('joins class names', () => {
@@ -45,5 +45,14 @@ describe('extractExternalVideoUrl', () => {
   });
   it('returns null when there is no video link', () => {
     expect(extractExternalVideoUrl('no links here at all')).toBeNull();
+  });
+});
+
+describe('formatRelativeTime', () => {
+  it('maps African UI languages onto the catalogue (Lingala → French copy)', () => {
+    const recent = new Date(Date.now() - 5_000).toISOString();
+    expect(formatRelativeTime(recent, 'ln')).toBe("à l'instant");
+    expect(formatRelativeTime(recent, 'umb')).toBe('agora mesmo');
+    expect(formatRelativeTime(recent, 'zu')).toBe('just now');
   });
 });

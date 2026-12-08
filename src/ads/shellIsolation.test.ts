@@ -116,6 +116,8 @@ describe('module graph isolation', () => {
       'src/surface.ts',
       'src/lib/adsDestination.ts',
       'src/lib/adsHandoff.ts',
+      // Catalogue language for Ads handoff / browser fallback (African UI → en/pt/fr/es/sw).
+      'src/lib/i18n/officialLanguageFallback.ts',
       'src/lib/bootSplash.ts',
       // Framework-free visual helpers, independent of all product shells.
       'src/lib/motion.ts',

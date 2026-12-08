@@ -8,8 +8,9 @@
  * (display reads the Portuguese name the database keeps in step).
  */
 
+import { officialGeoLanguage } from '../i18n/officialLanguageFallback';
 import { GEO_COUNTRIES } from './countries.generated';
-import { normalizeGeoText } from './cities';
+import { normalizeGeoText } from './normalize';
 import type { GeoContinent, GeoCountry, GeoLanguage } from './types';
 
 export const GEO_CONTINENTS: readonly GeoContinent[] = ['africa', 'america', 'asia', 'europe', 'oceania'];
@@ -21,9 +22,12 @@ const STORED_CONTINENT: Readonly<Record<string, GeoContinent>> = {
 
 const BY_CODE: ReadonlyMap<string, GeoCountry> = new Map(GEO_COUNTRIES.map((country) => [country.code, country]));
 
+/**
+ * Map the UI language onto a country-name table language (pt/en/es/fr/sw).
+ * African UI locales use that country's official language (Lingala → French, Umbundu → Portuguese, …).
+ */
 export function geoLanguage(language: string | null | undefined): GeoLanguage {
-  const base = String(language ?? '').slice(0, 2).toLowerCase();
-  return base === 'en' || base === 'es' || base === 'fr' || base === 'sw' ? base : 'pt';
+  return officialGeoLanguage(language);
 }
 
 export function countryByCode(code: string | null | undefined): GeoCountry | null {

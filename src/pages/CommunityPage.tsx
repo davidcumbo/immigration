@@ -8,6 +8,7 @@ import { useCommunityData } from '../hooks/queries/useCommunity';
 import { useMyGroupIds } from '../hooks/useMyGroupIds';
 import { Skeleton, CardSkeleton } from '../components/ui/Skeleton';
 import { OTHER_DESTINATION_KEY, getDestinationLabel } from '../lib/communityGeo';
+import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { PageHeader } from '../components/ui/PageHeader';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import '../components/ui/listRows.css';
@@ -56,18 +57,25 @@ export function CommunityPage() {
   const groupsLabel = (count: number) =>
     count === 1 ? t('communityGroupsOne') : t('communityGroupsMany').replace('{count}', formatCount(count, language));
 
-  // A group is shown by its whole name, as the table has it — "Angolanos em Portugal", not
-  // "Angolanos" (the owner, 2026-10-09) — after its flag when it has one.
-  const getSubGroupLabel = (_countryId: string, group: { name: string; country_code: string; flag: string }) =>
-    group.flag ? `${group.flag} ${group.name}` : group.name;
+  // Full localized title (nationality + host / Emigrantes Décisivos), after its flag when it has one.
+  const getSubGroupLabel = (_countryId: string, group: {
+    name: string;
+    country_code?: string | null;
+    host_country_code?: string | null;
+    category?: string | null;
+    flag: string;
+  }) => {
+    const title = communityGroupDisplayName(group, language, t);
+    return group.flag ? `${group.flag} ${title}` : title;
+  };
 
   const countriesWithNames = useMemo(() => {
     if (!data?.countries) return [];
     return data.countries.map(c => ({
       ...c,
-      name: c.id === OTHER_DESTINATION_KEY ? t('otherCommunities') : getDestinationLabel(c.id)
+      name: c.id === OTHER_DESTINATION_KEY ? t('otherCommunities') : getDestinationLabel(c.id, language)
     }));
-  }, [data, t]);
+  }, [data, t, language]);
 
   const groupMatches = (g: any) => {
     const query = searchQuery.trim().toLowerCase();
@@ -80,15 +88,18 @@ export function CommunityPage() {
     return country.subGroups.some(groupMatches);
   };
 
-  const renderGroup = (group: any) => (
+  const renderGroup = (group: any) => {
+    const label = getSubGroupLabel('', group);
+    const title = communityGroupDisplayName(group, language, t);
+    return (
     <div key={group.id} data-testid="community-group-card" className="ui-list-row">
       <span className="ui-list-main">
-        <span className="ui-list-title">{getSubGroupLabel('', group)}</span>
+        <span className="ui-list-title">{label}</span>
         <span className="ui-list-desc flex items-center gap-1"><Users size={12} className="shrink-0" /> {membersLabel(Number(group.member_count || 0))}</span>
       </span>
       <button
         type="button"
-        onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
+        onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: title } })}
         aria-label={myGroupIds.has(group.id) ? (t('groupOpen') || 'Abrir') : t('enterGroup')}
         className={myGroupIds.has(group.id) ? 'ui-pill' : 'ui-pill ui-pill--primary'}
       >
@@ -98,6 +109,7 @@ export function CommunityPage() {
       </button>
     </div>
   );
+  };
 
   const filteredCountries = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();

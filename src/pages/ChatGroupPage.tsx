@@ -76,6 +76,7 @@ import { formatCount } from '../lib/formatCount';
 import { supabase } from '../lib/supabase';
 import { groupMessageApi } from '../lib/socialApi';
 import { getNationalityLabel } from '../lib/communityGeo';
+import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
@@ -702,10 +703,11 @@ export function ChatGroupPage() {
           setGroupCreatorId(data.created_by || null);
           return;
         }
-        const nationalityLabel = getNationalityLabel(data.country_code);
-        // The group's own name, whole, as the table has it ("Angolanos em Portugal") — the
-        // nationality alone ("Angolanos") only for a row that has no name.
-        const displayName = data.name || nationalityLabel || t('community') || 'Comunidade';
+        const nationalityLabel = getNationalityLabel(data.country_code, language);
+        // Localized title from codes + i18n; nationality alone only when the row has no name.
+        const displayName = data.name
+          ? communityGroupDisplayName(data, language, t)
+          : (nationalityLabel || t('community') || 'Comunidade');
         setGroupName(displayName);
         // The group's own flag and nothing else (the owner, 2026-10-09: "a bandeira verdadeira,
         // não uma coisa inventada"): the Angolan flag for "Angolanos em Portugal", a themed emoji
