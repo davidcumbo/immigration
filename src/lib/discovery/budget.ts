@@ -55,7 +55,7 @@ function derive(share: number, reasons: string[]): DiscoveryBudget {
     people: Math.max(4, Math.round(maxBlocks * 0.75)),
     stories: Math.max(1, Math.round(maxBlocks * 0.15)),
     communities: Math.max(1, Math.round(maxBlocks * 0.15)),
-    // The strip is a sampler (ViralShortsRow: six posters and "Ver mais"). A second one only
+    // The strip is a sampler (ViralShortsRow: ten posters and "Ver mais"). A second one only
     // at the top of the band, and never more: the Shorts page is one tap away.
     shorts: targetShare >= 0.28 ? 2 : 1,
     // Coloured theme cards from group chats — a few per scroll, never more than communities.

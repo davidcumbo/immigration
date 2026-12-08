@@ -18,7 +18,6 @@ const LINE = /(?:^|[\s'"`])(?:h-px|w-px|h-\[1px\]|w-\[1px\]|h-0\.5|w-0\.5|h-1|ga
 const ALLOWED: Array<[file: string, snippet: string, why: string]> = [
   ['src/components/ui/Switch.tsx', "'bg-border'", 'the track of an unchecked switch: it must show, in high contrast too'],
   ['src/components/Avatar.tsx', 'flex items-center justify-center bg-border', 'the no-photo disc around a glyph (coverflowGallery.css restates its colour)'],
-  ['src/components/shorts/ViralShortsRow.tsx', 'border-2 border-accent bg-border', 'the ring behind a profile picture'],
   ['src/pages/AccommodationsPage.tsx', 'aspect-square bg-border', 'a photo tile while the photo loads'],
 ];
 
