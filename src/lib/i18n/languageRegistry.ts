@@ -45,8 +45,8 @@ export const LANGUAGE_REGISTRY: readonly LanguageRegistryEntry[] = [
   { id: 'es', nativeName: 'Español', englishName: 'Spanish', direction: 'ltr', availability: 'available', intlTag: 'es-ES', version: '2' },
   { id: 'sw', nativeName: 'Kiswahili', englishName: 'Swahili', direction: 'ltr', availability: 'available', intlTag: 'sw', version: '2' },
 
-  // ── Angola / Central Africa (planned — no human UI dictionary yet) ───────
-  { id: 'umb', nativeName: 'Úmbúndú', englishName: 'Umbundu', direction: 'ltr', availability: 'planned', intlTag: 'umb', version: '0' },
+  // ── Angola / Central Africa ──────────────────────────────────────────────
+  { id: 'umb', nativeName: 'Úmbúndú', englishName: 'Umbundu', direction: 'ltr', availability: 'available', intlTag: 'umb', version: '1' },
   { id: 'kg', nativeName: 'Kikongo', englishName: 'Kikongo', direction: 'ltr', availability: 'planned', intlTag: 'kg', version: '0' },
   { id: 'ln', nativeName: 'Lingála', englishName: 'Lingala', direction: 'ltr', availability: 'planned', intlTag: 'ln', version: '0' },
   /** Project-specific id until Ibinda / Fiote is officially validated. */

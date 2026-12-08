@@ -177,10 +177,10 @@ describe('the platform menu is well formed', () => {
     ]);
     // Only fully translated (available) languages appear — including ar/ha/ibinda once dictionaries ship.
     expect(language.options.map((o) => o.id).sort()).toEqual(
-      ['ar', 'en', 'es', 'fr', 'ha', 'ibinda', 'pt', 'sw'].sort(),
+      ['ar', 'en', 'es', 'fr', 'ha', 'ibinda', 'pt', 'sw', 'umb'].sort(),
     );
     expect(language.options.every((o) => !o.disabled && o.onSelect)).toBe(true);
-    expect(language.options.some((o) => o.id === 'umb')).toBe(false);
+    expect(language.options.some((o) => o.id === 'umb')).toBe(true);
     const pt = language.options.find((o) => o.id === 'pt');
     expect(pt?.active).toBe(true);
     // The languages' circles are their colour whole (the owner); the theme's are glass until chosen.

@@ -17,7 +17,7 @@ import {
 /** Selectable HIMMIH UI languages — mirrors registry availability: available. */
 export type Language =
   | 'en' | 'pt' | 'fr' | 'es' | 'sw'
-  | 'ha' | 'ibinda' | 'ar';
+  | 'ha' | 'ibinda' | 'ar' | 'umb';
 
 export const SUPPORTED_LANGUAGES: Language[] = availableLanguageIds() as Language[];
 
