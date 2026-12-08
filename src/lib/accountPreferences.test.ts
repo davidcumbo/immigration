@@ -27,6 +27,9 @@ describe('resolveAccountPreferences', () => {
     // Once this app offers it too, the account's choice is applied as any other.
     expect(resolveAccountPreferences({ preferred_language: 'sw' }, 'pt', [...LANGUAGES, 'sw'] as const))
       .toEqual({ theme: null, language: 'sw', saveLanguage: null });
+    // Planned registry locale stored on the account: never overwritten with the device language.
+    expect(resolveAccountPreferences({ preferred_language: 'ar' }, 'pt', LANGUAGES))
+      .toEqual({ theme: null, language: null, saveLanguage: null });
   });
 
   it('the four looks are themes, nothing else', () => {

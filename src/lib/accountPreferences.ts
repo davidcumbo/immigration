@@ -13,14 +13,14 @@
  * Pure: the caller (components/AccountPreferencesSync.tsx) applies the result.
  */
 import { isTheme, type Theme } from './themeModes';
+import { LANGUAGE_REGISTRY } from './i18n/languageRegistry';
 
 /**
- * Every language a HIMMIH product can save on the account (profiles.preferred_language): HIMMIH's
- * own and Kiswahili, which HIMMIH Business offers (20261106160000_himmih_business_swahili_language.sql).
- * One this app does not offer is the member's choice made elsewhere: it is kept, never overwritten
- * with the device's language — or the next visit to Business would open in the wrong language.
+ * Every language id that may appear on profiles.preferred_language across HIMMIH products
+ * (including planned locales not yet selectable here). A value stored for a language this
+ * surface does not offer yet is kept, never overwritten with the device language.
  */
-export const ACCOUNT_LANGUAGES: readonly string[] = ['pt', 'en', 'fr', 'es', 'sw'];
+export const ACCOUNT_LANGUAGES: readonly string[] = LANGUAGE_REGISTRY.map((entry) => entry.id);
 
 export interface AccountPreferenceDecision<Language extends string> {
   /** Adopt this theme on this device, or null to leave the device's own choice alone. */
