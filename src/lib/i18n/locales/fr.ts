@@ -6936,7 +6936,20 @@ const fr: Record<string, string> = {
   "finProductConfirmApprove": "Approuver cette demande ? Vous confirmez que le virement est arrivé à la banque.",
   "finProductRejectReason": "Motif du refus (le demandeur le lira) :",
   "finProductDecided": "Demande mise à jour.",
-  "finGenericError": "Traitement impossible."
+  "finGenericError": "Traitement impossible.",
+  "finAdsRevenueTitle": "Revenus publicitaires (prépayés)",
+  "finAdsRevenueHint": "Livraisons facturées dans le livre HIMMIH Ads (écritures SPEND). Les totaux jour, semaine et mois sont des fenêtres fixes ; le graphique suit la période ci-dessus.",
+  "finAdsRevenueDaily": "Aujourd'hui",
+  "finAdsRevenueWeekly": "Cette semaine",
+  "finAdsRevenueMonthly": "Ce mois-ci",
+  "finAdsRevenueTotal": "Total (historique)",
+  "finAdsRevenueOverTime": "Livraison publicitaire dans le temps",
+  "finAdsRevenueDelivered": "Livré",
+  "finAdsRevenueSummary": "Résumé de la période",
+  "finAdsRevenueInRange": "Sur la période",
+  "finAdsSpendEvents": "Écritures SPEND",
+  "finAdsAccounts": "Comptes annonceurs",
+  "finAdsCampaigns": "Campagnes"
 };
 
 export default fr;

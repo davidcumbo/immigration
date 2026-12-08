@@ -127,6 +127,39 @@ export interface RevenueTimeseriesPoint {
   charge_count: number;
 }
 
+export type FinanceRangeKey = 'today' | 'week' | 'month' | 'all';
+
+/** Maps the financial dashboard period tabs to RPC date bounds (week starts Monday). */
+export function financeRangeToDates(range: FinanceRangeKey): { from?: Date; to?: Date } {
+  const now = new Date();
+  if (range === 'today') return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate()) };
+  if (range === 'week') {
+    const d = new Date(now);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    d.setHours(0, 0, 0, 0);
+    return { from: d };
+  }
+  if (range === 'month') return { from: new Date(now.getFullYear(), now.getMonth(), 1) };
+  return {};
+}
+
+export interface AdsRevenueSummary {
+  spend_count: number;
+  spend_usd: number;
+  daily_usd: number;
+  weekly_usd: number;
+  monthly_usd: number;
+  total_usd: number;
+  account_count: number;
+  campaign_count: number;
+}
+
+export interface AdsRevenueTimeseriesPoint {
+  bucket: string;
+  spend_usd: number;
+  spend_count: number;
+}
+
 export interface RevenueByCurrencyRow {
   currency: string;
   gross_original: number;
@@ -574,6 +607,30 @@ export async function getRevenueByCurrency(from?: Date, to?: Date): Promise<Reve
 export async function getRevenueByEmployee(from?: Date, to?: Date, limit = 20): Promise<RevenueByEmployeeRow[]> {
   const { data, error } = await supabase.rpc('fin_revenue_by_employee', { p_from: from?.toISOString() ?? null, p_to: to?.toISOString() ?? null, p_limit: limit });
   return (unwrap(data as any[] | null, error) ?? []).map((r) => ({ ...r, approvals_count: Number(r.approvals_count), revenue_usd: Number(r.revenue_usd) }));
+}
+
+export async function getAdsRevenueSummary(from?: Date, to?: Date): Promise<AdsRevenueSummary> {
+  const { data, error } = await supabase.rpc('fin_ads_revenue_summary', { p_from: from?.toISOString() ?? null, p_to: to?.toISOString() ?? null });
+  const r = unwrap(data as Record<string, unknown> | null, error);
+  return {
+    spend_count: Number(r?.spend_count ?? 0),
+    spend_usd: Number(r?.spend_usd ?? 0),
+    daily_usd: Number(r?.daily_usd ?? 0),
+    weekly_usd: Number(r?.weekly_usd ?? 0),
+    monthly_usd: Number(r?.monthly_usd ?? 0),
+    total_usd: Number(r?.total_usd ?? 0),
+    account_count: Number(r?.account_count ?? 0),
+    campaign_count: Number(r?.campaign_count ?? 0),
+  };
+}
+
+export async function getAdsRevenueTimeseries(from: Date, to: Date, bucket: 'hour' | 'day' | 'week' | 'month' = 'day'): Promise<AdsRevenueTimeseriesPoint[]> {
+  const { data, error } = await supabase.rpc('fin_ads_revenue_timeseries', { p_from: from.toISOString(), p_to: to.toISOString(), p_bucket: bucket });
+  return (unwrap(data as Record<string, unknown>[] | null, error) ?? []).map((row) => ({
+    bucket: String(row.bucket),
+    spend_usd: Number(row.spend_usd),
+    spend_count: Number(row.spend_count),
+  }));
 }
 
 // --- Real payment notices toggle (§14) ---------------------------------------------------------

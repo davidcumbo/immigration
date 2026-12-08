@@ -58,6 +58,11 @@
 .fin-off { opacity: 0.6; }
 /* The orange of the video: what waits for someone. */
 .fin-attn { color: var(--dash-accent); }
+.fin-ads-summary-figs .fin-figs { flex-direction: column; align-items: stretch; gap: 10px; }
+.fin-ads-summary-figs .fin-figs > div { min-width: 0; }
+.fin-ads-summary-figs .fin-figs dt,
+.fin-ads-summary-figs .fin-figs dd { text-align: left; }
+
 .fin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; }
 .fin-tiles .dash-tile-label { text-transform: capitalize; }
 .fin-denied { align-items: center; padding: 40px 18px; text-align: center; }

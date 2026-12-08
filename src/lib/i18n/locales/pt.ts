@@ -6936,7 +6936,20 @@ const pt: Record<string, string> = {
   "finProductConfirmApprove": "Aprovar este pedido? Confirma que a transferência chegou ao banco.",
   "finProductRejectReason": "Motivo da recusa (quem pediu vai lê-lo):",
   "finProductDecided": "Pedido atualizado.",
-  "finGenericError": "Erro ao processar."
+  "finGenericError": "Erro ao processar.",
+  "finAdsRevenueTitle": "Receita publicitária (pré-pago)",
+  "finAdsRevenueHint": "Entregas faturadas no livro do HIMMIH Ads (movimentos SPEND). Os totais diário, semanal e mensal são janelas fixas; o gráfico segue o período em cima.",
+  "finAdsRevenueDaily": "Hoje",
+  "finAdsRevenueWeekly": "Esta semana",
+  "finAdsRevenueMonthly": "Este mês",
+  "finAdsRevenueTotal": "Total (sempre)",
+  "finAdsRevenueOverTime": "Entrega publicitária ao longo do tempo",
+  "finAdsRevenueDelivered": "Entregue",
+  "finAdsRevenueSummary": "Resumo do período",
+  "finAdsRevenueInRange": "No período",
+  "finAdsSpendEvents": "Movimentos SPEND",
+  "finAdsAccounts": "Contas de anúncios",
+  "finAdsCampaigns": "Campanhas"
 };
 
 export default pt;

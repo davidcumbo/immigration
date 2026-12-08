@@ -6936,7 +6936,20 @@ const en: Record<string, string> = {
   "finProductConfirmApprove": "Approve this request? You confirm the transfer reached the bank.",
   "finProductRejectReason": "Reason for refusing (the requester will read it):",
   "finProductDecided": "Request updated.",
-  "finGenericError": "Could not process this."
+  "finGenericError": "Could not process this.",
+  "finAdsRevenueTitle": "Advertising revenue (prepaid)",
+  "finAdsRevenueHint": "Billed delivery from the HIMMIH Ads ledger (SPEND entries). Daily, weekly and monthly totals use fixed windows; the chart follows the period above.",
+  "finAdsRevenueDaily": "Today",
+  "finAdsRevenueWeekly": "This week",
+  "finAdsRevenueMonthly": "This month",
+  "finAdsRevenueTotal": "Total (all time)",
+  "finAdsRevenueOverTime": "Ad delivery over time",
+  "finAdsRevenueDelivered": "Delivered",
+  "finAdsRevenueSummary": "Period summary",
+  "finAdsRevenueInRange": "In period",
+  "finAdsSpendEvents": "SPEND entries",
+  "finAdsAccounts": "Ad accounts",
+  "finAdsCampaigns": "Campaigns"
 };
 
 export default en;

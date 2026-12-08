@@ -6916,7 +6916,20 @@ const sw: Record<string, string> = {
   "finProductConfirmApprove": "Idhinisha ombi hili? Unathibitisha kwamba uhamisho umefika benki.",
   "finProductRejectReason": "Sababu ya kukataa (aliyeomba ataisoma):",
   "finProductDecided": "Ombi limesasishwa.",
-  "finGenericError": "Hitilafu katika kuchakata."
+  "finGenericError": "Hitilafu katika kuchakata.",
+  "finAdsRevenueTitle": "Mapato ya matangazo (kulipia mapeo)",
+  "finAdsRevenueHint": "Uwasilishaji uliohesabiwa kwenye kitabu cha HIMMIH Ads (miamala SPEND). Jumla za kila siku, wiki na mwezi ni dirisha thabiti; chati inafuata kipindi hapo juu.",
+  "finAdsRevenueDaily": "Leo",
+  "finAdsRevenueWeekly": "Wiki hii",
+  "finAdsRevenueMonthly": "Mwezi huu",
+  "finAdsRevenueTotal": "Jumla (wakati wote)",
+  "finAdsRevenueOverTime": "Uwasilishaji wa matangazo kwa wakati",
+  "finAdsRevenueDelivered": "Uliowasilishwa",
+  "finAdsRevenueSummary": "Muhtasari wa kipindi",
+  "finAdsRevenueInRange": "Ndani ya kipindi",
+  "finAdsSpendEvents": "Miamala SPEND",
+  "finAdsAccounts": "Akaunti za matangazo",
+  "finAdsCampaigns": "Kampeni"
 };
 
 export default sw;

@@ -22630,6 +22630,18 @@ export type Database = {
           revenue_usd: number
         }[]
       }
+      fin_ads_revenue_summary: {
+        Args: { p_from?: string; p_to?: string }
+        Returns: Json
+      }
+      fin_ads_revenue_timeseries: {
+        Args: { p_bucket?: string; p_from: string; p_to: string }
+        Returns: {
+          bucket: string
+          spend_count: number
+          spend_usd: number
+        }[]
+      }
       fin_revenue_summary: {
         Args: { p_from?: string; p_to?: string }
         Returns: Json
