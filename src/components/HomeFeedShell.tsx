@@ -43,9 +43,9 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // At least a screen tall: switching Texto/Vídeos never shortens the page under the bar
   // (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  // Same liquid-glass bar as before — flush at sheet top with 22px corners (the delimitation).
-  // No sticky/fixed: posts stay below in flow, never under the chrome. Joined to the feed (no gap).
-  modeBar: 'home-feed-mode-bar ui-card ui-card--flush ui-glass-float ui-glass-float--liquid w-full overflow-hidden',
+  // Solid sheet-top delimitation (white in dark / black in light) — flush 22px corners, joined to feed.
+  // No sticky/fixed: posts stay below in flow, never under the chrome.
+  modeBar: 'home-feed-mode-bar w-full overflow-hidden',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
   listInner: 'relative z-10 flex flex-col gap-[14px]',
