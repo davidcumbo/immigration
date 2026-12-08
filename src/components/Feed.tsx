@@ -75,11 +75,7 @@ import { Reveal, usePlatformReducedMotion } from './ui/PlatformMotion';
 import { NewsPreviewModal, type NewsPreviewItem } from './NewsPreviewModal';
 import { UiSectionLabel } from './ui/Surface';
 import { PublicLanding } from './PublicLanding';
-import {
-  HOME_FEED_LAYOUT,
-  MODE_BAR_TOP_DESKTOP,
-  MODE_BAR_TOP_WITHOUT_HEADER,
-} from './HomeFeedShell';
+import { HOME_FEED_LAYOUT } from './HomeFeedShell';
 import { VerifiedBadge } from './VerifiedBadge';
 import { mediaSrc, platformUrl } from '../lib/platform';
 import {
@@ -572,103 +568,101 @@ export function Feed() {
       >
       <StoriesCoverflow />
       <div className={HOME_FEED_LAYOUT.sheet}>
-      <div className="home-feed-sheet-handle" aria-hidden />
-      {/* Mode bar flush under the sheet's top radius (owner: colada à delimitação superior). */}
-      <div className={cn(
-        HOME_FEED_LAYOUT.modeBar,
-        MODE_BAR_TOP_WITHOUT_HEADER,
-        MODE_BAR_TOP_DESKTOP,
-      )}>
-        <AnimatePresence initial={false}>
-          {isCreateMenuOpen && !isPanfiloInputOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
-              className="overflow-hidden"
-            >
-              <div className="grid grid-cols-2 gap-2 p-2 pb-0">
-                {CREATE_ACTIONS.filter((a) => a.id !== 'journey').map((a) => (
-                  <button key={a.id} onClick={() => performCreate(a.id)} data-guide={a.id === 'story' ? 'feed-story' : undefined} className="ui-pill ui-pill--keep-label w-full min-w-0">
-                    <a.icon size={14} className="text-accent shrink-0" />
-                    <span className="truncate">{t(a.key) || a.fallback}</span>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <div className={HOME_FEED_LAYOUT.modeBarRow}>
-          <button
-            onClick={() => { setFeedMode('text'); setIsCreateMenuOpen(false); }}
-            aria-pressed={feedMode === 'text'}
-            className={cn("ui-pill ui-pill--liquid flex-1", feedMode === 'text' && "ui-pill--primary")}
-          >
-            <FileText size={14} className="shrink-0" />
-            <span className="ui-pill-label">{t('feedTabText') || 'Texto'}</span>
-          </button>
-
-          <Link to="/search" title={t('search') || 'Pesquisar'} className="ui-control ui-control--liquid">
-            <Search size={15} />
-          </Link>
-          <Link to="/messages" title={t('messages') || 'Mensagens'} className="relative ui-control ui-control--liquid">
-            <MessageSquare size={15} className={cn(hasNewMessages && "text-accent")} />
-            {hasNewMessages && (
-              <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
+      {/* Top chrome = sheet delimitation (22px curve); mode bar fills it — no black gap, no pill. */}
+      <div className={HOME_FEED_LAYOUT.sheetTop}>
+        <div className="home-feed-sheet-handle" aria-hidden />
+        <div className={HOME_FEED_LAYOUT.modeBar}>
+          <AnimatePresence initial={false}>
+            {isCreateMenuOpen && !isPanfiloInputOpen && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
+                className="overflow-hidden"
+              >
+                <div className="grid grid-cols-2 gap-2 p-2 pb-0">
+                  {CREATE_ACTIONS.filter((a) => a.id !== 'journey').map((a) => (
+                    <button key={a.id} onClick={() => performCreate(a.id)} data-guide={a.id === 'story' ? 'feed-story' : undefined} className="ui-pill ui-pill--keep-label w-full min-w-0">
+                      <a.icon size={14} className="text-accent shrink-0" />
+                      <span className="truncate">{t(a.key) || a.fallback}</span>
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
             )}
-          </Link>
+          </AnimatePresence>
 
-          <button
-            onClick={() => setIsCreateMenuOpen((open) => !open)}
-            data-guide="feed-create"
-            aria-label={t('createMenuBtn') || 'Criar'}
-            aria-expanded={isCreateMenuOpen}
-            className={cn("ui-control ui-control--liquid", isCreateMenuOpen && "ui-control--primary")}
-          >
-            <motion.span
-              animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
-              transition={reduceMotion ? { duration: 0 } : motionSprings.control}
-              className="flex"
+          <div className={HOME_FEED_LAYOUT.modeBarRow}>
+            <button
+              onClick={() => { setFeedMode('text'); setIsCreateMenuOpen(false); }}
+              aria-pressed={feedMode === 'text'}
+              className={cn("ui-pill ui-pill--liquid flex-1", feedMode === 'text' && "ui-pill--primary")}
             >
-              <Plus size={22} strokeWidth={4.5} aria-hidden="true" />
-            </motion.span>
-          </button>
+              <FileText size={14} className="shrink-0" />
+              <span className="ui-pill-label">{t('feedTabText') || 'Texto'}</span>
+            </button>
 
-          <Link to="/notifications" title={t('notifications') || 'Notificações'} className="relative ui-control ui-control--liquid">
-            <Bell size={15} className={cn(hasNewNotifications && "fill-foreground")} />
-            {hasNewNotifications && (
-              <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
+            <Link to="/search" title={t('search') || 'Pesquisar'} className="ui-control ui-control--liquid">
+              <Search size={15} />
+            </Link>
+            <Link to="/messages" title={t('messages') || 'Mensagens'} className="relative ui-control ui-control--liquid">
+              <MessageSquare size={15} className={cn(hasNewMessages && "text-accent")} />
+              {hasNewMessages && (
+                <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
+              )}
+            </Link>
+
+            <button
+              onClick={() => setIsCreateMenuOpen((open) => !open)}
+              data-guide="feed-create"
+              aria-label={t('createMenuBtn') || 'Criar'}
+              aria-expanded={isCreateMenuOpen}
+              className={cn("ui-control ui-control--liquid", isCreateMenuOpen && "ui-control--primary")}
+            >
+              <motion.span
+                animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
+                transition={reduceMotion ? { duration: 0 } : motionSprings.control}
+                className="flex"
+              >
+                <Plus size={22} strokeWidth={4.5} aria-hidden="true" />
+              </motion.span>
+            </button>
+
+            <Link to="/notifications" title={t('notifications') || 'Notificações'} className="relative ui-control ui-control--liquid">
+              <Bell size={15} className={cn(hasNewNotifications && "fill-foreground")} />
+              {hasNewNotifications && (
+                <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
+              )}
+            </Link>
+            <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control ui-control--liquid overflow-hidden">
+              <Avatar src={profile?.avatar_url} userId={session?.user?.id} className="w-full h-full" />
+            </Link>
+
+            <button
+              onClick={() => { setFeedMode('video'); setIsCreateMenuOpen(false); }}
+              aria-pressed={feedMode === 'video'}
+              className={cn("ui-pill ui-pill--liquid flex-1", feedMode === 'video' && "ui-pill--primary")}
+            >
+              <MonitorPlay size={14} className="shrink-0" />
+              <span className="ui-pill-label">{t('feedTabVideos') || 'Vídeos'}</span>
+            </button>
+          </div>
+
+          <AnimatePresence initial={false}>
+            {isCreateMenuOpen && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
+                className="overflow-hidden"
+              >
+                <PanfiloStartBox open={isPanfiloInputOpen} onOpenChange={setIsPanfiloInputOpen} onLaunch={() => setIsCreateMenuOpen(false)} />
+              </motion.div>
             )}
-          </Link>
-          <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control ui-control--liquid overflow-hidden">
-            <Avatar src={profile?.avatar_url} userId={session?.user?.id} className="w-full h-full" />
-          </Link>
-
-          <button
-            onClick={() => { setFeedMode('video'); setIsCreateMenuOpen(false); }}
-            aria-pressed={feedMode === 'video'}
-            className={cn("ui-pill ui-pill--liquid flex-1", feedMode === 'video' && "ui-pill--primary")}
-          >
-            <MonitorPlay size={14} className="shrink-0" />
-            <span className="ui-pill-label">{t('feedTabVideos') || 'Vídeos'}</span>
-          </button>
+          </AnimatePresence>
         </div>
-
-        <AnimatePresence initial={false}>
-          {isCreateMenuOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
-              className="overflow-hidden"
-            >
-              <PanfiloStartBox open={isPanfiloInputOpen} onOpenChange={setIsPanfiloInputOpen} onLaunch={() => setIsCreateMenuOpen(false)} />
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
 
       <div className={HOME_FEED_LAYOUT.page}>

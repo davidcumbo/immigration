@@ -31,6 +31,8 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // Destinos country peek: stories behind, feed sheet overlapping with a 22px top radius.
   stage: 'home-feed-stage',
   sheet: 'home-feed-sheet',
+  // Top chrome of the sheet — same 22px curve as the delimitation; mode bar lives inside.
+  sheetTop: 'home-feed-sheet-top',
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
   page: 'max-w-6xl mx-auto px-1 sm:px-4 pb-4 pt-3 relative min-h-screen',
   grid: 'grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen',
@@ -39,8 +41,8 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // At least a screen tall: switching Texto/Vídeos on a stuck mode bar never shortens the page
   // under it (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  // Flush under the sheet's top radius (owner: colada à delimitação superior) — not a second inset pill.
-  modeBar: 'home-feed-mode-bar ui-card ui-glass-float ui-glass-float--liquid sticky z-20 w-full overflow-hidden transition-[top] duration-300',
+  // Inside sheetTop — no floating card / pill contour (owner: colada à delimitação, mesma curvatura).
+  modeBar: 'home-feed-mode-bar w-full',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
   listInner: 'relative z-10 flex flex-col gap-[14px]',
@@ -48,11 +50,11 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   railCard: 'ui-card ui-card--padded ui-card--flush',
 });
 
-/** Phone Home has no site Navbar — stick under the safe area only. */
+/** @deprecated Sticky offset lives on `.home-feed-sheet-top` now. */
 export const MODE_BAR_TOP_WITHOUT_HEADER = 'top-[env(safe-area-inset-top)]';
-/** Desktop still clears the slim logo Navbar above the feed. */
+/** @deprecated Sticky offset lives on `.home-feed-sheet-top` now. */
 export const MODE_BAR_TOP_DESKTOP = 'md:top-[calc(2rem+env(safe-area-inset-top))]';
-/** @deprecated Phone Home no longer shows a site header; prefer MODE_BAR_TOP_WITHOUT_HEADER. */
+/** @deprecated Phone Home no longer shows a site header. */
 export const MODE_BAR_TOP_WITH_HEADER = 'top-[calc(2rem+env(safe-area-inset-top))]';
 
 /**
@@ -156,28 +158,24 @@ export function StoriesStripSkeletonCards() {
 function StaticModeBar() {
   const { t } = useLanguage();
   return (
-    <nav
-      aria-hidden="true"
-      className={cn(
-        HOME_FEED_LAYOUT.modeBar,
-        MODE_BAR_TOP_WITHOUT_HEADER,
-        MODE_BAR_TOP_DESKTOP,
-      )}
-    >
-      <div className={HOME_FEED_LAYOUT.modeBarRow}>
-        <span className="ui-pill ui-pill--liquid ui-pill--primary flex-1">
-          <FileText size={14} className="shrink-0" />
-          <span className="ui-pill-label">{t('feedTabText') || 'Texto'}</span>
-        </span>
-        {Array.from({ length: 5 }, (_, i) => (
-          <span key={i} className="ui-control ui-control--liquid" />
-        ))}
-        <span className="ui-pill ui-pill--liquid flex-1">
-          <MonitorPlay size={14} className="shrink-0" />
-          <span className="ui-pill-label">{t('feedTabVideos') || 'Vídeos'}</span>
-        </span>
-      </div>
-    </nav>
+    <div className={HOME_FEED_LAYOUT.sheetTop} aria-hidden="true">
+      <div className="home-feed-sheet-handle" />
+      <nav className={HOME_FEED_LAYOUT.modeBar}>
+        <div className={HOME_FEED_LAYOUT.modeBarRow}>
+          <span className="ui-pill ui-pill--liquid ui-pill--primary flex-1">
+            <FileText size={14} className="shrink-0" />
+            <span className="ui-pill-label">{t('feedTabText') || 'Texto'}</span>
+          </span>
+          {Array.from({ length: 5 }, (_, i) => (
+            <span key={i} className="ui-control ui-control--liquid" />
+          ))}
+          <span className="ui-pill ui-pill--liquid flex-1">
+            <MonitorPlay size={14} className="shrink-0" />
+            <span className="ui-pill-label">{t('feedTabVideos') || 'Vídeos'}</span>
+          </span>
+        </div>
+      </nav>
+    </div>
   );
 }
 
@@ -214,7 +212,6 @@ export function HomeFeedShell() {
         <StoriesStripSkeletonCards />
       </StoriesStripFrame>
       <div className={HOME_FEED_LAYOUT.sheet}>
-        <div className="home-feed-sheet-handle" aria-hidden />
         <StaticModeBar />
         <div className={HOME_FEED_LAYOUT.page}>
           <div className={HOME_FEED_LAYOUT.grid}>

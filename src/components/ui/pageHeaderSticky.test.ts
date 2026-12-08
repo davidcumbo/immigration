@@ -80,7 +80,7 @@ describe('page headers match profile level + sticky (except Feed)', () => {
     const app = read('src/App.tsx');
     expect(feed).not.toContain('PageHeader');
     expect(feed).not.toContain('useHeaderScrollVisibility');
-    expect(feed).toContain('MODE_BAR_TOP_WITHOUT_HEADER');
+    expect(feed).toContain('HOME_FEED_LAYOUT.sheetTop');
     expect(app).toContain('isHomeRoute');
   });
 });

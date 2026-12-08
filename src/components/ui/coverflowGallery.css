@@ -229,25 +229,45 @@
 :is(#root, body) .home-feed-stage {
   position: relative;
   width: 100%;
+  /* Shared with Destinos country sheet (`country-globe-sheet`). */
+  --home-sheet-radius: 22px;
 }
 :is(#root, body) .home-feed-sheet {
   position: relative;
   z-index: 10;
   /* Same peek overlap as `.country-globe-sheet--peek .country-globe-sheet-body`. */
   margin-top: -3.75rem;
-  border-radius: 22px 22px 0 0;
+  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
   background: var(--color-background, #000);
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
   padding-top: 0;
-  /* Clip the mode bar to the sheet's top radius — bar sits flush on the delimitation. */
   overflow: hidden;
   min-height: 100dvh;
+}
+/* Top chrome = the delimitation itself: fills the black gap, same 22px curve as the sheet. */
+:is(#root, body) .home-feed-sheet-top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 20;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
+  overflow: hidden;
+  background: var(--color-surface, #131315);
+  box-shadow: none;
+}
+@media (width >= 48rem) {
+  :is(#root, body) .home-feed-sheet-top {
+    top: calc(2rem + env(safe-area-inset-top, 0px));
+  }
 }
 :is(#root, body) .home-feed-sheet-handle {
   position: absolute;
   top: 0.45rem;
   left: 50%;
-  z-index: 30;
+  z-index: 2;
   width: 2.5rem;
   height: 0.28rem;
   border-radius: 999px;
@@ -255,15 +275,25 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
-/* Mode bar is the first paint under the sheet curve — no inset, no second contour. */
+/* Mode controls sit under the handle, still inside the same curved top block. */
 :is(#root, body) .home-feed-mode-bar {
-  border-radius: 0 !important;
-  border-left: 0 !important;
-  border-right: 0 !important;
-  border-top: 0 !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  margin: 0 !important;
   max-width: none !important;
+  padding: 0.85rem 0.5rem 0.35rem !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:is(#root, body) .home-feed-mode-bar::before,
+:is(#root, body) .home-feed-mode-bar::after {
+  content: none !important;
+  display: none !important;
 }
 
 /* Idle collapse (StoriesCoverflow → StoriesStripFrame): same heights as the empty strip, soft

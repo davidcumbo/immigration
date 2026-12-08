@@ -83,23 +83,23 @@ describe('one Home shape before and after the data', () => {
   const COVERFLOW = readSource('src/components/StoriesCoverflow.tsx');
 
   it('the feed builds its columns from the same layout the shell draws', () => {
-    for (const part of ['stage', 'sheet', 'page', 'grid', 'column', 'columnInner', 'modeBar', 'modeBarRow', 'list', 'listInner', 'rail', 'railCard']) {
+    for (const part of ['stage', 'sheet', 'sheetTop', 'page', 'grid', 'column', 'columnInner', 'modeBar', 'modeBarRow', 'list', 'listInner', 'rail', 'railCard']) {
       expect(FEED, part).toContain(`HOME_FEED_LAYOUT.${part}`);
       expect(SHELL, part).toMatch(new RegExp(`\\b${part}: '`));
     }
   });
 
-  it('keeps stories behind a country-style sheet with the mode bar flush on the top edge', () => {
-    // Stories behind the sheet (Destinos peek); mode bar glued to the sheet top radius.
+  it('keeps stories behind a country-style sheet; mode bar fills the top delimitation curve', () => {
     expect(FEED.indexOf('<StoriesCoverflow />')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.sheet'));
-    expect(FEED.indexOf('HOME_FEED_LAYOUT.sheet')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
+    expect(FEED.indexOf('HOME_FEED_LAYOUT.sheetTop')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
     expect(FEED.indexOf('HOME_FEED_LAYOUT.modeBar')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.page'));
     expect(SHELL).toContain("stage: 'home-feed-stage'");
     expect(SHELL).toContain("sheet: 'home-feed-sheet'");
+    expect(SHELL).toContain("sheetTop: 'home-feed-sheet-top'");
     expect(SHELL).toContain('home-feed-sheet-handle');
-    expect(SHELL).toMatch(/modeBar: '[^']*home-feed-mode-bar[^']*w-full/);
-    expect(SHELL).toContain('ui-glass-float--liquid');
-    expect(SHELL).not.toMatch(/modeBar: '[^']*mx-2[^']*rounded-full/);
+    expect(SHELL).toMatch(/modeBar: '[^']*home-feed-mode-bar/);
+    expect(SHELL).not.toMatch(/modeBar: '[^']*ui-card/);
+    expect(SHELL).not.toMatch(/modeBar: '[^']*rounded-full/);
   });
 
   it('paints the stories carousel band white behind the sheet', () => {
