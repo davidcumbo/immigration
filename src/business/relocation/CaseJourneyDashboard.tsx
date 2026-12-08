@@ -975,7 +975,18 @@ function ToolPanel({
           <CardShell flush>
             <ValueRow label={t('relocation.panel.docTitle')} value={doc.title} />
             <ValueRow label={t('relocation.panel.docLevel')} value={doc.level === 2 ? t('relocation.panel.docsDestination') : t('relocation.panel.docsOrigin')} />
-            <ValueRow label={t('relocation.panel.docStatus')} value={doc.status} />
+            <ValueRow
+              label={t('relocation.panel.docStatus')}
+              value={(
+                doc.status === 'validated' ? t('relocation.panel.docStatusValidated')
+                  : doc.status === 'approved' ? t('relocation.panel.docStatusApproved')
+                    : doc.status === 'rejected' ? t('relocation.panel.docStatusRejected')
+                      : doc.status === 'needs_correction' ? t('relocation.panel.docStatusNeedsCorrection')
+                        : doc.status === 'analyzing' ? t('relocation.panel.docStatusAnalyzing')
+                          : doc.status === 'uploaded' ? t('relocation.panel.docUploaded')
+                            : t('relocation.panel.docStatusPending')
+              )}
+            />
             <ValueRow
               label={t('relocation.panel.docUploaded')}
               value={doc.uploaded ? t('relocation.yes') : t('relocation.panel.docMissing')}
@@ -1000,30 +1011,72 @@ function ToolPanel({
       );
     }
 
-    const renderDocList = (items: SharedDashboard['documents']['items']) => (
-      <CardShell flush>
-        {items.length === 0 ? (
-          <EmptyLine text={t('relocation.journeyDocumentsEmpty')} />
-        ) : items.map((doc) => (
-          <Row
-            key={doc.id}
-            icon={FileText}
-            title={doc.title}
-            desc={[
-              doc.status,
-              doc.uploaded ? t('relocation.panel.docUploaded') : t('relocation.panel.docMissing'),
-              doc.ai_verified ? t('relocation.panel.docVerified') : null,
-              doc.is_pinned ? t('relocation.panel.docPinned') : null,
-              doc.is_completed ? t('relocation.panel.docCompleted') : null,
-            ].filter(Boolean).join(' · ')}
-            onOpen={() => onOpenScreen(`doc:${doc.id}`)}
-          />
-        ))}
-      </CardShell>
-    );
+    const docStatusLabel = (status: string) => {
+      if (status === 'validated') return t('relocation.panel.docStatusValidated');
+      if (status === 'approved') return t('relocation.panel.docStatusApproved');
+      if (status === 'rejected') return t('relocation.panel.docStatusRejected');
+      if (status === 'needs_correction') return t('relocation.panel.docStatusNeedsCorrection');
+      if (status === 'analyzing') return t('relocation.panel.docStatusAnalyzing');
+      if (status === 'uploaded') return t('relocation.panel.docUploaded');
+      return t('relocation.panel.docStatusPending');
+    };
 
-    if (screen === 'origin') return renderDocList(originDocs);
-    if (screen === 'destination') return renderDocList(destinationDocs);
+    const renderDocList = (items: SharedDashboard['documents']['items'], level: 1 | 2) => {
+      const doneCount = items.filter((doc) => (
+        level === 1
+          ? doc.status === 'approved' || doc.status === 'validated'
+          : doc.is_completed
+      )).length;
+      const percent = items.length === 0 ? 0 : Math.round((doneCount / items.length) * 100);
+      return (
+        <div className="biz-journey-list" data-testid={`case-panel-documents-level-${level}`}>
+          <section>
+            <div className="biz-journey-heading-row">
+              <Heading>
+                {level === 1 ? t('relocation.panel.docsOriginProgress') : t('relocation.panel.docsDestinationProgress')}
+              </Heading>
+              <span className="biz-journey-value biz-journey-muted-value">
+                {percent}% {t('relocation.panel.completed')}
+              </span>
+            </div>
+            <CardShell flush>
+              {items.length === 0 ? (
+                <EmptyLine text={t('relocation.journeyDocumentsEmpty')} />
+              ) : items.map((doc) => {
+                const done = level === 1
+                  ? doc.status === 'approved' || doc.status === 'validated'
+                  : doc.is_completed;
+                const Mark = done ? CheckCircle2 : FileText;
+                return (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    className="biz-journey-row"
+                    onClick={() => onOpenScreen(`doc:${doc.id}`)}
+                  >
+                    <Mark
+                      className={`biz-journey-icon${done ? ' biz-journey-icon--accent' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span className="biz-journey-main">
+                      <span className="biz-journey-title">{doc.title}</span>
+                      {doc.description ? <span className="biz-journey-desc">{doc.description}</span> : null}
+                    </span>
+                    <span className={`biz-journey-chip${doc.status === 'needs_correction' ? ' biz-journey-chip--danger' : ''}`}>
+                      {docStatusLabel(doc.status)}
+                    </span>
+                    <ChevronRight className="biz-journey-chevron" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </CardShell>
+          </section>
+        </div>
+      );
+    };
+
+    if (screen === 'origin') return renderDocList(originDocs, 1);
+    if (screen === 'destination') return renderDocList(destinationDocs, 2);
     if (screen === 'generate') {
       return <EmptyLine text={t('relocation.panel.toolEmpty.generate')} />;
     }
@@ -1033,35 +1086,42 @@ function ToolPanel({
         <section>
           <Heading>{t('relocation.journeyDocuments')}</Heading>
           <CardShell flush>
-            <ValueRow label={t('relocation.panel.docsTotal')} value={String(docs.total)} />
-            <ValueRow label={t('relocation.panel.docsUploaded')} value={String(docs.uploaded)} />
-            <ValueRow label={t('relocation.panel.docsApproved')} value={String(docs.approved)} accent />
-            <ValueRow label={t('relocation.panel.docsPending')} value={String(docs.pending)} />
-            <ValueRow label={t('relocation.panel.docsNeedsCorrection')} value={String(docs.needs_correction)} />
-          </CardShell>
-        </section>
-        <section>
-          <Heading>{t('relocation.panel.yourLists')}</Heading>
-          <CardShell flush>
             <Row
               icon={FileText}
               title={t('relocation.panel.docsOrigin')}
-              value={`${originDocs.filter((d) => d.uploaded).length}/${originDocs.length}`}
+              desc={t('relocation.panel.docsOriginNote')}
+              value={`${originDocs.filter((d) => d.status === 'approved' || d.status === 'validated').length}/${originDocs.length}`}
               onOpen={() => onOpenScreen('origin')}
             />
             <Row
               icon={FileText}
               title={t('relocation.panel.docsDestination')}
-              value={`${destinationDocs.filter((d) => d.uploaded).length}/${destinationDocs.length}`}
+              desc={t('relocation.panel.docsDestinationNote')}
+              value={`${destinationDocs.filter((d) => d.is_completed).length}/${destinationDocs.length}`}
               onOpen={() => onOpenScreen('destination')}
             />
             <Row
               icon={Plus}
               title={t('relocation.panel.docsGenerate')}
+              desc={t('relocation.panel.docsGenerateNote')}
               onOpen={() => onOpenScreen('generate')}
             />
           </CardShell>
         </section>
+        {(docs.needs_correction > 0 || docs.pending > 0) ? (
+          <section>
+            <Heading>{t('relocation.panel.docsSnapshot')}</Heading>
+            <CardShell flush>
+              <ValueRow label={t('relocation.panel.docsApproved')} value={`${docs.approved}/${docs.total}`} accent />
+              {docs.needs_correction > 0 ? (
+                <ValueRow label={t('relocation.panel.docsNeedsCorrection')} value={String(docs.needs_correction)} />
+              ) : null}
+              {docs.pending > 0 ? (
+                <ValueRow label={t('relocation.panel.docsPending')} value={String(docs.pending)} />
+              ) : null}
+            </CardShell>
+          </section>
+        ) : null}
       </div>
     );
   }

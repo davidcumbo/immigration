@@ -1214,6 +1214,21 @@ body {
   flex-direction: column;
   gap: 22px;
 }
+.biz-journey-heading-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+.biz-journey-heading-row .biz-journey-heading { margin: 0; }
+.biz-journey-muted-value {
+  color: var(--biz-muted);
+  font-size: calc(12px * var(--a11y-text, 1));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.biz-journey-icon--accent { color: var(--biz-accent-text); }
 .biz-journey-heading {
   margin: 0 4px 10px;
   font-size: calc(1.25rem * var(--a11y-text, 1));

@@ -190,7 +190,9 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(container!.querySelector('[data-testid="case-panel-documents"]')).not.toBeNull();
     expect(container!.textContent).toContain('Needs correction');
     click('Level 1: origin');
+    expect(container!.querySelector('[data-testid="case-panel-documents-level-1"]')).not.toBeNull();
     expect(container!.textContent).toContain('Passport');
+    expect(container!.textContent).toContain('Level 1 progress');
     click('Passport');
     expect(container!.querySelector('[data-testid="case-panel-document-detail"]')).not.toBeNull();
     expect(container!.textContent).toContain('Retake photo');
