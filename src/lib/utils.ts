@@ -25,20 +25,24 @@ export function extractExternalVideoUrl(text: string): string | null {
   return match ? match[0] : null;
 }
 
-type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw';
+type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln' | 'ibinda' | 'umb' | 'zu' | 'am' | 'ha';
 
-// Compact relative timestamps ("agora mesmo", "há 2min", "há 1 dia", "há 1 sem",
-// "há 2 meses", "há 2 anos"), always lowercase. Centralized here because the same logic
-// used to be copy-pasted (and buggy) in feed cards.
-const relativeTimeUnits: Record<RelativeTimeLanguage, {
+type RelativeTimePack = {
   justNow: string;
+  /** Optional: ultra-short seconds line for digital African feed chrome. */
+  second?: (n: number) => string;
   minute: (n: number) => string;
   hour: (n: number) => string;
   day: (n: number) => string;
   week: (n: number) => string;
   month: (n: number) => string;
   year: (n: number) => string;
-}> = {
+};
+
+// Compact relative timestamps ("agora mesmo", "há 2min", "Esali 2 min", "Mavingi 2 min", …).
+// Digits always — never spelled-out numbers. Native African packs (ln, ibinda) beat
+// the delivery-language fallback so the feed stays in the UI language.
+const relativeTimeUnits: Record<RelativeTimeLanguage, RelativeTimePack> = {
   pt: {
     justNow: 'agora mesmo',
     minute: (n) => `há ${n}min`,
@@ -84,20 +88,110 @@ const relativeTimeUnits: Record<RelativeTimeLanguage, {
     month: (n) => (n === 1 ? 'mwezi 1 uliopita' : `miezi ${n} iliyopita`),
     year: (n) => (n === 1 ? 'mwaka 1 uliopita' : `miaka ${n} iliyopita`),
   },
+  // Modern Kinshasa / Brazzaville digital Lingala — short feed chrome.
+  ln: {
+    justNow: 'Sikawa',
+    second: (n) => `Esali ${n} s`,
+    minute: (n) => `Esali ${n} min`,
+    hour: (n) => `Esali ${n} h`,
+    day: (n) => (n === 1 ? 'Lobi' : `Esali ${n} mikolo`),
+    week: (n) => (n === 1 ? 'Esali pɔsɔ 1' : `Esali ${n} bapɔsɔ`),
+    month: (n) => (n === 1 ? 'Esali sanza 1' : `Esali ${n} basanza`),
+    year: (n) => {
+      if (n >= 5) return 'Kalakala';
+      return n === 1 ? 'Esali mobu 1' : `Esali ${n} mibu`;
+    },
+  },
+  // Fiote / Ibinda (Cabinda) — INL Angola orthography, urban digital.
+  ibinda: {
+    justNow: 'Bwabu',
+    second: (n) => `Mavingi ${n} s`,
+    minute: (n) => `Mavingi ${n} min`,
+    hour: (n) => `Mavingi ${n} h`,
+    day: (n) => (n === 1 ? 'Zono' : `Mavingi ${n} bilumbu`),
+    week: (n) => (n === 1 ? 'Mavingi bisabala 1' : `Mavingi ${n} bisabala`),
+    month: (n) => (n === 1 ? 'Mavingi bingonde 1' : `Mavingi ${n} bingonde`),
+    year: (n) => {
+      if (n >= 5) return 'Tama';
+      return n === 1 ? 'Mavingi mimvu 1' : `Mavingi ${n} mimvu`;
+    },
+  },
+  // Umbundu (Planalto Central) — INL Angola, Huambo/Benguela digital.
+  umb: {
+    justNow: 'Cilo',
+    second: (n) => `Kwapita ${n} s`,
+    minute: (n) => `Kwapita ${n} min`,
+    hour: (n) => `Kwapita ${n} h`,
+    day: (n) => (n === 1 ? 'Hela' : `Kwapita ${n} oloneke`),
+    week: (n) => (n === 1 ? 'Osimãna 1' : `Kwapita ${n} olosimãna`),
+    month: (n) => (n === 1 ? 'Osãyi 1' : `Kwapita ${n} olosãyi`),
+    year: (n) => {
+      if (n >= 5) return 'Kũlu';
+      return n === 1 ? 'Ulima 1' : `Kwapita ${n} alima`;
+    },
+  },
+  // isiZulu — PanSALB orthography, urban South African digital.
+  zu: {
+    justNow: 'Khona manje',
+    second: (n) => `${n} s`,
+    minute: (n) => `${n} min`,
+    hour: (n) => `${n} h`,
+    day: (n) => (n === 1 ? 'Izolo' : `${n} izinsuku ezedlule`),
+    week: (n) => (n === 1 ? 'Iviki eli-1 eledlule' : `${n} amaviki adlule`),
+    month: (n) => (n === 1 ? 'Inyanga eyi-1 edlule' : `${n} izinyanga ezedlule`),
+    year: (n) => {
+      if (n >= 5) return 'Kudala';
+      return n === 1 ? 'Unyaka owu-1 owedlule' : `${n} iminyaka edlule`;
+    },
+  },
+  // Amharic — AELC Ge'ez (Fidel); digits + በፊት for digital feed chrome.
+  am: {
+    justNow: 'አሁን',
+    second: (n) => `ከ${n} ሰከንድ በፊት`,
+    minute: (n) => `ከ${n} ደቂቃ በፊት`,
+    hour: (n) => `ከ${n} ሰዓት በፊት`,
+    day: (n) => (n === 1 ? 'ትላንት' : `ከ${n} ቀን በፊት`),
+    week: (n) => `ከ${n} ሳምንት በፊት`,
+    month: (n) => `ከ${n} ወር በፊት`,
+    year: (n) => {
+      if (n >= 5) return 'ከረጅም ጊዜ በፊት';
+      return `ከ${n} ዓመት በፊት`;
+    },
+  },
+  // Hausa — NERDC Boko (Nigeria/Niger digital); hooked ɓ/ɗ/ƙ/ƴ; digits; no tone marks.
+  ha: {
+    justNow: 'Yanzu-yanzu',
+    second: (n) => `${n} s`,
+    minute: (n) => `${n} min`,
+    hour: (n) => `${n} h`,
+    day: (n) => (n === 1 ? 'Jiya' : `kwanaki ${n} da suka wuce`),
+    week: (n) => (n === 1 ? 'mako 1 da ya wuce' : `makonni ${n} da suka wuce`),
+    month: (n) => (n === 1 ? 'wata 1 da ya wuce' : `watanni ${n} da suka wuce`),
+    year: (n) => {
+      if (n >= 5) return 'Da daɗewa';
+      return n === 1 ? 'shekara 1 da ta wuce' : `shekaru ${n} da suka wuce`;
+    },
+  },
 };
 
 /**
- * Relative timestamps for any UI language. African / Arabic locales map onto the
- * en/pt/fr/es/sw catalogue via the same delivery map notifications and e-mail use.
+ * Relative timestamps for any UI language. Locales with a native pack
+ * (ln, ibinda, umb, zu, am, ha) use it; others map onto en/pt/fr/es/sw via delivery.
  */
 export function formatRelativeTime(timestamp: string | Date, language: string = 'pt'): string {
   const date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;
   const now = new Date();
   const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-  const catalogue = deliveryLanguage(language) as RelativeTimeLanguage;
+  const tag = String(language ?? '').split(/[-_]/)[0]?.toLowerCase() ?? '';
+  const catalogue = (
+    tag in relativeTimeUnits ? tag : deliveryLanguage(language)
+  ) as RelativeTimeLanguage;
   const unit = relativeTimeUnits[catalogue] ?? relativeTimeUnits.pt;
 
-  if (diffInSeconds < 60) return unit.justNow;
+  if (diffInSeconds < 8) return unit.justNow;
+  if (diffInSeconds < 60) {
+    return unit.second ? unit.second(diffInSeconds) : unit.justNow;
+  }
 
   const diffInMinutes = Math.floor(diffInSeconds / 60);
   if (diffInMinutes < 60) return unit.minute(diffInMinutes);

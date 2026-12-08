@@ -54,6 +54,7 @@ const importers: Record<Language, () => Promise<{ default: LocaleDictionary }>> 
   om: () => import('./locales/om'),
   wo: () => import('./locales/wo'),
   ff: () => import('./locales/ff'),
+  am: () => import('./locales/am'),
   ti: () => import('./locales/ti'),
   so: () => import('./locales/so'),
   zu: () => import('./locales/zu'),

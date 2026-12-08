@@ -136,6 +136,7 @@ describe('the institutional pages: coverage', () => {
     expect(toLang('ln')).toBe('fr');
     expect(toLang('umb')).toBe('pt');
     expect(toLang('zu')).toBe('en');
+    expect(toLang('am')).toBe('en');
     expect(toLang('ar')).toBe('fr');
     expect(getSitePage('privacy', 'ln').lang).toBe('fr');
   });

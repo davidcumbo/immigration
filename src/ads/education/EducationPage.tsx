@@ -3,15 +3,16 @@ import { ProductEducationView } from '../../guide/reading/ProductEducationView';
 import { ADS_EDUCATION } from '../../guide/education/ads';
 import type { ProductEducationLang } from '../../guide/reading/types';
 import { useAdsT } from '../i18n';
+import { deliveryLanguage } from '../../lib/i18n/officialLanguageFallback';
 import { PageHeader } from '../ui';
 import { useCrumb } from '../AdsManagerShell';
 
-const LANGS = new Set<string>(['pt', 'en', 'fr', 'es', 'sw']);
-
-/** Durable Ads team training — campaigns, creatives, spend and deposits with examples. */
+/** Durable Ads team training — campaigns, creatives, spend and deposits with examples.
+ * African UI locales use the delivery catalogue until a native pack ships
+ * as its own lazy chunk — keeps the page light on weak networks. */
 export function EducationPage() {
   const { t, language } = useAdsT();
-  const lang = (LANGS.has(language) ? language : 'pt') as ProductEducationLang;
+  const lang = deliveryLanguage(language) as ProductEducationLang;
   const guide = ADS_EDUCATION[lang];
   useCrumb(null);
 

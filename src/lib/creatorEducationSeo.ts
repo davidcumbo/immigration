@@ -6,10 +6,9 @@
 
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import {
-  CREATOR_EDUCATION,
-  type CreatorEducationGuide,
-  type CreatorEducationLang,
+import type {
+  CreatorEducationGuide,
+  CreatorEducationLang,
 } from '../content/creatorEducation';
 import { parseInline, plainText } from '../content/legal/inline';
 import { BRAND, SITE_ORIGIN } from '../content/legal/entity';
@@ -97,8 +96,10 @@ function articleElement(guide: CreatorEducationGuide): ReactNode {
   );
 }
 
-export function buildCreatorEducationHeadSeo(lang: CreatorEducationLang = 'pt'): HeadSeo {
-  const guide = CREATOR_EDUCATION[lang];
+export function buildCreatorEducationHeadSeo(
+  lang: CreatorEducationLang,
+  guide: CreatorEducationGuide,
+): HeadSeo {
   const url = absolute(CREATOR_EDUCATION_PATH);
   const title = `${plainText(guide.heroTitle).replace(/\.$/, '')} | ${BRAND.name}`;
   const description = guide.seoDescription;
@@ -191,9 +192,11 @@ function layerHtml(guide: CreatorEducationGuide): string {
   ].join('');
 }
 
-export function buildCreatorEducationStaticPage(indexHtml: string): string {
-  const guide = CREATOR_EDUCATION.pt;
-  const seo = buildCreatorEducationHeadSeo('pt');
+export function buildCreatorEducationStaticPage(
+  indexHtml: string,
+  guide: CreatorEducationGuide,
+): string {
+  const seo = buildCreatorEducationHeadSeo('pt', guide);
   let html = indexHtml;
 
   html = replaceOnce(html, '<html lang="pt">', '<html lang="pt" data-seo-page>', '<html lang="pt">');

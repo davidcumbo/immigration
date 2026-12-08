@@ -15,6 +15,7 @@
 import { access, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildStaticPages } from '../src/lib/staticPages';
+import { CREATOR_EDUCATION } from '../src/content/creatorEducation';
 import { buildCreatorEducationStaticPage } from '../src/lib/creatorEducationSeo';
 import {
   buildAdsEducationStaticPage,
@@ -33,7 +34,7 @@ async function main(): Promise<void> {
     console.log(`prerender: ${path.join(path.basename(distDir), fileName)} (${Math.round(html.length / 1024)} KB)`);
   }
 
-  const creatorEducationHtml = buildCreatorEducationStaticPage(indexHtml);
+  const creatorEducationHtml = buildCreatorEducationStaticPage(indexHtml, CREATOR_EDUCATION.pt);
   await writeFile(path.join(distDir, 'creator-education.html'), creatorEducationHtml);
   console.log(
     `prerender: ${path.join(path.basename(distDir), 'creator-education.html')} (${Math.round(creatorEducationHtml.length / 1024)} KB)`,

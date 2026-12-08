@@ -5,13 +5,15 @@ import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilter
 import { GuideInline } from '../components/guideReading/GuideInline';
 import { GuideZoom, textScaleChosen } from '../components/guideReading/GuideZoom';
 import {
-  CREATOR_EDUCATION,
+  loadCreatorEducationGuide,
+  type CreatorEducationGuide,
   type CreatorEducationLang,
   type CreatorEducationSection,
 } from '../content/creatorEducation';
 import { plainText } from '../content/legal/inline';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { deliveryLanguage } from '../lib/i18n/officialLanguageFallback';
 import { removeSeoStatic } from '../lib/bootSplash';
 import { applyHeadSeo } from '../lib/pageHead';
 import { buildCreatorEducationHeadSeo } from '../lib/creatorEducationSeo';
@@ -19,8 +21,6 @@ import { subscribeVisionPreferences } from '../lib/visionPreferences';
 import '../components/settings/settings.css';
 import '../components/guideReading/guideReading.css';
 import './screenLists.css';
-
-const LANGS = new Set<string>(['pt', 'en', 'fr', 'es', 'sw']);
 
 function sectionBlob(section: CreatorEducationSection): string {
   return plainText([
@@ -35,12 +35,14 @@ function sectionBlob(section: CreatorEducationSection): string {
 /**
  * Specialist / creator training from the hub “Formação de criador” tool.
  * Public + statically prerendered for Google (`creator-education.html`).
+ * Loads only the delivery-language pack (ln→fr, umb→pt, …) so weak networks
+ * never download every language at once.
  */
 export function CreatorEducationPage() {
   const { language, t } = useLanguage();
   const { session } = useAuth();
-  const lang = LANGS.has(language) ? (language as CreatorEducationLang) : 'pt';
-  const guide = CREATOR_EDUCATION[lang];
+  const lang = deliveryLanguage(language) as CreatorEducationLang;
+  const [guide, setGuide] = useState<CreatorEducationGuide | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search.trim().toLocaleLowerCase());
@@ -50,21 +52,34 @@ export function CreatorEducationPage() {
   useEffect(() => subscribeVisionPreferences(() => setScale(textScaleChosen())), []);
 
   useEffect(() => {
-    applyHeadSeo(buildCreatorEducationHeadSeo(lang));
+    let cancelled = false;
+    setGuide(null);
+    void loadCreatorEducationGuide(lang).then((next) => {
+      if (!cancelled) setGuide(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lang]);
+
+  useEffect(() => {
+    if (!guide) return;
+    applyHeadSeo(buildCreatorEducationHeadSeo(lang, guide));
     const frame = requestAnimationFrame(() => requestAnimationFrame(removeSeoStatic));
     return () => {
       cancelAnimationFrame(frame);
       applyHeadSeo(null);
     };
-  }, [lang]);
+  }, [lang, guide]);
 
   const visible = useMemo(() => {
+    if (!guide) return [];
     return guide.sections.filter((section) => {
       if (themeFilter !== 'all' && section.id !== themeFilter) return false;
       if (!query) return true;
       return sectionBlob(section).includes(query);
     });
-  }, [guide.sections, query, themeFilter]);
+  }, [guide, query, themeFilter]);
 
   const jumpTo = (id: string) => {
     if (id === 'all') return;
@@ -73,6 +88,21 @@ export function CreatorEducationPage() {
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   };
+
+  if (!guide) {
+    return (
+      <div className="ui-page min-h-screen bg-background text-foreground">
+        <div className="ui-shell settings-shell screen-list pb-16">
+          <PageHeader
+            showOnMobile
+            backTo={session ? '/dashboard?section=overview' : '/'}
+            title={t('hubCreatorEducation')}
+            titleAs="p"
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">

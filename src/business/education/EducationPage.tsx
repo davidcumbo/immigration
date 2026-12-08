@@ -3,14 +3,15 @@ import { ProductEducationView } from '../../guide/reading/ProductEducationView';
 import { BUSINESS_EDUCATION } from '../../guide/education/business';
 import type { ProductEducationLang } from '../../guide/reading/types';
 import { useBusinessT } from '../i18n';
+import { deliveryLanguage } from '../../lib/i18n/officialLanguageFallback';
 import { PageHeader } from '../ui';
 
-const LANGS = new Set<string>(['pt', 'en', 'fr', 'es', 'sw']);
-
-/** Durable organization training — same reading shell as formação de criador. */
+/** Durable organization training — same reading shell as formação de criador.
+ * African UI locales use the delivery catalogue until a native pack ships
+ * as its own lazy chunk — keeps the page light on weak networks. */
 export function EducationPage() {
   const { t, language } = useBusinessT();
-  const lang = (LANGS.has(language) ? language : 'pt') as ProductEducationLang;
+  const lang = deliveryLanguage(language) as ProductEducationLang;
   const guide = BUSINESS_EDUCATION[lang];
 
   useEffect(() => {

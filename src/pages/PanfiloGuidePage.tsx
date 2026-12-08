@@ -4,16 +4,20 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
 import { GuideInline } from '../components/guideReading/GuideInline';
 import { GuideZoom, textScaleChosen } from '../components/guideReading/GuideZoom';
-import { PANFILO_GUIDE, type GuideLang, type GuideSection } from '../content/panfiloGuide';
+import {
+  loadPanfiloGuide,
+  type GuideLang,
+  type GuideSection,
+  type PanfiloGuide,
+} from '../content/panfiloGuide';
 import { plainText } from '../content/legal/inline';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { deliveryLanguage } from '../lib/i18n/officialLanguageFallback';
 import { subscribeVisionPreferences } from '../lib/visionPreferences';
 import '../components/settings/settings.css';
 import '../components/guideReading/guideReading.css';
 import './screenLists.css';
-
-const LANGS = new Set<string>(['pt', 'en', 'fr', 'es', 'sw']);
 
 function sectionBlob(section: GuideSection): string {
   return plainText([
@@ -24,11 +28,15 @@ function sectionBlob(section: GuideSection): string {
   ].join('\n')).toLocaleLowerCase();
 }
 
-/** PANFILO.ai: what it is, the problems it takes on, and how usage is counted. */
+/**
+ * PANFILO.ai: what it is, the problems it takes on, and how usage is counted.
+ * Loads only the delivery-language pack so weak networks never download all five.
+ */
 export function PanfiloGuidePage() {
   const { language, t } = useLanguage();
   const { session } = useAuth();
-  const guide = PANFILO_GUIDE[LANGS.has(language) ? (language as GuideLang) : 'pt'];
+  const lang = deliveryLanguage(language) as GuideLang;
+  const [guide, setGuide] = useState<PanfiloGuide | null>(null);
   const start = session ? '/my-journey' : '/auth';
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -38,13 +46,25 @@ export function PanfiloGuidePage() {
 
   useEffect(() => subscribeVisionPreferences(() => setScale(textScaleChosen())), []);
 
+  useEffect(() => {
+    let cancelled = false;
+    setGuide(null);
+    void loadPanfiloGuide(lang).then((next) => {
+      if (!cancelled) setGuide(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lang]);
+
   const visible = useMemo(() => {
+    if (!guide) return [];
     return guide.sections.filter((section) => {
       if (themeFilter !== 'all' && section.id !== themeFilter) return false;
       if (!query) return true;
       return sectionBlob(section).includes(query);
     });
-  }, [guide.sections, query, themeFilter]);
+  }, [guide, query, themeFilter]);
 
   const jumpTo = (id: string) => {
     if (id === 'all') return;
@@ -53,6 +73,16 @@ export function PanfiloGuidePage() {
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   };
+
+  if (!guide) {
+    return (
+      <div className="ui-page min-h-screen bg-background text-foreground">
+        <div className="ui-shell settings-shell screen-list pb-16">
+          <PageHeader showOnMobile backTo="/" title="PANFILO.ai" titleAs="p" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">

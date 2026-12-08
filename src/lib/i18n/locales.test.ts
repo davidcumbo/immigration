@@ -17,6 +17,7 @@ import fon from './locales/fon';
 import om from './locales/om';
 import wo from './locales/wo';
 import ff from './locales/ff';
+import am from './locales/am';
 import ti from './locales/ti';
 import so from './locales/so';
 import zu from './locales/zu';
@@ -35,7 +36,7 @@ import { SUPPORTED_LANGUAGES, detectBrowserLanguage, resolveInitialLanguage } fr
  * These tests are what replaces the guarantee the old shape gave for free.
  */
 
-const dictionaries = { en, pt, fr, es, sw, ha, ibinda, ar, umb, kg, ln, fon, om, wo, ff, ti, so, zu, zgh } as const;
+const dictionaries = { en, pt, fr, es, sw, ha, ibinda, ar, umb, kg, ln, fon, om, wo, ff, am, ti, so, zu, zgh } as const;
 
 describe('locale dictionaries', () => {
   it('covers every supported language', () => {
@@ -72,6 +73,9 @@ describe('locale dictionaries', () => {
     expect(fr.expand).toBe('Développer');
     expect(es.expand).toBe('Expandir');
     expect(sw.expand).toBe('Panua');
+    expect(am.expand).toBe('አስፋ');
+    expect(am.search).toBe('ፈልግ');
+    expect(am.tryAgain).toBe('እንደገና ሞክር');
   });
 });
 

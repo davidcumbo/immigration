@@ -1,0 +1,53 @@
+---
+description: African digital UX localization — INL / Lingala reform / UNESCO orthography, Bantu morphology, urban loans, mobile UX
+alwaysApply: true
+---
+
+# African locale UX (locked 2026-12-08)
+
+Owner: every African UI locale must sound like a young urban native on a phone — never literal, never colonial Portuguese/French/English pasted into Bantu morphology.
+
+## Orthography sources (mandatory)
+
+- **Angola (ibinda/Fiote, kg Kikongo, umb Umbundu, and future kmb/cjk):** *Normas Ortográficas das Línguas Nacionais de Angola* (INL / Ministério da Cultura, Resolução 3/87 + updates). Prefer **k** over hard c/qu; **w/y** for semivowels; acute/circumflex only on adapted loans or ambiguity (`komentáriu`, `mêka`, `vídeu`).
+- **Lingala / Congo basin (`ln`):** Reforma Ortográfica do Lingala (1976) + Kinshasa/Brazzaville digital; use `ɛ`/`ɔ` where required (`komantɛrɛ`, `bapɔsɔ`).
+- **isiZulu / Nguni (`zu`):** PanSALB orthography — no tone accents; keep aspirated `kh/ph/th` vs `k/p/t`; keep click letters `c/q/x` (never rewrite to k); English tech loans take Zulu noun-class prefixes (`ikhomenti`, `i-akhawunti`, `i-inthanethi`).
+- **Amharic (`am`):** Academy of Ethiopian Languages and Cultures (AELC, Addis Ababa University) — **Ge'ez Fidel only** (never Latin transliteration in UI). Digits are Arabic `1–9` (never Ge'ez numerals ፩፪፫). Ethiopian punctuation in full sentences: `።` / `፣`; `?` for questions. Tech loans in Fidel (`ኮሜንት`, `ቪዲዮ`, `ፎቶ`, `ፕሮፋይል`, `ፖስት`, `ኢንተርኔት`). SOV word order (verb last). Ethiopic CSS `line-height` ≥ 1.4–1.5.
+- **Hausa (`ha`):** NERDC Boko (Nigeria/Niger digital) — hooked letters **Ɓ/ɓ Ɗ/ɗ Ƙ/ƙ Ƴ/ƴ** where required (never plain b/d/k/y when the word needs them); **no tone marks** in UI; `c` = “tch”, native `ts`. Generic 2nd person = masculine/general (`ka`/`kake`, BBC Hausa). Tech loans Hausaized (`sharhi`/`tsokaci`, `hoto`, `bidiyo`, `intanet`, `asusu`).
+- **Other African langs (sw, wo, …):** UNESCO African Reference Alphabet (1978/1982) + national orthography.
+
+## Five-step reasoning (every new key)
+
+1. **Bantu noun classes** — radical + correct singular/plural prefixes; agree adjectives/possessives/verbs with the head noun.
+2. **Phonetic anti-European spelling** — k/w/y as above; no fake archaic neologisms.
+3. **Tech loans from the regional vehicle language** — Angola/Mozambique ← Portuguese phonetics; RDC/Congo/Senegal ← French; Kenya/Nigeria/SA ← English. **Action verbs and connectors stay in the African language.**
+4. **Mobile UX** — buttons/placeholders in **imperative** (Fiote `Sonika`, Lingala `Koma`), never long infinitive; relative times use **digits** (`Mavingi 2 bilumbu`, `Esali 2 mikolo`); address the user as singular informal (`ngeye` / `yo`).
+5. **Technical integrity** — keep `{count}`, `{{name}}`, `%s`, markdown; main buttons ≤ 1–2 words.
+
+## Native relative-time packs
+
+`formatRelativeTime` in `src/lib/utils.ts` must prefer a **native pack** when the UI tag has one (`ln`, `ibinda`, `umb`, `zu`, `am`, `ha`, …) before `deliveryLanguage` fallback. Digits only; short feed chrome.
+
+| Locale | Now | Pattern | Yesterday | Long ago |
+|---|---|---|---|---|
+| `ln` | Sikawa | Esali {n} s/min/h/mikolo/bapɔsɔ/basanza/mibu | Lobi | Kalakala |
+| `ibinda` | Bwabu | Mavingi {n} s/min/h/bilumbu/bisabala/bingonde/mimvu | Zono | Tama |
+| `umb` | Cilo | Kwapita {n} s/min/h/oloneke/olosimãna/olosãyi/alima | Hela | Kũlu |
+| `zu` | Khona manje | {n} s/min/h · {n} izinsuku/amaviki/izinyanga/iminyaka …edlule | Izolo | Kudala |
+| `am` | አሁን | ከ{n} ሰከንድ/ደቂቃ/ሰዓት/ቀን/ሳምንት/ወር/ዓመት በፊት | ትላንት | ከረጅም ጊዜ በፊት |
+| `ha` | Yanzu-yanzu | {n} s/min/h · kwanaki/makonni/watanni/shekaru {n} da suka wuce | Jiya | Da daɗewa |
+
+When adding a language: extend `RelativeTimeLanguage` + `relativeTimeUnits` + `utils.test.ts` in the same change.
+
+## Glossaries already locked
+
+- **ibinda (Fiote Cabinda):** Tula, Sonika komentáriu, Zola, Kabula, Lunda, Landa/Balandi, Tomba, Zinzayisu, Zinsangu, Nkubikilu, Bongisa, Katula, Funda, Ngindu mu ngeye, Nyuvulu, Tala mavingi, Internet yisi ko, Mêka diaka.
+- **ln (Lingala urban):** Kobimisa, Koma komantɛrɛ, Kosepela, Kokabola, Kobomba, Kolanda/Balandi, Koluka, Biyebisi, Bansango, Babongisi, Kobongisa, Kolongola, Kofunda, Epesameli yo, Botuni, Tala mingi, Connexion ezali te, Meka lisusu.
+- **umb (Umbundu Planalto, INL):** Tuma, Soneha komentáriu ũmõsi, Sola, Tepa, Soleka, Kwama/Akwa-okukwama, Sandiliya, Ovisapulo, Ovasapulo, Ovisokiya, Pongolola, Imũla, Lombolola, Ovisimĩlo kokuove, Epulilo, Tala vikuavo, Internet ka yipo, Seteka vali.
+- **zu (isiZulu, PanSALB):** Posha/Thumela, Phawula/Bhala ikhomenti, Thanda, Yabelana, Londoloza, Landela/Abalandeli, Sesha, Izaziso, Imiyalezo, Izilungiselelo, Hlela, Susa, Bika, Okuphakanyiselwe wena, Inhlolovo, Bona okuningi, Ayikho i-inthanethi, Zama futhi. Keep click letters c/q/x; aspirated kh/ph/th; no tone accents.
+- **am (Amharic, AELC Fidel):** ፖስት አድርግ/ለጥፍ, አስተያየት ስጥ/ኮሜንት ጻፍ, ውደድ (ወደውታል), አጋራ, አስቀምጥ, ተከተል/ተከታዮች/የሚከተሏቸው, ፈልግ/አስስ, ማሳወቂያዎች, መልዕክቶች, ፕሮፋይል, ቅንብሮች, አርትዕ, አጥፋ/ሰርዝ, ሪፖርት አድርግ, ለእርስዎ የተመረጠ, ምርጫ, ተጨማሪ ይመልከቱ, ተጨማሪ ጫን, ኢንተርኔት የለም, እንደገና ሞክር. Fidel only; digits + በፊት; SOV.
+- **ha (Hausa, NERDC Boko):** Wallafa/Saka, Yi tsokaci/Rubuta sharhi, So (Na so), Raba, Ajiye, Bi/Mabiya/Waɗanda kake bi, Bincika/Nema, Sanarwa/Sanarwowi, Saƙo/Saƙonni, Shafi, Saituna/Tsari, Gyara, Goge, Kai ƙara/Rahoto, An ba ka shawara, Zaɓe, Duba ƙari, Ɗauko ƙari, Babu intanet, Sake gwadawa. Hooked ɓ/ɗ/ƙ/ƴ; no tone marks; ka/kake generic.
+
+## Expansion
+
+New African locale file: identify ISO 639 + family → apply the five steps → native relative-time pack → glossary for feed actions → patch `src/lib/i18n/locales/<id>.ts` only (on-demand chunk; never merge dictionaries into the critical path). Mentally check: would a young native type this in a phone chat?
