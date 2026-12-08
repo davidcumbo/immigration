@@ -423,6 +423,7 @@ const OverviewSection: React.FC = () => {
               { label: t('finAdsAccounts') || 'Contas', value: adsSummary?.account_count ?? 0 },
               { label: t('finAdsCampaigns') || 'Campanhas', value: adsSummary?.campaign_count ?? 0 },
             ]} />
+            </div>
           </DashCard>
 
           <DashCard span={6} index={14} title={t('finByCategory') || 'Por categoria'}>
