@@ -105,8 +105,9 @@ describe('one Home shape before and after the data', () => {
     expect(SHELL).not.toMatch(/modeBar: '[^']*ui-glass-float/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*rounded-full/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*\bsticky\b/);
-    // Visible black top band — same height as the bar, same top curve; inset keeps it readable.
-    expect(CSS).toMatch(/--home-bar-inset:\s*10px/);
+    // Visible black top band — same height as the bar, Settings-like curve; inset keeps it readable.
+    expect(CSS).toMatch(/--home-sheet-radius:\s*36px/);
+    expect(CSS).toMatch(/--home-bar-inset:\s*16px/);
     expect(CSS).toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*relative/);
     expect(CSS).not.toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*sticky/);
     expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?background:\s*var\(--color-background/);

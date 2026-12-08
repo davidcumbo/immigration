@@ -224,15 +224,16 @@
 
 /*
  * Home feed stage — Destinos country peek pattern (countryDetail.css):
- * stories carousel sits behind; the feed sheet overlaps with a 22px top radius.
+ * stories carousel sits behind; the feed sheet overlaps with a rounded top.
+ * Radius matches iOS Settings grouped cards (owner: curvatura como Definições).
  */
 :is(#root, body) .home-feed-stage {
   position: relative;
   width: 100%;
-  /* Shared with Destinos country sheet (`country-globe-sheet`). */
-  --home-sheet-radius: 22px;
-  /* Inset so the black top band’s curved extremities stay visible beside the bar. */
-  --home-bar-inset: 10px;
+  /* iOS Settings–like grouped corner (was 22px; raised for visible casamento). */
+  --home-sheet-radius: 36px;
+  /* Same side inset language as Settings list groups (~16pt). */
+  --home-bar-inset: 16px;
 }
 :is(#root, body) .home-feed-sheet {
   position: relative;
@@ -249,7 +250,7 @@
 }
 /*
  * Visible black top of the feed — same height as the mode bar (wraps it), top
- * extremities curved with the same 22px as the bar. Side inset keeps that black
+ * extremities curved with the same radius as the bar. Side inset keeps that black
  * curve readable instead of painting the bar edge-to-edge over it.
  * In flow only (never sticky — would cover posts).
  */

@@ -28,10 +28,10 @@ import './ui/coverflowGallery.css';
 
 /** Feed.tsx's grid, column and list containers. */
 export const HOME_FEED_LAYOUT = Object.freeze({
-  // Destinos country peek: stories behind, feed sheet overlapping with a 22px top radius.
+  // Destinos country peek: stories behind, feed sheet overlapping with a rounded top.
   stage: 'home-feed-stage',
   sheet: 'home-feed-sheet',
-  // Visible black top band — same height as the bar, same 22px curve (casamento). Not sticky.
+  // Visible black top band — same height as the bar, same Settings-like curve (casamento).
   sheetTop: 'home-feed-sheet-top',
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
   // pt-0: continuous black feed under the bar.
@@ -72,7 +72,7 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
 
 /**
  * The stories gallery's frame: the full-width white band behind the feed sheet (Destinos
- * country peek — carousel like the map, sheet overlapping with a 22px top radius).
+ * country peek — carousel like the map, sheet overlapping with a rounded top).
  *
  * The band keeps its height while loading and while empty on purpose: it is part of the
  * Home layout, so a band that collapsed would drag the whole feed under the status bar.
