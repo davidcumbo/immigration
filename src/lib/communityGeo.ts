@@ -5,6 +5,9 @@
 // it. Only a row from before the link (a page or cache older than the column) falls back to the
 // old suffix match on the free-text `name` below.
 
+import { officialGeoLanguage } from './i18n/officialLanguageFallback';
+import { countryName, geoLanguage } from './geo/countries';
+
 export const OTHER_DESTINATION_KEY = 'OTHER';
 
 function normalize(s: string): string {
@@ -93,10 +96,19 @@ function flagOf(code: string): string {
   return String.fromCodePoint(...[...code].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
 }
 
-/** A country's Portuguese name from the browser (no bytes shipped), or the code itself. */
-function regionLabel(code: string): string {
+/** A country's name from the browser / geo tables, or the code itself. */
+function regionLabel(code: string, uiLanguage?: string | null): string {
+  const geo = geoLanguage(uiLanguage);
+  const fromTable = countryName(code, geo);
+  if (fromTable) return fromTable;
+  const locale =
+    geo === 'fr' ? 'fr' :
+    geo === 'en' ? 'en' :
+    geo === 'es' ? 'es' :
+    geo === 'sw' ? 'sw' :
+    'pt-PT';
   try {
-    return new Intl.DisplayNames(['pt-PT'], { type: 'region' }).of(code) || code;
+    return new Intl.DisplayNames([locale], { type: 'region' }).of(code) || code;
   } catch {
     return code;
   }
@@ -126,11 +138,22 @@ export function matchDestinationCountry(
   return match ? { key: match.key, label: match.label, flag: match.flag } : null;
 }
 
-export function getDestinationLabel(key: string): string {
+export function getDestinationLabel(key: string, uiLanguage?: string | null): string {
+  if (/^[A-Z]{2}$/.test(key)) {
+    const localized = regionLabel(key, uiLanguage);
+    if (localized && localized !== key) return localized;
+  }
   const dest = DESTINATIONS.find((d) => d.key === key);
-  if (dest) return dest.label;
+  if (dest) {
+    // Hardcoded labels are Portuguese; prefer the geo table when a UI language is set.
+    if (uiLanguage) {
+      const localized = regionLabel(dest.key, uiLanguage);
+      if (localized) return localized;
+    }
+    return dest.label;
+  }
   // A country linked in the database that the list above never needed (a newer group).
-  return /^[A-Z]{2}$/.test(key) ? regionLabel(key) : key;
+  return /^[A-Z]{2}$/.test(key) ? regionLabel(key, uiLanguage) : key;
 }
 
 /** Name to match against `countries.name` for this destination key, if any. */
@@ -141,7 +164,8 @@ export function getDestinationDbName(key: string): string | undefined {
 
 // Nationality demonym shown next to a group's own flag once it's nested under its
 // destination country (e.g. "Angolanos em Portugal" -> "🇦🇴 Angolanos" under "Portugal").
-const NATIONALITY_LABELS: Record<string, string> = {
+// African UI locales pick the demonym map of that country's official language (ln → fr, umb → pt).
+const NATIONALITY_LABELS_PT: Record<string, string> = {
   af: 'Afegãos',
   al: 'Albaneses',
   ao: 'Angolanos',
@@ -204,8 +228,142 @@ const NATIONALITY_LABELS: Record<string, string> = {
   za: 'Sul-Africanos',
 };
 
-export function getNationalityLabel(countryCode: string | null | undefined): string {
+const NATIONALITY_LABELS_FR: Record<string, string> = {
+  af: 'Afghans',
+  al: 'Albanais',
+  ao: 'Angolais',
+  bd: 'Bangladais',
+  bo: 'Boliviens',
+  br: 'Brésiliens',
+  cd: 'Congolais (RDC)',
+  cg: 'Congolais (Brazzaville)',
+  ci: 'Ivoiriens',
+  cm: 'Camerounais',
+  cn: 'Chinois',
+  co: 'Colombiens',
+  cu: 'Cubains',
+  cv: 'Cap-verdiens',
+  dz: 'Algériens',
+  ec: 'Équatoriens',
+  ee: 'Estoniens',
+  er: 'Érythréens',
+  es: 'Espagnols',
+  et: 'Éthiopiens',
+  fr: 'Français',
+  gh: 'Ghanéens',
+  gw: 'Bissau-Guinéens',
+  ht: 'Haïtiens',
+  id: 'Indonésiens',
+  in: 'Indiens',
+  iq: 'Iraquiens',
+  jp: 'Japonais',
+  ke: 'Kényans',
+  kh: 'Cambodgiens',
+  kr: 'Coréens',
+  ma: 'Marocains',
+  mm: 'Birmans',
+  mx: 'Mexicains',
+  mz: 'Mozambicains',
+  ne: 'Nigériens',
+  ng: 'Nigérians',
+  ni: 'Nicaraguayens',
+  np: 'Népalais',
+  ph: 'Philippins',
+  pk: 'Pakistanais',
+  pl: 'Polonais',
+  ps: 'Palestiniens',
+  pt: 'Portugais',
+  rs: 'Serbes',
+  ru: 'Russes',
+  sd: 'Soudanais',
+  sk: 'Slovaques',
+  sn: 'Sénégalais',
+  so: 'Somaliens',
+  st: 'Santoméens',
+  sy: 'Syriens',
+  tg: 'Togolais',
+  tr: 'Turcs',
+  ua: 'Ukrainiens',
+  ug: 'Ougandais',
+  us: 'Américains',
+  ve: 'Vénézuéliens',
+  vn: 'Vietnamiens',
+  za: 'Sud-Africains',
+};
+
+const NATIONALITY_LABELS_EN: Record<string, string> = {
+  af: 'Afghans',
+  al: 'Albanians',
+  ao: 'Angolans',
+  bd: 'Bangladeshis',
+  bo: 'Bolivians',
+  br: 'Brazilians',
+  cd: 'Congolese (DRC)',
+  cg: 'Congolese (Brazzaville)',
+  ci: 'Ivorians',
+  cm: 'Cameroonians',
+  cn: 'Chinese',
+  co: 'Colombians',
+  cu: 'Cubans',
+  cv: 'Cape Verdeans',
+  dz: 'Algerians',
+  ec: 'Ecuadorians',
+  ee: 'Estonians',
+  er: 'Eritreans',
+  es: 'Spanish',
+  et: 'Ethiopians',
+  fr: 'French',
+  gh: 'Ghanaians',
+  gw: 'Bissau-Guineans',
+  ht: 'Haitians',
+  id: 'Indonesians',
+  in: 'Indians',
+  iq: 'Iraqis',
+  jp: 'Japanese',
+  ke: 'Kenyans',
+  kh: 'Cambodians',
+  kr: 'Koreans',
+  ma: 'Moroccans',
+  mm: 'Myanmar',
+  mx: 'Mexicans',
+  mz: 'Mozambicans',
+  ne: 'Nigeriens',
+  ng: 'Nigerians',
+  ni: 'Nicaraguans',
+  np: 'Nepalis',
+  ph: 'Filipinos',
+  pk: 'Pakistanis',
+  pl: 'Poles',
+  ps: 'Palestinians',
+  pt: 'Portuguese',
+  rs: 'Serbians',
+  ru: 'Russians',
+  sd: 'Sudanese',
+  sk: 'Slovaks',
+  sn: 'Senegalese',
+  so: 'Somalis',
+  st: 'São Toméans',
+  sy: 'Syrians',
+  tg: 'Togolese',
+  tr: 'Turks',
+  ua: 'Ukrainians',
+  ug: 'Ugandans',
+  us: 'Americans',
+  ve: 'Venezuelans',
+  vn: 'Vietnamese',
+  za: 'South Africans',
+};
+
+export function getNationalityLabel(
+  countryCode: string | null | undefined,
+  uiLanguage?: string | null,
+): string {
   if (!countryCode) return '';
   const code = countryCode.toLowerCase();
-  return NATIONALITY_LABELS[code] || countryCode.toUpperCase();
+  const official = officialGeoLanguage(uiLanguage);
+  const map =
+    official === 'fr' ? NATIONALITY_LABELS_FR :
+    official === 'en' ? NATIONALITY_LABELS_EN :
+    NATIONALITY_LABELS_PT;
+  return map[code] || NATIONALITY_LABELS_PT[code] || countryCode.toUpperCase();
 }

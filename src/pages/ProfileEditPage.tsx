@@ -10,6 +10,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { CityPicker } from '../components/geo/CityPicker';
 import { PROFILE_INTEREST_KEYS } from '../lib/profileInterests';
+import { SPOKEN_LANGUAGE_OPTIONS, spokenLanguageLabel } from '../lib/spokenLanguageLabel';
 import { GEO_CONTINENTS, continentFromStoredName, countriesOf, countryByCode, countryName, geoLanguage } from '../lib/geo/countries';
 import type { GeoContinent } from '../lib/geo/types';
 import { deleteFromR2, mediaKeyFromUrl, uploadToR2 } from '../lib/storage';
@@ -52,7 +53,7 @@ import {
 import { CountryFlag } from '../components/ui/CountryFlag';
 import { flagEmoji } from '../lib/countryGuide';
 
-const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
+const LANGUAGE_OPTIONS: string[] = [...SPOKEN_LANGUAGE_OPTIONS];
 
 // Travelling and migrating only (src/lib/profileInterests.ts).
 const INTEREST_OPTIONS: string[] = [...PROFILE_INTEREST_KEYS];
@@ -667,7 +668,7 @@ export function ProfileEditPage() {
 
         <h2 className="ui-section-label">{t('spokenLanguages')}</h2>
         <section className="ui-card ui-card--padded">
-          <UiChips options={LANGUAGE_OPTIONS} selected={form.spoken_languages} onToggle={(v) => toggle('spoken_languages', v)} renderLabel={(v) => v} />
+          <UiChips options={LANGUAGE_OPTIONS} selected={form.spoken_languages} onToggle={(v) => toggle('spoken_languages', v)} renderLabel={(v) => spokenLanguageLabel(v, t)} />
         </section>
 
         <h2 className="ui-section-label">{t('areaOfInterest')}</h2>

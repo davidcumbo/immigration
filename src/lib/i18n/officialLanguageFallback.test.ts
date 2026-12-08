@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { officialGeoLanguage, prefersFrenchOfficial } from './officialLanguageFallback';
+
+describe('officialLanguageFallback', () => {
+  it('maps African UI locales to a country official language for geo tables', () => {
+    expect(officialGeoLanguage('ln')).toBe('fr');
+    expect(officialGeoLanguage('kg')).toBe('fr');
+    expect(officialGeoLanguage('umb')).toBe('pt');
+    expect(officialGeoLanguage('ibinda')).toBe('pt');
+    expect(officialGeoLanguage('zu')).toBe('en');
+    expect(officialGeoLanguage('om')).toBe('en');
+  });
+
+  it('keeps core UI languages on themselves', () => {
+    expect(officialGeoLanguage('pt')).toBe('pt');
+    expect(officialGeoLanguage('fr')).toBe('fr');
+    expect(officialGeoLanguage('en')).toBe('en');
+    expect(officialGeoLanguage('sw')).toBe('sw');
+  });
+
+  it('flags Francophone African locales for French official wording', () => {
+    expect(prefersFrenchOfficial('ln')).toBe(true);
+    expect(prefersFrenchOfficial('umb')).toBe(false);
+  });
+});

@@ -6921,6 +6921,17 @@ const ar: Record<string, string> = {
   "finAdsSpendEvents": "SPEND entries",
   "finAdsAccounts": "الحسابات المقيدة",
   "finAdsCampaigns": "الحملات",
+  "langNamePortuguese": "البرتغالية",
+  "langNameEnglish": "الإنجليزية",
+  "langNameFrench": "الفرنسية",
+  "langNameSpanish": "الإسبانية",
+  "langNameArabic": "العربية",
+  "langNameMandarin": "الماندرين",
+  "langNameSwahili": "السواحيلية",
+  "langNameLingala": "اللينغالا",
+  "langNameAfrikaans": "الأفريقانية",
+  "decisiveEmigrantsGroupName": "المهاجرون الحاسمون {country}",
+  "communityNationalityInHost": "{nationality} في {host}",
 };
 
 export default ar;

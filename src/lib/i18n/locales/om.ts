@@ -6921,6 +6921,17 @@ const om: Record<string, string> = {
   "finAdsSpendEvents": "SPEND entries",
   "finAdsAccounts": "Beeksisa accounts",
   "finAdsCampaigns": "Campaigns",
+  "langNamePortuguese": "Afaan Poortugaal",
+  "langNameEnglish": "Afaan Ingilizii",
+  "langNameFrench": "Afaan Faransaay",
+  "langNameSpanish": "Afaan Ispeen",
+  "langNameArabic": "Afaan Arabaa",
+  "langNameMandarin": "Mandarin",
+  "langNameSwahili": "Afaan Siwaahilii",
+  "langNameLingala": "Afaan Lingalaa",
+  "langNameAfrikaans": "Afaan Afrikaans",
+  "decisiveEmigrantsGroupName": "Godinaa murteessoo {country}",
+  "communityNationalityInHost": "{nationality} {host} keessatti",
 };
 
 export default om;

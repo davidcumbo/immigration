@@ -68,14 +68,14 @@ describe('nothing on the Comunidade page is invented', () => {
     expect(COMMUNITY).not.toContain("{country.groups} {t('groups')}");
   });
 
-  it('names a group by its whole name, as the table has it', () => {
-    expect(COMMUNITY).toContain('group.flag ? `${group.flag} ${group.name}` : group.name');
+  it('names a group through the localized community title helper', () => {
+    expect(COMMUNITY).toContain('communityGroupDisplayName(group, language, t)');
     expect(COMMUNITY).not.toContain('getNationalityLabel(group.country_code)');
   });
 
-  it('opens a group with its whole name, as the table has it', () => {
-    expect(COMMUNITY).toContain("navigate(`/chat-group/${group.id}`, { state: { name: group.name } })");
-    expect(GROUP_PAGE).toContain("const displayName = data.name || nationalityLabel");
+  it('opens a group with its localized display title', () => {
+    expect(COMMUNITY).toContain("navigate(`/chat-group/${group.id}`, { state: { name: title } })");
+    expect(GROUP_PAGE).toContain('communityGroupDisplayName(data, language, t)');
   });
 });
 

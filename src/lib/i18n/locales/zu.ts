@@ -6921,6 +6921,17 @@ const zu: Record<string, string> = {
   "finAdsSpendEvents": "SEBENZISA okufakiwe",
   "finAdsAccounts": "Ama-akhawunti ezikhangiso",
   "finAdsCampaigns": "Imikhankaso",
+  "langNamePortuguese": "IsiPutukezi",
+  "langNameEnglish": "IsiNgisi",
+  "langNameFrench": "IsiFulentshi",
+  "langNameSpanish": "IsiPanishi",
+  "langNameArabic": "Isi-Arabhu",
+  "langNameMandarin": "IsiMandarin",
+  "langNameSwahili": "IsiSwahili",
+  "langNameLingala": "IsiLingala",
+  "langNameAfrikaans": "IsiBhunu",
+  "decisiveEmigrantsGroupName": "Abafuduki Abanqumayo {country}",
+  "communityNationalityInHost": "{nationality} e-{host}",
 };
 
 export default zu;

@@ -6933,7 +6933,18 @@ const sw: Record<string, string> = {
   "finAdsRevenueInRange": "Ndani ya kipindi",
   "finAdsSpendEvents": "Miamala SPEND",
   "finAdsAccounts": "Akaunti za matangazo",
-  "finAdsCampaigns": "Kampeni"
+  "finAdsCampaigns": "Kampeni",
+  "langNamePortuguese": "Kireno",
+  "langNameEnglish": "Kiingereza",
+  "langNameFrench": "Kifaransa",
+  "langNameSpanish": "Kihispania",
+  "langNameArabic": "Kiarabu",
+  "langNameMandarin": "Kimandarini",
+  "langNameSwahili": "Kiswahili",
+  "langNameLingala": "Kilingala",
+  "langNameAfrikaans": "Kiafrikaans",
+  "decisiveEmigrantsGroupName": "Wahamiaji wa Maamuzi {country}",
+  "communityNationalityInHost": "{nationality} nchini {host}",
 };
 
 export default sw;

@@ -6953,7 +6953,18 @@ const en: Record<string, string> = {
   "finAdsRevenueInRange": "In period",
   "finAdsSpendEvents": "SPEND entries",
   "finAdsAccounts": "Ad accounts",
-  "finAdsCampaigns": "Campaigns"
+  "finAdsCampaigns": "Campaigns",
+  "langNamePortuguese": "Portuguese",
+  "langNameEnglish": "English",
+  "langNameFrench": "French",
+  "langNameSpanish": "Spanish",
+  "langNameArabic": "Arabic",
+  "langNameMandarin": "Mandarin",
+  "langNameSwahili": "Swahili",
+  "langNameLingala": "Lingala",
+  "langNameAfrikaans": "Afrikaans",
+  "decisiveEmigrantsGroupName": "Decisive Emigrants {country}",
+  "communityNationalityInHost": "{nationality} in {host}",
 };
 
 export default en;

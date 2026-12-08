@@ -17,6 +17,7 @@ import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { cn, extractExternalVideoUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
+import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { useToast } from '../lib/ToastContext';
 import { useScrollLock } from '../lib/scrollLock';
 import { supabase } from '../lib/supabase';
@@ -53,7 +54,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
   // can still pan under, and never a horizontal bleed that lets the cover card slide.
   useScrollLock(true, 'CreatePostModal');
   const sessionUser = session?.user;
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -111,7 +112,10 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
 
   useEffect(() => {
     const fetchGroups = async () => {
-      const { data } = await supabase.from('community_groups').select('id, name, system_key').order('name');
+      const { data } = await supabase
+        .from('community_groups')
+        .select('id, name, system_key, country_code, host_country_code, category')
+        .order('name');
       if (data) {
         setAllCommunityGroups(
           data.filter((group: { system_key?: string | null }) => !group.system_key),
@@ -597,10 +601,13 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                             .filter(group => {
                               const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter(term => term.trim() !== '');
                               if (searchTerms.length === 0) return true;
+                              const title = communityGroupDisplayName(group, language, t).toLowerCase();
                               const groupName = group.name.toLowerCase();
-                              return searchTerms.every(term => groupName.includes(term));
+                              return searchTerms.every(term => title.includes(term) || groupName.includes(term));
                             })
-                            .map(group => (
+                            .map(group => {
+                            const groupTitle = communityGroupDisplayName(group, language, t);
+                            return (
                             <button
                               key={group.id}
                               onClick={() => {
@@ -618,9 +625,9 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                               )}
                             >
                               {selectedGroupIds.includes(group.id) && <Check size={12} />}
-                              {group.name}
+                              {groupTitle}
                             </button>
-                          ))}
+                          );})}
                         </div>
 
                         <div className="mt-3 sm:mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-surface p-1.5 sm:p-2 rounded-sm">
