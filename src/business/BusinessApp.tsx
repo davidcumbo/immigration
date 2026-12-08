@@ -14,6 +14,11 @@ import { GetStarted } from './pages/GetStarted';
 import { Overview } from './pages/Overview';
 import { PlatformMotionProvider } from './motion';
 
+/** DEV-only Painel mirror screenshots — never shipped (Vite folds import.meta.env.DEV). */
+const CaseJourneyDashboardDevPreview = import.meta.env.DEV
+  ? lazy(() => import('./relocation/CaseJourneyDashboardDevPreview'))
+  : null;
+
 // The first screens ship in the Business chunk; everything else loads on first visit.
 const CreateOrganization = lazy(() => import('./pages/CreateOrganization').then((m) => ({ default: m.CreateOrganization })));
 const Members = lazy(() => import('./pages/Members').then((m) => ({ default: m.Members })));
@@ -180,16 +185,31 @@ function BusinessRoutes() {
   );
 }
 
+function BusinessAppBody() {
+  const location = useLocation();
+  // Auth-free fixture of CaseJourneyDashboard for local screenshots (excl. chat / Programs).
+  if (import.meta.env.DEV && CaseJourneyDashboardDevPreview && location.pathname === '/dev/case-painel') {
+    return (
+      <Suspense fallback={<div className="biz-root min-h-screen" aria-busy="true" />}>
+        <CaseJourneyDashboardDevPreview />
+      </Suspense>
+    );
+  }
+  return (
+    <BusinessProvider>
+      {/* HIMMIH TRIP's own question before the browser's, and the bank-transfer selfie countdown (src/transferEvidence/). */}
+      <BusinessDeviceHosts />
+      {/* The first-visit guide (src/guide/; docs/guia-primeira-vez.md): nothing is downloaded once it is done. */}
+      <BusinessGuide />
+      <BusinessRoutes />
+    </BusinessProvider>
+  );
+}
+
 export function BusinessApp() {
   return (
     <PlatformMotionProvider>
-      <BusinessProvider>
-        {/* HIMMIH TRIP's own question before the browser's, and the bank-transfer selfie countdown (src/transferEvidence/). */}
-        <BusinessDeviceHosts />
-        {/* The first-visit guide (src/guide/; docs/guia-primeira-vez.md): nothing is downloaded once it is done. */}
-        <BusinessGuide />
-        <BusinessRoutes />
-      </BusinessProvider>
+      <BusinessAppBody />
     </PlatformMotionProvider>
   );
 }
