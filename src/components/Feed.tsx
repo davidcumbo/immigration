@@ -568,7 +568,7 @@ export function Feed() {
       >
       <StoriesCoverflow />
       <div className={HOME_FEED_LAYOUT.sheet}>
-      {/* Solid mode bar = sheet top delimitation (card colour, 22px all corners); joined to feed. */}
+      {/* Mode bar + black mate share the same 22px curve/height (casamento with the feed top). */}
       <div className={HOME_FEED_LAYOUT.sheetTop}>
         <div className={HOME_FEED_LAYOUT.modeBar}>
           <AnimatePresence initial={false}>

@@ -237,6 +237,7 @@
   z-index: 10;
   /* Same peek overlap as `.country-globe-sheet--peek .country-globe-sheet-body`. */
   margin-top: -3.75rem;
+  /* Top extremities = same curve token as the mode bar (casamento). */
   border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
   background: var(--color-background, #000);
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
@@ -245,24 +246,24 @@
   min-height: 100dvh;
 }
 /*
- * Host for the mode bar — in document flow only (never sticky/fixed).
- * Sticky would paint the chrome over posts while scrolling; owner: não tapar um post.
+ * Black mate behind the mode bar — same height as the bar (wraps it) and the
+ * exact same 22px curve on every corner, so the feed black is never a straight
+ * cut at the top. In flow only (never sticky — would cover posts).
  */
 :is(#root, body) .home-feed-sheet-top {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   width: 100%;
   margin: 0;
   padding: 0;
-  background: transparent;
   border: 0;
-  border-radius: 0;
-  overflow: visible;
+  background: var(--color-background, #000);
+  border-radius: var(--home-sheet-radius);
+  overflow: hidden;
 }
 /*
- * Mode bar IS the sheet top delimitation — solid card colour, same 22px curve
- * on every corner (top delimitation + matching bottom extremities). No grabber
- * handle: padding stays at the control row only so the bar stays thin.
+ * Mode bar — solid card colour, same curve as the black mate (casamento).
+ * No grabber handle: padding stays at the control row only so the bar stays thin.
  */
 :is(#root, body) .home-feed-mode-bar {
   position: relative;
@@ -271,7 +272,7 @@
   max-width: none;
   margin: 0;
   border: 0;
-  /* Same radius top and bottom — matches `.home-feed-sheet` / Destinos sheet. */
+  /* Identical radius to `.home-feed-sheet-top` / sheet top extremities. */
   border-radius: var(--home-sheet-radius);
   padding: 0;
   /* Platform card fill — follows each theme/mode (`--color-surface` / `.ui-card`). */
@@ -285,10 +286,18 @@
   content: none !important;
   display: none !important;
 }
+/*
+ * Feed page black rises into the bar’s bottom curve — not a straight seam under the bar.
+ * padding-top restores content so posts are not covered.
+ */
 :is(#root, body) .home-feed-sheet-top + .home-feed-page,
 :is(#root, body) .home-feed-sheet > .home-feed-page {
-  margin-top: 0;
-  padding-top: 0;
+  position: relative;
+  z-index: 1;
+  margin-top: calc(-1 * var(--home-sheet-radius));
+  padding-top: var(--home-sheet-radius);
+  background: var(--color-background, #000);
+  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
 }
 
 /* Idle collapse (StoriesCoverflow → StoriesStripFrame): same heights as the empty strip, soft
