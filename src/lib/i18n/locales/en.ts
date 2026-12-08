@@ -895,6 +895,8 @@ const en: Record<string, string> = {
   "nextChapterDesc": "Your next chapter starts with the right location.",
   "population": "Population",
   "language": "Language",
+  "languageComingSoon": "Coming soon",
+  "languagePlannedHint": "Languages marked “Coming soon” appear when their human-reviewed dictionary ships.",
   "currency": "Currency",
   "visaRequired": "Visa Required",
   "guides": "Guides",

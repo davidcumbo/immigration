@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import '../components/ui/listRows.css';
-import { SUPPORTED_LANGUAGES, useLanguage } from '../lib/LanguageContext';
+import { useLanguage } from '../lib/LanguageContext';
 import { LANGUAGE_REGISTRY } from '../lib/i18n/languageRegistry';
 import { useInstallPrompt } from '../lib/InstallPromptContext';
 import { useTheme } from '../lib/ThemeContext';
@@ -210,10 +210,12 @@ export function SettingsPage() {
   }
 
   const languageNames: Record<string, string> = Object.fromEntries(
-    LANGUAGE_REGISTRY
-      .filter((entry) => entry.availability === 'available')
-      .map((entry) => [entry.id, entry.nativeName]),
+    LANGUAGE_REGISTRY.map((entry) => [entry.id, entry.nativeName]),
   );
+  const languageOptions = LANGUAGE_REGISTRY.map((entry) => entry.id);
+  const plannedLanguageIds = LANGUAGE_REGISTRY
+    .filter((entry) => entry.availability !== 'available')
+    .map((entry) => entry.id);
   const meta: ScreenMeta | null = view ? SETTINGS_SCREENS[view] : null;
 
   type SettingsListItem = {
@@ -533,13 +535,26 @@ export function SettingsPage() {
         {view === 'language' && (
           <UiCard padded>
             <UiChips
-              options={[...SUPPORTED_LANGUAGES]}
+              mode="single"
+              options={languageOptions}
+              disabledOptions={plannedLanguageIds}
               selected={[currentLanguage]}
               onToggle={(id) => {
                 void setLanguage(id as typeof currentLanguage);
               }}
-              renderLabel={(id) => languageNames[id] || id}
+              renderLabel={(id) => {
+                const name = languageNames[id] || id;
+                return plannedLanguageIds.includes(id)
+                  ? `${name} · ${t('languageComingSoon') || 'Em breve'}`
+                  : name;
+              }}
             />
+            {plannedLanguageIds.length > 0 && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                {t('languagePlannedHint')
+                  || 'Languages marked “Em breve” appear when their human-reviewed dictionary ships.'}
+              </p>
+            )}
             {languageLoading && (
               <p className="mt-3 text-sm text-muted-foreground" role="status">
                 {t('loading') || '…'}

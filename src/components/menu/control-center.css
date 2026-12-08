@@ -61,6 +61,35 @@
   --cc-pick-en-ink: #000000;
   --cc-pick-fr: #7b1e3a;
   --cc-pick-fr-ink: #ffffff;
+  /* Planned registry languages (visible, not selectable until human dictionaries). */
+  --cc-pick-umb: #c45c26;
+  --cc-pick-umb-ink: #ffffff;
+  --cc-pick-kg: #0d9488;
+  --cc-pick-kg-ink: #ffffff;
+  --cc-pick-ln: #2563eb;
+  --cc-pick-ln-ink: #ffffff;
+  --cc-pick-ibinda: #7c2d12;
+  --cc-pick-ibinda-ink: #ffffff;
+  --cc-pick-ha: #0891b2;
+  --cc-pick-ha-ink: #ffffff;
+  --cc-pick-fon: #4d7c0f;
+  --cc-pick-fon-ink: #ffffff;
+  --cc-pick-om: #6d28d9;
+  --cc-pick-om-ink: #ffffff;
+  --cc-pick-ti: #be185d;
+  --cc-pick-ti-ink: #ffffff;
+  --cc-pick-so: #0369a1;
+  --cc-pick-so-ink: #ffffff;
+  --cc-pick-zu: #15803d;
+  --cc-pick-zu-ink: #ffffff;
+  --cc-pick-wo: #9333ea;
+  --cc-pick-wo-ink: #ffffff;
+  --cc-pick-ff: #0f766e;
+  --cc-pick-ff-ink: #ffffff;
+  --cc-pick-zgh: #1e3a5f;
+  --cc-pick-zgh-ink: #ffffff;
+  --cc-pick-ar: #115e59;
+  --cc-pick-ar-ink: #ffffff;
   /* The "+"'s three create actions (the owner, 2026-11-07: "deve abrir como abre o botão de línguas"),
      full colour like the language circles and under the same owner exception: Postar Story orange
      (black ink, 7.4:1), Criar Publicação blue (black, 7.0:1), Panfilo's journey violet (white, 5.7:1). */
@@ -762,6 +791,14 @@ body .cc-pick--solid.cc-pick--on .cc-pick-disc {
 body .cc-pick--solid.cc-pick--on:active .cc-pick-disc { transform: scale(1.02); }
 /* An action (the "+"'s) has no chosen state: every circle at its full colour. */
 body .cc-pick--solid.cc-pick--action .cc-pick-disc { --lg-veil: var(--cc-pick); }
+body .cc-pick--disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+body .cc-pick--disabled .cc-pick-disc {
+  filter: grayscale(0.35);
+}
+body .cc-pick--disabled:active .cc-pick-disc { transform: none; }
 /* The "+"'s pill: no level to show — plain glass and the glyph, large, in its middle. */
 body .cc-picker-pill--glyph .cc-tall-fill { display: none; }
 body .cc-picker-pill--glyph { --lg-veil: var(--cc-glass); }
