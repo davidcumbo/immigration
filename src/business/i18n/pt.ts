@@ -2215,6 +2215,7 @@ const pt: Record<string, string> = {
   'relocation.no': 'Não',
   'relocation.journeyDossier': 'Dossiê do perfil',
   'relocation.journeyFullName': 'Nome completo',
+  'relocation.journeyPurpose': 'Propósito',
   'relocation.journeyDob': 'Data de nascimento',
   'relocation.journeyNationality': 'Nacionalidade',
   'relocation.journeyMarital': 'Estado civil',

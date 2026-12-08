@@ -54,7 +54,7 @@ export const CASE_PANEL_PROFILE_LABEL: Record<CasePanelProfileField, string> = {
   nationality: 'relocation.journeyNationality',
   marital_status: 'relocation.journeyMarital',
   number_of_dependents: 'relocation.journeyDependentsCount',
-  purpose: 'advocacia.casos.goalType',
+  purpose: 'relocation.journeyPurpose',
   goal_type: 'advocacia.casos.goalType',
   visa_type: 'advocacia.casos.visaType',
   current_status: 'relocation.journeyCurrentStatus',

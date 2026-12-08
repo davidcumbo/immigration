@@ -432,7 +432,7 @@ export function CaseJourneyDashboard({
               </span>
               <span className="biz-journey-value biz-journey-accent">{progress.statusLabel}</span>
             </div>
-            {officeStage ? (
+            {officeStage && ['intake', 'assessment', 'visa', 'relocation', 'arrived'].includes(officeStage) ? (
               <ValueRow
                 label={t('relocation.panel.officeStage')}
                 value={t(`relocation.stage.${officeStage}` as 'relocation.stage.intake')}
