@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { platformUrl } from './platform';
 import { postgrestSearchTerm } from './textSecurity';
 
 // Client for the HIMMIH financial subsystem: pricing, the immutable ledger,
@@ -609,28 +610,67 @@ export async function getRevenueByEmployee(from?: Date, to?: Date, limit = 20): 
   return (unwrap(data as any[] | null, error) ?? []).map((r) => ({ ...r, approvals_count: Number(r.approvals_count), revenue_usd: Number(r.revenue_usd) }));
 }
 
-export async function getAdsRevenueSummary(from?: Date, to?: Date): Promise<AdsRevenueSummary> {
-  const { data, error } = await supabase.rpc('fin_ads_revenue_summary', { p_from: from?.toISOString() ?? null, p_to: to?.toISOString() ?? null });
-  const r = unwrap(data as Record<string, unknown> | null, error);
+function mapAdsRevenueSummary(raw: Record<string, unknown> | null | undefined): AdsRevenueSummary {
   return {
-    spend_count: Number(r?.spend_count ?? 0),
-    spend_usd: Number(r?.spend_usd ?? 0),
-    daily_usd: Number(r?.daily_usd ?? 0),
-    weekly_usd: Number(r?.weekly_usd ?? 0),
-    monthly_usd: Number(r?.monthly_usd ?? 0),
-    total_usd: Number(r?.total_usd ?? 0),
-    account_count: Number(r?.account_count ?? 0),
-    campaign_count: Number(r?.campaign_count ?? 0),
+    spend_count: Number(raw?.spend_count ?? 0),
+    spend_usd: Number(raw?.spend_usd ?? 0),
+    daily_usd: Number(raw?.daily_usd ?? 0),
+    weekly_usd: Number(raw?.weekly_usd ?? 0),
+    monthly_usd: Number(raw?.monthly_usd ?? 0),
+    total_usd: Number(raw?.total_usd ?? 0),
+    account_count: Number(raw?.account_count ?? 0),
+    campaign_count: Number(raw?.campaign_count ?? 0),
   };
 }
 
-export async function getAdsRevenueTimeseries(from: Date, to: Date, bucket: 'hour' | 'day' | 'week' | 'month' = 'day'): Promise<AdsRevenueTimeseriesPoint[]> {
-  const { data, error } = await supabase.rpc('fin_ads_revenue_timeseries', { p_from: from.toISOString(), p_to: to.toISOString(), p_bucket: bucket });
-  return (unwrap(data as Record<string, unknown>[] | null, error) ?? []).map((row) => ({
-    bucket: String(row.bucket),
-    spend_usd: Number(row.spend_usd),
-    spend_count: Number(row.spend_count),
-  }));
+function mapAdsRevenueTimeseries(rows: unknown): AdsRevenueTimeseriesPoint[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((row) => {
+    const r = row as Record<string, unknown>;
+    return {
+      bucket: String(r.bucket),
+      spend_usd: Number(r.spend_usd),
+      spend_count: Number(r.spend_count),
+    };
+  });
+}
+
+/**
+ * Ads prepaid delivery figures for Financeiro. Goes through the Worker
+ * (`/api/admin/finance/ads-revenue`) so the browser direct-DB ceiling does not rise.
+ */
+export async function getAdsRevenueDashboard(
+  from: Date | undefined,
+  to: Date | undefined,
+  seriesFrom: Date,
+  seriesTo: Date,
+  bucket: 'hour' | 'day' | 'week' | 'month' = 'day',
+): Promise<{ summary: AdsRevenueSummary; timeseries: AdsRevenueTimeseriesPoint[] }> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData.session?.access_token;
+  if (!token) throw new Error('session');
+
+  const params = new URLSearchParams({
+    series_from: seriesFrom.toISOString(),
+    series_to: seriesTo.toISOString(),
+    bucket,
+  });
+  if (from) params.set('from', from.toISOString());
+  if (to) params.set('to', to.toISOString());
+
+  const response = await fetch(platformUrl(`/api/admin/finance/ads-revenue?${params}`), {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = await response.json().catch(() => null) as {
+    data?: { summary?: Record<string, unknown>; timeseries?: unknown };
+    error?: string;
+  } | null;
+  if (!response.ok || !body?.data) throw new Error(body?.error || 'unavailable');
+  return {
+    summary: mapAdsRevenueSummary(body.data.summary),
+    timeseries: mapAdsRevenueTimeseries(body.data.timeseries),
+  };
 }
 
 // --- Real payment notices toggle (§14) ---------------------------------------------------------

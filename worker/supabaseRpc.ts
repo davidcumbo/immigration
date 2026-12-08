@@ -77,6 +77,8 @@ export const REPLICA_SAFE_READ_RPCS: ReadonlySet<string> = new Set([
   'ai_can_manage',
   'ai_source_facts_admin_list',
   'ai_source_refresh_status',
+  'fin_ads_revenue_summary',
+  'fin_ads_revenue_timeseries',
   'shorts_can_manage_page',
   'shorts_can_moderate',
   'rec_get_config',

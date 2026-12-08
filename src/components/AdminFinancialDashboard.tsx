@@ -250,17 +250,16 @@ const OverviewSection: React.FC = () => {
       const { from, to } = fin.financeRangeToDates(range);
       const seriesFrom = from ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       const seriesTo = to ?? new Date();
-      const [s, c, ts, cur, emp, ads, adsTs] = await Promise.all([
+      const [s, c, ts, cur, emp, ads] = await Promise.all([
         fin.getRevenueSummary(from, to),
         fin.getCategoryBreakdown(from, to),
         fin.getRevenueTimeseries(seriesFrom, seriesTo, 'day'),
         fin.getRevenueByCurrency(from, to),
         fin.getRevenueByEmployee(from, to, 10),
-        fin.getAdsRevenueSummary(from, to),
-        fin.getAdsRevenueTimeseries(seriesFrom, seriesTo, 'day'),
+        fin.getAdsRevenueDashboard(from, to, seriesFrom, seriesTo, 'day'),
       ]);
       setSummary(s); setCategories(c); setTimeseries(ts); setByCurrency(cur); setByEmployee(emp);
-      setAdsSummary(ads); setAdsTimeseries(adsTs);
+      setAdsSummary(ads.summary); setAdsTimeseries(ads.timeseries);
     } finally {
       setLoading(false);
     }

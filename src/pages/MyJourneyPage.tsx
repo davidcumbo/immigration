@@ -12,7 +12,7 @@ import {
   openPanfiloJourneyChat,
   panfiloJourneyShowsStage,
 } from '../lib/activePanfiloChat';
-import { registerDiscoveryFastSystemPrompt, registerJourneyPanfiloAfterAnswer } from '../lib/journeyPanfiloBridge';
+import { persistJourneyDiscoveryMessage, registerDiscoveryFastSystemPrompt, registerJourneyPanfiloAfterAnswer } from '../lib/journeyPanfiloBridge';
 import { useJourneyPanfiloMessages } from '../lib/journeyPanfiloMessages';
 import { useJourneyPanfiloTurn } from '../lib/journeyPanfiloTurnFacade';
 import { PanfiloLink } from '../components/journey/PanfiloLink';
@@ -976,8 +976,7 @@ export function MyJourneyPage() {
   // has said which path applies nothing is written (see discoveryTurn's onLegacy).
   const persistDiscoveryMessage = async (role: 'user' | 'assistant', content: string) => {
     if (!user?.id || discoveryEngineRef.current !== 'legacy') return;
-    const { error } = await supabase.from('journey_discovery_messages').insert({ user_id: user.id, role, content });
-    if (error) console.error('Error saving discovery message:', error);
+    await persistJourneyDiscoveryMessage(user.id, role, content);
   };
 
   const handleStartDiscoveryChat = () => {
