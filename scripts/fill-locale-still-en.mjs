@@ -17,6 +17,7 @@ const PROGRESS_DIR = '/tmp/i18n-gen/still-en-progress';
 const GT_TARGET = {
   ar: 'ar', ha: 'ha', so: 'so', zu: 'zu', om: 'om', ti: 'ti', wo: 'wo',
   ln: 'ln', kg: 'kg', fon: 'fon', ff: 'ff', zgh: 'ber', ibinda: 'kg',
+  am: 'am',
   // umb: no GT — skip or fill from pt officially later
   fr: 'fr', es: 'es', pt: 'pt', sw: 'sw',
 };

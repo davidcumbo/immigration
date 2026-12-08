@@ -12,6 +12,7 @@ Owner: every African UI locale must sound like a young urban native on a phone �
 - **Angola (ibinda/Fiote, kg Kikongo, umb Umbundu, and future kmb/cjk):** *Normas Ortográficas das Línguas Nacionais de Angola* (INL / Ministério da Cultura, Resolução 3/87 + updates). Prefer **k** over hard c/qu; **w/y** for semivowels; acute/circumflex only on adapted loans or ambiguity (`komentáriu`, `mêka`, `vídeu`).
 - **Lingala / Congo basin (`ln`):** Reforma Ortográfica do Lingala (1976) + Kinshasa/Brazzaville digital; use `ɛ`/`ɔ` where required (`komantɛrɛ`, `bapɔsɔ`).
 - **isiZulu / Nguni (`zu`):** PanSALB orthography — no tone accents; keep aspirated `kh/ph/th` vs `k/p/t`; keep click letters `c/q/x` (never rewrite to k); English tech loans take Zulu noun-class prefixes (`ikhomenti`, `i-akhawunti`, `i-inthanethi`).
+- **Amharic (`am`):** Academy of Ethiopian Languages and Cultures (AELC, Addis Ababa University) — **Ge'ez Fidel only** (never Latin transliteration in UI). Digits are Arabic `1–9` (never Ge'ez numerals ፩፪፫). Ethiopian punctuation in full sentences: `።` / `፣`; `?` for questions. Tech loans in Fidel (`ኮሜንት`, `ቪዲዮ`, `ፎቶ`, `ፕሮፋይል`, `ፖስት`, `ኢንተርኔት`). SOV word order (verb last). Ethiopic CSS `line-height` ≥ 1.4–1.5.
 - **Other African langs (sw, wo, ha, …):** UNESCO African Reference Alphabet (1978/1982) + national orthography.
 
 ## Five-step reasoning (every new key)
@@ -24,7 +25,7 @@ Owner: every African UI locale must sound like a young urban native on a phone �
 
 ## Native relative-time packs
 
-`formatRelativeTime` in `src/lib/utils.ts` must prefer a **native pack** when the UI tag has one (`ln`, `ibinda`, …) before `deliveryLanguage` fallback. Digits only; short feed chrome.
+`formatRelativeTime` in `src/lib/utils.ts` must prefer a **native pack** when the UI tag has one (`ln`, `ibinda`, `umb`, `zu`, `am`, …) before `deliveryLanguage` fallback. Digits only; short feed chrome.
 
 | Locale | Now | Pattern | Yesterday | Long ago |
 |---|---|---|---|---|
@@ -32,6 +33,7 @@ Owner: every African UI locale must sound like a young urban native on a phone �
 | `ibinda` | Bwabu | Mavingi {n} s/min/h/bilumbu/bisabala/bingonde/mimvu | Zono | Tama |
 | `umb` | Cilo | Kwapita {n} s/min/h/oloneke/olosimãna/olosãyi/alima | Hela | Kũlu |
 | `zu` | Khona manje | {n} s/min/h · {n} izinsuku/amaviki/izinyanga/iminyaka …edlule | Izolo | Kudala |
+| `am` | አሁን | ከ{n} ሰከንድ/ደቂቃ/ሰዓት/ቀን/ሳምንት/ወር/ዓመት በፊት | ትላንት | ከረጅም ጊዜ በፊት |
 
 When adding a language: extend `RelativeTimeLanguage` + `relativeTimeUnits` + `utils.test.ts` in the same change.
 
@@ -41,6 +43,7 @@ When adding a language: extend `RelativeTimeLanguage` + `relativeTimeUnits` + `u
 - **ln (Lingala urban):** Kobimisa, Koma komantɛrɛ, Kosepela, Kokabola, Kobomba, Kolanda/Balandi, Koluka, Biyebisi, Bansango, Babongisi, Kobongisa, Kolongola, Kofunda, Epesameli yo, Botuni, Tala mingi, Connexion ezali te, Meka lisusu.
 - **umb (Umbundu Planalto, INL):** Tuma, Soneha komentáriu ũmõsi, Sola, Tepa, Soleka, Kwama/Akwa-okukwama, Sandiliya, Ovisapulo, Ovasapulo, Ovisokiya, Pongolola, Imũla, Lombolola, Ovisimĩlo kokuove, Epulilo, Tala vikuavo, Internet ka yipo, Seteka vali.
 - **zu (isiZulu, PanSALB):** Posha/Thumela, Phawula/Bhala ikhomenti, Thanda, Yabelana, Londoloza, Landela/Abalandeli, Sesha, Izaziso, Imiyalezo, Izilungiselelo, Hlela, Susa, Bika, Okuphakanyiselwe wena, Inhlolovo, Bona okuningi, Ayikho i-inthanethi, Zama futhi. Keep click letters c/q/x; aspirated kh/ph/th; no tone accents.
+- **am (Amharic, AELC Fidel):** ፖስት አድርግ/ለጥፍ, አስተያየት ስጥ/ኮሜንት ጻፍ, ውደድ (ወደውታል), አጋራ, አስቀምጥ, ተከተል/ተከታዮች/የሚከተሏቸው, ፈልግ/አስስ, ማሳወቂያዎች, መልዕክቶች, ፕሮፋይል, ቅንብሮች, አርትዕ, አጥፋ/ሰርዝ, ሪፖርት አድርግ, ለእርስዎ የተመረጠ, ምርጫ, ተጨማሪ ይመልከቱ, ተጨማሪ ጫን, ኢንተርኔት የለም, እንደገና ሞክር. Fidel only; digits + በፊት; SOV.
 
 ## Expansion
 

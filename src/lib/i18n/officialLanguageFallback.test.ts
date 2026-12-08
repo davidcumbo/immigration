@@ -14,6 +14,7 @@ describe('officialLanguageFallback', () => {
     expect(officialGeoLanguage('ibinda')).toBe('pt');
     expect(officialGeoLanguage('zu')).toBe('en');
     expect(officialGeoLanguage('om')).toBe('en');
+    expect(officialGeoLanguage('am')).toBe('en');
   });
 
   it('keeps core UI languages on themselves', () => {

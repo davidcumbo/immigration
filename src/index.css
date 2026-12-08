@@ -471,6 +471,19 @@
     line-height: calc(20 / 15);
   }
 
+  /* Ge'ez (Fidel) — tall ascenders/descenders; never clip Amharic/Tigrinya chrome.
+     AELC digital UX: line-height ≥ 1.4–1.5 when html[lang] is Ethiopic. */
+  html[lang='am'] body,
+  html[lang='ti'] body {
+    line-height: calc(1.5 * var(--a11y-leading, 1));
+  }
+  html[lang='am'] .ui-row-title,
+  html[lang='am'] .ui-row-desc,
+  html[lang='ti'] .ui-row-title,
+  html[lang='ti'] .ui-row-desc {
+    line-height: calc(1.45 * var(--a11y-leading, 1));
+  }
+
   /* Direction from languageRegistry → applyDocumentLanguage (html[dir]).
      Prefer logical properties in new layout; these hooks catch physical leftovers. */
   html[dir='rtl'] body {

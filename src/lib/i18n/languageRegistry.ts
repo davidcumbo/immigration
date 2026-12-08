@@ -56,6 +56,7 @@ export const LANGUAGE_REGISTRY: readonly LanguageRegistryEntry[] = [
   { id: 'ha', nativeName: 'Hausa', englishName: 'Hausa', direction: 'ltr', availability: 'available', intlTag: 'ha', version: '1' },
   { id: 'fon', nativeName: 'Fon', englishName: 'Fon', direction: 'ltr', availability: 'available', intlTag: 'fon', version: '1' },
   { id: 'om', nativeName: 'Afaan Oromoo', englishName: 'Oromo', direction: 'ltr', availability: 'available', intlTag: 'om', version: '1' },
+  { id: 'am', nativeName: 'አማርኛ', englishName: 'Amharic', direction: 'ltr', availability: 'available', intlTag: 'am', version: '1' },
   { id: 'ti', nativeName: 'ትግርኛ', englishName: 'Tigrinya', direction: 'ltr', availability: 'available', intlTag: 'ti', version: '1' },
   { id: 'so', nativeName: 'Soomaali', englishName: 'Somali', direction: 'ltr', availability: 'available', intlTag: 'so', version: '1' },
   { id: 'zu', nativeName: 'isiZulu', englishName: 'Zulu', direction: 'ltr', availability: 'available', intlTag: 'zu', version: '1' },

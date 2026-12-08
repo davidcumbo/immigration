@@ -25,7 +25,7 @@ export function extractExternalVideoUrl(text: string): string | null {
   return match ? match[0] : null;
 }
 
-type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln' | 'ibinda' | 'umb' | 'zu';
+type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln' | 'ibinda' | 'umb' | 'zu' | 'am';
 
 type RelativeTimePack = {
   justNow: string;
@@ -144,11 +144,25 @@ const relativeTimeUnits: Record<RelativeTimeLanguage, RelativeTimePack> = {
       return n === 1 ? 'Unyaka owu-1 owedlule' : `${n} iminyaka edlule`;
     },
   },
+  // Amharic — AELC Ge'ez (Fidel); digits + በፊት for digital feed chrome.
+  am: {
+    justNow: 'አሁን',
+    second: (n) => `ከ${n} ሰከንድ በፊት`,
+    minute: (n) => `ከ${n} ደቂቃ በፊት`,
+    hour: (n) => `ከ${n} ሰዓት በፊት`,
+    day: (n) => (n === 1 ? 'ትላንት' : `ከ${n} ቀን በፊት`),
+    week: (n) => `ከ${n} ሳምንት በፊት`,
+    month: (n) => `ከ${n} ወር በፊት`,
+    year: (n) => {
+      if (n >= 5) return 'ከረጅም ጊዜ በፊት';
+      return `ከ${n} ዓመት በፊት`;
+    },
+  },
 };
 
 /**
  * Relative timestamps for any UI language. Locales with a native pack
- * (ln, ibinda, umb, zu) use it; others map onto en/pt/fr/es/sw via delivery.
+ * (ln, ibinda, umb, zu, am) use it; others map onto en/pt/fr/es/sw via delivery.
  */
 export function formatRelativeTime(timestamp: string | Date, language: string = 'pt'): string {
   const date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;

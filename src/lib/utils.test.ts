@@ -89,6 +89,16 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'zu')).toBe('3 izinsuku ezedlule');
   });
 
+  it('uses a native Amharic pack (AELC Ge\'ez / Fidel) with digits and በፊት', () => {
+    const recent = new Date(Date.now() - 5_000).toISOString();
+    expect(formatRelativeTime(recent, 'am')).toBe('አሁን');
+    expect(formatRelativeTime(new Date(Date.now() - 25_000).toISOString(), 'am')).toBe('ከ25 ሰከንድ በፊት');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 60_000).toISOString(), 'am')).toBe('ከ3 ደቂቃ በፊት');
+    expect(formatRelativeTime(new Date(Date.now() - 2 * 3_600_000).toISOString(), 'am')).toBe('ከ2 ሰዓት በፊት');
+    expect(formatRelativeTime(new Date(Date.now() - 1 * 86_400_000).toISOString(), 'am')).toBe('ትላንት');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'am')).toBe('ከ3 ቀን በፊት');
+  });
+
   it('maps other African UI languages onto the delivery catalogue', () => {
     const recent = new Date(Date.now() - 5_000).toISOString();
     expect(formatRelativeTime(recent, 'ha')).toBe("à l'instant");
