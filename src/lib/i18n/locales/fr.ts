@@ -6718,11 +6718,11 @@ const fr: Record<string, string> = {
   // The platform menu: the one word under each round button (menu/menuModel.ts `short`); it has to
   // fit a 51px cell on a 320px phone, which is why some are shorter than the page's own name.
   "menuWordHome": "Accueil",
-  "menuWordMessages": "Messagerie",
+  "menuWordMessages": "Messages",
   "menuWordNotifications": "Alertes",
   "menuWordSearch": "Chercher",
-  "menuWordSpecialists": "Spécialistes",
-  "menuWordServices": "Prestations",
+  "menuWordSpecialists": "Experts",
+  "menuWordServices": "Services",
   "menuWordAccommodation": "Logement",
   "menuWordJobs": "Emplois",
   "menuWordShorts": "Shorts",
@@ -6741,7 +6741,7 @@ const fr: Record<string, string> = {
   "menuPinkMode": "Mode Pink",
   "menuMonoMode": "Noir et blanc",
   // The one word under each option of the menu's "+" and Educação — Categorias pickers.
-  "menuCreateStory": "Publier une story",
+  "menuCreateStory": "Story",
   "menuCreatePost": "Publication",
   "menuEduInfantil": "Maternelle",
   "menuEduPrimaria": "Primaire",
