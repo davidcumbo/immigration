@@ -31,10 +31,10 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // Destinos country peek: stories behind, feed sheet overlapping with a 22px top radius.
   stage: 'home-feed-stage',
   sheet: 'home-feed-sheet',
-  // Black mate behind the mode bar — same height/curve as the bar (casamento). Not sticky.
+  // Visible black top band — same height as the bar, same 22px curve (casamento). Not sticky.
   sheetTop: 'home-feed-sheet-top',
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
-  // pt-0 + home-feed-page: black feed top curves into the bar (CSS casamento), not a straight cut.
+  // pt-0: continuous black feed under the bar.
   page: 'home-feed-page max-w-6xl mx-auto px-1 sm:px-4 pb-4 pt-0 relative min-h-screen',
   grid: 'grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen',
   // Sheet already overlaps the carousel — no extra negative margin on the column.
@@ -42,7 +42,7 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // At least a screen tall: switching Texto/Vídeos never shortens the page under the bar
   // (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  // Card-colour bar — same 22px curve as the black mate / sheet top (casamento). Thin, no handle.
+  // Card-colour bar inside the black band — matching top curve, open bottom into the feed.
   modeBar: 'home-feed-mode-bar w-full overflow-hidden',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
