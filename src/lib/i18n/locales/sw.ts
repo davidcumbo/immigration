@@ -6891,6 +6891,7 @@ const sw: Record<string, string> = {
   "hbDepositInvalid": "Kagua kiasi (kisichozidi kilichoombwa), sarafu ya herufi 3, aliyelipa na kitambulisho cha uthibitisho.",
   "hbSubTransfers": "Malipo",
   "hbSubDeposits": "Thibitisha amana (Ads)",
+  "hbSubFinance": "Fedha",
   "hbDepositsHint": "Uhamisho wa HIMMIH Ads unaosubiri: thibitisha kiasi kilichofika benki. Ili kukataa, tumia Malipo.",
   "hbNothingWaiting": "Hakuna kinachosubiri.",
   "hbSubOrganizations": "Mashirika",

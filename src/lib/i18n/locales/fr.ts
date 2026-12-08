@@ -6911,6 +6911,7 @@ const fr: Record<string, string> = {
   "hbDepositInvalid": "Vérifiez le montant (au plus celui demandé), la devise à 3 lettres, le payeur et l’identifiant de la confirmation.",
   "hbSubTransfers": "Paiements",
   "hbSubDeposits": "Confirmer les dépôts (Ads)",
+  "hbSubFinance": "Finances",
   "hbDepositsHint": "Virements HIMMIH Ads en attente : confirmez le montant arrivé à la banque. Pour refuser, utilisez Paiements.",
   "hbNothingWaiting": "Rien en attente.",
   "hbSubOrganizations": "Organisations",

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   DollarSign, TrendingUp, Clock, CheckCircle2, XCircle, Loader2, KeyRound,
   Plus, Landmark, Crown, RefreshCw, ArrowUpCircle, ArrowDownCircle,
-  Ban, Wallet, ReceiptText, Pencil, Coins, Megaphone,
+  Ban, Wallet, ReceiptText, Pencil, Coins,
 } from 'lucide-react';
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { matchesPaymentSearch } from '../lib/paymentReferences';
@@ -19,8 +19,9 @@ import * as fin from '../lib/financeClient';
 import type {
   FinancialCategory, PricingPlan, BankAccount, RevenueSummary,
   CategoryBreakdownRow, RevenueTimeseriesPoint, RevenueByCurrencyRow, RevenueByEmployeeRow,
-  PaymentClaim, Currency, FinanceRangeKey, AdsRevenueSummary, AdsRevenueTimeseriesPoint,
+  PaymentClaim, Currency, FinanceRangeKey,
 } from '../lib/financeClient';
+import { AdminAdsRevenuePanel } from './AdminAdsRevenuePanel';
 
 type Section = 'overview' | 'pricing' | 'payments' | 'banks' | 'crypto' | 'employees' | 'settings';
 
@@ -240,8 +241,6 @@ const OverviewSection: React.FC = () => {
   const [timeseries, setTimeseries] = useState<RevenueTimeseriesPoint[]>([]);
   const [byCurrency, setByCurrency] = useState<RevenueByCurrencyRow[]>([]);
   const [byEmployee, setByEmployee] = useState<RevenueByEmployeeRow[]>([]);
-  const [adsSummary, setAdsSummary] = useState<AdsRevenueSummary | null>(null);
-  const [adsTimeseries, setAdsTimeseries] = useState<AdsRevenueTimeseriesPoint[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -250,16 +249,14 @@ const OverviewSection: React.FC = () => {
       const { from, to } = fin.financeRangeToDates(range);
       const seriesFrom = from ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       const seriesTo = to ?? new Date();
-      const [s, c, ts, cur, emp, ads] = await Promise.all([
+      const [s, c, ts, cur, emp] = await Promise.all([
         fin.getRevenueSummary(from, to),
         fin.getCategoryBreakdown(from, to),
         fin.getRevenueTimeseries(seriesFrom, seriesTo, 'day'),
         fin.getRevenueByCurrency(from, to),
         fin.getRevenueByEmployee(from, to, 10),
-        fin.getAdsRevenueDashboard(from, to, seriesFrom, seriesTo, 'day'),
       ]);
       setSummary(s); setCategories(c); setTimeseries(ts); setByCurrency(cur); setByEmployee(emp);
-      setAdsSummary(ads.summary); setAdsTimeseries(ads.timeseries);
     } finally {
       setLoading(false);
     }
@@ -272,13 +269,7 @@ const OverviewSection: React.FC = () => {
     gross: p.gross_usd, confirmed: p.confirmed_usd,
   })), [timeseries]);
 
-  const adsChartData = useMemo(() => adsTimeseries.map((p) => ({
-    date: new Date(p.bucket).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' }),
-    spend: p.spend_usd,
-  })), [adsTimeseries]);
-
   const ranges = [['today', t('finRangeToday') || 'Hoje'], ['week', t('finRangeWeek') || 'Esta semana'], ['month', t('finRangeMonth') || 'Este mês'], ['all', t('finRangeAll') || 'Tudo']] as [FinanceRangeKey, string][];
-  const rangeLabel = ranges.find(([key]) => key === range)?.[1];
 
   // The first card (the gross revenue) is the video's orange one: the main figure.
   const stats = [
@@ -286,13 +277,6 @@ const OverviewSection: React.FC = () => {
     { key: 'confirmed', icon: CheckCircle2, label: t('finConfirmed') || 'Confirmado', value: summary?.confirmed_usd ?? 0 },
     { key: 'pending', icon: Clock, label: t('finPending') || 'Pendente', value: summary?.pending_usd ?? 0 },
     { key: 'reversed', icon: XCircle, label: t('finReversed') || 'Revertido', value: summary?.reversed_usd ?? 0 },
-  ];
-
-  const adsStats = [
-    { key: 'daily', label: t('finAdsRevenueDaily') || 'Hoje', value: adsSummary?.daily_usd ?? 0 },
-    { key: 'weekly', label: t('finAdsRevenueWeekly') || 'Esta semana', value: adsSummary?.weekly_usd ?? 0 },
-    { key: 'monthly', label: t('finAdsRevenueMonthly') || 'Este mês', value: adsSummary?.monthly_usd ?? 0 },
-    { key: 'total', label: t('finAdsRevenueTotal') || 'Total (sempre)', value: adsSummary?.total_usd ?? 0 },
   ];
 
   return (
@@ -369,61 +353,7 @@ const OverviewSection: React.FC = () => {
             )}
           </DashCard>
 
-          <div className="dash-span-12 fin-section-head">
-            <h3 className="fin-section-title">
-              <Titled icon={Megaphone}>{t('finAdsRevenueTitle') || 'Receita publicitária (pré-pago)'}</Titled>
-            </h3>
-            <p className="dash-card-desc">{t('finAdsRevenueHint') || 'Entregas faturadas no livro do HIMMIH Ads (movimentos SPEND). Os totais diário, semanal e mensal são janelas fixas; o gráfico segue o período em cima.'}</p>
-          </div>
-
-          {adsStats.map((stat, index) => (
-            <DashCard
-              key={stat.key}
-              span={3}
-              pair
-              index={8 + index}
-              tone={stat.key === 'total' ? 'accent' : 'default'}
-              className="fin-stat"
-              title={stat.label}
-              action={<Megaphone size={16} className="dash-muted-text" aria-hidden="true" />}
-            >
-              <DashFigure value={stat.value} format={fin.formatUsd} small />
-            </DashCard>
-          ))}
-
-          <DashCard
-            span={8}
-            index={12}
-            title={t('finAdsRevenueOverTime') || 'Entrega publicitária ao longo do tempo'}
-            description={range === 'all' ? (t('finLast30Days') || 'Últimos 30 dias') : rangeLabel}
-          >
-            {adsChartData.length === 0 ? (
-              <p className="dash-empty">{t('finNoData') || 'Sem dados'}</p>
-            ) : (
-              <div className="fin-chart">
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <AreaChart data={adsChartData}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--dash-border)" />
-                    <XAxis dataKey="date" {...CHART_AXIS} />
-                    <YAxis {...CHART_AXIS} />
-                    <Tooltip {...CHART_TOOLTIP} cursor={{ stroke: 'var(--dash-border)' }} />
-                    <Area isAnimationActive={false} type="monotone" dataKey="spend" stroke="var(--dash-accent)" fill="var(--dash-accent)" fillOpacity={0.14} strokeWidth={2} name={t('finAdsRevenueDelivered') || 'Entregue'} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </DashCard>
-
-          <DashCard span={4} index={13} title={t('finAdsRevenueSummary') || 'Resumo do período'}>
-            <div className="fin-ads-summary-figs">
-            <Figures items={[
-              { label: t('finAdsRevenueInRange') || 'No período', value: fin.formatUsd(adsSummary?.spend_usd ?? 0) },
-              { label: t('finAdsSpendEvents') || 'Movimentos SPEND', value: adsSummary?.spend_count ?? 0 },
-              { label: t('finAdsAccounts') || 'Contas', value: adsSummary?.account_count ?? 0 },
-              { label: t('finAdsCampaigns') || 'Campanhas', value: adsSummary?.campaign_count ?? 0 },
-            ]} />
-            </div>
-          </DashCard>
+          <AdminAdsRevenuePanel range={range} showRangeTabs={false} startIndex={8} />
 
           <DashCard span={6} index={14} title={t('finByCategory') || 'Por categoria'}>
             {categories.length === 0 ? (

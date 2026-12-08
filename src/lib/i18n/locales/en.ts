@@ -6911,6 +6911,7 @@ const en: Record<string, string> = {
   "hbDepositInvalid": "Check the amount (at most what was asked), the 3-letter currency, who paid and the confirmation identifier.",
   "hbSubTransfers": "Payments",
   "hbSubDeposits": "Confirm deposits (Ads)",
+  "hbSubFinance": "Finance",
   "hbDepositsHint": "HIMMIH Ads transfers waiting: confirm the amount that reached the bank. To refuse one, use Payments.",
   "hbNothingWaiting": "Nothing waiting.",
   "hbSubOrganizations": "Organizations",
