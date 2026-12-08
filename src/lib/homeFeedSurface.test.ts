@@ -81,6 +81,7 @@ describe('the feed is one tree from the first frame', () => {
 describe('one Home shape before and after the data', () => {
   const SHELL = readSource('src/components/HomeFeedShell.tsx');
   const COVERFLOW = readSource('src/components/StoriesCoverflow.tsx');
+  const CSS = readSource('src/components/ui/coverflowGallery.css');
 
   it('the feed builds its columns from the same layout the shell draws', () => {
     for (const part of ['stage', 'sheet', 'sheetTop', 'page', 'grid', 'column', 'columnInner', 'modeBar', 'modeBarRow', 'list', 'listInner', 'rail', 'railCard']) {
@@ -89,7 +90,7 @@ describe('one Home shape before and after the data', () => {
     }
   });
 
-  it('keeps stories behind a country-style sheet; mode bar fills the top delimitation curve', () => {
+  it('keeps stories behind a country-style sheet; liquid mode bar is the top delimitation', () => {
     expect(FEED.indexOf('<StoriesCoverflow />')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.sheet'));
     expect(FEED.indexOf('HOME_FEED_LAYOUT.sheetTop')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
     expect(FEED.indexOf('HOME_FEED_LAYOUT.modeBar')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.page'));
@@ -97,9 +98,12 @@ describe('one Home shape before and after the data', () => {
     expect(SHELL).toContain("sheet: 'home-feed-sheet'");
     expect(SHELL).toContain("sheetTop: 'home-feed-sheet-top'");
     expect(SHELL).toContain('home-feed-sheet-handle');
-    expect(SHELL).toMatch(/modeBar: '[^']*home-feed-mode-bar/);
-    expect(SHELL).not.toMatch(/modeBar: '[^']*ui-card/);
+    // Same liquid-glass bar — flush at sheet top with matching 22px corners (not restyled).
+    expect(SHELL).toMatch(/modeBar: '[^']*home-feed-mode-bar[^']*ui-glass-float--liquid/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*rounded-full/);
+    // CSS: sheetTop is transparent host; the mode bar carries the 22px sheet corners.
+    expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?background:\s*transparent/);
+    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
   });
 
   it('paints the stories carousel band white behind the sheet', () => {
