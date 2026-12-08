@@ -64,7 +64,7 @@ grant execute on function public.platform_delivery_language(text) to service_rol
 
 -- 3. Self-check ---------------------------------------------------------------------
 
-do $$
+do $migration$
 declare
   v_left integer;
   v_body text;
@@ -78,7 +78,7 @@ begin
   end if;
 
   v_body := pg_get_functiondef('public.platform_delivery_language(text)'::regprocedure);
-  if position($$when 'ti' then$$ in v_body) > 0 then
+  if position('when ''ti'' then' in v_body) > 0 then
     raise exception 'remove_tigrinya_locale: platform_delivery_language still maps ti';
   end if;
-end $$;
+end $migration$;

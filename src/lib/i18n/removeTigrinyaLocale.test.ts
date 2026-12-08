@@ -43,6 +43,6 @@ describe('Tigrinya locale removed', () => {
     expect(sql).toMatch(/preferred_language = null/);
     expect(sql).toMatch(/'ti',\s*'ti-er',\s*'ti-et'/);
     expect(sql).toMatch(/create or replace function public\.platform_delivery_language/);
-    expect(sql).toMatch(/position\(\$\$when 'ti' then\$\$/);
+    expect(sql).toMatch(/when ''ti'' then/);
   });
 });
