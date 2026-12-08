@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deliveryLanguage,
+  mappedDeliveryLanguage,
   officialGeoLanguage,
   prefersFrenchOfficial,
 } from './officialLanguageFallback';
@@ -31,6 +32,13 @@ describe('officialLanguageFallback', () => {
     expect(deliveryLanguage('ln-CD')).toBe('fr');
     expect(deliveryLanguage('umb')).toBe('pt');
     expect(deliveryLanguage('zu-ZA')).toBe('en');
+  });
+
+  it('mappedDeliveryLanguage returns null for unknown device tags (not a silent pt)', () => {
+    expect(mappedDeliveryLanguage('ln')).toBe('fr');
+    expect(mappedDeliveryLanguage('umb-AO')).toBe('pt');
+    expect(mappedDeliveryLanguage('de')).toBeNull();
+    expect(mappedDeliveryLanguage(null)).toBeNull();
   });
 });
 

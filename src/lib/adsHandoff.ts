@@ -1,4 +1,5 @@
 import { isTheme, type Theme } from './themeModes';
+import { deliveryLanguage } from './i18n/officialLanguageFallback';
 /**
  * The browser half of the immitrip.com -> ads.immitrip.com sign-in handoff.
  *
@@ -51,7 +52,9 @@ export function adsOrigin(location: Pick<Location, 'hostname' | 'protocol' | 'po
  */
 export function buildHandoffDestination(callbackUrl: string, code: string, state: string, language: string, theme?: Theme): string {
   const url = new URL(callbackUrl);
-  url.searchParams.set('lang', language);
+  // Ads / Business only ship en/pt/fr/es/sw — map African UI locales onto that catalogue
+  // (same delivery map as notifications and e-mail).
+  url.searchParams.set('lang', deliveryLanguage(language));
   // The account's look, so the product opens in it from the first paint (Business and Ads read it,
   // then keep following the account).
   if (isTheme(theme)) url.searchParams.set('theme', theme);

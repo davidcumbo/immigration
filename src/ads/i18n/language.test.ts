@@ -50,6 +50,16 @@ describe('resolveInitialAdsLanguage', () => {
     expect(resolveInitialAdsLanguage('?lang=<script>')).toBe('es');
   });
 
+  it('maps African / Arabic UI tags onto the Ads catalogue (device + handoff)', () => {
+    browserLanguages('ln-CD', 'de-DE');
+    expect(resolveInitialAdsLanguage('')).toBe('fr');
+    window.localStorage.clear();
+    browserLanguages('ja-JP');
+    expect(resolveInitialAdsLanguage('?lang=umb')).toBe('pt');
+    window.localStorage.clear();
+    expect(resolveInitialAdsLanguage('?lang=zu')).toBe('en');
+  });
+
   it('restricts the browser fallback to the languages offered', () => {
     browserLanguages('de-DE', 'fr-CA');
     expect(resolveInitialAdsLanguage('')).toBe('fr');
@@ -122,6 +132,12 @@ describe('buildHandoffDestination (HIMMIH side)', () => {
 
   it('throws on an unparseable callback, which the page reports as a failed handoff', () => {
     expect(() => buildHandoffDestination('not a url', code, state, 'en')).toThrow();
+  });
+
+  it('maps African UI languages onto the Ads catalogue before writing ?lang=', () => {
+    const url = new URL(buildHandoffDestination('https://ads.immitrip.com/auth/callback', code, state, 'ln'));
+    expect(url.searchParams.get('lang')).toBe('fr');
+    expect(new URL(buildHandoffDestination('https://ads.immitrip.com/auth/callback', code, state, 'umb')).searchParams.get('lang')).toBe('pt');
   });
 });
 

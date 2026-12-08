@@ -10,6 +10,8 @@
  * `resolveInitialBusinessLanguage`.
  */
 
+import { mappedDeliveryLanguage } from '../../lib/i18n/officialLanguageFallback';
+
 /** Kiswahili ('sw') is standard Swahili (Kiswahili sanifu), the form used across East Africa. */
 export type BusinessLanguage = 'en' | 'pt' | 'es' | 'fr' | 'sw';
 
@@ -38,12 +40,21 @@ export function isBusinessLanguage(value: unknown): value is BusinessLanguage {
   return typeof value === 'string' && (BUSINESS_LANGUAGES as readonly string[]).includes(value);
 }
 
+/** Accept a catalogue tag, or map an African / Arabic UI tag onto the Business catalogue. */
+function resolveBusinessLanguageTag(value: string | null | undefined): BusinessLanguage | null {
+  if (!value) return null;
+  if (isBusinessLanguage(value)) return value;
+  const mapped = mappedDeliveryLanguage(value);
+  return isBusinessLanguage(mapped) ? mapped : null;
+}
+
 export function detectBrowserLanguage(): BusinessLanguage {
   if (typeof navigator === 'undefined') return 'en';
   const candidates = navigator.languages?.length ? navigator.languages : [navigator.language];
   for (const candidate of candidates) {
-    const primary = candidate?.split('-')[0].toLowerCase();
-    if (isBusinessLanguage(primary)) return primary;
+    const primary = candidate?.split(/[-_]/)[0]?.toLowerCase();
+    const resolved = resolveBusinessLanguageTag(primary);
+    if (resolved) return resolved;
   }
   return 'en';
 }
@@ -89,8 +100,8 @@ export function resolveInitialBusinessLanguage(search: string = typeof window ==
   const source = read(SOURCE_KEY);
   if (source === 'explicit' && isBusinessLanguage(stored)) return stored;
 
-  const carried = new URLSearchParams(search).get('lang');
-  if (isBusinessLanguage(carried)) {
+  const carried = resolveBusinessLanguageTag(new URLSearchParams(search).get('lang'));
+  if (carried) {
     write(carried, 'inherited');
     return carried;
   }

@@ -41,6 +41,10 @@ const FALLBACK: Readonly<Record<string, OfficialGeoLanguage>> = {
   ar: 'fr',
 };
 
+function primaryTag(uiLanguage: string | null | undefined): string {
+  return String(uiLanguage ?? '').split(/[-_]/)[0]?.toLowerCase() ?? '';
+}
+
 /**
  * The language to use for country lists, city names, and any other asset that only
  * exists in pt/en/es/fr/sw when the UI is in an African (or other) locale.
@@ -49,8 +53,18 @@ const FALLBACK: Readonly<Record<string, OfficialGeoLanguage>> = {
  * and e-mails when a catalogue row only exists in those five languages.
  */
 export function officialGeoLanguage(uiLanguage: string | null | undefined): OfficialGeoLanguage {
-  const base = String(uiLanguage ?? '').split(/[-_]/)[0]?.toLowerCase() ?? '';
-  return FALLBACK[base] ?? 'pt';
+  return FALLBACK[primaryTag(uiLanguage)] ?? 'pt';
+}
+
+/**
+ * Catalogue mapping when the tag is known (UI or African locale); `null` when the
+ * device/browser tag is outside the platform's delivery map (e.g. `de`).
+ * Business / Ads browser fallbacks use this so an unknown tag does not become `pt`.
+ */
+export function mappedDeliveryLanguage(uiLanguage: string | null | undefined): OfficialGeoLanguage | null {
+  const base = primaryTag(uiLanguage);
+  if (!base) return null;
+  return FALLBACK[base] ?? null;
 }
 
 /** Alias kept for call sites that talk about notification / e-mail delivery. */
