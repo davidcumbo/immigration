@@ -44,6 +44,7 @@ import type { ReferencedArticle } from '../lib/postReference';
 import { VerifiedBadge } from './VerifiedBadge';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { fetchPromotePostTargets, openPromotePost } from '../lib/promotePost';
+import { VoiceNotePlayer } from './voice/VoiceNotePlayer';
 
 // Interaction panels are sizeable and closed for almost every feed render.
 // Download each one only after its action is selected.
@@ -67,6 +68,8 @@ export interface PostProps {
    *  when set. Absent/null on posts written before the Canvas library existed. */
   backgroundId?: string | null;
   youtube_url?: string;
+  /** Voice note under /media/audios/… — same caps as group chat. */
+  audio_url?: string | null;
   /** Cover text placement. DB default is 'center'/'center' for every post. */
   text_align?: TextAlign;
   vertical_align?: VerticalAlign;
@@ -947,6 +950,13 @@ const PostCardImpl: React.FC<{
               </div>
             ))}
           </PostCarousel>
+        ) : post.audio_url ? (
+          <div className="flex h-full min-h-[120px] flex-col items-stretch justify-center gap-3 bg-surface-2 px-4 py-6">
+            <VoiceNotePlayer src={post.audio_url} className="max-w-none h-10" aria-label={t('catAudio') || 'Áudio'} />
+            {post.content ? (
+              <div className="ui-row-desc text-sm whitespace-pre-wrap break-words">{post.content.replace(/<[^>]*>/g, '')}</div>
+            ) : null}
+          </div>
         ) : (
           renderCover(true, true)
         )}

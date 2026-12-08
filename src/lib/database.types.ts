@@ -5103,6 +5103,7 @@ export type Database = {
         Row: {
           author_id: string
           content: string
+          media_url: string | null
           created_at: string | null
           dislikes_count: number
           id: string
@@ -5116,6 +5117,7 @@ export type Database = {
         Insert: {
           author_id: string
           content: string
+          media_url?: string | null
           created_at?: string | null
           dislikes_count?: number
           id?: string
@@ -5128,6 +5130,7 @@ export type Database = {
         Update: {
           author_id?: string
           content?: string
+          media_url?: string | null
           created_at?: string | null
           dislikes_count?: number
           id?: string
@@ -14208,6 +14211,7 @@ export type Database = {
           text_align: string
           title: string | null
           vertical_align: string
+          audio_url: string | null
           youtube_url: string | null
         }
         ComputedFields: never
@@ -14235,6 +14239,7 @@ export type Database = {
           text_align?: string
           title?: string | null
           vertical_align?: string
+          audio_url?: string | null
           youtube_url?: string | null
         }
         Update: {
@@ -14261,6 +14266,7 @@ export type Database = {
           text_align?: string
           title?: string | null
           vertical_align?: string
+          audio_url?: string | null
           youtube_url?: string | null
         }
         Relationships: [
@@ -22932,6 +22938,7 @@ export type Database = {
           author_id: string
           avatar_url: string
           content: string
+          media_url: string
           created_at: string
           full_name: string
           id: string

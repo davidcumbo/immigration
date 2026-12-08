@@ -3526,6 +3526,8 @@ const ha: Record<string, string> = {
   "memberRemovedSuffix": "an cire shi daga tattaunawar.",
   "errSendAudioPrefix": "Kuskuren aika sauti:",
   "voiceNoteTooLarge": "bayanin kular muryar yayi girma da yawa (mafi girman girman MB 2). Yi rikodin gajarta.",
+  "voiceNotePostHint": "Record a voice note (up to 2 minutes), the same limit as group chat.",
+  "optionalCaption": "Optional caption…",
   "purchaseCompletePrefix": "🎉 Sayi ya cika! Kun samu",
   "simulatedDownloadPrefix": "💾 Zazzagewar fayil ɗin da aka kwaikwayi:",
   "simulatedDownloadSuffix": "ya fara cikin nasara.",

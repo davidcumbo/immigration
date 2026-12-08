@@ -3526,6 +3526,8 @@ const ln: Record<string, string> = {
   "memberRemovedSuffix": "was removed útá the chat.",
   "errSendAudioPrefix": "Libunga sending audio:",
   "voiceNoteTooLarge": "la note vocale est trop volumineuse (2 Mo maximum). Enregistrez-en une plus courte.",
+  "voiceNotePostHint": "Enregistre une note vocale (jusqu’à 2 minutes), la même limite que le chat du groupe.",
+  "optionalCaption": "Légende facultative…",
   "purchaseCompletePrefix": "🎉 Purchase complete! Yo acquired",
   "simulatedDownloadPrefix": "💾 Simulated download ya file:",
   "simulatedDownloadSuffix": "démarré avec succès.",

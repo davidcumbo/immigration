@@ -3526,6 +3526,8 @@ const ff: Record<string, string> = {
   "memberRemovedSuffix": "was removed iwde the chat.",
   "errSendAudioPrefix": "Juumre sending audio:",
   "voiceNoteTooLarge": "la note vocale est trop volumineuse (2 Mo maximum). Enregistrez-en une plus courte.",
+  "voiceNotePostHint": "Enregistre une note vocale (jusqu’à 2 minutes), la même limite que le chat du groupe.",
+  "optionalCaption": "Légende facultative…",
   "purchaseCompletePrefix": "🎉 Purchase complete! Aan acquired",
   "simulatedDownloadPrefix": "💾 Simulated download file:",
   "simulatedDownloadSuffix": "démarré avec succès.",

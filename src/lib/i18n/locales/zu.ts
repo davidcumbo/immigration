@@ -3526,6 +3526,8 @@ const zu: Record<string, string> = {
   "memberRemovedSuffix": "isusiwe engxoxweni.",
   "errSendAudioPrefix": "Iphutha ekuthumeleni umsindo:",
   "voiceNoteTooLarge": "inothi lezwi likhulu kakhulu (2 MB ubuningi). Rekhoda emfushane.",
+  "voiceNotePostHint": "Record a voice note (up to 2 minutes), the same limit as group chat.",
+  "optionalCaption": "Optional caption…",
   "purchaseCompletePrefix": "🎉 Ukuthenga kuqedile! Uzuzile",
   "simulatedDownloadPrefix": "💾 Ukulandwa kwefayela okulingiswayo:",
   "simulatedDownloadSuffix": "iqale ngempumelelo.",

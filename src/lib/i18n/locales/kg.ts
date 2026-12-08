@@ -3526,6 +3526,8 @@ const kg: Record<string, string> = {
   "memberRemovedSuffix": "was removed ya the chat.",
   "errSendAudioPrefix": "Difu sending audio:",
   "voiceNoteTooLarge": "la note vocale est trop volumineuse (2 Mo maximum). Enregistrez-en une plus courte.",
+  "voiceNotePostHint": "Enregistre une note vocale (jusqu’à 2 minutes), la même limite que le chat du groupe.",
+  "optionalCaption": "Légende facultative…",
   "purchaseCompletePrefix": "🎉 Purchase complete! Nge acquired",
   "simulatedDownloadPrefix": "💾 Simulated baka ya file:",
   "simulatedDownloadSuffix": "démarré avec succès.",

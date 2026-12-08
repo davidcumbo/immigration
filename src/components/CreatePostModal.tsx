@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2 } from 'lucide-react';
+import { Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Session } from '@supabase/supabase-js';
 import type { Editor } from '@tiptap/react';
@@ -30,6 +30,10 @@ import { parseExternalVideoLink, externalVideoWatchUrl } from '../lib/externalVi
 import {
   CONTENT_TAGS_MESSAGES, cleanRoutePhrase, contentTagsErrorFrom, hashtagsError, parseHashtags, routePhraseError,
 } from '../lib/paths/contentTags';
+import { audioPostApi } from '../lib/socialApi';
+import { uploadVoiceNote } from '../lib/voiceNote';
+import { useVoiceNoteRecorder } from '../hooks/useVoiceNoteRecorder';
+import { VoiceNoteComposer } from './voice/VoiceNoteComposer';
 
 interface CreatePostModalProps {
   session: Session | null;
@@ -79,7 +83,11 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
   // before the button has re-rendered disabled from sending the same post twice.
   const videoSubmittingRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [postType, setPostType] = useState<'image' | 'video' | 'poll'>('image');
+  const [postType, setPostType] = useState<'image' | 'video' | 'poll' | 'audio'>('image');
+  const voice = useVoiceNoteRecorder({
+    onMicrophoneError: () => addToast(t('toastErrMicrophone'), 'error'),
+  });
+  const [audioSubmitting, setAudioSubmitting] = useState(false);
   const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
   const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
   const [activeSlideKey, setActiveSlideKey] = useState<string>(COVER_KEY);
@@ -377,6 +385,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
     // A deck with slides is publishable even if the cover description is empty.
     if (postType === 'image' && !newPostContent.trim() && !hasSlideContent) return;
     if (postType === 'video' && (videoSubmitting || !newPostVideoUrl.trim())) return;
+    if (postType === 'audio' && (audioSubmitting || !voice.audioBlob)) return;
     if (postType === 'poll' && !isPollDraftValid(pollDraft)) {
       addToast(t('pollInvalid') || 'Corrija a sondagem antes de publicar.', 'error');
       return;
@@ -384,6 +393,32 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
 
     if (postType === 'poll') {
       createPollPostMutation.mutate();
+      return;
+    }
+
+    if (postType === 'audio') {
+      if (!voice.audioBlob || audioSubmitting) return;
+      setAudioSubmitting(true);
+      try {
+        const { url } = await uploadVoiceNote(voice.audioBlob);
+        await audioPostApi.create({ audioUrl: url, content: newPostContent.trim() || undefined });
+        voice.deleteRecording();
+        addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
+        resetComposer();
+        queryClient.invalidateQueries({ queryKey: ['feed'] });
+        queryClient.invalidateQueries({ queryKey: queryKeys.profiles.posts(sessionUser.id) });
+      } catch (err: any) {
+        console.error('Error submitting audio post:', err);
+        const tooLarge = err?.message === 'VOICE_NOTE_TOO_LARGE';
+        addToast(
+          tooLarge
+            ? `${t('errSendAudioPrefix')} ${t('voiceNoteTooLarge')}`
+            : (t('errorPosting') || 'Não foi possível publicar.'),
+          'error',
+        );
+      } finally {
+        setAudioSubmitting(false);
+      }
       return;
     }
 
@@ -526,7 +561,35 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                 </div>
               )}
 
-              {postType === 'poll' ? (
+              {postType === 'audio' ? (
+                <div className="space-y-3">
+                  <p className="ui-row-desc text-sm">
+                    {t('voiceNotePostHint') || 'Grava uma nota de voz (até 2 minutos), o mesmo limite do chat do grupo.'}
+                  </p>
+                  <VoiceNoteComposer
+                    recorder={voice}
+                    isUploading={audioSubmitting}
+                    onIdleMic={() => { void voice.startRecording(); }}
+                    onSend={voice.audioBlob ? () => { void handleCreatePost(); } : undefined}
+                    labels={{
+                      deleteRecording: t('deleteRecording') || 'Eliminar',
+                      sendAudio: t('publish') || t('post') || 'Publicar',
+                      resume: t('resume') || 'Continuar',
+                      pause: t('pause') || 'Pausa',
+                      finishAndListen: t('finishAndListen') || 'Terminar',
+                      cancel: t('cancel') || 'Cancelar',
+                      recordAudio: t('recordAudioMessage') || 'Gravar áudio',
+                    }}
+                  />
+                  <textarea
+                    value={newPostContent}
+                    onChange={(e) => setNewPostContent(e.target.value)}
+                    placeholder={t('optionalCaption') || 'Legenda opcional…'}
+                    rows={3}
+                    className="ui-input w-full resize-none"
+                  />
+                </div>
+              ) : postType === 'poll' ? (
                 /* A poll has no cover/slides — its own standalone sub-form,
                    deliberately not folded into PostSlidesEditor (see PollComposer). */
                 <PollComposer
@@ -801,6 +864,16 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                       <BarChart3 size={16} />
                       <span className="sr-only">{t('poll') || 'Sondagem'}</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setPostType('audio')}
+                      title={t('catAudio') || 'Áudio'}
+                      aria-pressed={postType === 'audio'}
+                      className="flex items-center justify-center"
+                    >
+                      <Mic size={16} />
+                      <span className="sr-only">{t('catAudio') || 'Áudio'}</span>
+                    </button>
                   </div>
                 )}
 
@@ -809,13 +882,15 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                   disabled={
                     createPostMutation.isPending ||
                     createPollPostMutation.isPending ||
+                    audioSubmitting ||
                     (postType === 'image' && !newPostContent.trim() && !hasSlideContent) ||
                     (postType === 'video' && (videoSubmitting || !newPostVideoUrl.trim())) ||
-                    (postType === 'poll' && !isPollDraftValid(pollDraft))
+                    (postType === 'poll' && !isPollDraftValid(pollDraft)) ||
+                    (postType === 'audio' && !voice.audioBlob)
                   }
                   className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                 >
-                  {createPostMutation.isPending || createPollPostMutation.isPending || videoSubmitting
+                  {createPostMutation.isPending || createPollPostMutation.isPending || videoSubmitting || audioSubmitting
                     ? t('posting')
                     : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))}
                   <Send size={16} />

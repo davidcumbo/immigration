@@ -3063,6 +3063,41 @@ describe('Comment writes (production hardening)', () => {
     expect(tooLong.status).toBe(400);
   });
 
+  it('creates an audio comment with an owned /media/audios/{userId}/… URL and empty text', async () => {
+    const calls = stubCommentFetch({
+      userId: 'user-1',
+      insertRows: [{ id: COMMENT_ID, created_at: '2026-01-01T00:00:00Z' }],
+    });
+    const mediaUrl = `/media/audios/user-1/${COMMENT_ID}.webm`;
+    const response = await post('/api/social/comment', {
+      postId: POST_ID,
+      id: COMMENT_ID,
+      content: '',
+      mediaUrl,
+    });
+    expect(response.status).toBe(200);
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/comments'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toEqual({
+      id: COMMENT_ID,
+      post_id: POST_ID,
+      author_id: 'user-1',
+      parent_id: null,
+      content: '',
+      media_url: mediaUrl,
+    });
+  });
+
+  it('rejects an audio comment whose mediaUrl is not under the caller’s audios folder', async () => {
+    stubCommentFetch({ userId: 'user-1' });
+    const stolen = await post('/api/social/comment', {
+      postId: POST_ID,
+      content: '',
+      mediaUrl: '/media/audios/other-user/x.webm',
+    });
+    expect(stolen.status).toBe(400);
+  });
+
   it('creates a comment, preserving the client-generated id and deriving the author from the session', async () => {
     const calls = stubCommentFetch({
       userId: 'user-1',

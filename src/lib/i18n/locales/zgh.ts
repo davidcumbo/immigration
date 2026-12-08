@@ -3526,6 +3526,8 @@ const zgh: Record<string, string> = {
   "memberRemovedSuffix": "was removed from the chⴷⴻⴳ.",
   "errSendAudioPrefix": "ⵜⴰⵣⴳⵍⵜ sending audio:",
   "voiceNoteTooLarge": "the voice ⵜⴰⵏⵇⵇⵉⴹⵜ is too large (2 MB maximum). ⵙⴻⴽⵍⴻⵙ a shⵏⴻⵖter one.",
+  "voiceNotePostHint": "Record a voice note (up to 2 minutes), the same limit as group chat.",
+  "optionalCaption": "Optional caption…",
   "purchaseCompletePrefix": "🎉 Purchase complete! ⴽⵓⵏⵜⵉ acquired",
   "simulatedDownloadPrefix": "💾 Simulⴷⴻⴳed download of file:",
   "simulatedDownloadSuffix": "« started successfully. »",

@@ -3526,6 +3526,8 @@ const ar: Record<string, string> = {
   "memberRemovedSuffix": "تمت إزالته من الدردشة.",
   "errSendAudioPrefix": "خطأ في إرسال الصوت:",
   "voiceNoteTooLarge": "الملاحظة الصوتية كبيرة جدًا (2 ميغابايت كحد أقصى). سجل واحدة أقصر.",
+  "voiceNotePostHint": "سجّل ملاحظة صوتية (حتى دقيقتين)، نفس حد دردشة المجموعة.",
+  "optionalCaption": "تعليق اختياري…",
   "purchaseCompletePrefix": "🎉 اكتمل الشراء! لقد اكتسبت",
   "simulatedDownloadPrefix": "💾 تنزيل محاكاة للملف:",
   "simulatedDownloadSuffix": "بدأت بنجاح.",

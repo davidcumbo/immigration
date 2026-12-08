@@ -53,10 +53,8 @@ import {
   Loader2,
   Users,
   Ghost,
-  Pause,
   Play,
   MessageSquare,
-  Square,
   AlertTriangle,
   ImageOff,
   Lock,
@@ -79,6 +77,10 @@ import { getNationalityLabel } from '../lib/communityGeo';
 import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import { uploadToR2 } from '../lib/storage';
+import { uploadVoiceNote } from '../lib/voiceNote';
+import { useVoiceNoteRecorder } from '../hooks/useVoiceNoteRecorder';
+import { VoiceNoteComposer } from '../components/voice/VoiceNoteComposer';
+import { VoiceNotePlayer } from '../components/voice/VoiceNotePlayer';
 import { useImageCropper } from '../components/useImageCropper';
 import { useToast } from '../lib/ToastContext';
 import { useReconnectEffect } from '../lib/networkStatus';
@@ -92,7 +94,6 @@ import { groupRowFromEvent } from '../lib/chatHub/rows';
 import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { useScreenBack } from '../hooks/useGoBack';
-import { requestUserMedia } from '../lib/permissionAsk';
 import { guideSignal } from '../guide/core';
 import { Avatar } from '../components/Avatar';
 import { MentionSuggest, type MentionSuggestItem } from '../components/MentionSuggest';
@@ -254,32 +255,7 @@ interface Topic {
   creator_avatar?: string;
 }
 
-/**
- * Voice notes. The recorder is asked for a container the device can actually produce (iOS
- * Safari records AAC in MP4; Chrome and Firefox record Opus in WebM or Ogg) and the Blob is
- * labelled with the bare type the recorder REPORTS. Before this, every recording was stamped
- * `audio/ogg; codecs=opus` whatever the bytes were, and the Worker's allow-list — bare media
- * types, matched against the bytes — refused it on every iPhone ("Unsupported file type").
- * Small by construction: ~32 kbps and two minutes at most keeps a note around half a megabyte,
- * under the Worker's 2 MB audio cap, so a chat never carries heavy audio.
- */
-const VOICE_NOTE_MAX_SECONDS = 120;
-const VOICE_NOTE_BITS_PER_SECOND = 32_000;
-const VOICE_NOTE_MAX_BYTES = 2 * 1024 * 1024;
-const VOICE_NOTE_CONTAINERS = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg'] as const;
-const VOICE_NOTE_EXTENSIONS: Record<string, string> = { 'audio/mp4': 'm4a', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3' };
-
-function pickVoiceNoteMimeType(): string | undefined {
-  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return undefined;
-  return VOICE_NOTE_CONTAINERS.find((type) => MediaRecorder.isTypeSupported(type));
-}
-
-/** The bare media type of a recording: what the recorder reports, without codec parameters. */
-function voiceNoteType(recorder: MediaRecorder, requested: string | undefined): string {
-  const reported = (recorder.mimeType || requested || '').split(';')[0].trim().toLowerCase();
-  return reported || 'audio/webm';
-}
-
+/** Voice notes: shared path in `src/lib/voiceNote.ts` + `useVoiceNoteRecorder` (same 120s / 2MB). */
 export function ChatGroupPage() {
   const queryClient = useQueryClient();
   const { id } = useParams();
@@ -337,42 +313,16 @@ export function ChatGroupPage() {
   const screenBack = useScreenBack();
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
-  const [recordingTime, setRecordingTime] = useState(0);
-  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  /** Seconds recorded so far, outside React state so the cap can stop the recorder without a stale closure. */
-  const recordingSecondsRef = useRef(0);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  /** False once the page is gone: a microphone granted after that is released at once (startRecording). */
-  const pageMountedRef = useRef(false);
-  // Leaving the page releases the microphone. A note that was being recorded, or paused, when the
-  // member navigated away otherwise kept the tracks live — the browser's recording indicator stayed
-  // on — and the timer kept ticking for a page that no longer exists. The stop handler is detached
-  // first, so stopping here makes no new blob URL that nothing would ever revoke.
-  useEffect(() => {
-    pageMountedRef.current = true;
-    return () => {
-      pageMountedRef.current = false;
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = null;
-      const recorder = mediaRecorderRef.current;
-      mediaRecorderRef.current = null;
-      if (!recorder) return;
-      recorder.ondataavailable = null;
-      recorder.onstop = null;
-      if (recorder.state !== 'inactive') recorder.stop();
-      recorder.stream.getTracks().forEach((track) => track.stop());
-    };
-  }, []);
-  // The preview's blob URL is released as soon as it is no longer the one shown: replaced, cleared
-  // by delete or send, or left behind with the page.
-  useEffect(() => {
-    if (!audioUrl) return;
-    return () => URL.revokeObjectURL(audioUrl);
-  }, [audioUrl]);
+  const voice = useVoiceNoteRecorder({
+    onMicrophoneError: () => addToast(t('toastErrMicrophone'), 'error'),
+  });
+  const {
+    isRecording,
+    audioBlob,
+    audioUrl,
+    startRecording,
+    deleteRecording,
+  } = voice;
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => authUser?.id ?? null);
   const [isMember, setIsMember] = useState<boolean | null>(null);
   const [groupOptionsOpen, setGroupOptionsOpen] = useState(false);
@@ -1907,44 +1857,6 @@ export function ChatGroupPage() {
     }
   };
 
-  const startRecording = async () => {
-    let stream: MediaStream | null = null;
-    try {
-      stream = await requestUserMedia({ audio: true });
-      // The permission prompt can outlive the page; a microphone granted after the member left is not kept open.
-      if (!pageMountedRef.current) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      const mimeType = pickVoiceNoteMimeType();
-      const recorder = new MediaRecorder(stream, {
-        ...(mimeType ? { mimeType } : {}),
-        audioBitsPerSecond: VOICE_NOTE_BITS_PER_SECOND,
-      });
-      mediaRecorderRef.current = recorder;
-      const chunks: BlobPart[] = [];
-
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-      recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: voiceNoteType(recorder, mimeType) });
-        setAudioBlob(blob);
-        setAudioUrl(URL.createObjectURL(blob));
-      };
-
-      recorder.start();
-      setIsRecording(true);
-      setIsPaused(false);
-      setRecordingTime(0);
-      recordingSecondsRef.current = 0;
-      timerRef.current = setInterval(tickRecording, 1000);
-    } catch (err) {
-      // A recorder that could not start must not leave the microphone it was given open.
-      stream?.getTracks().forEach((track) => track.stop());
-      console.error('Error starting recording:', err);
-      addToast(t('toastErrMicrophone'), 'error');
-    }
-  };
-
   const onComposerSend = () => {
     if (composerHasPayload) {
       handleSendMessage();
@@ -1989,57 +1901,6 @@ export function ChatGroupPage() {
     )));
   };
 
-  const pauseRecording = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
-      mediaRecorderRef.current.pause();
-      setIsPaused(true);
-      if (timerRef.current) clearInterval(timerRef.current);
-    }
-  };
-
-  const resumeRecording = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'paused') {
-      mediaRecorderRef.current.resume();
-      setIsPaused(false);
-      timerRef.current = setInterval(tickRecording, 1000);
-    }
-  };
-
-  const stopRecording = () => {
-    const recorder = mediaRecorderRef.current;
-    if (recorder) {
-      // `stop()` on a recorder that already stopped (the two-minute cap and a tap can race) throws.
-      if (recorder.state !== 'inactive') recorder.stop();
-      recorder.stream.getTracks().forEach(track => track.stop());
-      setIsRecording(false);
-      setIsPaused(false);
-      if (timerRef.current) clearInterval(timerRef.current);
-    }
-  };
-
-  /** One second of recording; the cap stops the recorder so a note can never grow past the limit. */
-  function tickRecording() {
-    recordingSecondsRef.current += 1;
-    setRecordingTime(recordingSecondsRef.current);
-    if (recordingSecondsRef.current >= VOICE_NOTE_MAX_SECONDS) stopRecording();
-  }
-
-  const deleteRecording = () => {
-    // Shared cleanup for both "cancel" and "sent successfully" (handleSendAudio
-    // calls this too). Clearing the URL revokes it: the effect that owns the
-    // preview's blob URL releases it whenever it stops being the one shown
-    // (Phase 8 §17 — every previewed voice note used to leak its blob URL).
-    setAudioUrl(null);
-    setAudioBlob(null);
-    setRecordingTime(0);
-  };
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
   const handleSendAudio = async () => {
     if (!audioBlob || !id) return;
 
@@ -2052,15 +1913,9 @@ export function ChatGroupPage() {
 
     if (!userId) return;
 
-    if (audioBlob.size > VOICE_NOTE_MAX_BYTES) {
-      addToast(`${t('errSendAudioPrefix')} ${t('voiceNoteTooLarge')}`, 'error');
-      return;
-    }
-
     setIsUploading(true);
     try {
-      const extension = VOICE_NOTE_EXTENSIONS[audioBlob.type] ?? 'webm';
-      const { url: publicUrl } = await uploadToR2('audios', audioBlob, { filename: `audio.${extension}` });
+      const { url: publicUrl } = await uploadVoiceNote(audioBlob);
 
       await groupMessageApi.send({
         groupId: id!,
@@ -2075,7 +1930,13 @@ export function ChatGroupPage() {
       setReplyingTo(null);
     } catch (err: any) {
       console.error('Error sending audio:', err);
-      addToast(`${t('errSendAudioPrefix')} ${err.message}`, 'error');
+      const tooLarge = err?.message === 'VOICE_NOTE_TOO_LARGE';
+      addToast(
+        tooLarge
+          ? `${t('errSendAudioPrefix')} ${t('voiceNoteTooLarge')}`
+          : `${t('errSendAudioPrefix')} ${err.message}`,
+        'error',
+      );
     } finally {
       setIsUploading(false);
     }
@@ -2962,7 +2823,7 @@ export function ChatGroupPage() {
                               {/* Body Content — @mentions + pink #hashtags */}
                               {msg.type === 'audio' && msg.mediaUrl ? (
                                 <div className="flex flex-col gap-1 min-w-[200px]">
-                                  <audio src={mediaSrc(msg.mediaUrl)} controls className="w-full max-w-[260px] h-10 rounded-lg" />
+                                  <VoiceNotePlayer src={msg.mediaUrl!} className="h-10 rounded-lg" />
                                   {msg.text && (
                                     <p className="topic-message-text mt-1">
                                       <RichTextBody
@@ -3224,79 +3085,23 @@ export function ChatGroupPage() {
                     </div>
                   )}
 
-                  {/* Audio Ready Preview State */}
-                  {audioUrl ? (
-                    <div className="flex items-center gap-3 bg-surface-2 rounded-xl p-2.5 border border-border">
-                      <button 
-                        onClick={deleteRecording}
-                        className="p-2 text-muted-foreground hover:text-foreground hover:bg-foreground/10 rounded-full transition-colors"
-                        title={t('deleteRecording')}
-                      >
-                        <Trash2 size={18} />
-                      </button>
-                      
-                      <div className="flex-1 flex items-center gap-2">
-                        <audio src={mediaSrc(audioUrl)} controls className="w-full h-8 max-w-[260px]" />
-                      </div>
-
-                      <button
-                        onClick={handleSendAudio}
-                        disabled={isUploading}
-                        className="p-2.5 bg-cta hover:bg-cta-hover disabled:opacity-50 text-cta-foreground font-bold rounded-full transition-all active:scale-90 flex items-center justify-center shrink-0"
-                        title={t('sendAudio')}
-                      >
-                        {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
-                      </button>
-                    </div>
-                  ) : isRecording ? (
-                    /* Active Audio Recording State */
-                    <div className="flex items-center justify-between gap-3 bg-surface-2 rounded-xl p-2.5 border border-border">
-                      <div className="flex items-center gap-2 pl-2">
-                        <div className="w-3 h-3 rounded-full bg-accent animate-pulse" />
-                        <span className="text-xs font-mono font-bold text-foreground">
-                          {formatTime(recordingTime)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {isPaused ? (
-                          <button 
-                            onClick={resumeRecording} 
-                            className="p-2 bg-background hover:bg-foreground/10 text-foreground rounded-full transition-colors"
-                            title={t('resume')}
-                          >
-                            <Play size={18} />
-                          </button>
-                        ) : (
-                          <button 
-                            onClick={pauseRecording} 
-                            className="p-2 bg-background hover:bg-foreground/10 text-foreground rounded-full transition-colors"
-                            title={t('pause')}
-                          >
-                            <Pause size={18} />
-                          </button>
-                        )}
-
-                        <button 
-                          onClick={stopRecording}
-                          className="p-2 bg-accent/15 hover:bg-accent/25 text-accent rounded-full transition-colors"
-                          title={t('finishAndListen')}
-                        >
-                          <Square size={18} />
-                        </button>
-
-                        <button 
-                          onClick={() => {
-                            stopRecording();
-                            deleteRecording();
-                          }}
-                          className="p-2 text-muted-foreground hover:text-foreground hover:bg-foreground/10 rounded-full transition-colors"
-                          title={t('cancel')}
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </div>
-                    </div>
+                  {/* Voice note: shared recorder UI (same path as audio posts/comments). */}
+                  {(audioUrl || isRecording) ? (
+                    <VoiceNoteComposer
+                      recorder={voice}
+                      isUploading={isUploading}
+                      onSend={() => { void handleSendAudio(); }}
+                      activeOnly
+                      labels={{
+                        deleteRecording: t('deleteRecording'),
+                        sendAudio: t('sendAudio'),
+                        resume: t('resume'),
+                        pause: t('pause'),
+                        finishAndListen: t('finishAndListen'),
+                        cancel: t('cancel'),
+                        recordAudio: t('recordAudioMessage'),
+                      }}
+                    />
                   ) : (
                     /* Standard Input Bar with Mic button */
                     <div

@@ -30,7 +30,7 @@ describe('the shared projections, as the newest migration defines them', () => {
     expect(PROFILE_VIEW).not.toContain('join public.posts p');
     const list = PROFILE_VIEW.match(/post_rows as not materialized \(\s*select ([\s\S]*?)\s+from public\.posts\s*\)/);
     expect(list?.[1].split(',').map((column) => column.trim())).toEqual([
-      'id', 'author_id', 'business_id', 'title', 'content', 'image_url', 'background_id', 'youtube_url',
+      'id', 'author_id', 'business_id', 'title', 'content', 'image_url', 'background_id', 'youtube_url', 'audio_url',
       'text_align', 'vertical_align', 'is_turismo', 'status', 'likes_count', 'comments_count', 'reposts_count',
       'created_at', 'referenced_article_id', 'hashtags', 'route_phrase', 'route_origin_country_id',
       'route_destination_country_id',

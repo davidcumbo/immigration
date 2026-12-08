@@ -600,6 +600,7 @@ const POST_API_PATHS = new Set([
   "/api/social/comment-dislike",
   "/api/social/comment",
   "/api/social/comment-delete",
+  "/api/social/audio-post",
   "/api/social/message",
   "/api/social/admin-message",
   "/api/social/group-message",
@@ -2247,6 +2248,16 @@ function resolvePostOrShortTarget(body: Record<string, unknown>): { column: stri
   return { column: "story_id", value: storyId as string };
 }
 
+/** Public voice-note URL this member uploaded under /media/audios/{userId}/… */
+function isOwnedVoiceNoteMediaUrl(url: string, userId: string): boolean {
+  if (typeof url !== "string" || !userId || url.length > 2048) return false;
+  const prefix = `/media/audios/${userId}/`;
+  if (!url.startsWith(prefix)) return false;
+  const rest = url.slice(prefix.length);
+  if (!rest || rest.includes("..") || rest.includes("\\") || rest.includes("\0")) return false;
+  return /^[A-Za-z0-9._%-]+$/.test(rest.split("/")[0] ?? "");
+}
+
 async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionContext, cfg: CommentCreateConfig): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
@@ -2254,7 +2265,7 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
 
   let body: Record<string, unknown>;
   try {
-    body = await readBoundedJson<Record<string, unknown>>(request, COMMENT_MAX_LENGTH + 1024);
+    body = await readBoundedJson<Record<string, unknown>>(request, COMMENT_MAX_LENGTH + 2048 + 1024);
   } catch (error) {
     return json(
       { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
@@ -2269,8 +2280,14 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
     return json({ error: "Invalid request.", code: "INVALID_INPUT" }, 400);
   }
   const trimmed = typeof body.content === "string" ? body.content.trim() : "";
-  if (!trimmed || trimmed.length > COMMENT_MAX_LENGTH) {
-    return json({ error: `Comment must be between 1 and ${COMMENT_MAX_LENGTH} characters.`, code: "INVALID_INPUT" }, 400);
+  const mediaUrl = typeof body.mediaUrl === "string" ? body.mediaUrl.trim() : "";
+  const hasText = trimmed.length > 0;
+  const hasAudio = mediaUrl.length > 0;
+  if (hasAudio && !isOwnedVoiceNoteMediaUrl(mediaUrl, userId)) {
+    return json({ error: "Invalid voice note.", code: "INVALID_INPUT" }, 400);
+  }
+  if ((!hasText && !hasAudio) || trimmed.length > COMMENT_MAX_LENGTH) {
+    return json({ error: `Comment must be between 1 and ${COMMENT_MAX_LENGTH} characters, or a voice note.`, code: "INVALID_INPUT" }, 400);
   }
   const commentId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
 
@@ -2287,6 +2304,15 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
   }
 
+  const insertRow: Record<string, unknown> = {
+    id: commentId,
+    [target.column]: target.value,
+    author_id: userId,
+    parent_id: typeof parentId === "string" ? parentId : null,
+    content: trimmed,
+  };
+  if (hasAudio) insertRow.media_url = mediaUrl;
+
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${cfg.table}`, {
     method: "POST",
     headers: {
@@ -2295,13 +2321,7 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
       apikey: env.SUPABASE_ANON_KEY,
       Prefer: "return=representation",
     },
-    body: JSON.stringify({
-      id: commentId,
-      [target.column]: target.value,
-      author_id: userId,
-      parent_id: typeof parentId === "string" ? parentId : null,
-      content: trimmed,
-    }),
+    body: JSON.stringify(insertRow),
     signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
   });
 
@@ -2337,6 +2357,79 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
 
 const handleComment = (request: Request, env: Env, ctx: ExecutionContext) =>
   handleCommentCreate(request, env, ctx, { table: "comments", contentType: "comment", gateCompliance: true, resolveTarget: resolvePostOrShortTarget });
+
+/**
+ * Creates a feed post that is a voice note — same upload path as group chat
+ * (`/media/audios/{userId}/…`, 2 MB / 120 s). No new browser Postgres write.
+ */
+async function handleAudioPostCreate(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, 4096);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+
+  const audioUrl = typeof body.audioUrl === "string" ? body.audioUrl.trim() : "";
+  const caption = typeof body.content === "string" ? body.content.trim() : "";
+  if (!isOwnedVoiceNoteMediaUrl(audioUrl, userId)) {
+    return json({ error: "Invalid voice note.", code: "INVALID_INPUT" }, 400);
+  }
+  if (caption.length > COMMENT_MAX_LENGTH) {
+    return json({ error: "Caption too long.", code: "INVALID_INPUT" }, 400);
+  }
+
+  if (!(await allowRateLimit(userId, "audio-post-burst", 60, 6, env))) {
+    return json({ error: "Too many audio posts. Please slow down.", code: "RATE_LIMITED", retryAfterSeconds: 60 }, 429, { "Retry-After": "60" });
+  }
+  if (await hasPendingCompliance(token, env)) {
+    return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
+  }
+
+  const postId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/posts`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      apikey: env.SUPABASE_ANON_KEY,
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({
+      id: postId,
+      author_id: userId,
+      content: caption || null,
+      audio_url: audioUrl,
+    }),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+  });
+
+  if (!r.ok) {
+    const errBody = (await r.json().catch(() => ({}))) as { code?: string };
+    if (errBody?.code === "23505") {
+      return json({ success: true, id: postId, created_at: new Date().toISOString() });
+    }
+    console.error("audio post insert failed:", r.status, errBody);
+    const forbidden = r.status === 403 || errBody?.code === "42501";
+    return json(
+      { error: forbidden ? "You cannot publish here." : "Could not publish the audio post.", code: forbidden ? "FORBIDDEN" : "SERVER_ERROR" },
+      forbidden ? 403 : 502,
+    );
+  }
+
+  const rows = (await r.json().catch(() => [])) as Array<{ id: string; created_at: string }>;
+  const row = rows[0];
+  const finalId = row?.id ?? postId;
+  // Posts enter the existing moderation queue via their insert/status path — no comment ModerationJob here.
+  return json({ success: true, id: finalId, created_at: row?.created_at ?? new Date().toISOString() });
+}
 
 /**
  * Deletes a comment the caller owns. No rate limit: deleting your own content is
@@ -5095,9 +5188,9 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
   if (!ALLOWED_UPLOAD_TYPES.includes(contentType)) {
     return json({ error: `Unsupported file type: ${contentType}` }, 415);
   }
-  // Voice notes are the only audio the platform accepts, and a voice note is small: the
-  // recorder caps them at two minutes near 32 kbps (ChatGroupPage), so anything larger is
-  // not a voice note. Keeps a single chat from carrying megabytes of audio per message.
+  // Voice notes (group chat, audio posts, audio comments) are the only audio the platform
+  // accepts. The shared recorder caps them at two minutes near 32 kbps (src/lib/voiceNote.ts),
+  // so anything larger is not a voice note. Keeps feeds and chats from carrying heavy audio.
   if (contentType.startsWith("audio/") && file.size > AUDIO_UPLOAD_MAX_BYTES) {
     return json({ error: "Voice notes must be 2 MB or less." }, 413);
   }
@@ -8125,6 +8218,9 @@ const handlers = {
       }
       if (pathname === "/api/social/comment-delete" && request.method === "POST") {
         return await handleCommentDeleteRoute(request, env, ctx);
+      }
+      if (pathname === "/api/social/audio-post" && request.method === "POST") {
+        return await handleAudioPostCreate(request, env, ctx);
       }
       if (pathname === "/api/social/message" && request.method === "POST") {
         return await handleDirectMessage(request, env, ctx);

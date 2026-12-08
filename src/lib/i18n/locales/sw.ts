@@ -3534,6 +3534,8 @@ const sw: Record<string, string> = {
   "memberRemovedSuffix": "ameondolewa kwenye mazungumzo.",
   "errSendAudioPrefix": "Hitilafu wakati wa kutuma sauti:",
   "voiceNoteTooLarge": "ujumbe wa sauti ni mkubwa mno (MB 2 kwa upeo). Rekodi mfupi zaidi.",
+  "voiceNotePostHint": "Record a voice note (up to 2 minutes), the same limit as group chat.",
+  "optionalCaption": "Optional caption…",
   "purchaseCompletePrefix": "🎉 Ununuzi umekamilika! Umepata",
   "simulatedDownloadPrefix": "💾 Upakuaji ulioigwa wa faili:",
   "simulatedDownloadSuffix": "umeanza kikamilifu.",

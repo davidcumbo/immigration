@@ -3526,6 +3526,8 @@ const umb: Record<string, string> = {
   "memberRemovedSuffix": "ca kala ca tunda ku the okulaka.",
   "errSendAudioPrefix": "Ciposi ku tuma olaka:",
   "voiceNoteTooLarge": "nota lya voz é demasiado grande (máximo 2 MB). Grava cimoxi Cañame curta.",
+  "voiceNotePostHint": "Grava uma nota de voz (até 2 minutos), o mesmo limite do chat do grupo.",
+  "optionalCaption": "Legenda opcional…",
   "purchaseCompletePrefix": "🎉 Purchase okusukila! Ove acquired",
   "simulatedDownloadPrefix": "💾 Simulated okutambula lya ocisanango:",
   "simulatedDownloadSuffix": "iniciado com sucesso.",

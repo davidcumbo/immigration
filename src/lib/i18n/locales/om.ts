@@ -3526,6 +3526,8 @@ const om: Record<string, string> = {
   "memberRemovedSuffix": "was removed irraa the chat.",
   "errSendAudioPrefix": "Dogoggora sending audio:",
   "voiceNoteTooLarge": "Yaadannoo sagalee garmalee guddaadha (ol'aanaan 2 MB). Kan gabaabaa waraabi.",
+  "voiceNotePostHint": "Record a voice note (up to 2 minutes), the same limit as group chat.",
+  "optionalCaption": "Optional caption…",
   "purchaseCompletePrefix": "🎉 Purchase complete! Ati acquired",
   "simulatedDownloadPrefix": "💾 Simulated download kan file:",
   "simulatedDownloadSuffix": "milkaa'inaan jalqabe.",
