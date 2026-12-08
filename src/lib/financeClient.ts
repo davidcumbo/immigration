@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { freshAccessToken } from './freshAccessToken';
 import { platformUrl } from './platform';
 import { postgrestSearchTerm } from './textSecurity';
 
@@ -646,8 +647,7 @@ export async function getAdsRevenueDashboard(
   seriesTo: Date,
   bucket: 'hour' | 'day' | 'week' | 'month' = 'day',
 ): Promise<{ summary: AdsRevenueSummary; timeseries: AdsRevenueTimeseriesPoint[] }> {
-  const { data: sessionData } = await supabase.auth.getSession();
-  const token = sessionData.session?.access_token;
+  const token = await freshAccessToken();
   if (!token) throw new Error('session');
 
   const params = new URLSearchParams({

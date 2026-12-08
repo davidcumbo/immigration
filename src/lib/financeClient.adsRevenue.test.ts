@@ -1,23 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
+  freshAccessToken: vi.fn(),
   fetch: vi.fn(),
+  platformUrl: vi.fn((path: string) => `https://api.test${path}`),
 }));
+
+vi.mock('./freshAccessToken', () => ({
+  freshAccessToken: mocks.freshAccessToken,
+}));
+
+vi.mock('./platform', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./platform')>();
+  return { ...actual, platformUrl: mocks.platformUrl };
+});
 
 vi.mock('./supabase', () => ({
-  supabase: { auth: { getSession: mocks.getSession } },
-}));
-
-vi.mock('./platform', () => ({
-  platformUrl: (path: string) => `https://api.test${path}`,
+  supabase: { from: vi.fn(), rpc: vi.fn(), auth: { getSession: vi.fn() } },
 }));
 
 import { financeRangeToDates, getAdsRevenueDashboard } from './financeClient';
 
 beforeEach(() => {
-  mocks.getSession.mockReset();
+  mocks.freshAccessToken.mockReset();
   mocks.fetch.mockReset();
+  mocks.platformUrl.mockClear();
   vi.stubGlobal('fetch', mocks.fetch);
 });
 
@@ -45,7 +52,7 @@ describe('financeRangeToDates', () => {
 
 describe('getAdsRevenueDashboard', () => {
   it('loads summary and timeseries through the Worker ads-revenue route', async () => {
-    mocks.getSession.mockResolvedValue({ data: { session: { access_token: 'tok' } } });
+    mocks.freshAccessToken.mockResolvedValue('tok');
     mocks.fetch.mockResolvedValue({
       ok: true,
       json: async () => ({
