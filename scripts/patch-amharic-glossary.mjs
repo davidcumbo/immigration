@@ -41,6 +41,8 @@ const GLOSSARY = {
   report: 'ሪፖርት አድርግ',
   followers: 'ተከታዮች',
   following: 'የሚከተሏቸው',
+  accompany: 'ተከተል',
+  accompanyBack: 'ተመለስ ተከተል',
   shortsFollowing: 'እየተከተሉ ነው',
   poll: 'ምርጫ',
   loadMoreVideos: 'ተጨማሪ ጫን',
