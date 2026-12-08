@@ -274,6 +274,7 @@
 /*
  * Liquid-glass mode bar IS the sheet top delimitation (same 22px corners).
  * In flow under the sheet curve — never layered over a post.
+ * Open bottom joins the feed page directly (no floating gap under the bar).
  */
 :is(#root, body) .ui-card.home-feed-mode-bar,
 :is(#root, body) .home-feed-mode-bar {
@@ -282,10 +283,26 @@
   width: 100% !important;
   max-width: none !important;
   margin: 0 !important;
+  margin-bottom: 0 !important;
   /* Match `.home-feed-sheet` / Destinos country sheet exactly. */
   border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0 !important;
   /* Room for the handle overlay; controls stay the same liquid pills. */
   padding-top: 0.75rem !important;
+  padding-bottom: 0 !important;
+  /* No lift under the bar — it is continuous with the feed sheet, not a floating card. */
+  box-shadow: none !important;
+}
+/* Open the liquid contour at the bottom so the bar meets the feed without a rim. */
+:is(#root, body) .ui-card.home-feed-mode-bar::after,
+:is(#root, body) .home-feed-mode-bar::after {
+  bottom: -1px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+:is(#root, body) .home-feed-sheet-top + .home-feed-page,
+:is(#root, body) .home-feed-sheet > .home-feed-page {
+  margin-top: 0;
+  padding-top: 0;
 }
 
 /* Idle collapse (StoriesCoverflow → StoriesStripFrame): same heights as the empty strip, soft

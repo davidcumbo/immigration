@@ -35,7 +35,8 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // Not sticky: a stuck bar would cover posts while scrolling.
   sheetTop: 'home-feed-sheet-top',
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
-  page: 'max-w-6xl mx-auto px-1 sm:px-4 pb-4 pt-3 relative min-h-screen',
+  // pt-0 + home-feed-page: feed starts flush under the mode bar (owner: junte a barra ao feed).
+  page: 'home-feed-page max-w-6xl mx-auto px-1 sm:px-4 pb-4 pt-0 relative min-h-screen',
   grid: 'grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen',
   // Sheet already overlaps the carousel — no extra negative margin on the column.
   column: 'lg:col-span-8 space-y-6 w-full relative z-10',
@@ -43,7 +44,7 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
   // Same liquid-glass bar as before — flush at sheet top with 22px corners (the delimitation).
-  // No sticky/fixed: posts stay below in flow, never under the chrome.
+  // No sticky/fixed: posts stay below in flow, never under the chrome. Joined to the feed (no gap).
   modeBar: 'home-feed-mode-bar ui-card ui-card--flush ui-glass-float ui-glass-float--liquid w-full overflow-hidden',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',

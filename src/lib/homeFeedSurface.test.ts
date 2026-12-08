@@ -107,6 +107,10 @@ describe('one Home shape before and after the data', () => {
     expect(CSS).not.toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*sticky/);
     expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?background:\s*transparent/);
     expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
+    // Bar joined to the feed — no page top padding / no lift floating the chrome above posts.
+    expect(SHELL).toMatch(/page: '[^']*home-feed-page[^']*\bpt-0\b/);
+    expect(SHELL).not.toMatch(/page: '[^']*\bpt-3\b/);
+    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?box-shadow:\s*none/);
   });
 
   it('paints the stories carousel band white behind the sheet', () => {
