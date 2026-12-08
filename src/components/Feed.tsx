@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { stuckScrollTop } from '../lib/stickyHold';
+import { useScrollIdleVisibility } from '../hooks/useScrollIdleVisibility';
 import { ChevronRight, FileText, MapPin, Search, MessageSquare, Bell, Plus, MonitorPlay, ArrowUp, AlertCircle, RotateCw } from 'lucide-react';
 import { CREATE_ACTIONS, onCreateRequested, type CreateAction } from './createActions';
 import { cn } from '../lib/utils';
@@ -148,6 +149,8 @@ export function Feed() {
   // (Navbar) on Home; they now live in the mode bar below instead, so this
   // is the one place that needs the unread badges.
   const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
+  // Mode bar + black top: hide while scrolling, return when the reader pauses.
+  const modeBarVisible = useScrollIdleVisibility();
   const { t, translateValue } = useLanguage();
   const loaderRef = useRef<HTMLDivElement>(null);
   const isWide = useMinWidth(SIDEBAR_MIN_WIDTH);
@@ -293,19 +296,22 @@ export function Feed() {
 
   // Texto/Vídeos tapped on a stuck mode bar (the owner, 2026-10-24: "nada pode mexer"): the page
   // goes back to where the bar sticks — the new mode from its start, under a bar that has not
-  // moved — before anything is painted. Tapped at the top, nothing scrolls. The bar is the first
-  // thing in the column, so the column's top is where the bar would be if it did not stick.
+  // moved — before anything is painted. Tapped at the top, nothing scrolls.
   const columnInner = useRef<HTMLDivElement>(null);
+  const sheetTopRef = useRef<HTMLDivElement>(null);
   const modeShown = useRef(false);
   useLayoutEffect(() => {
     if (!modeShown.current) {
       modeShown.current = true;
       return;
     }
-    const column = columnInner.current;
-    const bar = column?.firstElementChild;
-    if (!column || !(bar instanceof HTMLElement)) return;
-    const hold = stuckScrollTop(window.scrollY, column.getBoundingClientRect().top + window.scrollY, parseFloat(getComputedStyle(bar).top) || 0);
+    const bar = sheetTopRef.current;
+    if (!bar) return;
+    const hold = stuckScrollTop(
+      window.scrollY,
+      bar.getBoundingClientRect().top + window.scrollY,
+      parseFloat(getComputedStyle(bar).top) || 0,
+    );
     if (hold !== null) window.scrollTo({ top: hold, behavior: 'instant' });
   }, [feedMode]);
   const feedItems = feed.items;
@@ -568,8 +574,14 @@ export function Feed() {
       >
       <StoriesCoverflow />
       <div className={HOME_FEED_LAYOUT.sheet}>
-      {/* Black top band (curved) + mode bar inside — same height/curve (casamento). */}
-      <div className={HOME_FEED_LAYOUT.sheetTop}>
+      {/* Black top + mode bar: post-card radius, full sheet width; away while scrolling. */}
+      <div
+        ref={sheetTopRef}
+        className={cn(
+          HOME_FEED_LAYOUT.sheetTop,
+          !modeBarVisible && 'home-feed-sheet-top--away',
+        )}
+      >
         <div className={HOME_FEED_LAYOUT.modeBar}>
           <AnimatePresence initial={false}>
             {isCreateMenuOpen && !isPanfiloInputOpen && (
