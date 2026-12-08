@@ -321,6 +321,11 @@ echo "applying 20261208140000_african_locale_delivery_language.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261208140000_african_locale_delivery_language.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261208140000_african_locale_delivery_language.sql" >/dev/null
 run_suite african_locale_delivery_language.sql "ALL AFRICAN LOCALE DELIVERY LANGUAGE TESTS PASSED"
+# Staff own-profile: session_bootstrap must not seq-scan security_barrier profiles_private (57014).
+echo "applying 20261208170000_session_bootstrap_own_profile_pk.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261208170000_session_bootstrap_own_profile_pk.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261208170000_session_bootstrap_own_profile_pk.sql" >/dev/null
+run_suite session_bootstrap_own_profile_pk.sql "ALL SESSION BOOTSTRAP OWN PROFILE PK TESTS PASSED"
 # The account's look: Pink and Preto e branco next to dark and light (owner, 2026-11-06). The column as
 # production has it first, one row written before, then the migration twice.
 echo "applying 20261106200000_profile_theme_pink_mono.sql"
