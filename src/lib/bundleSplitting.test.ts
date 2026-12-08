@@ -96,6 +96,23 @@ describe('high-probability next-navigation prefetching', () => {
  * three languages they cannot read. The dictionaries are now one chunk per
  * language, loaded on demand — so the invariant worth protecting has inverted.
  */
+describe('creator education loads one language pack at a time', () => {
+  const LOAD_SOURCE = readSource('src/content/creatorEducation/load.ts');
+  const PAGE_SOURCE = readSource('src/pages/CreatorEducationPage.tsx');
+
+  it('uses literal import() per delivery language (never a template merge)', () => {
+    for (const lang of ['pt', 'en', 'fr', 'es', 'sw'] as const) {
+      expect(LOAD_SOURCE).toContain(`import('./${lang}')`);
+    }
+    expect(LOAD_SOURCE).not.toMatch(/import\(`\.\/\$\{/);
+  });
+
+  it('the page awaits loadCreatorEducationGuide instead of the eager aggregate', () => {
+    expect(PAGE_SOURCE).toContain('loadCreatorEducationGuide');
+    expect(PAGE_SOURCE).not.toMatch(/CREATOR_EDUCATION\[/);
+  });
+});
+
 describe('only the active language dictionary is on the critical path', () => {
   const LOAD_LOCALE_SOURCE = readSource('src/lib/i18n/loadLocale.ts');
   // The social bootstrap moved out of src/main.tsx (now a host router that picks HIMMIH or

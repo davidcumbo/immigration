@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { CREATOR_EDUCATION } from '../content/creatorEducation';
 import {
   CREATOR_EDUCATION_PATH,
   CREATOR_EDUCATION_UPDATED,
@@ -30,7 +31,7 @@ const INDEX_SHELL = `<!DOCTYPE html>
 
 describe('creator education SEO', () => {
   it('builds a distinct head for /creator-education', () => {
-    const seo = buildCreatorEducationHeadSeo('pt');
+    const seo = buildCreatorEducationHeadSeo('pt', CREATOR_EDUCATION.pt);
     expect(seo.canonical).toBe(`https://immitrip.com${CREATOR_EDUCATION_PATH}`);
     expect(seo.title).toContain('CRIADORES DA HIMMIH TRIP');
     expect(seo.description.length).toBeGreaterThan(40);
@@ -45,7 +46,7 @@ describe('creator education SEO', () => {
   });
 
   it('prerenders HTML with H1, bold without raw asterisks, and SEO layer', () => {
-    const html = buildCreatorEducationStaticPage(INDEX_SHELL);
+    const html = buildCreatorEducationStaticPage(INDEX_SHELL, CREATOR_EDUCATION.pt);
     expect(html).toContain('data-seo-page');
     expect(html).toContain('id="seo-static"');
     expect(html).toContain('<h1>');

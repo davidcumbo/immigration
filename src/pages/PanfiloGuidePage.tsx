@@ -8,12 +8,11 @@ import { PANFILO_GUIDE, type GuideLang, type GuideSection } from '../content/pan
 import { plainText } from '../content/legal/inline';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { deliveryLanguage } from '../lib/i18n/officialLanguageFallback';
 import { subscribeVisionPreferences } from '../lib/visionPreferences';
 import '../components/settings/settings.css';
 import '../components/guideReading/guideReading.css';
 import './screenLists.css';
-
-const LANGS = new Set<string>(['pt', 'en', 'fr', 'es', 'sw']);
 
 function sectionBlob(section: GuideSection): string {
   return plainText([
@@ -24,11 +23,15 @@ function sectionBlob(section: GuideSection): string {
   ].join('\n')).toLocaleLowerCase();
 }
 
-/** PANFILO.ai: what it is, the problems it takes on, and how usage is counted. */
+/**
+ * PANFILO.ai: what it is, the problems it takes on, and how usage is counted.
+ * African UI locales use the delivery catalogue until a native pack ships
+ * as its own lazy chunk — keeps the page light on weak networks.
+ */
 export function PanfiloGuidePage() {
   const { language, t } = useLanguage();
   const { session } = useAuth();
-  const guide = PANFILO_GUIDE[LANGS.has(language) ? (language as GuideLang) : 'pt'];
+  const guide = PANFILO_GUIDE[deliveryLanguage(language) as GuideLang];
   const start = session ? '/my-journey' : '/auth';
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
