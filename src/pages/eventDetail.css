@@ -31,7 +31,7 @@
 }
 
 .ev-detail-cat {
-  font-size: calc(11px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -84,7 +84,7 @@
 }
 
 .ev-detail-cal-month {
-  font-size: calc(10px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -128,7 +128,7 @@
 .ev-detail-card-head {
   padding: 0.55rem 1rem;
   background: var(--color-surface-2);
-  font-size: calc(11px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -233,7 +233,7 @@
 
 .ev-detail-about-label {
   margin: 0 0 0.5rem;
-  font-size: calc(11px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;

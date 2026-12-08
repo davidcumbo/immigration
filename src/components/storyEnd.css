@@ -265,7 +265,7 @@
   border-radius: 18px;
   color: #ffffff;
   background: rgba(19, 19, 21, 0.84);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.25;
   text-align: center;

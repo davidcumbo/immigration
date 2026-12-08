@@ -39,7 +39,7 @@
   border-radius: 10px;
   color: var(--color-foreground);
   background: transparent;
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1;
   text-align: left;

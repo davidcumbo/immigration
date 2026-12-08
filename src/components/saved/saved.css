@@ -162,7 +162,7 @@ body .ui-page .saved-tile:focus-visible {
 .saved-tile-title {
   -webkit-line-clamp: 3;
   color: var(--color-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.3;
 }
@@ -175,8 +175,8 @@ body .ui-page .saved-tile:focus-visible {
 }
 @media (min-width: 640px) {
   .saved-tile-text { padding: 14px; }
-  .saved-tile-title { -webkit-line-clamp: 4; font-size: calc(15px * var(--a11y-text, 1)); }
-  .saved-tile-sub { -webkit-line-clamp: 2; font-size: calc(13px * var(--a11y-text, 1)); }
+  .saved-tile-title { -webkit-line-clamp: 4; font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); }
+  .saved-tile-sub { -webkit-line-clamp: 2; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); }
 }
 /* Words over a Canvas photo: white on a flat scrim (no gradients on this platform). */
 .saved-tile--over-photo .saved-tile-text { background: rgba(0, 0, 0, 0.38); }
@@ -278,7 +278,7 @@ body .ui-page .saved-tile:focus-visible {
   border-radius: 999px;
   color: var(--color-accent-text);
   background: transparent;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -398,7 +398,7 @@ body .saved-snackbar-action {
   border-radius: 999px;
   color: var(--color-accent-text);
   background: transparent;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   cursor: pointer;
 }

@@ -84,7 +84,7 @@
 .guide-section__index {
   display: block;
   margin: 0 0 2px;
-  font-size: calc(11px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -103,7 +103,7 @@
   margin: 8px 0 0;
   padding: 6px 0 6px 10px;
   border-left: 3px solid var(--color-accent);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   font-style: italic;
   line-height: calc(1.4 * var(--a11y-leading, 1));
@@ -136,7 +136,7 @@
   border: 1px solid var(--color-error, #ff5a5f);
   border-radius: var(--ui-radius, 12px);
   background: var(--color-surface-2, #131315);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: calc(1.4 * var(--a11y-leading, 1));
   color: var(--color-error, #ff5a5f);
@@ -155,7 +155,7 @@
 }
 
 .guide-points li {
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: calc(1.4 * var(--a11y-leading, 1));
   color: var(--color-muted-foreground);
@@ -197,7 +197,7 @@
 
 .lp.lp--guide .lp-kicker {
   margin: 0 0 4px;
-  font-size: calc(11px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;

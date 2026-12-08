@@ -111,7 +111,7 @@
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
 .imsg-circle { width: 43px; height: 43px; border-radius: 999px; }
-.imsg-capsule { height: 43px; padding: 0 16px; border-radius: 999px; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 600; }
+.imsg-capsule { height: 43px; padding: 0 16px; border-radius: 999px; font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 600; }
 .imsg-circle:active,
 .imsg-capsule:active { transform: scale(0.94); }
 
@@ -145,7 +145,7 @@
 .imsg-time { flex: none; font-size: calc(14px * var(--a11y-text, 1)); color: var(--imsg-sub); }
 .imsg-chevron { flex: none; width: 8px; height: 13px; color: var(--imsg-chevron); }
 .imsg-preview {
-  margin: 1px 22px 0 0; font-size: calc(15px * var(--a11y-text, 1)); line-height: calc(20px * var(--a11y-text, 1) * var(--a11y-leading, 1)); color: var(--imsg-sub);
+  margin: 1px 22px 0 0; font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); line-height: calc(20px * var(--a11y-text, 1) * var(--a11y-leading, 1)); color: var(--imsg-sub);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
 }
 /* Edit mode's delete control: the platform keeps red for error and warning text, never a filled button (AGENTS.md), so it
@@ -173,7 +173,7 @@
 .imsg-search--expanding { min-width: 0; }
 .imsg-bottombar > .ui-control { margin-left: auto; }
 
-.imsg-empty { padding: 64px 32px; text-align: center; color: var(--imsg-sub); font-size: calc(15px * var(--a11y-text, 1)); font-weight: 600; }
+.imsg-empty { padding: 64px 32px; text-align: center; color: var(--imsg-sub); font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 600; }
 
 /* ── Chat ────────────────────────────────────────────────────────────────────────────── */
 .imsg-chat { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--imsg-bg); }
@@ -200,7 +200,7 @@
 .imsg-headavatar svg { width: 32px; height: 32px; opacity: 0.92; }
 .imsg-headname {
   margin-top: -6px; max-width: min(78vw, 260px); height: 30px; padding: 0 12px; border-radius: 999px;
-  display: inline-flex; align-items: center; gap: 4px; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; cursor: default;
+  display: inline-flex; align-items: center; gap: 4px; font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 700; cursor: default;
 }
 .imsg-headname span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imsg-headname svg { flex: none; width: 8px; height: 13px; color: var(--imsg-sub); }
@@ -210,7 +210,7 @@
 /* A session's chat carries its clock under the name (SessionChatStrip: 8px + 28px). */
 .imsg-chat[data-session='true'] .imsg-messages { padding-top: calc(env(safe-area-inset-top) + 154px); }
 .imsg-messages::-webkit-scrollbar { display: none; }
-.imsg-sep { text-align: center; font-size: calc(11px * var(--a11y-text, 1)); line-height: calc(14px * var(--a11y-text, 1) * var(--a11y-leading, 1)); font-weight: 600; color: var(--imsg-sub); margin: 22px 0 12px; }
+.imsg-sep { text-align: center; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: calc(14px * var(--a11y-text, 1) * var(--a11y-leading, 1)); font-weight: 600; color: var(--imsg-sub); margin: 22px 0 12px; }
 
 .imsg-line { display: flex; margin-bottom: 3px; }
 .imsg-line--out { justify-content: flex-end; }
@@ -279,7 +279,7 @@
   opacity: 0.78;
 }
 .imsg-postshare-title {
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.25;
   text-decoration: underline;
@@ -289,7 +289,7 @@
 .imsg-bubble--out .imsg-postshare-title { color: var(--imsg-out-fg); }
 .imsg-bubble--in .imsg-postshare-title { color: var(--imsg-link); }
 
-.imsg-status { margin: 3px 4px 0; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--imsg-sub); display: flex; align-items: center; gap: 4px; }
+.imsg-status { margin: 3px 4px 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; color: var(--imsg-sub); display: flex; align-items: center; gap: 4px; }
 .imsg-status--failed { color: var(--imsg-danger); }
 .imsg-more { position: absolute; top: 50%; translate: 0 -50%; width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: var(--imsg-fg); }
 .imsg-line--out .imsg-more { left: -34px; }
@@ -355,9 +355,9 @@
 }
 .imsg-send:active { transform: scale(0.92); }
 .imsg-send[disabled] { opacity: 0; pointer-events: none; }
-.imsg-reply { margin: 0 0 8px; padding: 8px 12px; border-radius: 16px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; }
+.imsg-reply { margin: 0 0 8px; padding: 8px 12px; border-radius: 16px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; }
 .imsg-reply p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--imsg-sub); }
-.imsg-blocked { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 22px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); color: var(--imsg-sub); font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; }
+.imsg-blocked { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 22px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); color: var(--imsg-sub); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; }
 
 .imsg-circle--sm { width: 36px; height: 36px; }
 /* Its own modifier rather than Tailwind's `md:hidden`: these component rules are
@@ -369,7 +369,7 @@
 .imsg-headside--right { gap: 6px; }
 .imsg-badge {
   position: absolute; top: -3px; right: -3px; min-width: calc(16px * var(--a11y-text, 1)); height: calc(16px * var(--a11y-text, 1)); padding: 0 4px; border-radius: 999px;
-  background: var(--imsg-blue); color: var(--color-accent-foreground, #000000); font-size: calc(10px * var(--a11y-text, 1)); font-weight: 700; line-height: calc(16px * var(--a11y-text, 1)); text-align: center;
+  background: var(--imsg-blue); color: var(--color-accent-foreground, #000000); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; line-height: calc(16px * var(--a11y-text, 1)); text-align: center;
 }
 
 /* The inbox header is the shared `.ui-bar` frost + round glass controls (topic-chat

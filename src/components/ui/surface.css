@@ -280,7 +280,7 @@ body .ui-bar.group-bar {
   margin: -8px 0 18px;
   padding: 0 var(--ui-gutter, 4px);
   color: var(--color-muted-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.45;
   text-align: center;
@@ -541,7 +541,7 @@ body .ui-page :where(button, a[class*="bg-"], label[class*="bg-"])[class*="px-"]
   padding-block: 6px;
   padding-inline: 18px;
   border-radius: 999px;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
   display: inline-flex;
@@ -554,7 +554,7 @@ body .ui-page :where(button, a[class*="bg-"], label[class*="bg-"])[class*="px-"]
 body .ui-page :where(button, a[class*="bg-"])[class*="px-"][class*="w-full"]:not([class*="ui-"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
   min-height: 38px;
   border-radius: 999px;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
 }
 
@@ -624,7 +624,7 @@ body .ui-page :where(.grid, .flex) > * { min-width: 0; }
 .ui-field-label {
   padding-top: 11px;
   color: var(--color-muted-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.2;
 }
@@ -648,7 +648,7 @@ body .ui-page :where(.grid, .flex) > * { min-width: 0; }
 .ui-row-desc {
   margin-top: 2px;
   color: var(--color-muted-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 400;
   line-height: 1.23;
 }
@@ -724,7 +724,7 @@ body .ui-pill {
   border-radius: 999px;
   color: var(--color-foreground);
   background: var(--color-surface-2);
-  /* 15px / 700 — feed control label (body weight of primary actions). */
+  /* type-button (14) / 700 — feed control label (body weight of primary actions). */
   font-size: calc(var(--type-button-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 700;
 }
@@ -854,7 +854,7 @@ body .ui-chip:disabled {
 }
 /* For a chip that labels something rather than selecting it — a status next to a
    row's title, where a 34px control would out-weigh the text it describes. */
-body .ui-chip--sm { height: 26px; padding: 0 10px; font-size: calc(13px * var(--a11y-text, 1)); }
+body .ui-chip--sm { height: 26px; padding: 0 10px; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); }
 body .ui-chip--accent { border-color: color-mix(in srgb, var(--color-accent) 25%, transparent); color: var(--color-accent-text); background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
 /* A validated journey document's status: green, that state only (src/index.css --color-validated). */
 body .ui-chip--validated { border-color: var(--color-validated-soft); color: var(--color-validated); background: var(--color-validated-soft); font-weight: 700; }
@@ -1187,7 +1187,7 @@ body .ui-liquid-dialog .ui-pill:not(.ui-pill--primary) {
   min-height: 34px;
   padding-inline: 14px;
   border-radius: 999px;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
 }
 /* …except the primary one: black lettering on the blue is always bold (AGENTS.md). */
@@ -1511,7 +1511,7 @@ body .ui-liquid-dialog .ui-section-label:first-child { margin-top: 0; }
 :is(#root, body) .ui-liquid-dialog .ui-control { width: 34px; height: 34px; }
 :is(#root, body) .ui-liquid-dialog .ui-control > svg { width: 18px; height: 18px; }
 body .ui-liquid-dialog .ui-control-spacer { width: 34px; height: 34px; }
-:is(#root, body) .ui-liquid-dialog .ui-pill { height: 34px; padding: 0 14px; gap: 6px; font-size: calc(13px * var(--a11y-text, 1)); }
+:is(#root, body) .ui-liquid-dialog .ui-pill { height: 34px; padding: 0 14px; gap: 6px; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); }
 @media (max-width: 639px) {
   :is(#root, body) .ui-liquid-dialog .ui-pill:has(> svg):not(.ui-pill--keep-label) { width: 34px; padding-inline: 0; }
 }
@@ -1519,7 +1519,7 @@ body .ui-liquid-dialog .ui-control-spacer { width: 34px; height: 34px; }
   min-height: 34px;
   padding: 7px 14px;
   border-radius: 999px;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
   display: inline-flex;

@@ -38,7 +38,7 @@
 /* What needs the specialist's hand (a seal to ask for, a schedule to set) is the video's orange. */
 .hubd-status--attention { background: var(--dash-accent-soft); }
 .hubd-status--attention > svg { color: var(--dash-accent); }
-.hubd-status-text { flex: 1 1 200px; min-width: 0; margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.hubd-status-text { flex: 1 1 200px; min-width: 0; margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .hubd-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .hubd-field > .dash-card-desc { margin: 0; }
 
@@ -81,7 +81,7 @@
 /* The opened row: what the request holds, under its head, hidden (never unmounted) when it closes. */
 .hubd-request-body { display: flex; flex-direction: column; gap: 12px; padding: 6px 6px 18px; }
 .hubd-request-body[hidden] { display: none; }
-.hubd-req-title:not(#dash) { margin: 0; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.hubd-req-title:not(#dash) { margin: 0; font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .hubd-translated { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .hubd-translated > .dash-card-desc { flex: 1 1 200px; margin: 0; }
 .hubd-label { margin: 0; font-size: calc(12px * var(--a11y-text, 1)); font-weight: 700; color: var(--dash-muted); }
@@ -89,7 +89,7 @@
 .hubd-note > svg { flex: none; margin-top: 1px; }
 .hubd-note--attention > svg { color: var(--dash-accent); }
 /* The member's words, as text on a tile: whatever they hold is shown, never rendered. */
-.hubd-brief { margin: 0; padding: 12px 14px; border-radius: var(--dash-radius-sm); background: var(--dash-tile); font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.hubd-brief { margin: 0; padding: 12px 14px; border-radius: var(--dash-radius-sm); background: var(--dash-tile); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .hubd-quote, .hubd-adjust { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .hubd-adjust { padding: 12px 14px; border-radius: var(--dash-radius-sm); background: var(--dash-accent-soft); }
 .hubd-adjust .hubd-fact { background: var(--dash-card); }
@@ -97,8 +97,8 @@
 /* On the narrowest phones the tiles stay two to a row instead of one long column. */
 @media (max-width: 359px) { .hubd-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .hubd-fact { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; padding: 10px 12px; border-radius: var(--dash-radius-sm); background: var(--dash-tile); }
-.hubd-fact dt { margin: 0; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); }
-.hubd-fact dd { margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.hubd-fact dt { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); }
+.hubd-fact dd { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .hubd-fact--wide { grid-column: 1 / -1; }
 .hubd-fact--lead dd { font-size: calc(17px * var(--a11y-text, 1)); font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 
@@ -119,32 +119,32 @@
 .hubd-name > svg { flex: none; }
 
 /* ── The verification ────────────────────────────────────────────────────────────────────────── */
-.hubd-state { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.hubd-state { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .hubd-state > svg { flex: none; margin-top: 2px; }
 .hubd-state--wait > svg { color: var(--dash-accent); }
 .hubd-state--good > svg { color: var(--dash-good); }
 .hubd-error-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
 .hubd-error-row > p { flex: 1 1 200px; min-width: 0; margin: 0; }
 .hubd-request-form { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; border-top: 1px solid var(--dash-border); }
-.hubd-request-form > div > .hubd-label { font-size: calc(13px * var(--a11y-text, 1)); color: var(--dash-text); }
+.hubd-request-form > div > .hubd-label { font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); color: var(--dash-text); }
 .hubd-request-form > div > .dash-card-desc { margin-top: 2px; }
 .hubd-form-foot { display: flex; justify-content: flex-end; }
 
 /* The shared fields and the location button, in the kit's shapes and colours (only inside this form):
    the fields keep the platform's own fill, which the social CSS pins with !important. */
 .hubd-verify label:not(#dash) { margin: 0; font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); }
-.hubd-verify .ui-input { min-height: 38px; padding: 0 14px; border: 1px solid var(--dash-border); border-radius: 999px; font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.2; color: var(--dash-text); }
+.hubd-verify .ui-input { min-height: 38px; padding: 0 14px; border: 1px solid var(--dash-border); border-radius: 999px; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: 1.2; color: var(--dash-text); }
 .hubd-verify select.ui-input { padding-right: 30px; }
 .hubd-verify .ui-input:focus { border-color: var(--dash-text); }
 .hubd-verify .ui-input::placeholder { color: var(--dash-muted); }
 .hubd-verify p.text-xs { margin: 0; line-height: 1.4; }
-.hubd-verify .ui-row-title { margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-text); }
+.hubd-verify .ui-row-title { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-text); }
 .hubd-verify .ui-row-desc { margin: 2px 0 0; font-size: calc(12px * var(--a11y-text, 1)); font-weight: 400; color: var(--dash-muted); }
 .hubd-verify .text-accent { color: var(--dash-accent); }
 /* The platform's pill with an icon collapses to the icon alone under 640px; this one carries a sentence. */
 :is(#root, body) .hubd-verify .ui-pill:has(> svg):not(.ui-pill--keep-label) {
   width: auto; min-height: 36px; padding-inline: 14px; gap: 6px; border-color: var(--dash-border); background: transparent;
-  color: var(--dash-text); font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600;
+  color: var(--dash-text); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600;
 }
 :is(#root, body) .hubd-verify .ui-pill:has(> svg):not(.ui-pill--keep-label) > svg { font-size: inherit; }
 @media (pointer: coarse) {

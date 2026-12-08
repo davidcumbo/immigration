@@ -189,7 +189,7 @@
   border: 0;
   color: var(--color-muted-foreground);
   background: none;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
@@ -213,7 +213,7 @@
   border-radius: 999px;
   color: var(--color-foreground);
   background: transparent;
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
@@ -288,7 +288,7 @@
   display: block;
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
 }
@@ -297,7 +297,7 @@
   border: 0;
   color: var(--color-accent-text);
   background: none;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
@@ -451,7 +451,7 @@
   border-radius: 999px;
   color: var(--color-foreground);
   background: var(--color-surface-2);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -475,7 +475,7 @@
   border: 1px solid var(--color-error);
   border-radius: var(--ui-radius);
   color: var(--color-error);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.4;
 }
@@ -511,7 +511,7 @@
   border-radius: 999px;
   color: var(--color-cta-foreground);
   background: var(--color-cta);
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -562,7 +562,7 @@
 :is(#root, body) .auth-page .auth-sent-to {
   margin: 14px 0 0;
   color: var(--color-muted-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -590,7 +590,7 @@
 }
 :is(#root, body) .auth-page .auth-foot :is(a, span) {
   color: var(--color-muted-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.4;
   text-decoration: none;

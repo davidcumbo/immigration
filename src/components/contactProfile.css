@@ -318,7 +318,7 @@
   border: 0;
   background: transparent;
   color: #ffffff;
-  font-size: calc(11px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.02em;
@@ -592,7 +592,7 @@
 .contact-profile-subtitle {
   max-width: min(100%, 560px);
   color: #ffffff;
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.4;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
@@ -682,7 +682,7 @@
 #root .contact-profile-card.contact-profile-card--compact {
   min-height: 0;
   padding: 7px 14px;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   line-height: calc(18px * var(--a11y-text, 1) * var(--a11y-leading, 1));
 }
 /* A tab's cards in the reference format (/profile/edit): section label, card, label, card. The
@@ -766,7 +766,7 @@
 }
 .contact-profile-toolbar-metrics span:first-child {
   color: #ffffff;
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 400;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }

@@ -18,7 +18,7 @@
   color: var(--tp-ink);
   /* Editor chrome uses the platform face; CV style packs may override via --tp-hfont. */
   font-family: var(--font-sans, "Inter", ui-sans-serif, system-ui, sans-serif);
-  font-size: 13px;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   line-height: 1.5;
   text-align: left;
   -webkit-font-smoothing: antialiased;
@@ -47,7 +47,7 @@
 .tp-accent--teal { --tp-accent: #0f6466; --tp-accent-deep: #0a3e40; }
 
 .tp-name { --tp-fs: 30px; --tp-lh: 1.15; --tp-fw: 800; --tp-h: var(--tp-ink); --tp-ls: -0.01em; }
-.tp-headline { margin-top: 4px; font-size: 15px; font-weight: 600; color: var(--tp-accent); }
+.tp-headline { margin-top: 4px; font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 600; color: var(--tp-accent); }
 .tp-section { margin-top: 22px; break-inside: avoid-page; }
 .tp-section-title {
   margin-bottom: 10px; text-transform: uppercase; --tp-fs: 12px; --tp-lh: 1.4; --tp-fw: 800; --tp-h: var(--tp-accent); --tp-ls: 0.12em;

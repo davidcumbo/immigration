@@ -805,7 +805,7 @@ body {
   .biz-form-label {
     margin: 24px 4px 8px;
     color: var(--biz-text);
-    font-size: calc(15px * var(--a11y-text, 1));
+    font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
     font-weight: 700;
     line-height: 1.3;
     letter-spacing: 0.01em;
@@ -830,7 +830,7 @@ body {
   .biz-form-field-label {
     padding-top: 11px;
     color: var(--biz-muted);
-    font-size: calc(13px * var(--a11y-text, 1));
+    font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
     font-weight: 600;
     line-height: 1.2;
   }
@@ -843,7 +843,7 @@ body {
     padding: 13px 16px;
   }
   .biz-form-row--media { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .biz-form-row-title { color: var(--biz-text); font-size: calc(15px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.35; }
+  .biz-form-row-title { color: var(--biz-text); font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.35; }
   .biz-form-row-desc { margin-top: 2px; color: var(--biz-muted); font-size: calc(12px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.4; }
   .biz-form-thumb {
     display: grid;
@@ -868,7 +868,7 @@ body {
     border-radius: 14px;
     color: var(--biz-text);
     background: var(--biz-surface-2);
-    font-size: calc(15px * var(--a11y-text, 1));
+    font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
     font-weight: 500;
     line-height: 1.35;
   }
@@ -887,7 +887,7 @@ body {
     margin: 0;
     padding: 0 16px 13px;
     color: var(--biz-danger);
-    font-size: calc(13px * var(--a11y-text, 1));
+    font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
     font-weight: 600;
   }
   .biz-form-pill {
@@ -901,7 +901,7 @@ body {
     border-radius: 999px;
     color: var(--biz-text);
     background: var(--biz-surface-2);
-    font-size: calc(13px * var(--a11y-text, 1));
+    font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
     font-weight: 600;
     white-space: nowrap;
   }
@@ -919,7 +919,7 @@ body {
     border-radius: 999px;
     color: var(--biz-muted);
     background: var(--biz-surface-2);
-    font-size: calc(13px * var(--a11y-text, 1));
+    font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
     font-weight: 600;
     white-space: nowrap;
   }
@@ -1034,7 +1034,7 @@ body {
   }
   .biz-form-dropzone[data-active="true"] { border-color: var(--biz-accent); }
   .biz-form-dropzone:disabled { cursor: default; }
-  .biz-form-dropzone-title { color: var(--biz-text); font-size: calc(15px * var(--a11y-text, 1)); font-weight: 600; }
+  .biz-form-dropzone-title { color: var(--biz-text); font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 600; }
   .biz-form-dropzone-hint { font-size: calc(12px * var(--a11y-text, 1)); font-weight: 500; }
   .biz-form-cover {
     position: relative;
@@ -1232,7 +1232,7 @@ body {
 }
 .biz-journey-page-title p {
   margin: 6px 0 0;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   color: var(--biz-muted);
 }
 .biz-journey-list {
@@ -1310,7 +1310,7 @@ button.biz-journey-row:focus-visible {
 }
 .biz-journey-name { font-weight: 700; }
 .biz-journey-desc {
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.35;
   color: var(--biz-muted);
@@ -1345,7 +1345,7 @@ button.biz-journey-row:focus-visible {
   border-radius: 999px;
   background: var(--biz-accent);
   color: #000000;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
 }
 .biz-journey-avatar {
@@ -1472,7 +1472,7 @@ button.biz-journey-row:focus-visible {
 }
 .biz-journey-report-kicker {
   margin: 0;
-  font-size: calc(11px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1504,7 +1504,7 @@ button.biz-journey-row:focus-visible {
 }
 .biz-journey-report-meta dt {
   margin: 0;
-  font-size: calc(10px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1515,7 +1515,7 @@ button.biz-journey-row:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   color: var(--biz-paper-ink);
 }
@@ -1532,7 +1532,7 @@ button.biz-journey-row:focus-visible {
 .biz-journey-report-section {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1540,7 +1540,7 @@ button.biz-journey-row:focus-visible {
 }
 .biz-journey-report-issued {
   margin: 0;
-  font-size: calc(11px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1548,7 +1548,7 @@ button.biz-journey-row:focus-visible {
 }
 .biz-journey-report-prose {
   font-family: var(--font-sans);
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   line-height: calc(1.7 * var(--a11y-leading, 1));
   color: var(--biz-paper-ink);
 }
@@ -1596,7 +1596,7 @@ button.biz-journey-row:focus-visible {
   margin: 0;
   padding: 6px 16px 10px;
   font-family: var(--font-sans);
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   line-height: calc(1.55 * var(--a11y-leading, 1));
   color: var(--biz-text);
 }
@@ -1635,7 +1635,7 @@ button.biz-journey-row:focus-visible {
   flex: 1;
   margin: 0;
   min-width: 0;
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.2;
   color: var(--biz-text);

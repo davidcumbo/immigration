@@ -49,9 +49,9 @@
   font-size: 44px; font-weight: 700; color: #ffffff; background: rgba(0, 0, 0, 0.35);
 }
 .te-selfie-text { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
-.te-selfie-title { margin: 0; font-size: 15px; font-weight: 700; }
-.te-selfie-body { margin: 0; font-size: 13px; line-height: 1.4; color: var(--te-muted); }
-.te-selfie-status { margin: 0; font-size: 13px; font-weight: 700; color: var(--te-soft); }
+.te-selfie-title { margin: 0; font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 700; }
+.te-selfie-body { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: 1.4; color: var(--te-muted); }
+.te-selfie-status { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; color: var(--te-soft); }
 .te-selfie-note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--te-soft); }
 .te-selfie-card--note { justify-content: center; padding: 12px 16px; }
 
@@ -64,12 +64,12 @@
   display: flex; width: min(24rem, 100%); flex-direction: column; align-items: center; gap: 6px; padding: 24px 18px 18px;
   border: 1px solid var(--te-border); border-radius: 22px; background: var(--te-card); color: var(--te-text); text-align: center;
 }
-.te-ask-brand { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; }
+.te-ask-brand { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; letter-spacing: 0.12em; }
 .te-ask-title { margin: 6px 0 0; font-size: 20px; font-weight: 700; line-height: 1.25; }
-.te-ask-why { margin: 4px 0 0; font-size: 15px; line-height: 1.45; color: var(--te-muted); }
-.te-ask-next { margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: var(--te-muted); }
+.te-ask-why { margin: 4px 0 0; font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); line-height: 1.45; color: var(--te-muted); }
+.te-ask-next { margin: 8px 0 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: 1.4; color: var(--te-muted); }
 .te-ask-actions { display: grid; width: 100%; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
-.te-ask-actions .te-btn { height: 46px; font-size: 15px; }
+.te-ask-actions .te-btn { height: 46px; font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); }
 
 /* ── One request of a staff queue: a compact row that opens in place (EvidenceRow.tsx) ───────── */
 .te-item { display: flex; flex-direction: column; min-width: 0; padding: 0; list-style: none; }
@@ -97,7 +97,7 @@
    "cores chamativas e sem serem iguais"; no red, no yellow). Contrast on #131315: blue 6.2, violet 7.0, cyan 9.9, green 10.4;
    the light shades on white / on the light tile: 5.3/4.9, 5.6/5.2, 5.8/5.3, 5.3/4.9 — all AA. */
 .te-ref { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
-.te-ref-legend { margin: 0 0 6px; font-size: 11px; font-weight: 700; }
+.te-ref-legend { margin: 0 0 6px; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; }
 .te-ref-prefix { font-weight: 700; color: var(--dash-text, #ffffff); }
 .te-ref-sep { color: var(--dash-muted, #818384); }
 .te-ref-code { color: #1d9bf0; font-weight: 700; }

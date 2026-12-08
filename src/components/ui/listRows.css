@@ -15,7 +15,7 @@
 @media (prefers-reduced-motion: reduce) { .hub-dash .ui-card { animation: none; } }
 .ui-list-page { display: flex; flex-direction: column; gap: 22px; padding-top: 12px; }
 .ui-list-page .ui-card { margin-bottom: 0; }
-.ui-list-value--quiet { font-size: calc(15px * var(--a11y-text, 1)); font-weight: 500; color: var(--color-muted-foreground); }
+.ui-list-value--quiet { font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 500; color: var(--color-muted-foreground); }
 .settings-avatar { flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: 999px; }
 .settings-name { font-weight: 700; }
 
@@ -32,7 +32,7 @@
 }
 .ui-list-link {
   margin: 0 4px 10px;
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   color: var(--color-accent-text);
   background: none;
@@ -56,7 +56,7 @@ button.ui-list-row:focus-visible { outline: 2px solid var(--color-accent); outli
 /* A long value beside the label must never squeeze it until a word is cut in the middle ("Car-teir-a"): in a row
    that carries a value the label keeps the width of its longest word (`break-word` leaves that as its minimum). */
 .ui-list-row:has(> .ui-list-value) > .ui-list-title { min-width: min-content; overflow-wrap: break-word; }
-.ui-list-desc { font-size: calc(13px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.35; color: var(--color-muted-foreground); }
+.ui-list-desc { font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.35; color: var(--color-muted-foreground); }
 .ui-list-icon { flex: none; width: 24px; height: 24px; color: var(--color-foreground); }
 .ui-list-icon--accent { color: var(--color-accent-text); }
 .ui-list-chevron { flex: none; width: 20px; height: 20px; color: var(--color-muted-foreground); }
@@ -69,7 +69,7 @@ button.ui-list-row:focus-visible { outline: 2px solid var(--color-accent); outli
   border-radius: 999px;
   background: var(--color-accent);
   color: #000000;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
 }
 

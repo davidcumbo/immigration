@@ -71,7 +71,7 @@
   border-radius: 8px;
   background: color-mix(in srgb, currentColor 12%, transparent);
   color: inherit;
-  font-size: 13px;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
 }
 .topic-skin .topic-reply {
   display: flex;
@@ -468,7 +468,7 @@ body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child > .ui-contro
 .group-mast-stats {
   margin: 2px 0 0;
   color: var(--color-muted-foreground);
-  font-size: 13px;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;

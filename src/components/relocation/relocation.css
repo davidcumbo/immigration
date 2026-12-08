@@ -10,14 +10,14 @@
 
 body .reloc-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; }
 .reloc-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-:is(#root, body) .reloc-card-title { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-foreground); font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.2; }
+:is(#root, body) .reloc-card-title { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-foreground); font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.2; }
 .reloc-card-title > svg { flex: none; color: var(--color-muted-foreground); }
-.reloc-muted { color: var(--color-muted-foreground); font-size: calc(13px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.35; }
-.reloc-error { color: var(--color-error); font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; }
+.reloc-muted { color: var(--color-muted-foreground); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.35; }
+.reloc-error { color: var(--color-error); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; }
 
 .reloc-facts { display: grid; gap: 6px 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
 .reloc-facts > div { min-width: 0; }
-.reloc-facts dt { color: var(--color-muted-foreground); font-size: calc(11px * var(--a11y-text, 1)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.reloc-facts dt { color: var(--color-muted-foreground); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .reloc-facts dd { margin: 0; overflow: hidden; color: var(--color-foreground); font-size: calc(14px * var(--a11y-text, 1)); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 
 .reloc-progress { height: 8px; overflow: hidden; border-radius: 999px; background: var(--color-surface-2); }
@@ -74,7 +74,7 @@ a.reloc-row { color: inherit; text-decoration: none; }
 :is(#root, body) .reloc-btn, :is(#root, body) .reloc-btn-primary {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px;
   border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface);
-  color: var(--color-foreground); font-size: calc(13px * var(--a11y-text, 1)); font-weight: 700; white-space: nowrap; text-decoration: none;
+  color: var(--color-foreground); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; white-space: nowrap; text-decoration: none;
   cursor: pointer; transition: opacity 150ms, border-color 150ms;
 }
 :is(#root, body) .reloc-btn-primary { border-color: transparent; background: var(--color-accent); color: #000000; font-weight: 700; }
@@ -104,10 +104,10 @@ body .reloc-form textarea.ui-input { min-height: 72px; height: auto; }
 /* The assessment page. */
 .reloc-pathway { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); }
 .reloc-pathway-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-:is(#root, body) .reloc-pathway-name { margin: 0; color: var(--color-foreground); font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; }
+:is(#root, body) .reloc-pathway-name { margin: 0; color: var(--color-foreground); font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 700; }
 .reloc-pathway-section { margin: 0; }
-.reloc-pathway-section dt { margin-bottom: 2px; color: var(--color-muted-foreground); font-size: calc(11px * var(--a11y-text, 1)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-.reloc-pathway-section dd { margin: 0; color: var(--color-foreground); font-size: calc(13px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.4; }
+.reloc-pathway-section dt { margin-bottom: 2px; color: var(--color-muted-foreground); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.reloc-pathway-section dd { margin: 0; color: var(--color-foreground); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.4; }
 .reloc-pathway-section ul { margin: 0; padding-left: 18px; }
 .reloc-source { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .reloc-source-host { overflow: hidden; color: var(--color-muted-foreground); font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

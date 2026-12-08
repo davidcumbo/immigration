@@ -333,7 +333,7 @@
   /* The liquid disc on the glass (--lg-disc), not a grey of its own. */
   background: var(--lg-disc);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1;
   transition: opacity 150ms, background-color 150ms;
@@ -442,7 +442,7 @@
 }
 .story-ed-start-hint {
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.45;
   color: #d7dadc;
@@ -468,7 +468,7 @@
   color: #ffffff;
   background: var(--lg-disc);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   cursor: pointer;
   transition: transform 150ms, background-color 150ms;
@@ -608,7 +608,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 13px;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -679,7 +679,7 @@
   width: 24px;
   height: 22px;
   border-radius: 5px;
-  font-size: 15px;
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1;
 }

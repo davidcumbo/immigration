@@ -1420,9 +1420,9 @@ body.no-nav main {
   border: 0;
   border-top-width: 0;
   border-radius: 0 0 var(--ui-radius, 14px) var(--ui-radius, 14px);
-  font-size: calc(15px * var(--a11y-text, 1)) !important;
+  font-size: calc(var(--type-button-size, 14) * 1px * var(--a11y-text, 1)) !important;
   font-weight: 700;
-  line-height: 1.2 !important;
+  line-height: calc(var(--type-button-leading, 1.2) * var(--a11y-leading, 1)) !important;
   letter-spacing: normal;
   white-space: nowrap;
   align-items: center;
@@ -1660,7 +1660,7 @@ body.no-nav main {
 }
 :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-reason,
 :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-proof {
-  font-size: calc(11px * var(--a11y-text, 1)); margin-top: 4px; color: #d7dadc;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); margin-top: 4px; color: #d7dadc;
 }
 :is(#root, body) .shorts-suggestion-page .suggestion-card .suggestion-card-action-slot {
   display: block !important;
