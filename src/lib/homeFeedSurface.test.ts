@@ -97,8 +97,11 @@ describe('one Home shape before and after the data', () => {
     expect(SHELL).toContain("stage: 'home-feed-stage'");
     expect(SHELL).toContain("sheet: 'home-feed-sheet'");
     expect(SHELL).toContain("sheetTop: 'home-feed-sheet-top'");
-    expect(SHELL).toContain('home-feed-sheet-handle');
-    // Solid bar (not liquid) — flush at sheet top with matching 22px corners.
+    // No grabber handle — keeps the bar thin (owner).
+    expect(SHELL).not.toContain('home-feed-sheet-handle');
+    expect(FEED).not.toContain('home-feed-sheet-handle');
+    expect(CSS).not.toContain('home-feed-sheet-handle');
+    // Solid bar (not liquid) — 22px on every corner (top + matching bottom).
     expect(SHELL).toMatch(/modeBar: '[^']*home-feed-mode-bar/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*ui-glass-float/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*rounded-full/);
@@ -107,10 +110,11 @@ describe('one Home shape before and after the data', () => {
     expect(CSS).toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*relative/);
     expect(CSS).not.toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*sticky/);
     expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?background:\s*transparent/);
-    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
-    // Dark → white bar; light → black bar.
-    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?background:\s*#ffffff/);
-    expect(CSS).toMatch(/\[data-theme="light"\][\s\S]*?\.home-feed-mode-bar[\s\S]*?background:\s*#000000/);
+    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s*;/);
+    // Card colour of the platform — follows each theme/mode.
+    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?background:\s*var\(--color-surface/);
+    expect(CSS).not.toMatch(/\.home-feed-mode-bar[\s\S]*?background:\s*#ffffff/);
+    expect(CSS).not.toMatch(/\[data-theme="light"\][\s\S]*?\.home-feed-mode-bar[\s\S]*?background:\s*#000000/);
     // Bar joined to the feed — no page top padding / no lift above posts.
     expect(SHELL).toMatch(/page: '[^']*home-feed-page[^']*\bpt-0\b/);
     expect(SHELL).not.toMatch(/page: '[^']*\bpt-3\b/);

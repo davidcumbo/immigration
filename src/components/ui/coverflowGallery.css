@@ -259,26 +259,10 @@
   border-radius: 0;
   overflow: visible;
 }
-:is(#root, body) .home-feed-sheet-handle {
-  position: absolute;
-  top: 0.4rem;
-  left: 50%;
-  z-index: 3;
-  width: 2.5rem;
-  height: 0.28rem;
-  border-radius: 999px;
-  /* Dark handle on the white (dark-mode) bar. */
-  background: color-mix(in srgb, #000 32%, transparent);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-:root[data-theme="light"] :is(#root, body) .home-feed-sheet-handle {
-  /* Light handle on the black (light-mode) bar. */
-  background: color-mix(in srgb, #fff 45%, transparent);
-}
 /*
- * Mode bar IS the sheet top delimitation (22px corners), solid — not liquid.
- * Dark look → white; light look → black. Joined flush to the feed below.
+ * Mode bar IS the sheet top delimitation — solid card colour, same 22px curve
+ * on every corner (top delimitation + matching bottom extremities). No grabber
+ * handle: padding stays at the control row only so the bar stays thin.
  */
 :is(#root, body) .home-feed-mode-bar {
   position: relative;
@@ -287,18 +271,14 @@
   max-width: none;
   margin: 0;
   border: 0;
-  /* Match `.home-feed-sheet` / Destinos country sheet exactly. */
-  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
-  /* Room for the handle overlay; controls keep their own pills. */
-  padding-top: 0.75rem;
-  padding-bottom: 0;
-  background: #ffffff;
+  /* Same radius top and bottom — matches `.home-feed-sheet` / Destinos sheet. */
+  border-radius: var(--home-sheet-radius);
+  padding: 0;
+  /* Platform card fill — follows each theme/mode (`--color-surface` / `.ui-card`). */
+  background: var(--color-surface, #0a0a0b);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-}
-:root[data-theme="light"] :is(#root, body) .home-feed-mode-bar {
-  background: #000000;
 }
 :is(#root, body) .home-feed-mode-bar::before,
 :is(#root, body) .home-feed-mode-bar::after {
