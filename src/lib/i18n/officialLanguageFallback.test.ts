@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { officialGeoLanguage, prefersFrenchOfficial } from './officialLanguageFallback';
+import {
+  deliveryLanguage,
+  officialGeoLanguage,
+  prefersFrenchOfficial,
+} from './officialLanguageFallback';
 
 describe('officialLanguageFallback', () => {
   it('maps African UI locales to a country official language for geo tables', () => {
@@ -22,4 +26,11 @@ describe('officialLanguageFallback', () => {
     expect(prefersFrenchOfficial('ln')).toBe(true);
     expect(prefersFrenchOfficial('umb')).toBe(false);
   });
+
+  it('uses the same map for notification / e-mail delivery', () => {
+    expect(deliveryLanguage('ln-CD')).toBe('fr');
+    expect(deliveryLanguage('umb')).toBe('pt');
+    expect(deliveryLanguage('zu-ZA')).toBe('en');
+  });
 });
+

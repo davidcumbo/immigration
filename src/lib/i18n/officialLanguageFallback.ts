@@ -44,11 +44,17 @@ const FALLBACK: Readonly<Record<string, OfficialGeoLanguage>> = {
 /**
  * The language to use for country lists, city names, and any other asset that only
  * exists in pt/en/es/fr/sw when the UI is in an African (or other) locale.
+ *
+ * Same mapping the database uses as `platform_delivery_language` for notifications
+ * and e-mails when a catalogue row only exists in those five languages.
  */
 export function officialGeoLanguage(uiLanguage: string | null | undefined): OfficialGeoLanguage {
   const base = String(uiLanguage ?? '').split(/[-_]/)[0]?.toLowerCase() ?? '';
   return FALLBACK[base] ?? 'pt';
 }
+
+/** Alias kept for call sites that talk about notification / e-mail delivery. */
+export const deliveryLanguage = officialGeoLanguage;
 
 /** True when the UI language should prefer French-style official wording for gaps. */
 export function prefersFrenchOfficial(uiLanguage: string | null | undefined): boolean {
