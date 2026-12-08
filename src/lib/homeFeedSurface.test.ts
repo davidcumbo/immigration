@@ -90,7 +90,7 @@ describe('one Home shape before and after the data', () => {
     }
   });
 
-  it('keeps stories behind a country-style sheet; solid mode bar is the top delimitation', () => {
+  it('keeps stories behind a country-style sheet; black top mates the mode bar curve', () => {
     expect(FEED.indexOf('<StoriesCoverflow />')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.sheet'));
     expect(FEED.indexOf('HOME_FEED_LAYOUT.sheetTop')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
     expect(FEED.indexOf('HOME_FEED_LAYOUT.modeBar')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.page'));
@@ -101,21 +101,25 @@ describe('one Home shape before and after the data', () => {
     expect(SHELL).not.toContain('home-feed-sheet-handle');
     expect(FEED).not.toContain('home-feed-sheet-handle');
     expect(CSS).not.toContain('home-feed-sheet-handle');
-    // Solid bar (not liquid) — 22px on every corner (top + matching bottom).
+    // Solid bar (not liquid) — same 22px curve as the black mate.
     expect(SHELL).toMatch(/modeBar: '[^']*home-feed-mode-bar/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*ui-glass-float/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*rounded-full/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*\bsticky\b/);
-    // CSS: sheetTop is transparent in-flow host (never sticky — would cover posts).
+    // CSS: black mate behind the bar — same height/curve, never sticky.
     expect(CSS).toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*relative/);
     expect(CSS).not.toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*sticky/);
-    expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?background:\s*transparent/);
+    expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?background:\s*var\(--color-background/);
+    expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s*;/);
     expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s*;/);
+    expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
+    // Feed page black rises into the bar bottom curve (not a straight cut).
+    expect(CSS).toMatch(/\.home-feed-page[\s\S]*?margin-top:\s*calc\(-1 \* var\(--home-sheet-radius\)\)/);
+    expect(CSS).toMatch(/\.home-feed-page[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
     // Card colour of the platform — follows each theme/mode.
     expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?background:\s*var\(--color-surface/);
     expect(CSS).not.toMatch(/\.home-feed-mode-bar[\s\S]*?background:\s*#ffffff/);
     expect(CSS).not.toMatch(/\[data-theme="light"\][\s\S]*?\.home-feed-mode-bar[\s\S]*?background:\s*#000000/);
-    // Bar joined to the feed — no page top padding / no lift above posts.
     expect(SHELL).toMatch(/page: '[^']*home-feed-page[^']*\bpt-0\b/);
     expect(SHELL).not.toMatch(/page: '[^']*\bpt-3\b/);
   });
