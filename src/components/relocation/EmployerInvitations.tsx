@@ -7,10 +7,21 @@ import { VerifiedBadge } from '../VerifiedBadge';
 import { CardHead } from './RelocationCards';
 import { formatDate } from './format';
 
+/** True when accepting this invite would leave two orgs linked at once. */
+export function mustEndShareBeforeAccept(
+  invitations: EmployerInvitation[],
+  accepting: EmployerInvitation,
+): EmployerInvitation | null {
+  if (accepting.status !== 'invited') return null;
+  return invitations.find((row) => row.status === 'linked' && row.id !== accepting.id) ?? null;
+}
+
 /**
  * Organizations on HIMMIH Business (Relocation product) that asked to follow this member's Relocação
  * dashboard. Nothing is shared until the member grants access here; after that the organization sees
  * the same Relocação facts as this tab — the member can end it at any time, from this same card.
+ * At most one organization may be linked at a time: accepting another invite asks them to end the
+ * current share first.
  */
 export function EmployerInvitations({ invitations, userId, onChanged }: { invitations: EmployerInvitation[]; userId: string; onChanged: () => void }) {
   const { t, language } = useLanguage();
@@ -20,6 +31,16 @@ export function EmployerInvitations({ invitations, userId, onChanged }: { invita
   if (invitations.length === 0) return null;
 
   async function respond(invitation: EmployerInvitation, accept: boolean) {
+    if (accept) {
+      const blocking = mustEndShareBeforeAccept(invitations, invitation);
+      if (blocking) {
+        addToast(
+          t('relocEmployerMustEndFirst').replace('{name}', blocking.organization.name),
+          'warning',
+        );
+        return;
+      }
+    }
     setBusy(invitation.id);
     try {
       await respondEmployerInvitation(invitation.id, accept, userId);

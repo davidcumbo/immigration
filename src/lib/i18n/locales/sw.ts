@@ -5420,6 +5420,7 @@ const sw: Record<string, string> = {
   "relocEmployerStop": "Acha kushiriki",
   "relocEmployerAccepted": "Shirika sasa linaweza kuona paneli yako ya Relocation.",
   "relocEmployerEnded": "Ushirikiano umesitishwa. Hakuna chochote cha mpango wako kilichobaki kwa shirika.",
+  "relocEmployerMustEndFirst": "Tayari unashiriki paneli na {name}. Sitisha ushiriki huo kabla ya kukubali mwaliko mwingine.",
   "aiSubscriptionCheckoutSuccess": "Malipo yamethibitishwa. Mpango wako sasa uko hai.",
   "aiSubscriptionCheckoutCancelled": "Malipo yameghairiwa. Ikiwa ulilipa, akaunti yako itasasishwa yenyewe mara yatakapothibitishwa.",
   "agendaDescription": "Maombi, nafasi zijazo na historia.",

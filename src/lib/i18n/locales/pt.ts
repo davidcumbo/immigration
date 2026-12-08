@@ -5431,6 +5431,7 @@ const pt: Record<string, string> = {
   "relocEmployerStop": "Terminar a partilha",
   "relocEmployerAccepted": "A organização passa a ver o teu Painel de Relocação.",
   "relocEmployerEnded": "A partilha terminou. Nada do teu plano ficou com a organização.",
+  "relocEmployerMustEndFirst": "Já partilhas o Painel com {name}. Termina essa partilha antes de aceitar outro convite.",
   "aiSubscriptionCheckoutSuccess": "Pagamento confirmado. O teu plano já está ativo.",
   "aiSubscriptionCheckoutCancelled": "Pagamento cancelado. Se chegaste a pagar, a tua conta atualiza-se automaticamente assim que for confirmado.",
   "agendaDescription": "Pedidos, próximas marcações e histórico.",

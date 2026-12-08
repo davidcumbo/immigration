@@ -5431,6 +5431,7 @@ const en: Record<string, string> = {
   "relocEmployerStop": "Stop sharing",
   "relocEmployerAccepted": "The organization can now see your Relocação dashboard.",
   "relocEmployerEnded": "The sharing has ended. Nothing of your plan stayed with the organization.",
+  "relocEmployerMustEndFirst": "You already share the panel with {name}. End that share before accepting another invite.",
   "aiSubscriptionCheckoutSuccess": "Payment confirmed. Your plan is now active.",
   "aiSubscriptionCheckoutCancelled": "Payment cancelled. If you did pay, your account updates automatically once it is confirmed.",
   "agendaDescription": "Requests, coming bookings and history.",

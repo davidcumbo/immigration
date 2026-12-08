@@ -5431,6 +5431,7 @@ const es: Record<string, string> = {
   "relocEmployerStop": "Dejar de compartir",
   "relocEmployerAccepted": "La organización ahora puede ver tu panel de reubicación.",
   "relocEmployerEnded": "Se terminó de compartir. Nada de tu plan quedó con la organización.",
+  "relocEmployerMustEndFirst": "Ya compartes el panel con {name}. Termina esa compartición antes de aceptar otra invitación.",
   "aiSubscriptionCheckoutSuccess": "Pago confirmado. Tu plan ya está activo.",
   "aiSubscriptionCheckoutCancelled": "Pago cancelado. Si llegaste a pagar, tu cuenta se actualiza automáticamente en cuanto se confirme.",
   "agendaDescription": "Solicitudes, citas próximas e historial.",

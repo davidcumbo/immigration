@@ -5431,6 +5431,7 @@ const fr: Record<string, string> = {
   "relocEmployerStop": "Arrêter le partage",
   "relocEmployerAccepted": "L'organisation voit désormais votre tableau Relocação.",
   "relocEmployerEnded": "Le partage est terminé. Rien de votre plan n'est resté chez l'organisation.",
+  "relocEmployerMustEndFirst": "Vous partagez déjà le tableau avec {name}. Terminez ce partage avant d'accepter une autre invitation.",
   "aiSubscriptionCheckoutSuccess": "Paiement confirmé. Votre forfait est maintenant actif.",
   "aiSubscriptionCheckoutCancelled": "Paiement annulé. Si vous avez payé malgré tout, votre compte se met à jour automatiquement dès que le paiement est confirmé.",
   "agendaDescription": "Demandes, rendez-vous à venir et historique.",

@@ -4412,6 +4412,12 @@ async function handleRelocationEmployerInvitation(request: Request, env: Env): P
     const code = String((result.data as { code?: unknown } | null)?.code ?? "");
     const message = String((result.data as { message?: unknown } | null)?.message ?? "");
     if (code === "P0002") return json({ error: "Convite não encontrado." }, 404);
+    if (code === "P0003" || /already_sharing/i.test(message)) {
+      return json({
+        error: "Já partilhas o Painel com outra organização. Termina essa partilha antes de aceitar um novo convite.",
+        code: "ALREADY_SHARING",
+      }, 409);
+    }
     if (code === "22023") return json({ error: "Este convite já não está aberto." }, 409);
     console.error(JSON.stringify({ event: "relocation_invitation_failed", status: result.status, code, message: message.slice(0, 240) }));
     return json({ error: "Não foi possível responder ao convite. Tenta novamente." }, 503);
