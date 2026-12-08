@@ -94,8 +94,13 @@ function publishedFiles(directory: string): string[] {
 }
 
 describe('the institutional pages: coverage', () => {
-  it('speak the same languages as the app', () => {
-    expect([...LANGS].sort()).toEqual([...SUPPORTED_LANGUAGES].sort());
+  it('cover every delivery-catalogue language the app offers', () => {
+    // Legal pages stay on pt/en/fr/es/sw. Broader UI locales (ln, umb, ar, …)
+    // resolve here through toLang → deliveryLanguage, not separate legal copies.
+    expect([...LANGS].sort()).toEqual(['en', 'es', 'fr', 'pt', 'sw']);
+    for (const lang of LANGS) {
+      expect(SUPPORTED_LANGUAGES).toContain(lang);
+    }
   });
 
   it('exist for every page in every language, and know which they are', () => {
@@ -125,6 +130,14 @@ describe('the institutional pages: coverage', () => {
     expect(toLang('de')).toBe('pt');
     expect(toLang(undefined)).toBe('pt');
     expect(getSitePage('about', 'xx').lang).toBe('pt');
+  });
+
+  it('map African and Arabic UI locales onto the delivery catalogue', () => {
+    expect(toLang('ln')).toBe('fr');
+    expect(toLang('umb')).toBe('pt');
+    expect(toLang('zu')).toBe('en');
+    expect(toLang('ar')).toBe('fr');
+    expect(getSitePage('privacy', 'ln').lang).toBe('fr');
   });
 });
 

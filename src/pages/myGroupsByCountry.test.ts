@@ -9,7 +9,7 @@ const PAGE = readSource('src/pages/MyGroups.tsx');
 
 describe('Meus Grupos flat list', () => {
   it('reads each group with the fields the rows show', () => {
-    expect(PAGE).toContain("const MY_GROUP_COLUMNS = 'id, name, flag, system_key';");
+    expect(PAGE).toContain("const MY_GROUP_COLUMNS = 'id, name, flag, host_country_code, country_code, category, system_key';");
     expect(PAGE.match(/\.select\(MY_GROUP_COLUMNS\)/g)).toHaveLength(1);
     expect(PAGE).toContain('fetchMemberGroups(user.id)');
     // The seeded member_count column holds made-up figures: never read here.

@@ -3,6 +3,7 @@
  * they speak and in what order they are listed.
  */
 
+import { deliveryLanguage } from '../../lib/i18n/officialLanguageFallback';
 import { ABOUT } from './about';
 import { ACCESSIBILITY } from './accessibility';
 import { COOKIES } from './cookies';
@@ -28,7 +29,11 @@ export const SITE_PAGES: Readonly<Record<SiteSlug, Readonly<Record<Lang, SitePag
 });
 
 export function toLang(value: unknown): Lang {
-  return typeof value === 'string' && (LANGS as readonly string[]).includes(value) ? (value as Lang) : DEFAULT_LANG;
+  if (typeof value !== 'string') return DEFAULT_LANG;
+  if ((LANGS as readonly string[]).includes(value)) return value as Lang;
+  // African / Arabic UI locales → delivery catalogue (ln→fr, umb→pt, zu→en, …).
+  const mapped = deliveryLanguage(value);
+  return (LANGS as readonly string[]).includes(mapped) ? (mapped as Lang) : DEFAULT_LANG;
 }
 
 export function getSitePage(slug: SiteSlug, lang: unknown): SitePage {
