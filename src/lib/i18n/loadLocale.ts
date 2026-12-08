@@ -1,33 +1,42 @@
-import { SUPPORTED_LANGUAGES, type Language } from './language';
+import { languageVersion } from './languageRegistry';
+import { PSEUDO_LANGUAGE, SUPPORTED_LANGUAGES, type Language } from './language';
 
 /**
  * Dynamic locale loading.
  *
- * The four dictionaries used to live inline in LanguageContext.tsx, which put
- * all of them — 647 KB raw / 199 KB gzip, ~3,197 keys × 4 languages — on the
- * critical path of every visit, so each visitor downloaded four languages to
- * read one. They are now one chunk per language, fetched on demand.
- *
- * These are static assets, not server state: they are cached in this module's
- * memory and must never go into the React Query cache or its persisted
- * localStorage snapshot. Nothing here touches the edge/Redis/R2 layers — the
- * locale chunks are hashed build assets served by the existing
- * `max-age=31536000, immutable` rule for /assets/*.
+ * One Vite chunk per available language via a literal `import()` map (computed
+ * template literals would collapse chunks). Dictionaries are static assets —
+ * never React Query / Redis. HTTP cache uses hashed `/assets/*` immutable URLs;
+ * this module adds an in-memory cache (current + previous only) and a tiny
+ * sessionStorage stamp keyed by language+version so a bumped registry version
+ * drops a stale in-tab dictionary without waiting for a full reload.
  */
 
 export type LocaleDictionary = Record<string, string>;
 
-/** Dictionaries already resolved this session. */
-const loaded = new Map<Language, LocaleDictionary>();
-/** In-flight loads, so two callers asking at once share one request. */
-const inFlight = new Map<Language, Promise<LocaleDictionary>>();
+export type LocaleLoadState =
+  | { status: 'idle' }
+  | { status: 'loading'; language: string }
+  | { status: 'ready'; language: string }
+  | { status: 'error'; language: string; message: string };
+
+type CacheEntry = { dictionary: LocaleDictionary; version: string };
+
+/** Dictionaries kept in RAM — at most current + previous language. */
+const loaded = new Map<string, CacheEntry>();
+/** In-flight loads so concurrent callers share one request. */
+const inFlight = new Map<string, Promise<LocaleDictionary>>();
+
+let currentLanguage: string | null = null;
+let previousLanguage: string | null = null;
+let loadState: LocaleLoadState = { status: 'idle' };
+const loadListeners = new Set<(state: LocaleLoadState) => void>();
+
+const SESSION_PREFIX = 'himmih.i18n.dict.';
 
 /**
- * The importers are written as a literal map of static `import()` calls rather
- * than a computed `import(\`./locales/${lang}.ts\`)`. Vite can only emit a
- * separate chunk per language from statically analysable specifiers; a template
- * literal makes it bundle all four into one chunk again, silently undoing the
- * split this module exists for.
+ * Literal importers — Vite emits one chunk per entry. Do not replace with
+ * `import(\`./locales/${lang}\`)`.
  */
 const importers: Record<Language, () => Promise<{ default: LocaleDictionary }>> = {
   en: () => import('./locales/en'),
@@ -39,43 +48,95 @@ const importers: Record<Language, () => Promise<{ default: LocaleDictionary }>> 
 
 const FALLBACK_LANGUAGE: Language = 'en';
 
-/** Already-resolved dictionary for a language, or null if it has not loaded yet. */
-export function getLoadedLocale(language: Language): LocaleDictionary | null {
-  return loaded.get(language) ?? null;
+function setLoadState(next: LocaleLoadState): void {
+  loadState = next;
+  loadListeners.forEach((listener) => listener(next));
 }
 
-/** Test seam: drops every cached dictionary. */
+export function getLocaleLoadState(): LocaleLoadState {
+  return loadState;
+}
+
+export function subscribeLocaleLoadState(listener: (state: LocaleLoadState) => void): () => void {
+  loadListeners.add(listener);
+  return () => { loadListeners.delete(listener); };
+}
+
+export function getLoadedLocale(language: string): LocaleDictionary | null {
+  const entry = loaded.get(language);
+  if (!entry) return null;
+  if (entry.version !== languageVersion(language)) {
+    loaded.delete(language);
+    return null;
+  }
+  return entry.dictionary;
+}
+
 export function resetLocaleCache(): void {
   loaded.clear();
   inFlight.clear();
+  currentLanguage = null;
+  previousLanguage = null;
+  setLoadState({ status: 'idle' });
 }
 
-async function importOnce(language: Language): Promise<LocaleDictionary> {
-  const module = await importers[language]();
-  return module.default;
+/** Keep only current + previous dictionaries in memory. */
+function remember(language: string, dictionary: LocaleDictionary): void {
+  const version = languageVersion(language);
+  if (currentLanguage && currentLanguage !== language) {
+    previousLanguage = currentLanguage;
+  }
+  currentLanguage = language;
+  loaded.set(language, { dictionary, version });
+  for (const key of [...loaded.keys()]) {
+    if (key !== currentLanguage && key !== previousLanguage) loaded.delete(key);
+  }
+  try {
+    sessionStorage.setItem(`${SESSION_PREFIX}${language}`, version);
+  } catch {
+    /* private mode */
+  }
+}
+
+async function importOnce(language: string): Promise<LocaleDictionary> {
+  if (language === PSEUDO_LANGUAGE) {
+    if (!import.meta.env.DEV) {
+      throw new Error('pseudo locale is development-only');
+    }
+    const mod = await import('./locales/pseudo');
+    return mod.default;
+  }
+  const importer = importers[language as Language];
+  if (!importer) throw new Error(`no dictionary importer for "${language}"`);
+  return (await importer()).default;
 }
 
 /**
  * Resolves the dictionary for `language`, caching it in memory.
  *
- * Failure handling is deliberately layered, because a failed chunk fetch here
- * would otherwise leave the UI with no strings at all:
- *   1. retry once — the common cause is a transient network blip
- *   2. fall back to English, so the app is readable rather than blank
- *   3. give up and return {} — every t() call then yields '', which is exactly
- *      what t() already returned for an unknown key, so callers relying on
- *      `t('x') || 'fallback'` still show their hardcoded fallback text
- *
- * A stale-deploy 404 is handled a layer above this by the existing
- * `vite:preloadError` guard in main.tsx, which reloads the tab once; this path
- * covers everything that guard does not.
+ * Failure: retry once → fall back to English → `{}`. Never rejects to callers
+ * that use the public API (errors surface via load state for UI retry).
  */
-export async function loadLocale(language: Language): Promise<LocaleDictionary> {
-  const cached = loaded.get(language);
-  if (cached) return cached;
+export async function loadLocale(language: string): Promise<LocaleDictionary> {
+  if (
+    language !== PSEUDO_LANGUAGE
+    && !(SUPPORTED_LANGUAGES as string[]).includes(language)
+  ) {
+    setLoadState({ status: 'error', language, message: 'unsupported_language' });
+    return loadLocale(FALLBACK_LANGUAGE);
+  }
+
+  const cached = getLoadedLocale(language);
+  if (cached) {
+    remember(language, cached);
+    setLoadState({ status: 'ready', language });
+    return cached;
+  }
 
   const pending = inFlight.get(language);
   if (pending) return pending;
+
+  setLoadState({ status: 'loading', language });
 
   const request = (async (): Promise<LocaleDictionary> => {
     try {
@@ -83,16 +144,19 @@ export async function loadLocale(language: Language): Promise<LocaleDictionary> 
     } catch {
       try {
         return await importOnce(language);
-      } catch {
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'load_failed';
         if (language !== FALLBACK_LANGUAGE) {
           console.warn(`[i18n] could not load "${language}", falling back to English`);
+          setLoadState({ status: 'error', language, message });
           try {
             return await loadLocale(FALLBACK_LANGUAGE);
           } catch {
-            /* fall through to the empty dictionary below */
+            /* empty below */
           }
         }
         console.error('[i18n] no dictionary could be loaded; UI will use inline fallbacks');
+        setLoadState({ status: 'error', language, message });
         return {};
       }
     }
@@ -101,14 +165,16 @@ export async function loadLocale(language: Language): Promise<LocaleDictionary> 
   inFlight.set(language, request);
   try {
     const dictionary = await request;
-    loaded.set(language, dictionary);
+    remember(language, dictionary);
+    if (Object.keys(dictionary).length > 0) {
+      setLoadState({ status: 'ready', language });
+    }
     return dictionary;
   } finally {
     inFlight.delete(language);
   }
 }
 
-/** Normalizes anything read out of storage into a supported language. */
 export function coerceLanguage(value: unknown): Language | null {
   return typeof value === 'string' && (SUPPORTED_LANGUAGES as string[]).includes(value)
     ? (value as Language)

@@ -124,10 +124,14 @@ describe('only the active language dictionary is on the critical path', () => {
   it('each locale is reached by a statically analysable import(), so Rollup can split them', () => {
     // A computed specifier — import(`./locales/${lang}`) — makes Vite bundle all
     // four into a single chunk. These must stay literal.
-    for (const lang of ['en', 'pt', 'fr', 'es']) {
+    for (const lang of ['en', 'pt', 'fr', 'es', 'sw']) {
       expect(LOAD_LOCALE_SOURCE).toContain(`import('./locales/${lang}')`);
     }
     expect(LOAD_LOCALE_SOURCE).not.toMatch(/import\(`\.\/locales\/\$\{/);
+    // Planned locales must not gain importers until human dictionaries ship.
+    for (const lang of ['ar', 'umb', 'ibinda', 'ha']) {
+      expect(LOAD_LOCALE_SOURCE).not.toContain(`import('./locales/${lang}')`);
+    }
   });
 
   it('the dictionary is no longer inlined in LanguageContext.tsx', () => {

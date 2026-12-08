@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import '../components/ui/listRows.css';
-import { useLanguage } from '../lib/LanguageContext';
+import { SUPPORTED_LANGUAGES, useLanguage } from '../lib/LanguageContext';
+import { LANGUAGE_REGISTRY } from '../lib/i18n/languageRegistry';
 import { useInstallPrompt } from '../lib/InstallPromptContext';
 import { useTheme } from '../lib/ThemeContext';
 import { useToast } from '../lib/ToastContext';
@@ -103,7 +104,14 @@ function settingsScreen(section: string | null): SettingsScreen | null {
 }
 
 export function SettingsPage() {
-  const { t, setLanguage, language: currentLanguage } = useLanguage();
+  const {
+    t,
+    setLanguage,
+    language: currentLanguage,
+    languageLoading,
+    languageLoadError,
+    retryLanguageLoad,
+  } = useLanguage();
   const [dataSaver, setDataSaverOn] = useState(dataSaverOn);
   React.useEffect(() => subscribeDataUsage(() => setDataSaverOn(dataSaverOn())), []);
   const { theme } = useTheme();
@@ -201,7 +209,11 @@ export function SettingsPage() {
     return <SettingsSkeleton />;
   }
 
-  const languageNames: Record<string, string> = { en: '🇬🇧 English', pt: '🇵🇹 Português', fr: '🇫🇷 Français', es: '🇪🇸 Español', sw: '🇹🇿 Kiswahili' };
+  const languageNames: Record<string, string> = Object.fromEntries(
+    LANGUAGE_REGISTRY
+      .filter((entry) => entry.availability === 'available')
+      .map((entry) => [entry.id, entry.nativeName]),
+  );
   const meta: ScreenMeta | null = view ? SETTINGS_SCREENS[view] : null;
 
   type SettingsListItem = {
@@ -521,17 +533,25 @@ export function SettingsPage() {
         {view === 'language' && (
           <UiCard padded>
             <UiChips
-              options={['en', 'pt', 'fr', 'es', 'sw']}
+              options={[...SUPPORTED_LANGUAGES]}
               selected={[currentLanguage]}
-              onToggle={async (id) => {
-                setLanguage(id as any);
-                if (!user) return;
-                const { error } = await supabase.from('profiles').update({ language: id }).eq('id', user.id);
-                if (error) { console.error('Error saving language:', error); return; }
-                await refreshProfile();
+              onToggle={(id) => {
+                void setLanguage(id as typeof currentLanguage);
               }}
               renderLabel={(id) => languageNames[id] || id}
             />
+            {languageLoading && (
+              <p className="mt-3 text-sm text-muted-foreground" role="status">
+                {t('loading') || '…'}
+              </p>
+            )}
+            {languageLoadError && (
+              <p className="mt-3 text-sm text-error" role="alert">
+                <button type="button" className="ui-pill ui-pill--keep-label" onClick={() => retryLanguageLoad()}>
+                  {t('retry') || 'Retry'}
+                </button>
+              </p>
+            )}
           </UiCard>
         )}
 

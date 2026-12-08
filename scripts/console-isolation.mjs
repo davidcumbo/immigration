@@ -44,6 +44,7 @@ export const CONSOLE_ONLY = [
   'src/components/AdminLeadershipTab.tsx',
   'src/components/AdminMentoringVideoSwitch.tsx',
   'src/components/AdminOverview.tsx',
+  'src/components/AdminLanguagesPanel.tsx',
   'src/components/AdminPostApprovals.tsx',
   'src/components/AdminSpecialistVerifications.tsx',
   'src/components/AdminUserDetail.tsx',

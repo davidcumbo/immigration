@@ -2,15 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Languages } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useLanguage, Language } from '../lib/LanguageContext';
+import { LANGUAGE_REGISTRY } from '../lib/i18n/languageRegistry';
 import './languageSymbolMenu.css';
 
-const LANGUAGES: { code: Language; label: string }[] = [
-  { code: 'en', label: 'English' },
-  { code: 'pt', label: 'Português' },
-  { code: 'fr', label: 'Français' },
-  { code: 'es', label: 'Español' },
-  { code: 'sw', label: 'Kiswahili' },
-];
+const LANGUAGES: { code: Language; label: string }[] = LANGUAGE_REGISTRY
+  .filter((entry) => entry.availability === 'available')
+  .map((entry) => ({ code: entry.id as Language, label: entry.nativeName }));
 
 /**
  * The language picker of the signed-out screens (/auth and the landing at /): only the languages
@@ -18,7 +15,7 @@ const LANGUAGES: { code: Language; label: string }[] = [
  * iOS 26 material — never a hand-made glass). Closes on a click elsewhere and on Escape.
  */
 export function LanguageSymbolMenu() {
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, t, languageLoading } = useLanguage();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
@@ -50,6 +47,7 @@ export function LanguageSymbolMenu() {
         aria-expanded={open}
         aria-label={`${t('authLanguageLabel')}: ${current}`}
         title={t('authLanguageLabel')}
+        aria-busy={languageLoading || undefined}
       >
         <Languages size={19} />
       </button>

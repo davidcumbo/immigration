@@ -161,7 +161,8 @@ import path from 'node:path';
 // 2026-12-04: 710 — `rec_recommend` left the browser; suggestions go through
 // GET /api/rec/suggest (Worker rate limit + queue) for Home / Shorts / Stories / Search.
 // 2026-12-05: 658 — HIMMIH Pins removed (geoPinsClient + pinMapAvatarsClient, −15).
-const BASELINE = 658;
+// 2026-12-08: 656 — language preference writes only through ownPreferences (Settings + LanguageContext).
+const BASELINE = 656;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

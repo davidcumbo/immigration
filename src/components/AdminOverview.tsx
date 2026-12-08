@@ -11,6 +11,7 @@ import {
   DashAvatar, DashBars, DashCard, DashCluster, DashFigure, DashGreeting, DashGrid, DashMeter, DashPage, DashRing, DashSkeleton, DashTabs, dayPart,
 } from '../dashboard/DashKit';
 import { CardPaymentsAttention } from './AdminCardPayments';
+import { AdminLanguagesPanel } from './AdminLanguagesPanel';
 
 /**
  * The staff console's admin dashboard ("Geral"), after the reference video the owner chose
@@ -200,6 +201,8 @@ export const AdminOverview: React.FC<{ onOpenTab: (tab: AdminDashboardTab) => vo
             <p className="dash-card-desc">{fillCopy(t('adminDashOfPosts'), { count: number(data.totals.tourismPosts), total: number(data.totals.posts) })}</p>
           </div>
         </DashCard>
+
+        <AdminLanguagesPanel index={next()} />
       </DashGrid>
     </DashPage>
   );

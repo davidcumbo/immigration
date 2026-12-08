@@ -463,9 +463,22 @@
 
   body {
     @apply bg-background text-foreground font-sans text-base font-normal;
+    /* Platform faces (--font-sans / display / wordmark). System fallbacks cover
+       Latin, African orthographies, Arabic and Ethiopic when a glyph is missing —
+       do not pin a single Inter stack (AGENTS.md typography). */
     font-family: var(--font-sans);
     /* 15px on a 20px line — the feed reading rhythm (body role). */
     line-height: calc(20 / 15);
+  }
+
+  /* Direction from languageRegistry → applyDocumentLanguage (html[dir]).
+     Prefer logical properties in new layout; these hooks catch physical leftovers. */
+  html[dir='rtl'] body {
+    text-align: start;
+  }
+  html[dir='rtl'] .ui-row,
+  html[dir='rtl'] .lang-symbol-item {
+    flex-direction: row-reverse;
   }
 
   /* Heading roles: page titles bold; stronger display headings use Sora. */
