@@ -118,16 +118,16 @@ const relativeTimeUnits: Record<RelativeTimeLanguage, RelativeTimePack> = {
   },
   // Umbundu (Planalto Central) — INL Angola, Huambo/Benguela digital.
   umb: {
-    justNow: 'Ciñe',
-    second: (n) => `Ca pita ${n} s`,
-    minute: (n) => `Ca pita ${n} min`,
-    hour: (n) => `Ca pita ${n} h`,
-    day: (n) => (n === 1 ? 'Cone' : `Ca pita ${n} olone`),
-    week: (n) => (n === 1 ? 'Ca pita sapatu 1' : `Ca pita ${n} osapatu`),
-    month: (n) => (n === 1 ? 'Ca pita oñãyi 1' : `Ca pita ${n} oñãyi`),
+    justNow: 'Cilo',
+    second: (n) => `Kwapita ${n} s`,
+    minute: (n) => `Kwapita ${n} min`,
+    hour: (n) => `Kwapita ${n} h`,
+    day: (n) => (n === 1 ? 'Hela' : `Kwapita ${n} oloneke`),
+    week: (n) => (n === 1 ? 'Osimãna 1' : `Kwapita ${n} olosimãna`),
+    month: (n) => (n === 1 ? 'Osãyi 1' : `Kwapita ${n} olosãyi`),
     year: (n) => {
-      if (n >= 5) return 'Kale';
-      return n === 1 ? 'Ca pita ovaka 1' : `Ca pita ${n} ovaka`;
+      if (n >= 5) return 'Kũlu';
+      return n === 1 ? 'Ulima 1' : `Kwapita ${n} alima`;
     },
   },
 };

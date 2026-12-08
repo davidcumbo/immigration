@@ -71,12 +71,12 @@ describe('formatRelativeTime', () => {
 
   it('uses a native Umbundu pack (Planalto digital) with digits', () => {
     const recent = new Date(Date.now() - 5_000).toISOString();
-    expect(formatRelativeTime(recent, 'umb')).toBe('Ciñe');
-    expect(formatRelativeTime(new Date(Date.now() - 25_000).toISOString(), 'umb')).toBe('Ca pita 25 s');
-    expect(formatRelativeTime(new Date(Date.now() - 3 * 60_000).toISOString(), 'umb')).toBe('Ca pita 3 min');
-    expect(formatRelativeTime(new Date(Date.now() - 2 * 3_600_000).toISOString(), 'umb')).toBe('Ca pita 2 h');
-    expect(formatRelativeTime(new Date(Date.now() - 1 * 86_400_000).toISOString(), 'umb')).toBe('Cone');
-    expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'umb')).toBe('Ca pita 3 olone');
+    expect(formatRelativeTime(recent, 'umb')).toBe('Cilo');
+    expect(formatRelativeTime(new Date(Date.now() - 25_000).toISOString(), 'umb')).toBe('Kwapita 25 s');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 60_000).toISOString(), 'umb')).toBe('Kwapita 3 min');
+    expect(formatRelativeTime(new Date(Date.now() - 2 * 3_600_000).toISOString(), 'umb')).toBe('Kwapita 2 h');
+    expect(formatRelativeTime(new Date(Date.now() - 1 * 86_400_000).toISOString(), 'umb')).toBe('Hela');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'umb')).toBe('Kwapita 3 oloneke');
   });
 
   it('maps other African UI languages onto the delivery catalogue', () => {

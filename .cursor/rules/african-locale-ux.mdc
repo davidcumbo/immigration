@@ -29,7 +29,7 @@ Owner: every African UI locale must sound like a young urban native on a phone �
 |---|---|---|---|---|
 | `ln` | Sikawa | Esali {n} s/min/h/mikolo/bapɔsɔ/basanza/mibu | Lobi | Kalakala |
 | `ibinda` | Bwabu | Mavingi {n} s/min/h/bilumbu/bisabala/bingonde/mimvu | Zono | Tama |
-| `umb` | Ciñe | Ca pita {n} s/min/h/olone/osapatu/oñãyi/ovaka | Cone | Kale |
+| `umb` | Cilo | Kwapita {n} s/min/h/oloneke/olosimãna/olosãyi/alima | Hela | Kũlu |
 
 When adding a language: extend `RelativeTimeLanguage` + `relativeTimeUnits` + `utils.test.ts` in the same change.
 
@@ -37,7 +37,7 @@ When adding a language: extend `RelativeTimeLanguage` + `relativeTimeUnits` + `u
 
 - **ibinda (Fiote Cabinda):** Tula, Sonika komentáriu, Zola, Kabula, Lunda, Landa/Balandi, Tomba, Zinzayisu, Zinsangu, Nkubikilu, Bongisa, Katula, Funda, Ngindu mu ngeye, Nyuvulu, Tala mavingi, Internet yisi ko, Mêka diaka.
 - **ln (Lingala urban):** Kobimisa, Koma komantɛrɛ, Kosepela, Kokabola, Kobomba, Kolanda/Balandi, Koluka, Biyebisi, Bansango, Babongisi, Kobongisa, Kolongola, Kofunda, Epesameli yo, Botuni, Tala mingi, Connexion ezali te, Meka lisusu.
-- **umb (Umbundu Planalto):** Soneha, Soneha komentáriu, Yandula, Yandeka, Soka, Kwama/Ovakuãyi, Longa, Ovoposí, Ovosimbu, Ovikubikilo, Sukula, Tunda, Funda, Elaka kove, Sondaji, Tala cañame, Internet ka yi li ko, Lingi cañame.
+- **umb (Umbundu Planalto, INL):** Tuma, Soneha komentáriu ũmõsi, Sola, Tepa, Soleka, Kwama/Akwa-okukwama, Sandiliya, Ovisapulo, Ovasapulo, Ovisokiya, Pongolola, Imũla, Lombolola, Ovisimĩlo kokuove, Epulilo, Tala vikuavo, Internet ka yipo, Seteka vali.
 
 ## Expansion
 
