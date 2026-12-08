@@ -31,7 +31,7 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // Destinos country peek: stories behind, feed sheet overlapping with a rounded top.
   stage: 'home-feed-stage',
   sheet: 'home-feed-sheet',
-  // Visible black top band — same height as the bar, same Settings-like curve (casamento).
+  // Sticky black top — full sheet width, post-card radius; hides mid-scroll, returns on idle.
   sheetTop: 'home-feed-sheet-top',
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
   // pt-0: continuous black feed under the bar.
@@ -42,7 +42,7 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // At least a screen tall: switching Texto/Vídeos never shortens the page under the bar
   // (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  // Card-colour bar inside the black band — Settings-like curve on every corner.
+  // Full-width card-colour bar — same `--ui-radius` as a post card, every corner.
   modeBar: 'home-feed-mode-bar w-full overflow-hidden',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
@@ -51,11 +51,11 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   railCard: 'ui-card ui-card--padded ui-card--flush',
 });
 
-/** @deprecated Mode bar is in-flow sheet delimitation; sticky offsets unused. */
+/** Phone: sheet-top sticks under the safe area (Home has no site Navbar). */
 export const MODE_BAR_TOP_WITHOUT_HEADER = 'top-[env(safe-area-inset-top)]';
-/** @deprecated Mode bar is in-flow sheet delimitation; sticky offsets unused. */
+/** Desktop: sheet-top sticks under the site Navbar. */
 export const MODE_BAR_TOP_DESKTOP = 'md:top-[calc(2rem+env(safe-area-inset-top))]';
-/** @deprecated Phone Home no longer shows a site header. */
+/** @deprecated Phone Home no longer shows a site header above the sheet. */
 export const MODE_BAR_TOP_WITH_HEADER = 'top-[calc(2rem+env(safe-area-inset-top))]';
 
 /**

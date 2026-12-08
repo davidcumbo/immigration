@@ -225,15 +225,13 @@
 /*
  * Home feed stage — Destinos country peek pattern (countryDetail.css):
  * stories carousel sits behind; the feed sheet overlaps with a rounded top.
- * Radius matches iOS Settings grouped cards (owner: curvatura como Definições).
+ * Radius matches the post card (`--ui-radius`, surface.css).
  */
 :is(#root, body) .home-feed-stage {
   position: relative;
   width: 100%;
-  /* iOS Settings–like grouped corner (was 22px; raised for visible casamento). */
-  --home-sheet-radius: 36px;
-  /* Same side inset language as Settings list groups (~16pt). */
-  --home-bar-inset: 16px;
+  /* Same corner as `.ui-card` / feed post face. */
+  --home-sheet-radius: var(--ui-radius, 14px);
 }
 :is(#root, body) .home-feed-sheet {
   position: relative;
@@ -245,28 +243,46 @@
   background: var(--color-background, #000);
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
   padding-top: 0;
-  overflow: hidden;
+  /* Visible so the sticky sheet-top can pin; curve lives on sheet + sheet-top. */
+  overflow: visible;
   min-height: 100dvh;
 }
 /*
- * Visible black top of the feed — wraps the mode bar. Side + bottom inset so the
- * bar’s full Settings-like curve (incl. bottom) reads on black. Tops align
- * (no top inset). In flow only (never sticky — would cover posts).
+ * Black top of the feed — wraps the mode bar at full sheet width.
+ * Sticky under the safe area; hides while scrolling, returns when idle
+ * (`.home-feed-sheet-top--away` from useScrollIdleVisibility).
  */
 :is(#root, body) .home-feed-sheet-top {
-  position: relative;
-  z-index: 2;
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 20;
   width: 100%;
   margin: 0;
-  padding: 0 var(--home-bar-inset) var(--home-bar-inset);
+  padding: 0;
   box-sizing: border-box;
   border: 0;
   background: var(--color-background, #000);
   border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
-  overflow: hidden;
+  overflow: visible;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+@media (width >= 48rem) {
+  :is(#root, body) .home-feed-sheet-top {
+    top: calc(2rem + env(safe-area-inset-top, 0px));
+  }
+}
+:is(#root, body) .home-feed-sheet-top.home-feed-sheet-top--away {
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#root, body) .home-feed-sheet-top {
+    transition: none;
+  }
 }
 /*
- * Mode bar — card colour, curved on every corner like iOS Settings groups.
+ * Mode bar — same width as the black top, post-card radius on every corner.
  */
 :is(#root, body) .home-feed-mode-bar {
   position: relative;
