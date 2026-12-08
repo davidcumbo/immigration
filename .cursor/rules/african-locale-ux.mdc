@@ -1,0 +1,44 @@
+---
+description: African digital UX localization — INL / Lingala reform / UNESCO orthography, Bantu morphology, urban loans, mobile UX
+alwaysApply: true
+---
+
+# African locale UX (locked 2026-12-08)
+
+Owner: every African UI locale must sound like a young urban native on a phone — never literal, never colonial Portuguese/French/English pasted into Bantu morphology.
+
+## Orthography sources (mandatory)
+
+- **Angola (ibinda/Fiote, kg Kikongo, umb Umbundu, and future kmb/cjk):** *Normas Ortográficas das Línguas Nacionais de Angola* (INL / Ministério da Cultura, Resolução 3/87 + updates). Prefer **k** over hard c/qu; **w/y** for semivowels; acute/circumflex only on adapted loans or ambiguity (`komentáriu`, `mêka`, `vídeu`).
+- **Lingala / Congo basin (`ln`):** Reforma Ortográfica do Lingala (1976) + Kinshasa/Brazzaville digital; use `ɛ`/`ɔ` where required (`komantɛrɛ`, `bapɔsɔ`).
+- **Other African langs (sw, zu, wo, ha, …):** UNESCO African Reference Alphabet (1978/1982) + national orthography.
+
+## Five-step reasoning (every new key)
+
+1. **Bantu noun classes** — radical + correct singular/plural prefixes; agree adjectives/possessives/verbs with the head noun.
+2. **Phonetic anti-European spelling** — k/w/y as above; no fake archaic neologisms.
+3. **Tech loans from the regional vehicle language** — Angola/Mozambique ← Portuguese phonetics; RDC/Congo/Senegal ← French; Kenya/Nigeria/SA ← English. **Action verbs and connectors stay in the African language.**
+4. **Mobile UX** — buttons/placeholders in **imperative** (Fiote `Sonika`, Lingala `Koma`), never long infinitive; relative times use **digits** (`Mavingi 2 bilumbu`, `Esali 2 mikolo`); address the user as singular informal (`ngeye` / `yo`).
+5. **Technical integrity** — keep `{count}`, `{{name}}`, `%s`, markdown; main buttons ≤ 1–2 words.
+
+## Native relative-time packs
+
+`formatRelativeTime` in `src/lib/utils.ts` must prefer a **native pack** when the UI tag has one (`ln`, `ibinda`, …) before `deliveryLanguage` fallback. Digits only; short feed chrome.
+
+| Locale | Now | Pattern | Yesterday | Long ago |
+|---|---|---|---|---|
+| `ln` | Sikawa | Esali {n} s/min/h/mikolo/bapɔsɔ/basanza/mibu | Lobi | Kalakala |
+| `ibinda` | Bwabu | Mavingi {n} s/min/h/bilumbu/bisabala/bingonde/mimvu | Zono | Tama |
+| `umb` | Ciñe | Ca pita {n} s/min/h/olone/osapatu/oñãyi/ovaka | Cone | Kale |
+
+When adding a language: extend `RelativeTimeLanguage` + `relativeTimeUnits` + `utils.test.ts` in the same change.
+
+## Glossaries already locked
+
+- **ibinda (Fiote Cabinda):** Tula, Sonika komentáriu, Zola, Kabula, Lunda, Landa/Balandi, Tomba, Zinzayisu, Zinsangu, Nkubikilu, Bongisa, Katula, Funda, Ngindu mu ngeye, Nyuvulu, Tala mavingi, Internet yisi ko, Mêka diaka.
+- **ln (Lingala urban):** Kobimisa, Koma komantɛrɛ, Kosepela, Kokabola, Kobomba, Kolanda/Balandi, Koluka, Biyebisi, Bansango, Babongisi, Kobongisa, Kolongola, Kofunda, Epesameli yo, Botuni, Tala mingi, Connexion ezali te, Meka lisusu.
+- **umb (Umbundu Planalto):** Soneha, Soneha komentáriu, Yandula, Yandeka, Soka, Kwama/Ovakuãyi, Longa, Ovoposí, Ovosimbu, Ovikubikilo, Sukula, Tunda, Funda, Elaka kove, Sondaji, Tala cañame, Internet ka yi li ko, Lingi cañame.
+
+## Expansion
+
+New African locale file: identify ISO 639 + family → apply the five steps → native relative-time pack → glossary for feed actions → patch `src/lib/i18n/locales/<id>.ts` only (on-demand chunk; never merge dictionaries into the critical path). Mentally check: would a young native type this on WhatsApp?

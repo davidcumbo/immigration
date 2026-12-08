@@ -69,9 +69,18 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'ibinda')).toBe('Mavingi 3 bilumbu');
   });
 
+  it('uses a native Umbundu pack (Planalto digital) with digits', () => {
+    const recent = new Date(Date.now() - 5_000).toISOString();
+    expect(formatRelativeTime(recent, 'umb')).toBe('Ciñe');
+    expect(formatRelativeTime(new Date(Date.now() - 25_000).toISOString(), 'umb')).toBe('Ca pita 25 s');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 60_000).toISOString(), 'umb')).toBe('Ca pita 3 min');
+    expect(formatRelativeTime(new Date(Date.now() - 2 * 3_600_000).toISOString(), 'umb')).toBe('Ca pita 2 h');
+    expect(formatRelativeTime(new Date(Date.now() - 1 * 86_400_000).toISOString(), 'umb')).toBe('Cone');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'umb')).toBe('Ca pita 3 olone');
+  });
+
   it('maps other African UI languages onto the delivery catalogue', () => {
     const recent = new Date(Date.now() - 5_000).toISOString();
-    expect(formatRelativeTime(recent, 'umb')).toBe('agora mesmo');
     expect(formatRelativeTime(recent, 'zu')).toBe('just now');
   });
 });

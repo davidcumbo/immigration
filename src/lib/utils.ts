@@ -25,7 +25,7 @@ export function extractExternalVideoUrl(text: string): string | null {
   return match ? match[0] : null;
 }
 
-type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln' | 'ibinda';
+type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln' | 'ibinda' | 'umb';
 
 type RelativeTimePack = {
   justNow: string;
@@ -114,6 +114,20 @@ const relativeTimeUnits: Record<RelativeTimeLanguage, RelativeTimePack> = {
     year: (n) => {
       if (n >= 5) return 'Tama';
       return n === 1 ? 'Mavingi mimvu 1' : `Mavingi ${n} mimvu`;
+    },
+  },
+  // Umbundu (Planalto Central) — INL Angola, Huambo/Benguela digital.
+  umb: {
+    justNow: 'Ciñe',
+    second: (n) => `Ca pita ${n} s`,
+    minute: (n) => `Ca pita ${n} min`,
+    hour: (n) => `Ca pita ${n} h`,
+    day: (n) => (n === 1 ? 'Cone' : `Ca pita ${n} olone`),
+    week: (n) => (n === 1 ? 'Ca pita sapatu 1' : `Ca pita ${n} osapatu`),
+    month: (n) => (n === 1 ? 'Ca pita oñãyi 1' : `Ca pita ${n} oñãyi`),
+    year: (n) => {
+      if (n >= 5) return 'Kale';
+      return n === 1 ? 'Ca pita ovaka 1' : `Ca pita ${n} ovaka`;
     },
   },
 };
