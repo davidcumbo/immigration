@@ -104,7 +104,7 @@ export function StoryPoll({ pollId, active, isOwner, viewerId, onOpenResults }: 
       className="absolute inset-0 flex h-full w-full flex-col justify-center gap-4 overflow-y-auto px-[8%] py-[16%]"
       style={{ backgroundColor: palette.background, color: palette.text }}
     >
-      <p className="text-center text-lg font-bold leading-snug" style={{ fontFamily: 'Newsreader, Georgia, serif' }}>
+      <p className="text-center text-lg font-bold leading-snug" style={{ fontFamily: "var(--font-sans)" }}>
         {poll.question}
       </p>
 

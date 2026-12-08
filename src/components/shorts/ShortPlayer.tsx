@@ -852,7 +852,7 @@ export function ShortPlayer({
         <button
           type="button"
           onClick={enableSound}
-          className="ui-liquid ui-liquid--dark absolute left-1/2 top-[calc(env(safe-area-inset-top)+4rem)] z-20 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 fs-13 font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          className="ui-liquid ui-liquid--dark absolute left-1/2 top-[calc(env(safe-area-inset-top)+4rem)] z-20 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 fs-12 font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
           <VolumeX size={16} strokeWidth={2.6} />
           Toca para ativar o som

@@ -27,7 +27,7 @@
   border-color: transparent;
   background: var(--color-accent);
   color: #000000;
-  font-weight: 900;
+  font-weight: 700;
 }
 :is(#root, body) .tp-choice:is([aria-pressed="true"], [aria-checked="true"]):hover:not(:disabled) { background: var(--color-accent-hover); color: #000000; }
 :is(#root, body) .tp-choice--sm { height: 32px; padding: 0 12px; gap: 6px; font-size: calc(12px * var(--a11y-text, 1)); }

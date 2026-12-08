@@ -70,7 +70,7 @@
 .hubd-booking .dash-chip:not(.dash-chip--accent):not(.dash-chip--good):not(.dash-chip--bad) { background: var(--dash-card); }
 .hubd-booking > details { align-self: stretch; }
 .hubd-booking-summary { cursor: pointer; font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-accent); }
-.hubd-booking-note { margin: 8px 0 0; font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.hubd-booking-note { margin: 8px 0 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 /* The "Join the session" control is the platform's blue pill; in the dashboard it is the ink button. */
 .hubd-booking .ui-pill--primary { border-color: var(--dash-ink); background: var(--dash-ink); color: var(--dash-ink-text); }
 .hubd-more { display: flex; justify-content: center; padding-top: 4px; }
@@ -85,8 +85,8 @@
 .hubd-drawer-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 22px; min-height: 0; padding: 18px 22px 28px; overflow-y: auto; overscroll-behavior: contain; }
 .hubd-wide { width: 100%; }
 .dash-row.hubd-note { align-items: flex-start; }
-.hubd-note-text { margin: 0; font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.hubd-note-meta { font-size: calc(11px * var(--a11y-text, 1)); color: var(--dash-muted); font-variant-numeric: tabular-nums; }
+.hubd-note-text { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hubd-note-meta { font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); color: var(--dash-muted); font-variant-numeric: tabular-nums; }
 .hubd-form { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .hubd-form .dash-textarea { min-height: 84px; }
 
@@ -106,7 +106,7 @@
 @media (max-width: 640px) { .hubd-rules { grid-template-columns: minmax(0, 1fr); } }
 .hubd-unit { display: flex; align-items: center; gap: 8px; }
 .hubd-unit .dash-input { flex: 1 1 auto; }
-.hubd-unit > span { flex: none; font-size: calc(13px * var(--a11y-text, 1)); color: var(--dash-muted); }
+.hubd-unit > span { flex: none; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); color: var(--dash-muted); }
 /* The way to the Agenda inside the red message takes the message's colour, underlined. */
 .hubd-link:not(#dash) { color: inherit; text-decoration: underline; }
 /* One topic of the page is showing; the others stay mounted (hidden) so an edit is never lost with a tab. */
@@ -114,7 +114,7 @@
 /* A mistake in a tab that is not showing: its count in the error red, as text and a hairline (never a fill). */
 .hubd-tab-alert {
   display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border: 1px solid var(--color-error);
-  border-radius: 999px; color: var(--color-error); font-size: calc(11px * var(--a11y-text, 1)); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  border-radius: 999px; color: var(--color-error); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
 }
 /* The one Save, under every tab. */
 .hubd-savebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--dash-border); }

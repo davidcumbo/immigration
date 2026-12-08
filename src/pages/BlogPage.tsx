@@ -1169,7 +1169,7 @@ export function BlogPage() {
                   <input
                     type="text"
                     required
-                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none"
+                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-14 font-medium text-foreground outline-none"
                     value={postForm.title}
                     onChange={(e) => setPostForm(prev => ({ ...prev, title: e.target.value }))}
                   />

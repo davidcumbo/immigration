@@ -254,7 +254,7 @@ export function PlanPage() {
           )}
 
           <div>
-            <h2 className="mb-1 text-[15px] font-semibold text-biz-text">{t('plan.choose')}</h2>
+            <h2 className="mb-1 text-sm font-semibold text-biz-text">{t('plan.choose')}</h2>
             <p className="mb-3 text-xs text-biz-muted">{t('plan.chooseBody')}</p>
             {!data.can_buy && <div className="mb-3"><Notice>{t('plan.onlyBilling')}</Notice></div>}
             {data.can_buy && !verified && <div className="mb-3"><Notice tone="info">{t('plan.verifyFirst')}</Notice></div>}

@@ -49,7 +49,7 @@
 .hubd-offer-section { min-width: 0; margin: 0; padding: 12px 14px 14px; border: 0; border-radius: var(--dash-radius-sm); background: var(--dash-tile); }
 .hubd-offer-stack { display: flex; flex-direction: column; gap: 10px; clear: both; min-width: 0; }
 /* Floated, so the legend is a heading inside the tile instead of straddling the fieldset's top edge. */
-.hubd-offer-legend:not(#dash) { float: left; width: 100%; padding: 0; margin: 0 0 10px; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.3; color: var(--dash-text); }
+.hubd-offer-legend:not(#dash) { float: left; width: 100%; padding: 0; margin: 0 0 10px; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.3; color: var(--dash-text); }
 .hubd-offer .dash-field { margin: 0; }
 /* The glass dialog paints its own fields (no border, the platform's blue focus ring): an inset red ring says what is
    wrong with one, and the focus ring is the kit's orange. */
@@ -73,7 +73,7 @@
 .hubd-offer .ui-segmented { display: flex; width: 100%; background: var(--dash-card); border-color: var(--dash-border); }
 .hubd-offer .ui-segmented > button {
   flex: 1 1 0; min-width: 0; height: auto; min-height: 34px; padding: 6px 10px; color: var(--dash-muted);
-  font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.2; white-space: normal;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: 1.2; white-space: normal;
 }
 .hubd-offer .ui-segmented > button[aria-checked="true"] { background: var(--dash-ink); color: var(--dash-ink-text); font-weight: 700; }
 .hubd-offer .ui-chip { background: var(--dash-card); border-color: var(--dash-border); color: var(--dash-text); }
@@ -81,10 +81,10 @@
 .hubd-offer .ui-segmented > button:focus-visible, .hubd-offer .ui-chip:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
 
 /* The booking time picker (shared with the member's booking flow), wearing the kit's colours here. */
-.hubd-offer-slots .ui-section-label:not(#dash) { margin: 0 0 10px; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 700; text-transform: none; letter-spacing: normal; color: var(--dash-text); }
+.hubd-offer-slots .ui-section-label:not(#dash) { margin: 0 0 10px; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; text-transform: none; letter-spacing: normal; color: var(--dash-text); }
 .hubd-offer-slots [role="group"].grid > button {
   min-width: 0; padding-inline: 0; border: 1px solid var(--dash-border); border-radius: 12px; background: var(--dash-card);
-  color: var(--dash-text); font-size: calc(11px * var(--a11y-text, 1));
+  color: var(--dash-text); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
 }
 .hubd-offer-slots [role="group"].grid > button[aria-pressed="true"] { border-color: var(--dash-ink); background: var(--dash-ink); color: var(--dash-ink-text); }
 .hubd-offer-slots [role="group"].grid > button[aria-pressed="true"]:hover { border-color: var(--dash-ink); }

@@ -71,7 +71,7 @@
   border-radius: 8px;
   background: color-mix(in srgb, currentColor 12%, transparent);
   color: inherit;
-  font-size: 13px;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
 }
 .topic-skin .topic-reply {
   display: flex;
@@ -451,14 +451,14 @@ body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child > .ui-contro
   overflow: hidden;
   border-radius: 999px;
   color: #fff;
-  font-weight: 800;
+  font-weight: 700;
 }
 .group-mast-face { font-size: 22px; line-height: 1; }
 .group-mast-id { flex: 1; min-width: 0; }
 :is(#root, body) .group-mast-name {
   margin: 0;
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.15;
   white-space: nowrap;
@@ -468,7 +468,7 @@ body .ui-bar.market-bar.org-bar.group-bar > .ui-bar-side:last-child > .ui-contro
 .group-mast-stats {
   margin: 2px 0 0;
   color: var(--color-muted-foreground);
-  font-size: 13px;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;

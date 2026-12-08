@@ -11,7 +11,7 @@
   /* 4px — same as NotificationsPage list card gutter (px-1). */
   padding: 0 4px;
   font-size: calc(1.125rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   color: var(--color-foreground);
 }
@@ -123,7 +123,7 @@
   margin: 0;
   color: #fff !important;
   font-size: calc(1.5rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.1;
   text-shadow: none;
 }
@@ -175,7 +175,7 @@
   place-items: center;
   color: #fff;
   font-size: calc(0.625rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 .places-for-you-proof-label {

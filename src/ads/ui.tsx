@@ -82,7 +82,7 @@ export function Card({ title, actions, children, className = '', flush = false, 
       {(title || actions) && (
         <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-3 pt-3 pb-1 sm:px-5 sm:pt-4">
           <div className="min-w-0">
-            {title && <h2 className="fs-15 font-semibold text-ads-text">{title}</h2>}
+            {title && <h2 className="fs-14 font-semibold text-ads-text">{title}</h2>}
             {description && <p className="mt-0.5 text-xs text-ads-muted">{description}</p>}
           </div>
           {actions}

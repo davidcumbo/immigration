@@ -29,7 +29,7 @@ const ELEMENTS_APPEARANCE: StripeElementsOptions['appearance'] = {
     colorText: '#ffffff',
     colorTextSecondary: '#d7dadc',
     colorDanger: '#ff5a5f',
-    fontFamily: 'system-ui, sans-serif',
+    fontFamily: 'Inter, system-ui, sans-serif',
     borderRadius: '4px',
   },
   rules: {

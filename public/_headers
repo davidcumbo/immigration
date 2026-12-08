@@ -33,10 +33,9 @@
 # regional-indicator emoji â€” Chrome on Windows has no color glyph for those and
 # falls back to showing the bare two-letter country code as text.
 #
-# fonts.googleapis.com/fonts.gstatic.com are required: src/index.css opens with an
-# `@import url(https://fonts.googleapis.com/...)` that Vite keeps in the bundled
-# CSS, so the browser fetches it at runtime. Without them the whole platform
-# silently falls back to system fonts.
+# UI face is self-hosted Inter at /fonts/inter/ (font-src 'self'). fonts.googleapis.com
+# / fonts.gstatic.com remain allowed only for any legacy third-party embed; product CSS
+# must not load UI faces from Google.
 #
 # challenges.cloudflare.com is the Turnstile CAPTCHA on the auth forms
 # (TurnstileWidget.tsx): script-src loads its JS, frame-src is the widget's own

@@ -143,7 +143,7 @@ function RailButton({
         {children}
       </button>
       {hasCount && (
-        <span className="-mt-0.5 fs-13 font-normal tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+        <span className="-mt-0.5 fs-12 font-normal tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
           {formatShortCount(count, language)}
         </span>
       )}
@@ -975,7 +975,7 @@ export function ShortCard({
         )}
       >
         <span className="fs-14 font-medium text-white/65">Adicionar um comentário...</span>
-        <span className="ml-auto flex items-center gap-1.5 fs-13 font-normal tabular-nums text-white">
+        <span className="ml-auto flex items-center gap-1.5 fs-12 font-normal tabular-nums text-white">
           <MessageCircle size={16} strokeWidth={2.4} />
           {formatShortCount(short.comments_count, language)}
         </span>

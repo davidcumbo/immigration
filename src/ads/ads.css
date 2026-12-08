@@ -13,21 +13,22 @@
  */
 @import "tailwindcss" source(none);
 @source "./";
+@import "../lib/typography/tokens.css";
 @import "../looks/vision.css";
 @import "../lib/landing/landing.css";
 
 /* Every Tailwind text size follows the member's text size (src/looks/vision.css); `fs-N` is a one-off
    N px size that does too — use it instead of a bare `text-[Npx]`. */
-/* Same feed reading scale as social (src/index.css): 11 · 13 · 15 · 17 · 20 · 23. */
+/* Same Inter scale as social (typography/tokens.css): 12 · 14 · 16 · 18 · 20 · 24 · 28. */
 @theme {
-  --text-xs: calc(0.625rem * var(--a11y-text, 1));
-  --text-sm: calc(0.8125rem * var(--a11y-text, 1));
-  --text-base: calc(0.9375rem * var(--a11y-text, 1));
-  --text-lg: calc(1.0625rem * var(--a11y-text, 1));
+  --text-xs: calc(0.75rem * var(--a11y-text, 1));
+  --text-sm: calc(0.875rem * var(--a11y-text, 1));
+  --text-base: calc(1rem * var(--a11y-text, 1));
+  --text-lg: calc(1.125rem * var(--a11y-text, 1));
   --text-xl: calc(1.25rem * var(--a11y-text, 1));
-  --text-2xl: calc(1.4375rem * var(--a11y-text, 1));
+  --text-2xl: calc(1.5rem * var(--a11y-text, 1));
   --text-3xl: calc(1.75rem * var(--a11y-text, 1));
-  --text-4xl: calc(1.9375rem * var(--a11y-text, 1));
+  --text-4xl: calc(2rem * var(--a11y-text, 1));
   --text-5xl: calc(2.5rem * var(--a11y-text, 1));
   --text-6xl: calc(3rem * var(--a11y-text, 1));
 }
@@ -54,11 +55,11 @@
   --color-ads-accent-text: var(--ads-accent-text);
   --color-ads-accent-soft: var(--ads-accent-soft);
   --color-ads-danger: var(--ads-danger);
-  /* Same Manrope / Sora / Grand Hotel faces as social. */
-  --font-ads: "Manrope", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  /* Same Inter face as social (typography/tokens.css). */
+  --font-ads: var(--font-inter);
   --font-sans: var(--font-ads);
-  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
-  --font-wordmark: "Grand Hotel", cursive;
+  --font-display: var(--font-inter);
+  --font-wordmark: var(--font-inter);
 }
 
 :root,
@@ -217,10 +218,14 @@ body {
   background: var(--ads-bg);
   color: var(--ads-text);
   font-family: var(--font-ads);
-  font-size: calc(14px * var(--a11y-text, 1));
-  line-height: 1.45;
+  font-size: calc(var(--type-body-size, 16) * 1px * var(--a11y-text, 1));
+  line-height: calc(var(--type-body-leading, 1.5) * var(--a11y-leading, 1));
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+}
+.ads-root .font-extrabold,
+.ads-root .font-black {
+  font-weight: 700;
 }
 
 @layer components {
@@ -306,9 +311,9 @@ body {
     border-radius: 999px;
     background: var(--ads-accent);
     color: #000000;
-    font-weight: 800;
+    font-weight: 700;
     padding: 0 0.9rem;
-    font-size: calc(0.9375rem * var(--a11y-text, 1));
+    font-size: calc(var(--type-button-size, 14) * 1px * var(--a11y-text, 1));
     white-space: nowrap;
     max-width: 100%;
     box-sizing: border-box;
@@ -330,7 +335,7 @@ body {
     color: var(--ads-text);
     font-weight: 700;
     padding: 0 0.8rem;
-    font-size: calc(0.9375rem * var(--a11y-text, 1));
+    font-size: calc(var(--type-button-size, 14) * 1px * var(--a11y-text, 1));
     white-space: nowrap;
     max-width: 100%;
     box-sizing: border-box;
@@ -469,7 +474,7 @@ body {
     color: var(--ads-text-2);
     background: var(--ads-surface);
   }
-  .ads-chip[aria-pressed="true"] { background: var(--ads-accent); border-color: var(--ads-accent); color: #000000; font-weight: 800; }
+  .ads-chip[aria-pressed="true"] { background: var(--ads-accent); border-color: var(--ads-accent); color: #000000; font-weight: 700; }
 
   .ads-segmented {
     display: inline-flex;
@@ -527,7 +532,7 @@ body {
     margin: 0 0 0.65rem;
     padding: 0 0.15rem;
     font-size: calc(1.05rem * var(--a11y-text, 1));
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.2;
     color: var(--ads-text);
   }
@@ -590,7 +595,7 @@ body {
     border: 0;
     color: var(--ads-text);
     font-weight: 700;
-    font-size: calc(0.9375rem * var(--a11y-text, 1));
+    font-size: calc(var(--type-button-size, 14) * 1px * var(--a11y-text, 1));
     cursor: pointer;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;

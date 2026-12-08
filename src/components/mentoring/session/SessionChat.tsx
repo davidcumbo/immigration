@@ -89,7 +89,7 @@ export function SessionChatGate({ session, phase }: { session: NextSession; phas
       className="ui-liquid ui-liquid--dark ui-liquid--float flex min-h-[52px] items-center gap-3 rounded-[26px] py-1.5 pl-1.5 pr-4 text-white"
     >
       {counting && <CountdownDial remainingMs={Date.parse(session.startsAt) - now} size={40} label={text} />}
-      <p className={counting ? 'min-w-0 flex-1 fs-13 font-semibold' : 'min-w-0 flex-1 pl-2.5 fs-13 font-semibold'}>{text}</p>
+      <p className={counting ? 'min-w-0 flex-1 fs-12 font-semibold' : 'min-w-0 flex-1 pl-2.5 fs-12 font-semibold'}>{text}</p>
     </div>
   );
 }

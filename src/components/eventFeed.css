@@ -20,7 +20,7 @@
   margin: 0;
   min-width: 0;
   font-size: calc(1.125rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   color: var(--color-foreground);
 }
@@ -129,7 +129,7 @@
   margin: 0;
   color: #fff;
   font-size: calc(1.75rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 .event-feed-clock {
@@ -202,7 +202,7 @@
   margin: 0;
   color: #fff !important;
   font-size: calc(1.35rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.15;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -248,7 +248,7 @@
   place-items: center;
   color: #fff;
   font-size: calc(0.5625rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 .event-feed-proof-label {

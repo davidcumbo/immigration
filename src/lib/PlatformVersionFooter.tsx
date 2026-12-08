@@ -32,19 +32,19 @@ export function PlatformVersionFooter({
       aria-label={`${copy.brand} ${copy.version}`}
       data-testid="platform-version-footer"
     >
-      <p className="text-[13px] font-semibold tracking-wide text-[#d7dadc]">{copy.brand}</p>
+      <p className="text-xs font-semibold tracking-wide text-[#d7dadc]">{copy.brand}</p>
       <p className="mt-3 text-[12px] tabular-nums text-[#818384]">{copy.version}</p>
-      <p className="mt-1 text-[11px] text-[#818384]">{copy.release}</p>
-      <p className="mt-1 text-[11px] opacity-80 text-[#818384]">{copy.build}</p>
+      <p className="mt-1 text-xs text-[#818384]">{copy.release}</p>
+      <p className="mt-1 text-xs opacity-80 text-[#818384]">{copy.build}</p>
       {aboutTo && aboutLabel ? (
         <Link
           to={aboutTo}
-          className="mt-3 text-[11px] font-semibold text-[#1d9bf0] hover:text-[#1a8cd8] transition-colors"
+          className="mt-3 text-xs font-semibold text-[#1d9bf0] hover:text-[#1a8cd8] transition-colors"
         >
           {aboutLabel}
         </Link>
       ) : null}
-      <p className="mt-4 text-[11px] opacity-70 text-[#818384]">{copy.copyright}</p>
+      <p className="mt-4 text-xs opacity-70 text-[#818384]">{copy.copyright}</p>
     </footer>
   );
 }

@@ -7,10 +7,10 @@
 /* ── A label over its value (a request's facts) ───────────────────────────────────────────── */
 .dash-row .dc-wrap { white-space: normal; overflow-wrap: anywhere; }
 .dc-fact .dash-row-desc { white-space: normal; }
-.dc-fact-value { display: block; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.dc-fact-value { display: block; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 /* Words a person wrote: kept as text, line breaks kept, long strings broken. */
 .dc-note { display: block; font-size: calc(12px * var(--a11y-text, 1)); line-height: 1.45; color: var(--dash-muted); overflow-wrap: anywhere; white-space: pre-line; }
-.dc-body { margin: 0; font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.dc-body { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
 .dc-label { font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); }
 .dc-field { display: flex; flex-direction: column; gap: 6px; }
 
@@ -19,12 +19,12 @@
 .dc-hero-main { flex: 1 1 220px; min-width: 0; }
 .dc-hero .dc-hero-name:not(#dash), .dc-headline .dash-card-title:not(#dash) { font-size: calc(16px * var(--a11y-text, 1)); }
 /* The sentence under a headline: the card's own colour, a little softer. */
-.dc-lead { margin: 4px 0 0; font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.5; opacity: 0.85; }
+.dc-lead { margin: 4px 0 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: 1.5; opacity: 0.85; }
 
 /* ── Figure tiles (a card's small numbers side by side) ───────────────────────────────────── */
 .dc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; }
 .dc-tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.dc-tile-hint { font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); }
+.dc-tile-hint { font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); }
 .dc-tile .dash-figure { max-width: 100%; overflow-wrap: anywhere; }
 
 /* ── A block inside a card (the tile's colour, a row of words and a button) ───────────────── */
@@ -41,9 +41,9 @@
 .dc-table { width: 100%; border-collapse: collapse; }
 .dc-table th {
   padding: 8px 10px; border-bottom: 1px solid var(--dash-border); text-align: left;
-  font-size: calc(11px * var(--a11y-text, 1)); font-weight: 700; color: var(--dash-muted); white-space: nowrap;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; color: var(--dash-muted); white-space: nowrap;
 }
-.dc-table td { padding: 10px; border-bottom: 1px solid var(--dash-border); font-size: calc(13px * var(--a11y-text, 1)); font-variant-numeric: tabular-nums; vertical-align: middle; }
+.dc-table td { padding: 10px; border-bottom: 1px solid var(--dash-border); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-variant-numeric: tabular-nums; vertical-align: middle; }
 .dc-table tbody tr:last-child td { border-bottom: 0; }
 .dc-table th:first-child, .dc-table td:first-child { padding-left: 0; }
 .dc-table th:last-child, .dc-table td:last-child { padding-right: 0; }

@@ -43,8 +43,8 @@
 .dash-row.fin-row > .dash-row-actions { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; }
 .fin-figs { display: flex; flex: 0 1 auto; gap: 16px; max-width: 100%; margin: 0; padding: 0; }
 .fin-figs > div { flex: 0 0 auto; min-width: 56px; }
-.fin-figs dt { margin: 0; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); text-align: right; }
-.fin-figs dd { margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.fin-figs dt { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); text-align: right; }
+.fin-figs dd { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .fin-figs dt { white-space: nowrap; }
 @media (max-width: 640px) {
   .fin-figs { width: 100%; gap: 10px; }
@@ -112,7 +112,7 @@
 .fin-byline > .dash-row-meta { margin-left: auto; }
 .fin-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .fin-poll { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--dash-radius-sm); background: var(--dash-tile); }
-.fin-poll-q { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; overflow-wrap: anywhere; }
+.fin-poll-q { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; overflow-wrap: anywhere; }
 .fin-poll-q > svg { flex: none; margin-top: 2px; color: var(--dash-accent); }
 .fin-poll-opts { margin: 0; padding: 0 0 0 19px; list-style: none; }
 .fin-poll-opts li { font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); overflow-wrap: anywhere; }

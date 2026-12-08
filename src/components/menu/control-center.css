@@ -314,7 +314,7 @@ body .cc-top-name {
   flex: 1;
   min-width: 0;
   text-align: center;
-  font-size: 15px;
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.2;
   color: var(--cc-text);
@@ -525,7 +525,7 @@ body .cc-pill--half {
   padding-right: calc(var(--cc-pad) * 0.6);
   gap: calc(var(--cc-cell) * 0.1);
 }
-body .cc-pill--half .cc-title { font-size: clamp(13px, 4.7cqw, 15px); overflow-wrap: break-word; hyphens: manual; }
+body .cc-pill--half .cc-title { font-size: clamp(12px, 4.7cqw, 14px); overflow-wrap: break-word; hyphens: manual; }
 /* Three cells: a long single word ("Comunidades") that a half pill would break, beside a round tile. */
 body .cc-pill--wide { grid-column: span 3; }
 /* A round tile is a column — the glass disc, then its word — and the whole column is the target. */
@@ -629,7 +629,7 @@ body .cc-dot {
 body .cc-text { min-width: 0; padding-left: 4px; display: flex; flex-direction: column; gap: 2px; }
 body .cc-square .cc-text { padding-left: 4px; padding-bottom: calc(var(--cc-cell) * 0.04); width: 100%; }
 body .cc-title {
-  font-size: 15px;
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.18;
   letter-spacing: -0.01em;
@@ -644,7 +644,7 @@ body .cc-sub {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.2;
   color: var(--cc-text-dim);
@@ -726,7 +726,7 @@ body .cc-picker-pill {
 body .cc-picker--many .cc-picker-pill { height: min(calc(var(--cc-cell) * 2.2), 22cqh); }
 body .cc-picker-pill .cc-tall-icon { bottom: calc(var(--cc-cell) * 0.6); }
 body .cc-picker-pill .cc-tall-icon svg { width: calc(var(--cc-cell) * 0.52); height: calc(var(--cc-cell) * 0.52); }
-body .cc-picker-pill .cc-tall-badge { top: calc(var(--cc-cell) * 0.4); font-size: 15px; }
+body .cc-picker-pill .cc-tall-badge { top: calc(var(--cc-cell) * 0.4); font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); }
 body .cc-picker-options {
   display: flex;
   flex-wrap: wrap;
@@ -752,8 +752,8 @@ body .cc-pick-disc {
   border-radius: 999px;
   outline: 2px solid var(--cc-pick);
   outline-offset: -2px;
-  font-size: 15px;
-  font-weight: 800;
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
+  font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--cc-text);
   --lg-veil: var(--cc-glass);
@@ -831,7 +831,7 @@ body .cc-pick-name {
    ("Especializada"). */
 body .cc-picker--many .cc-pick-name { white-space: nowrap; margin-inline: -5px; }
 body .cc-pick-hint {
-  font-size: 11px;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 14px;
   color: var(--cc-text-dim);

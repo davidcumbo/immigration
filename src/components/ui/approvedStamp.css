@@ -46,7 +46,7 @@
 }
 .approved-stamp-house {
   font-size: 0.7em;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.26em;
   padding-bottom: 0.32em;
   border-bottom: 1.5px solid currentColor;
@@ -58,19 +58,18 @@
   align-items: center;
   gap: 0.3em;
   font-size: 1.5em;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 /* The signature: in pen over the stamp, outside its worn ink, so it reads crisp; a plain, legible hand (the owner, 2026-10-24: "mais nítida, letra manuscrita
-   descomplicada"), slightly slanted as one signs across a stamp. Caveat comes with the editorial
-   stylesheet (lib/editorialFont.ts); the system hands stand in until it has arrived. */
+   descomplicada"), slightly slanted as one signs across a stamp. Uses the platform Inter face. */
 .approved-stamp-signature {
   position: absolute;
   left: 50%;
   bottom: 0.3em;
   color: #1576c4;
-  font-family: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+  font-family: var(--font-sans);
   font-size: 1.1em;
   font-weight: 600;
   white-space: nowrap;

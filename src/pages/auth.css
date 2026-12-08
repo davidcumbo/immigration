@@ -38,7 +38,7 @@
 :is(#root, body) .auth-page .auth-brand img { width: auto; height: 26px; }
 :is(#root, body) .auth-page .auth-brand span {
   font-size: calc(17px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.06em;
 }
 
@@ -169,7 +169,7 @@
   margin: 0;
   color: var(--color-foreground);
   font-size: calc(24px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
@@ -189,7 +189,7 @@
   border: 0;
   color: var(--color-muted-foreground);
   background: none;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
@@ -213,7 +213,7 @@
   border-radius: 999px;
   color: var(--color-foreground);
   background: transparent;
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
@@ -236,7 +236,7 @@
   color: #000000;
   background: var(--color-accent);
   font-size: calc(12px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.06em;
   line-height: 1.2;
   text-transform: uppercase;
@@ -288,7 +288,7 @@
   display: block;
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
 }
@@ -297,7 +297,7 @@
   border: 0;
   color: var(--color-accent-text);
   background: none;
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
@@ -451,7 +451,7 @@
   border-radius: 999px;
   color: var(--color-foreground);
   background: var(--color-surface-2);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -475,7 +475,7 @@
   border: 1px solid var(--color-error);
   border-radius: var(--ui-radius);
   color: var(--color-error);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.4;
 }
@@ -511,7 +511,7 @@
   border-radius: 999px;
   color: var(--color-cta-foreground);
   background: var(--color-cta);
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -562,7 +562,7 @@
 :is(#root, body) .auth-page .auth-sent-to {
   margin: 14px 0 0;
   color: var(--color-muted-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -590,7 +590,7 @@
 }
 :is(#root, body) .auth-page .auth-foot :is(a, span) {
   color: var(--color-muted-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.4;
   text-decoration: none;
@@ -754,7 +754,7 @@
 :is(#root, body) .auth-page.auth-page--over-join .auth-switch-tab[aria-selected="true"] .auth-switch-label {
   color: #000000 !important;
   text-shadow: none !important;
-  font-weight: 800;
+  font-weight: 700;
 }
 :is(#root, body) .auth-page.auth-page--over-join .auth-switch-pill {
   background: #1d9bf0 !important;
@@ -766,7 +766,7 @@
   font-weight: 700;
 }
 :is(#root, body) .auth-page.auth-page--over-join .auth-title {
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -0.01em;
   text-shadow: var(--auth-glass-halo-strong);
 }
@@ -783,7 +783,7 @@
   color: #000000 !important;
   background: #1d9bf0 !important;
   text-shadow: none !important;
-  font-weight: 800;
+  font-weight: 700;
 }
 :is(#root, body) .auth-page.auth-page--over-join .auth-submit:hover:not(:disabled) {
   background: #1a8cd8 !important;
@@ -791,7 +791,7 @@
 :is(#root, body) .auth-page.auth-page--over-join .auth-submit-label {
   color: #000000 !important;
   text-shadow: none !important;
-  font-weight: 800;
+  font-weight: 700;
 }
 :is(#root, body) .auth-page.auth-page--over-join .auth-submit-progress {
   background: #1a8cd8 !important;

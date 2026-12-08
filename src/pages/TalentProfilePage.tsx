@@ -450,7 +450,7 @@ function Overview({ profile, strength, onOpen }: { profile: TalentProfile; stren
     <div className="flex flex-col gap-4">
       <section className="ui-card ui-card--padded flex flex-col gap-3" aria-labelledby="tp-strength">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="tp-strength" className="fs-15 font-bold">{t('tpStrength')}</h2>
+          <h2 id="tp-strength" className="fs-14 font-bold">{t('tpStrength')}</h2>
           <span className="text-2xl font-black tabular-nums">{strength}%</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={strength} aria-labelledby="tp-strength">
@@ -480,7 +480,7 @@ function Overview({ profile, strength, onOpen }: { profile: TalentProfile; stren
                 <button type="button" onClick={() => onOpen(section)} data-guide={`talent-section-${section}`} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-accent"><Icon size={17} aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block fs-15 font-semibold">{t(`tpSection_${section}`)}</span>
+                    <span className="block fs-14 font-semibold">{t(`tpSection_${section}`)}</span>
                     <span className="block truncate text-xs text-muted-foreground">{sectionSummary(section, profile, t)}</span>
                   </span>
                   {key && hidden.has(key) && <span className="ui-chip ui-chip--sm"><EyeOff size={12} aria-hidden="true" />{t('tpHidden')}</span>}
@@ -509,7 +509,7 @@ function PrivacySection({ profile, patch, onDelete }: { profile: TalentProfile; 
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 fs-13 font-semibold text-muted-foreground">{t('tpVisibilityLabel')}</legend>
+        <legend className="mb-2 fs-12 font-semibold text-muted-foreground">{t('tpVisibilityLabel')}</legend>
         {choices.map(({ value, icon: Icon }) => {
           const on = (profile.visibility ?? 'recruiters') === value;
           return (

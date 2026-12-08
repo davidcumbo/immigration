@@ -14,7 +14,7 @@ export function PanfiloMini({ busy, onExpand }: { busy: boolean; onExpand: () =>
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#131315]">
         <PanfiloAvatar className="h-14 w-14" />
         {busy && (
-          <span className="text-[11px] font-semibold text-white/80" aria-live="polite">
+          <span className="text-xs font-semibold text-white/80" aria-live="polite">
             {t('panfiloMiniWriting')}
           </span>
         )}

@@ -46,7 +46,7 @@
 .destinos-globe .maplibregl-ctrl-attrib {
   background: transparent !important;
   color: rgba(255, 255, 255, 0.55);
-  font-size: calc(10px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
 }
 .destinos-globe .maplibregl-ctrl-attrib a {
   color: rgba(255, 255, 255, 0.7);
@@ -100,7 +100,7 @@
 .destinos-globe-pin-name {
   max-width: 7.5rem;
   color: #ffffff;
-  font-size: calc(11px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.15;
   text-align: center;

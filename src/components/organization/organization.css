@@ -114,7 +114,7 @@ body .ui-bar.market-bar.org-bar:not(.group-bar) > .ui-bar-side:last-child :is(.u
   color: var(--color-foreground);
   background: var(--color-surface-2);
   font-size: calc(22px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 .org-logo > img { width: 100%; height: 100%; object-fit: cover; }
@@ -139,7 +139,7 @@ body .org-accompany {
   color: #000;
   background: var(--color-accent);
   font-size: calc(14px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 body .org-accompany:disabled { opacity: 0.6; cursor: wait; }
@@ -154,7 +154,7 @@ body .org-accompany.org-accompany--on {
   min-width: 0;
   color: var(--color-foreground);
   font-size: calc(28px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
@@ -204,7 +204,7 @@ body .org-info:active { transform: scale(0.94); }
 .org-fact-value {
   max-width: 100%;
   color: var(--color-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -220,7 +220,7 @@ body .org-info:active { transform: scale(0.94); }
 /* A phone as narrow as 320 keeps four columns: tighter gaps and a size down so a word still fits. */
 @media (max-width: 359px) {
   .org-page .market-grid--tiles { gap: 22px 10px; }
-  .org-page .market-cell--tile .market-cell-title { font-size: calc(11px * var(--a11y-text, 1)); }
+  .org-page .market-cell--tile .market-cell-title { font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); }
 }
 
 .org-empty { margin: 0 16px 14px; color: var(--color-muted-foreground); font-size: calc(14px * var(--a11y-text, 1)); font-weight: 500; }
@@ -230,7 +230,7 @@ body .org-info:active { transform: scale(0.94); }
 .org-description {
   margin: 0;
   color: var(--color-foreground);
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.55;
   white-space: pre-line;

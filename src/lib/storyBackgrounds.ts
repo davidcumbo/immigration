@@ -102,7 +102,7 @@ export const STORY_TEXT_MAX_LENGTH = 2000;
 
 /** Shared with src/lib/canvas/renderStoryCanvas.ts so a photo story's text lays out
  *  pixel-identically to a legacy gradient one. */
-export const STORY_FONT_STACK = '600 {size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+export const STORY_FONT_STACK = '600 {size}px Inter, ui-sans-serif, system-ui, sans-serif';
 
 /** Breaks `text` into lines that fit `maxWidth`, honouring the author's own line breaks.
  *  Exported for src/lib/canvas/renderStoryCanvas.ts — the one other place text gets

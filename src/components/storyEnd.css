@@ -186,9 +186,9 @@
   color: var(--ink);
   background: #ffffff;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-sans);
   font-size: calc(30px * var(--a11y-text, 1));
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
   padding-top: 10px;
   transition: color 0.45s ease;
@@ -199,14 +199,14 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.22);
   font-size: calc(12px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 :is(#root, body) .story-end-bubble-text {
   margin: 10px 0 0;
   font-size: calc(21px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.18;
   animation: story-end-fade 0.4s ease-out both;
@@ -265,7 +265,7 @@
   border-radius: 18px;
   color: #ffffff;
   background: rgba(19, 19, 21, 0.84);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.25;
   text-align: center;

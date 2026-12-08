@@ -626,7 +626,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       <div className="space-y-2">
                         <label className="ui-field-label ml-1">{t('targetScreen')}</label>
                         <select
-                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-15 font-medium text-foreground appearance-none"
+                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-14 font-medium text-foreground appearance-none"
                           value={newPublicityScreen}
                           onChange={(e) => setNewPublicityScreen(e.target.value)}
                         >
@@ -641,7 +641,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                         <label className="ui-field-label ml-1">{t('shortDescription')}</label>
                         <textarea
                           placeholder={t('descriptionPlaceholder')}
-                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-15 font-medium text-foreground min-h-[80px] resize-none"
+                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-14 font-medium text-foreground min-h-[80px] resize-none"
                           value={newPublicityDescription}
                           onChange={(e) => setNewPublicityDescription(e.target.value)}
                         />
@@ -652,7 +652,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                         <input
                           type="text"
                           placeholder={t('contactPlaceholder')}
-                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-15 font-medium text-foreground"
+                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-14 font-medium text-foreground"
                           value={newPublicityContact}
                           onChange={(e) => setNewPublicityContact(e.target.value)}
                         />
@@ -664,7 +664,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                           <input
                             type="text"
                             placeholder="https://..."
-                            className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-15 font-medium text-foreground"
+                            className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-14 font-medium text-foreground"
                             value={newPublicityLink}
                             onChange={(e) => setNewPublicityLink(e.target.value)}
                           />
@@ -674,7 +674,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                           <input
                             type="text"
                             placeholder="EDX-USR-..."
-                            className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-15 font-medium text-foreground"
+                            className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors fs-14 font-medium text-foreground"
                             value={newPublicityPublicId}
                             onChange={(e) => setNewPublicityPublicId(e.target.value)}
                           />

@@ -414,7 +414,7 @@ function ApplyForm({ job, onApplied }: { job: PublicJob; onApplied(): void }) {
         <div className="flex min-w-0 items-center gap-3">
           <IdCard size={22} className="shrink-0 text-accent" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className="truncate fs-15 font-semibold">{profile.full_name || t('tpTitle')}</p>
+            <p className="truncate fs-14 font-semibold">{profile.full_name || t('tpTitle')}</p>
             <p className="truncate text-xs text-muted-foreground">{profile.headline || t('tpApplyWithProfile')}</p>
           </div>
         </div>
@@ -504,7 +504,7 @@ function JobDetail({ id }: { id: string }) {
         <JobRequirements job={job} />
         <section className="ui-card ui-card--padded" aria-labelledby="talent-about">
           <h2 id="talent-about" className="ui-section-label">{t('talentAboutJob')}</h2>
-          <p className="mt-3 whitespace-pre-line fs-15 leading-relaxed">{job.description}</p>
+          <p className="mt-3 whitespace-pre-line fs-14 leading-relaxed">{job.description}</p>
         </section>
         {!session ? (
           <section className="ui-card ui-card--padded flex flex-col items-start gap-3">

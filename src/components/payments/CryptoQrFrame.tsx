@@ -22,7 +22,7 @@ export function CryptoQrFrame({
         className={cn(
           'flex shrink-0 items-center justify-center rounded-sm border border-dashed border-border bg-input px-2 text-center font-bold leading-tight text-muted-foreground',
           box,
-          size === 'lg' ? 'text-xs' : 'text-[10px]',
+          size === 'lg' ? 'text-xs' : 'text-xs',
         )}
         role="img"
         aria-label={label}

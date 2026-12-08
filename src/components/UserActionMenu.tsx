@@ -368,7 +368,7 @@ export function UserActionMenu({
                     placeholder={t('reportReasonOtherPlaceholder') || 'Descreva o motivo...'}
                     maxLength={500}
                     rows={3}
-                    className="mb-4 w-full rounded-[14px] bg-surface-2 p-3 fs-15 text-foreground outline-none focus:border-muted-foreground"
+                    className="mb-4 w-full rounded-[14px] bg-surface-2 p-3 fs-14 text-foreground outline-none focus:border-muted-foreground"
                   />
                 )}
                 <div className="flex gap-3">

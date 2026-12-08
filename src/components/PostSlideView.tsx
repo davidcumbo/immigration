@@ -181,7 +181,7 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
           <h3
             data-slide-title
             className="font-bold tracking-tight mb-[0.65em]"
-            style={{ color: palette.text, fontFamily: 'Newsreader, Georgia, serif', fontSize: fittedTitleSize(fontSize) + 'px', lineHeight: 1.15 }}
+            style={{ color: palette.text, fontFamily: "var(--font-sans)", fontSize: fittedTitleSize(fontSize) + 'px', lineHeight: 1.15 }}
           >
             {slide.title}
           </h3>
@@ -189,7 +189,7 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
 
         {html && (
           <div
-            style={{ ...proseVars, fontFamily: 'Newsreader, Georgia, serif', ['--slide-font-size' as string]: fontSize + 'px', ['--slide-line-height' as string]: fittedLineHeight(fontSize) }}
+            style={{ ...proseVars, fontFamily: "var(--font-sans)", ['--slide-font-size' as string]: fontSize + 'px', ['--slide-line-height' as string]: fittedLineHeight(fontSize) }}
             className={cn(
               "post-slide-rich-text max-w-none font-normal",
               "prose-headings:font-semibold prose-headings:tracking-tight prose-headings:mb-3",

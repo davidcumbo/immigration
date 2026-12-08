@@ -107,7 +107,7 @@ function EntryList<T extends object>({ section, items, onChange, summary, form, 
               <li key={index} className="rounded-2xl border border-border bg-surface-2/60">
                 <div className="flex items-center gap-2 p-3">
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(open === index ? null : index)} aria-expanded={open === index}>
-                    <span className="block truncate fs-15 font-semibold">{label}</span>
+                    <span className="block truncate fs-14 font-semibold">{label}</span>
                     {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
                   </button>
                   <button type="button" className="ui-control !h-8 !w-8" onClick={() => setOpen(open === index ? null : index)}
@@ -178,7 +178,7 @@ function PhotoPicker({ profile, patch, himmihAvatar }: SectionProps & { himmihAv
   const shown = choice === 'himmih' ? safeImageSrc(himmihAvatar) : choice === 'upload' ? safeImageSrc(profile.photo_url) : undefined;
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1.5 fs-13 font-semibold text-muted-foreground">{t('tpPhoto')}</legend>
+      <legend className="mb-1.5 fs-12 font-semibold text-muted-foreground">{t('tpPhoto')}</legend>
       <div className="flex items-center gap-3">
         <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-[rgba(127,127,127,0.12)] text-muted-foreground">
           {shown ? <img src={mediaSrc(shown)} alt={t('tpCvPhotoAlt')} className="h-full w-full object-cover" decoding="async" referrerPolicy="no-referrer" />
@@ -551,7 +551,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
   return (
     <div className="flex flex-col gap-6">
       <fieldset>
-        <legend className="mb-1 fs-13 font-semibold text-muted-foreground">{t('tpTemplate')}</legend>
+        <legend className="mb-1 fs-12 font-semibold text-muted-foreground">{t('tpTemplate')}</legend>
         <p className="mb-3 text-xs text-muted-foreground">{t('tpTemplateHint').replace('{n}', String(OFFERED_STYLES.length))}</p>
         <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t('tpRegion')}>
           {REGIONS.map((id) => (
@@ -580,7 +580,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-2 fs-13 font-semibold text-muted-foreground">{t('tpAccent')}</legend>
+        <legend className="mb-2 fs-12 font-semibold text-muted-foreground">{t('tpAccent')}</legend>
         <div className="flex flex-wrap gap-2">
           {ACCENTS.map((accent) => (
             <button key={accent} type="button" aria-pressed={profile.accent === accent} onClick={() => patch({ accent })} className="tp-choice">
@@ -591,7 +591,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-2 fs-13 font-semibold text-muted-foreground">{t('tpPhotoShape')}</legend>
+        <legend className="mb-2 fs-12 font-semibold text-muted-foreground">{t('tpPhotoShape')}</legend>
         <div className="flex flex-wrap gap-2">
           {PHOTO_SHAPES.map((shape) => (
             <button key={shape} type="button" aria-pressed={profile.photo_shape === shape} onClick={() => patch({ photo_shape: shape })} className="tp-choice">
@@ -601,7 +601,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-1 fs-13 font-semibold text-muted-foreground">{t('tpShownSections')}</legend>
+        <legend className="mb-1 fs-12 font-semibold text-muted-foreground">{t('tpShownSections')}</legend>
         <p className="mb-3 text-xs text-muted-foreground">{t('tpShownSectionsHint')}</p>
         <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border">
           {(Object.entries(HIDEABLE) as Array<[EditorSection, SectionKey]>).map(([editor, key]) => {

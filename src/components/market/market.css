@@ -18,8 +18,8 @@
   border-radius: 999px;
   color: #000000;
   background: var(--color-accent);
-  font-size: calc(11px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -74,7 +74,7 @@ body .market-category {
   max-width: 100%;
   overflow: hidden;
   color: var(--color-foreground);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
@@ -233,7 +233,7 @@ body .market-cell-body {
   -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--color-foreground);
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 400;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -269,7 +269,7 @@ body .market-cell-body {
   font-variant-numeric: tabular-nums;
 }
 .market-price--large .market-price-amount { font-size: calc(30px * var(--a11y-text, 1)); }
-.market-price--large .market-price-symbol { font-size: calc(15px * var(--a11y-text, 1)); }
+.market-price--large .market-price-symbol { font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); }
 .market-price-coins {
   color: var(--color-muted-foreground);
   font-size: calc(12px * var(--a11y-text, 1));
@@ -311,10 +311,10 @@ body .market-cell--tile .market-cell-body { align-items: center; gap: 4px; paddi
   text-align: center;
 }
 .market-cell--tile .market-price { justify-content: center; margin-top: 0; gap: 2px 4px; }
-.market-cell--tile .market-price-symbol { font-size: calc(11px * var(--a11y-text, 1)); }
-.market-cell--tile .market-price-amount { font-size: calc(13px * var(--a11y-text, 1)); }
+.market-cell--tile .market-price-symbol { font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); }
+.market-cell--tile .market-price-amount { font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); }
 @media (min-width: 640px) {
-  .market-cell--tile .market-cell-title { font-size: calc(13px * var(--a11y-text, 1)); }
+  .market-cell--tile .market-cell-title { font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); }
 }
 
 /* ── the listing page: the picture beside the buy box from a tablet up ─────────────────── */
@@ -368,7 +368,7 @@ body .ui-card > .market-buy-actions + :where(.ui-field, .ui-row) {
 .market-description {
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: calc(15px * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.55;
   white-space: pre-line;
@@ -394,6 +394,6 @@ body .ui-row-desc.market-unavailable { color: var(--color-error); }
   margin: 0;
   padding: 0 16px 13px;
   color: var(--color-error);
-  font-size: calc(13px * var(--a11y-text, 1));
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 600;
 }

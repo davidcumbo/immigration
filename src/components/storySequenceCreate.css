@@ -55,7 +55,7 @@
 
 .story-sequence-create-card-title {
   font-size: calc(0.95rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
 }
 
