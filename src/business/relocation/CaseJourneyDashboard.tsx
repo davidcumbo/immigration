@@ -1299,12 +1299,12 @@ function ToolPanel({
                 <span className="biz-journey-desc">
                   {[
                     course.institution,
-                    course.status,
                     course.start_date ? formatDate(course.start_date) : null,
                     course.end_date ? formatDate(course.end_date) : null,
                   ].filter(Boolean).join(' · ')}
                 </span>
               </span>
+              {course.status ? <span className="biz-journey-chip">{course.status}</span> : null}
             </div>
           ))}
         </CardShell>
