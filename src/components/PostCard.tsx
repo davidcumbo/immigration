@@ -178,6 +178,8 @@ const PostCardImpl: React.FC<{
   // The player only mounts inside the modal, on click (components/video/ExternalVideoPlayer).
   // Only an id in the video host's own alphabet makes this a video post (lib/externalVideo).
   const videoId = externalVideoIdOf(videoUrl);
+  /** Voice post: hug the player height — never the tall 4:5 photo face. */
+  const isAudioPost = Boolean(post.audio_url) && !videoId;
   const [showVideoModal, setShowVideoModal] = useState(false);
   const watch = variant === 'watch' && Boolean(videoId);
 
@@ -869,7 +871,13 @@ const PostCardImpl: React.FC<{
         )}
 
       {!watch && (
-      <div className="ui-card ui-card--flush feed-post-face aspect-[4/5] flex flex-col relative isolate">
+      <div
+        className={cn(
+          'ui-card ui-card--flush feed-post-face flex flex-col relative isolate',
+          /* Photo / video / slides keep the tall face; voice posts hug the player. */
+          !isAudioPost && 'aspect-[4/5]',
+        )}
+      >
       <ApprovedStamp active={isStamped} replays={stampReplays} />
       {/* The card's own heading block: the moderation notice and the post's title share
           one 14px inset (the card owns its padding once) instead of each guessing its own
@@ -907,7 +915,13 @@ const PostCardImpl: React.FC<{
       )}
 
       {/* Media Content */}
-      <div className="relative flex-1 min-h-0 overflow-hidden" onClick={likeByDoubleTap}>
+      <div
+        className={cn(
+          'relative overflow-hidden',
+          isAudioPost ? 'flex-none' : 'flex-1 min-h-0',
+        )}
+        onClick={likeByDoubleTap}
+      >
         {videoId ? (
           <div
             onClick={() => setShowVideoModal(true)}
@@ -951,10 +965,18 @@ const PostCardImpl: React.FC<{
             ))}
           </PostCarousel>
         ) : post.audio_url ? (
-          <div className="flex h-full min-h-[120px] flex-col items-stretch justify-center gap-3 bg-surface-2 px-4 py-6">
-            <VoiceNotePlayer src={post.audio_url} className="max-w-none h-10" aria-label={t('catAudio') || 'Áudio'} />
+          /* Full-bleed player: height = controls, outer silhouette = card radius
+             (ui-card already clips). No inset pill inside a tall 4:5 face. */
+          <div className="bg-surface-2">
+            <VoiceNotePlayer
+              src={post.audio_url}
+              variant="card"
+              aria-label={t('catAudio') || 'Áudio'}
+            />
             {post.content ? (
-              <div className="ui-row-desc text-sm whitespace-pre-wrap break-words">{post.content.replace(/<[^>]*>/g, '')}</div>
+              <div className="ui-row-desc px-[14px] pb-3 pt-2 text-sm whitespace-pre-wrap break-words">
+                {post.content.replace(/<[^>]*>/g, '')}
+              </div>
             ) : null}
           </div>
         ) : (
