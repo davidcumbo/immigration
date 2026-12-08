@@ -17,6 +17,7 @@ import { Switch } from '../components/ui/Switch';
 import { UiEmptyState, UiField, UiRow } from '../components/ui/Surface';
 import { useGoBack, useScreenBack } from '../hooks/useGoBack';
 import { guideSignal } from '../guide/core';
+import { canCreateEvent, canMonetizeEvents, isEventLocationLocked } from '../lib/eventPermissions';
 import '../components/ui/listRows.css';
 
 /**
@@ -41,7 +42,9 @@ export function CreateEventPage() {
   const isAdmin = profile?.role === 'admin';
   const isCountryLeader = !isAdmin && profile?.platform_role === 'leader';
   const isCityLeader = !isAdmin && profile?.platform_role === 'coordinator';
-  const canCreate = isAdmin || isCountryLeader || isCityLeader;
+  const locationLocked = isEventLocationLocked(profile);
+  const canCreate = canCreateEvent(profile);
+  const canMonetize = canMonetizeEvents(profile);
 
   const screen = createEventScreen(searchParams.get('section'));
   const [loading, setLoading] = useState(false);
@@ -169,13 +172,13 @@ export function CreateEventPage() {
         start_time: formData.start_time,
         end_time: formData.end_time || null,
         max_participants: noLimit ? null : (formData.max_participants ? parseInt(formData.max_participants, 10) : null),
-        contributions_enabled: collectContributions,
+        contributions_enabled: canMonetize && collectContributions,
         // A DB check constraint keeps these two consistent, so the currency must
         // be cleared when the event does not collect.
-        contribution_currency: collectContributions ? contributionCurrency : null,
+        contribution_currency: canMonetize && collectContributions ? contributionCurrency : null,
         // A DB check keeps the floor tied to a collecting event, so it must be
         // cleared alongside the currency when contributions are off.
-        contribution_minimum: collectContributions && contributionMinimum.trim() !== ''
+        contribution_minimum: canMonetize && collectContributions && contributionMinimum.trim() !== ''
           ? Number(contributionMinimum.replace(',', '.'))
           : null,
         timezone: timezone || null,
@@ -198,7 +201,7 @@ export function CreateEventPage() {
     return (
       <div className="ui-shell settings-shell pb-16">
         <PageHeader showOnMobile backTo="/eventos" title={t('createEvent')} />
-        <UiEmptyState icon={<ShieldAlert size={26} />} title={t('createEventGate')} />
+        <UiEmptyState icon={<ShieldAlert size={26} />} title={t('loginRequiredDesc')} />
       </div>
     );
   }
@@ -209,7 +212,7 @@ export function CreateEventPage() {
   const place = [formData.city, countryName].filter(Boolean).join(', ');
   const when = [formData.event_date, formData.start_time].filter(Boolean).join(' · ');
   const limitLabel = noLimit ? t('noParticipantLimit') : (formData.max_participants || '—');
-  const contributionLabel = collectContributions ? contributionCurrency : t('evNoContributions');
+  const contributionLabel = canMonetize && collectContributions ? contributionCurrency : t('evNoContributions');
 
   const entryRow = (target: CreateEventScreen, icon: React.ReactNode, value?: string, label = t(CREATE_EVENT_SCREENS[target].labelKey)) => (
     <button key={label} type="button" className="ui-list-row" onClick={() => openScreen(target)} data-guide={`event-create-${target}`}>
@@ -252,7 +255,7 @@ export function CreateEventPage() {
             <h2 className="ui-list-heading">{t('eventParticipantsStep')}</h2>
             <nav className="ui-card" aria-label={t('eventParticipantsStep')}>
               {entryRow('participants', <Users className="ui-list-icon" aria-hidden="true" />, limitLabel, t('maxParticipants'))}
-              {entryRow('participants', <Coins className="ui-list-icon" aria-hidden="true" />, contributionLabel, t('evCollectContributions'))}
+              {canMonetize && entryRow('participants', <Coins className="ui-list-icon" aria-hidden="true" />, contributionLabel, t('evCollectContributions'))}
             </nav>
           </section>
 
@@ -289,7 +292,7 @@ export function CreateEventPage() {
           <h2 className="ui-section-label">{t('location')}</h2>
           <section className="ui-card">
             <UiField label={t('continent')}>
-              <select value={formData.continent_id} onChange={handleContinentChange} disabled={!isAdmin}>
+              <select value={formData.continent_id} onChange={handleContinentChange} disabled={locationLocked}>
                 <option value="">{t('selectContinent')}</option>
                 {continents.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
@@ -297,7 +300,7 @@ export function CreateEventPage() {
             <UiField label={`${t('country')} *`}>
               <select
                 value={formData.country_id}
-                disabled={!isAdmin || !formData.continent_id}
+                disabled={locationLocked || !formData.continent_id}
                 onChange={(e) => {
                   // A city belongs to its country: another country starts the city again.
                   setFormData({ ...formData, country_id: e.target.value, city: '' });
@@ -330,7 +333,7 @@ export function CreateEventPage() {
             )}
             {/* Country/City Leaders create only inside their own assignment;
                 events_insert enforces the same containment server-side. */}
-            {!isAdmin && <p className="ui-row-desc px-4 pb-3">{t('eventLocationLocked')}</p>}
+            {locationLocked && <p className="ui-row-desc px-4 pb-3">{t('eventLocationLocked')}</p>}
           </section>
 
           <h2 className="ui-section-label">{t('eventVenue')}</h2>
@@ -385,39 +388,43 @@ export function CreateEventPage() {
             )}
           </section>
 
-          {/* Turning this on changes how people join: joining becomes a
-              request carrying a declared amount, which a leader accepts
-              before it counts as a contribution. */}
-          <h2 className="ui-section-label">{t('cmTabContributions')}</h2>
-          <section className="ui-card">
-            <UiRow title={t('evCollectContributions')}>
-              <Switch checked={collectContributions} onChange={setCollectContributions} label={t('evCollectContributions')} />
-            </UiRow>
-            {collectContributions && (
-              <>
-                <UiField label={t('evContributionCurrency')}>
-                  <select value={contributionCurrency} onChange={(e) => setContributionCurrency(e.target.value)}>
-                    {currencies.map((c) => (
-                      <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
-                    ))}
-                  </select>
-                </UiField>
-                <p className="ui-row-desc px-4 pb-3">{t('evContributionCurrencyHint')}</p>
-                <UiField label={`${t('evContributionMinimum')} (${contributionCurrency})`}>
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    inputMode="decimal"
-                    value={contributionMinimum}
-                    onChange={(e) => setContributionMinimum(e.target.value)}
-                    placeholder={t('evContributionNoMinimum')}
-                  />
-                </UiField>
-                <p className="ui-row-desc px-4 pb-3">{t('evContributionMinimumHint')}</p>
-              </>
-            )}
-          </section>
+          {canMonetize && (
+            <>
+              {/* Turning this on changes how people join: joining becomes a
+                  request carrying a declared amount, which a leader accepts
+                  before it counts as a contribution. */}
+              <h2 className="ui-section-label">{t('cmTabContributions')}</h2>
+              <section className="ui-card">
+                <UiRow title={t('evCollectContributions')}>
+                  <Switch checked={collectContributions} onChange={setCollectContributions} label={t('evCollectContributions')} />
+                </UiRow>
+                {collectContributions && (
+                  <>
+                    <UiField label={t('evContributionCurrency')}>
+                      <select value={contributionCurrency} onChange={(e) => setContributionCurrency(e.target.value)}>
+                        {currencies.map((c) => (
+                          <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
+                        ))}
+                      </select>
+                    </UiField>
+                    <p className="ui-row-desc px-4 pb-3">{t('evContributionCurrencyHint')}</p>
+                    <UiField label={`${t('evContributionMinimum')} (${contributionCurrency})`}>
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        inputMode="decimal"
+                        value={contributionMinimum}
+                        onChange={(e) => setContributionMinimum(e.target.value)}
+                        placeholder={t('evContributionNoMinimum')}
+                      />
+                    </UiField>
+                    <p className="ui-row-desc px-4 pb-3">{t('evContributionMinimumHint')}</p>
+                  </>
+                )}
+              </section>
+            </>
+          )}
         </div>
       )}
     </div>

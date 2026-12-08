@@ -18,6 +18,7 @@ import '../components/eventsMeetup.css';
 import '../components/eventFeed.css';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
+import { canCreateEvent } from '../lib/eventPermissions';
 
 type EventRow = EventsMeetupRow & {
   organizer_id: string;
@@ -65,7 +66,7 @@ export function EventsPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [onlyMine, setOnlyMine] = useState(false);
 
-  const canCreate = profile?.role === 'admin' || ['leader', 'coordinator'].includes(profile?.platform_role);
+  const canCreate = canCreateEvent(profile);
 
   const countryOptions = useMemo(() => {
     const names = new Set<string>();

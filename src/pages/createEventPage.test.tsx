@@ -156,10 +156,31 @@ describe('creating an event, laid out as Settings is', () => {
     }
   });
 
-  it('is closed to someone who may not create events', async () => {
+  it('is closed when the viewer is not signed in', async () => {
+    mocks.profile = null as unknown as typeof mocks.profile;
+    await open();
+    expect(host.textContent).toContain('loginRequiredDesc');
+    expect(host.querySelector('button.ui-list-row')).toBeNull();
+  });
+
+  it('lets a signed-in member create without monetization controls', async () => {
     mocks.profile = { id: 'u2', role: 'user', platform_role: 'member' };
     await open();
-    expect(host.textContent).toContain('createEventGate');
-    expect(host.querySelector('button.ui-list-row')).toBeNull();
+    expect(host.querySelector('button.ui-list-row')).not.toBeNull();
+    expect(host.textContent).not.toContain('createEventGate');
+    const titles = Array.from(host.querySelectorAll('button.ui-list-row .ui-list-title')).map((el) => el.textContent);
+    expect(titles).not.toContain('evCollectContributions');
+    click(row('maxParticipants'));
+    await act(async () => { await Promise.resolve(); });
+    expect(host.textContent).not.toContain('cmTabContributions');
+    expect(host.querySelectorAll('[role="switch"]')).toHaveLength(1);
+  });
+
+  it('still offers monetization to a country leader', async () => {
+    mocks.profile = { id: 'u4', role: 'user', platform_role: 'leader', leadership_country_id: 'c-pt' };
+    mocks.countryRow = { id: 'c-pt', name: 'Portugal', continent_id: 'eu' };
+    await open('/eventos/criar?section=participants');
+    expect(host.textContent).toContain('cmTabContributions');
+    expect(host.querySelectorAll('[role="switch"]')).toHaveLength(2);
   });
 });
