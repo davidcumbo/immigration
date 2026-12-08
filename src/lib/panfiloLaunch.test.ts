@@ -45,6 +45,10 @@ describe('Destinos "Criar uma nova viagem" opens Panfilo.ai already talking abou
     expect(countryTravelPanfiloMessage('Angola', 'es')).toBe('Quiero viajar a Angola');
     expect(countryTravelPanfiloMessage('Angola', 'fr')).toBe('Je veux voyager vers Angola');
     expect(countryTravelPanfiloMessage('Angola', 'sw')).toBe('Ninataka kusafiri kwenda Angola');
+    // African UI locales → delivery catalogue (not left(2), which breaks umb/ibinda).
+    expect(countryTravelPanfiloMessage('Angola', 'ln')).toBe('Je veux voyager vers Angola');
+    expect(countryTravelPanfiloMessage('Angola', 'umb')).toBe('Quero viajar para Angola');
+    expect(countryTravelPanfiloMessage('Angola', 'zu')).toBe('I want to travel to Angola');
   });
 
   it('is handed to the Painel de Viagem the same way as the Home box', () => {

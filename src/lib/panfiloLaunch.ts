@@ -8,6 +8,8 @@
  * untrusted: it is a string, trimmed, and bounded.
  */
 
+import { deliveryLanguage } from './i18n/officialLanguageFallback';
+
 export const PANFILO_START_STATE_KEY = 'panfiloStart';
 /** The longest first message sent this way. */
 export const PANFILO_START_MAX_LENGTH = 2000;
@@ -55,7 +57,8 @@ export function countryTravelPanfiloMessage(
   language: string | null | undefined,
 ): string {
   const name = countryName.trim();
-  const base = String(language ?? '').slice(0, 2).toLowerCase();
+  // African UI locales → delivery catalogue (ln→fr, umb→pt, zu→en, …).
+  const base = deliveryLanguage(language);
   const build = TRAVEL_INTENT[base] ?? TRAVEL_INTENT.pt;
   return build(name || '…').slice(0, PANFILO_START_MAX_LENGTH);
 }
