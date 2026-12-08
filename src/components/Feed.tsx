@@ -568,7 +568,7 @@ export function Feed() {
       >
       <StoriesCoverflow />
       <div className={HOME_FEED_LAYOUT.sheet}>
-      {/* Liquid mode bar IS the sheet top delimitation (22px corners) — style unchanged. */}
+      {/* Solid mode bar = sheet top delimitation (white/dark · black/light); joined to feed. */}
       <div className={HOME_FEED_LAYOUT.sheetTop}>
         <div className="home-feed-sheet-handle" aria-hidden />
         <div className={HOME_FEED_LAYOUT.modeBar}>

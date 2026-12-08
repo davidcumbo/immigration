@@ -267,25 +267,48 @@
   width: 2.5rem;
   height: 0.28rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-muted-foreground, #818384) 55%, transparent);
+  /* Dark handle on the white (dark-mode) bar. */
+  background: color-mix(in srgb, #000 32%, transparent);
   transform: translateX(-50%);
   pointer-events: none;
 }
+:root[data-theme="light"] :is(#root, body) .home-feed-sheet-handle {
+  /* Light handle on the black (light-mode) bar. */
+  background: color-mix(in srgb, #fff 45%, transparent);
+}
 /*
- * Liquid-glass mode bar IS the sheet top delimitation (same 22px corners).
- * In flow under the sheet curve — never layered over a post.
+ * Mode bar IS the sheet top delimitation (22px corners), solid — not liquid.
+ * Dark look → white; light look → black. Joined flush to the feed below.
  */
-:is(#root, body) .ui-card.home-feed-mode-bar,
 :is(#root, body) .home-feed-mode-bar {
   position: relative;
   z-index: 1;
-  width: 100% !important;
-  max-width: none !important;
-  margin: 0 !important;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  border: 0;
   /* Match `.home-feed-sheet` / Destinos country sheet exactly. */
-  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0 !important;
-  /* Room for the handle overlay; controls stay the same liquid pills. */
-  padding-top: 0.75rem !important;
+  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
+  /* Room for the handle overlay; controls keep their own pills. */
+  padding-top: 0.75rem;
+  padding-bottom: 0;
+  background: #ffffff;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-theme="light"] :is(#root, body) .home-feed-mode-bar {
+  background: #000000;
+}
+:is(#root, body) .home-feed-mode-bar::before,
+:is(#root, body) .home-feed-mode-bar::after {
+  content: none !important;
+  display: none !important;
+}
+:is(#root, body) .home-feed-sheet-top + .home-feed-page,
+:is(#root, body) .home-feed-sheet > .home-feed-page {
+  margin-top: 0;
+  padding-top: 0;
 }
 
 /* Idle collapse (StoriesCoverflow → StoriesStripFrame): same heights as the empty strip, soft
