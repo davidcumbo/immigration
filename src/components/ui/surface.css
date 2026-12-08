@@ -846,6 +846,12 @@ body .ui-chip {
 }
 body .ui-chip--on { border-color: var(--color-accent); color: #000000; font-weight: 700; background: var(--color-accent); }
 body .ui-chip--on:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
+body .ui-chip--disabled,
+body .ui-chip:disabled {
+  opacity: 0.55;
+  cursor: default;
+  pointer-events: none;
+}
 /* For a chip that labels something rather than selecting it — a status next to a
    row's title, where a 34px control would out-weigh the text it describes. */
 body .ui-chip--sm { height: 26px; padding: 0 10px; font-size: calc(13px * var(--a11y-text, 1)); }

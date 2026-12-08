@@ -48,5 +48,14 @@
 /* A row under the finger is the material's disc, as every control on liquid glass. */
 :is(#root, body) .lang-symbol .lang-symbol-item:hover { background: var(--lg-disc); }
 :is(#root, body) .lang-symbol .lang-symbol-item:active { background: var(--lg-disc-press); }
+:is(#root, body) .lang-symbol .lang-symbol-item:disabled,
+:is(#root, body) .lang-symbol .lang-symbol-item[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+:is(#root, body) .lang-symbol .lang-symbol-item:disabled:hover,
+:is(#root, body) .lang-symbol .lang-symbol-item[aria-disabled="true"]:hover {
+  background: transparent;
+}
 :is(#root, body) .lang-symbol .lang-symbol-item svg { color: var(--color-accent-text); }
 :is(#root, body) .lang-symbol .lang-symbol-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }

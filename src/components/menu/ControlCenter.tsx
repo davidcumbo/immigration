@@ -277,12 +277,20 @@ function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onB
             <button
               key={o.id}
               type="button"
-              className={cn('cc-pick', o.active && 'cc-pick--on', o.solid && 'cc-pick--solid', o.hint === undefined && 'cc-pick--action')}
+              className={cn(
+                'cc-pick',
+                o.active && 'cc-pick--on',
+                o.solid && 'cc-pick--solid',
+                o.hint === undefined && 'cc-pick--action',
+                o.disabled && 'cc-pick--disabled',
+              )}
               style={{ ['--cc-i' as string]: i + 1, ['--cc-pick' as string]: `var(--cc-pick-${o.tint})`, ['--cc-pick-ink' as string]: `var(--cc-pick-${o.tint}-ink)` } as React.CSSProperties}
-              aria-pressed={o.hint === undefined ? undefined : o.active}
+              aria-pressed={o.hint === undefined || o.disabled ? undefined : o.active}
+              aria-disabled={o.disabled || undefined}
               aria-label={o.name}
               title={o.name}
-              onClick={() => choose(o)}
+              disabled={o.disabled}
+              onClick={() => { if (!o.disabled) choose(o); }}
             >
               <span className="cc-glass ui-liquid cc-pick-disc">{glyph}</span>
               <span className="cc-pick-name">{o.label}</span>

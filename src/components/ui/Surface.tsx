@@ -173,7 +173,7 @@ export function UiTabStrip<T extends string>({ tabs, value, onChange, label, cla
  * a radio group — arrow keys move it, and only the chosen chip (or the first) is a Tab stop.
  * `touch`: the chips are the only way to give this answer, so each is a 44px target under a finger.
  */
-export function UiChips({ options, selected, onToggle, renderLabel, mode = 'multiple', label, touch = false }: {
+export function UiChips({ options, selected, onToggle, renderLabel, mode = 'multiple', label, touch = false, disabledOptions }: {
   options: string[];
   selected: string[];
   onToggle: (value: string) => void;
@@ -181,31 +181,38 @@ export function UiChips({ options, selected, onToggle, renderLabel, mode = 'mult
   mode?: 'multiple' | 'single';
   label?: string;
   touch?: boolean;
+  /** Values shown but not choosable (e.g. planned languages waiting on human dictionaries). */
+  disabledOptions?: readonly string[];
 }) {
   const single = mode === 'single';
-  const current = single ? options.find((value) => selected.includes(value)) ?? options[0] : undefined;
+  const locked = new Set(disabledOptions ?? []);
+  const choosable = options.filter((value) => !locked.has(value));
+  const current = single ? choosable.find((value) => selected.includes(value)) ?? choosable[0] : undefined;
   return (
     <div
       className="ui-chips"
       role={single ? 'radiogroup' : label ? 'group' : undefined}
       aria-label={label}
-      onKeyDown={single ? (event) => moveRadio(event, options, current, onToggle) : undefined}
+      onKeyDown={single ? (event) => moveRadio(event, choosable, current, onToggle) : undefined}
     >
       {options.map((value) => {
         const on = selected.includes(value);
+        const disabled = locked.has(value);
         return (
           <button
             key={value}
             type="button"
             role={single ? 'radio' : undefined}
-            aria-checked={single ? on : undefined}
-            aria-pressed={single ? undefined : on}
-            tabIndex={single ? (value === current ? 0 : -1) : undefined}
-            onClick={() => onToggle(value)}
-            className={cn('ui-chip', touch && 'ui-chip--touch', on && 'ui-chip--on')}
+            aria-checked={single && !disabled ? on : undefined}
+            aria-pressed={single || disabled ? undefined : on}
+            aria-disabled={disabled || undefined}
+            disabled={disabled}
+            tabIndex={disabled ? -1 : single ? (value === current ? 0 : -1) : undefined}
+            onClick={() => { if (!disabled) onToggle(value); }}
+            className={cn('ui-chip', touch && 'ui-chip--touch', on && 'ui-chip--on', disabled && 'ui-chip--disabled')}
           >
             {renderLabel(value)}
-            {on && <Check size={13} />}
+            {on && !disabled && <Check size={13} />}
           </button>
         );
       })}

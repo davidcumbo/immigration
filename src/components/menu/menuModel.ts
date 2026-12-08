@@ -5,6 +5,7 @@ import {
   ShoppingBag, Sparkles, Star, Sun, Users, Wrench, Contrast,
 } from 'lucide-react';
 import { THEMES, baseTheme, type Theme } from '../../lib/themeModes';
+import { LANGUAGE_REGISTRY, type LanguageRegistryEntry } from '../../lib/i18n/languageRegistry';
 
 /** The appearance tile's glyph for each look (Settings › Aparência has the full choice). */
 const THEME_ICON: Record<Theme, LucideIcon> = { dark: Moon, light: Sun, pink: Heart, mono: Contrast };
@@ -84,10 +85,47 @@ export interface CcPickOption {
    *  closes for and goes to (`to`). Exactly one is set. */
   onSelect?: () => void;
   to?: string;
+  /** Planned / locked option: visible, not choosable (African + Arabic until human dictionaries). */
+  disabled?: boolean;
 }
 
-/** Each language named in itself — not translated, by definition. */
-export const LANGUAGE_NAMES: Record<string, string> = { en: 'English', pt: 'Português', fr: 'Français', es: 'Español', sw: 'Kiswahili' };
+/** Each language named in itself — not translated, by definition. Built from the registry. */
+export const LANGUAGE_NAMES: Record<string, string> = Object.fromEntries(
+  LANGUAGE_REGISTRY.map((entry) => [entry.id, entry.nativeName]),
+);
+
+/** Short code drawn in the language circle (2–3 letters). */
+export function languageGlyph(id: string): string {
+  const cleaned = id.replace(/[^a-z]/gi, '');
+  if (cleaned.length <= 3) return cleaned.toUpperCase();
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+function languagePickOptions(
+  ctx: MenuContext,
+  L: (key: string, fallback: string) => string,
+): CcPickOption[] {
+  return LANGUAGE_REGISTRY.map((entry: LanguageRegistryEntry) => {
+    const selectable = entry.availability === 'available';
+    const active = selectable && ctx.language === entry.id;
+    return {
+      id: entry.id,
+      glyph: languageGlyph(entry.id),
+      label: entry.nativeName,
+      name: `${entry.nativeName} (${entry.englishName})`,
+      hint: !selectable
+        ? L('languageComingSoon', 'Em breve')
+        : active
+          ? L('active', 'Ativo')
+          : L('inactive', 'Desativado'),
+      active,
+      tint: entry.id,
+      solid: true,
+      disabled: !selectable,
+      onSelect: selectable ? () => ctx.onSetLanguage(entry.id) : undefined,
+    };
+  });
+}
 
 export interface CcPage {
   id: string;
@@ -276,16 +314,7 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
           onSelect: () => ctx.onSetTheme(mode),
         })) },
       { kind: 'tall', id: 'language', icon: Languages, label: L('language', 'Idioma'), fill: (Math.max(0, ctx.languages.indexOf(ctx.language)) + 1) / Math.max(1, ctx.languages.length), badge: ctx.languageCode,
-        options: ctx.languages.map((code) => ({
-          id: code,
-          glyph: code.toUpperCase(),
-          label: LANGUAGE_NAMES[code] ?? code.toUpperCase(),
-          hint: ctx.language === code ? L('active', 'Ativo') : L('inactive', 'Desativado'),
-          active: ctx.language === code,
-          tint: code,
-          solid: true,
-          onSelect: () => ctx.onSetLanguage(code),
-        })) },
+        options: languagePickOptions(ctx, L) },
       // Second page footer (owner, 2026-11-15): Ajustes where Guardados was, Sair where Ajustes
       // was, Guardados as a half-pill where Sair was. A visitor also gets Reservas, Blog and
       // Créditos here (page one has no room once "Entrar" is on it).

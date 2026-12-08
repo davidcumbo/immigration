@@ -39,11 +39,11 @@ export type LanguageRegistryEntry = {
  */
 export const LANGUAGE_REGISTRY: readonly LanguageRegistryEntry[] = [
   // ── Available (human dictionaries in src/lib/i18n/locales) ───────────────
-  { id: 'en', nativeName: 'English', englishName: 'English', direction: 'ltr', availability: 'available', intlTag: 'en-GB', version: '1' },
-  { id: 'pt', nativeName: 'Português', englishName: 'Portuguese', direction: 'ltr', availability: 'available', intlTag: 'pt-PT', version: '1' },
-  { id: 'fr', nativeName: 'Français', englishName: 'French', direction: 'ltr', availability: 'available', intlTag: 'fr-FR', version: '1' },
-  { id: 'es', nativeName: 'Español', englishName: 'Spanish', direction: 'ltr', availability: 'available', intlTag: 'es-ES', version: '1' },
-  { id: 'sw', nativeName: 'Kiswahili', englishName: 'Swahili', direction: 'ltr', availability: 'available', intlTag: 'sw', version: '1' },
+  { id: 'en', nativeName: 'English', englishName: 'English', direction: 'ltr', availability: 'available', intlTag: 'en-GB', version: '2' },
+  { id: 'pt', nativeName: 'Português', englishName: 'Portuguese', direction: 'ltr', availability: 'available', intlTag: 'pt-PT', version: '2' },
+  { id: 'fr', nativeName: 'Français', englishName: 'French', direction: 'ltr', availability: 'available', intlTag: 'fr-FR', version: '2' },
+  { id: 'es', nativeName: 'Español', englishName: 'Spanish', direction: 'ltr', availability: 'available', intlTag: 'es-ES', version: '2' },
+  { id: 'sw', nativeName: 'Kiswahili', englishName: 'Swahili', direction: 'ltr', availability: 'available', intlTag: 'sw', version: '2' },
 
   // ── Angola / Central Africa (planned — no human UI dictionary yet) ───────
   { id: 'umb', nativeName: 'Úmbúndú', englishName: 'Umbundu', direction: 'ltr', availability: 'planned', intlTag: 'umb', version: '0' },

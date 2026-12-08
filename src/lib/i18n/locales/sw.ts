@@ -889,6 +889,8 @@ const sw: Record<string, string> = {
   "nextChapterDesc": "Sura yako ijayo huanza na mahali sahihi.",
   "population": "Idadi ya watu",
   "language": "Lugha",
+  "languageComingSoon": "Hivi karibuni",
+  "languagePlannedHint": "Lugha zilizoandikwa “Hivi karibuni” zitaonekana kamili baada ya kamusi iliyokaguliwa na binadamu.",
   "currency": "Sarafu",
   "visaRequired": "Viza Inahitajika",
   "guides": "Miongozo",
