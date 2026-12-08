@@ -417,7 +417,7 @@
   background: #0a1628;
   color: #fff;
   font-size: calc(0.95rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
   box-shadow: none;
   -webkit-tap-highlight-color: transparent;
@@ -512,7 +512,7 @@
   margin: 0;
   color: #fff !important;
   font-size: calc(2.15rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.05;
   overflow-wrap: anywhere;
   text-shadow: none;
@@ -591,14 +591,14 @@
 @media (prefers-reduced-motion: reduce) { .country-step-chevron { transition: none; } }
 .country-step-number {
   display: flex; flex: none; width: 28px; height: 28px; margin-top: 1px; align-items: center; justify-content: center;
-  border-radius: 999px; background: var(--color-accent); color: #000000; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 900;
+  border-radius: 999px; background: var(--color-accent); color: #000000; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 700;
 }
 
 .country-sources { margin: 28px 4px 0; font-size: calc(12px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.5; color: var(--color-muted-foreground); }
 
 /* The two tabs: Visão geral | Comunidade. The chosen one is the accent, black bold on blue (AGENTS.md). */
 .country-tabs { margin-top: 16px; }
-body .country-tabs > button[aria-selected="true"] { background: var(--color-accent); color: #000000; font-weight: 800; }
+body .country-tabs > button[aria-selected="true"] { background: var(--color-accent); color: #000000; font-weight: 700; }
 .country-community { max-width: 42rem; padding-top: 18px; }
 .country-community-all { color: var(--color-accent-text); font-weight: 700; }
 

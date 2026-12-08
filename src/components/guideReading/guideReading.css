@@ -27,7 +27,7 @@
   min-width: 3.25rem;
   text-align: right;
   font-size: calc(12px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--color-muted-foreground);
 }
@@ -43,7 +43,7 @@
 .guide-hero {
   margin: 0 0 8px;
   font-size: calc(22px * var(--a11y-text, 1));
-  font-weight: 900;
+  font-weight: 700;
   line-height: calc(1.2 * var(--a11y-leading, 1));
   letter-spacing: -0.01em;
   color: var(--color-foreground);
@@ -85,7 +85,7 @@
   display: block;
   margin: 0 0 2px;
   font-size: calc(11px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-accent);
@@ -94,7 +94,7 @@
 .guide-section__title {
   margin: 0;
   font-size: calc(16px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: calc(1.25 * var(--a11y-leading, 1));
   color: var(--color-foreground);
 }
@@ -137,14 +137,14 @@
   border-radius: var(--ui-radius, 12px);
   background: var(--color-surface-2, #131315);
   font-size: calc(13px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: calc(1.4 * var(--a11y-leading, 1));
   color: var(--color-error, #ff5a5f);
 }
 
 .guide-alert .guide-strong {
   color: var(--color-error, #ff5a5f);
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .guide-points {
@@ -176,7 +176,7 @@
 }
 
 .guide-strong {
-  font-weight: 900;
+  font-weight: 700;
   color: var(--color-foreground);
 }
 
@@ -198,7 +198,7 @@
 .lp.lp--guide .lp-kicker {
   margin: 0 0 4px;
   font-size: calc(11px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-accent);
@@ -207,7 +207,7 @@
 .lp.lp--guide .lp-title {
   margin: 0 0 8px;
   font-size: calc(22px * var(--a11y-text, 1));
-  font-weight: 900;
+  font-weight: 700;
   line-height: calc(1.2 * var(--a11y-leading, 1));
   letter-spacing: -0.01em;
 }
@@ -257,7 +257,7 @@
 :is(#root, body) .lp.lp--guide .lp-h2 {
   margin: 0;
   font-size: calc(16px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: calc(1.25 * var(--a11y-leading, 1));
 }
 

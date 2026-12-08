@@ -75,7 +75,7 @@ body .specialist-card-name {
   overflow: hidden;
   color: var(--color-foreground);
   font-size: calc(16px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;

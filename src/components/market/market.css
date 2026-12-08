@@ -19,7 +19,7 @@
   color: #000000;
   background: var(--color-accent);
   font-size: calc(11px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 

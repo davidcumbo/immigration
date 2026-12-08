@@ -23,7 +23,7 @@
 .tp-accent--forest { --tp-accent: #1f6b4a; --tp-accent-deep: #123f2c; }
 .tp-accent--earth { --tp-accent: #7a5332; --tp-accent-deep: #3e2a19; }
 .tp-page { --tp-font-serif: var(--font-sans);
-  --tp-font-garamond: Garamond, "Apple Garamond", Baskerville, "Times New Roman", serif;
+  --tp-font-garamond: var(--font-sans);
   --tp-font-swiss: var(--font-sans);
   --tp-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   position: relative; }

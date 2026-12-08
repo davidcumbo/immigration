@@ -293,7 +293,7 @@
   backdrop-filter: blur(8px);
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.35);
   font-size: calc(14px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   cursor: pointer;
 }
@@ -319,7 +319,7 @@
   background: transparent;
   color: #ffffff;
   font-size: calc(11px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.02em;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
@@ -554,7 +554,7 @@
   max-width: 78%;
   margin-top: 7%;
   font-size: calc(clamp(14px, 3.7vw, 16px) * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
   text-align: center;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.42);
@@ -585,7 +585,7 @@
   margin: 64px 0 0;
   font-size: calc(clamp(28px, 6.4vw, 38px) * var(--a11y-text, 1));
   line-height: 1.1;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.8px;
   overflow-wrap: anywhere;
 }
@@ -876,7 +876,7 @@
 }
 #root .contact-profile-header .bg-cta {
   border-radius: 999px;
-  font-weight: 800;
+  font-weight: 700;
 }
 @media (max-width: 767px) {
   .contact-profile-poster { left: 0; width: 100vw; }

@@ -217,12 +217,16 @@ body {
   background: var(--biz-bg);
   color: var(--biz-text);
   font-family: var(--font-biz);
-  font-size: calc(14px * var(--a11y-text, 1));
-  line-height: 1.45;
+  font-size: calc(var(--type-body-size, 16) * 1px * var(--a11y-text, 1));
+  line-height: calc(var(--type-body-leading, 1.5) * var(--a11y-leading, 1));
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   /* A long word breaks rather than push the page sideways under a large text size or page zoom. */
   overflow-wrap: anywhere;
+}
+.biz-root .font-extrabold,
+.biz-root .font-black {
+  font-weight: 700;
 }
 /* iPhone zooms the page into any field under 16px when it is tapped, and stays zoomed (the
    owner's screens, 2026-10-25: the whole app 3x larger and scrolling sideways). Every field,

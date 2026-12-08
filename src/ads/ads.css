@@ -218,10 +218,14 @@ body {
   background: var(--ads-bg);
   color: var(--ads-text);
   font-family: var(--font-ads);
-  font-size: calc(14px * var(--a11y-text, 1));
-  line-height: 1.45;
+  font-size: calc(var(--type-body-size, 16) * 1px * var(--a11y-text, 1));
+  line-height: calc(var(--type-body-leading, 1.5) * var(--a11y-leading, 1));
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+}
+.ads-root .font-extrabold,
+.ads-root .font-black {
+  font-weight: 700;
 }
 
 @layer components {

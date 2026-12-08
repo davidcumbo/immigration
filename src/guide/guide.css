@@ -149,7 +149,7 @@
   width: max-content;
   /* Every size follows Acessibilidade › Visão › Tamanho do texto (index.css, --a11y-text). */
   font-size: calc(15px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.32;
   opacity: 0;
   transition: opacity 0.3s ease 0.12s;
@@ -177,7 +177,7 @@
 .guide-bubble--cloud .guide-bubble-meta { justify-content: center; gap: 16px; }
 .guide-bubble-tag {
   font-size: calc(11px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.72;

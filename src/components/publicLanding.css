@@ -217,7 +217,7 @@
 }
 :is(#root, body) .landing .landing-stamp-small {
   font-size: calc(7 * var(--u));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.1;
   letter-spacing: 0.32em;
   /* The tracking adds space after the last letter too; this centres the word optically. */
@@ -225,7 +225,7 @@
 }
 :is(#root, body) .landing .landing-stamp-big {
   font-size: calc(12.5 * var(--u));
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.05;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -243,7 +243,7 @@
 :is(#root, body) .landing .landing-stamp-arc {
   fill: currentColor;
   font-size: calc(12.5px * var(--a11y-text, 1));
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 1.2px;
 }
 :is(#root, body) .landing .landing-stamp-arc--small { font-size: calc(8.5px * var(--a11y-text, 1)); letter-spacing: 1.5px; }
@@ -275,12 +275,12 @@
   line-height: 1;
   letter-spacing: 0.04em;
 }
-:is(#root, body) .landing .landing-ticket-route b { font-weight: 900; }
+:is(#root, body) .landing .landing-ticket-route b { font-weight: 700; }
 :is(#root, body) .landing .landing-ticket-route svg { width: calc(11 * var(--u)); height: calc(11 * var(--u)); }
 :is(#root, body) .landing .landing-ticket-label {
   color: #52525a;
   font-size: calc(6 * var(--u));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: 0.16em;
   text-transform: uppercase;

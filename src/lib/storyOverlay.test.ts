@@ -130,8 +130,8 @@ describe('storyTextPaint', () => {
 
 describe('fonts', () => {
   it('uses one face in the DOM editor and on the canvas', () => {
-    expect(storyTextCanvasFont(30)).toBe('600 30px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif');
-    expect(storyTextCssFont(30)).toBe(`600 30px/${STORY_TEXT_LINE_HEIGHT} system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`);
+    expect(storyTextCanvasFont(30)).toBe('600 30px Inter, ui-sans-serif, system-ui, sans-serif');
+    expect(storyTextCssFont(30)).toBe(`600 30px/${STORY_TEXT_LINE_HEIGHT} Inter, ui-sans-serif, system-ui, sans-serif`);
   });
 });
 

@@ -479,7 +479,7 @@
   .story-ed-choice:hover { background: var(--lg-disc-press); }
 }
 /* Black and bold on the blue (AGENTS.md). */
-.story-ed-choice--primary { color: #000000; background: var(--color-accent); font-weight: 800; }
+.story-ed-choice--primary { color: #000000; background: var(--color-accent); font-weight: 700; }
 @media (hover: hover) {
   .story-ed-choice--primary:hover { background: var(--color-accent-hover); }
 }
@@ -680,7 +680,7 @@
   height: 22px;
   border-radius: 5px;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 .story-ed-style-mark[data-style="box"] { color: #000000; background: #ffffff; }
