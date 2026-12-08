@@ -25,7 +25,7 @@ export function extractExternalVideoUrl(text: string): string | null {
   return match ? match[0] : null;
 }
 
-type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln' | 'ibinda' | 'umb';
+type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln' | 'ibinda' | 'umb' | 'zu';
 
 type RelativeTimePack = {
   justNow: string;
@@ -130,11 +130,25 @@ const relativeTimeUnits: Record<RelativeTimeLanguage, RelativeTimePack> = {
       return n === 1 ? 'Ulima 1' : `Kwapita ${n} alima`;
     },
   },
+  // isiZulu — PanSALB orthography, urban South African digital.
+  zu: {
+    justNow: 'Khona manje',
+    second: (n) => `${n} s`,
+    minute: (n) => `${n} min`,
+    hour: (n) => `${n} h`,
+    day: (n) => (n === 1 ? 'Izolo' : `${n} izinsuku ezedlule`),
+    week: (n) => (n === 1 ? 'Iviki eli-1 eledlule' : `${n} amaviki adlule`),
+    month: (n) => (n === 1 ? 'Inyanga eyi-1 edlule' : `${n} izinyanga ezedlule`),
+    year: (n) => {
+      if (n >= 5) return 'Kudala';
+      return n === 1 ? 'Unyaka owu-1 owedlule' : `${n} iminyaka edlule`;
+    },
+  },
 };
 
 /**
- * Relative timestamps for any UI language. Locales with a native pack (ln, ibinda)
- * use it; others map onto en/pt/fr/es/sw via the delivery catalogue.
+ * Relative timestamps for any UI language. Locales with a native pack
+ * (ln, ibinda, umb, zu) use it; others map onto en/pt/fr/es/sw via delivery.
  */
 export function formatRelativeTime(timestamp: string | Date, language: string = 'pt'): string {
   const date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;

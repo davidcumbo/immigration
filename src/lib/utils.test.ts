@@ -79,8 +79,18 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'umb')).toBe('Kwapita 3 oloneke');
   });
 
+  it('uses a native isiZulu pack (PanSALB digital) with digits', () => {
+    const recent = new Date(Date.now() - 5_000).toISOString();
+    expect(formatRelativeTime(recent, 'zu')).toBe('Khona manje');
+    expect(formatRelativeTime(new Date(Date.now() - 25_000).toISOString(), 'zu')).toBe('25 s');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 60_000).toISOString(), 'zu')).toBe('3 min');
+    expect(formatRelativeTime(new Date(Date.now() - 2 * 3_600_000).toISOString(), 'zu')).toBe('2 h');
+    expect(formatRelativeTime(new Date(Date.now() - 1 * 86_400_000).toISOString(), 'zu')).toBe('Izolo');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'zu')).toBe('3 izinsuku ezedlule');
+  });
+
   it('maps other African UI languages onto the delivery catalogue', () => {
     const recent = new Date(Date.now() - 5_000).toISOString();
-    expect(formatRelativeTime(recent, 'zu')).toBe('just now');
+    expect(formatRelativeTime(recent, 'ha')).toBe("à l'instant");
   });
 });
