@@ -12,16 +12,14 @@ import {
 describe('languageRegistry', () => {
   it('keeps product languages with complete dictionaries available', () => {
     expect(availableLanguageIds().sort()).toEqual(
-      ['ar', 'en', 'es', 'ff', 'fon', 'fr', 'ha', 'ibinda', 'kg', 'ln', 'om', 'pt', 'sw', 'umb', 'wo'].sort(),
+      ['ar', 'en', 'es', 'ff', 'fon', 'fr', 'ha', 'ibinda', 'kg', 'ln', 'om', 'pt', 'so', 'sw', 'ti', 'umb', 'wo', 'zgh', 'zu'].sort(),
     );
   });
 
-  it('keeps remaining African locales planned until their dictionaries ship', () => {
-    for (const id of ['ti', 'so', 'zu', 'zgh']) {
-      const entry = getLanguageEntry(id);
-      expect(entry, id).toBeTruthy();
-      expect(entry!.availability).not.toBe('available');
-      expect(isAvailableLanguage(id)).toBe(false);
+  it('marks every registry language available once dictionaries ship', () => {
+    for (const entry of LANGUAGE_REGISTRY) {
+      expect(entry.availability, entry.id).toBe('available');
+      expect(isAvailableLanguage(entry.id)).toBe(true);
     }
   });
 

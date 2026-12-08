@@ -56,12 +56,12 @@ export const LANGUAGE_REGISTRY: readonly LanguageRegistryEntry[] = [
   { id: 'ha', nativeName: 'Hausa', englishName: 'Hausa', direction: 'ltr', availability: 'available', intlTag: 'ha', version: '1' },
   { id: 'fon', nativeName: 'Fon', englishName: 'Fon', direction: 'ltr', availability: 'available', intlTag: 'fon', version: '1' },
   { id: 'om', nativeName: 'Afaan Oromoo', englishName: 'Oromo', direction: 'ltr', availability: 'available', intlTag: 'om', version: '1' },
-  { id: 'ti', nativeName: 'ትግርኛ', englishName: 'Tigrinya', direction: 'ltr', availability: 'planned', intlTag: 'ti', version: '0' },
-  { id: 'so', nativeName: 'Soomaali', englishName: 'Somali', direction: 'ltr', availability: 'planned', intlTag: 'so', version: '0' },
-  { id: 'zu', nativeName: 'isiZulu', englishName: 'Zulu', direction: 'ltr', availability: 'planned', intlTag: 'zu', version: '0' },
+  { id: 'ti', nativeName: 'ትግርኛ', englishName: 'Tigrinya', direction: 'ltr', availability: 'available', intlTag: 'ti', version: '1' },
+  { id: 'so', nativeName: 'Soomaali', englishName: 'Somali', direction: 'ltr', availability: 'available', intlTag: 'so', version: '1' },
+  { id: 'zu', nativeName: 'isiZulu', englishName: 'Zulu', direction: 'ltr', availability: 'available', intlTag: 'zu', version: '1' },
   { id: 'wo', nativeName: 'Wolof', englishName: 'Wolof', direction: 'ltr', availability: 'available', intlTag: 'wo', version: '1' },
   { id: 'ff', nativeName: 'Fulfulde', englishName: 'Fulfulde', direction: 'ltr', availability: 'available', intlTag: 'ff', version: '1' },
-  { id: 'zgh', nativeName: 'ⵜⴰⵎⴰⵣⵉⵖⵜ', englishName: 'Tamazight', direction: 'ltr', availability: 'planned', intlTag: 'zgh', version: '0' },
+  { id: 'zgh', nativeName: 'ⵜⴰⵎⴰⵣⵉⵖⵜ', englishName: 'Tamazight', direction: 'ltr', availability: 'available', intlTag: 'zgh', version: '1' },
   { id: 'ar', nativeName: 'العربية', englishName: 'Arabic', direction: 'rtl', availability: 'available', intlTag: 'ar', version: '1' },
 ] as const;
 
