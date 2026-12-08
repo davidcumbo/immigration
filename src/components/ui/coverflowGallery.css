@@ -244,11 +244,13 @@
   overflow: hidden;
   min-height: 100dvh;
 }
-/* Sticky host only — transparent. The liquid mode bar IS the top delimitation. */
+/*
+ * Host for the mode bar — in document flow only (never sticky/fixed).
+ * Sticky would paint the chrome over posts while scrolling; owner: não tapar um post.
+ */
 :is(#root, body) .home-feed-sheet-top {
-  position: sticky;
-  top: env(safe-area-inset-top, 0px);
-  z-index: 20;
+  position: relative;
+  z-index: 1;
   width: 100%;
   margin: 0;
   padding: 0;
@@ -256,11 +258,6 @@
   border: 0;
   border-radius: 0;
   overflow: visible;
-}
-@media (width >= 48rem) {
-  :is(#root, body) .home-feed-sheet-top {
-    top: calc(2rem + env(safe-area-inset-top, 0px));
-  }
 }
 :is(#root, body) .home-feed-sheet-handle {
   position: absolute;
@@ -275,8 +272,8 @@
   pointer-events: none;
 }
 /*
- * The mode bar keeps its liquid-glass style and sits flush at the sheet top —
- * its top corners ARE the sheet delimitation (same 22px). No black strip above it.
+ * Liquid-glass mode bar IS the sheet top delimitation (same 22px corners).
+ * In flow under the sheet curve — never layered over a post.
  */
 :is(#root, body) .ui-card.home-feed-mode-bar,
 :is(#root, body) .home-feed-mode-bar {

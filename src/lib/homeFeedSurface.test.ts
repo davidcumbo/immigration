@@ -101,7 +101,10 @@ describe('one Home shape before and after the data', () => {
     // Same liquid-glass bar — flush at sheet top with matching 22px corners (not restyled).
     expect(SHELL).toMatch(/modeBar: '[^']*home-feed-mode-bar[^']*ui-glass-float--liquid/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*rounded-full/);
-    // CSS: sheetTop is transparent host; the mode bar carries the 22px sheet corners.
+    expect(SHELL).not.toMatch(/modeBar: '[^']*\bsticky\b/);
+    // CSS: sheetTop is transparent in-flow host (never sticky — would cover posts).
+    expect(CSS).toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*relative/);
+    expect(CSS).not.toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*sticky/);
     expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?background:\s*transparent/);
     expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
   });
