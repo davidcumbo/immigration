@@ -279,18 +279,16 @@
 /* A soft rosy lift under the cards: no glow, no colour band — the card's own shadow, tinted. */
 :root[data-mode="pink"] body .ui-card:not(.ui-glass-float--liquid) { box-shadow: 0 4px 14px rgba(179, 32, 95, 0.08); }
 :root[data-mode="pink"] ::selection { background: #F9B8D4; color: #4A1030; }
-/* Home's stories band (HomeFeedShell) is the page's own background in the light looks — Claro and Pink —
-   like every header bar there, not the black band of the dark looks, which hid the rail's first rows
-   (the owner, 2026-11-07: Pink first, then "Sim, deve ser como o fundo Pink" for Claro). */
-:root[data-theme="light"] .home-stories-band { background: var(--color-background); }
-/* What the band holds was drawn for black: its empty notice and the loading cards take the look's ink. */
-:root[data-theme="light"] .home-stories-empty > div:first-child {
+/* Home's stories band is white in every look (owner, 2026-12-08). Empty notice + skeleton
+   cards use the look's ink so they read on white (not the old dark-band lettering). */
+.home-stories-band { background: #ffffff; }
+.home-stories-empty > div:first-child {
   color: var(--color-foreground);
   background: var(--color-surface-2);
   border-color: var(--color-border);
 }
-:root[data-theme="light"] .home-stories-empty > p { color: var(--color-muted-foreground); }
-:root[data-theme="light"] :is(#root, body) .cf-skeleton .cf-card { background: var(--color-surface-2); }
+.home-stories-empty > p { color: var(--color-muted-foreground); }
+:is(#root, body) .cf-skeleton .cf-card { background: var(--color-surface-2); }
 
 /* ── Preto e branco (owner, 2026-11-06: "nada tem cor", photos and videos included) ─────────────
    The dark theme with every colour removed by the browser itself: a grayscale filter on <html>,

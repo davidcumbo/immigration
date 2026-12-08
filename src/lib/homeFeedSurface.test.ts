@@ -97,6 +97,11 @@ describe('one Home shape before and after the data', () => {
     expect(SHELL).toContain('ui-glass-float--liquid');
   });
 
+  it('paints the stories carousel band white', () => {
+    expect(SHELL).toMatch(/home-stories-band[^"]*bg-white/);
+    expect(SHELL).not.toMatch(/home-stories-band[^"]*bg-black/);
+  });
+
   it('the stories gallery draws inside the shared frame, with the shared skeleton cards', () => {
     expect(COVERFLOW).toMatch(/<StoriesStripFrame\s+empty=\{ready && slides\.length === 0 && blockAnswer !== undefined\}\s+collapsed=\{idleCollapsed\}\s*>/);
     expect(COVERFLOW).toContain('<StoriesStripSkeletonCards />');

@@ -70,7 +70,7 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
 ] as const);
 
 /**
- * The stories gallery's frame: the full-width black band, and the column the cards sit in.
+ * The stories gallery's frame: the full-width white band, and the column the cards sit in.
  *
  * The band keeps its height while loading and while empty on purpose: it is part of the
  * Home layout (the rail's negative top margin is this height), so a band that collapsed
@@ -121,7 +121,7 @@ export function StoriesStripFrame({ children, empty = false, collapsed = false }
           (`overflow-x-clip`, App.tsx): no horizontal scrollbar. */}
       <div
         aria-hidden
-        className="home-stories-band absolute inset-y-0 right-0 left-0 md:-left-[100vw] md:-right-[100vw] bg-black border-b border-border"
+        className="home-stories-band absolute inset-y-0 right-0 left-0 md:-left-[100vw] md:-right-[100vw] bg-white border-b border-border"
       />
       {/* Contents sit in the very same box as the feed column below (HOME_FEED_LAYOUT), so the
           cards line up with the Texto/Vídeos bar rather than with the viewport's centre. */}
