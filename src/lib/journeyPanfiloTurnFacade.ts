@@ -3,11 +3,16 @@ import type { PendingTurn } from '../hooks/useAssistantTurn';
 import type { LoadedConversation } from '../hooks/useAssistantTurn';
 import type { AssistantEngine } from '../hooks/useAssistantTurn';
 import type { RefObject } from 'react';
+import type { AiLimitError } from './aiClient';
+import type { TurnFailure } from './assistantTurnRetry';
 
 export interface JourneyPanfiloTurnFacade {
   sending: boolean;
   awaitingFirstToken: boolean;
   loadFailed: boolean;
+  pending: PendingTurn | null;
+  failure: TurnFailure | null;
+  limitError: AiLimitError | null;
   engineRef: RefObject<AssistantEngine>;
   send: (pending: PendingTurn) => boolean;
   retry: () => void;
@@ -21,6 +26,9 @@ const IDLE: JourneyPanfiloTurnFacade = {
   sending: false,
   awaitingFirstToken: false,
   loadFailed: false,
+  pending: null,
+  failure: null,
+  limitError: null,
   engineRef: { current: 'unknown' },
   send: () => false,
   retry: () => undefined,

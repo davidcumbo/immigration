@@ -74,7 +74,7 @@ export function MentoringSessionCloseModal({
     try {
       if (!(await finishReview())) return;
       await confirmBookingCompletion(bookingId);
-      await invalidateScheduling(queryClient);
+      if (user?.id) await invalidateScheduling(queryClient, user.id);
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : t('mentoringSessionConfirmFailed'));

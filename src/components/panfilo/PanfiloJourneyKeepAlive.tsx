@@ -38,8 +38,8 @@ export function PanfiloJourneyKeepAlive() {
       maxTokens: 1536,
       reasoningEffort: 'low',
     }),
-    onLegacy: (pending) => {
-      void persistJourneyDiscoveryMessage(userId, 'user', pending.question.content);
+    onLegacy: async (pending) => {
+      await persistJourneyDiscoveryMessage(userId, 'user', pending.question.content);
     },
     afterAnswer: async (_messages: ChatBubble[], answer: string) => {
       await runJourneyPanfiloAfterAnswer(answer);
@@ -51,6 +51,9 @@ export function PanfiloJourneyKeepAlive() {
       sending: discoveryTurn.sending,
       awaitingFirstToken: discoveryTurn.awaitingFirstToken,
       loadFailed: discoveryTurn.loadFailed,
+      pending: discoveryTurn.pending,
+      failure: discoveryTurn.failure,
+      limitError: discoveryTurn.limitError,
       engineRef: discoveryTurn.engineRef,
       send: discoveryTurn.send,
       retry: discoveryTurn.retry,
