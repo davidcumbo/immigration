@@ -486,6 +486,7 @@ export function ProfilePage() {
       image: post.image_url,
       backgroundId: post.background_id,
       youtube_url: post.youtube_url,
+      audio_url: post.audio_url,
       slides: mapSlideRows(post.slides),
       poll: mapPollRow(post.poll),
       referencedArticle: mapReferencedArticle(post.referenced_article),

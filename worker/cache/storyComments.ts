@@ -19,6 +19,8 @@ export interface StoryCommentRow {
   parent_id: string | null;
   author_id: string;
   content: string;
+  /** Voice note under /media/audios/… when the comment is audio (optional for older rows). */
+  media_url?: string | null;
   created_at: string;
   likes_count: number;
   full_name: string | null;
@@ -28,10 +30,12 @@ export interface StoryCommentRow {
 function isStoryCommentRow(value: unknown): value is StoryCommentRow {
   if (typeof value !== 'object' || value === null) return false;
   const row = value as Record<string, unknown>;
+  const mediaOk = row.media_url === undefined || row.media_url === null || typeof row.media_url === 'string';
   return typeof row.id === 'string'
     && typeof row.author_id === 'string'
     && typeof row.content === 'string'
-    && typeof row.created_at === 'string';
+    && typeof row.created_at === 'string'
+    && mediaOk;
 }
 
 export function isStoryCommentRows(value: unknown): value is StoryCommentRow[] {

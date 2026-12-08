@@ -3526,6 +3526,8 @@ const wo: Record<string, string> = {
   "memberRemovedSuffix": "was removed ci the chat.",
   "errSendAudioPrefix": "Njuumte sending audio:",
   "voiceNoteTooLarge": "la note vocale est trop volumineuse (2 Mo maximum). Enregistrez-en une plus courte.",
+  "voiceNotePostHint": "Enregistre une note vocale (jusqu’à 2 minutes), la même limite que le chat du groupe.",
+  "optionalCaption": "Légende facultative…",
   "purchaseCompletePrefix": "🎉 Purchase complete! Yaw acquired",
   "simulatedDownloadPrefix": "💾 Simulated download u file:",
   "simulatedDownloadSuffix": "démarré avec succès.",

@@ -3541,6 +3541,8 @@ const am: Record<string, string> = {
   "memberRemovedSuffix": "ከውይይት ተወግዷል።",
   "errSendAudioPrefix": "ኦዲዮ በመላክ ስህተት፦",
   "voiceNoteTooLarge": "የድምፅ ማስታወሻ በጣም ትልቅ ነው (ከፍተኛ 2 MB)። አጭር ይቅሱ።",
+  "voiceNotePostHint": "የድምፅ ማስታወሻ ቅዱ (እስከ 2 ደቂቃ)፣ እንደ የቡድን ውይይት ገደብ።",
+  "optionalCaption": "አማራጭ መግለጫ…",
   "purchaseCompletePrefix": "🎉 ግዢ ተጠናቋል! ያገኙት",
   "simulatedDownloadPrefix": "💾 ፋይል አውርድ ማስመሰል፦",
   "simulatedDownloadSuffix": "በተሳካ ሁኔታ ተጀመረ።",

@@ -3526,6 +3526,8 @@ const so: Record<string, string> = {
   "memberRemovedSuffix": "Waxa laga saaray sheekada.",
   "errSendAudioPrefix": "Khalad ayaa dhacay markii la dirayay codka:",
   "voiceNoteTooLarge": "Fariinta codka ayaa aad u weyn (2 MB ugu badnaan). Duub mid ka gaaban.",
+  "voiceNotePostHint": "Record a voice note (up to 2 minutes), the same limit as group chat.",
+  "optionalCaption": "Optional caption…",
   "purchaseCompletePrefix": "🎉 Iibsigu wuu dhammaaday! Waxaad heshay",
   "simulatedDownloadPrefix": "💾 Soo dejinta la qiyaasay ee faylka:",
   "simulatedDownloadSuffix": "si guul leh ayuu u bilaabmay.",

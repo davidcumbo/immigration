@@ -154,14 +154,20 @@ export interface CommentCreateResult {
  * optimistic-pending reconciliation; the Worker preserves it end to end.
  */
 export const commentApi = {
-  createOnPost: (id: string, postId: string, parentId: string | null, content: string) =>
-    authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, postId, parentId, content }),
-  createOnShort: (id: string, shortId: string, parentId: string | null, content: string) =>
-    authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, shortId, parentId, content }),
-  createOnStory: (id: string, storyId: string, parentId: string | null, content: string) =>
-    authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, storyId, parentId, content }),
+  createOnPost: (id: string, postId: string, parentId: string | null, content: string, mediaUrl?: string) =>
+    authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, postId, parentId, content, ...(mediaUrl ? { mediaUrl } : {}) }),
+  createOnShort: (id: string, shortId: string, parentId: string | null, content: string, mediaUrl?: string) =>
+    authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, shortId, parentId, content, ...(mediaUrl ? { mediaUrl } : {}) }),
+  createOnStory: (id: string, storyId: string, parentId: string | null, content: string, mediaUrl?: string) =>
+    authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, storyId, parentId, content, ...(mediaUrl ? { mediaUrl } : {}) }),
   deleteOnPostOrShort: (commentId: string) =>
     authedWorkerPost<{ success: true }>('/api/social/comment-delete', { commentId }),
+};
+
+/** Worker-mediated audio post — voice note on /media/audios/{userId}/… (same caps as group chat). */
+export const audioPostApi = {
+  create: (intent: { id?: string; audioUrl: string; content?: string }) =>
+    authedWorkerPost<{ success: true; id: string; created_at: string }>('/api/social/audio-post', intent),
 };
 
 export interface MessageSendResult {

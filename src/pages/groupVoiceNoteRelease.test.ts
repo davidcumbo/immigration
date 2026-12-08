@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 
 /**
- * A voice note in a group holds the member's microphone from the first tap until it is stopped.
- * Leaving the page while it was recording or paused used to keep the tracks live — the browser's
+ * A voice note holds the member's microphone from the first tap until it is stopped.
+ * Leaving the host while recording or paused used to keep the tracks live — the browser's
  * recording indicator stayed on with nobody looking — and every finished recording's blob URL
- * outlived the page. There is no component-rendering harness here (see readSource), so the
- * release is checked in the page's own code: where it sits, and what it does, in order.
+ * outlived the page. Release lives in `useVoiceNoteRecorder` (shared by group chat, comments,
+ * audio posts); the group page must use that hook and never start its own MediaRecorder.
  */
+const HOOK = readSource('src/hooks/useVoiceNoteRecorder.ts');
 const PAGE = readSource('src/pages/ChatGroupPage.tsx');
 const COMPONENT = PAGE.slice(PAGE.indexOf('export function ChatGroupPage()'));
 
@@ -20,23 +21,28 @@ function block(source: string, start: string, end: string): string {
 }
 
 describe('group voice notes — the microphone never outlives the page', () => {
-  it('releases on unmount, from an effect that runs before the page can return anything', () => {
-    // Hooks below an early return are skipped on that render, so the release must come first.
-    // Both shapes: "  if (x) return …" and "  if (x) {\n    return …".
-    const firstReturn = COMPONENT.search(/^ {2}(?:if \([^\n]*\) (?:\{\n {4})?)?return\b/m);
+  it('ChatGroupPage uses the shared recorder hook (no local MediaRecorder)', () => {
+    expect(COMPONENT).toContain('useVoiceNoteRecorder');
+    expect(COMPONENT).toContain('uploadVoiceNote');
+    expect(COMPONENT).not.toContain('new MediaRecorder(');
+    expect(COMPONENT).not.toContain('requestUserMedia({ audio: true })');
+  });
+
+  it('hook releases on unmount, from an effect that runs before any early return', () => {
+    const hookBody = HOOK.slice(HOOK.indexOf('export function useVoiceNoteRecorder'));
+    const firstReturn = hookBody.search(/^ {2}(?:if \([^\n]*\) (?:\{\n {4})?)?return\b/m);
     expect(firstReturn).toBeGreaterThan(-1);
-    for (const marker of ['pageMountedRef.current = false;', 'return () => URL.revokeObjectURL(audioUrl);']) {
-      const at = COMPONENT.indexOf(marker);
+    for (const marker of ['mountedRef.current = false;', 'return () => URL.revokeObjectURL(audioUrl);']) {
+      const at = hookBody.indexOf(marker);
       expect(at, marker).toBeGreaterThan(-1);
       expect(at, marker).toBeLessThan(firstReturn);
     }
   });
 
   it('stops the timer, the recorder and every track, with the stop handler detached first', () => {
-    const release = block(COMPONENT, 'pageMountedRef.current = false;', '}, []);');
+    const release = block(HOOK, 'mountedRef.current = false;', '}, []);');
     expect(release).toContain('clearInterval(timerRef.current)');
     expect(release).toContain('recorder.stream.getTracks().forEach((track) => track.stop());');
-    // Detached BEFORE stop(): a stop fired by the cleanup would otherwise create a blob URL nobody revokes.
     const detach = release.indexOf('recorder.onstop = null;');
     const stop = release.indexOf("if (recorder.state !== 'inactive') recorder.stop();");
     expect(detach).toBeGreaterThan(-1);
@@ -44,18 +50,25 @@ describe('group voice notes — the microphone never outlives the page', () => {
     expect(release.indexOf('recorder.stream.getTracks()')).toBeGreaterThan(stop);
   });
 
-  it('closes a microphone that was granted after the page was left, or that the recorder could not use', () => {
-    const start = block(COMPONENT, 'const startRecording = async () => {', 'const pauseRecording = () => {');
+  it('closes a microphone that was granted after the host was left, or that the recorder could not use', () => {
+    const start = block(HOOK, 'const startRecording = useCallback(async () => {', 'const pauseRecording = useCallback(() => {');
     const granted = start.indexOf('await requestUserMedia({ audio: true });');
-    const check = start.indexOf('if (!pageMountedRef.current) {');
+    const check = start.indexOf('if (!mountedRef.current) {');
     expect(granted).toBeGreaterThan(-1);
     expect(check).toBeGreaterThan(granted);
     expect(start.indexOf('stream.getTracks().forEach((track) => track.stop());', check)).toBeGreaterThan(check);
     expect(start.indexOf('new MediaRecorder(stream')).toBeGreaterThan(check);
-    expect(block(start, '} catch (err) {', "addToast(t('toastErrMicrophone')")).toContain('stream?.getTracks().forEach((track) => track.stop());');
+    expect(block(start, '} catch (err) {', 'onMicErrorRef.current?.()')).toContain('stream?.getTracks().forEach((track) => track.stop());');
   });
 
   it('revokes each preview URL once it is no longer the one shown, and on unmount', () => {
-    expect(COMPONENT).toMatch(/useEffect\(\(\) => \{\n\s+if \(!audioUrl\) return;\n\s+return \(\) => URL\.revokeObjectURL\(audioUrl\);\n\s+\}, \[audioUrl\]\);/);
+    expect(HOOK).toMatch(/useEffect\(\(\) => \{\n\s+if \(!audioUrl\) return;\n\s+return \(\) => URL\.revokeObjectURL\(audioUrl\);\n\s+\}, \[audioUrl\]\);/);
+  });
+
+  it('keeps the group chat duration and size caps in the shared module', () => {
+    const caps = readSource('src/lib/voiceNote.ts');
+    expect(caps).toContain('VOICE_NOTE_MAX_SECONDS = 120');
+    expect(caps).toContain('VOICE_NOTE_MAX_BYTES = 2 * 1024 * 1024');
+    expect(caps).toContain("uploadToR2('audios'");
   });
 });

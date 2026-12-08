@@ -33,6 +33,8 @@ export type CommentNode = {
   author_id: string;
   parent_id: string | null;
   content: string;
+  /** Voice note URL under /media/audios/… when the comment is audio. */
+  media_url?: string | null;
   created_at: string;
   likes_count: number;
   dislikes_count: number;
@@ -52,6 +54,7 @@ export type CommentRowInput = {
   author_id: string;
   parent_id: string | null;
   content: string;
+  media_url?: string | null;
   created_at: string;
   likes_count?: number | null;
   dislikes_count?: number | null;
@@ -81,6 +84,7 @@ export function commentFromRow(
     author_id: row.author_id,
     parent_id: row.parent_id,
     content: row.content,
+    media_url: row.media_url ?? null,
     created_at: row.created_at,
     likes_count: row.likes_count || 0,
     dislikes_count: row.dislikes_count || 0,

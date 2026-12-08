@@ -3540,6 +3540,8 @@ const es: Record<string, string> = {
   "memberRemovedSuffix": "fue eliminado del chat.",
   "errSendAudioPrefix": "Error al enviar el audio:",
   "voiceNoteTooLarge": "la nota de voz es demasiado grande (máximo 2 MB). Graba una más corta.",
+  "voiceNotePostHint": "Graba una nota de voz (hasta 2 minutos), el mismo límite que el chat del grupo.",
+  "optionalCaption": "Leyenda opcional…",
   "purchaseCompletePrefix": "🎉 ¡Compra completada! Has adquirido",
   "simulatedDownloadPrefix": "💾 Descarga simulada del archivo:",
   "simulatedDownloadSuffix": "iniciada con éxito.",

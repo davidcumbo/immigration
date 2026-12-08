@@ -3526,6 +3526,8 @@ const ibinda: Record<string, string> = {
   "memberRemovedSuffix": "foi removido ya masolo ti me lunga.",
   "errSendAudioPrefix": "Difu ao tinda áudio:",
   "voiceNoteTooLarge": "a nota ya voz é demasiado grande (máximo 2 MB). Grava mosi dyaka curta.",
+  "voiceNotePostHint": "Grava uma nota de voz (até 2 minutos), o mesmo limite do chat do grupo.",
+  "optionalCaption": "Legenda opcional…",
   "purchaseCompletePrefix": "🎉 Compra concluíya! Adquiriu",
   "simulatedDownloadPrefix": "💾 Baka simulado ya arquivo:",
   "simulatedDownloadSuffix": "iniciado ti me lunga.",
