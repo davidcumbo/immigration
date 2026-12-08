@@ -15,7 +15,7 @@ import { LanguageMenuItems } from './LanguageSwitcher';
 import { useRouteTransition } from './motion';
 import { DashTabs } from '../dashboard/DashKit';
 import { AdvocaciaTabsNav } from './advocacia/AdvocaciaTabsNav';
-import { isBusinessNestedPage } from './nestedPage';
+import { hidesBusinessShellRail, hidesBusinessShellTopbar } from './nestedPage';
 
 /** The pages this member may open, by section (the database re-checks every action regardless). */
 function useNavGroups() {
@@ -338,7 +338,8 @@ export function BusinessShell({ children }: { children: ReactNode }) {
   const { t } = useBusinessT();
   const location = useLocation();
   const inAdvocacia = location.pathname.startsWith('/advocacia');
-  const hideShellTopbar = isBusinessNestedPage(location.pathname);
+  const hideShellTopbar = hidesBusinessShellTopbar(location.pathname);
+  const hideShellRail = hidesBusinessShellRail(location.pathname);
   const main = useRef<HTMLElement>(null);
   useRouteTransition(main, location.pathname);
   const [drawer, setDrawer] = useState(false);
@@ -369,12 +370,26 @@ export function BusinessShell({ children }: { children: ReactNode }) {
           </div>
         </header>
       )}
+      {/* Product pages keep the rail for nav; immersive object pages are page-chrome only. */}
       <div className="flex">
-        {!hideShellTopbar && <Rail />}
+        {!hideShellRail && <Rail />}
         <main ref={main} id="biz-main" className="biz-main mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7" tabIndex={-1}>
           {children}
         </main>
       </div>
+      {/* Phone menu when the visão-geral topbar is gone but the page is not immersive. */}
+      {hideShellTopbar && !hideShellRail && (
+        <button
+          type="button"
+          className="biz-icon-btn fixed bottom-4 left-4 z-40 shadow-lg lg:hidden"
+          style={{ background: 'var(--biz-surface)', border: '1px solid var(--biz-border)' }}
+          onClick={() => setDrawer(true)}
+          aria-label={t('shell.openMenu')}
+          data-testid="business-page-menu"
+        >
+          <Menu className="h-5 w-5" aria-hidden="true" />
+        </button>
+      )}
       <Dialog open={drawer} title={t('shell.menu')} onClose={closeDrawer} side>
         <PhoneMenuBody onNavigate={closeDrawer} inAdvocacia={inAdvocacia} />
       </Dialog>

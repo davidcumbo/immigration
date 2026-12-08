@@ -18,7 +18,7 @@ import { VERIFICATION_LABELS } from './format';
 import { useAdsT } from './i18n';
 import { LanguageMenuItems } from './LanguageSwitcher';
 import { RouteTransition } from './motion';
-import { isAdsNestedPage } from './nestedPage';
+import { hidesAdsShellSidebar, hidesAdsShellTopbar } from './nestedPage';
 
 // ── Breadcrumb: pages name the object they show (e.g. a campaign) ─────────────────────────
 const CrumbContext = createContext<(crumb: string | null) => void>(() => undefined);
@@ -403,14 +403,15 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
     if (account && section && !navVisible(section, account.role, isStaff)) navigate('/', { replace: true });
   }, [account, section, isStaff, navigate]);
 
-  const hideShellTopbar = isAdsNestedPage(location.pathname);
+  const hideShellTopbar = hidesAdsShellTopbar(location.pathname);
+  const hideShellSidebar = hidesAdsShellSidebar(location.pathname);
 
   return (
     <CrumbContext.Provider value={setCrumb}>
       <div className={`ads-root flex${hideShellTopbar ? ' ads-root--page-chrome' : ''}`} data-testid="ads-manager-shell">
         <a href="#ads-main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-ads-surface focus:px-3 focus:py-2">{t('shell.skip')}</a>
 
-        {!hideShellTopbar && (
+        {!hideShellSidebar && (
           <aside aria-label={t('shell.navAria')}
             className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-ads-border bg-ads-sidebar lg:flex ${collapsed ? 'w-16' : 'w-60'}`}>
             <div className={`flex h-14 shrink-0 items-center border-b border-ads-border ${collapsed ? 'justify-center' : 'px-4'}`}>
@@ -476,7 +477,7 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
           </main>
         </div>
 
-        {/* Mobile: monitoring-first tab bar; everything else is in the drawer. Hidden on nested object pages. */}
+        {/* Overview only: monitoring-first phone tab bar. Product pages use the drawer / sidebar. */}
         {!hideShellTopbar && (
           <nav aria-label={t('shell.shortcutsAria')} className="fixed inset-x-0 bottom-0 z-30 grid border-t border-ads-border bg-ads-sidebar lg:hidden" style={{ gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))` }}>
             {mobileTabs.map(({ to, label, icon: Icon }) => (
@@ -488,6 +489,19 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
               <MoreHorizontal className="h-5 w-5" aria-hidden="true" />{t('shell.more')}
             </button>
           </nav>
+        )}
+        {/* Product pages (not immersive): phone menu without the sticky Overview header. */}
+        {hideShellTopbar && !hideShellSidebar && (
+          <button
+            type="button"
+            className="ads-icon-btn fixed bottom-4 left-4 z-40 shadow-lg lg:hidden"
+            style={{ background: 'var(--ads-surface)', border: '1px solid var(--ads-border)' }}
+            onClick={() => setDrawer(true)}
+            aria-label={t('shell.openNav')}
+            data-testid="ads-page-menu"
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
         )}
       </div>
     </CrumbContext.Provider>
