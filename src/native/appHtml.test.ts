@@ -44,7 +44,9 @@ describe('the app document', () => {
     expect(html).toContain('<div id="root"></div>');
     expect(html).toContain('<script type="module" src="/src/main.tsx"></script>');
     expect(html).toContain('<title>');
-    expect(html).toContain('rel="preconnect" href="https://fonts.gstatic.com"');
+    // UI Inter is self-hosted via the CSS bundle — no Google Fonts preconnect.
+    expect(html).not.toContain('rel="preconnect" href="https://fonts.googleapis.com"');
+    expect(html).not.toContain('rel="preconnect" href="https://fonts.gstatic.com"');
     expect(html).toContain(`content="${APP_CONTENT_SECURITY_POLICY}"`);
   });
 

@@ -798,30 +798,26 @@ body[data-scroll-pinned] {
    Do not re-declare sizes here — that would fork the system. */
 
 
-/* Remove illegibly small one-off values left in older cards and mobile views.
-   Caption floor is 10px (micro scale). */
+/* Floor below the platform meta role (12px). Tiny one-offs never go unreadably small. */
 #root :where(
   .fs-6\.5,
   .fs-8\.5,
-  .fs-9
+  .fs-9,
+  .fs-10,
+  .fs-11
 ) {
-  font-size: calc(0.625rem * var(--a11y-text, 1)) !important;
-  line-height: calc(0.875rem * var(--a11y-text, 1) * var(--a11y-leading, 1)) !important;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)) !important;
+  line-height: calc(var(--type-meta-leading, 1.4) * var(--a11y-leading, 1)) !important;
 }
 
-/* 13px and 15px are the reference's own label and value sizes (surface.css: `.ui-field-label`,
-   `.ui-row-title`), and 45 field boxes and counters are written `fs-15` / `fs-13` (the scalable `text-[15px]` / `text-[13px]`, see `@utility fs-*`) on
-   purpose. This rule used to force both to 14px with !important — inside #root only, so the same
-   class rendered 14px in a screen and its nominal size in a portal — and the reference's sizes
-   never arrived. The size is no longer overridden.
-
-   The line-height is kept, deliberately: 20px is the reference's own rhythm for 15px text
-   (1.35 x 15 = 20.25), and it is what these elements have always had, so dropping the size
-   override changes the glyphs (+1px / -1px) and not the height of any row. Without it they
-   would inherit the document's 1.625 — measured: a 15px line in a portal, which has no such
-   rule, is 24.375px — and every 15px line inside #root would grow by about 4px. */
-#root :where(.fs-13, .fs-15) {
-  line-height: calc(1.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1)) !important;
+/* Legacy fs-13 / fs-15 → nearest scale roles (meta 12 / secondary 14). */
+#root :where(.fs-13) {
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)) !important;
+  line-height: calc(var(--type-meta-leading, 1.4) * var(--a11y-leading, 1)) !important;
+}
+#root :where(.fs-15) {
+  font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)) !important;
+  line-height: calc(var(--type-comment-leading, 1.45) * var(--a11y-leading, 1)) !important;
 }
 
 /* Theme-aware compact scrollbar. */
