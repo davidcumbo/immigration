@@ -71,4 +71,21 @@ describe('group voice notes — the microphone never outlives the page', () => {
     expect(caps).toContain('VOICE_NOTE_MAX_BYTES = 2 * 1024 * 1024');
     expect(caps).toContain("uploadToR2('audios'");
   });
+
+  it('CommentSection and CreatePostModal reuse the same hook and upload helper (no parallel stack)', () => {
+    for (const file of ['src/components/CommentSection.tsx', 'src/components/CreatePostModal.tsx'] as const) {
+      const src = readSource(file);
+      expect(src, file).toContain('useVoiceNoteRecorder');
+      expect(src, file).toContain('uploadVoiceNote');
+      expect(src, file).not.toContain('new MediaRecorder(');
+      expect(src, file).not.toContain("uploadToR2('audios'");
+    }
+  });
+
+  it('Worker audio upload ceiling matches the shared client 2 MB cap', () => {
+    const worker = readSource('worker/index.ts');
+    expect(worker).toContain('AUDIO_UPLOAD_MAX_BYTES = 2 * 1024 * 1024');
+    expect(worker).toContain('isOwnedVoiceNoteMediaUrl');
+    expect(worker).toContain('/api/social/audio-post');
+  });
 });
