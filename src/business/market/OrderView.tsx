@@ -110,14 +110,18 @@ export function OrderView() {
           </Card>
 
           <Card title={t('market.buyer')}>
-            <div className="flex items-center gap-3">
-              <Avatar name={buyerName} url={item.buyer?.avatar_url} size={40} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-bold text-biz-text">{buyerName}</p>
-                {item.buyer?.username && <p className="truncate text-xs text-biz-muted">@{item.buyer.username}</p>}
+            <div className="biz-action-row px-0 py-0">
+              <div className="biz-action-row-main flex min-w-0 items-center gap-3">
+                <Avatar name={buyerName} url={item.buyer?.avatar_url} size={40} />
+                <div className="min-w-0">
+                  <p className="font-bold text-biz-text">{buyerName}</p>
+                  {item.buyer?.username && <p className="text-xs text-biz-muted">@{item.buyer.username}</p>}
+                </div>
               </div>
-              {profileHref && <a className="biz-btn" href={safeExternalHref(profileHref)} target="_blank" rel="noopener noreferrer">{t('admin.viewProfile')}</a>}
-              {messageHref && <a className="biz-btn" href={safeExternalHref(messageHref)} target="_blank" rel="noopener noreferrer"><MessageSquare className="h-4 w-4" aria-hidden="true" />{t('admin.sendMessage')}</a>}
+              <div className="biz-action-row-actions">
+                {profileHref && <a className="biz-btn" href={safeExternalHref(profileHref)} target="_blank" rel="noopener noreferrer">{t('admin.viewProfile')}</a>}
+                {messageHref && <a className="biz-btn biz-btn--keep-label" href={safeExternalHref(messageHref)} target="_blank" rel="noopener noreferrer"><MessageSquare className="h-4 w-4" aria-hidden="true" />{t('admin.sendMessage')}</a>}
+              </div>
             </div>
           </Card>
 

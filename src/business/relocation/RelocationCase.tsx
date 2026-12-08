@@ -251,22 +251,24 @@ export function RelocationCase() {
           ) : (
             <ul className="divide-y divide-biz-border">
               {row.tasks.map((task) => (
-                <li key={task.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-sm font-bold ${task.status === 'done' ? 'text-biz-muted line-through' : 'text-biz-text'}`}>{task.title}</span>
+                <li key={task.id} className="biz-action-row">
+                  <span className="biz-action-row-main min-w-0">
+                    <span className={`block text-sm font-bold ${task.status === 'done' ? 'text-biz-muted line-through' : 'text-biz-text'}`}>{task.title}</span>
                     <span className="block text-xs text-biz-muted">
                       {task.due_date ? t('relocation.taskDueOn', { date: formatDate(task.due_date) }) : t('relocation.taskNoDue')}
                       {task.assignee?.name ? ` · ${task.assignee.name}` : ''}
                     </span>
                   </span>
-                  <TaskStatusBadge status={task.status} />
-                  {manage && !closed && (
-                    <span className="flex gap-1">
-                      {task.status !== 'done' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'done')}>{t('relocation.markDone')}</button>}
-                      {task.status === 'todo' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'in_progress')}>{t('relocation.markInProgress')}</button>}
-                      {task.status === 'done' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'todo')}>{t('relocation.markTodo')}</button>}
-                    </span>
-                  )}
+                  <div className="biz-action-row-actions items-center">
+                    <TaskStatusBadge status={task.status} />
+                    {manage && !closed && (
+                      <>
+                        {task.status !== 'done' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'done')}>{t('relocation.markDone')}</button>}
+                        {task.status === 'todo' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'in_progress')}>{t('relocation.markInProgress')}</button>}
+                        {task.status === 'done' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'todo')}>{t('relocation.markTodo')}</button>}
+                      </>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -345,22 +347,24 @@ export function RelocationCase() {
           ) : (
             <ul className="divide-y divide-biz-border">
               {row.tasks.map((task) => (
-                <li key={task.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-sm font-bold ${task.status === 'done' ? 'text-biz-muted line-through' : 'text-biz-text'}`}>{task.title}</span>
+                <li key={task.id} className="biz-action-row">
+                  <span className="biz-action-row-main min-w-0">
+                    <span className={`block text-sm font-bold ${task.status === 'done' ? 'text-biz-muted line-through' : 'text-biz-text'}`}>{task.title}</span>
                     <span className="block text-xs text-biz-muted">
                       {task.due_date ? t('relocation.taskDueOn', { date: formatDate(task.due_date) }) : t('relocation.taskNoDue')}
                       {task.assignee?.name ? ` · ${task.assignee.name}` : ''}
                     </span>
                   </span>
-                  <TaskStatusBadge status={task.status} />
-                  {manage && !closed && (
-                    <span className="flex gap-1">
-                      {task.status !== 'done' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'done')}>{t('relocation.markDone')}</button>}
-                      {task.status === 'todo' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'in_progress')}>{t('relocation.markInProgress')}</button>}
-                      {task.status === 'done' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'todo')}>{t('relocation.markTodo')}</button>}
-                    </span>
-                  )}
+                  <div className="biz-action-row-actions items-center">
+                    <TaskStatusBadge status={task.status} />
+                    {manage && !closed && (
+                      <>
+                        {task.status !== 'done' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'done')}>{t('relocation.markDone')}</button>}
+                        {task.status === 'todo' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'in_progress')}>{t('relocation.markInProgress')}</button>}
+                        {task.status === 'done' && <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void setTaskStatus(task.id, 'todo')}>{t('relocation.markTodo')}</button>}
+                      </>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

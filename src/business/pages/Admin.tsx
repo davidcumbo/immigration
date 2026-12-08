@@ -70,13 +70,13 @@ function SettingRow({ setting, canChange, onChanged }: { setting: Setting; canCh
   }
 
   return (
-    <li className="flex flex-col gap-2 px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="min-w-0">
-          <span className="block text-sm font-bold text-biz-text">{name}</span>
-          {!translated && setting.description && <span className="block text-xs text-biz-muted">{setting.description}</span>}
-          <span className="block font-mono fs-11 text-biz-muted">{setting.key}</span>
-        </span>
+    <li className="biz-action-row">
+      <span className="biz-action-row-main min-w-0">
+        <span className="block text-sm font-bold text-biz-text">{name}</span>
+        {!translated && setting.description && <span className="block text-xs text-biz-muted">{setting.description}</span>}
+        <span className="block font-mono fs-11 text-biz-muted">{setting.key}</span>
+      </span>
+      <div className="biz-action-row-actions">
         {typeof setting.value === 'boolean' ? (
           <button type="button" role="switch" aria-checked={setting.value} aria-label={name} disabled={!canChange || busy}
             onClick={() => void save(!setting.value)}
@@ -84,7 +84,7 @@ function SettingRow({ setting, canChange, onChanged }: { setting: Setting; canCh
             {setting.value ? t('admin.on') : t('admin.off')}
           </button>
         ) : typeof setting.value === 'number' ? (
-          <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const next = Number(draft); if (Number.isInteger(next) && next !== setting.value) void save(next); }}>
+          <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); const next = Number(draft); if (Number.isInteger(next) && next !== setting.value) void save(next); }}>
             <input className="biz-input w-24" type="number" inputMode="numeric" min={1} max={50} step={1} value={draft} disabled={!canChange || busy}
               aria-label={name} onChange={(e) => setDraft(e.target.value)} />
             {canChange && <button type="submit" className="biz-btn" disabled={busy || Number(draft) === setting.value}>{t('common.save')}</button>}

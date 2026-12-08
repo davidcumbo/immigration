@@ -131,11 +131,13 @@ export function Overview() {
             {attention.length === 0 ? <p className="text-sm text-ads-muted">{t('overview.nothingNeeded')}</p> : (
               <ul className="divide-y divide-ads-border">
                 {attention.map((item) => (
-                  <li key={item.key} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                    <span className="text-sm text-ads-text-2">{item.text}</span>
-                    <Link to={item.to} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-ads-accent-text hover:underline">
-                      {item.cta}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
+                  <li key={item.key} className="ads-action-row py-2.5 first:pt-0 last:pb-0">
+                    <span className="ads-action-row-main text-sm text-ads-text-2">{item.text}</span>
+                    <div className="ads-action-row-actions">
+                      <Link to={item.to} className="inline-flex items-center gap-1 text-sm font-semibold text-ads-accent-text hover:underline">
+                        {item.cta}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </div>
                   </li>
                 ))}
               </ul>

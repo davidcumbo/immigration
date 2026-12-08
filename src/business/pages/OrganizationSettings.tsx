@@ -183,9 +183,14 @@ function PageLinkCard({ org, onChanged }: { org: OrganizationDetail; onChanged()
   return (
     <Card title={t('settings.page')} description={t('settings.pageDescription')}>
       {org.page ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="flex items-center gap-2 text-sm font-bold text-biz-text"><Link2 className="h-4 w-4 text-biz-accent-text" aria-hidden="true" />{org.page.name ?? t('settings.untitledPage')}</span>
-          <button type="button" className="biz-btn" onClick={() => link(null)}>{t('settings.unlink')}</button>
+        <div className="biz-action-row px-0">
+          <span className="biz-action-row-main flex min-w-0 items-center gap-2 text-sm font-bold text-biz-text">
+            <Link2 className="h-4 w-4 shrink-0 text-biz-accent-text" aria-hidden="true" />
+            <span className="min-w-0">{org.page.name ?? t('settings.untitledPage')}</span>
+          </span>
+          <div className="biz-action-row-actions">
+            <button type="button" className="biz-btn" onClick={() => link(null)}>{t('settings.unlink')}</button>
+          </div>
         </div>
       ) : pages.data && pages.data.length > 0 ? (
         <div className="flex flex-wrap items-end gap-2">

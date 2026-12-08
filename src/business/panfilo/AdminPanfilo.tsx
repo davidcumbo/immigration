@@ -299,8 +299,8 @@ export function AdminPanfilo() {
           {plans.map((plan) => {
             const current = caps.find((cap) => cap.code === plan.ai_plan_code);
             return (
-              <li key={plan.code} className="flex flex-wrap items-center justify-between gap-3">
-                <span className="min-w-0">
+              <li key={plan.code} className="biz-action-row px-0">
+                <span className="biz-action-row-main min-w-0">
                   <span className="block text-sm font-bold text-biz-text">{plan.name}</span>
                   {current && (
                     <span className="block text-xs text-biz-muted">
@@ -308,10 +308,12 @@ export function AdminPanfilo() {
                     </span>
                   )}
                 </span>
-                <select className="biz-select w-auto" value={plan.ai_plan_code} disabled={!canChange} aria-label={t('admin.panfilo.capsFor', { name: plan.name })}
-                  onChange={(e) => void setCaps(plan.code, e.target.value)}>
-                  {caps.map((cap) => <option key={cap.code} value={cap.code}>{cap.name}</option>)}
-                </select>
+                <div className="biz-action-row-actions">
+                  <select className="biz-select w-full sm:w-auto" value={plan.ai_plan_code} disabled={!canChange} aria-label={t('admin.panfilo.capsFor', { name: plan.name })}
+                    onChange={(e) => void setCaps(plan.code, e.target.value)}>
+                    {caps.map((cap) => <option key={cap.code} value={cap.code}>{cap.name}</option>)}
+                  </select>
+                </div>
               </li>
             );
           })}
@@ -324,12 +326,16 @@ export function AdminPanfilo() {
         {packs.length === 0 ? <EmptyState title={t('panfilo.credits.noPacks')} /> : (
           <ul className="divide-y divide-biz-border">
             {packs.map((pack) => (
-              <li key={pack.code} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                <span className="min-w-0">
+              <li key={pack.code} className="biz-action-row px-0 py-2.5">
+                <span className="biz-action-row-main min-w-0">
                   <span className="block text-sm font-bold text-biz-text">{pack.name} {!pack.is_active && <span className="font-normal text-biz-muted">· {t('admin.plans.hidden')}</span>}</span>
                   <span className="block text-xs text-biz-muted">{t('panfilo.credits.packLine', { credits: formatCount(pack.credits) })} · {formatUsd(pack.price_cents)}</span>
                 </span>
-                {canChange && <button type="button" className="biz-btn" onClick={() => setEditing({ pack, isNew: false })}>{t('common.edit')}</button>}
+                {canChange && (
+                  <div className="biz-action-row-actions">
+                    <button type="button" className="biz-btn" onClick={() => setEditing({ pack, isNew: false })}>{t('common.edit')}</button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

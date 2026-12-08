@@ -182,9 +182,9 @@ function OffersList({ manage, onChanged }: { manage: boolean; onChanged(): void 
       ) : (
         <ul className="divide-y divide-biz-border">
           {offers.data.map((offer) => (
-            <li key={offer.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-bold text-biz-text">{offer.name}</p>
+            <li key={offer.id} className="biz-action-row">
+              <div className="biz-action-row-main min-w-0">
+                <p className="font-bold text-biz-text">{offer.name}</p>
                 <p className="text-xs text-biz-muted">
                   {t(`partners.category.${offer.category}`)}
                   {offer.price_cents != null && offer.currency ? ` · ${formatMoney(offer.price_cents, offer.currency)}` : ''}
@@ -193,19 +193,21 @@ function OffersList({ manage, onChanged }: { manage: boolean; onChanged(): void 
                 </p>
                 {offer.status === 'REJECTED' && offer.review_note && <p className="mt-1 text-xs text-biz-text-2">{t('partners.rejectedNote', { note: offer.review_note })}</p>}
               </div>
-              <span className="inline-flex shrink-0 rounded-full border border-biz-border-strong px-2 py-0.5 text-xs font-semibold text-biz-text-2">{offer.expired ? t('partners.offerStatus.EXPIRED') : t(`partners.offerStatus.${offer.status}`)}</span>
-              {manage && (
-                <div className="flex gap-1">
-                  <Link to={`/partners/offers/${offer.id}`} className="biz-icon-btn" aria-label={t('partners.editOffer', { name: offer.name })}><Pencil className="h-4 w-4" aria-hidden="true" /></Link>
-                  {offer.status === 'APPROVED' && (
-                    <button type="button" className="biz-icon-btn" onClick={() => void act(offer, 'pause')} aria-label={t('partners.pause', { name: offer.name })}><Pause className="h-4 w-4" aria-hidden="true" /></button>
-                  )}
-                  {offer.status === 'PAUSED' && offer.approved && (
-                    <button type="button" className="biz-icon-btn" onClick={() => void act(offer, 'resume')} aria-label={t('partners.resume', { name: offer.name })}><Play className="h-4 w-4" aria-hidden="true" /></button>
-                  )}
-                  <button type="button" className="biz-icon-btn" onClick={() => void act(offer, 'delete')} aria-label={t('partners.delete', { name: offer.name })}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
-                </div>
-              )}
+              <div className="biz-action-row-actions items-center">
+                <span className="inline-flex shrink-0 rounded-full border border-biz-border-strong px-2 py-0.5 text-xs font-semibold text-biz-text-2">{offer.expired ? t('partners.offerStatus.EXPIRED') : t(`partners.offerStatus.${offer.status}`)}</span>
+                {manage && (
+                  <span className="flex gap-1">
+                    <Link to={`/partners/offers/${offer.id}`} className="biz-icon-btn" aria-label={t('partners.editOffer', { name: offer.name })}><Pencil className="h-4 w-4" aria-hidden="true" /></Link>
+                    {offer.status === 'APPROVED' && (
+                      <button type="button" className="biz-icon-btn" onClick={() => void act(offer, 'pause')} aria-label={t('partners.pause', { name: offer.name })}><Pause className="h-4 w-4" aria-hidden="true" /></button>
+                    )}
+                    {offer.status === 'PAUSED' && offer.approved && (
+                      <button type="button" className="biz-icon-btn" onClick={() => void act(offer, 'resume')} aria-label={t('partners.resume', { name: offer.name })}><Play className="h-4 w-4" aria-hidden="true" /></button>
+                    )}
+                    <button type="button" className="biz-icon-btn" onClick={() => void act(offer, 'delete')} aria-label={t('partners.delete', { name: offer.name })}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+                  </span>
+                )}
+              </div>
             </li>
           ))}
         </ul>

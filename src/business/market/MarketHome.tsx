@@ -107,36 +107,38 @@ export function MarketHome() {
           ) : (
             <ul className="divide-y divide-biz-border">
               {visible.map((listing) => (
-                <li key={listing.id} className="flex items-center gap-3 px-4 py-3">
-                  <Link to={`/market/${listing.id}`} className="flex min-w-0 flex-1 items-center gap-3 hover:underline">
+                <li key={listing.id} className="biz-action-row">
+                  <Link to={`/market/${listing.id}`} className="biz-action-row-main flex min-w-0 items-center gap-3 hover:underline">
                     <ProductThumb url={listing.image} />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-bold text-biz-text">{listing.name}</span>
-                      <span className="block truncate text-xs text-biz-muted">
+                      <span className="block text-sm font-bold text-biz-text">{listing.name}</span>
+                      <span className="block text-xs text-biz-muted">
                         {listingPrice(listing)} · {stockLabel(listing.stock, t)} · {t('market.soldCount', { count: listing.sales_count })}
                         {listing.open_orders ? ` · ${t('market.openOrders', { count: listing.open_orders })}` : ''}
                         {listing.published_at ? ` · ${t('market.publishedOn', { date: formatDate(listing.published_at) })}` : ''}
                       </span>
                     </span>
                   </Link>
-                  <ListingStatusBadge status={listing.status} />
-                  {manage && listing.status !== 'archived' && (
-                    <div className="flex gap-1">
-                      {MARKET_LISTING_TRANSITIONS[listing.status].includes('active') && (listing.status !== 'sold_out' || listing.stock === null || listing.stock > 0) && (
-                        <button type="button" className="biz-icon-btn" disabled={busyId === listing.id} onClick={() => void setStatus(listing, 'active')} aria-label={t('market.publishName', { name: listing.name })} title={t('market.action.active')}>
-                          <Play className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      )}
-                      {listing.status === 'active' && (
-                        <button type="button" className="biz-icon-btn" disabled={busyId === listing.id} onClick={() => void setStatus(listing, 'paused')} aria-label={t('market.pauseName', { name: listing.name })} title={t('market.action.paused')}>
-                          <Pause className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      )}
-                      <Link to={`/market/${listing.id}/edit`} className="biz-icon-btn" aria-label={t('market.editName', { name: listing.name })} title={t('common.edit')}>
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  )}
+                  <div className="biz-action-row-actions items-center">
+                    <ListingStatusBadge status={listing.status} />
+                    {manage && listing.status !== 'archived' && (
+                      <span className="flex gap-1">
+                        {MARKET_LISTING_TRANSITIONS[listing.status].includes('active') && (listing.status !== 'sold_out' || listing.stock === null || listing.stock > 0) && (
+                          <button type="button" className="biz-icon-btn" disabled={busyId === listing.id} onClick={() => void setStatus(listing, 'active')} aria-label={t('market.publishName', { name: listing.name })} title={t('market.action.active')}>
+                            <Play className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        )}
+                        {listing.status === 'active' && (
+                          <button type="button" className="biz-icon-btn" disabled={busyId === listing.id} onClick={() => void setStatus(listing, 'paused')} aria-label={t('market.pauseName', { name: listing.name })} title={t('market.action.paused')}>
+                            <Pause className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        )}
+                        <Link to={`/market/${listing.id}/edit`} className="biz-icon-btn" aria-label={t('market.editName', { name: listing.name })} title={t('common.edit')}>
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                      </span>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
