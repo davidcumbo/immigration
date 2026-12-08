@@ -2,12 +2,15 @@ import { useEffect } from 'react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { streamChat } from '../../lib/aiClient';
-import { useAssistantTurn } from '../../hooks/useAssistantTurn';
+import { useAssistantTurn, type ChatBubble } from '../../hooks/useAssistantTurn';
 import { useAssistantProposals } from '../ai/AssistantProposals';
-import { discoveryFastSystemPromptFor, runJourneyPanfiloAfterAnswer } from '../../lib/journeyPanfiloBridge';
+import {
+  discoveryFastSystemPromptFor,
+  persistJourneyDiscoveryMessage,
+  runJourneyPanfiloAfterAnswer,
+} from '../../lib/journeyPanfiloBridge';
 import { useJourneyPanfiloMessages } from '../../lib/journeyPanfiloMessages';
 import { setJourneyPanfiloTurnFacade } from '../../lib/journeyPanfiloTurnFacade';
-import { supabase } from '../../lib/supabase';
 import { usePanfiloChatState } from '../../lib/activePanfiloChat';
 
 /**
@@ -22,12 +25,6 @@ export function PanfiloJourneyKeepAlive() {
   const assistantProposals = useAssistantProposals({ userId: user?.id });
   const userId = chat?.userId;
 
-  const persistDiscoveryMessage = async (role: 'user' | 'assistant', content: string) => {
-    if (!userId) return;
-    const { error } = await supabase.from('journey_discovery_messages').insert({ user_id: userId, role, content });
-    if (error) console.error('Error saving discovery message:', error);
-  };
-
   const discoveryTurn = useAssistantTurn({
     requestKey: 'journey-discovery:' + (userId ?? 'current-user'),
     kind: 'discovery',
@@ -41,7 +38,9 @@ export function PanfiloJourneyKeepAlive() {
       maxTokens: 1536,
       reasoningEffort: 'low',
     }),
-    onLegacy: (pending) => persistDiscoveryMessage('user', pending.question.content),
+    onLegacy: (pending) => {
+      void persistJourneyDiscoveryMessage(userId, 'user', pending.question.content);
+    },
     afterAnswer: async (_messages: ChatBubble[], answer: string) => {
       await runJourneyPanfiloAfterAnswer(answer);
     },

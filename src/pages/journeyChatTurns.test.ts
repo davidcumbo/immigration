@@ -69,7 +69,8 @@ describe('the Painel de Viagem chat', () => {
 
   it('takes the plan changes of a failed attempt back with it, and answers through /api/chat only where v2 is off', () => {
     expect(KEEPALIVE).toContain('proposals: assistantProposals,');
-    expect(KEEPALIVE).toContain("onLegacy: (pending) => persistDiscoveryMessage('user', pending.question.content),");
+    expect(KEEPALIVE).toContain('persistJourneyDiscoveryMessage');
+    expect(KEEPALIVE).not.toMatch(/supabase\.(from|rpc)\(/);
     expect(JOURNEY).toContain('registerJourneyPanfiloAfterAnswer');
   });
 });
