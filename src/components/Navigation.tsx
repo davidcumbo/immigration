@@ -35,15 +35,14 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Feed/Home only: hide-on-scroll-down / show-on-scroll-up. Shared with Feed's sticky
-  // mode bar (useHeaderScrollVisibility) so it can reclaim this header's 32px the moment
-  // the header hides. Every other route keeps its header put (profile / `.ui-bar`).
+  // Home-only guard if this Navbar is mounted on a phone. Phone Home is immersive and
+  // does not mount it (App.tsx); Feed's mode bar no longer tracks this value.
   const isNavVisible = useHeaderScrollVisibility();
 
-  // Home keeps the logo/icons bar on mobile. Every other route gets a minimal
-  // "← Page Name" header on mobile instead — see the mobile-only block below.
-  // Desktop is unaffected either way (its own "hidden md:flex" blocks). Search
-  // lives in Feed's mode bar / page lupas — not as a field in this site header.
+  // Home on a phone no longer mounts this Navbar (App.tsx immersive top) — stories
+  // + Feed mode bar are the top chrome. Desktop still shows the slim logo row.
+  // Other routes get a minimal "← Page Name" header on mobile — see below.
+  // Search lives in Feed's mode bar / page lupas — not as a field here.
   const isHome = location.pathname === '/';
   const pageTitleKey = getPageTitleKey(location.pathname);
   const mobilePageTitle = (pageTitleKey && t(pageTitleKey)) || location.pathname.split('/').filter(Boolean)[0] || '';

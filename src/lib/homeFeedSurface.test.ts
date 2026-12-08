@@ -104,7 +104,10 @@ describe('one Home shape before and after the data', () => {
     // its "no stories" message shows from `sm` up only.
     // Empty or idle-collapsed both shrink to the mode-bar height on a phone.
     expect(SHELL).toContain("const shrink = empty || collapsed;");
-    expect(SHELL).toContain("shrink ? 'h-[54px] sm:h-[172px]' : 'h-[140px] sm:h-[172px]'");
+    expect(SHELL).toContain("shrink");
+    expect(SHELL).toContain('h-[calc(54px+env(safe-area-inset-top))] sm:h-[172px]');
+    expect(SHELL).toContain('h-[calc(140px+env(safe-area-inset-top))] sm:h-[172px]');
+    expect(SHELL).toContain('pt-[env(safe-area-inset-top)] sm:pt-0');
     expect(COVERFLOW).toContain('className="home-stories-empty w-full h-full hidden sm:flex flex-col items-center justify-center gap-2 sm:gap-3"');
     expect(SHELL).toMatch(/<StoriesStripFrame>\s*<StoriesStripSkeletonCards \/>/);
   });

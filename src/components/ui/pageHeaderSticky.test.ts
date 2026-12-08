@@ -75,9 +75,12 @@ describe('page headers match profile level + sticky (except Feed)', () => {
     expect(read('src/pages/ProfessionalHub.tsx')).not.toMatch(/className="[^"]*overflow-x-hidden/);
   });
 
-  it('Feed keeps hide-on-scroll (exception); does not use PageHeader', () => {
+  it('Feed has no site PageHeader; phone Home is immersive (stories + mode bar)', () => {
     const feed = read('src/components/Feed.tsx');
-    expect(feed).toContain('useHeaderScrollVisibility');
+    const app = read('src/App.tsx');
     expect(feed).not.toContain('PageHeader');
+    expect(feed).not.toContain('useHeaderScrollVisibility');
+    expect(feed).toContain('MODE_BAR_TOP_WITHOUT_HEADER');
+    expect(app).toContain('isHomeRoute');
   });
 });

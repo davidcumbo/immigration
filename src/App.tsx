@@ -335,14 +335,14 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   // screen): like the auth screens it has no navigation bars around it.
   const isAuthPage = ['/auth', '/reset-password'].includes(location.pathname) ||
     (location.pathname === '/' && !session);
-  // Home shows the site header again, trimmed to just the logo/name
-  // (see Navigation.tsx's `isHome` branches) — Create Post/messages/notifications/
-  // avatar/search stay out of it, since Feed's own mode bar (Feed.tsx) already
-  // carries all of those.
+  // Home: no mobile site header — stories + Feed mode bar are the top chrome
+  // (owner: remove the cabeçalho; Create/search/messages live in the mode bar).
+  // Desktop still keeps the slim logo Navbar (immersive top hides it only on a phone).
   // A video session is a full-screen call: no bar, no rail, no dock — the same bare frame as
   // Shorts' canvas, and like the auth screens nothing floats over it either.
   const isCallRoute = /^\/session\/[^/]+$/.test(location.pathname);
   const hideNavbar = isAuthPage || isCallRoute;
+  const isHomeRoute = location.pathname === '/' && Boolean(session);
 
   const searchParams = new URLSearchParams(location.search);
   // Conversation chat open: DM thread, or a group/event topic room. The collapsed
@@ -374,7 +374,7 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   const isContactProfileRoute = isProfileSurfaceRoute || location.pathname === '/settings';
   // Destinos country page: capa goes to the top of the screen (mockup) — no mobile navbar strip above it.
   const isCountryDetailRoute = /^\/countries\/[^/]+$/i.test(location.pathname);
-  const isImmersiveTopRoute = isContactProfileRoute || isCountryDetailRoute;
+  const isImmersiveTopRoute = isContactProfileRoute || isCountryDetailRoute || isHomeRoute;
 
   return (
     <div className="min-h-screen bg-background relative overflow-x-clip">
