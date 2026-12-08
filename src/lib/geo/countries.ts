@@ -10,7 +10,7 @@
 
 import { officialGeoLanguage } from '../i18n/officialLanguageFallback';
 import { GEO_COUNTRIES } from './countries.generated';
-import { normalizeGeoText } from './cities';
+import { normalizeGeoText } from './normalize';
 import type { GeoContinent, GeoCountry, GeoLanguage } from './types';
 
 export const GEO_CONTINENTS: readonly GeoContinent[] = ['africa', 'america', 'asia', 'europe', 'oceania'];
