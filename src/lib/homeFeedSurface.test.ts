@@ -83,21 +83,26 @@ describe('one Home shape before and after the data', () => {
   const COVERFLOW = readSource('src/components/StoriesCoverflow.tsx');
 
   it('the feed builds its columns from the same layout the shell draws', () => {
-    for (const part of ['page', 'grid', 'column', 'columnInner', 'modeBar', 'modeBarRow', 'list', 'listInner', 'rail', 'railCard']) {
+    for (const part of ['stage', 'sheet', 'page', 'grid', 'column', 'columnInner', 'modeBar', 'modeBarRow', 'list', 'listInner', 'rail', 'railCard']) {
       expect(FEED, part).toContain(`HOME_FEED_LAYOUT.${part}`);
       expect(SHELL, part).toMatch(new RegExp(`\\b${part}: '`));
     }
   });
 
-  it('keeps stories above the feed and gives the mode bar the floating limited contour', () => {
-    // Stories stay at the top of Home (outside the reading column), then the mode bar.
-    expect(FEED.indexOf('<StoriesCoverflow />')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
-    // Same language as BottomNav: inset + capsule glass, not edge-flush on a phone.
-    expect(SHELL).toMatch(/modeBar: '[^']*mx-2[^']*rounded-full/);
+  it('keeps stories behind a country-style sheet with the mode bar flush on the top edge', () => {
+    // Stories behind the sheet (Destinos peek); mode bar glued to the sheet top radius.
+    expect(FEED.indexOf('<StoriesCoverflow />')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.sheet'));
+    expect(FEED.indexOf('HOME_FEED_LAYOUT.sheet')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
+    expect(FEED.indexOf('HOME_FEED_LAYOUT.modeBar')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.page'));
+    expect(SHELL).toContain("stage: 'home-feed-stage'");
+    expect(SHELL).toContain("sheet: 'home-feed-sheet'");
+    expect(SHELL).toContain('home-feed-sheet-handle');
+    expect(SHELL).toMatch(/modeBar: '[^']*home-feed-mode-bar[^']*w-full/);
     expect(SHELL).toContain('ui-glass-float--liquid');
+    expect(SHELL).not.toMatch(/modeBar: '[^']*mx-2[^']*rounded-full/);
   });
 
-  it('paints the stories carousel band white', () => {
+  it('paints the stories carousel band white behind the sheet', () => {
     expect(SHELL).toMatch(/home-stories-band[^"]*bg-white/);
     expect(SHELL).not.toMatch(/home-stories-band[^"]*bg-black/);
   });

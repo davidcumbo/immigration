@@ -55,7 +55,8 @@ describe('RouteShell', () => {
     // The Home Feed's full shape (HomeFeedShell): the stories band, the mode bar, the side rail.
     expect(home).toContain('h-[calc(140px+env(safe-area-inset-top))] sm:h-[172px]');
     expect(home).toContain('pt-[env(safe-area-inset-top)] sm:pt-0');
-    expect(home).toContain('mx-2 rounded-full');
+    expect(home).toContain('home-feed-mode-bar');
+    expect(home).toContain('home-feed-sheet');
     expect(home).toContain('feedTabText');
     expect(home).toContain('recommendedSpecialists');
     const landing = draw('/', false);

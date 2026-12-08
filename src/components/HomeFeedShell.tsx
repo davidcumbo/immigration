@@ -28,25 +28,23 @@ import './ui/coverflowGallery.css';
 
 /** Feed.tsx's grid, column and list containers. */
 export const HOME_FEED_LAYOUT = Object.freeze({
+  // Destinos country peek: stories behind, feed sheet overlapping with a 22px top radius.
+  stage: 'home-feed-stage',
+  sheet: 'home-feed-sheet',
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
-  page: 'max-w-6xl mx-auto px-1 sm:px-4 py-4 relative min-h-screen',
+  page: 'max-w-6xl mx-auto px-1 sm:px-4 pb-4 pt-3 relative min-h-screen',
   grid: 'grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen',
-  // -mt-16: the column is pulled 64 px up — the band's 48 px kept free of cards (StoriesStripFrame's pb-12)
-  // plus the page's own 16 px top padding (`page` py-4) — so the mode bar's top edge is the band's visible
-  // bottom: 6 px under the circles, as the header is 6 px above them (the owner, 2026-11-06: "muito próximo
-  // do círculo como está o cabeçalho").
-  column: 'lg:col-span-8 space-y-6 w-full relative z-10 -mt-16',
+  // Sheet already overlaps the carousel — no extra negative margin on the column.
+  column: 'lg:col-span-8 space-y-6 w-full relative z-10',
   // At least a screen tall: switching Texto/Vídeos on a stuck mode bar never shortens the page
   // under it (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  // Phone: same limited floating contour as BottomNav (`px-3` pill) — inset + capsule, not edge-flush.
-  // Desktop keeps the 480px reading column. Do not widen/flatten this without the owner's ask.
-  modeBar: 'ui-card ui-glass-float ui-glass-float--liquid sticky z-20 mx-2 rounded-full sm:mx-0 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300',
+  // Flush under the sheet's top radius (owner: colada à delimitação superior) — not a second inset pill.
+  modeBar: 'home-feed-mode-bar ui-card ui-glass-float ui-glass-float--liquid sticky z-20 w-full overflow-hidden transition-[top] duration-300',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
   listInner: 'relative z-10 flex flex-col gap-[14px]',
-  // -mt-[172px]: exactly the gallery's own height at `lg` (StoriesStripFrame: sm:h-[172px]).
-  rail: 'ui-rail lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[172px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar',
+  rail: 'ui-rail lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar',
   railCard: 'ui-card ui-card--padded ui-card--flush',
 });
 
@@ -70,18 +68,15 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
 ] as const);
 
 /**
- * The stories gallery's frame: the full-width white band, and the column the cards sit in.
+ * The stories gallery's frame: the full-width white band behind the feed sheet (Destinos
+ * country peek — carousel like the map, sheet overlapping with a 22px top radius).
  *
  * The band keeps its height while loading and while empty on purpose: it is part of the
- * Home layout (the rail's negative top margin is this height), so a band that collapsed
- * would drag the whole feed under the header.
+ * Home layout, so a band that collapsed would drag the whole feed under the status bar.
  *
- * Height = the centre circle (coverflowGallery.css `--cf-h`, 80 px on a phone, 112 px from `sm`) with only
- * 6 px above and below it — the carousel sits under the status bar (Home has no mobile site header)
- * and right over the mode bar (the owner, 2026-11-06: "muitíssimo próximo") — plus the 48 px at the
- * bottom that the feed column is pulled over (its mode bar sits on the band's lower edge):
- * 140 / 172, plus `env(safe-area-inset-top)` on a phone. Keep HOME_FEED_LAYOUT.rail's -mt
- * in step with the `sm` height.
+ * Height = the centre circle (coverflowGallery.css `--cf-h`, 80 px on a phone, 112 px from `sm`)
+ * with room above/below, plus `env(safe-area-inset-top)` on a phone: 140 / 172. The feed sheet
+ * overlaps the lower ~3.75rem so circles peek above the rounded sheet edge.
  *
  * Idle collapse (StoriesCoverflow): only while the feed is at the top, after a few quiet seconds
  * the populated strip takes the same heights as `empty` and fades the cards (`.home-stories-frame`);
@@ -91,10 +86,8 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
 export function StoriesStripFrame({ children, empty = false, collapsed = false }: {
   children: React.ReactNode;
   /**
-   * No stories to show: on a phone the band keeps only the 48 px the mode bar is pulled up over, plus 6 px
-   * so the bar sits 6 px under the header as it does under the circles (54 px), so Home opens on the bar and
-   * the posts (the owner, 2026-10-24); from `sm` it keeps its height,
-   * which the side rail's negative margin is measured against.
+   * No stories to show: on a phone the band keeps a short peek strip the sheet overlaps
+   * (54 px + safe-area); from `sm` it keeps the full strip height.
    */
   empty?: boolean;
   /**
@@ -121,17 +114,15 @@ export function StoriesStripFrame({ children, empty = false, collapsed = false }
           (`overflow-x-clip`, App.tsx): no horizontal scrollbar. */}
       <div
         aria-hidden
-        className="home-stories-band absolute inset-y-0 right-0 left-0 md:-left-[100vw] md:-right-[100vw] bg-white border-b border-border"
+        className="home-stories-band absolute inset-y-0 right-0 left-0 md:-left-[100vw] md:-right-[100vw] bg-white"
       />
       {/* Contents sit in the very same box as the feed column below (HOME_FEED_LAYOUT), so the
           cards line up with the Texto/Vídeos bar rather than with the viewport's centre. */}
       <div className="relative max-w-6xl mx-auto px-1 sm:px-4 h-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
-          {/* `cf-column` (coverflowGallery.css): the cards are clipped at this column's edges,
-              never under the side rail or past the screen. `pb-12` keeps the band's bottom 48 px
-              free for the feed's mode bar, pulled up over it (HOME_FEED_LAYOUT.column); the cards
-              sit centred above. */}
-          <div className="cf-column lg:col-span-8 w-full h-full relative pb-12">
+          {/* `cf-column` (coverflowGallery.css): cards clipped at column edges. No bottom pad —
+              the feed sheet overlaps the lower circles (country peek). */}
+          <div className="cf-column lg:col-span-8 w-full h-full relative">
             {children}
           </div>
         </div>
@@ -167,7 +158,11 @@ function StaticModeBar() {
   return (
     <nav
       aria-hidden="true"
-      className={cn(HOME_FEED_LAYOUT.modeBar, MODE_BAR_TOP_WITHOUT_HEADER, MODE_BAR_TOP_DESKTOP)}
+      className={cn(
+        HOME_FEED_LAYOUT.modeBar,
+        MODE_BAR_TOP_WITHOUT_HEADER,
+        MODE_BAR_TOP_DESKTOP,
+      )}
     >
       <div className={HOME_FEED_LAYOUT.modeBarRow}>
         <span className="ui-pill ui-pill--liquid ui-pill--primary flex-1">
@@ -214,23 +209,26 @@ export function HomeRailSkeleton() {
  */
 export function HomeFeedShell() {
   return (
-    <div data-static-shell="home-feed" aria-busy="true">
+    <div data-static-shell="home-feed" aria-busy="true" className={HOME_FEED_LAYOUT.stage}>
       <StoriesStripFrame>
         <StoriesStripSkeletonCards />
       </StoriesStripFrame>
-      <div className={HOME_FEED_LAYOUT.page}>
-        <div className={HOME_FEED_LAYOUT.grid}>
-          <div className={HOME_FEED_LAYOUT.column}>
-            <div className={HOME_FEED_LAYOUT.columnInner}>
-              <StaticModeBar />
-              <div className={HOME_FEED_LAYOUT.list}>
-                <div className={HOME_FEED_LAYOUT.listInner}>
-                  <FeedListSkeleton />
+      <div className={HOME_FEED_LAYOUT.sheet}>
+        <div className="home-feed-sheet-handle" aria-hidden />
+        <StaticModeBar />
+        <div className={HOME_FEED_LAYOUT.page}>
+          <div className={HOME_FEED_LAYOUT.grid}>
+            <div className={HOME_FEED_LAYOUT.column}>
+              <div className={HOME_FEED_LAYOUT.columnInner}>
+                <div className={HOME_FEED_LAYOUT.list}>
+                  <div className={HOME_FEED_LAYOUT.listInner}>
+                    <FeedListSkeleton />
+                  </div>
                 </div>
               </div>
             </div>
+            <HomeRailSkeleton />
           </div>
-          <HomeRailSkeleton />
         </div>
       </div>
     </div>
