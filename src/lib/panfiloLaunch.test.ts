@@ -66,14 +66,15 @@ describe('the Painel de Viagem receives them', () => {
     expect(page).toContain('if (launchHandled.current || loading || !profile || !user?.id || !discoveryHistoryReady) return;');
     expect(page).toContain("void handleUpdateProfile({ planning_stage: 'exploring' });");
     expect(page).toContain("navigate(`${location.pathname}${location.search}`, { replace: true, state: null });");
-    expect(page).toContain('setIsDiscoveryExpanded(true);');
+    expect(page).toContain('openPanfiloJourneyChat(user.id);');
     // Opened from the avatar and name there is no message: the chat opens full screen and nothing is sent.
     expect(page).toContain('openAssistant(launchMessage && !discoveryTurn.loadFailed ? launchMessage : undefined);');
     expect(page).toContain('setDiscoveryHistoryReady(true);');
   });
 
   it('is the chat from the first frame: open and full screen at once, and its own frame instead of the page\'s skeleton until the chat is there', () => {
-    expect(page.match(/useState\(launchRequested\)/g)).toHaveLength(2);
+    expect(page.match(/useState\(launchRequested\)/g)).toHaveLength(1);
+    expect(page).toContain('panfiloJourneyShowsStage(location.pathname)');
     const shell = page.indexOf('<PanfiloOpeningShell');
     const skeleton = page.indexOf('return <JourneySkeleton />;');
     expect(shell).toBeGreaterThan(-1);

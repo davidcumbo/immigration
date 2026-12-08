@@ -202,7 +202,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   const [inputMessage, setInputMessage] = useState('');
   // Index of the assistant message whose "select a document" picker is open.
   const [docPickerOpenFor, setDocPickerOpenFor] = useState<number | null>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(true);
   // Conversation Mode + Interlocutor toggles used to sit inline in the header
   // at all times, adding real height to it — now tucked behind a single
   // button that opens them in a modal instead.

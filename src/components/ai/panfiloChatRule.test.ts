@@ -17,11 +17,25 @@ function sourceFiles(dir: string): string[] {
 
 describe('every Panfilo.ai chat uses the shared chat interface', () => {
   it('a screen that runs a Panfilo.ai conversation draws it with PanfiloChat', () => {
-    const chats = sourceFiles(path.join(process.cwd(), 'src'))
+    const turnHosts = sourceFiles(path.join(process.cwd(), 'src'))
       .map((file) => path.relative(process.cwd(), file).split(path.sep).join('/'))
       .filter((file) => /useAssistantTurn\(/.test(readSource(file)));
-    expect(chats.sort()).toEqual(['src/components/journey/JourneyPrepTab.tsx', 'src/pages/MyJourneyPage.tsx']);
-    for (const file of chats) {
+    expect(turnHosts.sort()).toEqual([
+      'src/components/journey/JourneyPrepTab.tsx',
+      'src/components/panfilo/PanfiloJourneyKeepAlive.tsx',
+    ]);
+
+    // KeepAlive owns the turn so the chat outlives /my-journey; it must not invent a second UI.
+    const keepAlive = readSource('src/components/panfilo/PanfiloJourneyKeepAlive.tsx');
+    expect(keepAlive).not.toContain('<PanfiloComposer');
+    expect(keepAlive).not.toContain('<PanfiloChatHeader');
+
+    // The journey page still draws the shared chat while the keep-alive holds the turn.
+    const drawn = [
+      'src/components/journey/JourneyPrepTab.tsx',
+      'src/pages/MyJourneyPage.tsx',
+    ];
+    for (const file of drawn) {
       const source = readSource(file);
       for (const part of ['<PanfiloChatHeader', '<PanfiloAnswerHeader', '<PanfiloMessageActions', '<PanfiloComposer']) {
         expect(source, `${file} ${part}`).toContain(part);

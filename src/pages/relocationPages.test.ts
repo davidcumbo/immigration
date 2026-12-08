@@ -129,7 +129,7 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
 
   it('shows the proposals of the chat as cards the member confirms, and refreshes the tabs once one is applied', () => {
     // The chat's turns hand an answer's proposals to the cards once it is on screen whole; each card sits under its answer.
-    expect(JOURNEY_SOURCE).toContain('proposals: assistantProposals,');
+    expect(readSource('src/components/panfilo/PanfiloJourneyKeepAlive.tsx')).toContain('proposals: assistantProposals,');
     expect(JOURNEY_SOURCE).toContain('<AssistantProposalCards');
     expect(JOURNEY_SOURCE).toContain('void fetchData(user.id, { silent: true });');
     expect(JOURNEY_SOURCE).toContain('invalidateJourneyCache(user.id);');
@@ -198,7 +198,7 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
 
   it('keeps the chat of a member with a plan on the one conversation the exploring member has', () => {
     // No second chat card for a member with a plan: the discovery card is drawn for every stage.
-    expect(JOURNEY_SOURCE).toContain('{discoveryMessages.length > 0 && isDiscoveryChatOpen && (');
+    expect(JOURNEY_SOURCE).toContain('{discoveryMessages.length > 0 && isDiscoveryChatOpen && isDiscoveryExpanded && (');
     expect(JOURNEY_SOURCE).not.toContain("profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && isDiscoveryChatOpen");
     // The opening shown here is the one the server stores, picked from the same stage.
     expect(JOURNEY_SOURCE).toContain("profile?.planning_stage === 'exploring' ? discoveryOpeningFor(language) : getPanelOpening(language)");

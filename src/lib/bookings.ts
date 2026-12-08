@@ -44,6 +44,13 @@ export type BookingStatus =
 export type BookingViewerRole = 'customer' | 'specialist';
 export type BookingCancelledBy = 'customer' | 'specialist' | 'system';
 
+export type BookingNotCompletedReason =
+  | 'expired'
+  | 'admin_refused'
+  | 'specialist_no_show'
+  | 'customer_cancelled'
+  | 'other';
+
 /** What the server allows the viewer to do with a booking. The UI never works the rules out itself. */
 export interface BookingCan {
   cancel: boolean;
@@ -72,6 +79,9 @@ export interface BookingItem {
   cancelledBy: BookingCancelledBy | null;
   createdAt: string;
   decidedAt: string | null;
+  completionDueAt: string | null;
+  completionConfirmedAt: string | null;
+  notCompletedReason: BookingNotCompletedReason | null;
   viewerRole: BookingViewerRole;
   service: { id: string; title: string } | null;
   /** The quote this booking came from when Panfilo.ai negotiated it (Modo PANFILO.ai): the request's title stands in for a service's. */
@@ -131,6 +141,9 @@ const STATUSES = [
   'approved', 'rejected', 'cancelled', 'completed', 'not_completed',
 ] as const;
 const CANCELLED_BY = ['customer', 'specialist', 'system'] as const;
+const NOT_COMPLETED_REASONS = [
+  'expired', 'admin_refused', 'specialist_no_show', 'customer_cancelled', 'other',
+] as const;
 const VIEWER_ROLES = ['customer', 'specialist'] as const;
 const MENU_REASONS = ['own_service', 'unavailable', 'no_schedule'] as const;
 const SLOT_REASONS = ['unavailable', 'no_schedule'] as const;
@@ -205,6 +218,23 @@ export function parseBookingItem(raw: unknown): BookingItem {
   if (cancelledBy === undefined) throw wireShapeError(name, 'cancelled_by');
   if (!isWireInstant(raw.created_at)) throw wireShapeError(name, 'created_at');
   if (!isWireInstantOrNull(raw.decided_at)) throw wireShapeError(name, 'decided_at');
+  const completionDueAt = raw.completion_due_at === undefined
+    ? null
+  : isWireInstantOrNull(raw.completion_due_at)
+      ? raw.completion_due_at
+      : (() => { throw wireShapeError(name, 'completion_due_at'); })();
+  const completionConfirmedAt = raw.completion_confirmed_at === undefined
+    ? null
+    : isWireInstantOrNull(raw.completion_confirmed_at)
+      ? raw.completion_confirmed_at
+      : (() => { throw wireShapeError(name, 'completion_confirmed_at'); })();
+  const notCompletedReason = raw.not_completed_reason === undefined
+    ? null
+    : raw.not_completed_reason === null
+      ? null
+      : wireOneOf(NOT_COMPLETED_REASONS, raw.not_completed_reason) ?? (() => {
+          throw wireShapeError(name, 'not_completed_reason');
+        })();
   if (!viewerRole) throw wireShapeError(name, 'viewer_role');
   return {
     id: raw.id,
@@ -224,6 +254,9 @@ export function parseBookingItem(raw: unknown): BookingItem {
     cancelledBy,
     createdAt: raw.created_at,
     decidedAt: raw.decided_at,
+    completionDueAt,
+    completionConfirmedAt,
+    notCompletedReason,
     viewerRole,
     service: parseServiceRef(raw.service),
     panfilo: parsePanfiloRef(raw.panfilo),

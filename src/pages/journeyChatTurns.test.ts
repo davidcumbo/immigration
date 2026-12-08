@@ -12,14 +12,21 @@ function pageDataRead(source: string): string {
   return source.slice(start, source.indexOf(']);', start));
 }
 
+const KEEPALIVE = readSource('src/components/panfilo/PanfiloJourneyKeepAlive.tsx');
+
 describe('both journey chats run their turns through the one shared hook', () => {
-  it.each([['MyJourneyPage', JOURNEY], ['JourneyPrepTab', PREP]])('%s asks, retries and stops through useAssistantTurn, with the shared red row', (_name, source) => {
-    expect(source).toContain('useAssistantTurn({');
-    expect(source).toContain('<AssistantTurnNotice');
-    // No second copy of the turn: no stream call, no coordinator, no AbortError bookkeeping of its own.
-    expect(source).not.toContain('streamAssistantTurn(');
-    expect(source).not.toContain('startAiRequest');
-    expect(source).not.toContain('AssistantUnavailableError');
+  it('the Painel chat turn lives in the keep-alive host; the interview prep tab calls useAssistantTurn on the page', () => {
+    expect(JOURNEY).toContain('useJourneyPanfiloTurn');
+    expect(JOURNEY).not.toContain('useAssistantTurn({');
+    expect(KEEPALIVE).toContain('useAssistantTurn({');
+    expect(JOURNEY).toContain('<AssistantTurnNotice');
+    expect(PREP).toContain('useAssistantTurn({');
+    expect(PREP).toContain('<AssistantTurnNotice');
+    for (const source of [JOURNEY, PREP]) {
+      expect(source).not.toContain('streamAssistantTurn(');
+      expect(source).not.toContain('startAiRequest');
+      expect(source).not.toContain('AssistantUnavailableError');
+    }
   });
 
   it('never says a failed answer twice: the row, and no toast with the same failure', () => {
@@ -61,8 +68,10 @@ describe('the Painel de Viagem chat', () => {
   });
 
   it('takes the plan changes of a failed attempt back with it, and answers through /api/chat only where v2 is off', () => {
-    expect(JOURNEY).toContain('proposals: assistantProposals,');
-    expect(JOURNEY).toContain("onLegacy: (pending) => persistDiscoveryMessage('user', pending.question.content),");
+    expect(KEEPALIVE).toContain('proposals: assistantProposals,');
+    expect(KEEPALIVE).toContain('persistJourneyDiscoveryMessage');
+    expect(KEEPALIVE).not.toMatch(/supabase\.(from|rpc)\(/);
+    expect(JOURNEY).toContain('registerJourneyPanfiloAfterAnswer');
   });
 });
 

@@ -25,7 +25,6 @@ import { useHomeStripsGate } from '../hooks/useHomeStripsGate';
 import { useSessionBlocks } from '../hooks/useSessionBlocks';
 import { pickHomeStory, seenStoryIds } from '../lib/storySeen';
 import { useStoriesIdleCollapse } from '../hooks/useStoriesIdleCollapse';
-import { warmCanvasEntries } from '../lib/canvas/catalog';
 import { useAdInventory } from '../lib/ads/inventory';
 import { useAdViewer } from '../lib/ads/viewer';
 import type { AdSlotChoice } from '../lib/ads/types';
@@ -330,19 +329,14 @@ export function StoriesCoverflow() {
   }, [draw.clearance, blockAskedAt, checkNeeded, viewerId]);
   const activeStories = draw.shown;
 
-  // Warm catalog shards + prefetch full-tier bytes (CF immutable) before the lightbox opens.
-  useEffect(() => {
-    warmCanvasEntries(activeStories.map((story) => story.background_id), { tier: 'full' });
-  }, [activeStories]);
-
-  // What each card says: only the author's name, inside the circle (the owner, 2026-11-06: no avatar).
+  // Strip preview: author avatar only — story bytes load in StoryLightbox when opened.
   // STORIES ads sit among the cards so the carousel itself shows sponsored units (not only the lightbox).
   const slides: CoverflowSlide[] = useMemo(() => {
     const organic = activeStories
       .filter((story) => !!story.media_url)
       .map((story) => ({
         id: story.id,
-        src: story.media_url as string,
+        src: story.avatar_url ?? '',
         alt: t('storyAlt'),
         title: story.full_name || t('user'),
       }));
@@ -517,6 +511,7 @@ export function StoriesCoverflow() {
               onIndexChange={setActiveIndex}
               onSelect={openSlide}
               onSwipeUp={nextUnseen}
+              preloadOpening={false}
             />
           </div>
         )}

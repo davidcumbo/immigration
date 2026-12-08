@@ -19,25 +19,11 @@ import * as fin from '../lib/financeClient';
 import type {
   FinancialCategory, PricingPlan, BankAccount, RevenueSummary,
   CategoryBreakdownRow, RevenueTimeseriesPoint, RevenueByCurrencyRow, RevenueByEmployeeRow,
-  PaymentClaim, Currency,
+  PaymentClaim, Currency, FinanceRangeKey,
 } from '../lib/financeClient';
+import { AdminAdsRevenuePanel } from './AdminAdsRevenuePanel';
 
 type Section = 'overview' | 'pricing' | 'payments' | 'banks' | 'crypto' | 'employees' | 'settings';
-type RangeKey = 'today' | 'week' | 'month' | 'all';
-
-function rangeToDates(range: RangeKey): { from?: Date; to?: Date } {
-  const now = new Date();
-  if (range === 'today') return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate()) };
-  if (range === 'week') {
-    // The week starts on Monday, as the roster's weekly column does (date_trunc('week') in the database).
-    const d = new Date(now);
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    d.setHours(0, 0, 0, 0);
-    return { from: d };
-  }
-  if (range === 'month') return { from: new Date(now.getFullYear(), now.getMonth(), 1) };
-  return {};
-}
 
 /** The charts are drawn in the dashboard's variables (finance.css, dashboard.css), never in a colour of their own. */
 const CHART_AXIS = { stroke: 'var(--dash-muted)', fontSize: 12, tickLine: false, axisLine: false } as const;
@@ -73,7 +59,11 @@ const Placeholders: React.FC<{ blocks: ReadonlyArray<Block> }> = ({ blocks }) =>
 const SECTION_PLACEHOLDER: ReadonlyArray<Block> = [{ span: 12, height: 240 }];
 const OVERVIEW_PLACEHOLDER: ReadonlyArray<Block> = [
   { span: 3, height: 112 }, { span: 3, height: 112 }, { span: 3, height: 112 }, { span: 3, height: 112 },
-  { span: 8, height: 340 }, { span: 4, height: 340 }, { span: 6, height: 320 }, { span: 6, height: 320 },
+  { span: 8, height: 340 }, { span: 4, height: 340 },
+  { span: 12, height: 32 },
+  { span: 3, height: 112 }, { span: 3, height: 112 }, { span: 3, height: 112 }, { span: 3, height: 112 },
+  { span: 8, height: 340 }, { span: 4, height: 220 },
+  { span: 6, height: 320 }, { span: 6, height: 320 },
 ];
 
 /** Labelled figures on the right of a row; every row gives them the same width, so the columns line up. */
@@ -245,7 +235,7 @@ export const AdminFinancialDashboard: React.FC = () => {
 
 const OverviewSection: React.FC = () => {
   const { t } = useLanguage();
-  const [range, setRange] = useState<RangeKey>('month');
+  const [range, setRange] = useState<FinanceRangeKey>('month');
   const [summary, setSummary] = useState<RevenueSummary | null>(null);
   const [categories, setCategories] = useState<CategoryBreakdownRow[]>([]);
   const [timeseries, setTimeseries] = useState<RevenueTimeseriesPoint[]>([]);
@@ -256,12 +246,13 @@ const OverviewSection: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const { from, to } = rangeToDates(range);
+      const { from, to } = fin.financeRangeToDates(range);
       const seriesFrom = from ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const seriesTo = to ?? new Date();
       const [s, c, ts, cur, emp] = await Promise.all([
         fin.getRevenueSummary(from, to),
         fin.getCategoryBreakdown(from, to),
-        fin.getRevenueTimeseries(seriesFrom, new Date(), 'day'),
+        fin.getRevenueTimeseries(seriesFrom, seriesTo, 'day'),
         fin.getRevenueByCurrency(from, to),
         fin.getRevenueByEmployee(from, to, 10),
       ]);
@@ -278,7 +269,7 @@ const OverviewSection: React.FC = () => {
     gross: p.gross_usd, confirmed: p.confirmed_usd,
   })), [timeseries]);
 
-  const ranges = [['today', t('finRangeToday') || 'Hoje'], ['week', t('finRangeWeek') || 'Esta semana'], ['month', t('finRangeMonth') || 'Este mês'], ['all', t('finRangeAll') || 'Tudo']] as [RangeKey, string][];
+  const ranges = [['today', t('finRangeToday') || 'Hoje'], ['week', t('finRangeWeek') || 'Esta semana'], ['month', t('finRangeMonth') || 'Este mês'], ['all', t('finRangeAll') || 'Tudo']] as [FinanceRangeKey, string][];
 
   // The first card (the gross revenue) is the video's orange one: the main figure.
   const stats = [
@@ -362,7 +353,9 @@ const OverviewSection: React.FC = () => {
             )}
           </DashCard>
 
-          <DashCard span={6} index={6} title={t('finByCategory') || 'Por categoria'}>
+          <AdminAdsRevenuePanel range={range} showRangeTabs={false} startIndex={8} />
+
+          <DashCard span={6} index={14} title={t('finByCategory') || 'Por categoria'}>
             {categories.length === 0 ? (
               <p className="dash-empty">{t('finNoData') || 'Sem dados'}</p>
             ) : (
@@ -383,7 +376,7 @@ const OverviewSection: React.FC = () => {
             )}
           </DashCard>
 
-          <DashCard span={6} index={7} title={t('finTopEmployees') || 'Receita por colaborador'}>
+          <DashCard span={6} index={15} title={t('finTopEmployees') || 'Receita por colaborador'}>
             {byEmployee.length === 0 ? (
               <p className="dash-empty">{t('finNoData') || 'Sem dados'}</p>
             ) : (

@@ -138,6 +138,7 @@ import { advanceSourceRefresh, sourceFactUpsertForStaff, sourceFactsForStaff, so
 import { panfiloRuntimeStatusForStaff } from './panfilo/runtimeStatus';
 import { handleRuntimeMemberTool } from './panfilo/runtimeTools';
 import { runRuntimeBusinessRead } from './panfilo/runtimeBusinessTools';
+import { adsRevenueForStaff, parseAdsRevenueQuery } from './financeAdsRevenue';
 import { buildRpcRequest, callUserRpc, callUserSelect, shouldUseReplicaGet } from './supabaseRpc';
 import { handleSimilarTo, similarToDeps, SIMILAR_TO_ROUTE } from './similarTo';
 import { handleRecSuggest, recSuggestDeps, REC_SUGGEST_ROUTE } from './recSuggest';
@@ -3679,6 +3680,16 @@ async function handlePanfiloRuntimeStatus(request: Request, env: Env): Promise<R
   const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
   const outcome = await panfiloRuntimeStatusForStaff(env, (fn, args) => callUserRpc(fn, args ?? {}, token, env));
+  return json(outcome.body, outcome.status);
+}
+
+async function handleFinanceAdsRevenue(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserIdFresh(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const parsed = parseAdsRevenueQuery(new URL(request.url));
+  if ("error" in parsed) return json({ error: parsed.error }, 400);
+  const outcome = await adsRevenueForStaff(parsed, (fn, args) => callUserRpc(fn, args, token, env));
   return json(outcome.body, outcome.status);
 }
 
@@ -8021,6 +8032,9 @@ const handlers = {
       }
       if (pathname === "/api/admin/panfilo-runtime" && request.method === "GET") {
         return await handlePanfiloRuntimeStatus(request, env);
+      }
+      if (pathname === "/api/admin/finance/ads-revenue" && request.method === "GET") {
+        return await handleFinanceAdsRevenue(request, env);
       }
       if (pathname === "/api/internal/panfilo/tools" && request.method === "POST") {
         return await handleRuntimeMemberTool(request, env, async (name, args, memberToken, memberId, ctx) => {

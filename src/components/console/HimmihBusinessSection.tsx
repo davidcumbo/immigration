@@ -18,6 +18,7 @@ import {
   type HbRefusal, type HbResult,
 } from '../../lib/adminBusinessRequests';
 import { DashCard, DashTabs } from '../../dashboard/DashKit';
+import { AdminAdsRevenuePanel } from '../AdminAdsRevenuePanel';
 import { AdminProductTransfers } from '../AdminProductTransfers';
 import { AdminTransferEvidenceLegend, AdminTransferEvidenceRow, useAdminTransferEvidence } from '../TransferEvidence';
 
@@ -27,6 +28,7 @@ import { AdminTransferEvidenceLegend, AdminTransferEvidenceRow, useAdminTransfer
  * what waits counted on its pill:
  *   Pagamentos             the bank-transfer queue (AdminProductTransfers, as built for Financeiro, moved here unchanged)
  *   Confirmar depósitos    an Ads deposit is confirmed for the amount that ARRIVED, as Ads Manager asks it
+ *   Finanças               prepaid ads delivery revenue (same Worker figures as Financeiro overview)
  *   Organizações, Parceiros e ofertas, Campanhas, Anunciantes, Denúncias de anúncios
  * The administrator and workers holding 'himmih_business' open it. The database decides every read and decision
  * (20261107210000_console_business_requests.sql): a campaign that needs a senior reviewer and an ENTERPRISE verification
@@ -35,7 +37,7 @@ import { AdminTransferEvidenceLegend, AdminTransferEvidenceRow, useAdminTransfer
  * its links are never live: a reviewer opens them deliberately, by copying them.
  */
 
-type Sub = 'transfers' | 'deposits' | 'organizations' | 'partners' | 'campaigns' | 'advertisers' | 'reports';
+type Sub = 'transfers' | 'deposits' | 'finance' | 'organizations' | 'partners' | 'campaigns' | 'advertisers' | 'reports';
 
 function useDates() {
   const { language } = useLanguage();
@@ -483,6 +485,7 @@ export function HimmihBusinessSection({ isAdministrator }: { isAdministrator: bo
   const count = {
     transfers: transfers.data ? transfers.data.business_plans.length + transfers.data.business_credits.length + transfers.data.ads_deposits.length : 0,
     deposits: transfers.data?.ads_deposits.length ?? 0,
+    finance: 0,
     organizations: business.data?.verifications.length ?? 0,
     partners: business.data ? business.data.partners.length + business.data.offers.length : 0,
     campaigns: ads.data?.campaigns.length ?? 0,
@@ -493,6 +496,7 @@ export function HimmihBusinessSection({ isAdministrator }: { isAdministrator: bo
   const subs: { id: Sub; label: string; icon: typeof Wallet }[] = [
     { id: 'transfers', label: t('hbSubTransfers'), icon: Landmark },
     { id: 'deposits', label: t('hbSubDeposits'), icon: Wallet },
+    { id: 'finance', label: t('hbSubFinance'), icon: Megaphone },
     { id: 'organizations', label: t('hbSubOrganizations'), icon: Building2 },
     { id: 'partners', label: t('hbSubPartners'), icon: Handshake },
     { id: 'campaigns', label: t('hbSubCampaigns'), icon: Megaphone },
@@ -530,6 +534,8 @@ export function HimmihBusinessSection({ isAdministrator }: { isAdministrator: bo
           : transfers.isError ? <DashCard span={12}><p className="text-error text-xs font-semibold" role="alert">{t('hbLoadFailed')}</p></DashCard>
           : <DepositsSub deposits={transfers.data.ads_deposits} />
       )}
+
+      {sub === 'finance' && <AdminAdsRevenuePanel />}
 
       {sub === 'organizations' && businessBody((data) => (
         <ListCard title={t('hbSubOrganizations')} description={t('hbOrganizationsHint')} empty={data.verifications.length === 0}>

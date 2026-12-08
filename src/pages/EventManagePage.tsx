@@ -7,6 +7,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cityKey } from '../lib/communityPermissions';
+import { canMonetizeEvents } from '../lib/eventPermissions';
 import { useCommunityContributions, useCommunityEventParticipants } from '../hooks/queries/useCommunityManagement';
 import { formatMoney } from '../lib/money';
 import { fillCopy } from '../lib/bookingTime';
@@ -104,6 +105,7 @@ export function EventManagePage() {
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(savedForm);
   const setField = (key: keyof EditForm, value: string) => setDraft({ ...form, [key]: value });
 
+  const canMonetize = canMonetizeEvents(profile);
   const canManage = Boolean(event && (
     profile?.id === event.organizer_id
     || profile?.role === 'admin'
@@ -130,7 +132,7 @@ export function EventManagePage() {
     status: 'confirmed',
     limit: 200,
     offset: 0,
-  }, canManage && Boolean(id));
+  }, canManage && canMonetize && Boolean(id));
   const participantsQuery = useCommunityEventParticipants(canManage && id ? id : null, null);
   const participants = (participantsQuery.data ?? []).map((participant) => ({
     ...participant,
@@ -459,7 +461,7 @@ export function EventManagePage() {
                   placeholder={t('noParticipantLimit')}
                 />
               </UiField>
-              {event.contributions_enabled && (
+              {canMonetize && event.contributions_enabled && (
                 <UiField label={`${t('evContributionMinimum')}${event.contribution_currency ? ` (${event.contribution_currency})` : ''}`}>
                   <input
                     type="number"
@@ -524,7 +526,9 @@ export function EventManagePage() {
                         <span className="ui-list-main">
                           <Link to={`/profile/${p.user_id}`} className="ui-list-title text-inherit">{p.profiles?.full_name || p.profiles?.username}</Link>
                           <span className="ui-list-desc">{statusLabel(p.status)}</span>
-                          <span className="ui-list-desc">{t('cmContribAmount')}: {contributedAmount}</span>
+                          {canMonetize && event.contributions_enabled && (
+                            <span className="ui-list-desc">{t('cmContribAmount')}: {contributedAmount}</span>
+                          )}
                         </span>
                         {p.status === 'inscrito' && (
                           <button

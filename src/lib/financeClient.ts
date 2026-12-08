@@ -1,4 +1,6 @@
 import { supabase } from './supabase';
+import { freshAccessToken } from './freshAccessToken';
+import { platformUrl } from './platform';
 import { postgrestSearchTerm } from './textSecurity';
 
 // Client for the HIMMIH financial subsystem: pricing, the immutable ledger,
@@ -125,6 +127,39 @@ export interface RevenueTimeseriesPoint {
   gross_usd: number;
   confirmed_usd: number;
   charge_count: number;
+}
+
+export type FinanceRangeKey = 'today' | 'week' | 'month' | 'all';
+
+/** Maps the financial dashboard period tabs to RPC date bounds (week starts Monday). */
+export function financeRangeToDates(range: FinanceRangeKey): { from?: Date; to?: Date } {
+  const now = new Date();
+  if (range === 'today') return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate()) };
+  if (range === 'week') {
+    const d = new Date(now);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    d.setHours(0, 0, 0, 0);
+    return { from: d };
+  }
+  if (range === 'month') return { from: new Date(now.getFullYear(), now.getMonth(), 1) };
+  return {};
+}
+
+export interface AdsRevenueSummary {
+  spend_count: number;
+  spend_usd: number;
+  daily_usd: number;
+  weekly_usd: number;
+  monthly_usd: number;
+  total_usd: number;
+  account_count: number;
+  campaign_count: number;
+}
+
+export interface AdsRevenueTimeseriesPoint {
+  bucket: string;
+  spend_usd: number;
+  spend_count: number;
 }
 
 export interface RevenueByCurrencyRow {
@@ -574,6 +609,68 @@ export async function getRevenueByCurrency(from?: Date, to?: Date): Promise<Reve
 export async function getRevenueByEmployee(from?: Date, to?: Date, limit = 20): Promise<RevenueByEmployeeRow[]> {
   const { data, error } = await supabase.rpc('fin_revenue_by_employee', { p_from: from?.toISOString() ?? null, p_to: to?.toISOString() ?? null, p_limit: limit });
   return (unwrap(data as any[] | null, error) ?? []).map((r) => ({ ...r, approvals_count: Number(r.approvals_count), revenue_usd: Number(r.revenue_usd) }));
+}
+
+function mapAdsRevenueSummary(raw: Record<string, unknown> | null | undefined): AdsRevenueSummary {
+  return {
+    spend_count: Number(raw?.spend_count ?? 0),
+    spend_usd: Number(raw?.spend_usd ?? 0),
+    daily_usd: Number(raw?.daily_usd ?? 0),
+    weekly_usd: Number(raw?.weekly_usd ?? 0),
+    monthly_usd: Number(raw?.monthly_usd ?? 0),
+    total_usd: Number(raw?.total_usd ?? 0),
+    account_count: Number(raw?.account_count ?? 0),
+    campaign_count: Number(raw?.campaign_count ?? 0),
+  };
+}
+
+function mapAdsRevenueTimeseries(rows: unknown): AdsRevenueTimeseriesPoint[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((row) => {
+    const r = row as Record<string, unknown>;
+    return {
+      bucket: String(r.bucket),
+      spend_usd: Number(r.spend_usd),
+      spend_count: Number(r.spend_count),
+    };
+  });
+}
+
+/**
+ * Ads prepaid delivery figures for Financeiro. Goes through the Worker
+ * (`/api/admin/finance/ads-revenue`) so the browser direct-DB ceiling does not rise.
+ */
+export async function getAdsRevenueDashboard(
+  from: Date | undefined,
+  to: Date | undefined,
+  seriesFrom: Date,
+  seriesTo: Date,
+  bucket: 'hour' | 'day' | 'week' | 'month' = 'day',
+): Promise<{ summary: AdsRevenueSummary; timeseries: AdsRevenueTimeseriesPoint[] }> {
+  const token = await freshAccessToken();
+  if (!token) throw new Error('session');
+
+  const params = new URLSearchParams({
+    series_from: seriesFrom.toISOString(),
+    series_to: seriesTo.toISOString(),
+    bucket,
+  });
+  if (from) params.set('from', from.toISOString());
+  if (to) params.set('to', to.toISOString());
+
+  const response = await fetch(platformUrl(`/api/admin/finance/ads-revenue?${params}`), {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = await response.json().catch(() => null) as {
+    data?: { summary?: Record<string, unknown>; timeseries?: unknown };
+    error?: string;
+  } | null;
+  if (!response.ok || !body?.data) throw new Error(body?.error || 'unavailable');
+  return {
+    summary: mapAdsRevenueSummary(body.data.summary),
+    timeseries: mapAdsRevenueTimeseries(body.data.timeseries),
+  };
 }
 
 // --- Real payment notices toggle (§14) ---------------------------------------------------------

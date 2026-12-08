@@ -111,22 +111,15 @@ describe('Events page meetup photo cards', () => {
     expect(host.querySelector('[data-testid="events-completed-stack"]')).toBeNull();
   });
 
-  it('always ends the rail with Create your own meetup; leaders also get the header pill', async () => {
-    await open();
-    expect(host.querySelector('a.events-meetup-create')).toBeNull();
-    expect(host.querySelector('[data-testid="events-meetup-create-card"]')!.getAttribute('href')).toBe('/eventos/criar');
-    act(() => root.unmount());
-    root = createRoot(host);
-    mocks.profile = { id: 'u1', role: 'user', platform_role: 'leader' };
+  it('always ends the rail with Create your own meetup and shows the header pill when signed in', async () => {
     await open();
     const create = host.querySelector('a.events-meetup-create[href="/eventos/criar"]')!;
     expect(create.textContent).toContain('createEvent');
-    expect(host.querySelector('[data-testid="events-meetup-create-card"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="events-meetup-create-card"]')!.getAttribute('href')).toBe('/eventos/criar');
   });
 
-  it('says nothing matched, with a way to create one for a leader', async () => {
+  it('says nothing matched, with a way to create one for a signed-in member', async () => {
     mocks.rows = [];
-    mocks.profile = { id: 'u1', role: 'user', platform_role: 'leader' };
     await open();
     expect(host.querySelector('[data-testid="events-happening-rail"]')).toBeNull();
     expect(host.querySelector('.ui-card.ui-empty')!.textContent).toContain('noResultsForFilter');

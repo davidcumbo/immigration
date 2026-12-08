@@ -153,6 +153,14 @@ describe('the section in the console', () => {
     expect(finance).not.toContain('AdminProductTransfers');
   });
 
+  it('exposes Finanças with the shared ads revenue panel (Admin → Business → Finanças)', () => {
+    expect(section).toContain("{ id: 'finance', label: t('hbSubFinance')");
+    expect(section).toContain("{sub === 'finance' && <AdminAdsRevenuePanel />}");
+    expect(finance).toContain('<AdminAdsRevenuePanel');
+    expect(readSource('src/components/AdminAdsRevenuePanel.tsx')).toContain('getAdsRevenueDashboard');
+  });
+
+
   it('asks only for keys every language holds, with the same placeholders', () => {
     const keys = new Set([
       ...[...section.matchAll(/\bt\(\s*'([A-Za-z][A-Za-z0-9_]*)'\s*\)/g)].map((match) => match[1]),

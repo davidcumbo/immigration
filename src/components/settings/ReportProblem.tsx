@@ -39,6 +39,26 @@ export function reportContext(language: string): string {
   return `HIMMIH TRIP ${where} · ${language}`;
 }
 
+/** Same path as the settings form: support account via messageApi.sendAdmin. */
+export async function sendSupportReport(input: {
+  categoryLabel: string;
+  description: string;
+  language: string;
+  extraLine?: string;
+}): Promise<void> {
+  const description = normalizeUserText(input.description, REPORT_MAX_LENGTH);
+  if (description.length < REPORT_MIN_LENGTH) throw new Error('report_too_short');
+  const supportId = await fetchSupportContactId(queryClient);
+  if (!supportId) throw new Error('no support contact');
+  const lead = `[${input.categoryLabel}] ${description}`;
+  const tail = input.extraLine ? `\n\n${input.extraLine}` : '';
+  await messageApi.sendAdmin({
+    id: crypto.randomUUID(),
+    receiverId: supportId,
+    text: `${lead}${tail}\n\n${reportContext(input.language)}`,
+  });
+}
+
 export function ReportProblem() {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
