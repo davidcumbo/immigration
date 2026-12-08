@@ -4556,7 +4556,7 @@ const so: Record<string, string> = {
   "adsHandoffCancel": "Jooji",
   "adsHandoffSignIn": "Saxiix HIMMIH TRIP marka hore, ka dib ku soo noqo HIMMIH Ads oo dooro mar kale Saxiix.",
   "adsHandoffSignInButton": "Soo gal HIMMIH TRIP",
-  "adsHandoffInvalid": "Xidhiidhkani maaha mid sax ah. Ku laabo ad.immitrip.com oo dooro mar kale soo gal.",
+  "adsHandoffInvalid": "This link is not valid. Go back to ads.immitrip.com and choose Sign in again.",
   "adsHandoffError": "Waanu ku soo geli kari waynay HIMMIH Ads. Fadlan isku day mar kale",
   "businessHandoffTitle": "Ku sii wad HIMMIH Business",
   "businessHandoffBody": "HIMMIH Business waxay ku furmi doontaa akoonkaaga HIMMIH TRIP Kalfadhigaaga HIMMIH TRIP wuxuu joogaa goobtan; HIMMIH Business waxay heshaa gelid gooni ah.",
