@@ -4556,7 +4556,7 @@ const kg: Record<string, string> = {
   "adsHandoffCancel": "Katula",
   "adsHandoffSignIn": "Sign na na HIMMIH TRIP first, then return na HIMMIH Ads na choose Sign na again.",
   "adsHandoffSignInButton": "Sign na na HIMMIH TRIP",
-  "adsHandoffInvalid": "Yayi link is not valid. Go vutuka na bansangu.immitrip.com na choose Sign na again.",
+  "adsHandoffInvalid": "This link is not valid. Go back to ads.immitrip.com and choose Sign in again.",
   "adsHandoffError": "We couldn't sign nge na na HIMMIH Ads. Bidimisa try again.",
   "businessHandoffTitle": "Landila na HIMMIH Business",
   "businessHandoffBody": "HIMMIH Business will fungula na ya nge HIMMIH TRIP konti. Ya nge HIMMIH TRIP session stays na yayi site; HIMMIH Business gets its own separate sign-na.",

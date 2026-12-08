@@ -4556,7 +4556,7 @@ const wo: Record<string, string> = {
   "adsHandoffCancel": "Neenal",
   "adsHandoffSignIn": "Sign ci ci HIMMIH TRIP first, then return ci HIMMIH Ads ak choose Sign ci again.",
   "adsHandoffSignInButton": "Sign ci ci HIMMIH TRIP",
-  "adsHandoffInvalid": "Bii link is not valid. Go dellu ci ay piblisite.immitrip.com ak choose Sign ci again.",
+  "adsHandoffInvalid": "This link is not valid. Go back to ads.immitrip.com and choose Sign in again.",
   "adsHandoffError": "We couldn't sign yaw ci ci HIMMIH Ads. Ngalla try again.",
   "businessHandoffTitle": "Kontine ci HIMMIH Business",
   "businessHandoffBody": "HIMMIH Business will ubbi ak sa HIMMIH TRIP konto. Sa HIMMIH TRIP session stays ci bii site; HIMMIH Business gets its own separate sign-ci.",

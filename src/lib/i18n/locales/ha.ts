@@ -4556,7 +4556,7 @@ const ha: Record<string, string> = {
   "adsHandoffCancel": "Soke",
   "adsHandoffSignIn": "Shiga zuwa HIMMIH TRIP da farko, sannan ku koma HIMMIH Ads sannan ku sake shiga.",
   "adsHandoffSignInButton": "Shiga zuwa HIMMIH TRIP",
-  "adsHandoffInvalid": "Wannan hanyar haɗin yanar gizon ba ta da inganci. Koma zuwa ads.immitrip.com kuma zaɓi Sake shiga.",
+  "adsHandoffInvalid": "This link is not valid. Go back to ads.immitrip.com and choose Sign in again.",
   "adsHandoffError": "Ba mu iya shigar da ku zuwa HIMMIH Ads. Da fatan za a sake gwadawa.",
   "businessHandoffTitle": "Ci gaba zuwa HIMMIH Business",
   "businessHandoffBody": "HIMMIH Business za'a bude da HIMMIH TRIP account dinka. Zamanku na HIMMIH TRIP yana tsayawa akan wannan rukunin yanar gizon; HIMMIH Business yana samun nasa sa hannu daban.",

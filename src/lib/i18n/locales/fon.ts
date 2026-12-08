@@ -4556,7 +4556,7 @@ const fon: Record<string, string> = {
   "adsHandoffCancel": "Súnsún",
   "adsHandoffSignIn": "Sign mɛ̀ nú HIMMIH TRIP first, then return nú HIMMIH Ads kpó choose Sign mɛ̀ again.",
   "adsHandoffSignInButton": "Sign mɛ̀ nú HIMMIH TRIP",
-  "adsHandoffInvalid": "É lɔ́ link is not valid. Go lɛ́kɔ́ nú wɛnɖagbe lɛ́.immitrip.com kpó choose Sign mɛ̀ again.",
+  "adsHandoffInvalid": "This link is not valid. Go back to ads.immitrip.com and choose Sign in again.",
   "adsHandoffError": "We couldn't sign à mɛ̀ nú HIMMIH Ads. Ùn byɔ́ try again.",
   "businessHandoffTitle": "Kɔ́n nú HIMMIH Business",
   "businessHandoffBody": "HIMMIH Business will hùn kpó tòwé HIMMIH TRIP akɔ̀nta. Tòwé HIMMIH TRIP session stays jí é lɔ́ site; HIMMIH Business gets its own separate sign-mɛ̀.",

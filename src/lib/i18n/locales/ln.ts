@@ -4556,7 +4556,7 @@ const ln: Record<string, string> = {
   "adsHandoffCancel": "Tika",
   "adsHandoffSignIn": "Sign na na HIMMIH TRIP first, then return na HIMMIH Ads mpe choose Sign na again.",
   "adsHandoffSignInButton": "Sign na na HIMMIH TRIP",
-  "adsHandoffInvalid": "Oyo link is not valid. Go zonga na ba piblisite.immitrip.com mpe choose Sign na again.",
+  "adsHandoffInvalid": "This link is not valid. Go back to ads.immitrip.com and choose Sign in again.",
   "adsHandoffError": "We couldn't sign yo na na HIMMIH Ads. Svp try again.",
   "businessHandoffTitle": "Kokoba na HIMMIH Business",
   "businessHandoffBody": "HIMMIH Business will fungola na ya yo HIMMIH TRIP compte. Ya yo HIMMIH TRIP session stays na oyo site; HIMMIH Business gets its own separate sign-na.",

@@ -4556,7 +4556,7 @@ const om: Record<string, string> = {
   "adsHandoffCancel": "Haqi",
   "adsHandoffSignIn": "Sign keessa gara HIMMIH TRIP first, then return gara HIMMIH Ads fi choose Sign keessa again.",
   "adsHandoffSignInButton": "Sign keessa gara HIMMIH TRIP",
-  "adsHandoffInvalid": "Kana link is not valid. Go deebi'i gara beeksisaawwan.immitrip.com fi choose Sign keessa again.",
+  "adsHandoffInvalid": "This link is not valid. Go back to ads.immitrip.com and choose Sign in again.",
   "adsHandoffError": "We couldn't sign ati keessa gara HIMMIH Ads. Maaloo try again.",
   "businessHandoffTitle": "Itti fufi gara HIMMIH Business",
   "businessHandoffBody": "HIMMIH Business will bani waliin kee HIMMIH TRIP herrega. Kee HIMMIH TRIP session stays irratti kana site; HIMMIH Business gets its own separate sign-keessa.",

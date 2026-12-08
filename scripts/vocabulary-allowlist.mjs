@@ -96,7 +96,10 @@ const DEPLOY_PROMPTS = [
   'docs/immitrip-platform/13-deploy-prompt-2026-11-07-security-audit.md',
 ];
 
-const MEMBER_LOCALES = ['en', 'es', 'fr', 'pt', 'sw'].map((lang) => `src/lib/i18n/locales/${lang}.ts`);
+const MEMBER_LOCALES = [
+  'en', 'es', 'fr', 'pt', 'sw',
+  'ar', 'ha', 'ibinda', 'umb', 'kg', 'ln', 'fon', 'om', 'wo', 'ff', 'ti', 'so', 'zu', 'zgh',
+].map((lang) => `src/lib/i18n/locales/${lang}.ts`);
 const BUSINESS_LOCALES = ['en', 'es', 'fr', 'pt', 'sw'].map((lang) => `src/business/i18n/${lang}.ts`);
 
 export const ALLOWLIST = [
