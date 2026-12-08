@@ -174,12 +174,23 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const TOKEN = { exp: 4_102_444_800, sig: 'sig' };
 
+/** Full Home Shorts rail (VIRAL_ROW_LIMIT = 10) so a warm seed does not trigger browse backfill. */
+const SEED_SHORT_ROWS = Array.from({ length: 10 }, (_, i) => ({
+  id: `sh${i + 1}`,
+  author_user_id: i === 0 ? 'uS' : `uS${i}`,
+  poster_path: `p/sh${i + 1}.webp`,
+  video_path: `v/sh${i + 1}.mp4`,
+  page_name: 'Page',
+  likes_count: 3,
+}));
+const SEED_SHORT_TOKENS = Object.fromEntries(SEED_SHORT_ROWS.map((row) => [row.id, TOKEN]));
+
 const HOME_PAYLOAD: HomePagePayload = {
   cursor: null,
   page: { posts: [], turismo: [], events: [], help: [] },
   overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: [], story_order: ['s1'] },
   stories: [{ id: 's1', user_id: 'u1', media_url: 'https://cdn.example/s1.webp', full_name: 'Ana', created_at: '2026-10-09T10:00:00Z', expires_at: FUTURE }],
-  shorts: { rows: [{ id: 'sh1', author_user_id: 'uS', poster_path: 'p/sh1.webp', video_path: 'v/sh1.mp4', page_name: 'Page', likes_count: 3 }], tokens: { sh1: TOKEN }, ttl: 1800 },
+  shorts: { rows: SEED_SHORT_ROWS, tokens: SEED_SHORT_TOKENS, ttl: 1800 },
   reasons: {},
   personalized: false,
   generatedAt: '2026-10-09T10:00:00Z',
@@ -207,8 +218,12 @@ const PAGE_WITH_X: HomePagePayload = {
   stories: [S1, BLOCKED_STORY],
   shorts: {
     ...HOME_PAYLOAD.shorts,
-    rows: [...HOME_PAYLOAD.shorts.rows, { id: 'shX', author_user_id: 'uX', poster_path: 'p/shX.webp', video_path: 'v/shX.mp4', page_name: 'X', likes_count: 1 }],
-    tokens: { sh1: TOKEN, shX: TOKEN },
+    // Keep the rail at ten: nine seed posters + shX (tests assert shX is drawn / hidden with blocks).
+    rows: [
+      ...HOME_PAYLOAD.shorts.rows.slice(0, 9),
+      { id: 'shX', author_user_id: 'uX', poster_path: 'p/shX.webp', video_path: 'v/shX.mp4', page_name: 'X', likes_count: 1 },
+    ],
+    tokens: { ...SEED_SHORT_TOKENS, shX: TOKEN },
   },
 };
 
@@ -255,7 +270,16 @@ const fakeFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     return reply(assemblePage(), 200, net.homeDelays.shift() ?? net.homeDelayMs);
   }
   if (url.startsWith('/api/feed/page')) return reply({ error: 'nope' }, 503, net.latency.other);
-  if (url.startsWith('/api/shorts/viral')) return reply([{ id: 'sh2', author_user_id: 'uS2', poster_path: 'p/sh2.webp', video_path: 'v/sh2.mp4' }], 200, net.latency.shorts);
+  if (url.startsWith('/api/shorts/viral')) {
+    // Ten posters so loadViralShortsRow skips browse backfill (same ceiling as VIRAL_ROW_LIMIT).
+    const rows = Array.from({ length: 10 }, (_, i) => ({
+      id: `shV${i + 1}`,
+      author_user_id: `uSV${i + 1}`,
+      poster_path: `p/shV${i + 1}.webp`,
+      video_path: `v/shV${i + 1}.mp4`,
+    }));
+    return reply(rows, 200, net.latency.shorts);
+  }
   if (url.startsWith('/api/shorts/playback-token')) return reply({ tokens: { sh2: { exp: 4_102_444_800, sig: 'minted' } } }, 200, net.latency.tokens);
   if (url.startsWith('/api/rec/suggest')) {
     const surface = new URL(url, 'http://local.invalid').searchParams.get('surface');
@@ -593,7 +617,8 @@ describe('the strips\' deadline, at realistic latencies around it', () => {
     expect(drawn('s1')).toBe(true);
     expect(drawn('s9')).toBe(false);
     expect(shortDrawn('sh1')).toBe(true);
-    expect(shortDrawn('sh2')).toBe(false);
+    // Own viral answer was cancelled by the page seed — its posters (shV*) never draw.
+    expect(shortDrawn('shV1')).toBe(false);
   });
 
   it('a page served 300 ms after it (at 1.5 s), warm: zero requests — the strips hold for a page the aggregator is known to serve', async () => {
@@ -1679,7 +1704,10 @@ describe('round 7: what the strip knew of a block is never lost, and a ranking d
     expect(inTheViewer).toBe(false);
     expect(drawn('s1')).toBe(true);
     expect(drawn('sY')).toBe(false); // checked, but the fresh ranking does not rank it: left out
-    expect(stripRequests()).toEqual(['rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among']);
+    // Turismo refetch + its block check. Playback tokens may remint for the Shorts rail
+    // (ten viral posters) while that runs — not a stories-strip request.
+    expect(stripRequests().filter((kind) => kind !== 'fetch:/api/shorts/playback-token'))
+      .toEqual(['rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among']);
   });
 
   it('blocker 2: the answer that named uX is collected from the cache, the rows go back to the older answer\'s authors — 400 s on the Home and sX is never drawn, nor shX, asking nothing', async () => {

@@ -13,8 +13,16 @@ const HOME_FEED = readSource('src/hooks/useHomeFeed.ts');
 describe('the Shorts strip in the feed (owner, 2026-12-06)', () => {
   it('shows at most ten Shorts, then Ver mais', () => {
     expect(VIRAL_ROW).toContain('export const VIRAL_ROW_LIMIT = 10;');
-    expect(VIRAL_ROW).toContain('fetchViralShorts(VIRAL_ROW_LIMIT, openedRef.current)');
+    expect(VIRAL_ROW).toContain('loadViralShortsRow(VIRAL_ROW_LIMIT, openedRef.current)');
     expect(VIRAL_ROW).toContain('orderViralShortsRail');
+  });
+
+  it('backfills a thin viral seed so the rail can still reach ten', () => {
+    expect(VIRAL_ROW).toContain("from '../../lib/viralShortsRowFill'");
+    expect(VIRAL_ROW).toContain('THIN_SEED_MAX = 3');
+    expect(VIRAL_ROW).toContain('held.length > THIN_SEED_MAX');
+    expect(readSource('src/lib/viralShortsRowFill.ts')).toContain('fetchBrowseFeed');
+    expect(readSource('src/lib/viralShortsRowFill.ts')).toContain('fetchViralShorts');
   });
 
   it('ends with a dashed "Ver mais" card that opens the Shorts page', () => {

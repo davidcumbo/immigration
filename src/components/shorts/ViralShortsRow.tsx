@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Clapperboard } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../../lib/LanguageContext';
 import { FEED_FRESHNESS } from '../../lib/feedQuery';
 import { useHomeStripsGate } from '../../hooks/useHomeStripsGate';
@@ -12,13 +12,13 @@ import { useAuth } from '../../lib/AuthContext';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import {
   fetchPlaybackTokens,
-  fetchViralShorts,
   isPlaybackTokenUsable,
 } from '../../lib/shortsClient';
 import { cn } from '../../lib/utils';
 import { FEED_SIDE_INSET_X } from '../../lib/feedSideInset';
 import { orderViralShortsRail } from '../../lib/shortsFeedOrder';
 import { shortFeedItemAsExplorerContent } from '../../lib/shortExplorerTile';
+import { loadViralShortsRow } from '../../lib/viralShortsRowFill';
 import { CreatorExplorerFeaturedCard } from '../CreatorExplorerFeaturedCard';
 
 interface ViralShortsRowProps {
@@ -78,18 +78,45 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
   // While that answer is on its way the row waits for it; it asks on its own only when the
   // aggregator is off or failed, or — nothing known about it yet — did not answer in time.
   const stripsGate = useHomeStripsGate();
+  const queryClient = useQueryClient();
   const { data: fetchedShorts, isLoading: fetchingFirst } = useQuery({
     queryKey: ['shorts-viral-row'],
     // Dated by when it was asked (lib/recommendations/blocking.ts datedAnswer): decided no earlier.
     // The date is kept by identity, so the answer is held as it came, never merged into a copy.
+    // Viral first, then browse backfill so a thin viral window still reaches VIRAL_ROW_LIMIT.
     queryFn: async () => {
       const askedAt = Date.now();
-      return datedAnswer(await fetchViralShorts(VIRAL_ROW_LIMIT, openedRef.current), askedAt);
+      return datedAnswer(await loadViralShortsRow(VIRAL_ROW_LIMIT, openedRef.current), askedAt);
     },
     structuralSharing: false,
     enabled: enabled && stripsGate.mayFetch,
     ...FEED_FRESHNESS,
   });
+
+  // Aggregator seed can land a thin viral window (a couple of posters). Fill from browse
+  // without waiting for mayFetch (seed turns mayFetch off). Only when the seed is clearly
+  // thin — not when a block/mute merely drops one of ten — so the strip does not ask on
+  // its own after every overlay change. Skip while the seed is still unknown.
+  const THIN_SEED_MAX = 3;
+  const fillAttemptedForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!enabled || stripsGate.waiting || stripsGate.mayFetch) return;
+    if (fetchedShorts === undefined) return;
+    const held = fetchedShorts;
+    if (held.length === 0 || held.length > THIN_SEED_MAX) return;
+    const key = held.map((short) => short.id).join(',');
+    if (fillAttemptedForRef.current === key) return;
+    fillAttemptedForRef.current = key;
+    let cancelled = false;
+    void loadViralShortsRow(VIRAL_ROW_LIMIT, openedRef.current).then((rows) => {
+      if (cancelled || rows.length <= held.length) return;
+      queryClient.setQueryData(['shorts-viral-row'], datedAnswer(rows, Date.now()));
+    }).catch(() => {
+      // Keep the seeded (thin) answer — a discovery strip is not worth a toast.
+    });
+    return () => { cancelled = true; };
+  }, [enabled, stripsGate.waiting, stripsGate.mayFetch, fetchedShorts, queryClient]);
+
   // The skeleton only while it holds no answer at all: an empty row it already holds stays hidden
   // while the next first page is on its way, instead of flashing six tiles on every refresh.
   const isLoading = fetchingFirst || (enabled && stripsGate.waiting && fetchedShorts === undefined);
