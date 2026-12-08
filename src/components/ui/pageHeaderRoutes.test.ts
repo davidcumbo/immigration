@@ -140,7 +140,7 @@ describe('page-by-page header routes (except Feed)', () => {
     expect(app).toContain('isHomeRoute');
     expect(app).toMatch(/isImmersiveTopRoute =[\s\S]*isHomeRoute/);
     const feed = read('src/components/Feed.tsx');
-    expect(feed).toContain('MODE_BAR_TOP_WITHOUT_HEADER');
+    expect(feed).toContain('HOME_FEED_LAYOUT.sheetTop');
     expect(feed).not.toContain('useHeaderScrollVisibility');
     // Desktop Navbar may still scroll-hide if mounted; keep the Home-only guard.
     const nav = read('src/components/Navigation.tsx');
