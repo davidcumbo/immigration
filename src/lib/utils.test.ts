@@ -59,6 +59,16 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'ln')).toBe('Esali 3 mikolo');
   });
 
+  it('uses a native Fiote/Ibinda pack (Cabinda digital) with digits', () => {
+    const recent = new Date(Date.now() - 5_000).toISOString();
+    expect(formatRelativeTime(recent, 'ibinda')).toBe('Bwabu');
+    expect(formatRelativeTime(new Date(Date.now() - 25_000).toISOString(), 'ibinda')).toBe('Mavingi 25 s');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 60_000).toISOString(), 'ibinda')).toBe('Mavingi 3 min');
+    expect(formatRelativeTime(new Date(Date.now() - 2 * 3_600_000).toISOString(), 'ibinda')).toBe('Mavingi 2 h');
+    expect(formatRelativeTime(new Date(Date.now() - 1 * 86_400_000).toISOString(), 'ibinda')).toBe('Zono');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'ibinda')).toBe('Mavingi 3 bilumbu');
+  });
+
   it('maps other African UI languages onto the delivery catalogue', () => {
     const recent = new Date(Date.now() - 5_000).toISOString();
     expect(formatRelativeTime(recent, 'umb')).toBe('agora mesmo');

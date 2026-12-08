@@ -25,11 +25,11 @@ export function extractExternalVideoUrl(text: string): string | null {
   return match ? match[0] : null;
 }
 
-type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln';
+type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln' | 'ibinda';
 
 type RelativeTimePack = {
   justNow: string;
-  /** Optional: ultra-short seconds line for digital Lingala feed chrome. */
+  /** Optional: ultra-short seconds line for digital African feed chrome. */
   second?: (n: number) => string;
   minute: (n: number) => string;
   hour: (n: number) => string;
@@ -39,9 +39,9 @@ type RelativeTimePack = {
   year: (n: number) => string;
 };
 
-// Compact relative timestamps ("agora mesmo", "há 2min", "Esali 2 min", …).
-// Digits always — never spelled-out numbers. Centralized here because the same
-// logic used to be copy-pasted (and buggy) in feed cards.
+// Compact relative timestamps ("agora mesmo", "há 2min", "Esali 2 min", "Mavingi 2 min", …).
+// Digits always — never spelled-out numbers. Native African packs (ln, ibinda) beat
+// the delivery-language fallback so the feed stays in the UI language.
 const relativeTimeUnits: Record<RelativeTimeLanguage, RelativeTimePack> = {
   pt: {
     justNow: 'agora mesmo',
@@ -102,10 +102,24 @@ const relativeTimeUnits: Record<RelativeTimeLanguage, RelativeTimePack> = {
       return n === 1 ? 'Esali mobu 1' : `Esali ${n} mibu`;
     },
   },
+  // Fiote / Ibinda (Cabinda) — INL Angola orthography, urban digital.
+  ibinda: {
+    justNow: 'Bwabu',
+    second: (n) => `Mavingi ${n} s`,
+    minute: (n) => `Mavingi ${n} min`,
+    hour: (n) => `Mavingi ${n} h`,
+    day: (n) => (n === 1 ? 'Zono' : `Mavingi ${n} bilumbu`),
+    week: (n) => (n === 1 ? 'Mavingi bisabala 1' : `Mavingi ${n} bisabala`),
+    month: (n) => (n === 1 ? 'Mavingi bingonde 1' : `Mavingi ${n} bingonde`),
+    year: (n) => {
+      if (n >= 5) return 'Tama';
+      return n === 1 ? 'Mavingi mimvu 1' : `Mavingi ${n} mimvu`;
+    },
+  },
 };
 
 /**
- * Relative timestamps for any UI language. Locales with a native pack (e.g. Lingala)
+ * Relative timestamps for any UI language. Locales with a native pack (ln, ibinda)
  * use it; others map onto en/pt/fr/es/sw via the delivery catalogue.
  */
 export function formatRelativeTime(timestamp: string | Date, language: string = 'pt'): string {
