@@ -315,6 +315,12 @@ echo "applying 20261107100000_payment_decision_notices.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261107100000_payment_decision_notices.sql" >/dev/null
 run_suite notifications_languages.sql "ALL NOTIFICATION LANGUAGE TESTS PASSED"
 run_suite payment_decision_notices_languages.sql "ALL PAYMENT DECISION NOTICE LANGUAGE TESTS PASSED"
+# African (and Arabic) UI locales map onto the en/pt/fr/es/sw notification and e-mail catalogue
+# (owner, 2026-12-08). Safe to apply twice; patches that already landed no-op.
+echo "applying 20261208140000_african_locale_delivery_language.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261208140000_african_locale_delivery_language.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261208140000_african_locale_delivery_language.sql" >/dev/null
+run_suite african_locale_delivery_language.sql "ALL AFRICAN LOCALE DELIVERY LANGUAGE TESTS PASSED"
 # The account's look: Pink and Preto e branco next to dark and light (owner, 2026-11-06). The column as
 # production has it first, one row written before, then the migration twice.
 echo "applying 20261106200000_profile_theme_pink_mono.sql"
