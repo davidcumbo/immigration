@@ -48,6 +48,12 @@ const importers: Record<Language, () => Promise<{ default: LocaleDictionary }>> 
   ibinda: () => import('./locales/ibinda'),
   ar: () => import('./locales/ar'),
   umb: () => import('./locales/umb'),
+  kg: () => import('./locales/kg'),
+  ln: () => import('./locales/ln'),
+  fon: () => import('./locales/fon'),
+  om: () => import('./locales/om'),
+  wo: () => import('./locales/wo'),
+  ff: () => import('./locales/ff'),
 };
 
 const FALLBACK_LANGUAGE: Language = 'en';

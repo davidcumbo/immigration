@@ -11,6 +11,12 @@ import ha from './locales/ha';
 import ibinda from './locales/ibinda';
 import ar from './locales/ar';
 import umb from './locales/umb';
+import kg from './locales/kg';
+import ln from './locales/ln';
+import fon from './locales/fon';
+import om from './locales/om';
+import wo from './locales/wo';
+import ff from './locales/ff';
 import { SUPPORTED_LANGUAGES, detectBrowserLanguage, resolveInitialLanguage } from './language';
 
 /**
@@ -25,7 +31,7 @@ import { SUPPORTED_LANGUAGES, detectBrowserLanguage, resolveInitialLanguage } fr
  * These tests are what replaces the guarantee the old shape gave for free.
  */
 
-const dictionaries = { en, pt, fr, es, sw, ha, ibinda, ar, umb } as const;
+const dictionaries = { en, pt, fr, es, sw, ha, ibinda, ar, umb, kg, ln, fon, om, wo, ff } as const;
 
 describe('locale dictionaries', () => {
   it('covers every supported language', () => {

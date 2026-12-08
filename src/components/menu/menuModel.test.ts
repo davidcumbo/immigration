@@ -177,7 +177,7 @@ describe('the platform menu is well formed', () => {
     ]);
     // Only fully translated (available) languages appear — including ar/ha/ibinda once dictionaries ship.
     expect(language.options.map((o) => o.id).sort()).toEqual(
-      ['ar', 'en', 'es', 'fr', 'ha', 'ibinda', 'pt', 'sw', 'umb'].sort(),
+      ['ar', 'en', 'es', 'ff', 'fon', 'fr', 'ha', 'ibinda', 'kg', 'ln', 'om', 'pt', 'sw', 'umb', 'wo'].sort(),
     );
     expect(language.options.every((o) => !o.disabled && o.onSelect)).toBe(true);
     expect(language.options.some((o) => o.id === 'umb')).toBe(true);

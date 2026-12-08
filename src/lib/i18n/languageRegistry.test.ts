@@ -12,12 +12,12 @@ import {
 describe('languageRegistry', () => {
   it('keeps product languages with complete dictionaries available', () => {
     expect(availableLanguageIds().sort()).toEqual(
-      ['ar', 'en', 'es', 'fr', 'ha', 'ibinda', 'pt', 'sw', 'umb'].sort(),
+      ['ar', 'en', 'es', 'ff', 'fon', 'fr', 'ha', 'ibinda', 'kg', 'ln', 'om', 'pt', 'sw', 'umb', 'wo'].sort(),
     );
   });
 
   it('keeps remaining African locales planned until their dictionaries ship', () => {
-    for (const id of ['kg', 'ln', 'fon', 'om', 'ti', 'so', 'zu', 'wo', 'ff', 'zgh']) {
+    for (const id of ['ti', 'so', 'zu', 'zgh']) {
       const entry = getLanguageEntry(id);
       expect(entry, id).toBeTruthy();
       expect(entry!.availability).not.toBe('available');
