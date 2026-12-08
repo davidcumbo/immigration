@@ -16,5 +16,8 @@ describe('african locale delivery language migration', () => {
     expect(MIGRATION).toContain('create or replace function public.notifications_localize');
     expect(MIGRATION).toContain('create or replace function public.panfilo_account_language');
     expect(MIGRATION).toContain('platform_delivery_language(p_lang)');
+    expect(MIGRATION).toContain("public.panfilo_notifications_write(text[], uuid[], uuid[])");
+    expect(MIGRATION).toContain("public.booking_notifications_write(uuid[], text[])");
   });
 });
+

@@ -313,4 +313,56 @@ begin
 end
 $biz$;
 
+-- ---------------------------------------------------------------------------
+-- 8. Panfilo notice writer: same delivery map (was left(..., 2) + four-language case).
+-- ---------------------------------------------------------------------------
+do $panfilo$
+declare
+  v_sig text := 'public.panfilo_notifications_write(text[], uuid[], uuid[])';
+  v_def text;
+  v_body text;
+  v_old text := $o$cross join lateral (
+        select lower(left(coalesce(nullif(btrim(pr.preferred_language), ''), nullif(btrim(pr.language), ''), 'pt'), 2)) as code
+      ) lc
+      cross join lateral (
+        select case when lc.code in ('en', 'pt', 'fr', 'es') then lc.code else 'pt' end as lang
+      ) l$o$;
+  v_new text := $n$cross join lateral (
+        select public.platform_delivery_language(
+                 coalesce(nullif(btrim(pr.preferred_language), ''), nullif(btrim(pr.language), ''), 'pt')
+               ) as lang
+      ) l$n$;
+  v_old_count int;
+  v_new_count int;
+begin
+  if to_regprocedure(v_sig) is null then
+    return;
+  end if;
+  select p.prosrc into v_body from pg_catalog.pg_proc p where p.oid = to_regprocedure(v_sig);
+  v_new_count := (length(v_body) - length(replace(v_body, v_new, ''))) / greatest(length(v_new), 1);
+  if v_new_count = 1 then
+    return;
+  end if;
+  v_old_count := (length(v_body) - length(replace(v_body, v_old, ''))) / greatest(length(v_old), 1);
+  if v_old_count <> 1 then
+    -- If Kiswahili was folded into the case later.
+    v_old := $o2$cross join lateral (
+        select lower(left(coalesce(nullif(btrim(pr.preferred_language), ''), nullif(btrim(pr.language), ''), 'pt'), 2)) as code
+      ) lc
+      cross join lateral (
+        select case when lc.code in ('en', 'pt', 'fr', 'es', 'sw') then lc.code else 'pt' end as lang
+      ) l$o2$;
+    v_old_count := (length(v_body) - length(replace(v_body, v_old, ''))) / greatest(length(v_old), 1);
+  end if;
+  if v_old_count <> 1 then
+    raise exception 'panfilo_notifications_write language lateral not found exactly once (found %), refusing', v_old_count;
+  end if;
+  v_def := pg_catalog.pg_get_functiondef(to_regprocedure(v_sig));
+  insert into public.platform_rollback_20261208140000 (signature, definition)
+  values (v_sig, to_jsonb(v_def))
+  on conflict (signature) do nothing;
+  execute replace(v_def, v_old, v_new);
+end
+$panfilo$;
+
 NOTIFY pgrst, 'reload schema';
