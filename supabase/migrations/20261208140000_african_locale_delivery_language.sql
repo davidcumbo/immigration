@@ -24,22 +24,86 @@ revoke all on public.platform_rollback_20261208140000 from public, anon, authent
 
 -- ---------------------------------------------------------------------------
 -- 1. Store full locale ids on the account (umb, ibinda, zgh, …).
+-- profiles_private selects preferred_language, so the view must be dropped
+-- before the type change and recreated with the same body + owner rights.
 -- ---------------------------------------------------------------------------
 do $widen$
+declare
+  v_def text;
+  v_comment text;
+  v_len int;
+  v_trig text;
 begin
-  if exists (
+  if not exists (
     select 1
       from information_schema.columns
      where table_schema = 'public'
        and table_name = 'profiles'
        and column_name = 'preferred_language'
   ) then
+    return;
+  end if;
+
+  select character_maximum_length into v_len
+    from information_schema.columns
+   where table_schema = 'public'
+     and table_name = 'profiles'
+     and column_name = 'preferred_language';
+  if v_len is not null and v_len >= 16 then
+    return;
+  end if;
+
+  -- View + UPDATE OF trigger both pin the column type; drop, widen, restore.
+  -- guard_profiles_private_owner_rights fires on ALTER TABLE and casts
+  -- profiles_private::regclass, so it must be off while the view is absent.
+  alter event trigger guard_profiles_private_owner_rights disable;
+
+  begin
+    if to_regclass('public.profiles_private') is not null then
+      v_def := pg_catalog.pg_get_viewdef('public.profiles_private'::regclass, true);
+      v_comment := obj_description('public.profiles_private'::regclass);
+      drop view public.profiles_private;
+    end if;
+
+    select pg_catalog.pg_get_triggerdef(t.oid, true) into v_trig
+      from pg_catalog.pg_trigger t
+     where t.tgrelid = 'public.profiles'::regclass
+       and t.tgname = 'search_sync_profiles'
+       and not t.tgisinternal;
+    if v_trig is not null then
+      drop trigger search_sync_profiles on public.profiles;
+    end if;
+
     execute $sql$
       alter table public.profiles
         alter column preferred_language type varchar(16)
         using left(preferred_language::text, 16)
     $sql$;
-  end if;
+
+    if v_trig is not null then
+      execute v_trig;
+    end if;
+
+    if v_def is not null then
+      -- Owner rights (security_invoker=false) + barrier: required by
+      -- guard_profiles_private_owner_rights and the view's own comment.
+      execute format(
+        'create view public.profiles_private with (security_barrier = true, security_invoker = false) as %s',
+        v_def
+      );
+      revoke all on public.profiles_private from public, anon, authenticated;
+      grant select on public.profiles_private to authenticated;
+      grant all on public.profiles_private to service_role;
+      if v_comment is not null then
+        execute format('comment on view public.profiles_private is %L', v_comment);
+      end if;
+    end if;
+  exception when others then
+    alter event trigger guard_profiles_private_owner_rights enable;
+    raise;
+  end;
+
+  alter event trigger guard_profiles_private_owner_rights enable;
 end
 $widen$;
 
@@ -170,19 +234,68 @@ grant execute on function public.panfilo_account_language(uuid) to service_role;
 
 -- ---------------------------------------------------------------------------
 -- 5. E-mail renderer: normalise p_lang before the en/pt/fr/es/sw branches.
+-- Production tip may be the thin wrapper → *_core / payment_receipt, or the
+-- older monolithic render_notification_email. Patch whichever shape is live.
 -- ---------------------------------------------------------------------------
 do $email$
 declare
+  v_sig text := 'public.render_notification_email(text, text, jsonb)';
+  v_core text := 'public.render_notification_email_core(text, text, jsonb)';
+  v_receipt text := 'public.render_payment_receipt_email(text, jsonb)';
   v_def text;
   v_body text;
-  v_old text := $o$BEGIN
+  v_old text;
+  v_new text;
+  v_old_count int;
+  v_new_count int;
+begin
+  if to_regprocedure(v_sig) is null then
+    raise exception 'render_notification_email missing';
+  end if;
+
+  select p.prosrc into v_body
+    from pg_catalog.pg_proc p
+   where p.oid = to_regprocedure(v_sig);
+
+  -- Already normalised at the entry.
+  if position('platform_delivery_language' in v_body) > 0 then
+    null;
+  elsif position('render_notification_email_core' in v_body) > 0 then
+    -- Thin wrapper (current production): map once, then hand off.
+    v_def := pg_catalog.pg_get_functiondef(to_regprocedure(v_sig));
+    insert into public.platform_rollback_20261208140000 (signature, definition)
+    values (v_sig, to_jsonb(v_def))
+    on conflict (signature) do nothing;
+    execute $wrap$
+      create or replace function public.render_notification_email(p_kind text, p_lang text, p_params jsonb)
+      returns table(subject text, body text, cta_text text)
+      language plpgsql
+      stable
+      set search_path to 'pg_catalog', 'public'
+      as $fn$
+      declare
+        v_lang text := public.platform_delivery_language(p_lang);
+      begin
+        if p_kind = 'payment_receipt' then
+          return query select * from public.render_payment_receipt_email(v_lang, p_params);
+          return;
+        end if;
+        return query select * from public.render_notification_email_core(p_kind, v_lang, p_params);
+      end;
+      $fn$;
+    $wrap$;
+    revoke all on function public.render_notification_email(text, text, jsonb) from public, anon, authenticated;
+    grant execute on function public.render_notification_email(text, text, jsonb) to service_role;
+  else
+    -- Monolithic body: same Kiswahili / classic CASE patches as before.
+    v_old := $o$BEGIN
   -- Kiswahili (20261106180000): the same messages, from render_notification_email_sw.
   IF lower(left(coalesce(p_lang, ''), 2)) = 'sw' THEN
     RETURN QUERY SELECT * FROM public.render_notification_email_sw(p_kind, p_params);
     RETURN;
   END IF;
   v_customer := COALESCE(v_customer, CASE v_lang WHEN 'pt'$o$;
-  v_new text := $n$BEGIN
+    v_new := $n$BEGIN
   -- Delivery language (20261208140000): African UI locales map onto en/pt/fr/es/sw.
   v_lang := public.platform_delivery_language(p_lang);
   IF v_lang = 'sw' THEN
@@ -190,40 +303,83 @@ declare
     RETURN;
   END IF;
   v_customer := COALESCE(v_customer, CASE v_lang WHEN 'pt'$n$;
-  v_old_count int;
-  v_new_count int;
-begin
-  if to_regprocedure('public.render_notification_email(text, text, jsonb)') is null then
-    raise exception 'render_notification_email missing';
-  end if;
-  select p.prosrc into v_body
-    from pg_catalog.pg_proc p
-   where p.oid = to_regprocedure('public.render_notification_email(text, text, jsonb)');
-  v_new_count := (length(v_body) - length(replace(v_body, v_new, ''))) / greatest(length(v_new), 1);
-  if v_new_count = 1 then
-    return;
-  end if;
-  v_old_count := (length(v_body) - length(replace(v_body, v_old, ''))) / greatest(length(v_old), 1);
-  if v_old_count <> 1 then
-    -- Older tip without the Kiswahili preamble: patch the classic CASE assignment instead.
-    v_old := $o2$v_lang text := CASE WHEN p_lang IN ('en','pt','fr','es') THEN p_lang ELSE 'en' END;$o2$;
-    v_new := $n2$v_lang text := public.platform_delivery_language(p_lang);$n2$;
-    v_old_count := (length(v_body) - length(replace(v_body, v_old, ''))) / greatest(length(v_old), 1);
     v_new_count := (length(v_body) - length(replace(v_body, v_new, ''))) / greatest(length(v_new), 1);
-    if v_new_count = 1 then
-      return;
-    end if;
-    if v_old_count <> 1 then
-      raise exception 'render_notification_email does not match expected language preamble (old=%, new=%), refusing',
-        v_old_count, v_new_count;
+    if v_new_count <> 1 then
+      v_old_count := (length(v_body) - length(replace(v_body, v_old, ''))) / greatest(length(v_old), 1);
+      if v_old_count <> 1 then
+        v_old := $o2$v_lang text := CASE WHEN p_lang IN ('en','pt','fr','es') THEN p_lang ELSE 'en' END;$o2$;
+        v_new := $n2$v_lang text := public.platform_delivery_language(p_lang);$n2$;
+        v_old_count := (length(v_body) - length(replace(v_body, v_old, ''))) / greatest(length(v_old), 1);
+        v_new_count := (length(v_body) - length(replace(v_body, v_new, ''))) / greatest(length(v_new), 1);
+        if v_new_count <> 1 and v_old_count <> 1 then
+          raise exception 'render_notification_email does not match expected language preamble (old=%, new=%), refusing',
+            v_old_count, v_new_count;
+        end if;
+      end if;
+      if v_new_count <> 1 then
+        v_def := pg_catalog.pg_get_functiondef(to_regprocedure(v_sig));
+        insert into public.platform_rollback_20261208140000 (signature, definition)
+        values (v_sig, to_jsonb(v_def))
+        on conflict (signature) do nothing;
+        execute replace(v_def, v_old, v_new);
+      end if;
     end if;
   end if;
 
-  v_def := pg_catalog.pg_get_functiondef(to_regprocedure('public.render_notification_email(text, text, jsonb)'));
-  insert into public.platform_rollback_20261208140000 (signature, definition)
-  values ('public.render_notification_email(text, text, jsonb)', to_jsonb(v_def))
-  on conflict (signature) do nothing;
-  execute replace(v_def, v_old, v_new);
+  -- Defence in depth: *_core still truncates / CASE-filters if called with a raw UI locale.
+  if to_regprocedure(v_core) is not null then
+    select p.prosrc into v_body from pg_catalog.pg_proc p where p.oid = to_regprocedure(v_core);
+    if position('platform_delivery_language' in v_body) = 0 then
+      v_old := $o3$v_lang text := CASE WHEN p_lang IN ('en','pt','fr','es') THEN p_lang ELSE 'en' END;$o3$;
+      v_new := $n3$v_lang text := public.platform_delivery_language(p_lang);$n3$;
+      v_old_count := (length(v_body) - length(replace(v_body, v_old, ''))) / greatest(length(v_old), 1);
+      if v_old_count = 1 then
+        v_def := pg_catalog.pg_get_functiondef(to_regprocedure(v_core));
+        insert into public.platform_rollback_20261208140000 (signature, definition)
+        values (v_core, to_jsonb(v_def))
+        on conflict (signature) do nothing;
+        v_def := replace(v_def, v_old, v_new);
+        v_old := $o4$IF lower(left(coalesce(p_lang, ''), 2)) = 'sw' THEN
+    RETURN QUERY SELECT * FROM public.render_notification_email_sw(p_kind, p_params);
+    RETURN;
+  END IF;$o4$;
+        v_new := $n4$IF v_lang = 'sw' THEN
+    RETURN QUERY SELECT * FROM public.render_notification_email_sw(p_kind, p_params);
+    RETURN;
+  END IF;$n4$;
+        if (length(v_body) - length(replace(v_body, $o4$IF lower(left(coalesce(p_lang, ''), 2)) = 'sw' THEN
+    RETURN QUERY SELECT * FROM public.render_notification_email_sw(p_kind, p_params);
+    RETURN;
+  END IF;$o4$, ''))) / greatest(length($o4$IF lower(left(coalesce(p_lang, ''), 2)) = 'sw' THEN
+    RETURN QUERY SELECT * FROM public.render_notification_email_sw(p_kind, p_params);
+    RETURN;
+  END IF;$o4$), 1) = 1 then
+          v_def := replace(v_def, v_old, v_new);
+        end if;
+        execute v_def;
+      end if;
+    end if;
+  end if;
+
+  if to_regprocedure(v_receipt) is not null then
+    select p.prosrc into v_body from pg_catalog.pg_proc p where p.oid = to_regprocedure(v_receipt);
+    if position('platform_delivery_language' in v_body) = 0 then
+      v_old := $o5$v_lang text := case
+    when lower(left(coalesce(p_lang, ''), 2)) in ('en', 'pt', 'fr', 'es', 'sw')
+      then lower(left(p_lang, 2))
+    else 'en'
+  end;$o5$;
+      v_new := $n5$v_lang text := public.platform_delivery_language(p_lang);$n5$;
+      v_old_count := (length(v_body) - length(replace(v_body, v_old, ''))) / greatest(length(v_old), 1);
+      if v_old_count = 1 then
+        v_def := pg_catalog.pg_get_functiondef(to_regprocedure(v_receipt));
+        insert into public.platform_rollback_20261208140000 (signature, definition)
+        values (v_receipt, to_jsonb(v_def))
+        on conflict (signature) do nothing;
+        execute replace(v_def, v_old, v_new);
+      end if;
+    end if;
+  end if;
 end
 $email$;
 
