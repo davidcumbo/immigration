@@ -18,6 +18,8 @@ export interface StoryCommentRow {
   parent_id: string | null;
   author_id: string;
   content: string;
+  /** Voice note under /media/audios/… when present. */
+  media_url?: string | null;
   created_at: string;
   likes_count: number;
   full_name: string | null;
