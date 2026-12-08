@@ -3373,7 +3373,7 @@ const pt: Record<string, string> = {
   "eventHistory": "Histórico",
   "yourQrCode": "O Seu QR Code",
   "oneTimeUseQr": "Utilização única — apresente-o na entrada do evento",
-  "createEventGate": "Apenas Administradores, Líderes Nacionais e Coordenadores podem criar eventos",
+  "createEventGate": "Não tem permissão para gerir este evento.",
   "cameraAccessError": "Não foi possível aceder à câmara.",
   "eventCategory_networking": "Networking",
   "eventCategory_newcomer_integration": "Integração de Novos Emigrantes",

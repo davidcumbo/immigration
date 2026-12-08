@@ -22,10 +22,9 @@ export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
   // An Organizer has no country scope at all — the RPC ignores these filters and
   // returns exactly the events they are assigned to.
   const isOrganizer = context.role === 'organizer';
-  const canCreateEvent =
-    context.role === 'global_admin' ||
-    context.role === 'country_leader' ||
-    context.role === 'city_leader';
+  // Any signed-in staffer on this console may create a free event; monetization
+  // stays gated on CreateEventPage / the DB trigger for leaders only.
+  const canCreateEvent = true;
 
   const { data, isLoading, error } = useCommunityEvents(
     {

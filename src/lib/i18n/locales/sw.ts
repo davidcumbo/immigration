@@ -3367,7 +3367,7 @@ const sw: Record<string, string> = {
   "eventHistory": "Historia",
   "yourQrCode": "Msimbo Wako wa QR",
   "oneTimeUseQr": "Wa matumizi mara moja — uonyeshe mlangoni mwa tukio",
-  "createEventGate": "Wasimamizi, Viongozi wa Kitaifa na Waratibu pekee ndio wanaoweza kuunda matukio",
+  "createEventGate": "Huna ruhusa ya kusimamia tukio hili.",
   "cameraAccessError": "Imeshindikana kufikia kamera.",
   "eventCategory_networking": "Kujenga Mtandao wa Mahusiano",
   "eventCategory_newcomer_integration": "Kuwakaribisha Wageni Wapya",

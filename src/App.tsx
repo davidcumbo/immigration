@@ -658,9 +658,8 @@ function AppContent() {
               <Route path="/community" element={<CommunityPage />} />
               <Route path="/ajuda-comunidade/:id" element={session ? <CommunityHelpDetailPage /> : <Navigate to="/auth" replace />} />
               <Route path="/community-management" element={session ? <CommunityManagementPage /> : <Navigate to="/auth" replace />} />
-              {/* Creating an event is leader/coordinator/admin-only; CreateEventPage
-                  renders its own gate, and the session check here keeps logged-out
-                  visitors on /auth like the other protected routes. */}
+              {/* Any signed-in member may create an event; CreateEventPage hides
+                  monetization unless they are admin/leader/coordinator. */}
               <Route path="/eventos/criar" element={session ? <CreateEventPage /> : <Navigate to="/auth" replace />} />
               <Route path="/eventos" element={<EventsPage />} />
               <Route path="/eventos/:id/gerir" element={session ? <EventManagePage /> : <Navigate to="/auth" replace />} />
