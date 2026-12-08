@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { deliveryLanguage } from "./i18n/officialLanguageFallback";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -85,11 +86,16 @@ const relativeTimeUnits: Record<RelativeTimeLanguage, {
   },
 };
 
-export function formatRelativeTime(timestamp: string | Date, language: RelativeTimeLanguage = 'pt'): string {
+/**
+ * Relative timestamps for any UI language. African / Arabic locales map onto the
+ * en/pt/fr/es/sw catalogue via the same delivery map notifications and e-mail use.
+ */
+export function formatRelativeTime(timestamp: string | Date, language: string = 'pt'): string {
   const date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;
   const now = new Date();
   const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-  const unit = relativeTimeUnits[language] ?? relativeTimeUnits.pt;
+  const catalogue = deliveryLanguage(language) as RelativeTimeLanguage;
+  const unit = relativeTimeUnits[catalogue] ?? relativeTimeUnits.pt;
 
   if (diffInSeconds < 60) return unit.justNow;
 

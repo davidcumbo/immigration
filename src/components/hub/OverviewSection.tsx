@@ -241,7 +241,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate,
     key: `comment-${row.id}`,
     name: row.author_name || t('hubUnknownClient'),
     meta: row.created_at
-      ? formatRelativeTime(row.created_at, language as 'pt' | 'en' | 'fr' | 'es' | 'sw')
+      ? formatRelativeTime(row.created_at, language)
       : t('hubCreatorNeedsReply'),
     text: row.content,
     avatar: row.author_avatar,
