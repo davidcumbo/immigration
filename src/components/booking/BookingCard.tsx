@@ -1,10 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, Video } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
+import { useAuth } from '../../lib/AuthContext';
 import { useBooking } from '../../lib/BookingContext';
-import { bookingErrorMessageKey, bookingTitle, type BookingItem } from '../../lib/bookings';
+import {
+  bookingErrorMessageKey, bookingTitle, invalidateScheduling, type BookingItem,
+} from '../../lib/bookings';
 import { formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
 import { CalendarError, toBookingCalendarEvent, type CalendarEvent } from '../../lib/calendar';
 import { openMessages } from '../../lib/desktopMessages';
@@ -20,6 +24,13 @@ import {
 } from './bookingCardModel';
 import { useBookingAction } from './useBookings';
 import { siteOrigin } from '../../lib/platform';
+import { useCallState } from '../../lib/activeCall';
+import { closeBookingAfterSession } from '../../lib/serviceBookingPayments';
+import {
+  sessionCloseNeedsHousekeeping,
+  sessionClosePromptForCustomer,
+} from '../../lib/mentoringSessionClose';
+import { MentoringSessionCloseModal } from '../mentoring/call/MentoringSessionCloseModal';
 
 export type BookingCardVariant = 'customer' | 'specialist' | 'compact';
 
@@ -108,10 +119,14 @@ export function BookingCard({ item, variant, tone = 'default', onBookAgain }: {
   onBookAgain?: () => void;
 }) {
   const { t, language } = useLanguage();
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { call } = useCallState();
   const { openBooking } = useBooking();
   const action = useBookingAction(item.id);
   const [reasonKind, setReasonKind] = useState<ReasonKind | null>(null);
+  const [sessionClose, setSessionClose] = useState<{ presenceOk: boolean } | null>(null);
   const role = variant === 'compact' ? item.viewerRole : variant;
   const { can, service } = item;
   const counterpart = role === 'customer'
@@ -125,6 +140,27 @@ export function BookingCard({ item, variant, tone = 'default', onBookAgain }: {
   const dash = tone === 'dash';
   const look = LOOK[tone];
   const counterpartName = counterpart.name || counterpart.fallback;
+
+  useEffect(() => {
+    if (call?.bookingId === item.id) return;
+    const prompt = sessionClosePromptForCustomer(item);
+    if (prompt) {
+      setSessionClose(prompt);
+      return;
+    }
+    if (!sessionCloseNeedsHousekeeping(item)) return;
+    let cancelled = false;
+    void closeBookingAfterSession(item.id).then((outcome) => {
+      if (cancelled || !outcome.ok) return;
+      const presenceOk = outcome.presence_ok === true
+        || outcome.path === 'await_client_confirm'
+        || outcome.path === 'free_completed';
+      if (presenceOk || outcome.path === 'specialist_no_show') {
+        setSessionClose({ presenceOk });
+      }
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [item, call?.bookingId]);
 
   return (
     <article className={cn(look.article, !dash && variant === 'compact' && 'gap-2 p-3')}>
@@ -214,6 +250,18 @@ export function BookingCard({ item, variant, tone = 'default', onBookAgain }: {
 
       {errorKey && reasonKind === null && (
         <p role="alert" className="text-sm font-semibold text-error">{t(errorKey)}</p>
+      )}
+
+      {sessionClose && role === 'customer' && (
+        <MentoringSessionCloseModal
+          bookingId={item.id}
+          businessId={item.business.id}
+          presenceOk={sessionClose.presenceOk}
+          onDone={() => {
+            setSessionClose(null);
+            void invalidateScheduling(queryClient, user?.id ?? '');
+          }}
+        />
       )}
 
       {reasonKind && (

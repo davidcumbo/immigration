@@ -114,6 +114,21 @@ describe('ultra fast (the owner: "logo que o usuário clicar em entrar na sessã
   });
 });
 
+describe('mentoring presence pings', () => {
+  it('keeps specialist heartbeats while the window is open, including when minimised (not tied to showStage)', () => {
+    const runtime = call('CallRuntime.tsx');
+    expect(runtime).toContain('pingMentoringPresence(call.bookingId)');
+    expect(runtime).toMatch(/useEffect\(\(\) => \{[\s\S]*if \(!isMentor\) return[\s\S]*pingMentoringPresence[\s\S]*\}, \[isMentor, call\.bookingId, call\.join\.startsAt, call\.join\.endsAt\]\)/);
+    expect(runtime).not.toContain('[isMentor, call.bookingId, call.join.startsAt, call.join.endsAt, showStage]');
+  });
+
+  it('stops pings when the runtime unmounts after endCall (interval cleanup)', () => {
+    const runtime = call('CallRuntime.tsx');
+    expect(runtime).toContain('return () => window.clearInterval(id);');
+    expect(runtime).toContain("endCall(call.bookingId, 'timeUp')");
+  });
+});
+
 describe('the booked time is the call\'s time (the owner, 2026-10-22)', () => {
   it('hangs up by itself when the consultation ends, warned five minutes before: "deve desligar automaticamente"', () => {
     const runtime = call('CallRuntime.tsx');

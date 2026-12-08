@@ -12,6 +12,7 @@ import {
   type DeviceErrorKey,
 } from '../../../lib/mentoring';
 import { useGoBack } from '../../../hooks/useGoBack';
+import { fetchBookingById } from '../../../lib/bookings';
 import { closeBookingAfterSession, pingMentoringPresence } from '../../../lib/serviceBookingPayments';
 import { Avatar } from '../../Avatar';
 import { useStoryBox } from '../../story/useStoryBox';
@@ -79,7 +80,7 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
   const [reconnecting, setReconnecting] = useState(false);
   const [deviceError, setDeviceError] = useState<DeviceErrorKey | null>(call.deviceError);
   const [endsSoon, setEndsSoon] = useState(false);
-  const [closeModal, setCloseModal] = useState<{ presenceOk: boolean } | null>(null);
+  const [closeModal, setCloseModal] = useState<{ presenceOk: boolean; businessId: string } | null>(null);
   const meetingRef = useRef<Meeting | null>(null);
   const endedRef = useRef(false);
   const onCallPageRef = useRef(onCallPage);
@@ -103,15 +104,23 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
     if (reason === 'removed' || reason === 'timeUp') forgetJoin(call.userId, call.bookingId);
     if (reason === 'timeUp' && call.join.role === 'client') {
       // Keep ActiveCallHost mounted so the close modal can render; endCall runs when it dismisses.
-      void closeBookingAfterSession(call.bookingId)
-        .then((outcome) => {
+      void Promise.all([
+        closeBookingAfterSession(call.bookingId),
+        fetchBookingById(call.bookingId),
+      ])
+        .then(([outcome, booking]) => {
           setCloseModal({
             presenceOk: outcome.presence_ok === true
               || outcome.path === 'await_client_confirm'
               || outcome.path === 'free_completed',
+            businessId: booking?.business.id ?? '',
           });
         })
-        .catch(() => setCloseModal({ presenceOk: false }));
+        .catch(() => {
+          void fetchBookingById(call.bookingId).then((booking) => {
+            setCloseModal({ presenceOk: false, businessId: booking?.business.id ?? '' });
+          });
+        });
       return;
     }
     if (reason === 'failed') {
@@ -278,6 +287,7 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
     return (
       <MentoringSessionCloseModal
         bookingId={call.bookingId}
+        businessId={closeModal.businessId}
         presenceOk={closeModal.presenceOk}
         onDone={() => {
           setCloseModal(null);
