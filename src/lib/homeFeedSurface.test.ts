@@ -105,14 +105,16 @@ describe('one Home shape before and after the data', () => {
     expect(SHELL).not.toMatch(/modeBar: '[^']*ui-glass-float/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*rounded-full/);
     expect(SHELL).not.toMatch(/modeBar: '[^']*\bsticky\b/);
-    // Visible black top band — same height as the bar, same top curve; inset keeps it readable.
-    expect(CSS).toMatch(/--home-bar-inset:\s*10px/);
+    // Visible black top band — same height as the bar, Settings-like curve; inset keeps it readable.
+    expect(CSS).toMatch(/--home-sheet-radius:\s*36px/);
+    expect(CSS).toMatch(/--home-bar-inset:\s*16px/);
     expect(CSS).toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*relative/);
     expect(CSS).not.toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*sticky/);
     expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?background:\s*var\(--color-background/);
-    expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?padding:\s*0\s+var\(--home-bar-inset\)/);
+    expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?padding:\s*0\s+var\(--home-bar-inset\)\s+var\(--home-bar-inset\)/);
     expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
-    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
+    // Bar curves on every corner (incl. bottom), like Settings groups.
+    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s*;/);
     expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
     // Continuous black under the bar (no nest overlay).
     expect(CSS).toMatch(/\.home-feed-page[\s\S]*?margin-top:\s*0/);

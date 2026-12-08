@@ -560,7 +560,7 @@ export function Feed() {
 
   return (
     <PullToRefresh onRefresh={feed.refresh}>
-      {/* Destinos country peek: stories carousel behind; feed sheet overlaps with 22px top radius. */}
+      {/* Destinos country peek: stories carousel behind; feed sheet overlaps with rounded top. */}
       <div
         data-static-shell={showFeedSkeleton ? 'home-feed' : undefined}
         aria-busy={showFeedSkeleton || undefined}

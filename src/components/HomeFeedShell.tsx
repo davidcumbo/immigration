@@ -28,10 +28,10 @@ import './ui/coverflowGallery.css';
 
 /** Feed.tsx's grid, column and list containers. */
 export const HOME_FEED_LAYOUT = Object.freeze({
-  // Destinos country peek: stories behind, feed sheet overlapping with a 22px top radius.
+  // Destinos country peek: stories behind, feed sheet overlapping with a rounded top.
   stage: 'home-feed-stage',
   sheet: 'home-feed-sheet',
-  // Visible black top band — same height as the bar, same 22px curve (casamento). Not sticky.
+  // Visible black top band — same height as the bar, same Settings-like curve (casamento).
   sheetTop: 'home-feed-sheet-top',
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
   // pt-0: continuous black feed under the bar.
@@ -42,7 +42,7 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // At least a screen tall: switching Texto/Vídeos never shortens the page under the bar
   // (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  // Card-colour bar inside the black band — matching top curve, open bottom into the feed.
+  // Card-colour bar inside the black band — Settings-like curve on every corner.
   modeBar: 'home-feed-mode-bar w-full overflow-hidden',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
@@ -72,7 +72,7 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
 
 /**
  * The stories gallery's frame: the full-width white band behind the feed sheet (Destinos
- * country peek — carousel like the map, sheet overlapping with a 22px top radius).
+ * country peek — carousel like the map, sheet overlapping with a rounded top).
  *
  * The band keeps its height while loading and while empty on purpose: it is part of the
  * Home layout, so a band that collapsed would drag the whole feed under the status bar.
