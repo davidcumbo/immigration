@@ -98,7 +98,7 @@ const DEPLOY_PROMPTS = [
 
 const MEMBER_LOCALES = [
   'en', 'es', 'fr', 'pt', 'sw',
-  'ar', 'ha', 'ibinda', 'umb', 'kg', 'ln', 'fon', 'om', 'wo', 'ff', 'ti', 'so', 'zu', 'zgh',
+  'am', 'ar', 'ha', 'ibinda', 'umb', 'kg', 'ln', 'fon', 'om', 'wo', 'ff', 'ti', 'so', 'zu', 'zgh',
 ].map((lang) => `src/lib/i18n/locales/${lang}.ts`);
 const BUSINESS_LOCALES = ['en', 'es', 'fr', 'pt', 'sw'].map((lang) => `src/business/i18n/${lang}.ts`);
 
@@ -168,7 +168,6 @@ export const ALLOWLIST = [
   { file: 'src/components/InteractiveMenu.test.tsx', tokens: ["'LinkedIn'"], why: 'label: a benefit as a specialist writes it' },
   { file: ['src/content/legal/privacy.ts'], tokens: ['Google (Gemini)', 'OpenAI', 'YouTube'], why: 'label: the privacy policy must name the third-party providers the code uses' },
   { file: ['src/content/legal/cookies.ts', 'src/content/legal/accessibility.ts'], tokens: ['YouTube'], why: 'label: the legal pages name the embedded third-party video provider' },
-  { file: 'src/content/creatorEducation.ts', tokens: ['YouTube'], why: 'label: creator education teaches publishing external videos from that host' },
   { file: 'src/content/creatorEducation/pt.ts', tokens: ['YouTube'], why: 'label: creator education teaches publishing external videos from that host' },
   { file: 'src/content/creatorEducation/en.ts', tokens: ['YouTube'], why: 'label: creator education teaches publishing external videos from that host' },
   { file: 'src/content/creatorEducation/es.ts', tokens: ['YouTube'], why: 'label: creator education teaches publishing external videos from that host' },

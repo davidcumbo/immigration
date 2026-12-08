@@ -50,4 +50,4 @@ When adding a language: extend `RelativeTimeLanguage` + `relativeTimeUnits` + `u
 
 ## Expansion
 
-New African locale file: identify ISO 639 + family → apply the five steps → native relative-time pack → glossary for feed actions → patch `src/lib/i18n/locales/<id>.ts` only (on-demand chunk; never merge dictionaries into the critical path). Mentally check: would a young native type this on WhatsApp?
+New African locale file: identify ISO 639 + family → apply the five steps → native relative-time pack → glossary for feed actions → patch `src/lib/i18n/locales/<id>.ts` only (on-demand chunk; never merge dictionaries into the critical path). Mentally check: would a young native type this in a phone chat?
