@@ -89,6 +89,14 @@ describe('one Home shape before and after the data', () => {
     }
   });
 
+  it('keeps stories above the feed and gives the mode bar the floating limited contour', () => {
+    // Stories stay at the top of Home (outside the reading column), then the mode bar.
+    expect(FEED.indexOf('<StoriesCoverflow />')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
+    // Same language as BottomNav: inset + capsule glass, not edge-flush on a phone.
+    expect(SHELL).toMatch(/modeBar: '[^']*mx-2[^']*rounded-full/);
+    expect(SHELL).toContain('ui-glass-float--liquid');
+  });
+
   it('the stories gallery draws inside the shared frame, with the shared skeleton cards', () => {
     expect(COVERFLOW).toMatch(/<StoriesStripFrame\s+empty=\{ready && slides\.length === 0 && blockAnswer !== undefined\}\s+collapsed=\{idleCollapsed\}\s*>/);
     expect(COVERFLOW).toContain('<StoriesStripSkeletonCards />');

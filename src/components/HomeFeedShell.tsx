@@ -39,7 +39,9 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // At least a screen tall: switching Texto/Vídeos on a stuck mode bar never shortens the page
   // under it (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  modeBar: 'ui-card ui-glass-float ui-glass-float--liquid sticky z-20 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300',
+  // Phone: same limited floating contour as BottomNav (`px-3` pill) — inset + capsule, not edge-flush.
+  // Desktop keeps the 480px reading column. Do not widen/flatten this without the owner's ask.
+  modeBar: 'ui-card ui-glass-float ui-glass-float--liquid sticky z-20 mx-2 rounded-full sm:mx-0 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
   listInner: 'relative z-10 flex flex-col gap-[14px]',
