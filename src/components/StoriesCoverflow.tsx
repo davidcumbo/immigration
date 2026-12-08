@@ -490,10 +490,10 @@ export function StoriesCoverflow() {
           // normal state rather than an error — it asks for the next one instead
           // of just reporting that there is nothing.
           <div className="home-stories-empty w-full h-full hidden sm:flex flex-col items-center justify-center gap-2 sm:gap-3">
-            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-sm bg-white/10 border border-white/20 flex items-center justify-center text-white">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-foreground">
               <Camera size={24} />
             </div>
-            <p className="text-sm text-white/70 font-semibold">{t('noStoriesYet')}</p>
+            <p className="text-sm text-muted-foreground font-semibold">{t('noStoriesYet')}</p>
             <button
               onClick={() => setComposing(true)}
               className="ui-pill ui-pill--primary ui-pill--keep-label"

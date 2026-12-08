@@ -14,7 +14,7 @@
 
    Performance: nothing here blurs the page behind the cards (only the two mouse-only arrows
    use a backdrop blur). Cards animate `transform` and `opacity` only (the side cards' dimming
-   IS their opacity over the black band — no veil element), and a card past the third position
+   IS their opacity over the white band — no veil element), and a card past the third position
    stops being written to at all. */
 
 :is(#root, body) .cf {
@@ -23,17 +23,14 @@
   --cf-w: 80px;
   --cf-h: 80px;
   --cf-r: 50%;
-  /* The band under the strip is black in both themes, so its glass is always the DARK glass
-     (the light theme's pale glass under white lettering was unreadable). Same values as
-     surface.css's dark :root. */
-  --ui-glass-bg: rgba(28, 28, 30, 0.72);
-  --ui-glass-border: rgba(255, 255, 255, 0.13);
-  --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.28), inset 0 -1px 0.5px rgba(255, 255, 255, 0.06);
-  --ui-glass-lift-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
-  /* Read by Avatar's no-photo fallback: the dark theme's, so it is not a pale disc on the
-     black band in the light theme. */
-  --color-border: #34353a;
-  --color-muted-foreground: #9a9ca3;
+  /* The band under the strip is white: light glass for the mouse arrows (same as surface.css
+     light :root). Names stay white over the photo scrim inside each circle. */
+  --ui-glass-bg: rgba(246, 246, 248, 0.78);
+  --ui-glass-border: rgba(0, 0, 0, 0.08);
+  --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.9), inset 0 -1px 0.5px rgba(0, 0, 0, 0.04);
+  --ui-glass-lift-sm: 0 2px 8px rgba(0, 0, 0, 0.1);
+  --color-border: #d7dadc;
+  --color-muted-foreground: #818384;
   position: relative;
   /* Its own stacking context: the cards' z-indexes stay inside the strip, under the fixed
      header and bottom bar (z-50) and the feed's sticky mode bar (z-20). */
@@ -176,7 +173,7 @@
   padding: 0;
   border: 1px solid var(--ui-glass-border);
   border-radius: 999px;
-  color: #ffffff;
+  color: #0f1419;
   background: var(--ui-glass-bg);
   box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
@@ -190,7 +187,7 @@
 :is(#root, body) .cf-arrow--prev { left: 10px; }
 :is(#root, body) .cf-arrow--next { right: 10px; }
 :is(#root, body) .cf-arrow svg { width: 16px; height: 16px; }
-:is(#root, body) .cf-arrow:hover { background: rgba(60, 60, 64, 0.82); }
+:is(#root, body) .cf-arrow:hover { background: rgba(255, 255, 255, 0.95); }
 :is(#root, body) .cf-arrow:active { transform: translateY(-50%) scale(0.94); }
 @media (hover: hover) and (pointer: fine) {
   :is(#root, body) .cf-arrow { display: grid; }
@@ -211,7 +208,7 @@
 /* The skeleton (HomeFeedShell) draws the same cards, still, until the stories are known — the
    rest positions of the live strip (CoverflowGallery's SPREAD/SCALE/TILT/OPACITY; keep them in
    step), at the same `--cf-w` / `--cf-h`, so nothing moves when the stories arrive. */
-:is(#root, body) .cf-skeleton .cf-card { cursor: default; background: rgba(255, 255, 255, 0.08); }
+:is(#root, body) .cf-skeleton .cf-card { cursor: default; background: var(--color-surface-2, #e7e9ea); }
 :is(#root, body) .cf-skeleton .cf-card::after { box-shadow: none; }
 :is(#root, body) .cf-card--s0 { transform: translate(-50%, -50%); z-index: 50; }
 :is(#root, body) .cf-card--s1l { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * -0.766)) perspective(900px) rotateY(26deg) scale(0.83); opacity: 0.75; z-index: 40; }
