@@ -244,30 +244,26 @@
   overflow: hidden;
   min-height: 100dvh;
 }
-/* Top chrome = the delimitation itself: fills the black gap, same 22px curve as the sheet. */
+/*
+ * Host for the mode bar — in document flow only (never sticky/fixed).
+ * Sticky would paint the chrome over posts while scrolling; owner: não tapar um post.
+ */
 :is(#root, body) .home-feed-sheet-top {
-  position: sticky;
-  top: env(safe-area-inset-top, 0px);
-  z-index: 20;
+  position: relative;
+  z-index: 1;
   width: 100%;
   margin: 0;
   padding: 0;
+  background: transparent;
   border: 0;
-  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
-  overflow: hidden;
-  background: var(--color-surface, #131315);
-  box-shadow: none;
-}
-@media (width >= 48rem) {
-  :is(#root, body) .home-feed-sheet-top {
-    top: calc(2rem + env(safe-area-inset-top, 0px));
-  }
+  border-radius: 0;
+  overflow: visible;
 }
 :is(#root, body) .home-feed-sheet-handle {
   position: absolute;
-  top: 0.45rem;
+  top: 0.4rem;
   left: 50%;
-  z-index: 2;
+  z-index: 3;
   width: 2.5rem;
   height: 0.28rem;
   border-radius: 999px;
@@ -275,25 +271,21 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
-/* Mode controls sit under the handle, still inside the same curved top block. */
+/*
+ * Liquid-glass mode bar IS the sheet top delimitation (same 22px corners).
+ * In flow under the sheet curve — never layered over a post.
+ */
+:is(#root, body) .ui-card.home-feed-mode-bar,
 :is(#root, body) .home-feed-mode-bar {
   position: relative;
   z-index: 1;
-  width: 100%;
-  margin: 0 !important;
+  width: 100% !important;
   max-width: none !important;
-  padding: 0.85rem 0.5rem 0.35rem !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-:is(#root, body) .home-feed-mode-bar::before,
-:is(#root, body) .home-feed-mode-bar::after {
-  content: none !important;
-  display: none !important;
+  margin: 0 !important;
+  /* Match `.home-feed-sheet` / Destinos country sheet exactly. */
+  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0 !important;
+  /* Room for the handle overlay; controls stay the same liquid pills. */
+  padding-top: 0.75rem !important;
 }
 
 /* Idle collapse (StoriesCoverflow → StoriesStripFrame): same heights as the empty strip, soft

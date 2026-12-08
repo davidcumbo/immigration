@@ -31,18 +31,20 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // Destinos country peek: stories behind, feed sheet overlapping with a 22px top radius.
   stage: 'home-feed-stage',
   sheet: 'home-feed-sheet',
-  // Top chrome of the sheet — same 22px curve as the delimitation; mode bar lives inside.
+  // In-flow host for the mode bar (transparent — the bar itself is the delimitation).
+  // Not sticky: a stuck bar would cover posts while scrolling.
   sheetTop: 'home-feed-sheet-top',
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
   page: 'max-w-6xl mx-auto px-1 sm:px-4 pb-4 pt-3 relative min-h-screen',
   grid: 'grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen',
   // Sheet already overlaps the carousel — no extra negative margin on the column.
   column: 'lg:col-span-8 space-y-6 w-full relative z-10',
-  // At least a screen tall: switching Texto/Vídeos on a stuck mode bar never shortens the page
-  // under it (the new mode may be loading, or short).
+  // At least a screen tall: switching Texto/Vídeos never shortens the page under the bar
+  // (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  // Inside sheetTop — no floating card / pill contour (owner: colada à delimitação, mesma curvatura).
-  modeBar: 'home-feed-mode-bar w-full',
+  // Same liquid-glass bar as before — flush at sheet top with 22px corners (the delimitation).
+  // No sticky/fixed: posts stay below in flow, never under the chrome.
+  modeBar: 'home-feed-mode-bar ui-card ui-card--flush ui-glass-float ui-glass-float--liquid w-full overflow-hidden',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
   listInner: 'relative z-10 flex flex-col gap-[14px]',
@@ -50,9 +52,9 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   railCard: 'ui-card ui-card--padded ui-card--flush',
 });
 
-/** @deprecated Sticky offset lives on `.home-feed-sheet-top` now. */
+/** @deprecated Mode bar is in-flow sheet delimitation; sticky offsets unused. */
 export const MODE_BAR_TOP_WITHOUT_HEADER = 'top-[env(safe-area-inset-top)]';
-/** @deprecated Sticky offset lives on `.home-feed-sheet-top` now. */
+/** @deprecated Mode bar is in-flow sheet delimitation; sticky offsets unused. */
 export const MODE_BAR_TOP_DESKTOP = 'md:top-[calc(2rem+env(safe-area-inset-top))]';
 /** @deprecated Phone Home no longer shows a site header. */
 export const MODE_BAR_TOP_WITH_HEADER = 'top-[calc(2rem+env(safe-area-inset-top))]';
