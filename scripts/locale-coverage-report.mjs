@@ -64,6 +64,32 @@ function isShortCognate(enVal) {
   return v.length <= 20;
 }
 
+const PRODUCT_NAMES = new Set([
+  'Google Calendar',
+  'Express Entry Canada',
+  'Golden Visa',
+  'Starter Pack',
+  'Panfilo runtime (100k)',
+]);
+
+/**
+ * Strings that correctly stay identical to English (format tokens, keyboard chords,
+ * product/program names, min. N, universal status lines).
+ */
+function isIntentionalSame(enVal) {
+  const v = String(enVal);
+  if (isShortCognate(v)) return true;
+  if (PRODUCT_NAMES.has(v)) return true;
+  if (v === '100% OK') return true;
+  if (/^min\.\s*\d+$/i.test(v)) return true;
+  if (/^(Shift \+ )?Tab:$|^Esc:$/.test(v)) return true;
+  // Only placeholders + punctuation/spaces/digits (e.g. "{action}: {name}").
+  if (/^(\{[^}]+\}|[^A-Za-zÀ-ÿ])+$/.test(v)) return true;
+  // Emoji + short Latin token (e.g. "🎤 Audio") — Audio is a shared cognate.
+  if (/^\p{Extended_Pictographic}\s*[A-Za-z]{1,12}$/u.test(v)) return true;
+  return false;
+}
+
 function uiScore(dict, en, inv) {
   const keys = Object.keys(en).filter((k) => !inv.has(k));
   let still = 0;
@@ -75,7 +101,7 @@ function uiScore(dict, en, inv) {
       continue;
     }
     if (dict[k] === en[k]) {
-      if (isShortCognate(en[k])) cognateOk += 1;
+      if (isIntentionalSame(en[k])) cognateOk += 1;
       else still += 1;
     }
   }
@@ -167,7 +193,7 @@ for (const lang of files) {
   for (const k of Object.keys(en)) {
     if (inv.has(k)) continue;
     if (dict[k] !== en[k]) continue;
-    if (isShortCognate(en[k])) continue;
+    if (isIntentionalSame(en[k])) continue;
     gaps[k] = en[k];
   }
   const n = Object.keys(gaps).length;
