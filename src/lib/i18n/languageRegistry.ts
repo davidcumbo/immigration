@@ -45,24 +45,24 @@ export const LANGUAGE_REGISTRY: readonly LanguageRegistryEntry[] = [
   { id: 'es', nativeName: 'Español', englishName: 'Spanish', direction: 'ltr', availability: 'available', intlTag: 'es-ES', version: '2' },
   { id: 'sw', nativeName: 'Kiswahili', englishName: 'Swahili', direction: 'ltr', availability: 'available', intlTag: 'sw', version: '2' },
 
-  // ── Angola / Central Africa (planned — no human UI dictionary yet) ───────
-  { id: 'umb', nativeName: 'Úmbúndú', englishName: 'Umbundu', direction: 'ltr', availability: 'planned', intlTag: 'umb', version: '0' },
-  { id: 'kg', nativeName: 'Kikongo', englishName: 'Kikongo', direction: 'ltr', availability: 'planned', intlTag: 'kg', version: '0' },
-  { id: 'ln', nativeName: 'Lingála', englishName: 'Lingala', direction: 'ltr', availability: 'planned', intlTag: 'ln', version: '0' },
+  // ── Angola / Central Africa ──────────────────────────────────────────────
+  { id: 'umb', nativeName: 'Úmbúndú', englishName: 'Umbundu', direction: 'ltr', availability: 'available', intlTag: 'umb', version: '1' },
+  { id: 'kg', nativeName: 'Kikongo', englishName: 'Kikongo', direction: 'ltr', availability: 'available', intlTag: 'kg', version: '1' },
+  { id: 'ln', nativeName: 'Lingála', englishName: 'Lingala', direction: 'ltr', availability: 'available', intlTag: 'ln', version: '1' },
   /** Project-specific id until Ibinda / Fiote is officially validated. */
-  { id: 'ibinda', nativeName: 'Ibinda', englishName: 'Ibinda (Fiote)', direction: 'ltr', availability: 'planned', intlTag: 'ibinda', version: '0' },
+  { id: 'ibinda', nativeName: 'Ibinda', englishName: 'Ibinda (Fiote)', direction: 'ltr', availability: 'available', intlTag: 'ibinda', version: '1' },
 
-  // ── Other African + Arabic (planned) ─────────────────────────────────────
-  { id: 'ha', nativeName: 'Hausa', englishName: 'Hausa', direction: 'ltr', availability: 'planned', intlTag: 'ha', version: '0' },
-  { id: 'fon', nativeName: 'Fon', englishName: 'Fon', direction: 'ltr', availability: 'planned', intlTag: 'fon', version: '0' },
-  { id: 'om', nativeName: 'Afaan Oromoo', englishName: 'Oromo', direction: 'ltr', availability: 'planned', intlTag: 'om', version: '0' },
-  { id: 'ti', nativeName: 'ትግርኛ', englishName: 'Tigrinya', direction: 'ltr', availability: 'planned', intlTag: 'ti', version: '0' },
-  { id: 'so', nativeName: 'Soomaali', englishName: 'Somali', direction: 'ltr', availability: 'planned', intlTag: 'so', version: '0' },
-  { id: 'zu', nativeName: 'isiZulu', englishName: 'Zulu', direction: 'ltr', availability: 'planned', intlTag: 'zu', version: '0' },
-  { id: 'wo', nativeName: 'Wolof', englishName: 'Wolof', direction: 'ltr', availability: 'planned', intlTag: 'wo', version: '0' },
-  { id: 'ff', nativeName: 'Fulfulde', englishName: 'Fulfulde', direction: 'ltr', availability: 'planned', intlTag: 'ff', version: '0' },
-  { id: 'zgh', nativeName: 'ⵜⴰⵎⴰⵣⵉⵖⵜ', englishName: 'Tamazight', direction: 'ltr', availability: 'planned', intlTag: 'zgh', version: '0' },
-  { id: 'ar', nativeName: 'العربية', englishName: 'Arabic', direction: 'rtl', availability: 'planned', intlTag: 'ar', version: '0' },
+  // ── Other African + Arabic ───────────────────────────────────────────────
+  { id: 'ha', nativeName: 'Hausa', englishName: 'Hausa', direction: 'ltr', availability: 'available', intlTag: 'ha', version: '1' },
+  { id: 'fon', nativeName: 'Fon', englishName: 'Fon', direction: 'ltr', availability: 'available', intlTag: 'fon', version: '1' },
+  { id: 'om', nativeName: 'Afaan Oromoo', englishName: 'Oromo', direction: 'ltr', availability: 'available', intlTag: 'om', version: '1' },
+  { id: 'ti', nativeName: 'ትግርኛ', englishName: 'Tigrinya', direction: 'ltr', availability: 'available', intlTag: 'ti', version: '1' },
+  { id: 'so', nativeName: 'Soomaali', englishName: 'Somali', direction: 'ltr', availability: 'available', intlTag: 'so', version: '1' },
+  { id: 'zu', nativeName: 'isiZulu', englishName: 'Zulu', direction: 'ltr', availability: 'available', intlTag: 'zu', version: '1' },
+  { id: 'wo', nativeName: 'Wolof', englishName: 'Wolof', direction: 'ltr', availability: 'available', intlTag: 'wo', version: '1' },
+  { id: 'ff', nativeName: 'Fulfulde', englishName: 'Fulfulde', direction: 'ltr', availability: 'available', intlTag: 'ff', version: '1' },
+  { id: 'zgh', nativeName: 'ⵜⴰⵎⴰⵣⵉⵖⵜ', englishName: 'Tamazight', direction: 'ltr', availability: 'available', intlTag: 'zgh', version: '1' },
+  { id: 'ar', nativeName: 'العربية', englishName: 'Arabic', direction: 'rtl', availability: 'available', intlTag: 'ar', version: '1' },
 ] as const;
 
 const byId = new Map(LANGUAGE_REGISTRY.map((entry) => [entry.id, entry]));

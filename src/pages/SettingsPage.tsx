@@ -210,11 +210,12 @@ export function SettingsPage() {
   }
 
   const languageNames: Record<string, string> = Object.fromEntries(
-    LANGUAGE_REGISTRY.map((entry) => [entry.id, entry.nativeName]),
+    LANGUAGE_REGISTRY
+      .filter((entry) => entry.availability === 'available')
+      .map((entry) => [entry.id, entry.nativeName]),
   );
-  const languageOptions = LANGUAGE_REGISTRY.map((entry) => entry.id);
-  const plannedLanguageIds = LANGUAGE_REGISTRY
-    .filter((entry) => entry.availability !== 'available')
+  const languageOptions = LANGUAGE_REGISTRY
+    .filter((entry) => entry.availability === 'available')
     .map((entry) => entry.id);
   const meta: ScreenMeta | null = view ? SETTINGS_SCREENS[view] : null;
 
@@ -537,24 +538,12 @@ export function SettingsPage() {
             <UiChips
               mode="single"
               options={languageOptions}
-              disabledOptions={plannedLanguageIds}
               selected={[currentLanguage]}
               onToggle={(id) => {
                 void setLanguage(id as typeof currentLanguage);
               }}
-              renderLabel={(id) => {
-                const name = languageNames[id] || id;
-                return plannedLanguageIds.includes(id)
-                  ? `${name} · ${t('languageComingSoon') || 'Em breve'}`
-                  : name;
-              }}
+              renderLabel={(id) => languageNames[id] || id}
             />
-            {plannedLanguageIds.length > 0 && (
-              <p className="mt-3 text-sm text-muted-foreground">
-                {t('languagePlannedHint')
-                  || 'Languages marked “Em breve” appear when their human-reviewed dictionary ships.'}
-              </p>
-            )}
             {languageLoading && (
               <p className="mt-3 text-sm text-muted-foreground" role="status">
                 {t('loading') || '…'}
