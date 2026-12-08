@@ -25,7 +25,7 @@ export function extractExternalVideoUrl(text: string): string | null {
   return match ? match[0] : null;
 }
 
-type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln' | 'ibinda' | 'umb' | 'zu' | 'am';
+type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw' | 'ln' | 'ibinda' | 'umb' | 'zu' | 'am' | 'ha';
 
 type RelativeTimePack = {
   justNow: string;
@@ -158,11 +158,25 @@ const relativeTimeUnits: Record<RelativeTimeLanguage, RelativeTimePack> = {
       return `ከ${n} ዓመት በፊት`;
     },
   },
+  // Hausa — NERDC Boko (Nigeria/Niger digital); hooked ɓ/ɗ/ƙ/ƴ; digits; no tone marks.
+  ha: {
+    justNow: 'Yanzu-yanzu',
+    second: (n) => `${n} s`,
+    minute: (n) => `${n} min`,
+    hour: (n) => `${n} h`,
+    day: (n) => (n === 1 ? 'Jiya' : `kwanaki ${n} da suka wuce`),
+    week: (n) => (n === 1 ? 'mako 1 da ya wuce' : `makonni ${n} da suka wuce`),
+    month: (n) => (n === 1 ? 'wata 1 da ya wuce' : `watanni ${n} da suka wuce`),
+    year: (n) => {
+      if (n >= 5) return 'Da daɗewa';
+      return n === 1 ? 'shekara 1 da ta wuce' : `shekaru ${n} da suka wuce`;
+    },
+  },
 };
 
 /**
  * Relative timestamps for any UI language. Locales with a native pack
- * (ln, ibinda, umb, zu, am) use it; others map onto en/pt/fr/es/sw via delivery.
+ * (ln, ibinda, umb, zu, am, ha) use it; others map onto en/pt/fr/es/sw via delivery.
  */
 export function formatRelativeTime(timestamp: string | Date, language: string = 'pt'): string {
   const date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;

@@ -99,8 +99,18 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'am')).toBe('ከ3 ቀን በፊት');
   });
 
+  it('uses a native Hausa pack (NERDC Boko digital) with digits and hooked letters', () => {
+    const recent = new Date(Date.now() - 5_000).toISOString();
+    expect(formatRelativeTime(recent, 'ha')).toBe('Yanzu-yanzu');
+    expect(formatRelativeTime(new Date(Date.now() - 25_000).toISOString(), 'ha')).toBe('25 s');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 60_000).toISOString(), 'ha')).toBe('3 min');
+    expect(formatRelativeTime(new Date(Date.now() - 2 * 3_600_000).toISOString(), 'ha')).toBe('2 h');
+    expect(formatRelativeTime(new Date(Date.now() - 1 * 86_400_000).toISOString(), 'ha')).toBe('Jiya');
+    expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'ha')).toBe('kwanaki 3 da suka wuce');
+  });
+
   it('maps other African UI languages onto the delivery catalogue', () => {
     const recent = new Date(Date.now() - 5_000).toISOString();
-    expect(formatRelativeTime(recent, 'ha')).toBe("à l'instant");
+    expect(formatRelativeTime(recent, 'ff')).toBe("à l'instant");
   });
 });

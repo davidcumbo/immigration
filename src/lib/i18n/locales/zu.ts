@@ -4556,7 +4556,7 @@ const zu: Record<string, string> = {
   "adsHandoffCancel": "Khansela",
   "adsHandoffSignIn": "Ngena ngemvume ku-HIMMIH TRIP kuqala, bese ubuyela ku-HIMMIH Ads bese ukhetha Ngena ngemvume futhi.",
   "adsHandoffSignInButton": "Ngena ngemvume ku-HIMMIH TRIP",
-  "adsHandoffInvalid": "Lesi sixhumanisi asivumelekile. Buyela ku-ads.immitrip.com bese ukhetha Ngena kabusha.",
+  "adsHandoffInvalid": "Lesi sixhumanisi asivumelekile. Buyela ku ads.immitrip.com bese ukhetha Ngena kabusha.",
   "adsHandoffError": "Asikwazanga ukukungenisa ku-HIMMIH Ads. Sicela uzame futhi.",
   "businessHandoffTitle": "Qhubekela kokuthi HIMMIH Business",
   "businessHandoffBody": "HIMMIH Business izovula nge-akhawunti yakho HIMMIH TRIP. Isikhathi sakho HIMMIH TRIP sihlala kule sayithi; HIMMIH Business ithola ukungena kwayo ngemvume okuhlukile.",
