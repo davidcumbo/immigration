@@ -39,7 +39,9 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // At least a screen tall: switching Texto/Vídeos on a stuck mode bar never shortens the page
   // under it (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  modeBar: 'ui-card ui-glass-float ui-glass-float--liquid sticky z-20 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300',
+  // Phone: same limited floating contour as BottomNav (`px-3` pill) — inset + capsule, not edge-flush.
+  // Desktop keeps the 480px reading column. Do not widen/flatten this without the owner's ask.
+  modeBar: 'ui-card ui-glass-float ui-glass-float--liquid sticky z-20 mx-2 rounded-full sm:mx-0 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
   listInner: 'relative z-10 flex flex-col gap-[14px]',
@@ -48,10 +50,12 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   railCard: 'ui-card ui-card--padded ui-card--flush',
 });
 
-/** The mode bar's sticky offset while the site header is showing (it hides on mobile scroll-down). */
-export const MODE_BAR_TOP_WITH_HEADER = 'top-[calc(2rem+env(safe-area-inset-top))]';
+/** Phone Home has no site Navbar — stick under the safe area only. */
 export const MODE_BAR_TOP_WITHOUT_HEADER = 'top-[env(safe-area-inset-top)]';
+/** Desktop still clears the slim logo Navbar above the feed. */
 export const MODE_BAR_TOP_DESKTOP = 'md:top-[calc(2rem+env(safe-area-inset-top))]';
+/** @deprecated Phone Home no longer shows a site header; prefer MODE_BAR_TOP_WITHOUT_HEADER. */
+export const MODE_BAR_TOP_WITH_HEADER = 'top-[calc(2rem+env(safe-area-inset-top))]';
 
 /**
  * The sidebar's sections, in order, with the shape of their rows. Feed.tsx draws the loaded
@@ -73,9 +77,10 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
  * would drag the whole feed under the header.
  *
  * Height = the centre circle (coverflowGallery.css `--cf-h`, 80 px on a phone, 112 px from `sm`) with only
- * 6 px above and below it — the carousel sits right under the header and right over the mode bar (the owner,
- * 2026-11-06: "muitíssimo próximo") — plus the 48 px at the bottom that the feed column is pulled over (its
- * mode bar sits on the band's lower edge): 140 / 172. Keep HOME_FEED_LAYOUT.rail's -mt
+ * 6 px above and below it — the carousel sits under the status bar (Home has no mobile site header)
+ * and right over the mode bar (the owner, 2026-11-06: "muitíssimo próximo") — plus the 48 px at the
+ * bottom that the feed column is pulled over (its mode bar sits on the band's lower edge):
+ * 140 / 172, plus `env(safe-area-inset-top)` on a phone. Keep HOME_FEED_LAYOUT.rail's -mt
  * in step with the `sm` height.
  *
  * Idle collapse (StoriesCoverflow): only while the feed is at the top, after a few quiet seconds
@@ -102,8 +107,11 @@ export function StoriesStripFrame({ children, empty = false, collapsed = false }
   return (
     <div
       className={cn(
-        'home-stories-frame relative w-full overflow-hidden',
-        shrink ? 'h-[54px] sm:h-[172px]' : 'h-[140px] sm:h-[172px]',
+        // Phone: clear the notch — Home no longer mounts the site Navbar above this band.
+        'home-stories-frame relative w-full overflow-hidden pt-[env(safe-area-inset-top)] sm:pt-0',
+        shrink
+          ? 'h-[calc(54px+env(safe-area-inset-top))] sm:h-[172px]'
+          : 'h-[calc(140px+env(safe-area-inset-top))] sm:h-[172px]',
         collapsed && !empty && 'home-stories-frame--idle',
       )}
     >
@@ -159,7 +167,7 @@ function StaticModeBar() {
   return (
     <nav
       aria-hidden="true"
-      className={cn(HOME_FEED_LAYOUT.modeBar, MODE_BAR_TOP_WITH_HEADER, MODE_BAR_TOP_DESKTOP)}
+      className={cn(HOME_FEED_LAYOUT.modeBar, MODE_BAR_TOP_WITHOUT_HEADER, MODE_BAR_TOP_DESKTOP)}
     >
       <div className={HOME_FEED_LAYOUT.modeBarRow}>
         <span className="ui-pill ui-pill--liquid ui-pill--primary flex-1">

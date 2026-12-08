@@ -10,7 +10,6 @@ import { freshAccessToken } from '../lib/freshAccessToken';
 import { useNavigate, Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
-import { useHeaderScrollVisibility } from '../hooks/useHeaderScrollVisibility';
 import { PullToRefresh } from './ui/PullToRefresh';
 import { PostCard } from './PostCard';
 import { ViewportFeedItem } from './ViewportFeedItem';
@@ -80,7 +79,6 @@ import {
   HOME_FEED_LAYOUT,
   MODE_BAR_TOP_DESKTOP,
   MODE_BAR_TOP_WITHOUT_HEADER,
-  MODE_BAR_TOP_WITH_HEADER,
 } from './HomeFeedShell';
 import { VerifiedBadge } from './VerifiedBadge';
 import { mediaSrc, platformUrl } from '../lib/platform';
@@ -154,10 +152,6 @@ export function Feed() {
   // (Navbar) on Home; they now live in the mode bar below instead, so this
   // is the one place that needs the unread badges.
   const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
-  // Drives the mode bar's sticky offset below: flush with the header (32px +
-  // safe-area) while it's showing, flush with just the safe-area inset once it
-  // hides on mobile scroll-down.
-  const isHeaderVisible = useHeaderScrollVisibility();
   const { t, translateValue } = useLanguage();
   const loaderRef = useRef<HTMLDivElement>(null);
   const isWide = useMinWidth(SIDEBAR_MIN_WIDTH);
@@ -602,9 +596,9 @@ export function Feed() {
               // Liquid glass rather than the card's flat surface: this bar is sticky, so
               // the feed scrolls underneath it and there is something to see through.
               HOME_FEED_LAYOUT.modeBar,
-              // env(safe-area-inset-top) on both branches: the physical notch has not moved
-              // just because our own header scrolled away.
-              isHeaderVisible ? MODE_BAR_TOP_WITH_HEADER : MODE_BAR_TOP_WITHOUT_HEADER,
+              // Phone Home has no site Navbar — stick under the safe area only. Desktop
+              // still clears the slim logo bar (`MODE_BAR_TOP_DESKTOP`).
+              MODE_BAR_TOP_WITHOUT_HEADER,
               MODE_BAR_TOP_DESKTOP,
             )}>
               <AnimatePresence initial={false}>
@@ -720,7 +714,8 @@ export function Feed() {
               <div
                 className={cn(
                   "sticky z-20 h-0 flex justify-center",
-                  isHeaderVisible ? "top-[calc(2rem+4.25rem+env(safe-area-inset-top))]" : "top-[calc(4.25rem+env(safe-area-inset-top))]",
+                  // Same offsets as the mode bar: phone under safe-area only, desktop under Navbar.
+                  "top-[calc(4.25rem+env(safe-area-inset-top))]",
                   "md:top-[calc(2rem+4.25rem+env(safe-area-inset-top))]",
                 )}
               >

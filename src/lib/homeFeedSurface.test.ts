@@ -89,6 +89,14 @@ describe('one Home shape before and after the data', () => {
     }
   });
 
+  it('keeps stories above the feed and gives the mode bar the floating limited contour', () => {
+    // Stories stay at the top of Home (outside the reading column), then the mode bar.
+    expect(FEED.indexOf('<StoriesCoverflow />')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
+    // Same language as BottomNav: inset + capsule glass, not edge-flush on a phone.
+    expect(SHELL).toMatch(/modeBar: '[^']*mx-2[^']*rounded-full/);
+    expect(SHELL).toContain('ui-glass-float--liquid');
+  });
+
   it('the stories gallery draws inside the shared frame, with the shared skeleton cards', () => {
     expect(COVERFLOW).toMatch(/<StoriesStripFrame\s+empty=\{ready && slides\.length === 0 && blockAnswer !== undefined\}\s+collapsed=\{idleCollapsed\}\s*>/);
     expect(COVERFLOW).toContain('<StoriesStripSkeletonCards />');
@@ -96,7 +104,10 @@ describe('one Home shape before and after the data', () => {
     // its "no stories" message shows from `sm` up only.
     // Empty or idle-collapsed both shrink to the mode-bar height on a phone.
     expect(SHELL).toContain("const shrink = empty || collapsed;");
-    expect(SHELL).toContain("shrink ? 'h-[54px] sm:h-[172px]' : 'h-[140px] sm:h-[172px]'");
+    expect(SHELL).toContain("shrink");
+    expect(SHELL).toContain('h-[calc(54px+env(safe-area-inset-top))] sm:h-[172px]');
+    expect(SHELL).toContain('h-[calc(140px+env(safe-area-inset-top))] sm:h-[172px]');
+    expect(SHELL).toContain('pt-[env(safe-area-inset-top)] sm:pt-0');
     expect(COVERFLOW).toContain('className="home-stories-empty w-full h-full hidden sm:flex flex-col items-center justify-center gap-2 sm:gap-3"');
     expect(SHELL).toMatch(/<StoriesStripFrame>\s*<StoriesStripSkeletonCards \/>/);
   });

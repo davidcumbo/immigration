@@ -2,15 +2,12 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * True while near the top or scrolling up; false once scrolling down past a small threshold.
- * Drives Feed/Home only: the Navbar's mobile hide-on-scroll-down (Navigation.tsx, `isHome`)
- * and Feed's sticky mode bar, which reclaims the Navbar's 32px once it's hidden (Feed.tsx).
- * Every other page keeps its header stuck (profile toolbar / `.ui-bar`).
+ * Kept for Navigation.tsx's Home-only `max-md:-translate-y-full` guard (desktop Navbar when
+ * mounted). Phone Home no longer mounts the site Navbar (App immersive top); Feed's mode bar
+ * sticks under the safe area only. Every other page keeps its header stuck (profile / `.ui-bar`).
  *
- * ONE answer for every reader (the owner, 2026-10-24: "a barra desaparece quando se clica
- * enquanto scrolling"): each reader used to keep its own copy, and a copy that started late — a
- * Feed mounted again mid-scroll — could say "hidden" while the Navbar's said "shown", so the mode
- * bar moved up to the screen's top, under the visible Navbar, and vanished. Now there is one
- * scroll listener and one value, which every reader shares.
+ * ONE answer for every reader (the owner, 2026-10-24): each reader used to keep its own copy,
+ * and a late Feed mount could disagree with the Navbar. One scroll listener, one shared value.
  */
 let visible = true;
 let lastY = 0;

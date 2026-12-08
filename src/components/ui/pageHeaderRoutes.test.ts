@@ -136,10 +136,14 @@ describe('page-by-page header routes (except Feed)', () => {
     }
   });
 
-  it('Feed/Home is the only hide-on-scroll Navbar surface', () => {
+  it('Home phone is immersive (no site Navbar); stories + mode bar are the top chrome', () => {
+    expect(app).toContain('isHomeRoute');
+    expect(app).toMatch(/isImmersiveTopRoute =[\s\S]*isHomeRoute/);
+    const feed = read('src/components/Feed.tsx');
+    expect(feed).toContain('MODE_BAR_TOP_WITHOUT_HEADER');
+    expect(feed).not.toContain('useHeaderScrollVisibility');
+    // Desktop Navbar may still scroll-hide if mounted; keep the Home-only guard.
     const nav = read('src/components/Navigation.tsx');
     expect(nav).toContain('isHome && !isNavVisible && "max-md:-translate-y-full"');
-    const feed = read('src/components/Feed.tsx');
-    expect(feed).toContain('useHeaderScrollVisibility');
   });
 });
