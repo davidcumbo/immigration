@@ -56,6 +56,8 @@ export interface CoverflowGalleryProps {
   onSwipeUp?: (slide: CoverflowSlide, index: number) => void;
   className?: string;
   ariaLabel?: string;
+  /** When false, skip react-dom image preload (Home strip: avatars load only from mounted cards). */
+  preloadOpening?: boolean;
 }
 
 // ── Geometry, measured from the reference video (see coverflowGallery.css) ──────────────────
@@ -365,7 +367,7 @@ const Card = React.memo(function Card({
  * The coverflow of the Home stories strip, after the owner's reference video: the centre card
  * upright, the neighbours smaller, dimmer and turned away in perspective. The list loops, so the
  * stories sit on both sides of the centre however few there are. Each card is the
- * story's photo with the author's avatar and name over it. See coverflowGallery.css for the
+ * author's avatar with their name along the circle. See coverflowGallery.css for the
  * measured numbers.
  *
  * Deliberately presentation-only — it knows nothing about what it is showing; the caller maps
@@ -386,6 +388,7 @@ export function CoverflowGallery({
   onSwipeUp,
   className,
   ariaLabel,
+  preloadOpening = true,
 }: CoverflowGalleryProps) {
   const n = slides.length;
   // Any list of two or more loops, so the stories sit on both sides of the centre however few
@@ -422,7 +425,9 @@ export function CoverflowGallery({
   const [active, setActive] = useState(controlledIndex ?? 0);
   // Download the three central photos before React mounts the surrounding cards.
   // Remaining near photos use low priority; distant photos still do not mount.
-  preloadOpeningImages(openingStoryIndexes(active, n).map(index => slides[index].src));
+  if (preloadOpening) {
+    preloadOpeningImages(openingStoryIndexes(active, n).map((index) => slides[index].src));
+  }
   const activeRef = useRef(active);
   /** The last index this component reported, so its echo through the parent is not a command. */
   const reportedRef = useRef<number | null>(null);
