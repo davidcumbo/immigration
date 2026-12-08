@@ -141,6 +141,7 @@ import { StoryOpenHost } from './components/StoryOpenHost';
 // and the carousel open was lost. Buffering still covers remounts.
 import { SimilarAfterAccompanyHost } from './components/SimilarAfterAccompanyHost';
 import { ActiveCallHost } from './components/mentoring/call/ActiveCallHost';
+import { ActivePanfiloHost } from './components/panfilo/ActivePanfiloHost';
 import { SessionCountdownHost } from './components/mentoring/session/SessionCountdownHost';
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { InstallPromptProvider } from './lib/InstallPromptContext';
@@ -716,6 +717,7 @@ function AppContent() {
         {/* The video call in progress: full screen on its /session page, a floating window on every
             other one (lib/activeCall.ts). Draws nothing — and downloads nothing — without a call. */}
         {session && <ActiveCallHost />}
+        {session && <ActivePanfiloHost />}
         {/* Five minutes before a booked session, its countdown on every screen (lib/nextSession.ts). */}
         {session && <SessionCountdownHost />}
         {/* Admin-issued photo/GPS demands lock the app until fulfilled (RLS-backed). */}

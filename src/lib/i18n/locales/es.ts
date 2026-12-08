@@ -2349,6 +2349,7 @@ const es: Record<string, string> = {
   "showAllMessages": "Mostrar todos los mensajes",
   "noStarredMessages": "Aún no has destacado ningún mensaje.",
   "panfiloIsResponding": "Panfilo está respondiendo...",
+  "panfiloMiniWriting": "Panfilo.ai…",
   "managementPanel": "Panel de Gestión",
   "backToHome": "Volver al Inicio",
   "specialistUnavailableMsg": "El especialista no está disponible.",

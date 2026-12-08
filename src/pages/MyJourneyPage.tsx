@@ -5,6 +5,16 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { readPanfiloOpen, readPanfiloStart } from '../lib/panfiloLaunch';
+import {
+  endPanfiloJourneyChat,
+  expandPanfiloJourneyChat,
+  minimizePanfiloJourneyChat,
+  openPanfiloJourneyChat,
+  panfiloJourneyShowsStage,
+} from '../lib/activePanfiloChat';
+import { registerDiscoveryFastSystemPrompt, registerJourneyPanfiloAfterAnswer } from '../lib/journeyPanfiloBridge';
+import { useJourneyPanfiloMessages } from '../lib/journeyPanfiloMessages';
+import { useJourneyPanfiloTurn } from '../lib/journeyPanfiloTurnFacade';
 import { PanfiloLink } from '../components/journey/PanfiloLink';
 import { storedOptionLabel } from '../components/journey/journeyOptions';
 import { useAuth } from '../lib/AuthContext';
@@ -66,7 +76,7 @@ import { UiField, UiRow, UiSegmented } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { generateAI, streamChat, getAiLanguageName } from '../lib/aiClient';
+import { generateAI, getAiLanguageName } from '../lib/aiClient';
 import {
   buildDiscoveryFastSystemPrompt,
   getDiscoveryOpening as discoveryOpeningFor,
@@ -82,7 +92,7 @@ import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
 import { AssistantError, isAssistantOff, reviewJourneyDocument } from '../lib/aiAssistantClient';
 import { CONVERSATION_LOAD_FAILURE, assistantErrorText } from '../lib/assistantTurnRetry';
-import { useAssistantTurn, type ChatBubble } from '../hooks/useAssistantTurn';
+import type { ChatBubble } from '../hooks/useAssistantTurn';
 import { getMyUsageStatus, mergeUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
 import { AiUsageBanner, AiLimitInlineNotice } from '../components/ai/AiUsageBanner';
 import { AssistantTurnNotice } from '../components/ai/AssistantTurnNotice';
@@ -426,7 +436,7 @@ export function MyJourneyPage() {
 
   // Panfilo.ai "discovery" chat — inline card for users who chose "I don't have an idea yet"
   // on the Home tab. Guides them one question at a time instead of a form.
-  const [discoveryMessages, setDiscoveryMessages] = useState<ChatBubble[]>([]);
+  const [discoveryMessages, setDiscoveryMessages] = useJourneyPanfiloMessages();
   const [discoveryInput, setDiscoveryInput] = useState('');
   // AI usage snapshot (plan session/week allowance + credit balance) shown in the chat header —
   // refreshed whenever the chat opens and after every exchange, since each message the
@@ -441,7 +451,7 @@ export function MyJourneyPage() {
   const launchMessage = readPanfiloStart(location.state);
   const launchRequested = launchMessage !== null || readPanfiloOpen(location.state);
   const [isDiscoveryChatOpen, setIsDiscoveryChatOpen] = useState(launchRequested);
-  const [isDiscoveryExpanded, setIsDiscoveryExpanded] = useState(launchRequested);
+  const isDiscoveryExpanded = panfiloJourneyShowsStage(location.pathname);
   // A hand-over that never completes (the page's data or the history cannot be read) is not waited for forever.
   const [launchGaveUp, setLaunchGaveUp] = useState(false);
   useEffect(() => {
@@ -535,24 +545,7 @@ export function MyJourneyPage() {
   // The chat's turns: the question on screen at once, the answer as it streams, the automatic
   // retries, and the red row with what stopped it (src/hooks/useAssistantTurn.ts). It outlives
   // the page: leaving and coming back finds the question, its answer, or its row.
-  const discoveryTurn = useAssistantTurn({
-    requestKey: 'journey-discovery:' + (user?.id ?? 'current-user'),
-    kind: 'discovery',
-    language,
-    setMessages: setDiscoveryMessages,
-    onUsage: (usage) => setDiscoveryAiUsage((previous) => mergeUsageStatus(previous, usage)),
-    proposals: assistantProposals,
-    legacy: (pending, io) => streamChat(pending.conversation, io.onToken, {
-      signal: io.signal,
-      system: discoveryFastSystemPrompt(pending.conversation),
-      maxTokens: 1536,
-      reasoningEffort: 'low',
-      onUsage: (usage) => setDiscoveryAiUsage((previous) => mergeUsageStatus(previous, usage)),
-    }),
-    // Stored once the path is known: under v2 the server stores the exchange itself.
-    onLegacy: (pending) => persistDiscoveryMessage('user', pending.question.content),
-    afterAnswer: (_messages, answer) => applyDiscoveryAnswer(answer),
-  });
+  const discoveryTurn = useJourneyPanfiloTurn();
   const isDiscoverySending = discoveryTurn.sending;
   const discoveryAwaitingFirstToken = discoveryTurn.awaitingFirstToken;
   // Which backend this account's discovery chat uses — decided by the server (flag
@@ -991,6 +984,7 @@ export function MyJourneyPage() {
     const opening = getDiscoveryOpening();
     setDiscoveryMessages([{ id: crypto.randomUUID(), role: 'assistant', content: opening }]);
     setIsDiscoveryChatOpen(true);
+    if (user?.id) openPanfiloJourneyChat(user.id);
     setFieldRequestDrafts({});
     setFieldGatesPassed({});
     persistDiscoveryMessage('assistant', opening);
@@ -1055,6 +1049,17 @@ export function MyJourneyPage() {
       }
     }
   };
+
+  useEffect(() => {
+    registerJourneyPanfiloAfterAnswer((answer) => applyDiscoveryAnswer(answer));
+    registerDiscoveryFastSystemPrompt((conversation) => discoveryFastSystemPrompt(conversation));
+    return () => {
+      registerJourneyPanfiloAfterAnswer(null);
+      registerDiscoveryFastSystemPrompt(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language, profile, documents]);
+
   // `overrideText` is used when the user submits an inline profile field rather than
   // typing into the message box, so the conversation continues from that answer.
   const handleSendDiscoveryMessage = (overrideText?: string) => {
@@ -1193,9 +1198,19 @@ export function MyJourneyPage() {
     setActiveTab('overview');
     if (discoveryMessages.length === 0) handleStartDiscoveryChat();
     setIsDiscoveryChatOpen(true);
+    if (user?.id) openPanfiloJourneyChat(user.id);
     setScrollToChat(true);
     if (prompt) setPendingAssistantPrompt(prompt);
   };
+
+  useEffect(() => {
+    if (isDiscoveryChatOpen && user?.id) openPanfiloJourneyChat(user.id);
+    else endPanfiloJourneyChat();
+  }, [isDiscoveryChatOpen, user?.id]);
+
+  useEffect(() => {
+    if (launchRequested && user?.id) openPanfiloJourneyChat(user.id);
+  }, [launchRequested, user?.id]);
 
   // From the Home: someone with no plan yet (or still exploring) lands in the conversation for
   // "ainda não tenho uma ideia" — the profile is put on that path first — and someone who has one in
@@ -1218,7 +1233,7 @@ export function MyJourneyPage() {
     }
     launchHandled.current = true;
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-    setIsDiscoveryExpanded(true);
+    openPanfiloJourneyChat(user.id);
     openAssistant(launchMessage && !discoveryTurn.loadFailed ? launchMessage : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state, loading, profile, user?.id, discoveryHistoryReady]);
@@ -2733,6 +2748,7 @@ export function MyJourneyPage() {
         setActiveTab('overview');
         if (discoveryMessages.length === 0) handleStartDiscoveryChat();
         setIsDiscoveryChatOpen(true);
+        if (user?.id) openPanfiloJourneyChat(user.id);
         break;
       case 'profile':
         handleOpenProfileWizard();
@@ -2916,7 +2932,11 @@ export function MyJourneyPage() {
                       <PanfiloAvatar className="h-10 w-10 shrink-0" />
                       <span className="ui-list-main ui-list-desc">{t('continueConversationDesc')}</span>
                     </div>
-                    <TopicRow icon={MessageSquare} label={t('continueConversation')} onOpen={() => setIsDiscoveryChatOpen(true)} />
+                    <TopicRow icon={MessageSquare} label={t('continueConversation')} onOpen={() => {
+                      setIsDiscoveryChatOpen(true);
+                      if (user?.id) openPanfiloJourneyChat(user.id);
+                      expandPanfiloJourneyChat();
+                    }} />
                     <TopicRow icon={ArrowLeft} label={t('changeMyChoice')} onOpen={() => handleUpdateProfile({ planning_stage: null })} />
                   </div>
                 </section>
@@ -2924,7 +2944,7 @@ export function MyJourneyPage() {
 
               {/* Inline Panfilo.ai chat card — the panel's one general chat (it was the discovery chat; it now
                   also reads the plan and proposes changes), same visual pattern as the interview simulator. */}
-              {discoveryMessages.length > 0 && isDiscoveryChatOpen && (
+              {discoveryMessages.length > 0 && isDiscoveryChatOpen && isDiscoveryExpanded && (
                 <motion.div
                   ref={discoveryChatCardRef}
                   // Full screen there is no page to fade in over — handed over from the Home it takes the shell's place at once.
@@ -2941,8 +2961,11 @@ export function MyJourneyPage() {
                     subtitle={t('myJourney')}
                     busy={isDiscoverySending}
                     floating={isDiscoveryExpanded}
-                    onBack={() => { setIsDiscoveryChatOpen(false); setIsDiscoveryExpanded(false); }}
-                    backLabel={t('close')}
+                    onBack={() => {
+                      minimizePanfiloJourneyChat();
+                      leavePage();
+                    }}
+                    backLabel={t('minimize')}
                     menuLabel={t('moreOptions')}
                     menuItems={[
                       ...(profile?.planning_stage !== 'exploring' ? [{
@@ -2961,9 +2984,21 @@ export function MyJourneyPage() {
                       },
                       {
                         key: 'expand',
-                        label: isDiscoveryExpanded ? t('minimize') : t('expand'),
-                        icon: isDiscoveryExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />,
-                        onSelect: () => setIsDiscoveryExpanded((v) => !v),
+                        label: t('minimize'),
+                        icon: <Minimize2 size={18} />,
+                        onSelect: () => {
+                          minimizePanfiloJourneyChat();
+                          leavePage();
+                        },
+                      },
+                      {
+                        key: 'close',
+                        label: t('close'),
+                        icon: <X size={18} />,
+                        onSelect: () => {
+                          setIsDiscoveryChatOpen(false);
+                          endPanfiloJourneyChat();
+                        },
                       },
                       {
                         key: 'restart',

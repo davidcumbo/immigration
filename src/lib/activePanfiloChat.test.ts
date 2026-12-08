@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import {
+  clearActivePanfiloChat,
+  expandPanfiloJourneyChat,
+  getPanfiloChatState,
+  minimizePanfiloJourneyChat,
+  openPanfiloJourneyChat,
+  endPanfiloJourneyChat,
+  panfiloJourneyShowsStage,
+  journeyPanfiloPath,
+} from './activePanfiloChat';
+import { readSource } from '../test/readSource';
+
+describe('the Painel Panfilo.ai chat in progress (lib/activePanfiloChat.ts)', () => {
+  it('opens full screen by default and ends with the account', () => {
+    openPanfiloJourneyChat('user-1');
+    expect(getPanfiloChatState()).toMatchObject({ chat: { userId: 'user-1' }, expanded: true });
+    minimizePanfiloJourneyChat();
+    expect(getPanfiloChatState().expanded).toBe(false);
+    expandPanfiloJourneyChat();
+    expect(getPanfiloChatState().expanded).toBe(true);
+    endPanfiloJourneyChat();
+    expect(getPanfiloChatState().chat).toBeNull();
+    openPanfiloJourneyChat('user-2');
+    clearActivePanfiloChat();
+    expect(getPanfiloChatState().chat).toBeNull();
+  });
+
+  it('shows full screen only on the journey route while expanded', () => {
+    openPanfiloJourneyChat('user-1');
+    expect(panfiloJourneyShowsStage(journeyPanfiloPath)).toBe(true);
+    expect(panfiloJourneyShowsStage('/feed')).toBe(false);
+    minimizePanfiloJourneyChat();
+    expect(panfiloJourneyShowsStage(journeyPanfiloPath)).toBe(false);
+    clearActivePanfiloChat();
+  });
+});
+
+describe('App mounts the Panfilo host beside the call host', () => {
+  it('draws nothing without a session, and never replaces ActiveCallHost', () => {
+    const app = readSource('src/App.tsx');
+    expect(app).toContain('{session && <ActiveCallHost />}');
+    expect(app).toContain('{session && <ActivePanfiloHost />}');
+    expect(readSource('src/components/panfilo/ActivePanfiloHost.tsx')).toContain('PanfiloJourneyKeepAlive');
+    expect(readSource('src/components/panfilo/ActivePanfiloHost.tsx')).toContain('<PanfiloMini');
+  });
+});

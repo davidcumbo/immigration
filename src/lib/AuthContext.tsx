@@ -10,6 +10,7 @@ import { logWorkerSession, type WorkerPermission } from './financeClient';
 import { clearPlaybackTokenCache } from './shortsClient';
 import { clearMentoringJoins } from './mentoring';
 import { clearActiveCall } from './activeCall';
+import { clearActivePanfiloChat } from './activePanfiloChat';
 import { clearRouteState } from './routeState';
 import { resetHomeAggregator } from './homeAggregatorClient';
 import { adoptSessionBlocksViewer, clearSessionBlocks } from './recommendations/blocking';
@@ -282,6 +283,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           clearMentoringJoins();
           // And the call in progress, if any: it is that account's (lib/activeCall.ts).
           clearActiveCall();
+          clearActivePanfiloChat();
           clearRouteState();
           // Whether the Home aggregator serves this account (it decides per account), what its
           // first pages said — a page of the leaving account still in flight must not seed the
@@ -327,6 +329,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearPlaybackTokenCache();
     clearMentoringJoins();
     clearActiveCall();
+    clearActivePanfiloChat();
     clearRouteState();
     resetHomeAggregator();
     clearSessionBlocks();

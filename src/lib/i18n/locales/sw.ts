@@ -2343,6 +2343,7 @@ const sw: Record<string, string> = {
   "showAllMessages": "Onyesha jumbe zote",
   "noStarredMessages": "Bado hujaweka nyota kwenye ujumbe wowote.",
   "panfiloIsResponding": "Panfilo anajibu...",
+  "panfiloMiniWriting": "Panfilo.ai…",
   "managementPanel": "Paneli ya Usimamizi",
   "backToHome": "Rudi Mwanzo",
   "specialistUnavailableMsg": "Mtaalamu hapatikani.",
