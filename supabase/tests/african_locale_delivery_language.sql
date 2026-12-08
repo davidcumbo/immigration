@@ -22,6 +22,18 @@ select pg_temp.check(public.platform_delivery_language('ln-CD') = 'fr', 'region 
 select pg_temp.check(public.platform_delivery_language('ibinda') = 'pt', 'Ibinda → Portuguese');
 select pg_temp.check(public.platform_delivery_language('ar') = 'fr', 'Arabic → French delivery');
 
+-- Remaining notice writers resolve through the delivery map (no left(..., 2) truncation).
+select pg_temp.check(
+  to_regprocedure('public.specialist_verification_notify(uuid, text, text)') is null
+  or pg_get_functiondef('public.specialist_verification_notify(uuid, text, text)'::regprocedure)
+       like '%platform_delivery_language%',
+  'specialist_verification_notify uses platform_delivery_language');
+select pg_temp.check(
+  to_regprocedure('public.mentoring_provider_health_record(boolean, text)') is null
+  or pg_get_functiondef('public.mentoring_provider_health_record(boolean, text)'::regprocedure)
+       like '%platform_delivery_language%',
+  'mentoring_provider_health_record uses platform_delivery_language');
+
 -- preferred_language accepts ids longer than 2 characters
 do $$
 declare

@@ -18,6 +18,8 @@ describe('african locale delivery language migration', () => {
     expect(MIGRATION).toContain('platform_delivery_language(p_lang)');
     expect(MIGRATION).toContain("public.panfilo_notifications_write(text[], uuid[], uuid[])");
     expect(MIGRATION).toContain("public.booking_notifications_write(uuid[], text[])");
+    expect(MIGRATION).toContain('specialist_verification_notify');
+    expect(MIGRATION).toContain('mentoring_provider_health_record');
   });
 });
 

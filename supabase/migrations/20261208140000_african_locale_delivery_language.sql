@@ -365,4 +365,96 @@ begin
 end
 $panfilo$;
 
+-- ---------------------------------------------------------------------------
+-- 9. Specialist verification notices: stop truncating to 2 letters (umb/ibinda/…).
+-- ---------------------------------------------------------------------------
+do $spec$
+declare
+  v_sig text := 'public.specialist_verification_notify(uuid, text, text)';
+  v_def text;
+  v_body text;
+  v_old text := $o$select b.owner_id, lower(left(coalesce(p.preferred_language, 'pt'), 2))
+    into v_owner, v_lang
+    from public.business_profiles b
+    left join public.profiles p on p.id = b.owner_id
+   where b.id = p_business_id;
+  if v_owner is null then
+    return;
+  end if;
+  if v_lang not in ('pt', 'en', 'es', 'fr') then
+    v_lang := 'pt';
+  end if;$o$;
+  v_new text := $n$select b.owner_id,
+         public.platform_delivery_language(coalesce(p.preferred_language, 'pt'))
+    into v_owner, v_lang
+    from public.business_profiles b
+    left join public.profiles p on p.id = b.owner_id
+   where b.id = p_business_id;
+  if v_owner is null then
+    return;
+  end if;
+  -- This writer only ships pt/en/es/fr copy (no Kiswahili templates).
+  if v_lang not in ('pt', 'en', 'es', 'fr') then
+    v_lang := 'pt';
+  end if;$n$;
+  v_old_count int;
+  v_new_count int;
+begin
+  if to_regprocedure(v_sig) is null then
+    return;
+  end if;
+  select p.prosrc into v_body from pg_catalog.pg_proc p where p.oid = to_regprocedure(v_sig);
+  v_new_count := (length(v_body) - length(replace(v_body, v_new, ''))) / greatest(length(v_new), 1);
+  if v_new_count = 1 then
+    return;
+  end if;
+  v_old_count := (length(v_body) - length(replace(v_body, v_old, ''))) / greatest(length(v_old), 1);
+  if v_old_count <> 1 then
+    raise exception 'specialist_verification_notify language resolve not found exactly once (found %), refusing', v_old_count;
+  end if;
+  v_def := pg_catalog.pg_get_functiondef(to_regprocedure(v_sig));
+  insert into public.platform_rollback_20261208140000 (signature, definition)
+  values (v_sig, to_jsonb(v_def))
+  on conflict (signature) do nothing;
+  execute replace(v_def, v_old, v_new);
+end
+$spec$;
+
+-- ---------------------------------------------------------------------------
+-- 10. Mentoring provider health notices: same delivery map (admin recipients).
+-- ---------------------------------------------------------------------------
+do $mentor$
+declare
+  v_sig text := 'public.mentoring_provider_health_record(boolean, text)';
+  v_def text;
+  v_body text;
+  v_old text := $o$select case lower(left(coalesce(p.preferred_language, 'pt'), 2))
+                 when 'en' then 'en' when 'es' then 'es' when 'fr' then 'fr' else 'pt'
+               end as lang$o$;
+  v_new text := $n$select case public.platform_delivery_language(coalesce(p.preferred_language, 'pt'))
+                 when 'en' then 'en' when 'es' then 'es' when 'fr' then 'fr' else 'pt'
+               end as lang$n$;
+  v_old_count int;
+  v_new_count int;
+begin
+  if to_regprocedure(v_sig) is null then
+    return;
+  end if;
+  select p.prosrc into v_body from pg_catalog.pg_proc p where p.oid = to_regprocedure(v_sig);
+  v_new_count := (length(v_body) - length(replace(v_body, v_new, ''))) / greatest(length(v_new), 1);
+  if v_new_count = 1 then
+    return;
+  end if;
+  v_old_count := (length(v_body) - length(replace(v_body, v_old, ''))) / greatest(length(v_old), 1);
+  if v_old_count <> 1 then
+    raise exception 'mentoring_provider_health_record language case not found exactly once (found %), refusing', v_old_count;
+  end if;
+  v_def := pg_catalog.pg_get_functiondef(to_regprocedure(v_sig));
+  insert into public.platform_rollback_20261208140000 (signature, definition)
+  values (v_sig, to_jsonb(v_def))
+  on conflict (signature) do nothing;
+  execute replace(v_def, v_old, v_new);
+end
+$mentor$;
+
 NOTIFY pgrst, 'reload schema';
