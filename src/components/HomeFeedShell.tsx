@@ -42,7 +42,7 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // At least a screen tall: switching Texto/Vídeos never shortens the page under the bar
   // (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  // Card-colour bar inside the black band — matching top curve, open bottom into the feed.
+  // Card-colour bar inside the black band — Settings-like curve on every corner.
   modeBar: 'home-feed-mode-bar w-full overflow-hidden',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',

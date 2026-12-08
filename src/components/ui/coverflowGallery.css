@@ -249,17 +249,16 @@
   min-height: 100dvh;
 }
 /*
- * Visible black top of the feed — same height as the mode bar (wraps it), top
- * extremities curved with the same radius as the bar. Side inset keeps that black
- * curve readable instead of painting the bar edge-to-edge over it.
- * In flow only (never sticky — would cover posts).
+ * Visible black top of the feed — wraps the mode bar. Side + bottom inset so the
+ * bar’s full Settings-like curve (incl. bottom) reads on black. Tops align
+ * (no top inset). In flow only (never sticky — would cover posts).
  */
 :is(#root, body) .home-feed-sheet-top {
   position: relative;
   z-index: 2;
   width: 100%;
   margin: 0;
-  padding: 0 var(--home-bar-inset);
+  padding: 0 var(--home-bar-inset) var(--home-bar-inset);
   box-sizing: border-box;
   border: 0;
   background: var(--color-background, #000);
@@ -267,8 +266,7 @@
   overflow: hidden;
 }
 /*
- * Mode bar — card colour, top curve matches the black band; bottom open into
- * the feed black so chrome and canvas stay one joined sheet.
+ * Mode bar — card colour, curved on every corner like iOS Settings groups.
  */
 :is(#root, body) .home-feed-mode-bar {
   position: relative;
@@ -277,7 +275,7 @@
   max-width: none;
   margin: 0;
   border: 0;
-  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
+  border-radius: var(--home-sheet-radius);
   padding: 0;
   background: var(--color-surface, #0a0a0b);
   box-shadow: none;
