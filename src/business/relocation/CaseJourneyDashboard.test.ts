@@ -32,6 +32,12 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(SOURCE).toContain('case-panel-has-plans');
     expect(SOURCE).toContain('case-panel-exploring');
     expect(SOURCE).toContain('case-panel-task-overdue');
+    expect(SOURCE).toContain('case-panel-planning-paper');
+    expect(SOURCE).toContain('biz-journey-report');
+    expect(SOURCE).toContain('casePanelMoneyTotals');
+    expect(SOURCE).toContain('application: Shield');
+    expect(SOURCE).toContain('reviewDescription');
+    expect(SOURCE).toContain('guidePrep');
     expect(SOURCE).toContain('biz-journey-meter');
     expect(SOURCE).toContain('data-testid="case-journey-dashboard"');
   });

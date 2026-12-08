@@ -57,6 +57,47 @@ export interface CasePanelProgress {
   statusLabel: string;
   /** Next document that needs work — used for the process "Continue" row title. */
   nextDocumentTitle: string | null;
+  /** True when the next document already has an upload (review vs upload copy). */
+  nextDocumentUploaded: boolean;
+}
+
+/** Income / spent / balance like the member Painel (initial + income − expenses). */
+export function casePanelMoneyTotals(dashboard: SharedDashboard): {
+  income: number;
+  spent: number;
+  balance: number | null;
+  currency: string | null;
+} {
+  const profile = dashboard.profile;
+  const budget = dashboard.budget;
+  const currency = profile?.budget_currency
+    ?? budget?.spent[0]?.currency
+    ?? budget?.planned[0]?.currency
+    ?? budget?.expenses[0]?.currency
+    ?? null;
+  const income = (budget?.expenses ?? [])
+    .filter((item) => item.category === 'income')
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  // Prefer shared spent totals (SQL excludes income after money-docs parity migration).
+  const spentFromTotals = (budget?.spent ?? []).reduce((sum, row) => sum + Number(row.total || 0), 0);
+  const spentFromItems = (budget?.expenses ?? [])
+    .filter((item) => item.category !== 'income')
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const spent = (budget?.spent?.length ?? 0) > 0 ? spentFromTotals : spentFromItems;
+  const balance = profile?.initial_budget != null
+    ? Number(profile.initial_budget) + income - spent
+    : null;
+  return { income, spent, balance, currency };
+}
+
+export function casePanelDocsApprovedCount(dashboard: SharedDashboard): number {
+  const docs = dashboard.documents;
+  if (docs.items.length >= docs.total && docs.total > 0) {
+    return docs.items.filter((doc) => (
+      doc.status === 'approved' || doc.status === 'validated' || doc.is_completed
+    )).length;
+  }
+  return docs.approved;
 }
 
 /** Progress / next-step model aligned with MyJourneyPage (derived only from shared_dashboard). */
@@ -72,12 +113,14 @@ export function casePanelProgress(dashboard: SharedDashboard): CasePanelProgress
   const prepContent = dashboard.plan_outputs?.interview_prep_content ?? null;
 
   const readiness = casePanelReadinessPercent(profile);
+  const approvedCount = casePanelDocsApprovedCount(dashboard);
   const documentApprovalProgress = docs.total > 0
-    ? Math.round((docs.approved / docs.total) * 100)
+    ? Math.round((approvedCount / docs.total) * 100)
     : 0;
+  const realExpenses = (budget.expenses ?? []).filter((item) => item.category !== 'income');
   const financialProgress = profile?.initial_budget || profile?.savings_range
     ? 100
-    : (budget.expenses.length > 0 || budget.items > 0) ? 60 : 0;
+    : realExpenses.length > 0 ? 60 : 0;
   const logisticsItems = logistics.packing.total + logistics.arrival.total;
   const logisticsDone = logistics.packing.packed + logistics.arrival.done;
   const logisticsProgress = logisticsItems > 0 ? Math.round((logisticsDone / logisticsItems) * 100) : 0;
@@ -111,7 +154,7 @@ export function casePanelProgress(dashboard: SharedDashboard): CasePanelProgress
   const nextRequiredDocument =
     docs.items.find((doc) => doc.status === 'rejected' || doc.status === 'needs_correction')
     || docs.items.find((doc) => !doc.uploaded)
-    || docs.items.find((doc) => doc.status !== 'approved' && !doc.is_completed)
+    || docs.items.find((doc) => doc.status !== 'approved' && doc.status !== 'validated' && !doc.is_completed)
     || null;
 
   let nextKind: CasePanelProgress['nextKind'];
@@ -134,13 +177,14 @@ export function casePanelProgress(dashboard: SharedDashboard): CasePanelProgress
     nextKind,
     statusLabel,
     nextDocumentTitle: nextRequiredDocument?.title ?? null,
+    nextDocumentUploaded: !!nextRequiredDocument?.uploaded,
   };
 }
 
 export function casePanelDocsBadge(dashboard: SharedDashboard): string | undefined {
   const docs = dashboard.documents;
   if (docs.total <= 0) return undefined;
-  return `${docs.approved}/${docs.total}`;
+  return `${casePanelDocsApprovedCount(dashboard)}/${docs.total}`;
 }
 
 export function casePanelMoneyBadge(
@@ -149,7 +193,6 @@ export function casePanelMoneyBadge(
 ): string | undefined {
   const profile = dashboard.profile;
   if (profile?.initial_budget == null) return undefined;
-  const spent = dashboard.budget.spent[0]?.total ?? 0;
-  const currency = profile.budget_currency ?? dashboard.budget.spent[0]?.currency ?? dashboard.budget.planned[0]?.currency ?? null;
-  return format(Math.max(0, Number(profile.initial_budget) - spent), currency);
+  const { balance, currency } = casePanelMoneyTotals(dashboard);
+  return format(balance, currency);
 }

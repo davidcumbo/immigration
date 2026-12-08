@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CASE_PANEL_TOOLS,
   casePanelDocsBadge,
+  casePanelMoneyTotals,
   casePanelProgress,
   casePanelReadinessPercent,
 } from './casePanelModel';
@@ -139,6 +140,7 @@ describe('casePanelModel — Painel parity helpers', () => {
     // Plan signals are filled but readiness is still low → next step stays on the profile.
     expect(progress.nextKind).toBe('profile');
     expect(progress.nextDocumentTitle).toBe('Passaporte');
+    expect(progress.nextDocumentUploaded).toBe(false);
     expect(progress.readiness).toBeLessThan(80);
     expect(progress.overall).toBeGreaterThanOrEqual(0);
     expect(progress.overall).toBeLessThanOrEqual(100);
@@ -149,5 +151,29 @@ describe('casePanelModel — Painel parity helpers', () => {
     expect(casePanelDocsBadge(emptyDashboard({
       documents: { total: 4, uploaded: 2, approved: 1, needs_correction: 0, pending: 3, items: [] },
     }))).toBe('1/4');
+  });
+
+  it('balances money as initial + income − expenses (member formula)', () => {
+    const totals = casePanelMoneyTotals(emptyDashboard({
+      profile: {
+        ...emptyDashboard().profile!,
+        initial_budget: 1000,
+        budget_currency: 'EUR',
+      } as never,
+      budget: {
+        items: 0,
+        planned: [],
+        spent: [{ currency: 'EUR', total: 200 }],
+        by_category: [],
+        planned_items: [],
+        expenses: [
+          { id: 'i1', description: 'Pay', category: 'income', amount: 500, currency: 'EUR', date: null },
+          { id: 'e1', description: 'Fee', category: 'fees', amount: 200, currency: 'EUR', date: null },
+        ],
+      },
+    }));
+    expect(totals.income).toBe(500);
+    expect(totals.spent).toBe(200);
+    expect(totals.balance).toBe(1300);
   });
 });

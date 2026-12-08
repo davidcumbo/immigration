@@ -1418,6 +1418,147 @@ button.biz-journey-row:focus-visible {
   border-color: var(--biz-danger, #ff5a5f);
   color: var(--biz-danger, #ff5a5f);
 }
+/* Planning report — letterhead paper matching the member Painel plan tool. */
+.biz-journey-report {
+  --biz-paper-sheet: #F5F5F2;
+  --biz-paper-canvas: #FFFFFF;
+  --biz-paper-border: #D4D4D0;
+  --biz-paper-ink: #242426;
+  --biz-paper-ink-strong: #111113;
+  --biz-paper-muted: #52525A;
+  overflow: hidden;
+  margin-bottom: 16px;
+  border: 1px solid var(--biz-paper-border);
+  border-top: 4px solid var(--biz-accent);
+  border-radius: 2px;
+  background: var(--biz-paper-sheet);
+  color: var(--biz-paper-ink);
+}
+.biz-journey-report-head {
+  padding: 24px 20px;
+  border-bottom: 1px solid var(--biz-paper-border);
+}
+.biz-journey-report-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.biz-journey-report-kicker {
+  margin: 0;
+  font-size: calc(11px * var(--a11y-text, 1));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--biz-paper-muted);
+}
+.biz-journey-report-title {
+  margin: 4px 0 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: calc(22px * var(--a11y-text, 1));
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--biz-paper-ink-strong);
+}
+.biz-journey-report-sub {
+  margin: 4px 0 0;
+  font-size: calc(12px * var(--a11y-text, 1));
+  color: var(--biz-paper-muted);
+}
+.biz-journey-report-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 18px;
+  margin: 20px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--biz-paper-border);
+}
+@media (min-width: 640px) {
+  .biz-journey-report-meta { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.biz-journey-report-meta dt {
+  margin: 0;
+  font-size: calc(10px * var(--a11y-text, 1));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--biz-paper-muted);
+}
+.biz-journey-report-meta dd {
+  margin: 4px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(13px * var(--a11y-text, 1));
+  font-weight: 700;
+  color: var(--biz-paper-ink);
+}
+.biz-journey-report-body { padding: 28px 20px 36px; }
+.biz-journey-report-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--biz-paper-border);
+}
+.biz-journey-report-section {
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: calc(13px * var(--a11y-text, 1));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--biz-paper-ink);
+}
+.biz-journey-report-issued {
+  margin: 0;
+  font-size: calc(11px * var(--a11y-text, 1));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--biz-paper-muted);
+}
+.biz-journey-report-prose {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: calc(15px * var(--a11y-text, 1));
+  line-height: calc(1.7 * var(--a11y-leading, 1));
+  color: var(--biz-paper-ink);
+}
+.biz-journey-report-prose p { margin: 0 0 1em; }
+.biz-journey-report-prose h1,
+.biz-journey-report-prose h2,
+.biz-journey-report-prose h3 {
+  color: var(--biz-paper-ink-strong);
+  font-family: inherit;
+  font-weight: 700;
+}
+.biz-journey-report-prose h2 {
+  margin-top: 1.6em;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--biz-paper-border);
+}
+.biz-journey-report-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--biz-paper-border);
+  background: var(--biz-paper-canvas);
+  color: var(--biz-paper-muted);
+  font-size: calc(12px * var(--a11y-text, 1));
+}
+@media (min-width: 640px) {
+  .biz-journey-report-head,
+  .biz-journey-report-body { padding-left: 40px; padding-right: 40px; }
+  .biz-journey-report-foot {
+    flex-direction: row;
+    justify-content: space-between;
+    padding-left: 40px;
+    padding-right: 40px;
+  }
+}
 .biz-journey-paper {
   border: 1px solid var(--biz-border);
   border-radius: 14px;
