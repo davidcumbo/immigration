@@ -6,12 +6,16 @@
  * Run this while observing pg_stat_activity and Worker logs. Each HTTP cache miss maps to
  * exactly one PostgREST RPC; the script intentionally never prints the bearer token.
  */
+import { assertSafeTarget } from './load/safeTarget.mjs';
+
 const required = ['LOAD_BASE_URL', 'LOAD_AUTH_TOKEN'];
 for (const name of required) {
   if (!process.env[name]) throw new Error(`Missing ${name}`);
 }
 
-const baseUrl = process.env.LOAD_BASE_URL.replace(/\/$/, '');
+// Never production: the guard refuses immitrip.com, the production Supabase and the production
+// Worker whatever the environment says (scripts/load/safeTarget.mjs). It runs before any request.
+const baseUrl = assertSafeTarget(process.env.LOAD_BASE_URL, 'LOAD_BASE_URL').replace(/\/$/, '');
 const token = process.env.LOAD_AUTH_TOKEN;
 const concurrency = Math.max(1, Math.min(50, Number(process.env.LOAD_CONCURRENCY || 5)));
 const rounds = Math.max(1, Math.min(100, Number(process.env.LOAD_ROUNDS || 4)));
@@ -35,6 +39,8 @@ async function probe(route, sequence) {
   try {
     const response = await fetch(`${baseUrl}${route.path(sequence)}`, {
       headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' },
+      // A staging host that redirects somewhere else must not carry the bearer token along.
+      redirect: 'error',
     });
     const elapsed = performance.now() - started;
     timings.push(elapsed);
