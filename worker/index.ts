@@ -4409,10 +4409,11 @@ async function handleRelocationEmployerInvitation(request: Request, env: Env): P
   }
   const result = await callUserRpc("relocation_case_respond", { p_case_id: caseId, p_accept: body.accept }, token, env);
   if (!result.ok) {
-    const code = String(result.data?.code ?? "");
+    const code = String((result.data as { code?: unknown } | null)?.code ?? "");
+    const message = String((result.data as { message?: unknown } | null)?.message ?? "");
     if (code === "P0002") return json({ error: "Convite não encontrado." }, 404);
     if (code === "22023") return json({ error: "Este convite já não está aberto." }, 409);
-    console.error(JSON.stringify({ event: "relocation_invitation_failed", status: result.status, code }));
+    console.error(JSON.stringify({ event: "relocation_invitation_failed", status: result.status, code, message: message.slice(0, 240) }));
     return json({ error: "Não foi possível responder ao convite. Tenta novamente." }, 503);
   }
   return json({ status: "ok", result: result.data });
