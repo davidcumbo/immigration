@@ -67,3 +67,4 @@ begin
 end $$;
 
 rollback;
+\echo ALL AFRICAN LOCALE DELIVERY LANGUAGE TESTS PASSED
