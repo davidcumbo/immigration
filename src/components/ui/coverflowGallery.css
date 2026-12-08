@@ -238,17 +238,32 @@
   border-radius: 22px 22px 0 0;
   background: var(--color-background, #000);
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
-  padding-top: 0.35rem;
+  padding-top: 0;
+  /* Clip the mode bar to the sheet's top radius — bar sits flush on the delimitation. */
+  overflow: hidden;
   min-height: 100dvh;
 }
 :is(#root, body) .home-feed-sheet-handle {
-  display: block;
+  position: absolute;
+  top: 0.45rem;
+  left: 50%;
+  z-index: 30;
   width: 2.5rem;
   height: 0.28rem;
-  margin: 0.2rem auto 0.65rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-muted-foreground, #818384) 55%, transparent);
+  transform: translateX(-50%);
   pointer-events: none;
+}
+/* Mode bar is the first paint under the sheet curve — no inset, no second contour. */
+:is(#root, body) .home-feed-mode-bar {
+  border-radius: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-top: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  max-width: none !important;
 }
 
 /* Idle collapse (StoriesCoverflow → StoriesStripFrame): same heights as the empty strip, soft

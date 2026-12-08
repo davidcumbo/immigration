@@ -89,15 +89,17 @@ describe('one Home shape before and after the data', () => {
     }
   });
 
-  it('keeps stories behind a country-style sheet and the mode bar contour inside it', () => {
-    // Stories behind the sheet (Destinos peek), then mode bar inside the sheet.
+  it('keeps stories behind a country-style sheet with the mode bar flush on the top edge', () => {
+    // Stories behind the sheet (Destinos peek); mode bar glued to the sheet top radius.
     expect(FEED.indexOf('<StoriesCoverflow />')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.sheet'));
     expect(FEED.indexOf('HOME_FEED_LAYOUT.sheet')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.modeBar'));
+    expect(FEED.indexOf('HOME_FEED_LAYOUT.modeBar')).toBeLessThan(FEED.indexOf('HOME_FEED_LAYOUT.page'));
     expect(SHELL).toContain("stage: 'home-feed-stage'");
     expect(SHELL).toContain("sheet: 'home-feed-sheet'");
     expect(SHELL).toContain('home-feed-sheet-handle');
-    expect(SHELL).toMatch(/modeBar: '[^']*mx-2[^']*rounded-full/);
+    expect(SHELL).toMatch(/modeBar: '[^']*home-feed-mode-bar[^']*w-full/);
     expect(SHELL).toContain('ui-glass-float--liquid');
+    expect(SHELL).not.toMatch(/modeBar: '[^']*mx-2[^']*rounded-full/);
   });
 
   it('paints the stories carousel band white behind the sheet', () => {

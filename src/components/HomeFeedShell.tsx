@@ -32,16 +32,15 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   stage: 'home-feed-stage',
   sheet: 'home-feed-sheet',
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
-  page: 'max-w-6xl mx-auto px-1 sm:px-4 pb-4 pt-1 relative min-h-screen',
+  page: 'max-w-6xl mx-auto px-1 sm:px-4 pb-4 pt-3 relative min-h-screen',
   grid: 'grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen',
   // Sheet already overlaps the carousel — no extra negative margin on the column.
   column: 'lg:col-span-8 space-y-6 w-full relative z-10',
   // At least a screen tall: switching Texto/Vídeos on a stuck mode bar never shortens the page
   // under it (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
-  // Phone: limited floating contour inside the sheet — inset + capsule, not edge-flush.
-  // Desktop keeps the 480px reading column. Do not widen/flatten this without the owner's ask.
-  modeBar: 'ui-card ui-glass-float ui-glass-float--liquid sticky z-20 mx-2 rounded-full sm:mx-0 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300',
+  // Flush under the sheet's top radius (owner: colada à delimitação superior) — not a second inset pill.
+  modeBar: 'home-feed-mode-bar ui-card ui-glass-float ui-glass-float--liquid sticky z-20 w-full overflow-hidden transition-[top] duration-300',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
   listInner: 'relative z-10 flex flex-col gap-[14px]',
@@ -159,7 +158,11 @@ function StaticModeBar() {
   return (
     <nav
       aria-hidden="true"
-      className={cn(HOME_FEED_LAYOUT.modeBar, MODE_BAR_TOP_WITHOUT_HEADER, MODE_BAR_TOP_DESKTOP)}
+      className={cn(
+        HOME_FEED_LAYOUT.modeBar,
+        MODE_BAR_TOP_WITHOUT_HEADER,
+        MODE_BAR_TOP_DESKTOP,
+      )}
     >
       <div className={HOME_FEED_LAYOUT.modeBarRow}>
         <span className="ui-pill ui-pill--liquid ui-pill--primary flex-1">
@@ -212,11 +215,11 @@ export function HomeFeedShell() {
       </StoriesStripFrame>
       <div className={HOME_FEED_LAYOUT.sheet}>
         <div className="home-feed-sheet-handle" aria-hidden />
+        <StaticModeBar />
         <div className={HOME_FEED_LAYOUT.page}>
           <div className={HOME_FEED_LAYOUT.grid}>
             <div className={HOME_FEED_LAYOUT.column}>
               <div className={HOME_FEED_LAYOUT.columnInner}>
-                <StaticModeBar />
                 <div className={HOME_FEED_LAYOUT.list}>
                   <div className={HOME_FEED_LAYOUT.listInner}>
                     <FeedListSkeleton />
