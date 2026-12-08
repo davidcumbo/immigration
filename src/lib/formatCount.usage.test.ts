@@ -19,7 +19,7 @@ describe('platform counts use formatCount', () => {
     'src/components/PollResultsModal.tsx',
     'src/components/EventsMeetupCard.tsx',
     'src/pages/EventDetailPage.tsx',
-    'src/components/shorts/ViralShortsRow.tsx',
+    'src/components/CreatorExplorerFeaturedCard.tsx',
   ])('%s imports formatCount', (file) => {
     expect(readSource(file)).toMatch(/from ['\"][^'\"]*lib\/formatCount['\"]/);
   });

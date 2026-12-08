@@ -23,6 +23,23 @@ describe('the Shorts strip in the feed (owner, 2026-12-06)', () => {
     expect(VIRAL_ROW).toContain('border-dashed');
     expect(VIRAL_ROW).toContain('data-testid="shorts-feed-see-more"');
   });
+
+  it('draws each Short with the Creator Explorer featured face (w-40 · rounded-2xl)', () => {
+    const explorer = readSource('src/pages/CreatorExplorerPage.tsx');
+    const face = readSource('src/components/CreatorExplorerFeaturedCard.tsx');
+    expect(VIRAL_ROW).toContain('CreatorExplorerFeaturedCard');
+    expect(VIRAL_ROW).toContain('shortFeedItemAsExplorerContent');
+    expect(VIRAL_ROW).toContain("TILE_CLASS = 'w-40 flex-shrink-0'");
+    expect(VIRAL_ROW).toContain('rounded-2xl border border-border bg-surface-2');
+    expect(explorer).toContain('w-40 shrink-0');
+    expect(explorer).toContain('rounded-2xl border border-border bg-surface-2');
+    expect(face).toContain('aspect-[3/4]');
+    expect(face).toContain('bg-black/55');
+    expect(face).toContain("isShort || isVideo ? Play");
+    expect(face).toContain('viewsCount');
+    expect(VIRAL_ROW).not.toContain('border-2 border-accent');
+    expect(VIRAL_ROW).not.toContain('fill-white');
+  });
 });
 
 describe('no invented content in the sidebar', () => {

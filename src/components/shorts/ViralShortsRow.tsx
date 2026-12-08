@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Clapperboard, Heart } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clapperboard } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '../../lib/LanguageContext';
 import { FEED_FRESHNESS } from '../../lib/feedQuery';
@@ -14,14 +14,12 @@ import {
   fetchPlaybackTokens,
   fetchViralShorts,
   isPlaybackTokenUsable,
-  shortMediaUrl,
 } from '../../lib/shortsClient';
-import { Avatar } from '../Avatar';
 import { cn } from '../../lib/utils';
-import { formatCount } from '../../lib/formatCount';
-import { mediaSrc } from '../../lib/platform';
 import { FEED_SIDE_INSET_X } from '../../lib/feedSideInset';
 import { orderViralShortsRail } from '../../lib/shortsFeedOrder';
+import { shortFeedItemAsExplorerContent } from '../../lib/shortExplorerTile';
+import { CreatorExplorerFeaturedCard } from '../CreatorExplorerFeaturedCard';
 
 interface ViralShortsRowProps {
   /** Off while the viewer has no session — every Shorts RPC is authenticated-only. */
@@ -36,22 +34,19 @@ interface ViralShortsRowProps {
  * At most ten Shorts in the feed (owner, 2026-12-06), then a "Ver mais" card that opens
  * the Shorts page. Order rotates by time bucket so the same posters are not always first /
  * middle / last. The feed is a sampler, not a second Shorts player.
+ *
+ * Card face is identical to /creator-explorer «Shorts com mais interações»
+ * (`CreatorExplorerFeaturedCard`: w-40 · aspect 3/4 · author pill · play · views).
  */
 export const VIRAL_ROW_LIMIT = 10;
 
-/** The tile's size, shared by the posters, their skeleton and the "Ver mais" card, so nothing moves when they swap. */
-const TILE_CLASS = 'h-[166px] w-[108px] flex-shrink-0 sm:h-[236px] sm:w-[154px]';
+/** Same footprint as CreatorExplorerPage ContentRail tiles (`w-40`). Aspect 3/4 is on the featured face; skeleton / Ver mais carry it themselves. */
+const TILE_CLASS = 'w-40 flex-shrink-0';
+const TILE_SHELL = 'aspect-[3/4] w-40 flex-shrink-0';
 
 /**
  * The Home Feed's Shorts discovery strip: high-performing clips as a horizontal row of
  * posters, interleaved between the feed's posts rather than pinned above them.
- *
- * Dressed as a sibling of TurismoFeedCard, deliberately and down to the numbers — the same
- * 142/154px card, the same border and hover, the same black/35→black/90 scrim, the same
- * accent-ringed avatar in the top corner and the same bold white name over a count along
- * the bottom. The feed already has one horizontal strip of media cards; a second one that
- * looked merely similar would read as a mistake. It carries no heading and no surface of
- * its own for the same reason: the cards ARE the row.
  *
  * Discovery only. It owns no playback, no engagement and no moderation — tapping a card
  * hands the Short to the same ShortViewerModal every other surface opens, which is where
@@ -215,71 +210,35 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
                 <div
                   key={`skeleton-${i}`}
                   aria-hidden="true"
-                  className={cn('ui-card ui-card--flush animate-pulse bg-surface-2', TILE_CLASS)}
+                  className={cn('animate-pulse rounded-2xl border border-border bg-surface-2', TILE_SHELL)}
                 />
               ))
-            : shorts.map((short, index) => {
-                const posterUrl = shortMediaUrl(short.id, short.poster_path, tokens[short.id]);
+            : shorts.map((short) => {
+                const item = shortFeedItemAsExplorerContent(short);
                 return (
-                  <Link
-                    key={short.id}
-                    to={`/shorts/${short.id}`}
-                    onClick={(event) => {
-                      // Every "open in a new tab" gesture stays with the browser — the href
-                      // is real. Only a plain primary click becomes the in-place viewer.
-                      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                      if (event.button !== 0) return;
-                      event.preventDefault();
-                      if (!openedRef.current.includes(short.id)) openedRef.current.push(short.id);
-                      onSelect(short, tokens[short.id]);
-                    }}
-                    aria-label={short.page_name ?? t('viralShortsTitle')}
-                    // Mobile is large enough to read while still showing roughly three
-                    // discoveries per row. The sm: desktop dimensions stay untouched.
-                    className={cn(
-                      'ui-card ui-card--flush group/item relative block cursor-pointer snap-start transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
-                      TILE_CLASS,
-                    )}
-                  >
-                    {posterUrl ? (
-                      <img
-                        src={mediaSrc(posterUrl)}
-                        alt=""
-                        loading={priority && index < 3 ? 'eager' : 'lazy'}
-                        fetchPriority={priority && index < 3 ? 'high' : 'auto'}
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover/item:scale-105"
+                  <div key={short.id} className={cn('snap-start', TILE_CLASS)}>
+                    <Link
+                      to={`/shorts/${short.id}`}
+                      onClick={(event) => {
+                        // Every "open in a new tab" gesture stays with the browser — the href
+                        // is real. Only a plain primary click becomes the in-place viewer.
+                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        if (event.button !== 0) return;
+                        event.preventDefault();
+                        if (!openedRef.current.includes(short.id)) openedRef.current.push(short.id);
+                        onSelect(short, tokens[short.id]);
+                      }}
+                      aria-label={short.page_name ?? t('viralShortsTitle')}
+                      className="relative block overflow-hidden rounded-2xl border border-border bg-surface-2 transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                      data-priority={priority ? 'high' : undefined}
+                    >
+                      <CreatorExplorerFeaturedCard
+                        item={item}
+                        shortToken={tokens[short.id]}
+                        language={language}
                       />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                        <Clapperboard size={22} />
-                      </div>
-                    )}
-
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/90" />
-
-                    <div className="absolute inset-0 flex flex-col justify-between p-2 sm:p-3.5">
-                      <div className="flex justify-start">
-                        <div className="h-5 w-5 overflow-hidden rounded-full border-2 border-accent bg-border shadow-md sm:h-8 sm:w-8">
-                          <Avatar src={short.page_logo_url} className="h-full w-full" />
-                        </div>
-                      </div>
-
-                      <div>
-                        {/* The page's name only. A caption here would be a second block of
-                            text competing with the poster it sits on. */}
-                        <p className="m-0 line-clamp-2 text-xs font-bold leading-snug text-white sm:text-sm">
-                          {short.page_name}
-                        </p>
-                        <div className="mt-1 flex items-center gap-1 text-xs font-normal text-white/90 sm:mt-2 sm:gap-1.5">
-                          <Heart size={9} className="fill-white sm:hidden" />
-                          <Heart size={11} className="hidden fill-white sm:block" />
-                          {formatCount(short.likes_count, language)}
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
+                    </Link>
+                  </div>
                 );
               })}
 
@@ -290,8 +249,8 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
             aria-label={`${t('seeMore') || 'Ver mais'} — ${t('viralShortsTitle') || 'Shorts'}`}
             data-testid="shorts-feed-see-more"
             className={cn(
-              'relative flex snap-start flex-col items-center justify-center gap-3 rounded-[var(--ui-radius)] border-[1.5px] border-dashed border-border bg-surface text-foreground transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
-              TILE_CLASS,
+              'relative flex snap-start flex-col items-center justify-center gap-3 rounded-2xl border-[1.5px] border-dashed border-border bg-surface text-foreground transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+              TILE_SHELL,
             )}
           >
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-black sm:h-14 sm:w-14">
