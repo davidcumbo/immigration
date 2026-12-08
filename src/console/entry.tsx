@@ -14,6 +14,7 @@ import { installChunkRecovery } from '../lib/chunkRecovery';
 import { installScrollLockGuard, installTouchScrollGuard } from '../lib/scrollLock';
 import { loadLocale } from '../lib/i18n/loadLocale';
 import { resolveInitialLanguage } from '../lib/i18n/language';
+import { loadPlatformFonts } from '../lib/platformFonts';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ConsoleApp } from './ConsoleApp';
 import '../index.css';
@@ -21,6 +22,7 @@ import '../components/ui/surface.css';
 
 installChunkRecovery();
 installTextInputSecurity();
+loadPlatformFonts();
 
 let storedTheme: string | null = null;
 try { storedTheme = localStorage.getItem('theme'); } catch { /* storage blocked: dark */ }

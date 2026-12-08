@@ -1,8 +1,9 @@
-/* Platform UI faces (Manrope / Sora / Grand Hotel) load via src/lib/platformFonts.ts —
-   a real <link> after bootstrap, not a CSS @import (same reason as Newsreader: the HTML
-   preload scanner must see the stylesheet). Newsreader stays content-only (editorialFont). */
+/* Platform UI face (Inter) loads via src/lib/platformFonts.ts — a real <link> after
+   bootstrap, not a CSS @import (the HTML preload scanner must see the stylesheet).
+   Role tokens live in src/lib/typography/tokens.css (single source of truth). */
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
+@import "./lib/typography/tokens.css";
 
 /* Drive Tailwind's `dark:` variant off our theme attribute (set by ThemeContext),
    not the default prefers-color-scheme media query, so it tracks the in-app toggle. */
@@ -17,53 +18,45 @@
 
 @theme {
   /*
-   * Typography (owner 2026-12-05) — faces only here; sizes stay on the a11y scale below.
-   *   Body / default: Manrope → --font-body / --font-sans → font-sans
-   *   Display (brand titles): Sora → --font-display → font-display
-   *   Wordmark script: Grand Hotel 400 → --font-wordmark → font-wordmark
-   * Weights: 400 body · 500 labels/chips · 600 badges/list names · 700 buttons/tabs/CTAs ·
-   *          800 profile/display · wordmark 400 only.
-   * Roles: page title text-xl/bold · profile name text-xl/extrabold · display text-2xl/extrabold
-   *        · body text-base/normal leading-5 · meta text-sm/normal · card line text-[13px]/medium
-   *        · badges text-xs/semibold · buttons text-sm/bold · tabs text-sm (active bold) ·
-   *        micro fs-10. Never Inter / Roboto / Arial as the primary face.
+   * Typography — Inter only (self-hosted). Size roles live in typography/tokens.css;
+   * Tailwind `.text-*` mirror the same scale so utilities stay on one system.
+   * Weights loaded/used: 400 · 500 · 600 · 700 (extrabold/black clamp to 700).
    */
-  --font-body: "Manrope", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-body: var(--font-inter);
   --font-sans: var(--font-body);
-  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
-  --font-wordmark: "Grand Hotel", cursive;
-  --font-serif: "Newsreader", ui-serif, Georgia, serif;
+  --font-display: var(--font-inter);
+  --font-wordmark: var(--font-inter);
+  --font-serif: var(--font-inter);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
-  /* Feed reading scale (body 15/20, meta 13/16, titles 20/23, micro 10). `.text-*` utilities
-     mirror these tokens so `@apply` and responsive variants stay on one size. Every step
-     multiplies by Settings › Acessibilidade › Visão (`--a11y-text` / `--a11y-leading`). */
-  --text-base: calc(0.9375rem * var(--a11y-text, 1));
-  --text-base--line-height: calc(1.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1));
-  --text-xs: calc(0.625rem * var(--a11y-text, 1));
-  --text-xs--line-height: calc(0.875rem / 0.625 * var(--a11y-leading, 1));
-  --text-sm: calc(0.8125rem * var(--a11y-text, 1));
-  --text-sm--line-height: calc(1rem / 0.8125 * var(--a11y-leading, 1));
-  --text-lg: calc(1.0625rem * var(--a11y-text, 1));
-  --text-lg--line-height: calc(1.5rem / 1.0625 * var(--a11y-leading, 1));
+  /* Platform scale (body 16, secondary 14, meta 12, card 20, section 24, page 28).
+     Every step multiplies by Settings › Acessibilidade › Visão. */
+  --text-base: calc(1rem * var(--a11y-text, 1));
+  --text-base--line-height: calc(1.5 * var(--a11y-leading, 1));
+  --text-xs: calc(0.75rem * var(--a11y-text, 1));
+  --text-xs--line-height: calc(1.4 * var(--a11y-leading, 1));
+  --text-sm: calc(0.875rem * var(--a11y-text, 1));
+  --text-sm--line-height: calc(1.45 * var(--a11y-leading, 1));
+  --text-lg: calc(1.125rem * var(--a11y-text, 1));
+  --text-lg--line-height: calc(1.2 * var(--a11y-leading, 1));
   --text-xl: calc(1.25rem * var(--a11y-text, 1));
-  --text-xl--line-height: calc(1.5rem / 1.25 * var(--a11y-leading, 1));
-  --text-2xl: calc(1.4375rem * var(--a11y-text, 1));
-  --text-2xl--line-height: calc(1.75rem / 1.4375 * var(--a11y-leading, 1));
+  --text-xl--line-height: calc(1.2 * var(--a11y-leading, 1));
+  --text-2xl: calc(1.5rem * var(--a11y-text, 1));
+  --text-2xl--line-height: calc(1.2 * var(--a11y-leading, 1));
   --text-3xl: calc(1.75rem * var(--a11y-text, 1));
-  --text-3xl--line-height: calc(2.125rem / 1.75 * var(--a11y-leading, 1));
-  --text-4xl: calc(1.9375rem * var(--a11y-text, 1));
-  --text-4xl--line-height: calc(2.375rem / 1.9375 * var(--a11y-leading, 1));
+  --text-3xl--line-height: calc(1.2 * var(--a11y-leading, 1));
+  --text-4xl: calc(2rem * var(--a11y-text, 1));
+  --text-4xl--line-height: calc(1.2 * var(--a11y-leading, 1));
   --text-5xl: calc(2.5rem * var(--a11y-text, 1));
-  --text-5xl--line-height: 1;
+  --text-5xl--line-height: 1.2;
   --text-6xl: calc(3rem * var(--a11y-text, 1));
-  --text-6xl--line-height: 1;
+  --text-6xl--line-height: 1.2;
   --text-7xl: calc(3.75rem * var(--a11y-text, 1));
-  --text-7xl--line-height: 1;
+  --text-7xl--line-height: 1.2;
   --text-8xl: calc(4.5rem * var(--a11y-text, 1));
-  --text-8xl--line-height: 1;
+  --text-8xl--line-height: 1.2;
   --text-9xl: calc(6rem * var(--a11y-text, 1));
-  --text-9xl--line-height: 1;
+  --text-9xl--line-height: 1.2;
   /* A fixed line height (`leading-5`) grows with the letters it holds, so a line is never shorter
      than its text at 200%. */
   --leading-3: calc(0.75rem * var(--a11y-text, 1) * var(--a11y-leading, 1));
@@ -463,12 +456,10 @@
 
   body {
     @apply bg-background text-foreground font-sans text-base font-normal;
-    /* Platform faces (--font-sans / display / wordmark). System fallbacks cover
-       Latin, African orthographies, Arabic and Ethiopic when a glyph is missing —
-       do not pin a single Inter stack (AGENTS.md typography). */
+    /* Platform face — Inter via --font-sans (unicode fallbacks in tokens.css). */
     font-family: var(--font-sans);
-    /* 15px on a 20px line — the feed reading rhythm (body role). */
-    line-height: calc(20 / 15);
+    /* Body role — 16px / 1.5 (a11y multipliers apply via text-base). */
+    line-height: calc(var(--type-body-leading, 1.5) * var(--a11y-leading, 1));
   }
 
   /* Ge'ez (Fidel) — tall ascenders/descenders; never clip Amharic chrome.
@@ -491,17 +482,23 @@
     flex-direction: row-reverse;
   }
 
-  /* Heading roles: page titles bold; stronger display headings use Sora. */
+  /* Display / wordmark aliases — same Inter face (no second product family). */
   .font-display {
     font-family: var(--font-display);
   }
   .font-wordmark {
     font-family: var(--font-wordmark);
-    font-weight: 400;
+    font-weight: 700;
   }
-  /* Header + boot splash platform name only — prior system face (not Grand Hotel / Manrope). */
+  /* Header + boot splash platform name — Inter (same as body). */
   .platform-name {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: var(--font-sans);
+    font-weight: 700;
+  }
+
+  /* Cap weights at 700 — Inter files only ship the product range 400–700. */
+  .font-extrabold,
+  .font-black {
     font-weight: 700;
   }
 
@@ -518,30 +515,58 @@
     user-select: text;
   }
 
-  /* Heading hierarchy mapped to platform roles (titles / display). */
+  /* Heading hierarchy → centralized type roles (tokens.css). */
   h1 {
-    @apply font-sans font-bold text-xl leading-tight mb-4;
+    font-family: var(--font-sans);
+    font-size: calc(var(--type-page-title-size) * 1px * var(--a11y-text, 1));
+    font-weight: var(--type-page-title-weight);
+    line-height: calc(var(--type-heading-leading) * var(--a11y-leading, 1));
+    margin-bottom: 1rem;
   }
   h2 {
-    @apply font-display font-extrabold text-2xl leading-snug tracking-tight mb-3;
+    font-family: var(--font-sans);
+    font-size: calc(var(--type-section-title-size) * 1px * var(--a11y-text, 1));
+    font-weight: var(--type-section-title-weight);
+    line-height: calc(var(--type-heading-leading) * var(--a11y-leading, 1));
+    letter-spacing: -0.01em;
+    margin-bottom: 0.75rem;
   }
   h3 {
-    @apply font-sans font-bold text-xl leading-snug mb-2;
+    font-family: var(--font-sans);
+    font-size: calc(var(--type-card-title-size) * 1px * var(--a11y-text, 1));
+    font-weight: var(--type-card-title-weight);
+    line-height: calc(var(--type-heading-leading) * var(--a11y-leading, 1));
+    margin-bottom: 0.5rem;
   }
   h4 {
-    @apply font-sans font-semibold text-lg leading-snug mb-2;
+    font-family: var(--font-sans);
+    font-size: calc(var(--type-subsection-size) * 1px * var(--a11y-text, 1));
+    font-weight: var(--type-subsection-weight);
+    line-height: calc(var(--type-heading-leading) * var(--a11y-leading, 1));
+    margin-bottom: 0.5rem;
   }
   h5 {
-    @apply font-sans font-semibold text-base leading-snug mb-2;
+    font-family: var(--font-sans);
+    font-size: calc(var(--type-body-size) * 1px * var(--a11y-text, 1));
+    font-weight: 600;
+    line-height: calc(var(--type-body-leading) * var(--a11y-leading, 1));
+    margin-bottom: 0.5rem;
   }
   h6 {
-    @apply font-sans font-medium text-sm leading-snug mb-2;
+    font-family: var(--font-sans);
+    font-size: calc(var(--type-body-secondary-size) * 1px * var(--a11y-text, 1));
+    font-weight: 500;
+    line-height: calc(var(--type-comment-leading) * var(--a11y-leading, 1));
+    margin-bottom: 0.5rem;
   }
 
-  /* Paragraph: body role — 15/20, weight 400. */
+  /* Paragraph: body role — 16 / 1.5, weight 400. */
   p {
-    @apply text-base font-normal mb-3;
-    line-height: calc(20 / 15);
+    font-family: var(--font-sans);
+    font-size: calc(var(--type-body-size) * 1px * var(--a11y-text, 1));
+    font-weight: var(--type-body-weight);
+    line-height: calc(var(--type-body-leading) * var(--a11y-leading, 1));
+    margin-bottom: 0.75rem;
   }
 
   /* Strong/bold text — buttons / CTAs / emphasis use 700. */
@@ -768,20 +793,10 @@ body[data-scroll-pinned] {
   }
 }
 
-/* Feed reading scale: 10 micro · 13 meta · 15 body · 17 lead · 20 title · 23 heading.
-   Titles fluid-clamp on narrow viewports; body/meta stay fixed (× a11y). */
-@layer utilities {
-  .text-xs { font-size: calc(0.625rem * var(--a11y-text, 1)); line-height: calc(0.875rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-sm { font-size: calc(0.8125rem * var(--a11y-text, 1)); line-height: calc(1rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-base { font-size: calc(0.9375rem * var(--a11y-text, 1)); line-height: calc(1.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-lg { font-size: calc(1.0625rem * var(--a11y-text, 1)); line-height: calc(1.5rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-xl { font-size: calc(clamp(1.125rem, 2.9vw, 1.25rem) * var(--a11y-text, 1)); line-height: calc(1.5rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-2xl { font-size: calc(clamp(1.25rem, 3.4vw, 1.4375rem) * var(--a11y-text, 1)); line-height: calc(1.75rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-3xl { font-size: calc(clamp(1.375rem, 4vw, 1.75rem) * var(--a11y-text, 1)); line-height: calc(2.125rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-4xl { font-size: calc(clamp(1.5rem, 4.6vw, 1.9375rem) * var(--a11y-text, 1)); line-height: calc(2.375rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-5xl { font-size: calc(clamp(1.75rem, 5.5vw, 2.5rem) * var(--a11y-text, 1)); line-height: calc(2.75rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-  .text-6xl { font-size: calc(clamp(2rem, 6.5vw, 3rem) * var(--a11y-text, 1)); line-height: calc(3.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1)); }
-}
+/* Text utilities follow @theme (typography/tokens.css scale):
+   12 meta · 14 secondary · 16 body · 18 subsection · 20 card · 24 section · 28 page.
+   Do not re-declare sizes here — that would fork the system. */
+
 
 /* Remove illegibly small one-off values left in older cards and mobile views.
    Caption floor is 10px (micro scale). */
@@ -1079,37 +1094,12 @@ a.text-blog-mention:hover {
   min-height: 0 !important;
 }
 
+/* Buttons → type-button role (14 / 600). Headings keep the token rules above
+   (h1–h6 in @layer base) — do not re-fork sizes here. */
 #root button {
-  font-size: calc(0.9375rem * var(--a11y-text, 1));
-  line-height: calc(1.25rem * var(--a11y-text, 1) * var(--a11y-leading, 1));
-  font-weight: 700;
-}
-
-/* Page / module titles 20px; lead 17px; section 15px — fluid on narrow viewports. */
-#root h1 {
-  font-size: calc(clamp(1.125rem, 2.9vw, 1.25rem) * var(--a11y-text, 1));
-  line-height: 1.2;
-  font-weight: 700;
-}
-
-#root h2 {
-  font-size: calc(clamp(1.0625rem, 2.6vw, 1.25rem) * var(--a11y-text, 1));
-  line-height: 1.2;
-  font-weight: 800;
-}
-
-#root h3 {
-  font-size: calc(0.9375rem * var(--a11y-text, 1));
-  line-height: calc(20 / 15);
-  font-weight: 700;
-}
-
-#root h4,
-#root h5,
-#root h6 {
-  font-size: calc(0.9375rem * var(--a11y-text, 1));
-  line-height: calc(20 / 15);
-  font-weight: 700;
+  font-size: calc(var(--type-button-size, 14) * 1px * var(--a11y-text, 1));
+  line-height: calc(var(--type-button-leading, 1.2) * var(--a11y-leading, 1));
+  font-weight: var(--type-button-weight, 600);
 }
 
 /* Regular interface labels use sentence case. Brand names and technical
@@ -1167,7 +1157,7 @@ a.text-blog-mention:hover {
    Tailwind Typography overriding dynamic colours or hiding list content. */
 .post-slide-editor-text,
 .post-slide-editor-text * {
-  font-family: Newsreader, Georgia, serif !important;
+  font-family: var(--font-sans) !important;
   font-size: var(--slide-font-size) !important;
   line-height: 1.38 !important;
 }
@@ -1175,7 +1165,7 @@ a.text-blog-mention:hover {
 .post-slide-rich-text * {
   color: var(--slide-text-color) !important;
   -webkit-text-fill-color: var(--slide-text-color) !important;
-  font-family: Newsreader, Georgia, serif !important;
+  font-family: var(--font-sans) !important;
   opacity: 1 !important;
   visibility: visible !important;
 }

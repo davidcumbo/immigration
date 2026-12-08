@@ -856,11 +856,9 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
 // picsum.photos is an external placeholder-avatar seed source used the same way
 // as Unsplash.
 //
-// fonts.googleapis.com/fonts.gstatic.com are required because src/index.css opens
-// with an `@import url(https://fonts.googleapis.com/...)` that Vite leaves intact
-// in the bundled CSS, so the browser fetches it at runtime. Without these the
-// whole platform silently falls back to system fonts (the stylesheet is refused
-// by style-src, and the woff2 files it points at by font-src).
+// UI Inter is self-hosted at /fonts/inter/ (font-src 'self'). fonts.googleapis.com
+// / fonts.gstatic.com remain listed for any legacy third-party embed; product CSS
+// must not load UI faces from Google.
 // challenges.cloudflare.com is the Turnstile CAPTCHA widget on the signup/login/
 // reset-password forms (AuthPage.tsx, ResetPassword.tsx): script-src loads its
 // JS, frame-src is the widget's own iframe, connect-src is its challenge calls.

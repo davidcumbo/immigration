@@ -186,7 +186,7 @@
   color: var(--ink);
   background: #ffffff;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-sans);
   font-size: calc(30px * var(--a11y-text, 1));
   font-weight: 900;
   line-height: 1;

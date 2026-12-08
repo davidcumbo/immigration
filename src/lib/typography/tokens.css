@@ -1,0 +1,155 @@
+/**
+ * Central typography tokens — single source of truth (Inter + scale + line-heights).
+ * Imported from index.css / business.css / ads.css (and console via index.css).
+ * All sizes multiply by Settings › Acessibilidade › Visão (`--a11y-text` / `--a11y-leading`).
+ *
+ * @font-face is here so every Vite surface (including console with publicDir:false)
+ * emits the WOFF2 into its asset graph. public/fonts/inter remains for the early
+ * platformFonts <link> on Pages.
+ */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./InterVariable.woff2") format("woff2");
+}
+
+:root {
+  /* Explicit face — Inter only. System / Noto / emoji cover glyphs Inter lacks
+     (Arabic, Ethiopic/Amharic, CJK). Never name a second product face here. */
+  --font-inter: "Inter", ui-sans-serif, system-ui, "Segoe UI", "Noto Sans", "Noto Sans Arabic",
+    "Noto Sans Ethiopic", "Noto Sans SC", "Noto Sans TC", "Apple Color Emoji", "Segoe UI Emoji",
+    sans-serif;
+  --font-body: var(--font-inter);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-inter);
+  --font-wordmark: var(--font-inter);
+  --font-serif: var(--font-inter);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Role sizes (px) — design scale */
+  --type-page-title-size: 28;
+  --type-section-title-size: 24;
+  --type-card-title-size: 20;
+  --type-subsection-size: 18;
+  --type-body-size: 16;
+  --type-body-secondary-size: 14;
+  --type-nav-size: 14;
+  --type-button-size: 14;
+  --type-input-size: 16;
+  --type-comment-size: 14;
+  --type-meta-size: 12;
+  --type-label-size: 12;
+
+  /* Role weights */
+  --type-page-title-weight: 700;
+  --type-section-title-weight: 700;
+  --type-card-title-weight: 600;
+  --type-subsection-weight: 600;
+  --type-body-weight: 400;
+  --type-body-secondary-weight: 400;
+  --type-nav-weight: 500;
+  --type-button-weight: 600;
+  --type-input-weight: 400;
+  --type-comment-weight: 400;
+  --type-meta-weight: 400;
+  --type-label-weight: 500;
+
+  /* Line heights (unitless) */
+  --type-heading-leading: 1.2;
+  --type-body-leading: 1.5;
+  --type-comment-leading: 1.45;
+  --type-chat-leading: 1.45;
+  --type-nav-leading: 1.2;
+  --type-button-leading: 1.2;
+  --type-meta-leading: 1.4;
+}
+
+/* Semantic role utilities — prefer these over ad-hoc text-[Npx] / font sizes. */
+.type-page-title {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-page-title-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-page-title-weight);
+  line-height: calc(var(--type-heading-leading) * var(--a11y-leading, 1));
+}
+.type-section-title {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-section-title-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-section-title-weight);
+  line-height: calc(var(--type-heading-leading) * var(--a11y-leading, 1));
+}
+.type-card-title {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-card-title-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-card-title-weight);
+  line-height: calc(var(--type-heading-leading) * var(--a11y-leading, 1));
+}
+.type-subsection {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-subsection-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-subsection-weight);
+  line-height: calc(var(--type-heading-leading) * var(--a11y-leading, 1));
+}
+.type-body {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-body-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-body-weight);
+  line-height: calc(var(--type-body-leading) * var(--a11y-leading, 1));
+}
+.type-body-secondary,
+.type-comment {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-body-secondary-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-body-secondary-weight);
+  line-height: calc(var(--type-comment-leading) * var(--a11y-leading, 1));
+}
+.type-chat {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-body-secondary-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-body-secondary-weight);
+  line-height: calc(var(--type-chat-leading) * var(--a11y-leading, 1));
+}
+.type-nav {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-nav-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-nav-weight);
+  line-height: calc(var(--type-nav-leading) * var(--a11y-leading, 1));
+}
+.type-button {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-button-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-button-weight);
+  line-height: calc(var(--type-button-leading) * var(--a11y-leading, 1));
+}
+.type-input {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-input-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-input-weight);
+  line-height: calc(var(--type-body-leading) * var(--a11y-leading, 1));
+}
+.type-meta {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-meta-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-meta-weight);
+  line-height: calc(var(--type-meta-leading) * var(--a11y-leading, 1));
+}
+.type-label {
+  font-family: var(--font-sans);
+  font-size: calc(var(--type-label-size) * 1px * var(--a11y-text, 1));
+  font-weight: var(--type-label-weight);
+  line-height: calc(var(--type-meta-leading) * var(--a11y-leading, 1));
+}
+
+/* Mobile-first: keep 16px body floor; scale titles down slightly on narrow viewports. */
+@media (max-width: 640px) {
+  .type-page-title {
+    font-size: calc(24px * var(--a11y-text, 1));
+  }
+  .type-section-title {
+    font-size: calc(20px * var(--a11y-text, 1));
+  }
+  .type-card-title {
+    font-size: calc(18px * var(--a11y-text, 1));
+  }
+}

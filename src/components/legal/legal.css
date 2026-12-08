@@ -262,7 +262,7 @@ ol.lp-list {
   background: var(--lp-cta);
   color: var(--lp-cta-fg);
   font: inherit;
-  font-size: calc(0.9375rem * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-size, 16) * 1px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -521,7 +521,7 @@ ol.lp-list {
   width: 100%;
   min-width: 34rem;
   border-collapse: collapse;
-  font-size: calc(0.9375rem * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-size, 16) * 1px * var(--a11y-text, 1));
 }
 
 .lp-table caption {
@@ -664,7 +664,7 @@ ol.lp-list {
 
 .lp-card p {
   margin: 0;
-  font-size: calc(0.9375rem * var(--a11y-text, 1));
+  font-size: calc(var(--type-body-size, 16) * 1px * var(--a11y-text, 1));
   line-height: 1.6;
   color: var(--lp-muted);
 }

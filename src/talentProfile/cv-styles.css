@@ -22,9 +22,9 @@
 .tp-accent--indigo { --tp-accent: #33489a; --tp-accent-deep: #1c2a5e; }
 .tp-accent--forest { --tp-accent: #1f6b4a; --tp-accent-deep: #123f2c; }
 .tp-accent--earth { --tp-accent: #7a5332; --tp-accent-deep: #3e2a19; }
-.tp-page { --tp-font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+.tp-page { --tp-font-serif: var(--font-sans);
   --tp-font-garamond: Garamond, "Apple Garamond", Baskerville, "Times New Roman", serif;
-  --tp-font-swiss: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --tp-font-swiss: var(--font-sans);
   --tp-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   position: relative; }
 .tp-orn { display: none; }
@@ -47,7 +47,7 @@
 .tp-style--af_kitoko .tp-side > * { position: relative; }
 .tp-style--af_kitoko .tp-main { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%231c2a5e' stroke-opacity='.07' stroke-width='3'%3E%3Ccircle cx='100' cy='100' r='92'/%3E%3Ccircle cx='100' cy='100' r='62'/%3E%3Ccircle cx='100' cy='100' r='32'/%3E%3Ccircle cx='100' cy='100' r='6' fill='%231c2a5e' fill-opacity='.07'/%3E%3C/g%3E%3C/svg%3E") no-repeat right 28px bottom 34px / 230px 230px; }
 .tp-style--af_kitoko .tp-name { --tp-fs: 32px; --tp-ls: 0.01em; }
-.tp-style--af_kitoko .tp-headline { text-transform: uppercase; letter-spacing: 0.14em; font-size: 12.5px; font-family: ui-sans-serif, system-ui, sans-serif; }
+.tp-style--af_kitoko .tp-headline { text-transform: uppercase; letter-spacing: 0.14em; font-size: 12.5px; font-family: var(--font-sans); }
 .tp-style--af_kitoko .tp-main .tp-head { border-bottom: 0; padding-bottom: 18px; }
 .tp-style--af_kitoko .tp-main .tp-head::after { content: ""; display: block; height: 10px; margin-top: 14px; background: var(--tp-accent-deep); --tp-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='10' viewBox='0 0 22 10'%3E%3Cpath d='M1 1h12L7 8z'/%3E%3Ccircle cx='17' cy='4.5' r='1.6' fill='%23000'/%3E%3C/svg%3E"); -webkit-mask-image: var(--tp-m); mask-image: var(--tp-m); -webkit-mask-size: 22px 10px; mask-size: 22px 10px; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 0; mask-position: 0 0; }
 .tp-style--af_kitoko .tp-main .tp-section-title { display: flex; align-items: center; gap: 8px; --tp-hfont: ui-sans-serif, system-ui, sans-serif; }

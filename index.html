@@ -51,7 +51,7 @@
         width: 168px;
         height: auto;
       }
-      /* Same prior system face as the header `.platform-name` — not Grand Hotel / Manrope. */
+      /* Same Inter face as the header `.platform-name` (loads with platformFonts). */
       #boot-splash p {
         position: absolute;
         left: 0;
@@ -59,7 +59,7 @@
         bottom: calc(max(env(safe-area-inset-bottom), 16px) + 32px);
         margin: 0;
         text-align: center;
-        font: 700 17px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font: 700 17px/1.2 Inter, ui-sans-serif, system-ui, sans-serif;
         letter-spacing: 0.14em;
       }
 
@@ -116,11 +116,8 @@
     <meta name="author" content="HIMMIH TRIP" />
     <link rel="canonical" href="https://immitrip.com/" />
 
-    <!-- UI faces (Manrope / Sora / Grand Hotel) load via src/lib/platformFonts.ts after bootstrap.
-         Newsreader (content only) via editorialFont.ts. preconnect keeps both fetches short.
-         Hosts allowed by CSP (style-src / font-src in public/_headers). -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- UI face (Inter) is self-hosted at /fonts/inter/ via platformFonts.ts after bootstrap.
+         No Google Fonts preconnect for UI. -->
 
     <!-- Must load before the module entry below, and from a filename that never
          changes: it is what reloads the page when a stale cached index.html asks

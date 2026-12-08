@@ -146,7 +146,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
     backgroundColor: 'transparent',
     borderColor: 'transparent',
     color: palette.text,
-    fontFamily: 'Newsreader, Georgia, serif',
+    fontFamily: "var(--font-sans)",
     fontSize: previewFontSize + 'px',
     ['--slide-font-size' as string]: previewFontSize + 'px',
     lineHeight: 1.65,
@@ -336,7 +336,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 onChange={(e) => updateSlide(activeSlide.key, { title: e.target.value })}
                 placeholder={`${t('slideTitlePlaceholder') || 'Título do slide'} ${activeIndex + 1}`}
                 maxLength={200}
-                style={{ color: palette.text, textAlign: activeSlide.textAlign, fontFamily: 'Newsreader, Georgia, serif', fontSize: Math.min(previewFontSize + 5, 30) + 'px', lineHeight: 1.2, backgroundColor: 'transparent' }}
+                style={{ color: palette.text, textAlign: activeSlide.textAlign, fontFamily: "var(--font-sans)", fontSize: Math.min(previewFontSize + 5, 30) + 'px', lineHeight: 1.2, backgroundColor: 'transparent' }}
                 className="w-full bg-transparent border-0 font-bold tracking-tight pb-2 outline-none placeholder:opacity-50"
               />
 
