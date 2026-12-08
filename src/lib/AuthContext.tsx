@@ -51,10 +51,19 @@ interface AuthContextType {
   /**
    * Reads the account again. After an edit (the default) it supersedes a read in flight, which
    * may predate the change. `ifMissing` is a screen that found no account once `loading` had
-   * cleared: it joins a read still in flight (the 8 s failsafe gave up on it, the network did
-   * not) and loads only when none has succeeded — a slow read is never doubled.
+   * cleared: it joins a read still in flight (a slow network answer) and loads only when none
+   * is pending — a hung BOOT is cut by ACCOUNT_LOAD_TIMEOUT_MS so MISSING can start a fresh one.
    */
   refreshProfile: (options?: { ifMissing?: boolean }) => Promise<void>;
+}
+
+/** Same ceiling as the bootstrap failsafe: a hang never rejects on its own (supabase-js). */
+export const ACCOUNT_LOAD_TIMEOUT_MS = 8_000;
+
+function rejectAfter(ms: number, message: string): Promise<never> {
+  return new Promise((_, reject) => {
+    setTimeout(() => reject(new Error(message)), ms);
+  });
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -164,7 +173,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // of putting a profile back on screen for nobody.
     const isCurrent = () => mountedRef.current && accountSequenceRef.current === sequence;
 
-    const promise = loadSessionAccount(id)
+    // Race the network against a clock: getSession's failsafe only clears `loading`, and a
+    // hung session_bootstrap used to leave `promise` in flight forever — Settings stayed on
+    // SettingsSkeleton (`!profile`) and own Profile joined that hung promise after MISSING.
+    const promise = Promise.race([
+      loadSessionAccount(id),
+      rejectAfter(ACCOUNT_LOAD_TIMEOUT_MS, 'Account load timed out'),
+    ])
       .then((account) => {
         if (!isCurrent()) return;
         setProfile((previous: any) => reuseEqual(previous, account.profile));
@@ -217,12 +232,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // `loading` gates the /auth redirect (which needs `worker`) behind a skeleton, so every
     // path out of the bootstrap must clear it. supabase-js puts no timeout on its fetches:
     // during a Supabase outage getSession/the account load can stay pending forever, which left
-    // the site showing an infinite skeleton instead of degrading. The timer is the only guard
-    // against that case — a hang never rejects, so .catch() alone is not enough. Rendering
-    // with a null profile is already supported.
+    // the site showing an infinite skeleton instead of degrading. The timer clears the flags;
+    // ACCOUNT_LOAD_TIMEOUT_MS on loadAccount settles the in-flight promise so MISSING retries
+    // are not glued to a hang. Rendering with a null profile is already supported.
     const failsafe = setTimeout(() => {
       if (isMounted) { setSessionLoading(false); setLoading(false); }
-    }, 8000);
+    }, ACCOUNT_LOAD_TIMEOUT_MS);
 
     const finishLoading = () => {
       if (!isMounted) return;

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Accessibility, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, Eye, FileText, Gauge, Globe, Heart, Info, KeyRound, Volume2,
+  Accessibility, AlertCircle, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, Eye, FileText, Gauge, Globe, Heart, Info, KeyRound, Volume2,
   Contrast, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, Search, ShieldCheck, Sun, SlidersHorizontal, Smartphone, Sparkles, Tags, Trash2, UserPlus, UserRound, UserX, Wallet,
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
@@ -116,7 +116,7 @@ export function SettingsPage() {
   React.useEffect(() => subscribeDataUsage(() => setDataSaverOn(dataSaverOn())), []);
   const { theme } = useTheme();
   const { addToast } = useToast();
-  const { user, profile, refreshProfile, signOut } = useAuth();
+  const { user, profile, loading: accountLoading, refreshProfile, signOut } = useAuth();
   // "Contas Conectadas" should only surface a provider the user actually
   // signed in with — Supabase records that on user.identities.
   const hasGoogleIdentity =
@@ -205,8 +205,28 @@ export function SettingsPage() {
     }
   };
 
-  if (!profile) {
+  // Own-account chrome needs the session profile row. While BOOT is in flight, keep the
+  // skeleton; once loading has cleared (failsafe or timeout) a null profile must offer retry —
+  // never SettingsSkeleton forever (that locked Definições after a hung session_bootstrap).
+  if (accountLoading && !profile) {
     return <SettingsSkeleton />;
+  }
+  if (!profile) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 text-foreground px-6">
+        <p role="alert" className="flex items-center gap-2 text-sm font-semibold text-error">
+          <AlertCircle size={16} aria-hidden="true" />
+          {t('errorGeneric')}
+        </p>
+        <button
+          type="button"
+          onClick={() => { void refreshProfile(); }}
+          className="px-5 py-2.5 bg-cta text-cta-foreground text-sm font-bold rounded-sm hover:bg-cta-hover transition-colors"
+        >
+          {t('tryAgain')}
+        </button>
+      </div>
+    );
   }
 
   const languageNames: Record<string, string> = Object.fromEntries(
