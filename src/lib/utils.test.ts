@@ -97,6 +97,8 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(new Date(Date.now() - 2 * 3_600_000).toISOString(), 'am')).toBe('ከ2 ሰዓት በፊት');
     expect(formatRelativeTime(new Date(Date.now() - 1 * 86_400_000).toISOString(), 'am')).toBe('ትላንት');
     expect(formatRelativeTime(new Date(Date.now() - 3 * 86_400_000).toISOString(), 'am')).toBe('ከ3 ቀን በፊት');
+    expect(formatRelativeTime(new Date(Date.now() - 2 * 7 * 86_400_000).toISOString(), 'am')).toBe('ከ2 ሳምንት በፊት');
+    expect(formatRelativeTime(new Date(Date.now() - 6 * 365 * 86_400_000).toISOString(), 'am')).toBe('ከረጅም ጊዜ በፊት');
   });
 
   it('uses a native Hausa pack (NERDC Boko digital) with digits and hooked letters', () => {
