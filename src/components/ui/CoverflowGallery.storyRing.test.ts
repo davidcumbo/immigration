@@ -6,13 +6,15 @@ const CSS = readFileSync(new URL('./coverflowGallery.css', import.meta.url), 'ut
 const COVERFLOW = readFileSync(new URL('../StoriesCoverflow.tsx', import.meta.url), 'utf8');
 
 describe('Home stories coverflow — story ring + label', () => {
-  it('keeps a smaller equal-size avatar (58 / 80) in the flat live-story row', () => {
-    expect(CSS).toMatch(/--cf-w:\s*58px/);
-    expect(CSS).toMatch(/--cf-h:\s*58px/);
-    expect(CSS).toMatch(/--cf-w:\s*80px/);
-    expect(CSS).toMatch(/--cf-h:\s*80px/);
+  it('keeps a mid equal-size avatar (64 / 88) with compact usernames', () => {
+    expect(CSS).toMatch(/--cf-w:\s*64px/);
+    expect(CSS).toMatch(/--cf-h:\s*64px/);
+    expect(CSS).toMatch(/--cf-w:\s*88px/);
+    expect(CSS).toMatch(/--cf-h:\s*88px/);
     expect(CSS).toMatch(/--cf-gap:\s*8px/);
-    expect(GALLERY).toContain('FALLBACK_SIZE = { w: 58, h: 58 }');
+    expect(CSS).toMatch(/--cf-label-h:\s*11px/);
+    expect(CSS).toMatch(/\.cf-label[\s\S]*?font-size:\s*10px/);
+    expect(GALLERY).toContain('FALLBACK_SIZE = { w: 64, h: 64 }');
   });
 
   it('draws story gradient ring with a black/band gap and label under the circle', () => {
