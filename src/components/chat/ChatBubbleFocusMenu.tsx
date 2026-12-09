@@ -57,9 +57,6 @@ export function ChatBubbleFocusMenu({
     height: number;
     chromeLeft: number;
     chromeWidth: number;
-    /** Exact focused bubble fill — pill + sheet always match the chat colour. */
-    fill: string;
-    fillFg: string;
   } | null>(null);
   const showReactions = Boolean(reactions?.length && onReact);
   const topOffset = showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0;
@@ -85,9 +82,6 @@ export function ChatBubbleFocusMenu({
       line.style.setProperty('--imsg-focus-dx', '0px');
       const fr = frame.getBoundingClientRect();
       const br = bubble.getBoundingClientRect();
-      const bubbleStyle = window.getComputedStyle(bubble);
-      const fill = bubbleStyle.backgroundColor || '';
-      const fillFg = bubbleStyle.color || '';
 
       const maxWidth = Math.max(120, fr.width - FRAME_INSET * 2);
       const chromeWidth = Math.min(
@@ -128,8 +122,6 @@ export function ChatBubbleFocusMenu({
         height: br.height,
         chromeLeft,
         chromeWidth,
-        fill,
-        fillFg,
       });
     };
 
@@ -165,9 +157,6 @@ export function ChatBubbleFocusMenu({
           top: Math.max(FRAME_INSET, box.top - topOffset),
           left: box.chromeLeft,
           width: box.chromeWidth,
-          /* Always the focused bubble’s own fill — never a neutral grey glass. */
-          ['--imsg-focus-fill' as string]: box.fill || undefined,
-          ['--imsg-focus-fg' as string]: box.fillFg || undefined,
         }}
         onClick={(e) => e.stopPropagation()}
       >
