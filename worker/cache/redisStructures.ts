@@ -30,6 +30,8 @@
 import { cacheKeys } from './keys';
 import { redisCall, type RedisEnv } from './redis';
 
+export type { RedisEnv } from './redis';
+
 /** How many entries a per-viewer list keeps. Older posts fall off the end. */
 export const FOLLOWING_LIST_CAP = 500;
 export const FOLLOWING_LIST_TTL_SECONDS = 7 * 24 * 3600;
@@ -346,8 +348,10 @@ export async function pushAds(env: RedisEnv, viewerId: string, adIds: readonly s
 export async function adsList(env: RedisEnv, viewerId: string, limit = 3): Promise<string[]> {
   if (!isUuid(viewerId)) return [];
   const n = Math.max(1, Math.min(ADS_LIST_CAP, Math.trunc(limit)));
-  const result = await redisCall(env, (redis) => redis.lrange<string[]>(structureKeys.ads(viewerId), 0, n - 1));
-  return result.ok && Array.isArray(result.value) ? result.value.filter((id): id is string => typeof id === 'string' && isUuid(id)) : [];
+  const result = await redisCall(env, (redis) => redis.lrange(structureKeys.ads(viewerId), 0, n - 1));
+  if (!result.ok || !Array.isArray(result.value)) return [];
+  const rows = result.value as unknown[];
+  return rows.filter((id): id is string => typeof id === 'string' && isUuid(id));
 }
 
 /** Ads frequency cap: incr daily impressions; returns new count or null if Redis down. */
