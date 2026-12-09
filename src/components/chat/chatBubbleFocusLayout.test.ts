@@ -9,17 +9,19 @@ describe('chat bubble focus layout vs reference', () => {
   const menu = readSource('src/components/chat/ChatBubbleFocusMenu.tsx');
   const css = readSource('src/components/chat/chatBubbleFocus.css');
 
-  it('uses open gaps and centres the stack with a safe screen inset', () => {
-    expect(menu).toMatch(/PILL_TO_BUBBLE_GAP\s*=\s*10/);
-    expect(menu).toMatch(/BUBBLE_TO_MENU_GAP\s*=\s*10/);
-    expect(css).toMatch(/\.imsg-msg-focus__chrome \{[\s\S]*gap:\s*10px/);
+  it('uses even gaps, stepped widths, and centres the stack with a safe inset', () => {
+    expect(menu).toMatch(/PILL_TO_BUBBLE_GAP\s*=\s*14/);
+    expect(menu).toMatch(/BUBBLE_TO_MENU_GAP\s*=\s*14/);
+    expect(css).toMatch(/\.imsg-msg-focus__chrome \{[\s\S]*gap:\s*14px/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-reactions \{[\s\S]*display:\s*none/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-more \{[\s\S]*display:\s*none/);
     expect(menu).toMatch(/FRAME_INSET\s*=\s*36/);
-    expect(menu).toMatch(/MENU_OVERSHOOT\s*=\s*0/);
+    expect(menu).toMatch(/PILL_OVERSHOOT\s*=\s*20/);
+    expect(menu).toMatch(/MENU_UNDERSHOOT\s*=\s*12/);
     expect(menu).toMatch(/CHROME_MIN_WIDTH\s*=\s*260/);
+    expect(menu).toContain('menuWidth');
     expect(css).toMatch(
-      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*background:\s*rgba\(0,\s*0,\s*0/,
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*display:\s*none/,
     );
     expect(menu).toMatch(/REACT_BAR_H\s*=\s*42/);
     expect(menu).toContain('chromeWidth');
@@ -39,16 +41,16 @@ describe('chat bubble focus layout vs reference', () => {
     );
     expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*backdrop-filter:\s*blur\(36px\)/);
     expect(css).not.toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*--imsg-focus-fill/);
-    expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*22px/);
+    expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*24px/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*margin-top:\s*0/);
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*min-height:\s*40px/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*overflow:\s*visible/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-stack \{[\s\S]*overflow:\s*visible/);
     expect(css).toMatch(
-      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before[\s\S]*display:\s*block/,
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before \{[\s\S]*display:\s*block/,
     );
-    expect(css).not.toMatch(
-      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before[\s\S]*display:\s*none/,
+    expect(css).toMatch(
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*display:\s*none/,
     );
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*border-bottom:\s*0/);
     expect(css).toMatch(/\.imsg-msg-menu__row--sep \{[\s\S]*border-top:/);

@@ -47,9 +47,12 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
 }
 
-/* Focus face always carries the real curl — never a flat rounded card. */
-.imsg-line--focus .imsg-bubble[data-tail='true']::before,
-.imsg-line--focus .imsg-bubble[data-tail='true']::after {
+/*
+ * Focus face keeps the side curl. Drop the page-coloured ::after bite while
+ * the dim is open — that bite rendered as a black tile on the frost. The
+ * coloured ::before wedge + a tighter near-edge radius still read as a tail.
+ */
+.imsg-line--focus .imsg-bubble[data-tail='true']::before {
   display: block;
   content: '';
   position: absolute;
@@ -59,12 +62,16 @@
   z-index: 0;
 }
 
-/*
- * While the dim sits under the bubble, carve the curl with a near-black bite
- * so the wedge stays readable against the frosted backdrop (not a flat card).
- */
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  background: rgba(0, 0, 0, 0.72);
+  display: none;
+}
+
+.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
+  border-bottom-left-radius: 6px;
+}
+
+.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
+  border-bottom-right-radius: 6px;
 }
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .topic-message-text,
@@ -128,7 +135,7 @@
   /* Centred stack: sheet and pill span the chrome width. */
   align-items: stretch;
   /* Pill ↔ bubble slot ↔ menu — same clear air as the JS gap constants. */
-  gap: 10px;
+  gap: 14px;
   pointer-events: auto;
 }
 
@@ -231,9 +238,11 @@
   align-self: stretch;
   width: 100%;
   overflow: hidden;
-  border-radius: 22px;
-  /* Vertical air comes from .imsg-msg-focus__chrome gap (10px). */
+  border-radius: 24px;
+  /* Vertical air comes from .imsg-msg-focus__chrome gap (14px). */
   margin-top: 0;
+  /* Width is set inline to sit a hair under the bubble (stepped stack). */
+  align-self: center;
 }
 
 .imsg-msg-menu__row {

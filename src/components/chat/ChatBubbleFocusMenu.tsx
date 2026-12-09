@@ -4,15 +4,16 @@ import { motion } from 'motion/react';
 import { Plus } from 'lucide-react';
 import './chatBubbleFocus.css';
 
-/* Reference stack: compact pill, bubble, then a slightly wider sheet — always on-screen. */
+/* Reference stack: pill (widest) → air → bubble → air → menu (slightly narrower). */
 const REACT_BAR_H = 42;
-/* Clear air between pill ↔ bubble ↔ sheet (reference ~8–12px — open, never flush). */
-const PILL_TO_BUBBLE_GAP = 10;
-const BUBBLE_TO_MENU_GAP = 10;
+/* Even open air between pill ↔ bubble ↔ sheet (reference ~13–14px). */
+const PILL_TO_BUBBLE_GAP = 14;
+const BUBBLE_TO_MENU_GAP = 14;
 /** Safe margin from every frame edge — never flush, never clipped. */
 const FRAME_INSET = 36;
-/* Sheet matches the bubble width; pill spans the same column. */
-const MENU_OVERSHOOT = 0;
+/** Pill column wider than the bubble; menu sits a hair under the bubble width. */
+const PILL_OVERSHOOT = 20;
+const MENU_UNDERSHOOT = 12;
 const CHROME_MIN_WIDTH = 260;
 
 export type ChatBubbleFocusAction = {
@@ -57,6 +58,7 @@ export function ChatBubbleFocusMenu({
     height: number;
     chromeLeft: number;
     chromeWidth: number;
+    menuWidth: number;
   } | null>(null);
   const showReactions = Boolean(reactions?.length && onReact);
   const topOffset = showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0;
@@ -84,9 +86,14 @@ export function ChatBubbleFocusMenu({
       const br = bubble.getBoundingClientRect();
 
       const maxWidth = Math.max(120, fr.width - FRAME_INSET * 2);
+      /* Pill column is the widest; menu is a hair under the bubble. */
       const chromeWidth = Math.min(
-        Math.max(br.width + MENU_OVERSHOOT, CHROME_MIN_WIDTH, br.width),
+        Math.max(br.width + PILL_OVERSHOOT, CHROME_MIN_WIDTH),
         maxWidth,
+      );
+      const menuWidth = Math.min(
+        Math.max(br.width - MENU_UNDERSHOOT, Math.min(br.width, CHROME_MIN_WIDTH - 24)),
+        chromeWidth,
       );
       /* Always centre in the frame — never hang on the bubble’s edge. */
       let chromeLeft = (fr.width - chromeWidth) / 2;
@@ -95,9 +102,10 @@ export function ChatBubbleFocusMenu({
         Math.min(chromeLeft, fr.width - chromeWidth - FRAME_INSET),
       );
 
-      /* Seat the bubble under the centred column. */
+      /* Seat the bubble centred under the pill column. */
       const bubbleLeft = br.left - fr.left;
-      const dx = chromeLeft - bubbleLeft;
+      const targetBubbleLeft = chromeLeft + (chromeWidth - br.width) / 2;
+      const dx = targetBubbleLeft - bubbleLeft;
       line.style.setProperty('--imsg-focus-dx', `${dx}px`);
 
       const menuEstimate = Math.max(180, actions.length * 42 + 12);
@@ -122,6 +130,7 @@ export function ChatBubbleFocusMenu({
         height: br.height,
         chromeLeft,
         chromeWidth,
+        menuWidth,
       });
     };
 
@@ -194,6 +203,7 @@ export function ChatBubbleFocusMenu({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.14 }}
           className="imsg-msg-menu"
+          style={{ width: box.menuWidth, alignSelf: 'center' }}
         >
           {actions.map((action) => (
             <button
