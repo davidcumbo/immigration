@@ -196,8 +196,9 @@ export interface DiscoveryPromptInput {
  * @18: International CV models (Europass, US, RU, CN, JP, CA, BR, …) for workers, emigrants, students.
  * @19: CV launch protocol on the server (short user ask; tools/Europass/replace in system prompt).
  * @20: CV asks never narrate profile loading — silent tools, straight to the useful next step.
+ * @21: Strip invented Carregando / talent-user status panels from stored answers (defence in depth).
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@20';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@21';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost

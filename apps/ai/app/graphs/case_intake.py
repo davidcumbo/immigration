@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from app.core.answer_text import strip_cv_loading_narration
 from app.core.assistant_model import stream_assistant_answer
 from app.core.repeat_memory import needs_regulation_lookup
 from app.graphs.capabilities import answer_for_agent, is_capability_ask
@@ -233,7 +234,7 @@ async def run_intake_turn(
             }
             return state
         state["answer"] = {
-            "text": spoken["text"].strip(),
+            "text": strip_cv_loading_narration(spoken["text"].strip()),
             "citations": [],
             "confidence": ConfidenceLevel.LOW.value,
             "jurisdiction": jurisdiction or None,

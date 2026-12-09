@@ -1,4 +1,5 @@
 import { getDiscoveryOpening } from "../../src/lib/panfiloDiscovery";
+import { stripCvLoadingNarration } from "../../src/lib/panfiloCvProtocol";
 import { PANEL_PROMPT_VERSION, buildPanelSystemPrompt, getPanelOpening, linksReservations, reservationsNote, stripNegotiationArtifacts } from "../../src/lib/panfiloDashboard";
 import {
   EMPTY_PLATFORM_FINDING,
@@ -165,7 +166,7 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
         // Only links that exist: the platform's sections, what was found for this message, what the
         // tools returned, and what was already linked earlier — as in the discovery chat.
         finalize: (text) => {
-          const scrubbed = scrubUnmintedCardClaims(scrubFakeToolProse(text), loop.proposals.length > 0);
+          const scrubbed = scrubUnmintedCardClaims(scrubFakeToolProse(stripCvLoadingNarration(text)), loop.proposals.length > 0);
           const items = [...platform.items, ...loop.items];
           const kept = keepKnownPlatformLinks(scrubbed, allowedPlatformLinks(items, earlier), knownItemTitles(items, earlier));
           if (kept !== scrubbed) {
