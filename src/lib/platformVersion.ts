@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Panfilo launch auto-send retries when KeepAlive goes live'
-      : lang === 'fr' ? 'Panfilo launch auto-send retries when KeepAlive goes live'
-        : lang === 'es' ? 'Panfilo launch auto-send retries when KeepAlive goes live'
-          : 'Panfilo launch auto-send retries when KeepAlive goes live';
+    lang === 'pt' ? 'Panfilo launch message never dropped'
+      : lang === 'fr' ? 'Panfilo launch message never dropped'
+        : lang === 'es' ? 'Panfilo launch message never dropped'
+          : 'Panfilo launch message never dropped';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

@@ -11,7 +11,7 @@ describe('PanfiloJourneyKeepAlive does not loop on open', () => {
   const turnHook = readSource('src/hooks/useAssistantTurn.ts');
 
   it('loads the conversation from stable load + userId only', () => {
-    expect(keepAlive).toMatch(/void load\(\);/);
+    expect(keepAlive).toMatch(/void load\(\)\.finally\(/);
     expect(keepAlive).toMatch(/\}, \[userId, load\]\);/);
     expect(keepAlive).not.toMatch(/\}, \[userId, discoveryTurn\]\);/);
   });
@@ -32,5 +32,15 @@ describe('PanfiloJourneyKeepAlive does not loop on open', () => {
 
   it('memoizes the useAssistantTurn return so identity is stable for the same view', () => {
     expect(turnHook).toMatch(/return useMemo\(/);
+  });
+
+  it('drains pendingLaunchMessage with the live send and never clears on failure', () => {
+    expect(keepAlive).toContain('clearPanfiloLaunchMessage');
+    expect(keepAlive).toContain('pendingLaunchMessage');
+    expect(keepAlive).toContain('if (!turnReady || !userId || !launchText || sending) return;');
+    expect(keepAlive).toContain('if (!send({ question, conversation: [...discoveryMessages, question] })) return;');
+    expect(keepAlive).toContain('clearPanfiloLaunchMessage();');
+    // Idempotent: words already in the thread only clear the queue.
+    expect(keepAlive).toContain('m.role === \'user\' && m.content === launchText');
   });
 });

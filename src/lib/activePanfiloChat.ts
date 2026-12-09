@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { PANFILO_START_MAX_LENGTH } from './panfiloLaunch';
 
 /**
  * The Painel de Viagem Panfilo.ai chat in progress — the store that lets it outlive the page
@@ -11,6 +12,11 @@ export const journeyPanfiloPath = '/my-journey';
 
 export interface ActivePanfiloChat {
   userId: string;
+  /**
+   * First user message to auto-send once the live KeepAlive turn is ready (CV / Destinos / Home).
+   * Cleared only after send accepts — never dropped on IDLE facade races.
+   */
+  pendingLaunchMessage?: string;
 }
 
 interface PanfiloChatState {
@@ -38,13 +44,34 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+function boundLaunchMessage(message: string): string {
+  return message.trim().slice(0, PANFILO_START_MAX_LENGTH);
+}
+
 export function isJourneyPanfiloPath(pathname: string): boolean {
   return pathname === journeyPanfiloPath || pathname.toLowerCase() === journeyPanfiloPath;
 }
 
-/** The journey chat opens full screen by default. */
-export function openPanfiloJourneyChat(userId: string): void {
-  set({ chat: { userId }, expanded: true, requestedView: null });
+/**
+ * The journey chat opens full screen by default.
+ * Optional `launchMessage` is queued until KeepAlive's live `send` accepts it; later opens for
+ * the same user without a message keep any message still waiting.
+ */
+export function openPanfiloJourneyChat(userId: string, options?: { launchMessage?: string }): void {
+  const incoming = typeof options?.launchMessage === 'string' ? boundLaunchMessage(options.launchMessage) : '';
+  const kept = state.chat?.userId === userId ? state.chat.pendingLaunchMessage : undefined;
+  const pendingLaunchMessage = incoming || kept;
+  set({
+    chat: pendingLaunchMessage ? { userId, pendingLaunchMessage } : { userId },
+    expanded: true,
+    requestedView: null,
+  });
+}
+
+/** Drop the queued hand-over only after a successful send (or when the chat ends). */
+export function clearPanfiloLaunchMessage(): void {
+  if (!state.chat?.pendingLaunchMessage) return;
+  set({ ...state, chat: { userId: state.chat.userId } });
 }
 
 export function endPanfiloJourneyChat(): void {

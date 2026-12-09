@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { streamChat } from '../../lib/aiClient';
@@ -11,19 +11,24 @@ import {
 } from '../../lib/journeyPanfiloBridge';
 import { useJourneyPanfiloMessages } from '../../lib/journeyPanfiloMessages';
 import { setJourneyPanfiloTurnFacade } from '../../lib/journeyPanfiloTurnFacade';
-import { usePanfiloChatState } from '../../lib/activePanfiloChat';
+import { clearPanfiloLaunchMessage, usePanfiloChatState } from '../../lib/activePanfiloChat';
 
 /**
  * Holds the discovery turn while Panfilo.ai outlives /my-journey — the page reads the facade instead
  * of calling useAssistantTurn itself (one coordinator hook per conversation).
+ *
+ * Also the authoritative sender for queued launch messages (CV / Destinos / Home): those live on
+ * activePanfiloChat.pendingLaunchMessage until THIS live `send` accepts them — never on an IDLE facade.
  */
 export function PanfiloJourneyKeepAlive() {
   const { user } = useAuth();
   const { language } = useLanguage();
   const { chat } = usePanfiloChatState();
-  const [, setDiscoveryMessages] = useJourneyPanfiloMessages();
+  const [discoveryMessages, setDiscoveryMessages] = useJourneyPanfiloMessages();
   const assistantProposals = useAssistantProposals({ userId: user?.id });
   const userId = chat?.userId;
+  const launchText = chat?.pendingLaunchMessage?.trim() || '';
+  const [turnReady, setTurnReady] = useState(false);
 
   const discoveryTurn = useAssistantTurn({
     requestKey: 'journey-discovery:' + (userId ?? 'current-user'),
@@ -66,9 +71,7 @@ export function PanfiloJourneyKeepAlive() {
     dismissLimit,
   } = discoveryTurn;
 
-  // Publish over the previous facade — never null between updates (IDLE send → false
-  // dropped CV auto-send). MyJourney's pending-prompt effect lists discoveryTurn.send
-  // in its deps so when this publish replaces IDLE's no-op send, the hand-over retries.
+  // Publish over the previous facade — never null between updates (IDLE send → false).
   useEffect(() => {
     setJourneyPanfiloTurnFacade({
       sending,
@@ -106,9 +109,34 @@ export function PanfiloJourneyKeepAlive() {
   }, []);
 
   useEffect(() => {
-    if (!userId) return;
-    void load();
+    if (!userId) {
+      setTurnReady(false);
+      return;
+    }
+    let cancelled = false;
+    setTurnReady(false);
+    void load().finally(() => {
+      if (!cancelled) setTurnReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [userId, load]);
+
+  // Drain the durable launch queue with the LIVE send only. Retries on every relevant change
+  // until send accepts — then clear. Never clears on failure. Already-landed words only clear.
+  useEffect(() => {
+    if (!turnReady || !userId || !launchText || sending) return;
+    if (discoveryMessages.length === 0) return;
+    if (discoveryMessages.some((m) => m.role === 'user' && m.content === launchText)) {
+      clearPanfiloLaunchMessage();
+      return;
+    }
+    const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: launchText };
+    if (!send({ question, conversation: [...discoveryMessages, question] })) return;
+    clearPanfiloLaunchMessage();
+    void persistJourneyDiscoveryMessage(userId, 'user', launchText);
+  }, [turnReady, userId, launchText, sending, discoveryMessages, send]);
 
   return null;
 }

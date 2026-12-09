@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { readPanfiloOpen, readPanfiloStart } from '../lib/panfiloLaunch';
 import {
+  clearPanfiloLaunchMessage,
   endPanfiloJourneyChat,
   expandPanfiloJourneyChat,
   minimizePanfiloJourneyChat,
@@ -1199,7 +1200,11 @@ export function MyJourneyPage() {
     setActiveTab('overview');
     if (discoveryMessages.length === 0) handleStartDiscoveryChat();
     setIsDiscoveryChatOpen(true);
-    if (user?.id) openPanfiloJourneyChat(user.id);
+    // Queue the hand-over on the durable chat store — KeepAlive drains it with the live send.
+    // React pendingAssistantPrompt is a backup; the store is what must never drop the message.
+    if (user?.id) {
+      openPanfiloJourneyChat(user.id, prompt ? { launchMessage: prompt } : undefined);
+    }
     setScrollToChat(true);
     if (prompt) setPendingAssistantPrompt(prompt);
   };
@@ -1234,22 +1239,26 @@ export function MyJourneyPage() {
     }
     launchHandled.current = true;
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-    openPanfiloJourneyChat(user.id);
-    // Always queue the handed-over words (CV / Destinos / Home). loadFailed must not
-    // drop them — the pending-prompt effect retries until send accepts.
+    // Always queue the handed-over words (CV / Destinos / Home) into the durable store + UI.
     openAssistant(launchMessage ?? undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state, loading, profile, user?.id, discoveryHistoryReady]);
 
   useEffect(() => {
     if (!pendingAssistantPrompt || !isDiscoveryChatOpen || discoveryMessages.length === 0 || isDiscoverySending) return;
-    // Keep the prompt until send succeeds. Include discoveryTurn.send in deps: KeepAlive
-    // mounts after this page's effects (App tree order), so the first attempt often hits
-    // the IDLE facade (send → false). When KeepAlive publishes the real send, this
-    // re-runs and the CV / Destinos / Home hand-over goes out.
+    // KeepAlive is the authoritative sender (durable pendingLaunchMessage). If it already
+    // landed the same words, clear both queues — never send twice.
+    if (discoveryMessages.some((m) => m.role === 'user' && m.content === pendingAssistantPrompt)) {
+      clearPanfiloLaunchMessage();
+      setPendingAssistantPrompt(null);
+      return;
+    }
+    // Backup path: keep until send succeeds; deps include discoveryTurn.send so IDLE → live retries.
+    // On success also clear the durable queue so KeepAlive cannot send the same words again.
     if (!handleSendDiscoveryMessage(pendingAssistantPrompt)) return;
+    clearPanfiloLaunchMessage();
     setPendingAssistantPrompt(null);
-  }, [pendingAssistantPrompt, isDiscoveryChatOpen, discoveryMessages.length, isDiscoverySending, discoveryTurn.send, discoveryTurn.sending, discoveryTurn.loadFailed]);
+  }, [pendingAssistantPrompt, isDiscoveryChatOpen, discoveryMessages, isDiscoverySending, discoveryTurn.send, discoveryTurn.sending, discoveryTurn.loadFailed]);
 
   // Modo PANFILO.ai: a specialist answered — the session pulse re-read the requests — and Panfilo says so
   // in the chat at once: who, what, and what the member can do next (src/lib/panfiloUpdates.ts). Each answer

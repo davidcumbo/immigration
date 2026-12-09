@@ -155,11 +155,12 @@ describe('the Painel de Viagem receives them', () => {
     expect(page).toContain('openAssistant(launchMessage ?? undefined);');
     expect(page).not.toContain('openAssistant(launchMessage && !discoveryTurn.loadFailed ? launchMessage : undefined);');
     expect(page).toContain('setDiscoveryHistoryReady(true);');
-    // Pending launch prompt stays until send succeeds; deps include discoveryTurn.send so a
-    // first IDLE attempt retries when KeepAlive publishes the live facade.
+    // Durable queue on openPanfiloJourneyChat — KeepAlive drains with the live send.
+    expect(page).toContain('openPanfiloJourneyChat(user.id, prompt ? { launchMessage: prompt } : undefined)');
+    // React backup must not double-send after KeepAlive landed the same words; both clear the durable queue.
+    expect(page).toContain('m.role === \'user\' && m.content === pendingAssistantPrompt');
     expect(page).toContain('if (!handleSendDiscoveryMessage(pendingAssistantPrompt)) return;');
-    expect(page).toContain('setPendingAssistantPrompt(null);');
-    expect(page).toMatch(/discoveryTurn\.send/);
+    expect(page).toContain('clearPanfiloLaunchMessage();');
   });
 
   it('is the chat from the first frame: open and full screen at once, and its own frame instead of the page\'s skeleton until the chat is there', () => {

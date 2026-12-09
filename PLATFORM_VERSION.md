@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.400** |
-| **Name** | **Panfilo launch auto-send retries when KeepAlive goes live** |
+| **Version** | **1.0.401** |
+| **Name** | **Panfilo launch message never dropped** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.401 — Panfilo launch message never dropped
+
+- Hand-over text (CV / Destinos / Home) is queued on `activePanfiloChat.pendingLaunchMessage` and cleared **only** after KeepAlive's live `send` accepts it (or the same words are already in the thread)
+- KeepAlive drains that queue after turn load; MyJourney keeps a React backup that skips if the same words already landed and clears the durable queue on success so both paths never double-send
 
 ## 1.0.400 — Panfilo launch auto-send retries when KeepAlive goes live
 

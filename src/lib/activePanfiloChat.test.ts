@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clearActivePanfiloChat,
+  clearPanfiloLaunchMessage,
   expandPanfiloJourneyChat,
   getPanfiloChatState,
   minimizePanfiloJourneyChat,
@@ -24,6 +25,19 @@ describe('the Painel Panfilo.ai chat in progress (lib/activePanfiloChat.ts)', ()
     openPanfiloJourneyChat('user-2');
     clearActivePanfiloChat();
     expect(getPanfiloChatState().chat).toBeNull();
+  });
+
+  it('keeps a launch message until clearPanfiloLaunchMessage — later opens without a message do not drop it', () => {
+    openPanfiloJourneyChat('user-1', { launchMessage: '  Preciso de um CV  ' });
+    expect(getPanfiloChatState().chat).toMatchObject({
+      userId: 'user-1',
+      pendingLaunchMessage: 'Preciso de um CV',
+    });
+    openPanfiloJourneyChat('user-1');
+    expect(getPanfiloChatState().chat?.pendingLaunchMessage).toBe('Preciso de um CV');
+    clearPanfiloLaunchMessage();
+    expect(getPanfiloChatState().chat).toEqual({ userId: 'user-1' });
+    clearActivePanfiloChat();
   });
 
   it('shows full screen only on the journey route while expanded', () => {
