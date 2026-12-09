@@ -1,7 +1,6 @@
-/* Home stories strip — coverflow spring slide (owner reference video) with live-story chips:
-   circular avatar at `--cf-w` / `--cf-h`, gradient ring + band gap, truncated username under it.
-   Circle diameter is slightly smaller than before so chips clear the status bar; neighbour
-   pitch is tighter (CoverflowGallery SPREAD).
+/* Home stories strip — flat live-story row (owner, 2026-12-09): every chip the same size,
+   evenly spaced, left-aligned, horizontally scrollable; circular avatar at `--cf-w` /
+   `--cf-h` with gradient ring + band gap and a truncated username under it.
 
    Every rule is `:is(#root, body) .cf…`: the strip sits inside `main.ui-page`, whose
    compatibility layer (surface.css) would otherwise turn every padded button into a 38 px pill
@@ -9,16 +8,19 @@
    `#root h1…h6`. No Tailwind utility is relied on for anything these rules state.
 
    Performance: nothing here blurs the page behind the cards (only the two mouse-only arrows
-   use a backdrop blur). Cards animate `transform` and `opacity` only. */
+   use a backdrop blur). */
 
 :is(#root, body) .cf {
-  /* Smaller so ~5 chips fit before a swipe and rings clear the status bar (owner, 2026-12-09). */
+  /* Avatar circle size — CoverflowGallery reads these for tip; label sits under it. */
+  /* Smaller diameter so ~5 chips fit and clear the status bar; structure stays the flat row. */
   --cf-w: 58px;
   --cf-h: 58px;
   --cf-r: 50%;
+  /* Tighter pitch between equal-size chips. */
+  --cf-gap: 8px;
   /* Tight under the disc so the tile still fits the original 140 / 172 band. */
-  --cf-label-gap: 4px;
-  --cf-label-h: 14px;
+  --cf-label-gap: 6px;
+  --cf-label-h: 15px;
   /* Thin colourful rim + black gap (index.css `.avatar-story-ring`). */
   --story-ring-width: 2px;
   --story-ring-gap: 2px;
@@ -57,26 +59,40 @@
   box-shadow: 0 0 0 2px var(--color-accent);
 }
 
-/* The stage: coverflow coordinate space. `pan-y` leaves vertical scrolling to the page. */
+/* The stage: a flat horizontal row. Native overflow scrolls chips; vertical pan stays the page. */
 :is(#root, body) .cf-stage {
   position: relative;
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--cf-gap);
   width: 100%;
   min-height: calc(var(--cf-h) + var(--cf-label-gap) + var(--cf-label-h));
-  touch-action: pan-y;
-  cursor: grab;
+  /* Small left inset — first chip sits slightly in from the edge, as on the reference row. */
+  padding: 0 12px;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+  cursor: default;
   user-select: none;
   -webkit-user-select: none;
 }
-:is(#root, body) .cf-stage[data-dragging="true"] { cursor: grabbing; }
-/* Centre card swipe-up: that chip does not pan the page. */
-:is(#root, body) .cf--swipe-up .cf-card--active { touch-action: none; }
+:is(#root, body) .cf-stage::-webkit-scrollbar { display: none; }
+/* A card swiped UP tips out; that chip alone stops vertical page pan while lifting. */
+:is(#root, body) .cf--swipe-up .cf-card--active { touch-action: pan-x; }
 
 :is(#root, body) .cf-card {
-  position: absolute;
-  left: 50%;
-  top: 50%;
+  position: relative;
   display: flex;
+  flex: 0 0 var(--cf-w);
   flex-direction: column;
   align-items: center;
   width: var(--cf-w);
@@ -84,10 +100,10 @@
   overflow: visible;
   border-radius: 0;
   background: transparent;
+  scroll-snap-align: start;
   transform-origin: center center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  will-change: transform, opacity;
   cursor: pointer;
 }
 
@@ -210,14 +226,10 @@
     visibility: visible;
     transition: opacity 160ms ease-out, visibility 0s, background-color 150ms, transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  :is(#root, body) .cf-stage[data-dragging="true"] .cf-arrow { opacity: 0; visibility: hidden; }
 }
 :is(#root, body) .cf-arrow:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
-/* Far labels fade (CoverflowGallery marks neighbours only). */
-:is(#root, body) .cf-label--far { opacity: 0; }
-
-/* Skeleton at the same rest positions as the live strip (SPREAD/SCALE/TILT). */
+/* The skeleton (HomeFeedShell) draws the same equal-size row until the stories are known. */
 :is(#root, body) .cf-skeleton .cf-card {
   cursor: default;
   background: transparent;
@@ -241,13 +253,6 @@
   background: #2a2a2a;
   opacity: 0.9;
 }
-:is(#root, body) .cf-card--s0 { transform: translate(-50%, -50%); z-index: 50; }
-:is(#root, body) .cf-card--s1l { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * -0.64)) perspective(900px) rotateY(26deg) scale(0.88); opacity: 0.88; z-index: 40; }
-:is(#root, body) .cf-card--s1r { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * 0.64)) perspective(900px) rotateY(-26deg) scale(0.88); opacity: 0.88; z-index: 40; }
-:is(#root, body) .cf-card--s2l { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * -1.12)) perspective(900px) rotateY(26deg) scale(0.74); opacity: 0.62; z-index: 30; }
-:is(#root, body) .cf-card--s2r { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * 1.12)) perspective(900px) rotateY(-26deg) scale(0.74); opacity: 0.62; z-index: 30; }
-:is(#root, body) .cf-card--s3l { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * -1.52)) perspective(900px) rotateY(26deg) scale(0.60); opacity: 0.28; z-index: 20; }
-:is(#root, body) .cf-card--s3r { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * 1.52)) perspective(900px) rotateY(-26deg) scale(0.60); opacity: 0.28; z-index: 20; }
 
 /* The column the strip sits in (HomeFeedShell's StoriesStripFrame): the cards are clipped at
    its edges — never under the side rail or past the screen. */

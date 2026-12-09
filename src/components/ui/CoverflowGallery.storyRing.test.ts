@@ -6,24 +6,16 @@ const CSS = readFileSync(new URL('./coverflowGallery.css', import.meta.url), 'ut
 const COVERFLOW = readFileSync(new URL('../StoriesCoverflow.tsx', import.meta.url), 'utf8');
 
 describe('Home stories coverflow — story ring + label', () => {
-  it('uses a smaller avatar circle so ~5 chips fit and rings clear the status bar', () => {
+  it('keeps a smaller equal-size avatar (58 / 80) in the flat live-story row', () => {
     expect(CSS).toMatch(/--cf-w:\s*58px/);
     expect(CSS).toMatch(/--cf-h:\s*58px/);
     expect(CSS).toMatch(/--cf-w:\s*80px/);
     expect(CSS).toMatch(/--cf-h:\s*80px/);
+    expect(CSS).toMatch(/--cf-gap:\s*8px/);
     expect(GALLERY).toContain('FALLBACK_SIZE = { w: 58, h: 58 }');
   });
 
-  it('keeps the coverflow spring slide with a tighter neighbour pitch', () => {
-    expect(GALLERY).toContain('const SPREAD = [0, 0.64, 1.12, 1.52, 1.85]');
-    expect(GALLERY).toContain('const SCALE = [1, 0.88, 0.74, 0.60, 0.5]');
-    expect(GALLERY).toContain('const TILT = 26');
-    expect(GALLERY).toContain('type: \'spring\'');
-    expect(CSS).toMatch(/\.cf-card[\s\S]*?position:\s*absolute/);
-    expect(CSS).toMatch(/\.cf-card--s1l[\s\S]*?0\.64/);
-  });
-
-  it('draws story gradient ring with a band gap and label under the circle', () => {
+  it('draws story gradient ring with a black/band gap and label under the circle', () => {
     expect(GALLERY).toContain('avatar-story-ring');
     expect(GALLERY).toContain('avatar-story-ring-gap');
     expect(GALLERY).toContain('avatar-story-ring-face');
@@ -33,6 +25,26 @@ describe('Home stories coverflow — story ring + label', () => {
     expect(CSS).toMatch(/\.cf-label[\s\S]*?text-overflow:\s*ellipsis/);
     expect(CSS).toMatch(/\.cf-label[\s\S]*?white-space:\s*nowrap/);
     expect(CSS).toContain('height: calc(var(--cf-h) + var(--cf-label-gap) + var(--cf-label-h))');
+  });
+
+  it('aligns every chip the same size in a flat horizontal row', () => {
+    expect(CSS).toMatch(/\.cf-stage[\s\S]*?display:\s*flex/);
+    expect(CSS).toMatch(/\.cf-stage[\s\S]*?overflow-x:\s*auto/);
+    expect(CSS).toMatch(/\.cf-card[\s\S]*?flex:\s*0 0 var\(--cf-w\)/);
+    expect(CSS).toContain('--cf-gap:');
+    expect(CSS).not.toMatch(/scale\(0\.83\)/);
+    expect(CSS).not.toMatch(/rotateY\(26deg\)/);
+    expect(GALLERY).not.toContain('const SCALE');
+    expect(GALLERY).not.toContain('const TILT');
+  });
+
+  it('matches the live-story reference: black band gap, white labels, thin gradient rim', () => {
+    expect(CSS).toMatch(/\.cf-avatar[\s\S]*?--color-background:\s*#000000/);
+    expect(CSS).toMatch(/\.cf-avatar \.avatar-story-ring-gap[\s\S]*?background:\s*#000000/);
+    expect(CSS).toMatch(/\.cf-label[\s\S]*?color:\s*#ffffff/);
+    expect(CSS).toMatch(/--story-ring-width:\s*2px/);
+    expect(CSS).toMatch(/--story-ring-gap:\s*2px/);
+    expect(CSS).toContain('conic-gradient(');
   });
 
   it('wires author ids so unseen/seen rings follow opened stories', () => {
