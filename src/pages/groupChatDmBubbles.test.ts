@@ -48,10 +48,12 @@ describe('group chat DM bubbles', () => {
     expect(FOCUS).toContain('.imsg-msg-menu__row--danger');
     expect(FOCUS).toContain('.imsg-msg-menu__row--sep');
     expect(FOCUS).toMatch(/backdrop-filter:\s*blur/);
-    /* Focus keeps the real idle card — no clamp; curl uses a masked wedge (no page-bite). */
+    /* Focus keeps the real idle card — no clamp; curl fully hidden (no bite shard). */
     expect(FOCUS).not.toContain('-webkit-line-clamp: 5');
-    expect(FOCUS).toMatch(/\[data-tail='true'\]::after \{\s*\n\s*display:\s*none\s*!important/);
-    expect(FOCUS).toMatch(/mask-image:\s*radial-gradient/);
+    expect(FOCUS).toMatch(
+      /\[data-tail='true'\]::before,\s*\n\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*display:\s*none\s*!important/,
+    );
+    expect(FOCUS).not.toMatch(/mask-image:\s*radial-gradient/);
     expect(FOCUS).toContain('text-overflow: ellipsis');
   });
 

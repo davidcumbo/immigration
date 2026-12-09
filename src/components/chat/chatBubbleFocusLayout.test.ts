@@ -68,15 +68,15 @@ describe('chat bubble focus layout vs reference', () => {
     expect(idle).toMatch(
       /\.imsg-line--out \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*--imsg-bg/,
     );
-    /* Focus hides the page-bite (defective over the dim) and masks the wedge. */
+    /* Focus kills wedge + page-bite — no curl shard over the frosted dim. */
     expect(css).toMatch(
-      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{\s*\n\s*display:\s*none\s*!important/,
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before,\s*\n\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*display:\s*none\s*!important/,
     );
     expect(css).toMatch(
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before,\s*\n\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*content:\s*none\s*!important/,
+    );
+    expect(css).not.toMatch(
       /\.imsg-line--focus\.imsg-line--out \.imsg-bubble\[data-tail='true'\]::before \{[\s\S]*mask-image:\s*radial-gradient/,
-    );
-    expect(css).toMatch(
-      /\.imsg-line--focus\.imsg-line--in \.imsg-bubble\[data-tail='true'\]::before \{[\s\S]*mask-image:\s*radial-gradient/,
     );
     expect(css).not.toContain('background: #000000');
     /* Focus must not restyle the bubble face (radius / shadow / clamp / time). */
