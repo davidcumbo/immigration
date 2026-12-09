@@ -16,13 +16,16 @@
   touch-action: pan-y;
 }
 /* Message cards reuse the DM bubble chrome (messagesIos.css). The room keeps
-   the topic canvas; only the curl bite needs --imsg-bg = topic bg. */
+   the topic canvas; inbound fill must follow the topic — never the account
+   light/dark --imsg-in (that painted white cards on a dark topic room). */
 .topic-skin.imsg {
   background: var(--topic-bg);
   color: var(--topic-text);
   --imsg-bg: var(--topic-bg);
   --imsg-fg: var(--topic-text);
   --imsg-sub: var(--topic-muted);
+  --imsg-in: color-mix(in srgb, var(--topic-text) 14%, var(--topic-bg));
+  --imsg-in-fg: var(--topic-text);
   /* Focus menu / reaction pill surface follows the topic bar. */
   --imsg-menu-surface: var(--topic-bar, #1c1c1e);
   --imsg-menu-fg: var(--topic-text);

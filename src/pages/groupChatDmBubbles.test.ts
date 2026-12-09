@@ -39,7 +39,7 @@ describe('group chat DM bubbles', () => {
     expect(FOCUS_MENU).toContain('imsg-react-bar');
     expect(FOCUS_MENU).toContain('imsg-react-bar__more');
     expect(FOCUS_MENU).toContain('FRAME_INSET');
-    expect(FOCUS_MENU).toContain('--imsg-focus-dx');
+    expect(FOCUS_MENU).toContain('imsg-line--lifted');
     expect(FOCUS_MENU).toContain('imsg-msg-menu');
     expect(PAGE).toContain('onMoreReactions');
     expect(PAGE).toContain("key: 'more'");
@@ -57,10 +57,14 @@ describe('group chat DM bubbles', () => {
   it('topic skin wires curl bite, face, coloured header; reply/time live in shared focus CSS', () => {
     expect(SKIN).toContain('.topic-skin.imsg');
     expect(SKIN).toContain('--imsg-bg: var(--topic-bg)');
+    /* Inbound cards follow the topic room — not account light/dark white. */
+    expect(SKIN).toMatch(/--imsg-in:\s*color-mix\(in srgb,\s*var\(--topic-text\)/);
+    expect(SKIN).toContain('--imsg-in-fg: var(--topic-text)');
     expect(SKIN).toContain('.imsg-face');
     expect(SKIN).toContain('.imsg-bubble-head');
     expect(FOCUS).toContain('.imsg-bubble-reply');
     expect(FOCUS).toContain('.imsg-bubble-time');
+    expect(FOCUS).toContain('imsg-line--lifted');
     expect(PAGE).toContain('imsg-bubble-reply');
   });
 });

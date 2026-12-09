@@ -12,14 +12,24 @@
   position: relative;
   /* Above the dim (50), below the options chrome (60) — never cover the menu. */
   z-index: 55;
-  /* Seat the real card in the chrome slot (X + Y) so pill / bubble / menu stay stacked. */
-  transform: translate(var(--imsg-focus-dx, 0px), var(--imsg-focus-dy, 0px));
-  will-change: transform;
   /*
    * Pass hits through to the dim: the elevated bubble must not drag the
    * messages list or open links while the options stack is up.
    */
   pointer-events: none;
+}
+
+/*
+ * Real card rise: leave the scroller (overflow clips transforms) and sit in
+ * the focus stack as the same DOM node — forwarded, inbound, outbound alike.
+ * top / left / width are set inline from ChatBubbleFocusMenu.
+ */
+.imsg-line--focus.imsg-line--lifted {
+  position: fixed;
+  z-index: 55;
+  margin: 0;
+  transform: none;
+  will-change: top, left;
 }
 
 /* Story caption + reaction chips sit outside the bubble and would glue the

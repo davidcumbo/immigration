@@ -39,15 +39,13 @@ describe('chat bubble focus layout vs reference', () => {
     expect(focusRoot).not.toMatch(/z-index:/);
     expect(menu).toMatch(/REACT_BAR_H\s*=\s*42/);
     expect(menu).toContain('chromeWidth');
-    expect(menu).toContain('--imsg-focus-dx');
-    expect(menu).toContain('--imsg-focus-dy');
-    expect(menu).toMatch(/const dy\s*=\s*top\s*-\s*naturalTop/);
     expect(menu).toContain("data-imsg-focus");
     expect(menu).toContain('imsg-react-bar__more');
-    /* Real card moves with the stack (X + Y) so the menu never covers it. */
-    expect(css).toMatch(
-      /\.imsg-line--focus \{[\s\S]*translate\(var\(--imsg-focus-dx,\s*0px\),\s*var\(--imsg-focus-dy,\s*0px\)\)/,
-    );
+    /* Real card rises out of the scroller (fixed) into the chrome slot. */
+    expect(menu).toContain("imsg-line--lifted");
+    expect(menu).toContain('data-imsg-focus-spacer');
+    expect(menu).toMatch(/querySelector\('\.imsg-line'\)/);
+    expect(css).toMatch(/\.imsg-line--focus\.imsg-line--lifted \{[\s\S]*position:\s*fixed/);
     expect(css).toMatch(/\[data-imsg-focus='true'\][\s\S]*overflow-x:\s*visible/);
     /* Options open → no background scroll / pan / bubble hits. */
     expect(menu).toContain("acquireScrollLock('ChatBubbleFocusMenu')");

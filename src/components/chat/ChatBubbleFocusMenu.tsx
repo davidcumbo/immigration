@@ -7,7 +7,6 @@ import './chatBubbleFocus.css';
 
 /* Reference stack: pill (widest) → air → bubble → air → menu (slightly narrower). */
 const REACT_BAR_H = 42;
-/* Even open air between pill ↔ bubble ↔ sheet (reference ~12–14px). */
 /* Even open air between pill ↔ bubble ↔ sheet (never tuck under the bubble). */
 const PILL_TO_BUBBLE_GAP = 14;
 const BUBBLE_TO_MENU_GAP = 14;
@@ -39,9 +38,9 @@ export type ChatBubbleFocusAction = {
 
 /**
  * Focus chrome shared by group topic chat and DMs: dim blur, reaction pill
- * above the bubble, action sheet under it. The stack is centred in the chat
- * frame with a safe inset so nothing clips; the real bubble shifts with
- * `--imsg-focus-dx` to keep the leading edge under the sheet.
+ * above the bubble, action sheet under it. The REAL `.imsg-line` card rises
+ * out of the scroller (`position: fixed`) so every message — forwarded,
+ * inbound, outbound — sits in the stack exactly as drawn.
  */
 export function ChatBubbleFocusMenu({
   messageId,
@@ -75,23 +74,29 @@ export function ChatBubbleFocusMenu({
   const topOffset = showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0;
 
   useLayoutEffect(() => {
-    const line = frame.querySelector(
+    const host = frame.querySelector(
       `[data-message-id="${messageId}"]`,
     ) as HTMLElement | null;
+    const line = host?.querySelector('.imsg-line') as HTMLElement | null;
+    const bubble = host?.querySelector('.imsg-bubble') as HTMLElement | null;
+    if (!host || !line || !bubble) return;
 
     frame.setAttribute('data-imsg-focus', 'true');
     /* Document + chat list stay still while options are open (professional focus). */
     const releaseScrollLock = acquireScrollLock('ChatBubbleFocusMenu');
 
-    const clearShift = () => {
-      if (!line) return;
-      line.style.removeProperty('--imsg-focus-dx');
-      line.style.removeProperty('--imsg-focus-dy');
+    let spacer: HTMLDivElement | null = null;
+
+    const clearLift = () => {
+      if (spacer?.isConnected) spacer.remove();
+      spacer = null;
+      line.classList.remove('imsg-line--lifted');
+      line.style.removeProperty('top');
+      line.style.removeProperty('left');
+      line.style.removeProperty('width');
     };
 
-    /* Pin every messages scroller inside the chat frame — overflow alone is not
-       enough: the elevated focus bubble sits above the dim and lives inside the
-       list, so a drag there would still scroll without this freeze. */
+    /* Pin every messages scroller inside the chat frame. */
     const scrollers = Array.from(
       frame.querySelectorAll<HTMLElement>('.imsg-messages, .topic-messages'),
     );
@@ -101,15 +106,13 @@ export function ChatBubbleFocusMenu({
       if (top !== undefined && el.scrollTop !== top) el.scrollTop = top;
     };
     const onScrollerScroll = (event: Event) => {
-      const el = event.currentTarget as HTMLElement;
-      freezeScroller(el);
+      freezeScroller(event.currentTarget as HTMLElement);
     };
     for (const el of scrollers) {
       lockedTop.set(el, el.scrollTop);
       el.addEventListener('scroll', onScrollerScroll);
     }
 
-    /* Wheel / touch must not move the chat under the dim (iOS ignores overflow). */
     const blockFrameScroll = (event: Event) => {
       if (!event.cancelable) return;
       event.preventDefault();
@@ -118,22 +121,17 @@ export function ChatBubbleFocusMenu({
     frame.addEventListener('touchmove', blockFrameScroll, { passive: false });
 
     const measure = () => {
-      const bubble = frame.querySelector(
-        `[data-message-id="${messageId}"] .imsg-bubble`,
-      ) as HTMLElement | null;
-      if (!bubble || !line) return;
+      /* Measure the real card in-flow (drop any prior lift first). */
+      clearLift();
 
-      /* Measure the real card at rest, then seat it under the chrome slot. */
-      line.style.setProperty('--imsg-focus-dx', '0px');
-      line.style.setProperty('--imsg-focus-dy', '0px');
       const fr = frame.getBoundingClientRect();
       const br = bubble.getBoundingClientRect();
-      const naturalTop = br.top - fr.top;
-      const naturalLeft = br.left - fr.left;
+      const lr = line.getBoundingClientRect();
+      const naturalBubbleTop = br.top - fr.top;
+      const bubbleInLineX = br.left - lr.left;
+      const bubbleInLineY = br.top - lr.top;
 
-      /* Left-aligned stepped stack: pill may run farther right than the bubble. */
       const maxWidth = Math.max(120, fr.width - FRAME_INSET - RIGHT_INSET);
-      /* Prefer stepped-under-bubble width, but never below MENU_MIN_WIDTH. */
       const preferredMenu = Math.max(br.width - MENU_UNDERSHOOT, MENU_MIN_WIDTH);
       const chromeWidth = Math.min(
         Math.max(br.width + PILL_OVERSHOOT, CHROME_MIN_WIDTH, preferredMenu),
@@ -151,8 +149,8 @@ export function ChatBubbleFocusMenu({
         br.height +
         BUBBLE_TO_MENU_GAP +
         menuEstimate;
-      /* Slot top in frame coords — the real bubble must land here (dx + dy). */
-      let top = naturalTop;
+      /* Slot top in frame coords — the real bubble must land here. */
+      let top = naturalBubbleTop;
       const chromeTop = top - (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
       if (chromeTop < FRAME_INSET) {
         top = FRAME_INSET + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
@@ -163,11 +161,24 @@ export function ChatBubbleFocusMenu({
         );
       }
 
-      /* Move the real card with the stack so the menu never covers it. */
-      const dx = chromeLeft - naturalLeft;
-      const dy = top - naturalTop;
-      line.style.setProperty('--imsg-focus-dx', `${dx}px`);
-      line.style.setProperty('--imsg-focus-dy', `${dy}px`);
+      /* Keep list layout: spacer takes the in-flow height the line leaves. */
+      spacer = document.createElement('div');
+      spacer.setAttribute('data-imsg-focus-spacer', 'true');
+      spacer.style.height = `${Math.ceil(lr.height)}px`;
+      spacer.style.pointerEvents = 'none';
+      spacer.setAttribute('aria-hidden', 'true');
+      line.parentNode?.insertBefore(spacer, line);
+
+      /*
+       * Rise the real line above the scroller clip + dim: fixed to the viewport
+       * so the card sits in the chrome slot exactly as drawn (DM + group).
+       */
+      const focusLeft = fr.left + chromeLeft - bubbleInLineX;
+      const focusTop = fr.top + top - bubbleInLineY;
+      line.classList.add('imsg-line--lifted');
+      line.style.top = `${focusTop}px`;
+      line.style.left = `${focusLeft}px`;
+      line.style.width = `${Math.ceil(lr.width)}px`;
 
       setBox({
         top,
@@ -193,7 +204,7 @@ export function ChatBubbleFocusMenu({
       lockedTop.clear();
       releaseScrollLock();
       frame.removeAttribute('data-imsg-focus');
-      clearShift();
+      clearLift();
     };
   }, [frame, messageId, isOutgoing, showReactions, actions.length]);
 
