@@ -9,7 +9,7 @@ const topics = vi.hoisted(() => ({
     {
       id: 't1', name: 'Primeiro emprego', color: '#1d9bf0', group_id: 'g1', group_name: 'Lisboa',
       group_banner_url: null, group_flag: '', expires_at: '2099-01-01T00:00:00Z', created_at: null,
-      is_member: false, message_count: 3, viral: false, participant_avatars: [], participant_count: 0,
+      is_member: false, message_count: 3, recent_message_count: 0, viral: false, participant_avatars: [], participant_count: 0,
     },
   ],
 }));
