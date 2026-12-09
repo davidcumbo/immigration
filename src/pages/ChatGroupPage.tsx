@@ -20,6 +20,9 @@ import './topicChatSkin.css';
 import './messagesIos.css';
 import { parseHex, TOPIC_COLORS, topicListFill, topicPalette, topicSkinStyle } from '../lib/topicPalette';
 import { IMSG_LOCALE_BY_LANGUAGE, imsgChatSeparator } from '../lib/imsgDates';
+import { chatSenderNameColor } from '../lib/chatSenderNameColor';
+import { useTheme } from '../lib/ThemeContext';
+import { baseTheme } from '../lib/themeModes';
 import { livePinnedTopic, topicIdFromSearch } from '../lib/pinnedTopic';
 import { saveOwnPreferences } from '../lib/ownPreferences';
 import { fetchGroupStories, GROUP_STORIES_LIMIT, type GroupCoverStory } from '../lib/groupStoriesClient';
@@ -97,6 +100,7 @@ import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { useScreenBack } from '../hooks/useGoBack';
 import { guideSignal } from '../guide/core';
+import { Avatar } from '../components/Avatar';
 import { MentionSuggest, type MentionSuggestItem } from '../components/MentionSuggest';
 import { RichTextBody } from '../components/RichTextBody';
 import { MESSAGE_REACTIONS } from '../lib/quickReactions';
@@ -264,6 +268,8 @@ export function ChatGroupPage() {
   const location = useLocation();
   const { t, language } = useLanguage();
   const dateLocale = IMSG_LOCALE_BY_LANGUAGE[language] || 'pt-PT';
+  const { theme } = useTheme();
+  const lightNameBubble = baseTheme(theme) === 'light';
   const { addToast } = useToast();
   // Who is looking comes from the session the app already holds. This page used to ask the
   // Auth server (`auth.getUser()`, a network round trip) and re-read the profile row every
@@ -2734,9 +2740,6 @@ export function ChatGroupPage() {
                       const isLastInGroup = !next
                         || next.senderId !== msg.senderId
                         || (msgDay !== null && nextDay !== msgDay);
-                      const isFirstInGroup = !prev
-                        || prev.senderId !== msg.senderId
-                        || (msgDay !== null && prevDay !== msgDay);
                       const hasText = Boolean(msg.text?.trim());
                       const isMediaOnly = Boolean(msg.mediaUrl) && msg.type !== 'audio' && !hasText;
 
@@ -2763,21 +2766,32 @@ export function ChatGroupPage() {
                             className={cn('imsg-line', msg.isMe ? 'imsg-line--out' : 'imsg-line--in')}
                             data-last={isLastInGroup}
                           >
-                            <div className="imsg-stack">
-                              {/* Multi-party: name above the first inbound bubble of a run (DM has no peer label). */}
-                              {!msg.isMe && isFirstInGroup && (
+                            {/* Inbound only: face sits on the bubble's curl (last of a run).
+                                A same-width spacer keeps earlier bubbles in the run aligned. */}
+                            {!msg.isMe && (
+                              isLastInGroup ? (
                                 <button
                                   type="button"
-                                  className="imsg-sender"
+                                  className="imsg-face"
                                   disabled={!msg.senderId || msg.isAnonymous}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
                                   }}
+                                  aria-label={msg.senderName}
                                 >
-                                  {msg.senderName}
+                                  <Avatar
+                                    src={msg.isAnonymous ? null : msg.senderAvatar}
+                                    userId={msg.isAnonymous ? null : msg.senderId}
+                                    alt=""
+                                    className="h-full w-full rounded-full"
+                                  />
                                 </button>
-                              )}
+                              ) : (
+                                <span className="imsg-face imsg-face--spacer" aria-hidden="true" />
+                              )
+                            )}
+                            <div className="imsg-stack">
                               {msg.replyTo && (
                                 <div className={cn('mb-1 max-w-full px-2 opacity-80', msg.isMe ? 'text-right' : 'text-left')}>
                                   <div className="imsg-quote">
@@ -2790,14 +2804,30 @@ export function ChatGroupPage() {
                                   'imsg-bubble',
                                   msg.isMe ? 'imsg-bubble--out' : 'imsg-bubble--in',
                                   isMediaOnly && 'imsg-bubble--media',
+                                  !msg.isMe && !isMediaOnly && 'imsg-bubble--headed',
                                 )}
                                 data-tail={isLastInGroup && !isMediaOnly}
                                 onClick={(event) => {
                                   event.stopPropagation();
-                                  if ((event.target as HTMLElement).closest('img')) return;
+                                  if ((event.target as HTMLElement).closest('img,button')) return;
                                   setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                                 }}
                               >
+                                {/* Inbound header: coloured name inside the card (stable per sender). */}
+                                {!msg.isMe && !isMediaOnly && (
+                                  <button
+                                    type="button"
+                                    className="imsg-bubble-head"
+                                    style={{ color: chatSenderNameColor(msg.senderId || msg.senderName, lightNameBubble) }}
+                                    disabled={!msg.senderId || msg.isAnonymous}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
+                                    }}
+                                  >
+                                    {msg.senderName}
+                                  </button>
+                                )}
                                 {msg.type === 'audio' && msg.mediaUrl ? (
                                   <div className="flex min-w-[200px] flex-col gap-1">
                                     <VoiceNotePlayer src={msg.mediaUrl} className="h-10 rounded-lg" />
