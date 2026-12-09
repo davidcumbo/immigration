@@ -50,11 +50,11 @@ export function PostPage() {
     queryKey: queryKeys.catalog.post(id || '', session?.user.id),
     enabled: !!id,
     queryFn: async () => {
+      // post_audio_listens also links posts↔profiles — name the author FK or PostgREST 300s.
       const { data, error } = await supabase
         .from('posts')
         .select(`
           *,
-          // post_audio_listens also links posts↔profiles — name the author FK or PostgREST 300s.
           author:profiles!posts_author_id_fkey(name:full_name, avatar:avatar_url, role, username),
           stamps:stamps(author_id),
           comments:comments(id),
