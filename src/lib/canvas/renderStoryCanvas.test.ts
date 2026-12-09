@@ -39,24 +39,52 @@ describe('drawContain', () => {
 });
 
 describe('drawReflectiveContain', () => {
-  it('paints a blurred cover wash under the sharp contain photo', () => {
+  it('letterboxes with vertical edge mirrors then sharp contain (shared story system)', () => {
     const calls: unknown[][] = [];
     const context = {
       save: vi.fn(),
       restore: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
       filter: 'none',
       fillStyle: '',
       fillRect: vi.fn(),
       drawImage: (...args: unknown[]) => { calls.push(args); },
     } as unknown as CanvasRenderingContext2D;
-    drawReflectiveContain(context, fakeImage(400, 300), 1080, 1920);
-    expect(context.save).toHaveBeenCalled();
-    expect(context.restore).toHaveBeenCalled();
+    // Wide phone photo into 9:16 → letterbox mirrors + sharp contain (no upscale).
+    drawReflectiveContain(context, fakeImage(2000, 1000), 1080, 1920);
+    expect(context.scale).toHaveBeenCalledWith(1, -1);
+    expect(context.clip).toHaveBeenCalled();
+    expect(context.fillRect).not.toHaveBeenCalled();
+    expect(calls.length).toBeGreaterThanOrEqual(3);
+    const [, , , sharpW, sharpH] = calls[calls.length - 1] as [unknown, number, number, number, number];
+    expect(sharpW).toBe(1080);
+    expect(sharpH).toBe(540);
+  });
+
+  it('uses frosted cover wash when the photo leaves side gutters', () => {
+    const calls: unknown[][] = [];
+    const context = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      filter: 'none',
+      fillStyle: '',
+      fillRect: vi.fn(),
+      drawImage: (...args: unknown[]) => { calls.push(args); },
+    } as unknown as CanvasRenderingContext2D;
+    drawReflectiveContain(context, fakeImage(200, 400), 1080, 1920);
     expect(context.fillRect).toHaveBeenCalledWith(0, 0, 1080, 1920);
-    // Cover wash + sharp contain.
-    expect(calls).toHaveLength(2);
-    const [, , , sharpW, sharpH] = calls[1] as [unknown, number, number, number, number];
-    expect(sharpW).toBe(400);
-    expect(sharpH).toBe(300);
+    expect(context.scale).not.toHaveBeenCalledWith(1, -1);
+    const [, , , sharpW, sharpH] = calls[calls.length - 1] as [unknown, number, number, number, number];
+    expect(sharpW).toBe(200);
+    expect(sharpH).toBe(400);
   });
 });

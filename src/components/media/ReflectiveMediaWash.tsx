@@ -12,8 +12,9 @@ export type ContainedMediaLayout = {
 };
 
 /**
- * Where `object-contain` would place a media box of `mediaW`×`mediaH` inside `boxW`×`boxH`.
- * Letterbox = relative media wider than the frame → gaps on top and bottom only.
+ * Where story sharp media lands inside `boxW`×`boxH`: contain-fitted and never enlarged
+ * past natural pixels (same as `story-ed-fill--photo` / viewer `object-contain` + max 100%).
+ * Letterbox = leftover only above/below (sides flush within 1px).
  */
 export function containedMediaLayout(
   boxW: number,
@@ -24,37 +25,26 @@ export function containedMediaLayout(
   if (!(boxW > 0 && boxH > 0 && mediaW > 0 && mediaH > 0)) {
     return { left: 0, top: 0, width: 0, height: 0, letterbox: false };
   }
-  const boxRatio = boxW / boxH;
-  const mediaRatio = mediaW / mediaH;
-  if (mediaRatio > boxRatio) {
-    const width = boxW;
-    const height = boxW / mediaRatio;
-    const top = (boxH - height) / 2;
-    return {
-      left: 0,
-      top,
-      width,
-      height,
-      // Sub-pixel gaps do not count as room to mirror into.
-      letterbox: boxH - height > 1,
-    };
-  }
-  const height = boxH;
-  const width = boxH * mediaRatio;
+  const scale = Math.min(1, boxW / mediaW, boxH / mediaH);
+  const width = mediaW * scale;
+  const height = mediaH * scale;
   const left = (boxW - width) / 2;
-  return { left, top: 0, width, height, letterbox: false };
+  const top = (boxH - height) / 2;
+  // Sub-pixel gaps do not count as room to mirror into.
+  const letterbox = top > 1 && left <= 1;
+  return { left, top, width, height, letterbox };
 }
 
 type WashLayout = ContainedMediaLayout & { boxW: number; boxH: number };
 
 /**
- * Fills leftover bands when media is fitted with `contain` and never upscaled past natural
- * size (stories card, Shorts canvas, feed photos).
+ * Story reflective wash — shared by the story editor and the story viewer (and the
+ * publish canvas via `paintStoryReflectiveWash`).
  *
  * When the frame leaves space above and below the image (letterbox), the bands are a
  * vertical mirror of the near edge — the top of the photo flipped up, the bottom flipped
- * down — with a heavy blur, matching the owner's story reference. Mirroring does not run
- * for side gutters (pillarbox) or an exact fit.
+ * down — with a light blur. Mirroring does not run for side gutters (pillarbox) or an
+ * exact fit; those use a frosted cover fill.
  *
  * Always the bottom layer of its frame (`z-0`, clipped): the sharp media and every chrome
  * row (avatar, name, captions, actions) must paint above it — never the other way around.

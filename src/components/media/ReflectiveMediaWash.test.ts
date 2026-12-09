@@ -32,4 +32,13 @@ describe('containedMediaLayout', () => {
     expect(containedMediaLayout(0, 100, 50, 50).letterbox).toBe(false);
     expect(containedMediaLayout(100, 100, 0, 50).width).toBe(0);
   });
+
+  it('does not upscale a small original (matches sharp story media)', () => {
+    const layout = containedMediaLayout(390, 780, 200, 100);
+    expect(layout.width).toBe(200);
+    expect(layout.height).toBe(100);
+    expect(layout.letterbox).toBe(false);
+    expect(layout.left).toBe(95);
+  });
 });
+
