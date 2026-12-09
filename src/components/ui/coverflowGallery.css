@@ -2,10 +2,9 @@
    frame by frame: neighbours at 0.83 and 0.66 scale, projected 0.766 and 1.315 card widths from
    the centre, turned 26° about Y with the INNER edge receding, a sliver of a third card where
    the strip is wide enough; the move between cards is a critically damped spring (~0.3 s to
-   90 %). Each card is the story's photo in a small circle (the owner, 2026-11-06: "circular e de
-   tamanho pequeno, sem mudar a estrutura e a animação do carrossel") with the author's name inside
-   it, following the circle ("o nome dentro do círculo … deve seguir o formato circular") —
-   nothing else, and no control bar under the cards.
+   90 %). Each card is an Instagram-style story tile (owner, 2026-12-09): circular avatar at the
+   same size as before (`--cf-w` / `--cf-h`), Instagram gradient ring + thin black gap, username
+   truncated under the circle — structure and coverflow animation unchanged.
 
    Every rule is `:is(#root, body) .cf…`: the strip sits inside `main.ui-page`, whose
    compatibility layer (surface.css) would otherwise turn every padded button into a 38 px pill
@@ -18,13 +17,17 @@
    stops being written to at all. */
 
 :is(#root, body) .cf {
-  /* The card's size, for the live strip AND the skeleton (CoverflowGallery reads these two;
-     HomeFeedShell's band height is the card's height plus its margins — keep them in step). */
+  /* Avatar circle size — CoverflowGallery reads these for spread/tip; label sits under it. */
   --cf-w: 80px;
   --cf-h: 80px;
   --cf-r: 50%;
+  --cf-label-gap: 6px;
+  --cf-label-h: 16px;
+  /* Instagram ring on the coverflow tiles (index.css `.avatar-story-ring` defaults). */
+  --story-ring-width: 2.5px;
+  --story-ring-gap: 2px;
   /* The band under the strip is white: light glass for the mouse arrows (same as surface.css
-     light :root). Names stay white over the photo scrim inside each circle. */
+     light :root). Labels under avatars are dark on that band. */
   --ui-glass-bg: rgba(246, 246, 248, 0.78);
   --ui-glass-border: rgba(0, 0, 0, 0.08);
   --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.9), inset 0 -1px 0.5px rgba(0, 0, 0, 0.04);
@@ -42,7 +45,7 @@
   width: 100%;
   height: 100%;
   outline: none;
-  color: #ffffff;
+  color: #0f1419;
 }
 /* Tailwind's own `sm` query, in its own unit (rem), so the band's sm: height and the cards
    switch at exactly the same width whatever the browser's font size. */
@@ -50,10 +53,13 @@
   :is(#root, body) .cf {
     --cf-w: 112px;
     --cf-h: 112px;
+    --cf-label-h: 18px;
   }
 }
 :is(#root, body) .cf:focus-visible { outline: none; }
-:is(#root, body) .cf:focus-visible .cf-card--active { box-shadow: 0 0 0 2px var(--color-accent); }
+:is(#root, body) .cf:focus-visible .cf-card--active .cf-avatar {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
 
 /* The stage: the cards' coordinate space. `pan-y` leaves vertical scrolling to the page; only a
    gesture that is clearly horizontal moves the cards. */
@@ -61,7 +67,8 @@
   position: relative;
   flex: 1 1 auto;
   width: 100%;
-  min-height: var(--cf-h);
+  /* Circle + label under it (Instagram row). */
+  min-height: calc(var(--cf-h) + var(--cf-label-gap) + var(--cf-label-h));
   touch-action: pan-y;
   cursor: grab;
   user-select: none;
@@ -76,27 +83,46 @@
   position: absolute;
   left: 50%;
   top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: var(--cf-w);
-  height: var(--cf-h);
-  overflow: hidden;
-  border-radius: var(--cf-r);
-  background: #000000;
+  height: calc(var(--cf-h) + var(--cf-label-gap) + var(--cf-label-h));
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
   transform-origin: center center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   will-change: transform, opacity;
   cursor: pointer;
 }
-/* The glass edge: a light hairline all round, brighter along the top, as the reference's
-   cards catch the light. Drawn ABOVE the photo (an inset shadow on the card itself would be
-   painted under it and never show). */
-:is(#root, body) .cf-card::after {
-  content: "";
+
+/* Instagram avatar disc — same diameter as the old circle (`--cf-w` / `--cf-h`). */
+:is(#root, body) .cf-avatar {
+  width: var(--cf-w);
+  height: var(--cf-h);
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  /* Gap plate matches the white stories band (not the page canvas). */
+  --color-background: #ffffff;
+}
+:is(#root, body) .cf-avatar .avatar-story-ring-gap,
+:is(#root, body) .cf-avatar .avatar-story-ring-face {
+  background: #ffffff;
+}
+/* Sponsored strip card: accent rim instead of the IG gradient. */
+:is(#root, body) .cf-avatar--sponsored {
+  padding: var(--story-ring-width);
+}
+:is(#root, body) .cf-avatar--sponsored::before {
+  content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  z-index: 0;
   pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  background: var(--color-accent, #1d9bf0);
 }
 
 :is(#root, body) .cf-photo {
@@ -113,57 +139,38 @@
 }
 :is(#root, body) .cf-photo[data-loaded="true"] { opacity: 1; }
 
-/* Darkens the circle's lower half, so the name inside it reads on any picture. */
-:is(#root, body) .cf-scrim {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0) 35%,
-    rgba(0, 0, 0, 0.55) 62%,
-    rgba(0, 0, 0, 0.8) 100%
-  );
-}
-
-/* The author's name, inside the circle and following it: set along the lower part of a ring
-   (CoverflowGallery's NAME_ARC) in an SVG the size of the card, so it scales with the circle. The
-   font size is in the card's 100-unit square: 15 units on an 80 px circle = 12 px (the platform's
-   floor), 13.5 units on a 112 px one = 15 px; a long name gets a smaller share of it (CoverflowGallery
-   arcName `fit`), never squeezed letters. Regular weight, not bold (the owner, 2026-11-06); a thin dark
-   outline under the letters keeps the name readable on any photo. */
-:is(#root, body) .cf-name {
-  position: absolute;
-  inset: 0;
+/* Username under the ring — Instagram truncation (ellipsis), centred, dark on the white band. */
+:is(#root, body) .cf-label {
+  display: block;
+  box-sizing: border-box;
   width: 100%;
-  height: 100%;
-  overflow: visible;
+  max-width: 100%;
+  height: var(--cf-label-h);
+  margin: var(--cf-label-gap) 0 0;
+  padding: 0 2px;
+  overflow: hidden;
+  color: #0f1419;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: var(--cf-label-h);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   pointer-events: none;
   transition: opacity 180ms ease-out;
-  --cf-name-em: 15px;
-}
-:is(#root, body) .cf-name text {
-  fill: #ffffff;
-  font-size: var(--cf-name-em);
-  font-weight: 400;
-  letter-spacing: 0.3px;
-  paint-order: stroke;
-  stroke: rgba(0, 0, 0, 0.6);
-  stroke-width: 1.6px;
-  stroke-linejoin: round;
 }
 @media (width >= 40rem) {
-  :is(#root, body) .cf-name { --cf-name-em: 13.5px; }
+  :is(#root, body) .cf-label { font-size: 12px; }
 }
-/* The one arc every name is set on: defined, never drawn. */
-:is(#root, body) .cf-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
-/* Past the two neighbours a card's name would sit half under the next card. */
-:is(#root, body) .cf-name--far { opacity: 0; }
+/* Past the two neighbours a label would sit half under the next card. */
+:is(#root, body) .cf-label--far { opacity: 0; }
 
 /* ── Side arrows: a mouse's way through the strip, shown only while it hovers the strip ──── */
 :is(#root, body) .cf-arrow {
   position: absolute;
-  top: 50%;
+  /* Centre on the avatar disc (not the label under it). */
+  top: calc(50% - (var(--cf-label-gap) + var(--cf-label-h)) / 2);
   z-index: 60;
   display: none;
   place-items: center;
@@ -208,8 +215,29 @@
 /* The skeleton (HomeFeedShell) draws the same cards, still, until the stories are known — the
    rest positions of the live strip (CoverflowGallery's SPREAD/SCALE/TILT/OPACITY; keep them in
    step), at the same `--cf-w` / `--cf-h`, so nothing moves when the stories arrive. */
-:is(#root, body) .cf-skeleton .cf-card { cursor: default; background: var(--color-surface-2, #e7e9ea); }
-:is(#root, body) .cf-skeleton .cf-card::after { box-shadow: none; }
+:is(#root, body) .cf-skeleton .cf-card {
+  cursor: default;
+  background: transparent;
+}
+:is(#root, body) .cf-skeleton .cf-card::before {
+  content: "";
+  display: block;
+  width: var(--cf-w);
+  height: var(--cf-h);
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--color-surface-2, #e7e9ea);
+}
+:is(#root, body) .cf-skeleton .cf-card::after {
+  content: "";
+  display: block;
+  width: 70%;
+  height: 8px;
+  margin-top: var(--cf-label-gap);
+  border-radius: 4px;
+  background: var(--color-surface-2, #e7e9ea);
+  opacity: 0.85;
+}
 :is(#root, body) .cf-card--s0 { transform: translate(-50%, -50%); z-index: 50; }
 :is(#root, body) .cf-card--s1l { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * -0.766)) perspective(900px) rotateY(26deg) scale(0.83); opacity: 0.75; z-index: 40; }
 :is(#root, body) .cf-card--s1r { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * 0.766)) perspective(900px) rotateY(-26deg) scale(0.83); opacity: 0.75; z-index: 40; }
@@ -340,29 +368,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   :is(#root, body) .cf-photo,
-  :is(#root, body) .cf-name,
+  :is(#root, body) .cf-label,
   :is(#root, body) .cf-arrow,
   :is(#root, body) .cf:hover .cf-arrow,
   :is(#root, body) .cf[data-keyboard] .cf-arrow { transition: none; }
   :is(#root, body) .cf-arrow:active { transform: translateY(-50%); }
   :is(#root, body) .home-stories-frame,
   :is(#root, body) .home-stories-frame .cf-column > * { transition: none; }
-}
-
-
-/* Sponsored Stories card in the Home strip — accent ring, no yellow/glow. */
-.cf-card--sponsored {
-  box-shadow: 0 0 0 2px var(--color-accent, #1d9bf0);
-}
-.cf-sponsored {
-  position: absolute;
-  top: 10%;
-  left: 50%;
-  z-index: 2;
-  width: 28%;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--color-accent, #1d9bf0);
-  transform: translateX(-50%);
-  pointer-events: none;
 }

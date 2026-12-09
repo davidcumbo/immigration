@@ -53,7 +53,7 @@ describe('RouteShell', () => {
     const home = draw('/', true);
     expect(home).toContain('data-static-shell="home-feed"');
     // The Home Feed's full shape (HomeFeedShell): the stories band, the mode bar, the side rail.
-    expect(home).toContain('h-[calc(140px+env(safe-area-inset-top))] sm:h-[172px]');
+    expect(home).toContain('h-[calc(164px+env(safe-area-inset-top))] sm:h-[196px]');
     expect(home).toContain('pt-[env(safe-area-inset-top)] sm:pt-0');
     expect(home).toContain('home-feed-sheet-top');
     expect(home).toContain('home-feed-mode-bar');

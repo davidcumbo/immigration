@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   animate,
   motion,
@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { motionDurations } from '../../lib/motion';
 import { openingStoryIndexes, preloadOpeningImages } from '../../lib/openingMedia';
+import { useStoryRingState } from '../../lib/ActiveStoryAuthorsContext';
 import { usePlatformReducedMotion } from './PlatformMotion';
 import './coverflowGallery.css';
 import { mediaSrc } from '../../lib/platform';
@@ -21,8 +22,10 @@ export interface CoverflowSlide {
   id: string;
   src: string;
   alt?: string;
-  /** The name over the card's photo — the only words a card carries. */
+  /** Username under the avatar (Instagram-style), truncated in CSS. */
   title: string;
+  /** Author id — drives the live-story gradient ring (unseen / seen). */
+  userId?: string;
   /** Sponsored Stories ad card in the Home strip. */
   sponsored?: boolean;
   /** Present when `sponsored` — opens the Stories viewer on that creative's preview. */
@@ -98,32 +101,6 @@ const MAX_FLING = 2;
 const CROSS = 0.5;
 /** The phone size of a card, should the stylesheet's own (`--cf-w` / `--cf-h`) be unreadable. */
 const FALLBACK_SIZE = { w: 80, h: 80 };
-
-/*
- * The name follows the circle (the owner, 2026-11-06: "deve seguir o formato circular"): it is set
- * along the lower half of a ring inside the card, in the card's own 100-unit square, so it grows and
- * shrinks with the circle. NAME_EM is the largest font size the stylesheet gives it, in those units.
- */
-// The lower half of a radius-40 ring: a name centred on the bottom has room on both sides.
-const NAME_ARC = 'M 10 50 A 40 40 0 0 0 90 50';
-// A little of each end is kept free, so the first and last letters never reach the ends of the path
-// (letters past an end are not drawn — that cut "Kenneth" to "neth" on an iPhone).
-const NAME_ROOM = Math.PI * 40 - 12;
-const NAME_EM = 15;
-/** A regular letter's average width, in ems, generous for wide capitals: enough to tell whether a name fits. */
-const GLYPH_EM = 0.58;
-
-/**
- * What the arc carries (the owner, 2026-11-06): the whole name, never squeezed; a name of more than two
- * words shows the first two and a full stop ("Maria Da Conceição Mingas" → "Maria Da."). `fit` is the
- * share of the stylesheet's font size the text takes so it fits the arc: 1, or smaller for a long name.
- */
-export function arcName(title: string): { text: string; fit: number } {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  const text = words.length > 2 ? `${words[0]} ${words[1]}.` : words.join(' ');
-  const width = text.length * GLYPH_EM * NAME_EM;
-  return { text, fit: width > NAME_ROOM ? Math.round((NAME_ROOM / width) * 100) / 100 : 1 };
-}
 
 function at(table: number[], a: number): number {
   if (a <= 0) return table[0];
@@ -261,29 +238,25 @@ interface CardProps {
   /** An even loop short enough for its opposite card to be on screen: draw the crossing copy. */
   ghost: boolean;
   /**
-   * The centre card and its two neighbours carry their name; further out a name would sit half
+   * The centre card and its two neighbours show the username; further out it would sit half
    * under the next card, so it fades away (at a midpoint crossing, never per frame).
    */
   showName: boolean;
   /** "Story 3 of 7" on the active card, for assistive tech; undefined on the others. */
   counterLabel?: string;
-  /** The id of the gallery's one name arc (NAME_ARC), which every card's name is set on. */
-  arcId: string;
   onTap: (index: number) => void;
   cardRef: (el: HTMLDivElement | null) => void;
 }
 
 /**
- * One card: the story's photo in a circle with the author's name inside it — nothing else (the
- * owner, 2026-11-06). Its place, size, turn, opacity and stacking order are functions of the strip's
- * continuous position, written by motion values straight to the element's style — React renders
- * a card only when it becomes or stops being the active one, or its photo is mounted, never
- * while it moves. Each value is written only when it changes: the stacking order at a midpoint,
- * visibility and hit-testing at their thresholds, nothing at all for a card past FAR.
+ * One Instagram-style story tile: circular avatar with gradient ring + black gap, username
+ * truncated under the circle (owner, 2026-12-09). Coverflow place/size/tilt/opacity stay the
+ * same; only the face of each card changed. Motion values drive style without React renders
+ * while the strip moves.
  */
 const Card = React.memo(function Card({
   index, slide, n, loop, ghost, width, progress, hoverX, hoverY, lift, cardH, isActive, near, showName,
-  counterLabel, arcId, onTap, cardRef,
+  counterLabel, onTap, cardRef,
 }: CardProps) {
   const inputs = [progress, hoverX, hoverY, lift] as MotionValue<number>[];
   const transform = useTransform(inputs, ([p, hx, hy, l]: number[]) => transformFor(relOf(index, p, n, loop), width, hx, hy, l, cardH));
@@ -310,30 +283,46 @@ const Card = React.memo(function Card({
   const ghostZ = useTransform(progress, (p) => 50 - 10 * Math.min(FAR, Math.abs(Math.round(relOf(index, p, n, loop) + n))));
   const ghostVisibility = useTransform(ghostOpacity, (o) => (o > 0.02 ? 'visible' : 'hidden'));
 
-  const name = useMemo(() => arcName(slide.title), [slide.title]);
+  const authorRing = useStoryRingState(slide.sponsored ? null : slide.userId);
+  const ringState = slide.sponsored
+    ? 'sponsored'
+    : authorRing === 'seen'
+      ? 'seen'
+      : 'unseen';
+
   const face = (
     <>
-      {near && slide.src && (
-        <img
-          className="cf-photo"
-          src={mediaSrc(slide.src)}
-          alt={slide.alt ?? slide.title}
-          draggable={false}
-          referrerPolicy="no-referrer"
-          decoding="async"
-          loading="eager"
-          fetchPriority={showName ? 'high' : 'low'}
-          onLoad={markLoaded}
-        />
-      )}
-      <div className="cf-scrim" aria-hidden="true" />
-      {slide.sponsored ? <span className="cf-sponsored" aria-hidden="true" /> : null}
-      <svg className={cn('cf-name', !showName && 'cf-name--far')} viewBox="0 0 100 100" role="img" aria-label={slide.title}>
-        {/* The anchor on <text>, where every browser honours it (Safari ignores it on <textPath>). */}
-        <text textAnchor="middle" style={name.fit < 1 ? { fontSize: `calc(var(--cf-name-em) * ${name.fit})` } : undefined}>
-          <textPath href={`#${arcId}`} startOffset="50%">{name.text}</textPath>
-        </text>
-      </svg>
+      <span
+        className={cn(
+          'cf-avatar avatar-story-ring relative inline-flex shrink-0 overflow-visible rounded-full',
+          ringState === 'sponsored' && 'cf-avatar--sponsored',
+          ringState === 'unseen' && 'avatar-story-ring--unseen',
+          ringState === 'seen' && 'avatar-story-ring--seen',
+        )}
+        data-story-ring={ringState === 'sponsored' ? undefined : ringState}
+        aria-hidden={!near}
+      >
+        <span className="avatar-story-ring-gap">
+          <span className="avatar-story-ring-face">
+            {near && slide.src ? (
+              <img
+                className="cf-photo"
+                src={mediaSrc(slide.src)}
+                alt=""
+                draggable={false}
+                referrerPolicy="no-referrer"
+                decoding="async"
+                loading="eager"
+                fetchPriority={showName ? 'high' : 'low'}
+                onLoad={markLoaded}
+              />
+            ) : null}
+          </span>
+        </span>
+      </span>
+      <span className={cn('cf-label', !showName && 'cf-label--far')} title={slide.title}>
+        {slide.title}
+      </span>
     </>
   );
 
@@ -344,6 +333,7 @@ const Card = React.memo(function Card({
         className={cn('cf-card', isActive && 'cf-card--active', slide.sponsored && 'cf-card--sponsored')}
         style={{ transform, opacity, visibility, pointerEvents, zIndex }}
         aria-hidden={!near}
+        aria-label={slide.title}
         aria-current={isActive ? 'true' : undefined}
         onClick={() => onTap(index)}
       >
@@ -366,9 +356,8 @@ const Card = React.memo(function Card({
 /**
  * The coverflow of the Home stories strip, after the owner's reference video: the centre card
  * upright, the neighbours smaller, dimmer and turned away in perspective. The list loops, so the
- * stories sit on both sides of the centre however few there are. Each card is the
- * author's avatar with their name along the circle. See coverflowGallery.css for the
- * measured numbers.
+ * stories sit on both sides of the centre however few there are. Each card is an Instagram-style
+ * avatar ring with the username under it. See coverflowGallery.css for the measured numbers.
  *
  * Deliberately presentation-only — it knows nothing about what it is showing; the caller maps
  * its records onto `CoverflowSlide`s and receives taps back.
@@ -400,8 +389,6 @@ export function CoverflowGallery({
   const reduceMotion = usePlatformReducedMotion();
 
   const rootRef = useRef<HTMLDivElement>(null);
-  // One arc for every card's name, defined once; letters only, so it is a plain fragment in `href`.
-  const arcId = `cf-arc-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const stageRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -765,9 +752,6 @@ export function CoverflowGallery({
       onFocus={markKeyboardFocus}
       onBlur={clearKeyboardFocus}
     >
-      <svg className="cf-defs" aria-hidden="true" focusable="false">
-        <defs><path id={arcId} d={NAME_ARC} /></defs>
-      </svg>
       <motion.div
         ref={stageRef}
         className="cf-stage"
@@ -805,7 +789,6 @@ export function CoverflowGallery({
               ghost={ghost}
               showName={Math.abs(relOf(i, active, n, loop)) <= 1}
               counterLabel={isActive && n > 1 ? labels.counter(i + 1, n) : undefined}
-              arcId={arcId}
               onTap={onTap}
               cardRef={cardRefSetters[i]}
             />
