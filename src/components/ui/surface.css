@@ -397,22 +397,8 @@ body .ui-card.feed-post-face {
   margin-bottom: 0;
   z-index: 1;
 }
-/* Voice post player: fill the card face edge-to-edge; the card's own radius
-   clips the native controls so they follow the same contours (no inset pill). */
-#root audio.voice-note-player--card {
-  display: block;
-  width: 100%;
-  height: 48px;
-  max-width: none;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--color-surface-2);
-  color-scheme: dark;
-}
-#root audio.voice-note-player--card::-webkit-media-controls-panel {
-  background-color: var(--color-surface-2);
-}
+/* Voice post card player chrome lives in voiceNotePlayer.css (custom controls,
+   flush to feed-post-face; the card's --ui-radius clips the silhouette). */
 /* The comment field is the same width as the card and rises into its bottom
    corners, so the field's top follows that curve and the sides meet. */
 body .ui-card.feed-post-face + .w-full {

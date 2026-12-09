@@ -1,12 +1,15 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { mediaSrc } from '../../lib/platform';
+import { formatVoiceNoteTime } from '../../lib/voiceNote';
 import { cn } from '../../lib/utils';
+import './voiceNotePlayer.css';
 
 /** Thin playback for a voice note URL — same native controls the group chat uses. */
 export function VoiceNotePlayer({
   src,
   className,
-  /** Feed post: full-bleed inside `feed-post-face` so the card radius clips the controls. */
+  /** Feed post: full-bleed custom controls clipped by the card radius. */
   variant = 'inline',
   'aria-label': ariaLabel,
 }: {
@@ -15,18 +18,138 @@ export function VoiceNotePlayer({
   variant?: 'inline' | 'card';
   'aria-label'?: string;
 }) {
+  if (variant === 'card') {
+    return <CardVoiceNotePlayer src={src} className={className} aria-label={ariaLabel} />;
+  }
+
   return (
     <audio
       src={mediaSrc(src)}
       controls
       preload="metadata"
-      className={cn(
-        variant === 'card'
-          ? 'voice-note-player--card block h-12 w-full max-w-none'
-          : 'h-8 w-full max-w-[260px]',
-        className,
-      )}
+      className={cn('h-8 w-full max-w-[260px]', className)}
       aria-label={ariaLabel}
     />
+  );
+}
+
+/**
+ * Card face player: flush to the `feed-post-face` edges (no native inset pill),
+ * coloured controls so play / scrub / mute read as distinct, eye-catching actions.
+ */
+function CardVoiceNotePlayer({
+  src,
+  className,
+  'aria-label': ariaLabel,
+}: {
+  src: string;
+  className?: string;
+  'aria-label'?: string;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [muted, setMuted] = useState(false);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    const onTime = () => setCurrent(el.currentTime || 0);
+    const onMeta = () => setDuration(Number.isFinite(el.duration) ? el.duration : 0);
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    const onEnded = () => {
+      setPlaying(false);
+      setCurrent(0);
+    };
+    el.addEventListener('timeupdate', onTime);
+    el.addEventListener('loadedmetadata', onMeta);
+    el.addEventListener('durationchange', onMeta);
+    el.addEventListener('play', onPlay);
+    el.addEventListener('pause', onPause);
+    el.addEventListener('ended', onEnded);
+    return () => {
+      el.removeEventListener('timeupdate', onTime);
+      el.removeEventListener('loadedmetadata', onMeta);
+      el.removeEventListener('durationchange', onMeta);
+      el.removeEventListener('play', onPlay);
+      el.removeEventListener('pause', onPause);
+      el.removeEventListener('ended', onEnded);
+    };
+  }, [src]);
+
+  const togglePlay = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.paused) void el.play();
+    else el.pause();
+  };
+
+  const toggleMute = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    el.muted = !el.muted;
+    setMuted(el.muted);
+  };
+
+  const seek = (value: number) => {
+    const el = audioRef.current;
+    if (!el) return;
+    el.currentTime = value;
+    setCurrent(value);
+  };
+
+  const total = duration > 0 ? duration : 0;
+  const remaining = Math.max(0, total - current);
+  const progress = total > 0 ? (current / total) * 100 : 0;
+
+  return (
+    <div
+      className={cn('voice-note-player--card', playing && 'voice-note-player--card-playing', className)}
+      role="group"
+      aria-label={ariaLabel}
+    >
+      <audio ref={audioRef} src={mediaSrc(src)} preload="metadata" className="sr-only" />
+      <button
+        type="button"
+        className="vnp-play"
+        onClick={togglePlay}
+        aria-label={playing ? 'Pause' : 'Play'}
+      >
+        {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
+      </button>
+      <div className="vnp-wave" aria-hidden="true">
+        <span /><span /><span /><span /><span /><span /><span />
+      </div>
+      <span className="vnp-time vnp-time--now">
+        {formatVoiceNoteTime(Math.floor(current))}
+      </span>
+      <label className="vnp-scrub">
+        <span className="sr-only">Position</span>
+        <input
+          type="range"
+          min={0}
+          max={total || 0}
+          step={0.01}
+          value={Math.min(current, total || 0)}
+          disabled={total <= 0}
+          onChange={(e) => seek(Number(e.target.value))}
+          style={{ '--vnp-progress': `${progress}%` } as React.CSSProperties}
+        />
+      </label>
+      <span className="vnp-time vnp-time--left">
+        -{formatVoiceNoteTime(Math.floor(remaining))}
+      </span>
+      <button
+        type="button"
+        className={cn('vnp-mute', muted && 'vnp-mute--off')}
+        onClick={toggleMute}
+        aria-label={muted ? 'Unmute' : 'Mute'}
+        aria-pressed={muted}
+      >
+        {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+      </button>
+    </div>
   );
 }
