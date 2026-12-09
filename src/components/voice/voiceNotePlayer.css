@@ -242,13 +242,13 @@
 }
 
 /*
- * Feed audio face: one tinted block (controls + centred listen line). Bottom
- * corners use --ui-radius so the face follows the card's inner contour even
- * when the comment field tucks under the card.
+ * Feed audio face: one tinted block (controls + centred listen line) that
+ * fills the card flush — no own radius (that left empty corners). The card's
+ * overflow + --ui-radius clips the bottom contour over the comment tuck.
  */
 .feed-audio-face {
-  overflow: hidden;
-  border-radius: 0 0 var(--ui-radius, 14px) var(--ui-radius, 14px);
+  display: block;
+  width: 100%;
 }
 .feed-audio-face--tinted {
   background:
@@ -267,7 +267,8 @@
 }
 .feed-audio-face__listens {
   margin: 0;
-  padding: 0 12px 10px;
+  /* Bottom pad clears the comment field's ui-radius tuck; no extra empty band. */
+  padding: 0 12px calc(4px + var(--ui-radius, 14px));
   text-align: center;
   color: #ffffff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);

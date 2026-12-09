@@ -73,9 +73,11 @@ describe('audio post card layout', () => {
     expect(CARD).not.toMatch(/feed-audio-face__listens[^>]*(absolute|inset-x-0)/);
     expect(CARD).not.toMatch(/VoiceNotePlayer[\s\S]{0,400}<p className="px-\[14px\] pb-2 pt-1\.5/);
     expect(PLAYER_CSS).toContain('text-align: center');
-    expect(PLAYER_CSS).toContain('border-radius: 0 0 var(--ui-radius');
+    expect(PLAYER_CSS).toContain('calc(4px + var(--ui-radius');
     expect(PLAYER_CSS).toContain('.feed-audio-face .voice-note-player--card');
     expect(PLAYER_CSS).toContain('background: transparent');
+    // Face fills the card flush — radius lives on ui-card, not on the face itself.
+    expect(PLAYER_CSS).not.toMatch(/\.feed-audio-face\s*\{[^}]*border-radius:/);
     expect(PLAYER).toContain('reportAudioListen');
   });
 });
