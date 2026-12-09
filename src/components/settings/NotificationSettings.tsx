@@ -13,6 +13,7 @@ import {
   type NotificationCategory,
   type NotificationPreferences,
 } from '../../lib/notificationPreferencesClient';
+import { cacheNotificationPreferences } from '../../lib/browserNotificationAlerts';
 import { UiCard, UiRow, UiSectionLabel } from '../ui/Surface';
 import { Switch } from '../ui/Switch';
 import './settings.css';
@@ -59,7 +60,10 @@ export function NotificationSettings() {
     let cancelled = false;
     void fetchNotificationPreferences().then((outcome) => {
       if (cancelled) return;
-      if (outcome.status === 'ok') setPrefs(outcome.preferences);
+      if (outcome.status === 'ok') {
+        setPrefs(outcome.preferences);
+        cacheNotificationPreferences(outcome.preferences);
+      }
       setAvailability(outcome.status === 'ok' ? 'ready' : outcome.status);
     });
     if (bridge) void bridge.push.permission().then((state) => { if (!cancelled) setPhone(state); });
@@ -78,6 +82,7 @@ export function NotificationSettings() {
     setSaving(false);
     if (outcome.status === 'ok') {
       setPrefs(outcome.preferences);
+      cacheNotificationPreferences(outcome.preferences);
       addToast(t('recSaved'), 'success');
       return;
     }

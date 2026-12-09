@@ -10,6 +10,7 @@ import {
 } from '../../lib/publishQueue/engine';
 import { mediaSrc } from '../../lib/platform';
 import { openStory } from '../../lib/storyOpen';
+import { browserPushAllowed } from '../../lib/browserNotificationAlerts';
 
 /** How long a success stays on screen once the creator can actually see it (no close button). */
 const SUCCESS_VISIBLE_MS = 4_000;
@@ -102,6 +103,8 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
       if (!before || before === job.status) continue;
       if (job.status !== 'succeeded' && job.status !== 'failed') continue;
       if (document.visibilityState === 'visible' || permission !== 'granted') continue;
+      // Settings › Notificações › push — same gate as other browser OS alerts.
+      if (!browserPushAllowed()) continue;
       const words = wordsFor(job, t);
       const title = job.status === 'succeeded' ? words.done : words.failedLong;
       const body = job.status === 'succeeded'
