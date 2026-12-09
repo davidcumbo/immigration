@@ -8,14 +8,20 @@ describe('browser push wiring', () => {
     expect(app).toContain('clearNotificationPreferencesCache');
   });
 
-  it('caches prefs when Settings saves so the toggle is respected live', () => {
+  it('mirrors Settings push_enabled for local publish alerts; platform popups use push_wanted', () => {
     const settings = readSource('src/components/settings/NotificationSettings.tsx');
     expect(settings).toContain('cacheNotificationPreferences');
-    // Enabling push on web asks for Notification.permission so browser alerts can show.
     expect(settings).toContain('requestNotificationPermission');
+    const alerts = readSource('src/lib/browserNotificationAlerts.ts');
+    expect(alerts).toContain('alert.pushWanted');
+    expect(alerts).not.toContain('notificationCategory');
+    const broadcast = readSource('src/lib/notificationBroadcast.ts');
+    expect(broadcast).toContain('push_wanted');
+    const migration = readSource('supabase/migrations/20261209110000_notification_broadcast_push_wanted.sql');
+    expect(migration).toContain("public.notification_wanted(new.user_id, new.type, 'push')");
   });
 
-  it('gates story/short publish OS alerts on the same push preference', () => {
+  it('gates story/short publish OS alerts on push_enabled (same column notification_wanted reads)', () => {
     const tray = readSource('src/components/publish/PublishTray.tsx');
     expect(tray).toContain('browserPushAllowed');
   });

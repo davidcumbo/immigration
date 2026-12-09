@@ -6583,7 +6583,7 @@ const es: Record<string, string> = {
   "notifPushLabel": "Notificaciones push (teléfono y navegador)",
   "notifPushDesc": "Avisos en el teléfono (app) y en el navegador mientras HIMMIH TRIP está abierta. Apágalo para detener ambos.",
   "notifEmailLabel": "Notificaciones por correo",
-  "notifEmailDesc": "Avisos enviados al correo de la cuenta.",
+  "notifEmailDesc": "Avisos enviados al correo de la cuenta. Apaga esto para detener el correo; las categorías silenciadas también cuentan.",
   "notifPrefsUnavailable": "Las preferencias de notificación aún no están disponibles. Hasta entonces, recibes todo.",
   "notifPrefsFailed": "No se pudieron leer tus preferencias. Inténtalo más tarde.",
   "notifThisPhone": "En este teléfono",

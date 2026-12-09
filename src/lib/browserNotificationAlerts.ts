@@ -2,11 +2,16 @@
  * OS/browser popups for in-app notifications while the web app is open —
  * same Notification API pattern as story/short publish alerts (PublishTray).
  *
- * Gated by Settings › Notificações › push (and muted categories). Native FCM
- * is gated server-side by notification_wanted; this is the browser half.
+ * Platform notification popups are gated ONLY by push_wanted on the broadcast,
+ * which is public.notification_wanted(user, type, 'push') at insert — the same
+ * path native FCM uses (push_enabled + muted categories). No parallel client
+ * prefs / category mute invent.
+ *
+ * PublishTray local publish alerts (not notification rows) still need the
+ * Settings › push switch: that is push_enabled on notification_preferences,
+ * the same column notification_wanted reads.
  */
 import { mediaSrc } from './platform';
-import { notificationCategory } from './notificationCategory';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   fetchNotificationPreferences,
@@ -18,33 +23,33 @@ import {
   type NotificationBroadcastAlert,
 } from './notificationBroadcast';
 
-let prefs: NotificationPreferences = DEFAULT_NOTIFICATION_PREFERENCES;
-let prefsLoaded = false;
+/** Mirror of notification_preferences.push_enabled for local (non-row) publish alerts. */
+let pushEnabled = DEFAULT_NOTIFICATION_PREFERENCES.push;
+let pushEnabledLoaded = false;
 let started = false;
 
 const shown = new Set<string>();
 
+/** Settings writes push_enabled — keep the local publish tray in step. */
 export function cacheNotificationPreferences(next: NotificationPreferences): void {
-  prefs = next;
-  prefsLoaded = true;
+  pushEnabled = next.push;
+  pushEnabledLoaded = true;
 }
 
 export function clearNotificationPreferencesCache(): void {
-  prefs = DEFAULT_NOTIFICATION_PREFERENCES;
-  prefsLoaded = false;
+  pushEnabled = DEFAULT_NOTIFICATION_PREFERENCES.push;
+  pushEnabledLoaded = false;
 }
 
-async function ensurePrefs(): Promise<NotificationPreferences> {
-  if (prefsLoaded) return prefs;
+async function ensurePushEnabled(): Promise<boolean> {
+  if (pushEnabledLoaded) return pushEnabled;
   const outcome = await fetchNotificationPreferences();
   if (outcome.status === 'ok') {
     cacheNotificationPreferences(outcome.preferences);
   } else {
-    // Fail open like the DB default (everything on) only when prefs are unavailable;
-    // a failed fetch keeps the last cache / defaults without flipping the switch falsely.
-    prefsLoaded = true;
+    pushEnabledLoaded = true;
   }
-  return prefs;
+  return pushEnabled;
 }
 
 function notificationsSupported(): boolean {
@@ -90,28 +95,26 @@ function showAlert(alert: NotificationBroadcastAlert): void {
   }
 }
 
-async function onArrival(id: string, message?: { payload?: unknown }): Promise<void> {
-  const current = await ensurePrefs();
-  if (!current.push) return;
-
+function onArrival(id: string, message?: { payload?: unknown }): void {
   const alert = notificationAlertFromBroadcast(message ?? null);
   if (!alert || alert.id !== id) return;
-  if (current.muted.includes(notificationCategory(alert.type))) return;
+  // Same gate as push_announce_notification → notification_wanted(…, 'push').
+  if (!alert.pushWanted) return;
   showAlert(alert);
 }
 
 /**
  * Start once per session after the notification channel is open.
- * Arrivals without display fields (legacy id-only) are ignored for popups;
+ * Arrivals without push_wanted (legacy) are ignored for popups;
  * the in-app list still refreshes via subscribeNotificationArrivals.
  */
 export function startBrowserNotificationAlerts(): () => void {
   if (started) return () => {};
   started = true;
-  void ensurePrefs();
+  void ensurePushEnabled();
 
   const stop = subscribeNotificationArrivals((id, message) => {
-    void onArrival(id, message);
+    onArrival(id, message);
   });
 
   return () => {
@@ -121,17 +124,20 @@ export function startBrowserNotificationAlerts(): () => void {
   };
 }
 
-/** Whether Settings › push currently allows a browser OS popup (cached). */
+/**
+ * Settings › push (push_enabled) for PublishTray local OS alerts — same column
+ * notification_wanted reads. Not a second preference store.
+ */
 export function browserPushAllowed(): boolean {
-  return prefs.push;
+  return pushEnabled;
 }
 
 /** Test helpers */
 export const __browserNotifTest = {
   reset() {
     started = false;
-    prefsLoaded = false;
-    prefs = DEFAULT_NOTIFICATION_PREFERENCES;
+    pushEnabledLoaded = false;
+    pushEnabled = DEFAULT_NOTIFICATION_PREFERENCES.push;
     shown.clear();
   },
   showAlert,

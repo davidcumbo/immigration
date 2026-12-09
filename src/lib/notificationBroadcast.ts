@@ -2,9 +2,11 @@
  * A private Broadcast that a new in-app notification exists.
  *
  * The row stays in public.notifications (history). The socket carries the id
- * plus display fields for browser OS alerts (title/content/type/link_path).
- * Email params stay off the wire. A scheduled row that is not due yet is not
- * announced; the table's own read rule hides it until it is.
+ * plus display fields for browser OS alerts (title/content/type/link_path) and
+ * push_wanted — the same public.notification_wanted(…, 'push') result native
+ * FCM uses (push_enabled + muted categories). Email params stay off the wire.
+ * A scheduled row that is not due yet is not announced; the table's own read
+ * rule hides it until it is.
  */
 import { supabase } from './supabase';
 import { patchSessionPulse } from './sessionPulse';
@@ -30,6 +32,8 @@ export interface NotificationBroadcastAlert {
   title: string;
   content: string;
   linkPath: string | null;
+  /** Same answer as notification_wanted(user, type, 'push') at insert time. */
+  pushWanted: boolean;
 }
 
 /** Display fields for a browser Notification — whitelist only; never email_params. */
@@ -41,12 +45,14 @@ export function notificationAlertFromBroadcast(
   const raw = body as Record<string, unknown>;
   const id = typeof raw.id === 'string' && UUID.test(raw.id) ? raw.id.toLowerCase() : null;
   if (!id) return null;
+  // Without the server gate, do not invent a client-side prefs path for popups.
+  if (typeof raw.push_wanted !== 'boolean') return null;
   const type = typeof raw.type === 'string' ? raw.type.slice(0, 80) : '';
   const title = typeof raw.title === 'string' ? raw.title.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
   const content = typeof raw.content === 'string' ? raw.content.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
   const linkRaw = typeof raw.link_path === 'string' ? raw.link_path.trim().slice(0, 512) : '';
   const linkPath = linkRaw.startsWith('/') && !linkRaw.startsWith('//') ? linkRaw : null;
-  return { id, type, title, content, linkPath };
+  return { id, type, title, content, linkPath, pushWanted: raw.push_wanted };
 }
 
 type ArrivalListener = (id: string, message?: { payload?: unknown }) => void;

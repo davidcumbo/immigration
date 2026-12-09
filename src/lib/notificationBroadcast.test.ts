@@ -27,7 +27,7 @@ describe('notification broadcast', () => {
     expect(notificationIdFromBroadcast(null)).toBeNull();
   });
 
-  it('exposes display fields for browser alerts and never requires email_params', () => {
+  it('exposes display fields + push_wanted for browser alerts and never requires email_params', () => {
     expect(notificationAlertFromBroadcast({
       payload: {
         id: NOTE,
@@ -35,6 +35,7 @@ describe('notification broadcast', () => {
         title: '  Novo gosto  ',
         content: 'Alguém gostou',
         link_path: '/notifications',
+        push_wanted: true,
         email_params: { to: 'a@b.c' },
       },
     })).toEqual({
@@ -43,9 +44,24 @@ describe('notification broadcast', () => {
       title: 'Novo gosto',
       content: 'Alguém gostou',
       linkPath: '/notifications',
+      pushWanted: true,
     });
     expect(notificationAlertFromBroadcast({
-      payload: { id: NOTE, link_path: 'https://evil.example' },
-    })?.linkPath).toBeNull();
+      payload: { id: NOTE, push_wanted: false, link_path: 'https://evil.example' },
+    })).toEqual({
+      id: NOTE,
+      type: '',
+      title: '',
+      content: '',
+      linkPath: null,
+      pushWanted: false,
+    });
+    // Without push_wanted there is no alert payload — client must not invent a prefs gate.
+    expect(notificationAlertFromBroadcast({
+      payload: { id: NOTE, title: 'Like', push_wanted: 'yes' },
+    })).toBeNull();
+    expect(notificationAlertFromBroadcast({
+      payload: { id: NOTE, title: 'Like' },
+    })).toBeNull();
   });
 });
