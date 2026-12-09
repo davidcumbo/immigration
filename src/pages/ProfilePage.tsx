@@ -41,7 +41,6 @@ import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
 import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
-import { CreatePostModal } from '../components/CreatePostModal';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { posterCanvasId } from '../lib/canvas/defaultPosters';
@@ -187,8 +186,6 @@ export function ProfilePage() {
   const [showProfileShare, setShowProfileShare] = useState(false);
   const [showUserActions, setShowUserActions] = useState(false);
   const [companionsSheet, setCompanionsSheet] = useState<'companions' | 'accompanying' | null>(null);
-  const [showCreatePost, setShowCreatePost] = useState(false);
-
   const defaultTab: ProfileTabId = isOwnProfile ? 'journey' : 'posts';
   const [activeTab, setActiveTab] = useRouteUiState(
     sessionUser?.id,
@@ -201,12 +198,17 @@ export function ProfilePage() {
   const [coverIndex, setCoverIndex] = useState(0);
   const [isCoverPaused, setIsCoverPaused] = useState(false);
 
-  // Opened from PostCard's "Editar" menu (`/profile?edit=<id>`) or from an article's
-  // "Criar post com este artigo" button (`/profile?refArticle=<id>`) — CreatePostModal
-  // does the actual fetch/authorize/pre-fill itself; this just needs to mount it.
+  // Legacy deep links (`/profile?edit=` / `?refArticle=`) redirect to the Notes-style
+  // `/compose` page so the editor is never a modal on the profile.
   useEffect(() => {
-    if (searchParams.get('edit') || searchParams.get('refArticle')) setShowCreatePost(true);
-  }, [searchParams]);
+    const edit = searchParams.get('edit');
+    const refArticle = searchParams.get('refArticle');
+    if (!edit && !refArticle) return;
+    const next = new URLSearchParams();
+    if (edit) next.set('edit', edit);
+    if (refArticle) next.set('refArticle', refArticle);
+    navigate(`/compose?${next.toString()}`, { replace: true });
+  }, [searchParams, navigate]);
 
   // A deep link's tab (`/profile/<id>?tab=services`, from a specialist's card, the Hub or the old
   // /specialists address): applied once, then dropped from the address, so Back returns to the
@@ -1868,18 +1870,6 @@ export function ProfilePage() {
           resetKey={`grid-${openGridShort.id}`}
           initialToken={openGridShort.token}
           onClose={() => setOpenGridShort(null)}
-        />
-      )}
-      {showCreatePost && (
-        <CreatePostModal
-          session={session}
-          avatarUrl={profile?.avatar_url}
-          editPostId={searchParams.get('edit') || undefined}
-          initialReferencedArticleId={searchParams.get('refArticle') || undefined}
-          onClose={() => {
-            setShowCreatePost(false);
-            if (searchParams.get('edit') || searchParams.get('refArticle')) setSearchParams({}, { replace: true });
-          }}
         />
       )}
       {sessionUser && !isOwnProfile && profile && (

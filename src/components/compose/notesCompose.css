@@ -1,0 +1,283 @@
+/*
+ * Notes-style publication composer (`/compose`).
+ * Floating glass chrome over a full-page writing surface — not a modal sheet.
+ */
+
+:is(#root, body) .notes-compose {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100dvh;
+  min-height: 100svh;
+  box-sizing: border-box;
+  color: var(--notes-fg, #fff);
+  background: var(--notes-bg, #000);
+  /* Immersive: own safe-area padding; platform chrome is hidden on this route. */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
+}
+
+:is(#root, body) .notes-compose-top {
+  position: absolute;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px 0;
+  pointer-events: none;
+}
+
+:is(#root, body) .notes-compose-top > * {
+  pointer-events: auto;
+}
+
+:is(#root, body) .notes-compose-circle,
+:is(#root, body) .notes-compose-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(44, 44, 46, 0.72);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+:is(#root, body) .notes-compose-check {
+  background: #ffd60a;
+  color: #000;
+  box-shadow: none;
+}
+
+:is(#root, body) .notes-compose-check:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+:is(#root, body) .notes-compose-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(44, 44, 46, 0.72);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+}
+
+:is(#root, body) .notes-compose-pill button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+:is(#root, body) .notes-compose-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+:is(#root, body) .notes-compose-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 64px 18px 120px;
+  box-sizing: border-box;
+}
+
+:is(#root, body) .notes-compose-body .ProseMirror {
+  min-height: 50dvh;
+  outline: none;
+  color: inherit;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+:is(#root, body) .notes-compose-body .ProseMirror p.is-editor-empty:first-child::before,
+:is(#root, body) .notes-compose-body .ProseMirror .is-empty::before {
+  color: var(--notes-muted, rgba(255, 255, 255, 0.45));
+}
+
+:is(#root, body) .notes-compose-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px 12px;
+  pointer-events: none;
+}
+
+:is(#root, body) .notes-compose-dock > * {
+  pointer-events: auto;
+}
+
+:is(#root, body) .notes-compose-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(44, 44, 46, 0.78);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  max-width: calc(100% - 58px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+:is(#root, body) .notes-compose-tools::-webkit-scrollbar {
+  display: none;
+}
+
+:is(#root, body) .notes-compose-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+:is(#root, body) .notes-compose-tools button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+:is(#root, body) .notes-compose-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(44, 44, 46, 0.78);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+:is(#root, body) .notes-compose-menu {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 52px);
+  right: 14px;
+  z-index: 40;
+  min-width: 200px;
+  max-width: min(280px, calc(100vw - 28px));
+  padding: 10px;
+  border-radius: 16px;
+  background: rgba(28, 28, 30, 0.92);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.45),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+:is(#root, body) .notes-compose-menu-title {
+  margin: 0 0 8px;
+  padding: 0 4px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+:is(#root, body) .notes-compose-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+:is(#root, body) .notes-compose-swatch {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+
+:is(#root, body) .notes-compose-swatch[aria-pressed='true'] {
+  border-color: #ffd60a;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+:is(#root, body) .notes-compose-format {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+  z-index: 35;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(28, 28, 30, 0.94);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
+}
+
+:is(#root, body) .notes-compose-format .relative {
+  background: transparent !important;
+}
+
+:is(#root, body) .notes-compose-cover-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+:is(#root, body) .notes-compose-cover-actions .ui-pill {
+  width: 100%;
+  justify-content: center;
+}
+
+@media (width >= 48rem) {
+  :is(#root, body) .notes-compose-body {
+    padding-left: max(18px, calc(50% - 22rem));
+    padding-right: max(18px, calc(50% - 22rem));
+  }
+}

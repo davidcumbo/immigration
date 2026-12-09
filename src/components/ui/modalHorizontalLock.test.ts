@@ -7,15 +7,14 @@ import { readSource } from '../../test/readSource';
  * the cover card slide off-centre on a phone.
  */
 describe('liquid dialogs never pan horizontally', () => {
-  it('CreatePostModal portals, locks scroll, clips x overflow, and matches sticky bleed to padding', () => {
+  it('publication composer is a /compose page (Notes chrome), not a portalled modal', () => {
     const source = readSource('src/components/CreatePostModal.tsx');
-    expect(source).toContain("from 'react-dom'");
-    expect(source).toContain('createPortal');
-    expect(source).toContain("useScrollLock(true, 'CreatePostModal')");
-    expect(source).toContain('overflow-x-hidden');
-    expect(source).toContain('-mx-3 sm:-mx-5');
-    expect(source).not.toContain('-mx-4 sm:-mx-5');
-    expect(source).toMatch(/createPortal\([\s\S]*document\.body/);
+    const page = readSource('src/pages/CreatePostPage.tsx');
+    expect(source).not.toContain('createPortal');
+    expect(source).not.toContain('useScrollLock');
+    expect(source).toContain('notes-compose');
+    expect(readSource('src/components/compose/notesCompose.css')).toContain('overflow-x: hidden');
+    expect(page).toContain('<CreatePostModal');
   });
 
   it('PostEditModal and shared Modal clip horizontal overflow the same way', () => {

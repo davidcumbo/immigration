@@ -104,7 +104,7 @@ describe('Conteúdo', () => {
     expect(seen.path).toBe('/dashboard?section=services&create=1');
 
     await act(async () => createBtn('post')?.click());
-    expect(host.querySelector('[data-testid="create-post-modal"]')).not.toBeNull();
+    expect(seen.path).toBe('/compose');
 
     await act(async () => createBtn('story')?.click());
     expect(host.querySelector('[data-testid="story-composer"]')).not.toBeNull();

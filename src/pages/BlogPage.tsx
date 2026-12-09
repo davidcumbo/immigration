@@ -601,7 +601,7 @@ export function BlogPage() {
 
           <div className="flex items-center gap-3">
             {/* Deep-links into the post composer with this article pre-attached as the
-                reference (`/profile?refArticle=<id>` — CreatePostModal does the fetch/
+                reference (`/compose?refArticle=<id>` — CreatePostPage does the fetch/
                 pre-fill itself, see its initialReferencedArticleId prop). News items are
                 excluded: only an ARTICLE can be referenced (enforce_post_referenced_article,
                 20260926150000_post_article_reference.sql) — showing this on a news item
@@ -613,7 +613,7 @@ export function BlogPage() {
             {user && !isNewsPost(activeReadingPost) && !NEWS_CREATE_CATEGORIES.includes(activeReadingPost.category || '') && (
               <button
                 id="btn-create-post-from-article"
-                onClick={() => navigate(`/profile?refArticle=${activeReadingPost.id}`)}
+                onClick={() => navigate(`/compose?refArticle=${activeReadingPost.id}`)}
                 className="ui-pill ui-pill--primary"
               >
                 <Plus size={16} />

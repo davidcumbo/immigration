@@ -62,6 +62,7 @@ const ServicesPage = lazy(() => import('./pages/ServicesPage').then(m => ({ defa
 const CommunityPage = lazy(() => import('./pages/CommunityPage').then(m => ({ default: m.CommunityPage })));
 const CommunityManagementPage = lazy(() => import('./pages/CommunityManagementPage').then(m => ({ default: m.CommunityManagementPage })));
 const CreateEventPage = lazy(() => import('./pages/CreateEventPage').then(m => ({ default: m.CreateEventPage })));
+const CreatePostPage = lazy(() => import('./pages/CreatePostPage').then(m => ({ default: m.CreatePostPage })));
 const EventsPage = lazy(routeImporters['/eventos']);
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then(m => ({ default: m.EventDetailPage })));
 const EventManagePage = lazy(() => import('./pages/EventManagePage').then(m => ({ default: m.EventManagePage })));
@@ -342,7 +343,10 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   // A video session is a full-screen call: no bar, no rail, no dock — the same bare frame as
   // Shorts' canvas, and like the auth screens nothing floats over it either.
   const isCallRoute = /^\/session\/[^/]+$/.test(location.pathname);
-  const hideNavbar = isAuthPage || isCallRoute;
+  // Notes-style publication editor — own full-page chrome, no platform bars (owner, 2026-12-09).
+  const isComposeRoute = location.pathname === '/compose';
+  const isBareRoute = isCallRoute || isComposeRoute;
+  const hideNavbar = isAuthPage || isBareRoute;
   const isHomeRoute = location.pathname === '/' && Boolean(session);
 
   const searchParams = new URLSearchParams(location.search);
@@ -385,44 +389,44 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
             <Navbar onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
-        {chrome && !isAuthPage && !isCallRoute && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
+        {chrome && !isAuthPage && !isBareRoute && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
         <main className={cn(
           // Every route adopts the surface language here rather than page by page, so
           // none is left behind — /profile/edit is the screen it describes. Two draw
           // their own canvas instead: the Shorts player, and the profile pages
           // (contactProfile.css). Settings is in `isContactProfileRoute` only to hide
           // the mobile navbar, and brings the language itself via `<UiPage>`.
-          !isShortsRoute && !isProfileSurfaceRoute && !isCallRoute && "ui-page",
+          !isShortsRoute && !isProfileSurfaceRoute && !isBareRoute && "ui-page",
           // Clears the fixed Sidebar: its own left offset plus its width, so the
           // content starts flush against the rail instead of under it.
-          (!isAuthPage && !isCallRoute) && "md:pl-[296px] lg:pl-[392px]",
+          (!isAuthPage && !isBareRoute) && "md:pl-[296px] lg:pl-[392px]",
           // Matches collapsed BottomNav FAB (1.25rem + 44px circle + gap); grows with safe-area.
           // Conversation chats leave the FAB off; Shorts / inbox / profile keep clearance.
-          !isConversationChat && !isAuthPage && !isCallRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0",
+          !isConversationChat && !isAuthPage && !isBareRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative",
           // Not on Shorts: it is a fixed full-screen canvas, and easing its padding away
           // (the Navbar's 2rem, on the way in from another page) slid every control 32px
           // under the finger for 0.3s — measured on the back button, the tabs and the rail.
-          !isShortsRoute && "transition-all duration-300",
+          !isShortsRoute && !isComposeRoute && "transition-all duration-300",
           // Matches Navbar's own fixed height (h-[2rem+inset]) — same reasoning.
           !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && !isImmersiveTopRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
           isImmersiveTopRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",
-          (isChatOpenOnMobile || hideNavbar || isShortsRoute) && "pt-0"
+          (isChatOpenOnMobile || hideNavbar || isShortsRoute || isComposeRoute) && "pt-0"
         )}>
           {/* On a computer every page beside the menu sits in the Painel de Viagem's column (`.platform-column`,
               index.css); the Shorts player, Messages and a call keep the whole screen (the owner, 2026-10-31). */}
-          <div className={cn("max-w-screen-2xl mx-auto w-full", !isAuthPage && !isCallRoute && !isShortsRoute && !isMessagesRoute && "platform-column")}>
-            <RouteTransition transitionKey={location.pathname} className={cn(!location.pathname.startsWith('/profile') && !isCountryDetailRoute && !isCallRoute && "platform-mobile-card-gutter")}>
+          <div className={cn("max-w-screen-2xl mx-auto w-full", !isAuthPage && !isBareRoute && !isShortsRoute && !isMessagesRoute && !isComposeRoute && "platform-column")}>
+            <RouteTransition transitionKey={location.pathname} className={cn(!location.pathname.startsWith('/profile') && !isCountryDetailRoute && !isBareRoute && !isComposeRoute && "platform-mobile-card-gutter")}>
               {children}
             </RouteTransition>
           </div>
         </main>
-        {chrome && !isAuthPage && !isCallRoute && (
+        {chrome && !isAuthPage && !isBareRoute && (
           <div className={cn(isConversationChat ? 'hidden' : 'block')}>
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
-        {chrome && !isAuthPage && !isCallRoute && <DesktopMessagesDock />}
+        {chrome && !isAuthPage && !isBareRoute && <DesktopMessagesDock />}
       </div>
     </div>
   );
@@ -668,6 +672,7 @@ function AppContent() {
               <Route path="/community-management" element={session ? <CommunityManagementPage /> : <Navigate to="/auth" replace />} />
               {/* Any signed-in member may create an event; CreateEventPage hides
                   monetization unless they are admin/leader/coordinator. */}
+              <Route path="/compose" element={session ? <CreatePostPage /> : <Navigate to="/auth" replace />} />
               <Route path="/eventos/criar" element={session ? <CreateEventPage /> : <Navigate to="/auth" replace />} />
               <Route path="/eventos" element={<EventsPage />} />
               <Route path="/eventos/:id/gerir" element={session ? <EventManagePage /> : <Navigate to="/auth" replace />} />

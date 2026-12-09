@@ -1,13 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic } from 'lucide-react';
-import { motion } from 'motion/react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic,
+  ChevronLeft, Share, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
+} from 'lucide-react';
 import { Session } from '@supabase/supabase-js';
 import type { Editor } from '@tiptap/react';
-import { Avatar } from './Avatar';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
 import { PostSlidesEditor, COVER_KEY } from './PostSlidesEditor';
-import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, slidesToDrafts, POST_SLIDES_SELECT } from '../lib/postSlides';
+import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, slidesToDrafts, POST_SLIDES_SELECT, isBlankHtml } from '../lib/postSlides';
 import { PollComposer } from './PollComposer';
 import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams, mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { ReferencedArticle, POST_REFERENCE_SELECT, mapReferencedArticle, useArticleReferenceSearch } from '../lib/postReference';
@@ -19,7 +19,6 @@ import { cn, extractExternalVideoUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { useToast } from '../lib/ToastContext';
-import { useScrollLock } from '../lib/scrollLock';
 import { supabase } from '../lib/supabase';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
@@ -34,33 +33,43 @@ import { audioPostApi } from '../lib/socialApi';
 import { uploadVoiceNote } from '../lib/voiceNote';
 import { useVoiceNoteRecorder } from '../hooks/useVoiceNoteRecorder';
 import { VoiceNoteComposer } from './voice/VoiceNoteComposer';
+import {
+  COMPOSE_EDITOR_COLORS,
+  DEFAULT_COMPOSE_EDITOR_COLOR_ID,
+  composeEditorColor,
+  type ComposeEditorColorId,
+} from '../lib/composeEditorColors';
+import './compose/notesCompose.css';
 
 interface CreatePostModalProps {
   session: Session | null;
   avatarUrl?: string | null;
   onClose: () => void;
-  /** Deep-link into editing an existing post — the id comes from wherever the
-   *  caller reads it (ProfilePage's `?edit=<id>` search param). The modal
-   *  fetches, authorizes and pre-fills the composer itself. */
+  /** Deep-link into editing an existing post (`/compose?edit=<id>`). */
   editPostId?: string | null;
-  /** Deep-link from an article's "Criar post com este artigo" button
-   *  (ProfilePage's `?refArticle=<id>` search param) — pre-attaches that
-   *  article as the new post's reference and opens the picker already
-   *  expanded, so the attachment is visible rather than a silent side effect.
-   *  Ignored while editing an existing post (editPostId takes priority). */
+  /** Deep-link from an article's "Criar post com este artigo" (`/compose?refArticle=<id>`). */
   initialReferencedArticleId?: string | null;
 }
 
-// The create/edit post composer. Extracted out of ProfilePage so Feed.tsx can
-// open the same composer in place instead of navigating to /profile first.
-export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initialReferencedArticleId }: CreatePostModalProps) {
-  // Portalled + scroll-locked like Modal.tsx — never an in-tree fixed layer that iOS
-  // can still pan under, and never a horizontal bleed that lets the cover card slide.
-  useScrollLock(true, 'CreatePostModal');
+type ComposeStep = 'write' | 'cover';
+
+/**
+ * Notes-style publication composer on its own `/compose` page (owner, 2026-12-09):
+ * write first on a full-page colour canvas; Canva cover is optional and only after ✓.
+ * Not a modal — callers navigate here; `onClose` leaves the page.
+ */
+export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editPostId, initialReferencedArticleId }: CreatePostModalProps) {
   const sessionUser = session?.user;
   const { t, language } = useLanguage();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
+
+  const [step, setStep] = useState<ComposeStep>('write');
+  const [editorColorId, setEditorColorId] = useState<ComposeEditorColorId>(DEFAULT_COMPOSE_EDITOR_COLOR_ID);
+  const editorColor = useMemo(() => composeEditorColor(editorColorId), [editorColorId]);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showFormatBar, setShowFormatBar] = useState(false);
+  const [showTypeMenu, setShowTypeMenu] = useState(false);
 
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [newPostContent, setNewPostContent] = useState('');
@@ -369,6 +378,49 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
   });
 
   const hasSlideContent = newPostSlides.length > 0 && toSlidePayload(newPostSlides).length > 0;
+  const hasWritableImageBody = !isBlankHtml(newPostContent) || hasSlideContent || !!newPostTitle.trim();
+  const coverImage = newPostCanvasEntry ? resolveCanvasUrl(newPostCanvasEntry, 'preview') : newPostImage;
+  const proseSurfaceStyle = {
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    color: editorColor.fg,
+    ['--tw-prose-body' as string]: editorColor.fg,
+    ['--tw-prose-headings' as string]: editorColor.fg,
+    ['--tw-prose-bold' as string]: editorColor.fg,
+    ['--tw-prose-links' as string]: editorColor.fg,
+    ['--tw-prose-counters' as string]: editorColor.muted,
+    ['--tw-prose-bullets' as string]: editorColor.muted,
+    ['--tw-prose-quotes' as string]: editorColor.fg,
+    ['--tw-prose-quote-borders' as string]: editorColor.muted,
+    ['--tw-prose-hr' as string]: editorColor.muted,
+    ['--tw-prose-code' as string]: editorColor.fg,
+    ['--tw-prose-th-borders' as string]: editorColor.muted,
+    ['--tw-prose-td-borders' as string]: editorColor.muted,
+  } as React.CSSProperties;
+
+  const shareDraft = async () => {
+    const plain = newPostContent.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const text = [newPostTitle.trim(), plain].filter(Boolean).join('\n\n');
+    if (!text) return;
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else await navigator.clipboard.writeText(text);
+    } catch {
+      /* user cancelled share sheet */
+    }
+  };
+
+  const finishWriting = () => {
+    setShowMoreMenu(false);
+    setShowFormatBar(false);
+    setShowTypeMenu(false);
+    if (postType === 'image') {
+      if (!hasWritableImageBody) return;
+      setStep('cover');
+      return;
+    }
+    void handleCreatePost();
+  };
 
   // After a refused publish: the first field that says what is missing, in view and focused.
   const revealFirstInvalidField = () => {
@@ -486,419 +538,463 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
     }
   };
 
-  return createPortal(
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-stretch sm:items-center justify-center p-0 sm:p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.98, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        role="dialog"
-        aria-modal="true"
-        aria-label={editingPostId ? (t('editingPostBanner') || 'A editar publicação') : t('createPost')}
-        // The platform's liquid card (surface.css `ui-liquid-dialog`): full height on a phone
-        // with its top corners round (`--sheet`), a centred card from 640px.
-        className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet w-full max-w-5xl flex flex-col h-full sm:h-auto sm:max-h-[94vh] overflow-hidden"
-      >
-        {/* Word-style composer header: identity and document state stay
-            separate from the ribbon, so every tool remains easy to scan.
-            pt grows by the safe-area inset on mobile only, where this modal is
-            `items-stretch`/`p-0` (a true full-screen sheet, so this header sits
-            flush against the screen's physical top edge/notch); `sm:` and up
-            centers the dialog away from the edge, so it drops back to plain
-            padding there. */}
-        <div className="shrink-0 px-3 sm:px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-4 pb-2 sm:pb-3 border-b border-border">
-          <div className="flex items-center justify-between gap-3 mb-2 sm:mb-3">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
-                <Avatar src={avatarUrl} userId={sessionUser?.id} className="w-full h-full" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="ui-section-label truncate">
-                  {editingPostId ? (t('editingPostBanner') || 'A editar publicação') : t('createPost')}
-                </h3>
-                <p className="hidden sm:block text-xs text-muted-foreground truncate">
-                  {t('postEditorHelper')}
-                </p>
-              </div>
-            </div>
+  const busy =
+    createPostMutation.isPending ||
+    createPollPostMutation.isPending ||
+    videoSubmitting ||
+    audioSubmitting;
+
+  const canFinishWrite =
+    postType === 'image'
+      ? hasWritableImageBody
+      : postType === 'video'
+        ? !!newPostVideoUrl.trim()
+        : postType === 'poll'
+          ? isPollDraftValid(pollDraft)
+          : postType === 'audio'
+            ? !!voice.audioBlob
+            : false;
+
+  return (
+    <div
+      className="notes-compose"
+      style={{
+        ['--notes-bg' as string]: editorColor.bg,
+        ['--notes-fg' as string]: editorColor.fg,
+        ['--notes-muted' as string]: editorColor.muted,
+        background: editorColor.bg,
+        color: editorColor.fg,
+      }}
+      role="main"
+      aria-label={editingPostId ? (t('editingPostBanner') || 'A editar publicação') : t('createPost')}
+    >
+      <header className="notes-compose-top">
+        <button
+          type="button"
+          className="notes-compose-circle"
+          aria-label={t('back') || 'Voltar'}
+          onClick={() => {
+            if (step === 'cover') {
+              setStep('write');
+              return;
+            }
+            resetComposer();
+          }}
+        >
+          <ChevronLeft size={22} strokeWidth={2.25} />
+        </button>
+        <div className="notes-compose-top-right">
+          <div className="notes-compose-pill">
+            <button type="button" aria-label={t('share') || 'Partilhar'} onClick={() => { void shareDraft(); }}>
+              <Share size={18} strokeWidth={2} />
+            </button>
             <button
-              onClick={resetComposer}
-              aria-label={t('close') || 'Fechar'}
-              className="ui-control ui-control--liquid"
+              type="button"
+              aria-label={t('composeBgColors') || 'Fundos de cor'}
+              aria-expanded={showMoreMenu}
+              onClick={() => { setShowMoreMenu((o) => !o); setShowFormatBar(false); setShowTypeMenu(false); }}
             >
-              <X size={18} />
+              <MoreHorizontal size={18} strokeWidth={2} />
             </button>
           </div>
-          <RichTextToolbar editor={editor} />
+          {step === 'write' && (
+            <button
+              type="button"
+              className="notes-compose-check"
+              aria-label={t('done') || 'Concluído'}
+              disabled={!canFinishWrite || busy}
+              onClick={finishWriting}
+            >
+              <Check size={20} strokeWidth={2.5} />
+            </button>
+          )}
         </div>
+      </header>
 
-        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-hide p-3 sm:p-5 overscroll-x-none">
-            <div className="min-w-0 space-y-3 sm:space-y-4">
-              {/* Photo posts get their title on the cover itself (see
-                  PostCoverEditor); a video post is a link and plain fields, in
-                  the order an author fills them: the video first (recognised and
-                  previewed as it is pasted), then its title — required, since
-                  there is no cover text to read in its place — then the
-                  description, discovery tags and groups below. All of it lives in
-                  the content area, not in the sticky bottom bar (which stays a
-                  fixed-shape type-switcher + Post button). */}
-              {postType === 'video' && (
-                <div className="space-y-4">
-                  <ExternalVideoLinkField
-                    value={newPostVideoUrl}
-                    onChange={setNewPostVideoUrl}
-                    showError={videoAttempted}
-                    disabled={videoSubmitting}
-                    previewTitle={newPostTitle}
-                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 text-foreground focus:border-accent outline-none transition-all placeholder:text-muted-foreground/50"
-                  />
-                  <VideoTitleField
-                    value={newPostTitle}
-                    onChange={setNewPostTitle}
-                    showError={videoAttempted}
-                    disabled={videoSubmitting}
-                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
-                  />
-                </div>
-              )}
-
-              {postType === 'audio' ? (
-                <div className="space-y-3">
-                  <p className="ui-row-desc text-sm">
-                    {t('voiceNotePostHint') || 'Grava uma nota de voz (até 2 minutos), o mesmo limite do chat do grupo.'}
-                  </p>
-                  <VoiceNoteComposer
-                    recorder={voice}
-                    isUploading={audioSubmitting}
-                    onIdleMic={() => { void voice.startRecording(); }}
-                    onSend={voice.audioBlob ? () => { void handleCreatePost(); } : undefined}
-                    labels={{
-                      deleteRecording: t('deleteRecording') || 'Eliminar',
-                      sendAudio: t('publish') || t('post') || 'Publicar',
-                      resume: t('resume') || 'Continuar',
-                      pause: t('pause') || 'Pausa',
-                      finishAndListen: t('finishAndListen') || 'Terminar',
-                      cancel: t('cancel') || 'Cancelar',
-                      recordAudio: t('recordAudioMessage') || 'Gravar áudio',
-                    }}
-                  />
-                  <textarea
-                    value={newPostContent}
-                    onChange={(e) => setNewPostContent(e.target.value)}
-                    placeholder={t('optionalCaption') || 'Legenda opcional…'}
-                    rows={3}
-                    className="ui-input w-full resize-none"
-                  />
-                </div>
-              ) : postType === 'poll' ? (
-                /* A poll has no cover/slides — its own standalone sub-form,
-                   deliberately not folded into PostSlidesEditor (see PollComposer). */
-                <PollComposer
-                  draft={pollDraft}
-                  onDraftChange={setPollDraft}
-                  disabled={createPollPostMutation.isPending}
-                />
-              ) : postType === 'video' ? (
-                <div className="space-y-4">
-                  <div className="ui-card ui-card--flush ui-card--padded bg-surface-2">
-                    <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
-                    <RichTextEditor
-                      content={newPostContent}
-                      onChange={setNewPostContent}
-                      placeholder={t('whatsOnYourMind')}
-                      onEditorReady={setEditor}
-                    />
-                  </div>
-
-                  <ContentTagFields
-                    hashtags={videoHashtags}
-                    onHashtagsChange={setVideoHashtags}
-                    route={videoRoute}
-                    onRouteChange={setVideoRoute}
-                    showErrors={videoAttempted}
-                    disabled={videoSubmitting}
-                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
-                  />
-
-                  {/* Collapsed by default — this list can run to dozens of groups,
-                      and picking one is optional, so it stays out of the way
-                      until the author actually wants it instead of always
-                      claiming a few hundred pixels of the composer. */}
-                  <div className="ui-card ui-card--flush bg-surface-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowGroupsPanel((open) => !open)}
-                      aria-expanded={showGroupsPanel}
-                      className="w-full flex items-center justify-between gap-3 p-2.5 sm:p-4 text-left"
-                    >
-                      <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-muted-foreground">
-                        {t('selectGroups')}
-                        {selectedGroupIds.length > 0 && (
-                          <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0">
-                            {selectedGroupIds.length}
-                          </span>
-                        )}
-                      </span>
-                      <ChevronDown
-                        size={16}
-                        className={cn("shrink-0 text-muted-foreground transition-transform", showGroupsPanel && "rotate-180")}
-                      />
-                    </button>
-
-                    {showGroupsPanel && (
-                      <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
-                        {/* A search row inside the panel is a field box, not a second
-                            card — the panel around it is already the card. */}
-                        <div className="flex items-center gap-2 rounded-[14px] bg-surface px-3 py-1 mb-3 sm:mb-4">
-                          <Search size={14} className="text-muted-foreground shrink-0" />
-                          <input
-                            type="text"
-                            placeholder={t('filterGroupsPlaceholder')}
-                            value={groupSearchQuery}
-                            onChange={(e) => setGroupSearchQuery(e.target.value)}
-                            className="w-full bg-transparent border-none text-sm text-foreground focus:outline-none"
-                          />
-                        </div>
-
-                        <div className="flex flex-wrap gap-1.5 sm:gap-2 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
-                          {allCommunityGroups
-                            .filter(group => {
-                              const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter(term => term.trim() !== '');
-                              if (searchTerms.length === 0) return true;
-                              const title = communityGroupDisplayName(group, language, t).toLowerCase();
-                              const groupName = group.name.toLowerCase();
-                              return searchTerms.every(term => title.includes(term) || groupName.includes(term));
-                            })
-                            .map(group => {
-                            const groupTitle = communityGroupDisplayName(group, language, t);
-                            return (
-                            <button
-                              key={group.id}
-                              onClick={() => {
-                                if (selectedGroupIds.includes(group.id)) {
-                                  setSelectedGroupIds(prev => prev.filter(id => id !== group.id));
-                                } else {
-                                  setSelectedGroupIds(prev => [...prev, group.id]);
-                                }
-                              }}
-                              className={cn(
-                                "px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-sm text-xs sm:text-sm font-bold transition-all border flex items-center gap-1.5 sm:gap-2",
-                                selectedGroupIds.includes(group.id)
-                                  ? "bg-cta text-cta-foreground border-cta"
-                                  : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
-                              )}
-                            >
-                              {selectedGroupIds.includes(group.id) && <Check size={12} />}
-                              {groupTitle}
-                            </button>
-                          );})}
-                        </div>
-
-                        <div className="mt-3 sm:mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-surface p-1.5 sm:p-2 rounded-sm">
-                          <span>Selecionados: {selectedGroupIds.length}</span>
-                          {selectedGroupIds.length > 0 && (
-                            <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                /* Cover + slides. The right-hand pane is the same editor as
-                   before; only the slide sidebar is new. */
-                <PostSlidesEditor
-                  slides={newPostSlides}
-                  onSlidesChange={setNewPostSlides}
-                  activeKey={activeSlideKey}
-                  onActiveKeyChange={setActiveSlideKey}
-                  onEditorReady={setEditor}
-                >
-                  {/* The cover is written on directly — title and description
-                      are typed over the artwork, not in fields above it. */}
-                  <PostCoverEditor
-                    image={newPostCanvasEntry ? resolveCanvasUrl(newPostCanvasEntry, 'preview') : newPostImage}
-                    title={newPostTitle}
-                    onTitleChange={setNewPostTitle}
-                    content={newPostContent}
-                    onContentChange={setNewPostContent}
-                    textAlign={newPostTextAlign}
-                    onTextAlignChange={setNewPostTextAlign}
-                    verticalAlign={newPostVerticalAlign}
-                    onVerticalAlignChange={setNewPostVerticalAlign}
-                    onEditorReady={setEditor}
-                    onPickCover={() => setShowCoverPicker(true)}
-                  />
-                </PostSlidesEditor>
-              )}
-
-              {/* "Read more" reference to one of the author's own published articles.
-                  One field on `posts`, so it's offered for every content type — not
-                  folded into any single tab's content above. Collapsed by default,
-                  same pattern as the video tab's group picker. The real gate is the
-                  enforce_post_referenced_article trigger (only a published, non-news
-                  article can be attached); this only searches among rows that already
-                  passed that bar. */}
-              <div className="ui-card ui-card--flush bg-surface-2">
-                <button
-                  type="button"
-                  onClick={() => setShowArticlePicker((open) => !open)}
-                  aria-expanded={showArticlePicker}
-                  className="w-full flex items-center justify-between gap-3 p-2.5 sm:p-4 text-left"
-                >
-                  <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-muted-foreground">
-                    <Link2 size={14} className="shrink-0" />
-                    <span className="truncate">{t('postReferenceLabel') || 'Referenciar um artigo'}</span>
-                    {referencedArticle && (
-                      <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0 truncate max-w-[140px]">
-                        {referencedArticle.title}
-                      </span>
-                    )}
-                  </span>
-                  <ChevronDown
-                    size={16}
-                    className={cn("shrink-0 text-muted-foreground transition-transform", showArticlePicker && "rotate-180")}
-                  />
-                </button>
-
-                {showArticlePicker && (
-                  <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
-                    {referencedArticle ? (
-                      <div className="flex items-center justify-between gap-2 rounded-[14px] bg-surface px-3 py-2">
-                        <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-foreground">
-                          <BookOpen size={14} className="shrink-0 text-accent" />
-                          <span className="truncate">{referencedArticle.title}</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setReferencedArticle(null)}
-                          title={t('remove') || 'Remover'}
-                          aria-label={t('remove') || 'Remover'}
-                          className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="flex items-center gap-2 rounded-[14px] bg-surface px-3 py-1">
-                          <Search size={14} className="text-muted-foreground shrink-0" />
-                          <input
-                            type="text"
-                            placeholder={t('searchArticlesPlaceholder') || 'Pesquisar artigo pelo título...'}
-                            value={articleQuery}
-                            onChange={(e) => setArticleQuery(e.target.value)}
-                            className="w-full bg-transparent border-none text-sm text-foreground focus:outline-none"
-                          />
-                          {articleSearchLoading && (
-                            <Loader2 size={14} className="animate-spin text-muted-foreground shrink-0" />
-                          )}
-                        </div>
-
-                        {articleResults.length > 0 && (
-                          <div className="mt-2 max-h-[160px] overflow-y-auto space-y-0.5">
-                            {articleResults.map((article) => (
-                              <button
-                                key={article.id}
-                                type="button"
-                                onClick={() => { setReferencedArticle(article); setArticleQuery(''); }}
-                                className="w-full flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold text-foreground hover:bg-surface transition-colors"
-                              >
-                                <BookOpen size={13} className="shrink-0 text-accent" />
-                                <span className="truncate">{article.title}</span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Sticky status bar — a fixed shape, always one row, on any screen:
-                  the content-type switcher on the left, Post on the right. Every
-                  contextual control (cover picker, video link, poll hint) moved
-                  into its own tab's content above, where PostCoverEditor's own
-                  "Escolher capa" button already lived — this bar no longer
-                  duplicates it. The type switcher is icons only at every width
-                  (`ui-segmented--icons` sizes each option as a 34px square; a
-                  visible word overflowed it on desktop) — the names stay for
-                  screen readers and in each option's title. */}
-              <div className="sticky bottom-0 z-20 -mx-3 sm:-mx-5 px-3 sm:px-5 py-2 sm:py-3 border-t border-border bg-surface/95 backdrop-blur-md flex items-center justify-between gap-2">
-                {/* Editing is image/slide-post only (see the video branch of
-                    handleCreatePost), so switching to Video mid-edit isn't offered. */}
-                {editingPostId ? (
-                  <div className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-sm bg-accent text-accent-foreground flex items-center gap-1.5 sm:gap-2 text-sm font-bold shrink-0">
-                    <ImageIcon size={16} />
-                    <span className="hidden sm:inline">{t('photo')}</span>
-                  </div>
-                ) : (
-                  <div className="ui-segmented ui-segmented--icons shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setPostType('image')}
-                      title={t('photo')}
-                      aria-pressed={postType === 'image'}
-                      className="flex items-center justify-center"
-                    >
-                      <ImageIcon size={16} />
-                      <span className="sr-only">{t('photo')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPostType('video')}
-                      title={t('video')}
-                      aria-pressed={postType === 'video'}
-                      className="flex items-center justify-center"
-                    >
-                      <Video size={16} />
-                      <span className="sr-only">{t('video')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPostType('poll')}
-                      title={t('poll') || 'Sondagem'}
-                      aria-pressed={postType === 'poll'}
-                      className="flex items-center justify-center"
-                    >
-                      <BarChart3 size={16} />
-                      <span className="sr-only">{t('poll') || 'Sondagem'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPostType('audio')}
-                      title={t('catAudio') || 'Áudio'}
-                      aria-pressed={postType === 'audio'}
-                      className="flex items-center justify-center"
-                    >
-                      <Mic size={16} />
-                      <span className="sr-only">{t('catAudio') || 'Áudio'}</span>
-                    </button>
-                  </div>
-                )}
-
-                <button
-                  onClick={handleCreatePost}
-                  disabled={
-                    createPostMutation.isPending ||
-                    createPollPostMutation.isPending ||
-                    audioSubmitting ||
-                    (postType === 'image' && !newPostContent.trim() && !hasSlideContent) ||
-                    (postType === 'video' && (videoSubmitting || !newPostVideoUrl.trim())) ||
-                    (postType === 'poll' && !isPollDraftValid(pollDraft)) ||
-                    (postType === 'audio' && !voice.audioBlob)
-                  }
-                  className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
-                >
-                  {createPostMutation.isPending || createPollPostMutation.isPending || videoSubmitting || audioSubmitting
-                    ? t('posting')
-                    : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))}
-                  <Send size={16} />
-                </button>
-              </div>
+      {showMoreMenu && (
+        <div className="notes-compose-menu" role="menu" aria-label={t('composeBgColors') || 'Fundos de cor'}>
+          <p className="notes-compose-menu-title">{t('composeBgColors') || 'Fundos de cor'}</p>
+          <div className="notes-compose-swatches">
+            {COMPOSE_EDITOR_COLORS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="menuitemradio"
+                aria-pressed={editorColorId === c.id}
+                aria-label={c.id}
+                className="notes-compose-swatch"
+                style={{ background: c.swatch }}
+                onClick={() => { setEditorColorId(c.id); setShowMoreMenu(false); }}
+              />
+            ))}
           </div>
         </div>
-      </motion.div>
+      )}
+
+      <div ref={scrollRef} className="notes-compose-body">
+        {step === 'write' ? (
+          <>
+            {postType === 'video' && (
+              <div className="space-y-4 mb-4">
+                <ExternalVideoLinkField
+                  value={newPostVideoUrl}
+                  onChange={setNewPostVideoUrl}
+                  showError={videoAttempted}
+                  disabled={videoSubmitting}
+                  previewTitle={newPostTitle}
+                  inputClassName="w-full bg-white/10 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 focus:border-accent outline-none transition-all placeholder:opacity-50"
+                />
+                <VideoTitleField
+                  value={newPostTitle}
+                  onChange={setNewPostTitle}
+                  showError={videoAttempted}
+                  disabled={videoSubmitting}
+                  inputClassName="w-full bg-white/10 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium focus:border-accent outline-none transition-all placeholder:font-normal placeholder:opacity-50"
+                />
+                <ContentTagFields
+                  hashtags={videoHashtags}
+                  onHashtagsChange={setVideoHashtags}
+                  route={videoRoute}
+                  onRouteChange={setVideoRoute}
+                  showErrors={videoAttempted}
+                  disabled={videoSubmitting}
+                  inputClassName="w-full bg-white/10 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium focus:border-accent outline-none transition-all placeholder:font-normal placeholder:opacity-50"
+                />
+                <div className="rounded-[14px] bg-white/8">
+                  <button
+                    type="button"
+                    onClick={() => setShowGroupsPanel((open) => !open)}
+                    aria-expanded={showGroupsPanel}
+                    className="w-full flex items-center justify-between gap-3 p-2.5 sm:p-4 text-left"
+                  >
+                    <span className="flex items-center gap-2 min-w-0 text-sm font-semibold opacity-80">
+                      {t('selectGroups')}
+                      {selectedGroupIds.length > 0 && (
+                        <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0">{selectedGroupIds.length}</span>
+                      )}
+                    </span>
+                    <ChevronDown size={16} className={cn('shrink-0 opacity-70 transition-transform', showGroupsPanel && 'rotate-180')} />
+                  </button>
+                  {showGroupsPanel && (
+                    <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
+                      <div className="flex items-center gap-2 rounded-[14px] bg-black/20 px-3 py-1 mb-3">
+                        <Search size={14} className="opacity-60 shrink-0" />
+                        <input
+                          type="text"
+                          placeholder={t('filterGroupsPlaceholder')}
+                          value={groupSearchQuery}
+                          onChange={(e) => setGroupSearchQuery(e.target.value)}
+                          className="w-full bg-transparent border-none text-sm focus:outline-none"
+                          style={{ color: editorColor.fg }}
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
+                        {allCommunityGroups
+                          .filter((group) => {
+                            const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter((term) => term.trim() !== '');
+                            if (searchTerms.length === 0) return true;
+                            const title = communityGroupDisplayName(group, language, t).toLowerCase();
+                            const groupName = group.name.toLowerCase();
+                            return searchTerms.every((term) => title.includes(term) || groupName.includes(term));
+                          })
+                          .map((group) => {
+                            const groupTitle = communityGroupDisplayName(group, language, t);
+                            return (
+                              <button
+                                key={group.id}
+                                type="button"
+                                onClick={() => {
+                                  if (selectedGroupIds.includes(group.id)) {
+                                    setSelectedGroupIds((prev) => prev.filter((id) => id !== group.id));
+                                  } else {
+                                    setSelectedGroupIds((prev) => [...prev, group.id]);
+                                  }
+                                }}
+                                className={cn(
+                                  'px-2.5 py-1 rounded-sm text-xs font-bold transition-all border flex items-center gap-1.5',
+                                  selectedGroupIds.includes(group.id)
+                                    ? 'bg-cta text-cta-foreground border-cta'
+                                    : 'bg-black/20 border-white/20',
+                                )}
+                              >
+                                {selectedGroupIds.includes(group.id) && <Check size={12} />}
+                                {groupTitle}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {postType === 'audio' ? (
+              <div className="space-y-3">
+                <p className="text-sm opacity-80">
+                  {t('voiceNotePostHint') || 'Grava uma nota de voz (até 2 minutos), o mesmo limite do chat do grupo.'}
+                </p>
+                <VoiceNoteComposer
+                  recorder={voice}
+                  isUploading={audioSubmitting}
+                  onIdleMic={() => { void voice.startRecording(); }}
+                  onSend={voice.audioBlob ? () => { void handleCreatePost(); } : undefined}
+                  labels={{
+                    deleteRecording: t('deleteRecording') || 'Eliminar',
+                    sendAudio: t('publish') || t('post') || 'Publicar',
+                    resume: t('resume') || 'Continuar',
+                    pause: t('pause') || 'Pausa',
+                    finishAndListen: t('finishAndListen') || 'Terminar',
+                    cancel: t('cancel') || 'Cancelar',
+                    recordAudio: t('recordAudioMessage') || 'Gravar áudio',
+                  }}
+                />
+                <textarea
+                  value={newPostContent}
+                  onChange={(e) => setNewPostContent(e.target.value)}
+                  placeholder={t('optionalCaption') || 'Legenda opcional…'}
+                  rows={3}
+                  className="w-full resize-none rounded-[14px] bg-white/10 px-3 py-2 outline-none"
+                  style={{ color: editorColor.fg }}
+                />
+              </div>
+            ) : postType === 'poll' ? (
+              <PollComposer
+                draft={pollDraft}
+                onDraftChange={setPollDraft}
+                disabled={createPollPostMutation.isPending}
+              />
+            ) : (
+              <RichTextEditor
+                content={newPostContent}
+                onChange={setNewPostContent}
+                placeholder={t('whatsOnYourMind')}
+                onEditorReady={setEditor}
+                hideToolbar
+                surfaceStyle={proseSurfaceStyle}
+                editorClassName="min-h-[50dvh] px-0 py-0"
+              />
+            )}
+
+            <div className="mt-6 rounded-[14px] bg-white/8">
+              <button
+                type="button"
+                onClick={() => setShowArticlePicker((open) => !open)}
+                aria-expanded={showArticlePicker}
+                className="w-full flex items-center justify-between gap-3 p-2.5 sm:p-4 text-left"
+              >
+                <span className="flex items-center gap-2 min-w-0 text-sm font-semibold opacity-80">
+                  <Link2 size={14} className="shrink-0" />
+                  <span className="truncate">{t('postReferenceLabel') || 'Referenciar um artigo'}</span>
+                  {referencedArticle && (
+                    <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0 truncate max-w-[140px]">
+                      {referencedArticle.title}
+                    </span>
+                  )}
+                </span>
+                <ChevronDown size={16} className={cn('shrink-0 opacity-70 transition-transform', showArticlePicker && 'rotate-180')} />
+              </button>
+              {showArticlePicker && (
+                <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
+                  {referencedArticle ? (
+                    <div className="flex items-center justify-between gap-2 rounded-[14px] bg-black/20 px-3 py-2">
+                      <span className="flex items-center gap-2 min-w-0 text-sm font-semibold">
+                        <BookOpen size={14} className="shrink-0" />
+                        <span className="truncate">{referencedArticle.title}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setReferencedArticle(null)}
+                        aria-label={t('remove') || 'Remover'}
+                        className="shrink-0 opacity-70"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2 rounded-[14px] bg-black/20 px-3 py-1">
+                        <Search size={14} className="opacity-60 shrink-0" />
+                        <input
+                          type="text"
+                          placeholder={t('searchArticlesPlaceholder') || 'Pesquisar artigo pelo título...'}
+                          value={articleQuery}
+                          onChange={(e) => setArticleQuery(e.target.value)}
+                          className="w-full bg-transparent border-none text-sm focus:outline-none"
+                          style={{ color: editorColor.fg }}
+                        />
+                        {articleSearchLoading && <Loader2 size={14} className="animate-spin opacity-60 shrink-0" />}
+                      </div>
+                      {articleResults.length > 0 && (
+                        <div className="mt-2 max-h-[160px] overflow-y-auto space-y-0.5">
+                          {articleResults.map((article) => (
+                            <button
+                              key={article.id}
+                              type="button"
+                              onClick={() => { setReferencedArticle(article); setArticleQuery(''); }}
+                              className="w-full flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold"
+                            >
+                              <BookOpen size={13} className="shrink-0" />
+                              <span className="truncate">{article.title}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="space-y-4">
+            <PostSlidesEditor
+              slides={newPostSlides}
+              onSlidesChange={setNewPostSlides}
+              activeKey={activeSlideKey}
+              onActiveKeyChange={setActiveSlideKey}
+              onEditorReady={setEditor}
+            >
+              <PostCoverEditor
+                image={coverImage}
+                title={newPostTitle}
+                onTitleChange={setNewPostTitle}
+                content={newPostContent}
+                onContentChange={setNewPostContent}
+                textAlign={newPostTextAlign}
+                onTextAlignChange={setNewPostTextAlign}
+                verticalAlign={newPostVerticalAlign}
+                onVerticalAlignChange={setNewPostVerticalAlign}
+                onEditorReady={setEditor}
+                onPickCover={() => setShowCoverPicker(true)}
+              />
+            </PostSlidesEditor>
+
+            <div className="notes-compose-cover-actions">
+              <button
+                type="button"
+                className="ui-pill ui-pill--primary ui-pill--keep-label"
+                onClick={() => setShowCoverPicker(true)}
+              >
+                <ImageIcon size={16} />
+                {t('composeCanvaCover') || t('chooseCover') || 'Capa Canva'}
+              </button>
+              <button
+                type="button"
+                className="ui-pill"
+                disabled={busy || (!hasWritableImageBody)}
+                onClick={() => { void handleCreatePost(); }}
+              >
+                {busy ? t('posting') : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : (t('composeSkipCover') || 'Publicar sem capa'))}
+                <Send size={16} />
+              </button>
+              {coverImage && (
+                <button
+                  type="button"
+                  className="ui-pill ui-pill--primary ui-pill--keep-label"
+                  disabled={busy}
+                  onClick={() => { void handleCreatePost(); }}
+                >
+                  {busy ? t('posting') : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))}
+                  <Send size={16} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {step === 'write' && showFormatBar && editor && postType !== 'audio' && postType !== 'poll' && (
+        <div className="notes-compose-format">
+          <RichTextToolbar editor={editor} />
+        </div>
+      )}
+
+      {step === 'write' && (
+        <footer className="notes-compose-dock">
+          <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
+            <button
+              type="button"
+              aria-pressed={showFormatBar}
+              title={t('editorText') || 'Aa'}
+              aria-label={t('editorText') || 'Aa'}
+              onClick={() => { setShowFormatBar((o) => !o); setShowMoreMenu(false); setShowTypeMenu(false); }}
+            >
+              <Type size={18} />
+            </button>
+            <button
+              type="button"
+              title={t('bulletList') || 'Lista'}
+              aria-label={t('bulletList') || 'Lista'}
+              disabled={!editor}
+              onClick={() => editor?.chain().focus().toggleBulletList().run()}
+            >
+              <ListChecks size={18} />
+            </button>
+            <button
+              type="button"
+              title={t('insertTable') || 'Tabela'}
+              aria-label={t('insertTable') || 'Tabela'}
+              disabled={!editor}
+              onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}
+            >
+              <TableIcon size={18} />
+            </button>
+            <button
+              type="button"
+              title={t('postReferenceLabel') || 'Anexar'}
+              aria-label={t('postReferenceLabel') || 'Anexar'}
+              onClick={() => { setShowArticlePicker(true); setShowMoreMenu(false); }}
+            >
+              <Paperclip size={18} />
+            </button>
+            <button
+              type="button"
+              title="Aa"
+              aria-label="Aa"
+              aria-pressed={showFormatBar}
+              onClick={() => { setShowFormatBar((o) => !o); setShowMoreMenu(false); }}
+            >
+              <ALargeSmall size={18} />
+            </button>
+          </div>
+          {!editingPostId && (
+            <div className="relative">
+              <button
+                type="button"
+                className="notes-compose-fab"
+                aria-label={t('createPost') || 'Tipo'}
+                aria-expanded={showTypeMenu}
+                onClick={() => { setShowTypeMenu((o) => !o); setShowMoreMenu(false); setShowFormatBar(false); }}
+              >
+                <SquarePen size={18} />
+              </button>
+              {showTypeMenu && (
+                <div className="notes-compose-menu" style={{ top: 'auto', bottom: '52px', right: 0, left: 'auto' }} role="menu">
+                  {([
+                    ['image', ImageIcon, t('photo')],
+                    ['video', Video, t('video')],
+                    ['poll', BarChart3, t('poll') || 'Sondagem'],
+                    ['audio', Mic, t('catAudio') || 'Áudio'],
+                  ] as const).map(([id, Icon, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-pressed={postType === id}
+                      className="w-full flex items-center gap-2 rounded-sm px-2 py-2 text-left text-sm font-semibold"
+                      onClick={() => { setPostType(id); setShowTypeMenu(false); }}
+                    >
+                      <Icon size={16} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </footer>
+      )}
 
       <CanvasPicker
         open={showCoverPicker}
@@ -907,7 +1003,6 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
         onClose={() => setShowCoverPicker(false)}
         frame="post"
       />
-    </div>,
-    document.body,
+    </div>
   );
 }
