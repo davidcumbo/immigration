@@ -11,7 +11,7 @@ import {
   Ban,
   Bookmark,
   Forward,
-  CornerUpLeft,
+  Reply,
   Copy,
   X,
   Calendar,
@@ -1855,7 +1855,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'reply',
                                   label: t('replyTitle') || t('reply') || 'Responder',
-                                  icon: <CornerUpLeft size={22} strokeWidth={2} />,
+                                  icon: <Reply size={22} strokeWidth={2} />,
                                   onClick: () => {
                                     setReplyingTo(msg);
                                     setActiveMessageActionsId(null);

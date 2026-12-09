@@ -48,9 +48,9 @@ import {
   Mic,
   Send,
   Trash2,
-  CornerUpLeft,
   Reply,
   Forward,
+  UserRound,
   Copy,
   X,
   Shield,
@@ -2924,7 +2924,7 @@ export function ChatGroupPage() {
                               {
                                 key: 'reply',
                                 label: t('reply'),
-                                icon: <CornerUpLeft size={22} strokeWidth={2} />,
+                                icon: <Reply size={22} strokeWidth={2} />,
                                 onClick: () => {
                                   setReplyingTo(msg);
                                   setActiveMessageMenuId(null);
@@ -2935,7 +2935,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'reply-private',
                                 label: t('replyPrivately') || 'Responder em privado',
-                                icon: <UserPlus size={22} strokeWidth={2} />,
+                                icon: <UserRound size={22} strokeWidth={2} />,
                                 onClick: () => {
                                   setActiveMessageMenuId(null);
                                   navigate(`/messages?user=${encodeURIComponent(msg.senderId)}`);
