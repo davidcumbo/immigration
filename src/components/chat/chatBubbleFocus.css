@@ -74,7 +74,7 @@
   border-bottom-right-radius: 10px 16px;
   transform: skewX(-36deg);
   transform-origin: bottom right;
-  filter: brightness(1.12);
+  filter: brightness(1.2);
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
@@ -84,7 +84,7 @@
   border-bottom-left-radius: 10px 16px;
   transform: skewX(36deg);
   transform-origin: bottom left;
-  filter: brightness(1.04);
+  filter: brightness(1.08);
 }
 
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
@@ -100,7 +100,7 @@
   background: var(--imsg-in, #262629);
   transform: rotate(-28deg);
   transform-origin: bottom right;
-  filter: brightness(1.14);
+  filter: brightness(1.22);
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::after {
@@ -109,7 +109,7 @@
   background: var(--imsg-out, var(--color-accent, #1d9bf0));
   transform: rotate(28deg);
   transform-origin: bottom left;
-  filter: brightness(1.05);
+  filter: brightness(1.1);
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
