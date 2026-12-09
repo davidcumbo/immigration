@@ -15,21 +15,21 @@
   --cf-w: 80px;
   --cf-h: 80px;
   --cf-r: 50%;
-  --cf-gap: 12px;
+  /* Even chip pitch on the black band (reference live-story row). */
+  --cf-gap: 14px;
   /* Tight under the disc so the tile still fits the original 140 / 172 band. */
-  --cf-label-gap: 4px;
-  --cf-label-h: 14px;
-  /* Live-story ring on the strip tiles (index.css `.avatar-story-ring` defaults). */
-  --story-ring-width: 2.5px;
+  --cf-label-gap: 6px;
+  --cf-label-h: 15px;
+  /* Thin colourful rim + black gap (index.css `.avatar-story-ring`). */
+  --story-ring-width: 2px;
   --story-ring-gap: 2px;
-  /* The band under the strip is white: light glass for the mouse arrows (same as surface.css
-     light :root). Labels under avatars are dark on that band. */
-  --ui-glass-bg: rgba(246, 246, 248, 0.78);
-  --ui-glass-border: rgba(0, 0, 0, 0.08);
-  --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.9), inset 0 -1px 0.5px rgba(0, 0, 0, 0.04);
-  --ui-glass-lift-sm: 0 2px 8px rgba(0, 0, 0, 0.1);
-  --color-border: #d7dadc;
-  --color-muted-foreground: #818384;
+  /* Dark glass for the mouse arrows over the black band. */
+  --ui-glass-bg: rgba(28, 28, 30, 0.78);
+  --ui-glass-border: rgba(255, 255, 255, 0.14);
+  --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.2), inset 0 -1px 0.5px rgba(0, 0, 0, 0.35);
+  --ui-glass-lift-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --color-border: rgba(255, 255, 255, 0.18);
+  --color-muted-foreground: rgba(255, 255, 255, 0.55);
   position: relative;
   /* Its own stacking context: the cards' z-indexes stay inside the strip, under the fixed
      header and bottom bar (z-50) and the feed's sticky mode bar (z-20). */
@@ -38,10 +38,11 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  justify-content: center;
   width: 100%;
   height: 100%;
   outline: none;
-  color: #0f1419;
+  color: #ffffff;
 }
 /* Tailwind's own `sm` query, in its own unit (rem), so the band's sm: height and the cards
    switch at exactly the same width whatever the browser's font size. */
@@ -64,12 +65,13 @@
   flex: 1 1 auto;
   flex-direction: row;
   flex-wrap: nowrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: flex-start;
   gap: var(--cf-gap);
   width: 100%;
   min-height: calc(var(--cf-h) + var(--cf-label-gap) + var(--cf-label-h));
-  padding: 0 4px;
+  /* Small left inset — first chip sits slightly in from the edge, as on the reference row. */
+  padding: 0 12px;
   box-sizing: border-box;
   overflow-x: auto;
   overflow-y: hidden;
@@ -110,12 +112,24 @@
   height: var(--cf-h);
   flex: 0 0 auto;
   box-sizing: border-box;
-  /* Gap plate matches the white stories band (not the page canvas). */
-  --color-background: #ffffff;
+  /* Black gap plate between rim and photo (reference live-story contour). */
+  --color-background: #000000;
 }
 :is(#root, body) .cf-avatar .avatar-story-ring-gap,
 :is(#root, body) .cf-avatar .avatar-story-ring-face {
-  background: #ffffff;
+  background: #000000;
+}
+/* Unseen rim: purple → magenta → orange → yellow (same stops as Avatar rings). */
+:is(#root, body) .cf-avatar.avatar-story-ring--unseen::before {
+  background: conic-gradient(
+    from 200deg,
+    #feda77 0deg,
+    #f58529 55deg,
+    #dd2a7b 130deg,
+    #8134af 200deg,
+    #515bd4 270deg,
+    #feda77 360deg
+  );
 }
 /* Sponsored strip card: accent rim instead of the unseen gradient. */
 :is(#root, body) .cf-avatar--sponsored {
@@ -145,7 +159,7 @@
 }
 :is(#root, body) .cf-photo[data-loaded="true"] { opacity: 1; }
 
-/* Username under the ring — ellipsis truncation, centred, dark on the white band. */
+/* Username under the ring — ellipsis truncation, centred, white on the black band. */
 :is(#root, body) .cf-label {
   display: block;
   box-sizing: border-box;
@@ -153,10 +167,10 @@
   max-width: 100%;
   height: var(--cf-label-h);
   margin: var(--cf-label-gap) 0 0;
-  padding: 0 2px;
+  padding: 0 1px;
   overflow: hidden;
-  color: #0f1419;
-  font-size: 11px;
+  color: #ffffff;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.01em;
   line-height: var(--cf-label-h);
@@ -167,7 +181,7 @@
   transition: opacity 180ms ease-out;
 }
 @media (width >= 40rem) {
-  :is(#root, body) .cf-label { font-size: 12px; }
+  :is(#root, body) .cf-label { font-size: 13px; }
 }
 /* ── Side arrows: a mouse's way through the strip, shown only while it hovers the strip ──── */
 :is(#root, body) .cf-arrow {
@@ -183,7 +197,7 @@
   padding: 0;
   border: 1px solid var(--ui-glass-border);
   border-radius: 999px;
-  color: #0f1419;
+  color: #ffffff;
   background: var(--ui-glass-bg);
   box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
@@ -197,7 +211,7 @@
 :is(#root, body) .cf-arrow--prev { left: 10px; }
 :is(#root, body) .cf-arrow--next { right: 10px; }
 :is(#root, body) .cf-arrow svg { width: 16px; height: 16px; }
-:is(#root, body) .cf-arrow:hover { background: rgba(255, 255, 255, 0.95); }
+:is(#root, body) .cf-arrow:hover { background: rgba(48, 48, 50, 0.95); }
 :is(#root, body) .cf-arrow:active { transform: translateY(-50%) scale(0.94); }
 @media (hover: hover) and (pointer: fine) {
   :is(#root, body) .cf-arrow { display: grid; }
@@ -226,7 +240,7 @@
   height: var(--cf-h);
   flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--color-surface-2, #e7e9ea);
+  background: #1a1a1a;
 }
 :is(#root, body) .cf-skeleton .cf-card::after {
   content: "";
@@ -235,8 +249,8 @@
   height: 8px;
   margin-top: var(--cf-label-gap);
   border-radius: 4px;
-  background: var(--color-surface-2, #e7e9ea);
-  opacity: 0.85;
+  background: #2a2a2a;
+  opacity: 0.9;
 }
 
 /* The column the strip sits in (HomeFeedShell's StoriesStripFrame): the cards are clipped at
