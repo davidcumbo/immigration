@@ -10,10 +10,14 @@
 
 import { containedMediaLayout } from './ReflectiveMediaWash';
 
-/** Letterbox edge-mirror look — must stay identical in DOM wash and canvas export. */
+/**
+ * Letterbox edge-mirror look — DOM CSS blur at story-card CSS pixels.
+ * Canvas export scales this up (see `storyMirrorExportBlurPx`) so a 1080-wide bake
+ * still reads as soft as the live editor after the phone shrinks it.
+ */
 export const STORY_LETTERBOX_MIRROR = {
-  blurPx: 12,
-  brightness: 0.82,
+  blurPx: 28,
+  brightness: 0.78,
   saturate: 1.25,
 } as const;
 
@@ -24,6 +28,19 @@ export const STORY_PILLARBOX_WASH = {
   saturate: 1.25,
   veil: 'rgba(0, 0, 0, 0.3)',
 } as const;
+
+/** CSS width the live story card is authored against (phone column). */
+export const STORY_MIRROR_EXPORT_CSS_WIDTH = 390;
+
+/** Canvas blur that matches `cssBlurPx` once the export is shown at `cssWidth`. */
+export function storyMirrorExportBlurPx(
+  cssBlurPx: number,
+  exportWidth: number,
+  cssWidth: number = STORY_MIRROR_EXPORT_CSS_WIDTH,
+): number {
+  if (!(cssBlurPx > 0 && exportWidth > 0 && cssWidth > 0)) return Math.max(0, cssBlurPx);
+  return Math.max(1, Math.round(cssBlurPx * (exportWidth / cssWidth)));
+}
 
 function drawCover(
   context: CanvasRenderingContext2D,
@@ -50,7 +67,8 @@ export function paintStoryReflectiveWash(
   const layout = containedMediaLayout(width, height, img.naturalWidth, img.naturalHeight);
   if (layout.letterbox && layout.height > 0) {
     const { blurPx, brightness, saturate } = STORY_LETTERBOX_MIRROR;
-    const filter = `blur(${blurPx}px) brightness(${brightness}) saturate(${saturate})`;
+    const exportBlur = storyMirrorExportBlurPx(blurPx, width);
+    const filter = `blur(${exportBlur}px) brightness(${brightness}) saturate(${saturate})`;
     const topGap = layout.top;
     const bottomGap = Math.max(0, height - layout.top - layout.height);
 
@@ -84,8 +102,9 @@ export function paintStoryReflectiveWash(
   }
 
   const { blurPx, brightness, saturate, veil } = STORY_PILLARBOX_WASH;
+  const exportBlur = storyMirrorExportBlurPx(blurPx, width);
   context.save();
-  context.filter = `blur(${blurPx}px) brightness(${brightness}) saturate(${saturate})`;
+  context.filter = `blur(${exportBlur}px) brightness(${brightness}) saturate(${saturate})`;
   drawCover(context, img, width, height);
   context.restore();
   context.fillStyle = veil;

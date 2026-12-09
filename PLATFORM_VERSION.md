@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.387** |
-| **Name** | **Read-replica status sees Frankfurt pooler** |
+| **Version** | **1.0.389** |
+| **Name** | **Story mirror: live wash matches editor** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.389 — Story mirror: live wash matches editor
+
+- Photo stories without on-photo text keep natural aspect (`prepareImageForUpload`) — no baked 9:16 reflective JPEG
+- Editor and viewer both apply live `ReflectiveMediaWash` on the same pixels
+- Softer letterbox mirror; canvas export scales blur so text-baked stories stay soft on phone
 
 ## 1.0.387 — Read-replica status sees Frankfurt pooler
 

@@ -9,6 +9,7 @@ import {
   type PreparedStoryVideo,
 } from '../lib/storyVideoUpload';
 import { enqueueStoryPublish } from '../lib/publishQueue/engine';
+import { prepareImageForUpload } from '../lib/imageCompression';
 import { checkPickedImage, type PickedImageProblem } from '../lib/storage';
 import { containsDisallowedTextControls } from '../lib/textSecurity';
 import {
@@ -134,9 +135,11 @@ function pollHasContent(draft: PollDraft): boolean {
  *
  * What is stored, per kind — every surface outside the two viewers only ever shows `media_url`
  * as a picture, and that invariant is kept:
- *   PHOTO, no text  — the file as picked, straight to R2's `stories/` prefix (unchanged).
- *   PHOTO with text — the photo and the text painted into one 1080×1920 image, so the text
- *                     is in every thumbnail as well as the story.
+ *   PHOTO, no text  — natural-aspect re-encode (`prepareImageForUpload`) only. Never bake a
+ *                     9:16 reflective frame into the file — editor and viewer both apply the
+ *                     live `ReflectiveMediaWash` on the same pixels (owner 2026-12-09).
+ *   PHOTO with text — the photo and the text painted into one 1080×1920 image (wash + contain
+ *                     + overlays), so the text is in every thumbnail as well as the story.
  *   CANVAS          — the same: the library photo (or the dark gradient) with the author's text,
  *                     painted to one image and stored as an ordinary photo story.
  *   VIDEO           — the Shorts pipeline (resumable upload, server-side probe, publish). The
@@ -683,6 +686,25 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
           thumbnailFrom: sourceFile,
           prepare: async ({ signal }) => {
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            // No on-photo text → keep natural aspect so the viewer’s live wash matches the editor.
+            // Baking a 9:16 reflective JPEG made mirrors part of the sharp layer (crisp upside-down
+            // banners) while the editor still washed the original.
+            if (!hasStoryText(slideOverlays)) {
+              const prepared = await prepareImageForUpload(
+                sourceFile,
+                sourceFile.name || 'story.jpg',
+                'standard',
+              );
+              if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+              const main = prepared.file instanceof File
+                ? prepared.file
+                : new File([prepared.file], prepared.name, {
+                  type: prepared.file.type || 'image/jpeg',
+                });
+              const paintedOk = await checkPickedImage(main);
+              if (paintedOk) throw new Error(undecodable);
+              return { main };
+            }
             const src = URL.createObjectURL(sourceFile);
             try {
               const main = await paintPhoto({ src, overlays: slideOverlays });

@@ -58,7 +58,7 @@ describe('StoryLightbox chrome over mirror', () => {
     expect(wash).toContain('origin-top');
     expect(wash).toContain('origin-bottom');
     expect(wash).toContain('letterbox');
-    expect(wash).toContain('blur-[12px]');
+    expect(wash).toContain('blur-[28px]');
   });
 
   it('keeps frosted cover fill for non-letterbox leftover (no vertical mirror)', () => {
