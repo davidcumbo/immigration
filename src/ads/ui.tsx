@@ -408,7 +408,18 @@ export function AdPreview({ creative, advertiser, compact = false }: { creative:
       {!compact && creative.primary_text && <p className="whitespace-pre-line px-3 pb-2 text-sm text-ads-text-2">{creative.primary_text}</p>}
       <div className="relative aspect-[1.91/1] w-full bg-ads-surface-2">
         {video && !compact
-          ? <video src={video} poster={src} controls muted playsInline preload="none" className="h-full w-full bg-black object-contain" />
+          ? (
+            // Width-first contain — avoid fill+contain collapse on Safari for landscape creatives.
+            <video
+              src={video}
+              poster={src}
+              controls
+              muted
+              playsInline
+              preload="none"
+              className="absolute inset-x-0 top-1/2 h-auto max-h-full w-full -translate-y-1/2 bg-black object-contain"
+            />
+          )
           : src ? <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" /> : null}
         {video && compact && <VideoBadge className="absolute left-2 top-2" />}
       </div>
