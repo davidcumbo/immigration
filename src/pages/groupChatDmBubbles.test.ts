@@ -38,7 +38,8 @@ describe('group chat DM bubbles', () => {
     expect(PAGE).not.toContain('ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-fix');
     expect(FOCUS_MENU).toContain('imsg-react-bar');
     expect(FOCUS_MENU).toContain('imsg-react-bar__more');
-    expect(FOCUS_MENU).toContain('CHROME_OVERSHOOT');
+    expect(FOCUS_MENU).toContain('FRAME_INSET');
+    expect(FOCUS_MENU).toContain('--imsg-focus-dx');
     expect(FOCUS_MENU).toContain('imsg-msg-menu');
     expect(PAGE).toContain('onMoreReactions');
     expect(PAGE).toContain("key: 'more'");
