@@ -232,6 +232,8 @@
 .imsg-messages {
   flex: 1;
   min-height: 0;
+  /* Same solid as the curl bite — every chat canvas must match --imsg-bg. */
+  background: var(--imsg-bg);
   overflow-x: hidden;
   overflow-x: clip;
   overflow-y: auto;
@@ -270,7 +272,8 @@
 
 /* The tail: only on the LAST bubble of a run, as Messages draws it — a curl at the bottom
    corner nearest the screen edge. Two pieces: a coloured wedge, and a page-coloured bite that
-   carves it into a curl. The bite needs a SOLID page colour, which is why --imsg-bg exists. */
+   carves it into a curl. The bite MUST equal the chat canvas (--imsg-bg) in EVERY chat
+   (DM, support, group topic): a mismatched bite reads as a white/black triangle on the curl. */
 .imsg-bubble[data-tail='true']::before,
 .imsg-bubble[data-tail='true']::after { content: ''; position: absolute; bottom: 0; height: 20px; }
 .imsg-line--in .imsg-bubble[data-tail='true']::before { left: -7px; width: 20px; background: var(--imsg-in); border-bottom-right-radius: 16px 14px; }
