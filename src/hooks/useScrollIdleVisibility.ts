@@ -6,8 +6,11 @@ import { useSyncExternalStore } from 'react';
  * returns when the reader pauses (owner: aparecer quando parar de fazer scrolling).
  *
  * One shared listener — same pattern as useHeaderScrollVisibility — so every reader agrees.
+ *
+ * Scroll alone is not enough on phones: momentum gaps and document-targeted scroll events
+ * would leave the bar stuck. Touch/wheel also hide it; idle only after the gesture settles.
  */
-const IDLE_MS = 140;
+export const SCROLL_IDLE_MS = 320;
 const TOP_SHOW_Y = 80;
 
 let visible = true;
@@ -26,8 +29,13 @@ function clearIdle() {
   idleTimer = null;
 }
 
-function onScroll() {
-  const currentY = window.scrollY;
+function readScrollY(): number {
+  return window.scrollY || document.documentElement.scrollTop || 0;
+}
+
+/** Hide while past the top; schedule a smooth return once motion stops. */
+function bumpFromMotion() {
+  const currentY = readScrollY();
   if (currentY < TOP_SHOW_Y) {
     clearIdle();
     setVisible(true);
@@ -38,18 +46,26 @@ function onScroll() {
   idleTimer = setTimeout(() => {
     idleTimer = null;
     setVisible(true);
-  }, IDLE_MS);
+  }, SCROLL_IDLE_MS);
 }
 
 function subscribe(read: () => void): () => void {
   if (readers.size === 0) {
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const opts: AddEventListenerOptions = { passive: true, capture: true };
+    window.addEventListener('scroll', bumpFromMotion, opts);
+    document.addEventListener('scroll', bumpFromMotion, opts);
+    window.addEventListener('wheel', bumpFromMotion, opts);
+    window.addEventListener('touchmove', bumpFromMotion, opts);
   }
   readers.add(read);
   return () => {
     readers.delete(read);
     if (readers.size === 0) {
-      window.removeEventListener('scroll', onScroll);
+      const opts: AddEventListenerOptions = { capture: true };
+      window.removeEventListener('scroll', bumpFromMotion, opts);
+      document.removeEventListener('scroll', bumpFromMotion, opts);
+      window.removeEventListener('wheel', bumpFromMotion, opts);
+      window.removeEventListener('touchmove', bumpFromMotion, opts);
       clearIdle();
       visible = true;
     }

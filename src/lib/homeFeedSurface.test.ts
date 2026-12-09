@@ -82,6 +82,7 @@ describe('one Home shape before and after the data', () => {
   const SHELL = readSource('src/components/HomeFeedShell.tsx');
   const COVERFLOW = readSource('src/components/StoriesCoverflow.tsx');
   const CSS = readSource('src/components/ui/coverflowGallery.css');
+  const IDLE = readSource('src/hooks/useScrollIdleVisibility.ts');
 
   it('the feed builds its columns from the same layout the shell draws', () => {
     for (const part of ['stage', 'sheet', 'sheetTop', 'page', 'grid', 'column', 'columnInner', 'modeBar', 'modeBarRow', 'list', 'listInner', 'rail', 'railCard']) {
@@ -123,8 +124,12 @@ describe('one Home shape before and after the data', () => {
     expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*box-shadow:\s*0\s+-8px\s+28px/);
     expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*overflow:\s*visible/);
     expect(CSS).toContain('home-feed-sheet-top--away');
+    expect(CSS).toMatch(/\.home-feed-sheet-top\.home-feed-sheet-top--away[\s\S]*?translateY\(calc\(-100%/);
     expect(FEED).toContain('useScrollIdleVisibility');
     expect(FEED).toContain('home-feed-sheet-top--away');
+    // Hide on scroll / soft return on idle is wired in the shared hook.
+    expect(IDLE).toContain('touchmove');
+    expect(IDLE).toContain('SCROLL_IDLE_MS');
     // Continuous black under the bar (no nest overlay).
     expect(CSS).toMatch(/\.home-feed-page[\s\S]*?margin-top:\s*0/);
     expect(CSS).not.toMatch(/\.home-feed-page[\s\S]*?margin-top:\s*calc\(-1 \* var\(--home-sheet-radius\)\)/);
