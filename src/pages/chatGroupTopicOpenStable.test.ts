@@ -14,8 +14,13 @@ describe('topic chat opens stably', () => {
     expect(page).not.toContain('GROUP_TOPIC_OPEN_BURSTS');
   });
 
+  it('clears the previous topic before painting the newest window', () => {
+    expect(page).toContain('setMessages([])');
+    expect(page).toMatch(/setMessages\(\[\]\);[\s\S]*void fetchMessages\(\)/);
+  });
+
   it('pins to the newest message without a perpetual cover rAF loop', () => {
-    expect(page).toContain('scrollRef.current.scrollTop = scrollRef.current.scrollHeight');
+    expect(page).toContain('node.scrollTop = node.scrollHeight');
     expect(page).toContain('ResizeObserver');
     expect(page).not.toMatch(/frame = requestAnimationFrame\(apply\)/);
   });

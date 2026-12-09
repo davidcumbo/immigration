@@ -844,8 +844,16 @@ export function ChatGroupPage() {
   }, [id]);
 
   // The one thing that DOES change with the topic: which messages are on screen.
+  // Clear immediately so the previous topic's bubbles do not flash while the
+  // newest window loads — that flash read as "cards jumping" on open.
   useEffect(() => {
-    if (id) fetchMessages();
+    if (!id) return;
+    setMessages([]);
+    setGroupMessageCursor(null);
+    setHasMoreGroupMessages(false);
+    groupMessageCursorRef.current = null;
+    hasMoreGroupMessagesRef.current = false;
+    void fetchMessages();
   }, [id, currentTopicId]);
 
   // The channel above auto-reconnects its own socket after a drop, but a message or topic
@@ -1810,9 +1818,15 @@ export function ChatGroupPage() {
       suppressGroupAutoScrollRef.current = false;
       return;
     }
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    const pinToNewest = () => {
+      const node = scrollRef.current;
+      if (node) node.scrollTop = node.scrollHeight;
+    };
+    pinToNewest();
+    // Second paint: bubbles may still be measuring after the first setMessages.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(pinToNewest);
+    });
   }, [messages]);
 
   /**
