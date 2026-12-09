@@ -152,7 +152,10 @@ describe('one Home shape before and after the data', () => {
     expect(SHELL).not.toMatch(/home-stories-band[^"]*bg-black/);
     expect(SHELL).not.toMatch(/home-stories-band[^"]*bg-white/);
     const INDEX = readSource('src/index.css');
-    expect(INDEX).toMatch(/\.home-stories-band\s*\{[\s\S]*?var\(--color-surface-2\)/);
+    // Escuro = loaded blue, Claro = white-gray, Rosa = pink (owner).
+    expect(INDEX).toMatch(/\.home-stories-band\s*\{[\s\S]*?--home-stories-band-bg:\s*#0B2F6B/);
+    expect(INDEX).toMatch(/\[data-theme="light"\] \.home-stories-band\s*\{[\s\S]*?--home-stories-band-bg:\s*#E9E9E6/);
+    expect(INDEX).toMatch(/\[data-mode="pink"\] \.home-stories-band\s*\{[\s\S]*?--home-stories-band-bg:\s*#F5A8C8/);
     expect(INDEX).toMatch(/\.home-stories-band\s*\{[\s\S]*?inset 0 -1px 0/);
   });
 
