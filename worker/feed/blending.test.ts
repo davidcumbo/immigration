@@ -7,7 +7,7 @@ describe('blendFeedPage', () => {
   it('puts the story tray first, then follows the home/fyp/ad/short pattern', () => {
     const page = blendFeedPage({
       storyIds: [id(1), id(2)],
-      homeIds: [id(10), id(11), id(12), id(13), id(14)],
+      homeIds: [id(10), id(11), id(12), id(13), id(14), id(15), id(16), id(17)],
       fypIds: [id(20), id(21)],
       shortIds: [id(30), id(31)],
       adIds: [id(40)],
@@ -16,8 +16,7 @@ describe('blendFeedPage', () => {
     expect(page[0]).toEqual({ kind: 'story_tray', storyIds: [id(1), id(2)] });
     const rest = page.slice(1);
     expect(rest).toHaveLength(10);
-    expect(rest.map((item, index) => (item.kind === 'story_tray' ? null : [BLEND_PATTERN[index], item.kind]))
-      .every((pair) => pair && pair[0] === pair[1])).toBe(true);
+    expect(rest.map((item) => item.kind)).toEqual([...BLEND_PATTERN]);
   });
 
   it('fills from FYP + fallback when home is empty (cold start)', () => {

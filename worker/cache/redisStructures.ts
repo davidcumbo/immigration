@@ -99,6 +99,10 @@ export type PostDataFields = {
   views_count?: string;
   topics?: string;
   created_at?: string;
+  /** Whisper / media transcript for Level-2 keyword classify. */
+  transcript?: string;
+  /** Rolling 1h comment count string — viral exception for age gate. */
+  comments_last_hour?: string;
 };
 
 /**
@@ -398,6 +402,7 @@ export async function seenCount(env: RedisEnv, viewerId: string, entityId: strin
 const POST_DATA_FIELDS = [
   'author_id', 'caption', 'media_url', 'media_type', 'type',
   'likes_count', 'comments_count', 'views_count', 'topics', 'created_at',
+  'transcript', 'comments_last_hour',
 ] as const;
 
 /** Write hydration HASH (strings only). Returns false when Redis is off/down. */
