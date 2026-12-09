@@ -86,6 +86,7 @@ export function ChatBubbleFocusMenu({
     const clearShift = () => {
       if (!line) return;
       line.style.removeProperty('--imsg-focus-dx');
+      line.style.removeProperty('--imsg-focus-dy');
     };
 
     /* Pin every messages scroller inside the chat frame — overflow alone is not
@@ -122,9 +123,13 @@ export function ChatBubbleFocusMenu({
       ) as HTMLElement | null;
       if (!bubble || !line) return;
 
+      /* Measure the real card at rest, then seat it under the chrome slot. */
       line.style.setProperty('--imsg-focus-dx', '0px');
+      line.style.setProperty('--imsg-focus-dy', '0px');
       const fr = frame.getBoundingClientRect();
       const br = bubble.getBoundingClientRect();
+      const naturalTop = br.top - fr.top;
+      const naturalLeft = br.left - fr.left;
 
       /* Left-aligned stepped stack: pill may run farther right than the bubble. */
       const maxWidth = Math.max(120, fr.width - FRAME_INSET - RIGHT_INSET);
@@ -140,18 +145,14 @@ export function ChatBubbleFocusMenu({
         chromeLeft = Math.max(0, fr.width - chromeWidth - RIGHT_INSET);
       }
 
-      /* Seat the bubble left-aligned under the pill (reference stepped stack). */
-      const bubbleLeft = br.left - fr.left;
-      const dx = chromeLeft - bubbleLeft;
-      line.style.setProperty('--imsg-focus-dx', `${dx}px`);
-
       const menuEstimate = Math.max(180, actions.length * 42 + 12);
       const stackH =
         (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0) +
         br.height +
         BUBBLE_TO_MENU_GAP +
         menuEstimate;
-      let top = br.top - fr.top;
+      /* Slot top in frame coords — the real bubble must land here (dx + dy). */
+      let top = naturalTop;
       const chromeTop = top - (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
       if (chromeTop < FRAME_INSET) {
         top = FRAME_INSET + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
@@ -161,6 +162,12 @@ export function ChatBubbleFocusMenu({
           fr.height - FRAME_INSET - stackH + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0),
         );
       }
+
+      /* Move the real card with the stack so the menu never covers it. */
+      const dx = chromeLeft - naturalLeft;
+      const dy = top - naturalTop;
+      line.style.setProperty('--imsg-focus-dx', `${dx}px`);
+      line.style.setProperty('--imsg-focus-dy', `${dy}px`);
 
       setBox({
         top,

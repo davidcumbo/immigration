@@ -12,8 +12,8 @@
   position: relative;
   /* Above the dim (50), below the options chrome (60) — never cover the menu. */
   z-index: 55;
-  /* Shift with the focus chrome so the real bubble seats under the stack. */
-  transform: translateX(var(--imsg-focus-dx, 0px));
+  /* Seat the real card in the chrome slot (X + Y) so pill / bubble / menu stay stacked. */
+  transform: translate(var(--imsg-focus-dx, 0px), var(--imsg-focus-dy, 0px));
   will-change: transform;
   /*
    * Pass hits through to the dim: the elevated bubble must not drag the
@@ -42,6 +42,15 @@
 .imsg-line--focus .imsg-stack,
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
   overflow: visible;
+}
+
+/*
+ * Page-bite under the dim: idle --imsg-bg is white in Claro / light looks, so the
+ * curl's ::after reads as a detached white shard on the dark frosted canvas.
+ * Only the bite colour follows the dim — the wedge and card stay the real idle card.
+ */
+.imsg-line--focus .imsg-bubble[data-tail='true']::after {
+  background: #000000;
 }
 
 /*
