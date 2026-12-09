@@ -14,6 +14,14 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
     expect(PANFILO_CV_PROTOCOL_TRIP_AGENT).toContain('get_talent_profile');
   });
 
+  it('forbids narrating profile loads or inventing a Carregando status panel', () => {
+    expect(PANFILO_CV_PROTOCOL).toMatch(/em silêncio|NUNCA digas.*carregar/i);
+    expect(PANFILO_CV_PROTOCOL).toMatch(/Carregando/);
+    expect(PANFILO_CV_PROTOCOL).toMatch(/direto à resolução|próximo passo/);
+    expect(PANFILO_CV_PROTOCOL_TRIP_AGENT).toMatch(/silently|never tell them you are loading/i);
+    expect(PANFILO_CV_PROTOCOL_TRIP_AGENT).toMatch(/go straight/i);
+  });
+
   it('is embedded in discovery (and thus the panel) system prompts', () => {
     const discovery = buildDiscoveryFastSystemPrompt({
       language: 'pt',

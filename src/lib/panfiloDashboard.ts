@@ -46,8 +46,9 @@ export const DASHBOARD_PROMPT_VERSION = 'dashboard@4';
  * @20: Tipos de CV (abordagem + estilo visual); sugerir à vaga via list_cv_types / suggest_cv_type.
  * @21: Modelos internacionais (Europass, americano, russo, chinês, japonês, canadiano, brasileiro, …).
  * @22: CV launch protocol on the server (short user ask; full tool protocol in system prompt).
+ * @23: CV asks never narrate profile loading to the member.
  */
-export const PANEL_PROMPT_VERSION = 'panel@22';
+export const PANEL_PROMPT_VERSION = 'panel@23';
 
 export function getDashboardOpening(language: string): string {
   if (language === 'en') {

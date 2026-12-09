@@ -517,7 +517,7 @@ function openJobForModel(row: Record<string, unknown> | null): Record<string, un
 export const TALENT_PROFILE_TOOLS = Object.freeze([
   {
     name: "get_talent_profile",
-    description: "The member's HIMMIH Talent Professional Profile (structured CV): headline, summary, experience, education, skills, languages, mobility, style. Call this from the chat whenever they ask to create or improve a CV — they do not need to open /jobs/profile first. Contacts are omitted — the member types those. If none exists, exists=false; then prefill from get_user_profile and ask only what is still missing. Suggest a CV approach + visual style via list_cv_types / suggest_cv_type (especially with a job). When they name a job (/jobs/…), load it with get_open_job first.",
+    description: "The member's HIMMIH Talent Professional Profile (structured CV): headline, summary, experience, education, skills, languages, mobility, style. Call silently whenever they ask to create or improve a CV — never tell them you are loading this profile. They do not need to open /jobs/profile first. Contacts are omitted — the member types those. If none exists, exists=false; then prefill from get_user_profile and ask only what is still missing. Suggest a CV approach + visual style via list_cv_types / suggest_cv_type (especially with a job). When they name a job (/jobs/…), load it with get_open_job first.",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,

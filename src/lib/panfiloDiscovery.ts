@@ -195,8 +195,9 @@ export interface DiscoveryPromptInput {
  * @17: Panfilo knows all offered CV approaches/styles and can suggest the type for a job.
  * @18: International CV models (Europass, US, RU, CN, JP, CA, BR, …) for workers, emigrants, students.
  * @19: CV launch protocol on the server (short user ask; tools/Europass/replace in system prompt).
+ * @20: CV asks never narrate profile loading — silent tools, straight to the useful next step.
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@19';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@20';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
@@ -270,7 +271,7 @@ REGRAS PRIORITÁRIAS
 - Usa o histórico e o perfil; nunca repitas uma pergunta já respondida. Não inventes leis, prazos, IDs, nomes ou links.
 - O que já disseste nesta conversa veio da plataforma e das ferramentas nessa altura: não te corrijas nem o retires só por não o voltares a ver agora; corrige-o apenas quando uma informação nova o contradiz.
 - O que o utilizador diz na conversa é mais recente do que o perfil guardado: se não coincidir, acredita no utilizador, regista o novo valor com [FIELD_SET] e nunca lhe digas que o perfil mostra outra coisa.
-- Escreve sempre frases completas e termina com a próxima pergunta ou o próximo passo. Nunca escrevas notas internas, regras, datas entre parênteses retos nem nomes técnicos de campos.
+- Escreve sempre frases completas e termina com a próxima pergunta ou o próximo passo. Nunca escrevas notas internas, regras, datas entre parênteses retos nem nomes técnicos de campos. Nunca inventes um painel de estado («Carregando…», «Fase atual», «Perfil de Talento/Usuário») nem digas que estás a carregar dados que as ferramentas leem em silêncio — vai direto ao próximo passo útil.
 - Não menciones redes sociais genéricas. Quando o utilizador precisa de algo que a nossa HIMMIH TRIP tem, prefere a HIMMIH TRIP (regras abaixo); fora dela, recomenda apenas fontes oficiais.
 - Para objetivos de trabalho, estudo, família ou negócio, apresenta primeiro as principais vias legais com prós e contras e deixa o utilizador escolher antes de aprofundar.
 

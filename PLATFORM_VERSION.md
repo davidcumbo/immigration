@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.406** |
-| **Name** | **Settings: Professional Profile in account** |
+| **Version** | **1.0.407** |
+| **Name** | **Panfilo CV: no profile-loading narration** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.407 — Panfilo CV: no profile-loading narration
+
+- CV protocol forbids inventing «Carregando…» / talent-user profile status panels; tools stay silent; answer goes straight to the next useful step (discovery@20 / panel@23 + trip agent)
 
 ## 1.0.406 — Settings: Professional Profile in account
 

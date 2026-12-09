@@ -1398,7 +1398,7 @@ export function profileVisitsForModel(result: unknown): ProfileVisitsToolResult 
 const DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_user_profile",
-    description: "The member's immigration profile and account: origin, destination, purpose, visa, stage, timeline, budget, education, work, languages, interests and bio. Read it before asking for a personal fact.",
+    description: "The member's immigration profile and account: origin, destination, purpose, visa, stage, timeline, budget, education, work, languages, interests and bio. Call silently before asking for a personal fact — never tell the member you are loading their account profile.",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,
