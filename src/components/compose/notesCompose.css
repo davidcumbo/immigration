@@ -50,10 +50,11 @@
   border: 0;
   border-radius: 999px;
   color: #fff;
-  background: rgba(44, 44, 46, 0.72);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  /* Notes glass: translucent enough that scrolling text peeks through. */
+  background: rgba(58, 58, 60, 0.55);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -62,6 +63,8 @@
   background: #ffd60a;
   color: #000;
   box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 :is(#root, body) .notes-compose-check:disabled {
@@ -76,10 +79,10 @@
   height: 36px;
   padding: 0 4px;
   border-radius: 999px;
-  background: rgba(44, 44, 46, 0.72);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  background: rgba(58, 58, 60, 0.55);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
 }
 
 :is(#root, body) .notes-compose-pill button {
@@ -166,10 +169,10 @@
   height: 44px;
   padding: 0 8px;
   border-radius: 999px;
-  background: rgba(44, 44, 46, 0.78);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  backdrop-filter: blur(18px) saturate(1.4);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  background: rgba(58, 58, 60, 0.55);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
   max-width: calc(100% - 58px);
   overflow-x: auto;
   scrollbar-width: none;
@@ -206,10 +209,10 @@
   border: 0;
   border-radius: 999px;
   color: #fff;
-  background: rgba(44, 44, 46, 0.78);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  backdrop-filter: blur(18px) saturate(1.4);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  background: rgba(58, 58, 60, 0.55);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -305,10 +308,10 @@
   font-weight: 700;
   cursor: pointer;
   color: #fff;
-  background: rgba(44, 44, 46, 0.78);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  background: rgba(58, 58, 60, 0.55);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
 }
 
 :is(#root, body) .notes-compose-cover-btn:disabled {

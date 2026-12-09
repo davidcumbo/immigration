@@ -87,4 +87,32 @@ describe('Notes-style publication composer', () => {
     expect(blog).toContain('/compose?refArticle=');
     expect(card).toContain('/compose?edit=');
   });
+
+  it('locks every owner requirement from the Notes publication goal', () => {
+    const composer = readSource('src/components/CreatePostModal.tsx');
+    const css = readSource('src/components/compose/notesCompose.css');
+    const app = readSource('src/App.tsx');
+    // Full page, not modal
+    expect(app).toMatch(/path="\/compose"/);
+    expect(composer).not.toContain('createPortal');
+    // Floating circular back + share+⋯ capsule + yellow ✓
+    expect(css).toContain('.notes-compose-circle');
+    expect(css).toContain('.notes-compose-pill');
+    expect(css).toContain('.notes-compose-check');
+    expect(css).toMatch(/\.notes-compose-check[\s\S]*?#ffd60a/);
+    // Full canvas body + floating bottom formatting capsule + glass
+    expect(css).toContain('.notes-compose-body');
+    expect(css).toContain('.notes-compose-tools');
+    expect(css).toContain('backdrop-filter');
+    // Cover only after writing; Canva optional
+    expect(composer).toContain("setStep('cover')");
+    expect(composer).toContain('composeCanvaCover');
+    expect(composer).toContain('composeSkipCover');
+    expect(composer).toContain('optionalLabel');
+    // Background colours from ⋯ on the whole editor
+    expect(composer).toContain('showMoreMenu');
+    expect(composer).toContain('COMPOSE_EDITOR_COLORS');
+    expect(composer).toContain('--notes-bg');
+    expect(css).toContain('.notes-compose-swatch');
+  });
 });
