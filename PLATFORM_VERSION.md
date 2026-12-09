@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.395** |
-| **Name** | **Panfilo suggests CV type for the job** |
+| **Version** | **1.0.396** |
+| **Name** | **Panfilo knows international CV models (Europass, US, JP, …)** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.396 — Panfilo knows international CV models (Europass, US, JP, …)
+
+- International models for workers, emigrants and students: Europass, American, Canadian, Brazilian, British, French, German, Iberian, Russian, Chinese, Japanese, Korean, Indian, Australian, Gulf, African, Nordic, Swiss, Italian, student, academic
+- `list_cv_types` / `suggest_cv_type` return the model + conventions (photo, length, privacy) and map to a HIMMIH visual style (panel@21 / discovery@18)
 
 ## 1.0.395 — Panfilo suggests CV type for the job
 

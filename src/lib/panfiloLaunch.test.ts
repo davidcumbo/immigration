@@ -115,12 +115,12 @@ describe('Job detail "Criar CV para esta vaga" opens Panfilo.ai already naming t
       .toMatch(/replace/i);
   });
 
-  it('asks Panfilo to suggest the CV type for that job', () => {
+  it('asks Panfilo to suggest the international CV model for that job', () => {
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'pt' }))
-      .toMatch(/tipo de CV/);
+      .toMatch(/modelo internacional|Europass/);
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
-      .toMatch(/CV type/i);
-    expect(talentCvPanfiloMessage('pt')).toMatch(/tipo de CV/);
+      .toMatch(/international model|Europass/i);
+    expect(talentCvPanfiloMessage('pt')).toMatch(/modelo internacional|Europass/);
   });
 
   it('is handed to the Painel de Viagem from the job detail page', () => {

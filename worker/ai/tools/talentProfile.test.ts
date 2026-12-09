@@ -52,10 +52,17 @@ describe('talent profile tools', () => {
     const outcome = await runTool({ name: 'list_cv_types', args: {} }, deps);
     expect(outcome).toMatchObject({ status: 'ok', name: 'list_cv_types' });
     if (outcome.status !== 'ok') throw new Error('expected ok');
-    const result = outcome.result as { approaches: Array<{ id: string }>; styles: Array<{ id: string }> };
+    const result = outcome.result as {
+      approaches: Array<{ id: string }>;
+      styles: Array<{ id: string }>;
+      international_models: Array<{ id: string }>;
+    };
     expect(result.approaches.map((row) => row.id)).toEqual([
       'chronological', 'functional', 'combination', 'academic', 'executive',
     ]);
+    expect(result.international_models.map((row) => row.id)).toEqual(expect.arrayContaining([
+      'europass', 'american', 'canadian', 'brazilian', 'russian', 'chinese', 'japanese',
+    ]));
     expect(result.styles.some((row) => row.id === 'eu_classic')).toBe(true);
     expect(result.styles.some((row) => row.id === 'af_panfilo')).toBe(true);
     expect(result.styles.some((row) => row.id === 'classic_sidebar')).toBe(true);
@@ -77,9 +84,14 @@ describe('talent profile tools', () => {
     expect(outcome).toMatchObject({ status: 'ok', name: 'suggest_cv_type' });
     if (outcome.status !== 'ok') throw new Error('expected ok');
     expect(calls[0]).toEqual({ fn: 'talent_get_public_job', args: { p_job_id: jobId } });
-    const result = outcome.result as { approach: { id: string }; recommended: { template_id: string } };
+    const result = outcome.result as {
+      approach: { id: string };
+      recommended: { template_id: string };
+      international_model: { id: string };
+    };
     expect(result.approach.id).toMatch(/chronological|combination|functional/);
     expect(result.recommended.template_id).toMatch(/eu_|classic_sidebar|af_/);
+    expect(result.international_model.id).toMatch(/iberian|europass/);
   });
 
   it('loads one open job so a CV can be tailored to that vacancy', async () => {

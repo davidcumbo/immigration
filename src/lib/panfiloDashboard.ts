@@ -44,8 +44,9 @@ export const DASHBOARD_PROMPT_VERSION = 'dashboard@4';
  * @18: CV adaptado a uma vaga via get_open_job (requisitos × perfil; perguntas só do que falta).
  * @19: CV novo substitui o conteúdo diferente (não acumula); save_talent_profile mode new_cv.
  * @20: Tipos de CV (abordagem + estilo visual); sugerir à vaga via list_cv_types / suggest_cv_type.
+ * @21: Modelos internacionais (Europass, americano, russo, chinês, japonês, canadiano, brasileiro, …).
  */
-export const PANEL_PROMPT_VERSION = 'panel@20';
+export const PANEL_PROMPT_VERSION = 'panel@21';
 
 export function getDashboardOpening(language: string): string {
   if (language === 'en') {

@@ -567,7 +567,7 @@ export const TALENT_PROFILE_TOOLS = Object.freeze([
   },
   {
     name: "list_cv_types",
-    description: "Catalogue of every CV type Panfilo can create on HIMMIH Talent: content approaches (chronological, functional, combination, academic, executive) and all offered visual styles (Africa, Europe, Canada, Americas, HIMMIH) with when to use each. Call before suggesting a CV type, or when the member asks what kinds of CV exist.",
+    description: "Catalogue of every CV type Panfilo can create: international models (Europass, American, Canadian, Brazilian, British, French, German, Russian, Chinese, Japanese, Korean, Indian, Australian, Gulf, African, Nordic, Swiss, Italian, student, academic), content approaches, and HIMMIH visual styles. Call before suggesting a type, or when the member asks what kinds of CV exist for workers, emigrants or students.",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,
@@ -577,13 +577,14 @@ export const TALENT_PROFILE_TOOLS = Object.freeze([
   },
   {
     name: "suggest_cv_type",
-    description: "Suggests the best CV content approach and visual style for a HIMMIH Talent job (or a free-text goal). Prefer passing job_id from get_open_job / search_jobs. Present the recommendation to the member, offer an alternative if useful, then set template_id and accent on save_talent_profile only after they agree.",
+    description: "Suggests the best international CV model (Europass, American, Japanese, …), content approach and HIMMIH visual style for a job or destination — for workers, emigrants and students. Prefer job_id from get_open_job / search_jobs. Present the model’s conventions (photo, length, privacy) to the member, then set template_id and accent on save_talent_profile only after they agree.",
     input: {
       type: "object",
       properties: {
         job_id: { type: "string", minLength: 36, maxLength: 36, description: "UUID of an open job when known." },
         title: { type: "string", maxLength: 160, description: "Job or goal title when there is no id." },
         country_code: { type: "string", minLength: 2, maxLength: 2, description: "ISO country of the job or destination." },
+        audience: { type: "string", enum: ["worker", "emigrant", "student"], description: "Who the CV is for when known." },
         skills: { type: "array", items: { type: "string", maxLength: 80 }, maxItems: 20 },
         description: { type: "string", maxLength: 1500 },
         min_education: { type: "string", maxLength: 80 },
@@ -620,17 +621,23 @@ export const TALENT_PROFILE_TOOLS = Object.freeze([
             .filter((entry): entry is string => Boolean(entry))
             .slice(0, 20),
         };
-      } else if (args.title || args.country_code || args.description) {
+      } else if (args.title || args.country_code || args.description || args.audience) {
         job = {
           title: clip(args.title, 160),
           country_code: clip(args.country_code, 2),
           description: clip(args.description, 1500),
           min_education: clip(args.min_education, 80),
+          audience: args.audience === "worker" || args.audience === "emigrant" || args.audience === "student"
+            ? args.audience
+            : null,
           skills: asList(args.skills)
             .map((entry) => (typeof entry === "string" ? entry.trim().slice(0, 80) : null))
             .filter((entry): entry is string => Boolean(entry))
             .slice(0, 20),
         };
+      }
+      if (job && (args.audience === "worker" || args.audience === "emigrant" || args.audience === "student")) {
+        job.audience = args.audience;
       }
       return suggestCvTypeForJob(job);
     },
