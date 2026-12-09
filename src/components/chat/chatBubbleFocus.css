@@ -152,7 +152,7 @@
 .imsg-msg-menu {
   background: color-mix(
     in srgb,
-    var(--imsg-focus-fill, var(--imsg-in, #262629)) 78%,
+    var(--imsg-focus-fill, var(--imsg-in, #262629)) 88%,
     transparent
   );
   color: var(--imsg-focus-fg, var(--imsg-in-fg, #fff));
@@ -166,7 +166,7 @@
 .imsg-msg-focus__chrome[data-outgoing='true'] .imsg-msg-menu {
   background: color-mix(
     in srgb,
-    var(--imsg-focus-fill, var(--imsg-out, var(--color-accent, #1d9bf0))) 82%,
+    var(--imsg-focus-fill, var(--imsg-out, var(--color-accent, #1d9bf0))) 90%,
     transparent
   );
   /* Words/icons on the accent read with the bubble’s own fg (black on blue). */
