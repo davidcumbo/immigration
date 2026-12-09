@@ -641,7 +641,7 @@ export function Feed() {
 
             <Link to="/notifications" title={t('notifications') || 'Notificações'} className="relative ui-control ui-control--liquid">
               <Bell size={15} className={cn(hasNewNotifications && "fill-foreground")} />
-              <UnreadBadge count={unreadNotificationsCount} showDot={hasNewNotifications} className="top-1 right-1" />
+              <UnreadBadge count={unreadNotificationsCount} showDot={hasNewNotifications} />
             </Link>
             <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control ui-control--liquid overflow-hidden">
               <Avatar src={profile?.avatar_url} userId={session?.user?.id} className="w-full h-full" />

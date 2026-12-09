@@ -1,6 +1,9 @@
 /**
  * Navigation unread badge: a digit when the edge counter is known, otherwise the classic dot.
  * Caps at 99+ so the chip stays compact on the Feed / Navbar.
+ *
+ * Digits sit above the control (Instagram-style) in the error red token with white figures —
+ * not the accent blue — so the count reads as “needs attention” on every look.
  */
 
 import { cn } from '../lib/utils';
@@ -27,12 +30,16 @@ export function UnreadBadge({
     return (
       <span
         className={cn(
-          'absolute -top-0.5 -right-0.5 min-w-[1.05rem] h-[1.05rem] px-0.5 rounded-full',
-          'bg-accent text-[10px] font-black leading-none flex items-center justify-center',
+          // Sit clearly above the icon — callers must not pass a positive `top-*` that pulls it down.
+          'absolute -top-2 -right-1.5 min-w-[1.05rem] h-[1.05rem] px-0.5 rounded-full',
+          'text-[10px] font-black leading-none flex items-center justify-center',
           'border border-surface tabular-nums',
           className,
         )}
-        style={{ color: 'var(--color-accent-text, #000)' }}
+        style={{
+          background: 'var(--color-error)',
+          color: '#ffffff',
+        }}
         aria-hidden
       >
         {formatUnreadBadgeCount(n)}
@@ -42,7 +49,11 @@ export function UnreadBadge({
   if (!showDot) return null;
   return (
     <span
-      className={cn('absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface', className)}
+      className={cn(
+        'absolute -top-1.5 -right-1.5 w-1.5 h-1.5 rounded-full border border-surface',
+        className,
+      )}
+      style={{ background: 'var(--color-error)' }}
       aria-hidden
     />
   );
