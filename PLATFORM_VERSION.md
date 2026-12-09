@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.384** |
-| **Name** | **Story editor+viewer share one mirror** |
+| **Version** | **1.0.385** |
+| **Name** | **Drop obsolete R2 entitlement reminder** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.385 — Drop obsolete R2 entitlement reminder
+
+- Remove always-apply agent rule that nagged to enable Cloudflare R2 (owner activated storage path)
 
 ## 1.0.384 — Story editor+viewer share one mirror
 
