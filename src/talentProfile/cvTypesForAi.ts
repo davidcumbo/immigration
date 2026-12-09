@@ -773,7 +773,7 @@ export function listCvTypesForModel() {
       region: style.region,
       layout: style.layout,
       default_accent: style.accent,
-      framed: style.framed === true,
+      framed: 'framed' in style && style.framed === true,
       name_en: meta?.name_en ?? style.id,
       name_pt: meta?.name_pt ?? style.id,
       description_en: meta?.desc_en ?? '',
