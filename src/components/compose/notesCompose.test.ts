@@ -69,6 +69,7 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('composeEditorColorIdForDocument');
     expect(composer).toContain('visualViewport');
     expect(composer).toContain('keyboardInset');
+    expect(composer).toContain("focus('end')");
   });
 
   it('routes create/edit entry points to /compose instead of mounting a modal', () => {

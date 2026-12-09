@@ -147,6 +147,20 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     };
   }, []);
 
+  // Notes opens ready to type — focus the canvas as soon as TipTap is ready.
+  useEffect(() => {
+    if (step !== 'write' || !editor) return;
+    if (postType === 'audio' || postType === 'poll') return;
+    const frame = requestAnimationFrame(() => {
+      try {
+        editor.chain().focus('end').run();
+      } catch {
+        /* editor may be tearing down on type switch */
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, step, postType]);
+
   // Dismiss the ⋯ colour sheet on an outside tap (Notes menus behave the same).
   useEffect(() => {
     if (!showMoreMenu && !showTypeMenu) return;
