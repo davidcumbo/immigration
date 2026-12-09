@@ -6459,6 +6459,7 @@ const sw: Record<string, string> = {
   "settingsHimmihBusinessDesc": "Akaunti ya kampuni yako, inayoweza kuunganishwa na ukurasa wa mtaalamu",
   "settingsHimmihAdsDesc": "Tangaza kwenye HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Nafasi za kazi zilizochapishwa na mashirika kwenye jukwaa",
+  "settingsTalentProfileDesc": "CV yako ya mfanyakazi kwa maombi ya kazi kwenye HIMMIH Talent",
   "settingsPanfiloDesc": "Msaidizi wa michakato ya usafiri na uhamiaji",
   "settingsLeadAccount": "Barua pepe yako, akaunti unazoingia nazo, na kufuta akaunti yako.",
   "settingsLeadSecurity": "Uthibitishaji wa hatua mbili, nenosiri lako na vipindi vilivyo wazi kwenye vifaa vingine.",

@@ -6451,6 +6451,7 @@ const zu: Record<string, string> = {
   "settingsHimmihBusinessDesc": "I-akhawunti yenkampani yakho, engaxhuma ekhasini elinguchwepheshe",
   "settingsHimmihAdsDesc": "Khangisa ku-HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Imisebenzi ethunyelwe izinhlangano endaweni yesikhulumi",
+  "settingsTalentProfileDesc": "I-CV yakho yomsebenzi yokufaka izicelo ku-HIMMIH Talent",
   "settingsPanfiloDesc": "Umsizi wenqubo yokuvakasha nokuthuthela kwelinye izwe",
   "settingsLeadAccount": "I-imeyili yakho, ama-akhawunti ongena ngawo ngemvume, kanye nokususa i-akhawunti yakho.",
   "settingsLeadSecurity": "Ukuqinisekiswa okuzinyathelo ezimbili, iphasiwedi yakho kanye nezikhathi zivulwa kwamanye amadivaysi.",

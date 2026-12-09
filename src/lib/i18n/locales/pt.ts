@@ -6479,6 +6479,7 @@ const pt: Record<string, string> = {
   "settingsHimmihBusinessDesc": "A conta da tua empresa, que se pode ligar a uma página de especialista",
   "settingsHimmihAdsDesc": "Anuncia na HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Empregos publicados por organizações na plataforma",
+  "settingsTalentProfileDesc": "O seu CV de trabalhador para candidaturas na HIMMIH Talent",
   "settingsPanfiloDesc": "Assistente de viagens e de processos de emigração",
   "settingsLeadAccount": "O teu e-mail, as contas com que entras e a eliminação da conta.",
   "settingsLeadSecurity": "A verificação em dois passos, a palavra-passe e as sessões abertas noutros dispositivos.",

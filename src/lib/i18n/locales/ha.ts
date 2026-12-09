@@ -6451,6 +6451,7 @@ const ha: Record<string, string> = {
   "settingsHimmihBusinessDesc": "Asusun kamfanin ku, wanda zai iya haɗawa zuwa shafi na musamman",
   "settingsHimmihAdsDesc": "Talla akan HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Ayyukan da ƙungiyoyi suka buga akan dandamali",
+  "settingsTalentProfileDesc": "CV ɗin ma'aikaci na aikace-aikacen aiki a HIMMIH Talent",
   "settingsPanfiloDesc": "Mataimakin tafiyar tafiya da ƙaura",
   "settingsLeadAccount": "Imel ɗin ku, asusun da kuka shiga da su, da share asusunku.",
   "settingsLeadSecurity": "Tabbatar da matakai biyu, kalmar sirrinka da zaman suna buɗe akan wasu na'urori.",

@@ -6451,6 +6451,7 @@ const ln: Record<string, string> = {
   "settingsHimmihBusinessDesc": "Ya yo company's compte, which can link na a specialist page",
   "settingsHimmihAdsDesc": "Advertise na HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Misálá posted by organizations na the platform",
+  "settingsTalentProfileDesc": "CV na yo ya mosáli mpo na bakandida na HIMMIH Talent",
   "settingsPanfiloDesc": "Travel mpe emigration process assistant",
   "settingsLeadAccount": "Ya yo e-mail, the accounts yo sign na na, mpe deleting ya yo compte.",
   "settingsLeadSecurity": "Two-step verification, ya yo password mpe the sessions fungola na other devices.",

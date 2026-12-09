@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Accessibility, AlertCircle, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, Eye, FileText, Gauge, Globe, Heart, Info, KeyRound, Volume2,
+  Accessibility, AlertCircle, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, Eye, FileText, Gauge, Globe, Heart, IdCard, Info, KeyRound, Volume2,
   Contrast, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, Search, ShieldCheck, Sun, SlidersHorizontal, Smartphone, Sparkles, Tags, Trash2, UserPlus, UserRound, UserX, Wallet,
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
@@ -258,6 +258,14 @@ export function SettingsPage() {
       title: t('settingsGroupAccount'),
       items: [
         { id: 'account', icon: UserRound, label: t('account'), onClick: () => openView('account') },
+        {
+          id: 'talent-profile',
+          icon: IdCard,
+          label: t('tpTitle'),
+          desc: t('settingsTalentProfileDesc'),
+          onClick: () => navigate('/jobs/profile'),
+          guide: 'settings-talent-profile',
+        },
         { id: 'security', icon: KeyRound, label: t('security'), onClick: () => openView('security') },
         {
           id: 'wallet',

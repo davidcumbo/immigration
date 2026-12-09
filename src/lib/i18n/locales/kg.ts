@@ -6451,6 +6451,7 @@ const kg: Record<string, string> = {
   "settingsHimmihBusinessDesc": "Ya nge company's konti, which can link na a specialist page",
   "settingsHimmihAdsDesc": "Advertise na HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Bisalu posted by organizations na the platform",
+  "settingsTalentProfileDesc": "CV na nge ya kisalu sambu na ba candidatures na HIMMIH Talent",
   "settingsPanfiloDesc": "Travel na emigration process assistant",
   "settingsLeadAccount": "Ya nge e-mail, the accounts nge sign na na, na deleting ya nge konti.",
   "settingsLeadSecurity": "Two-step verification, ya nge ndiku na the sessions fungula na other devices.",

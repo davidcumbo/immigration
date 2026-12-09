@@ -6480,6 +6480,7 @@ const am: Record<string, string> = {
   "settingsHimmihBusinessDesc": "ወደ ልዩ ባለሙያተኛ ገጽ ሊገናኝ የሚችል የኩባንያዎ መለያ",
   "settingsHimmihAdsDesc": "በ HIMMIH TRIP ላይ ያስተዋውቁ",
   "settingsHimmihTalentDesc": "በመድረክ ላይ በድርጅቶች የተለጠፉ ስራዎች",
+  "settingsTalentProfileDesc": "በHIMMIH Talent ለስራ ማመልከቻ የሰራተኛዎ CV",
   "settingsPanfiloDesc": "የጉዞ እና የስደት ሂደት ረዳት",
   "settingsLeadAccount": "የእርስዎ ኢ-ሜይል፣ የገቡባቸው መለያዎች እና መለያዎን መሰረዝ።",
   "settingsLeadSecurity": "ባለ ሁለት ደረጃ ማረጋገጫ፣ የይለፍ ቃልዎ እና ክፍለ-ጊዜዎቹ በሌሎች መሣሪያዎች ላይ ይከፈታሉ።",

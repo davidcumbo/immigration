@@ -6451,6 +6451,7 @@ const ar: Record<string, string> = {
   "settingsHimmihBusinessDesc": "حساب شركتك الذي يمكن أن يربط صفحة متخصصة",
   "settingsHimmihAdsDesc": "إعلانات بشأن مشروع (هيمي)",
   "settingsHimmihTalentDesc": "الخدمات المقدمة من المنظمات",
+  "settingsTalentProfileDesc": "سيرتك الذاتية كعامل للتقديم على وظائف HIMMIH Talent",
   "settingsPanfiloDesc": "مساعد لعملية السفر والهجرة",
   "settingsLeadAccount": "بريدك الإلكتروني، الحسابات التي ستوقعين بها، وحذف حسابك.",
   "settingsLeadSecurity": "التحقق من خطوتين، وكلمة سرك والدورات مفتوحة على أجهزة أخرى.",

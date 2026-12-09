@@ -6451,6 +6451,7 @@ const so: Record<string, string> = {
   "settingsHimmihBusinessDesc": "Koontada shirkaddaada, kaas oo ku xidhi kara bogga khaaska ah",
   "settingsHimmihAdsDesc": "Ku xayaysii HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Shaqooyinka ay soo dhejiyaan ururadu madal",
+  "settingsTalentProfileDesc": "CV-gaaga shaqaalaha ee codsiyada shaqada HIMMIH Talent",
   "settingsPanfiloDesc": "Kaaliyaha habka socdaalka iyo socdaalka",
   "settingsLeadAccount": "E-mailkaaga, akoonnada aad ku soo gasho, oo tirtirto akoonkaaga.",
   "settingsLeadSecurity": "Xaqiijinta laba-tallaabo, eraygaaga sirta ah iyo fadhiyadu waxay ku furmaan aaladaha kale.",
