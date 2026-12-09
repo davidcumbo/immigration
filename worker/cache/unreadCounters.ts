@@ -1,10 +1,9 @@
 /**
  * Per-account unread badge counters (messages / notifications).
  *
- * Source of truth for the NUMBER is this store (Redis, KV fallback) — updated on write via
- * the himmih-unread-counters queue, never by COUNT(*) on every pulse. The boolean flags in
- * session_pulse() stay authoritative for "is there anything?"; the number is best-effort and
- * fail-open (missing counter → UI keeps the dot until a bump/set lands).
+ * Source of truth for badge NUMBERS is this store (Redis, KV fallback) — updated on write via
+ * the himmih-unread-counters queue, never by COUNT(*) on a poll. GET /api/session/unread-count
+ * is the only reader for the Feed / Navbar digits.
  */
 
 import { cacheKeys } from './keys';

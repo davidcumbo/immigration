@@ -298,7 +298,12 @@ import {
 } from './profile/visitProof';
 import { CONFIG_BUNDLE_ROUTE, handleConfigBundle, type ConfigBundleEnv } from './configBundle';
 import { SESSION_PULSE_ROUTE, handleSessionPulse, sessionPulseEdgeOn, type SessionPulseEnv } from './session/pulse';
-import { SESSION_UNREAD_COUNT_ROUTE, handleSessionUnreadCount, unreadCounterPipelineOn } from './session/unreadCount';
+import {
+  SESSION_UNREAD_COUNT_ROUTE,
+  handleSessionUnreadCountGet,
+  handleSessionUnreadCountPost,
+  unreadCounterPipelineOn,
+} from './session/unreadCount';
 import { invalidatePulseAfterSend } from './events/pulseEvents';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
@@ -8230,8 +8235,16 @@ const handlers = {
           json,
         });
       }
+      if (pathname === SESSION_UNREAD_COUNT_ROUTE && request.method === "GET") {
+        return await handleSessionUnreadCountGet(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+          json,
+        });
+      }
       if (pathname === SESSION_UNREAD_COUNT_ROUTE && request.method === "POST") {
-        return await handleSessionUnreadCount(request, env, {
+        return await handleSessionUnreadCountPost(request, env, {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),

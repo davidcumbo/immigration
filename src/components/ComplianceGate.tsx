@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
-import { refreshSessionPulse, useSessionPulse } from '../lib/sessionPulse';
+import { refreshComplianceFlag, usePendingCompliance } from '../lib/complianceFlag';
 import { cn } from '../lib/utils';
 import { mediaSrc } from '../lib/platform';
 import { captureSquareFrame, locateDevice, openFrontCamera } from '../lib/deviceCapture';
@@ -31,7 +31,7 @@ interface Demand {
 export function ComplianceGate() {
   const { user, refreshProfile } = useAuth();
   const { t } = useLanguage();
-  const { pendingCompliance } = useSessionPulse();
+  const pendingCompliance = usePendingCompliance();
   const [demands, setDemands] = useState<Demand[]>([]);
   const [ready, setReady] = useState(false);
 
@@ -59,20 +59,9 @@ export function ComplianceGate() {
     }
   }, [userId]);
 
-  // A demand issued while the user is online must lock the app, and a tab left open
-  // must not be usable as an escape hatch. What provides that is the session pulse
-  // (lib/sessionPulseStore.ts): it asks once a minute while the tab is visible, and
-  // again whenever the tab is returned to, whether a demand is pending. Only when it
-  // says yes are the demand rows themselves read.
-  //
-  // This component used to run that poll on its own — a `compliance_demands` request
-  // per signed-in user per minute, for a table that is empty for almost everyone
-  // almost always (production edge logs for 2026-08-26 recorded 926 of them from a
-  // single user across 410 minutes). The same budget now also carries the unread
-  // badges, so the separate request is gone. Worst case the modal still appears 60s
-  // late — and it is cosmetic anyway, since the RESTRICTIVE policies in
-  // 20260726000002_forced_compliance.sql reject the writes server-side whether or
-  // not this component has noticed yet.
+  // Pending flag comes from complianceFlag (limit(1) once a minute while visible). Full
+  // demand rows load only when that flag is true. Worst case the modal appears ~60s late;
+  // RESTRICTIVE RLS still blocks writes server-side (20260726000002_forced_compliance.sql).
   useEffect(() => {
     if (!userId || !pendingCompliance) {
       setDemands((previous) => (previous.length > 0 ? [] : previous));
@@ -81,12 +70,9 @@ export function ComplianceGate() {
     void fetchDemands();
   }, [userId, pendingCompliance, fetchDemands]);
 
-  // After a demand is fulfilled: re-read the rows (a second demand may be waiting) and
-  // let the pulse learn that the answer changed, instead of waiting out the interval.
   const afterFulfilment = useCallback(() => {
     void fetchDemands();
-    // From the database (`fresh`): a cached answer from before the fulfilment would re-lock the app.
-    void refreshSessionPulse({ force: true, fresh: true });
+    void refreshComplianceFlag({ force: true });
   }, [fetchDemands]);
 
   // Photo first when both are pending — one demand at a time, no skipping.

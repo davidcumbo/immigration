@@ -33,7 +33,7 @@ vi.mock('./mentoring', () => ({
   mentoringUpcomingKey: (userId: string) => ['mentoring-upcoming', userId],
 }));
 vi.mock('./professionalHub', () => ({ hubQueryKeys: { root: ['professional-hub'] } }));
-vi.mock('./sessionPulse', () => ({ refreshSessionPulse: (options: unknown) => { state.pulseRefreshes.push(options); } }));
+vi.mock('./nextSessionLive', () => ({ refreshNextSessionLive: (options: unknown) => { state.pulseRefreshes.push(options); } }));
 
 import {
   bookingErrorMessageKey,
@@ -344,6 +344,6 @@ describe('invalidateScheduling', () => {
     const queryClient = new QueryClient();
     vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
     await invalidateScheduling(queryClient, 'user-1');
-    expect(state.pulseRefreshes).toEqual([{ force: true, fresh: true }]);
+    expect(state.pulseRefreshes).toEqual([{ force: true }]);
   });
 });

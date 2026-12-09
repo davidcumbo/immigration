@@ -9,7 +9,7 @@
  * rule hides it until it is.
  */
 import { supabase } from './supabase';
-import { patchSessionPulse } from './sessionPulse';
+import { getUnreadCounts, patchUnreadCounts } from './unreadCounts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -59,14 +59,14 @@ type ArrivalListener = (id: string, message?: { payload?: unknown }) => void;
 
 const arrivals = new Set<ArrivalListener>();
 
-/** The notifications screen reads the table when one of these fires. The bell reads the pulse. */
+/** The notifications screen reads the table when one of these fires. The bell uses unread counts. */
 export function subscribeNotificationArrivals(listener: ArrivalListener): () => void {
   arrivals.add(listener);
   return () => { arrivals.delete(listener); };
 }
 
 function announce(id: string, message?: { payload?: unknown }): void {
-  patchSessionPulse({ unreadNotifications: true });
+  patchUnreadCounts({ notifications: getUnreadCounts().notifications + 1 });
   for (const listener of arrivals) listener(id, message);
 }
 

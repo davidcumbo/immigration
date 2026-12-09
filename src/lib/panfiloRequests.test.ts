@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   rpcCalls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
   rpcAnswers: [] as Array<{ data?: unknown; error?: unknown }>,
-  pulse: { unreadNotifications: false },
+  unread: { messages: 0, notifications: 0 },
 }));
 
 vi.mock('./supabase', () => ({
@@ -21,7 +21,7 @@ vi.mock('./supabase', () => ({
   },
 }));
 vi.mock('./AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer-1' } }) }));
-vi.mock('./sessionPulse', () => ({ useSessionPulse: () => state.pulse }));
+vi.mock('./unreadCounts', () => ({ useUnreadCountsState: () => state.unread }));
 
 import { fetchPanfiloRequests, panfiloRequestsErrorKey, usePanfiloRequests } from './panfiloRequests';
 
@@ -46,7 +46,7 @@ const REQUEST_ROW = {
 beforeEach(() => {
   state.rpcCalls.length = 0;
   state.rpcAnswers.length = 0;
-  state.pulse = { unreadNotifications: false };
+  state.unread = { messages: 0, notifications: 0 };
 });
 
 describe('fetchPanfiloRequests', () => {
@@ -123,11 +123,11 @@ describe('usePanfiloRequests', () => {
     expect(api.hasOpen).toBe(false);
   });
 
-  it('reads again when the session pulse says a notification arrived — the quotes come as notifications — and uses no Realtime', async () => {
+  it('reads again when unread notification counters rise — the quotes come as notifications — and uses no Realtime', async () => {
     state.rpcAnswers.push({ data: { requests: [REQUEST_ROW], open_count: 1 } }, { data: { requests: [REQUEST_ROW], open_count: 1 } });
     await render();
     expect(state.rpcCalls).toHaveLength(1);
-    state.pulse = { unreadNotifications: true };
+    state.unread = { messages: 0, notifications: 1 };
     await act(async () => root.render(React.createElement(QueryClientProvider, { client }, React.createElement(Probe))));
     for (let turn = 0; turn < 4; turn += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(state.rpcCalls).toHaveLength(2);

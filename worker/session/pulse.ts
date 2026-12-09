@@ -55,8 +55,6 @@ import {
   isSessionPulseFlags, nextSessionTtlCap, pulseFlagsOf, readCachedSessionPulse, readSessionPulseDue, sessionPulseTtlSeconds,
   writeCachedSessionPulse, type SessionPulseFlags,
 } from '../cache/sessionPulse';
-import { readUnreadCounterPair } from '../cache/unreadCounters';
-
 export const SESSION_PULSE_ROUTE = '/api/session/pulse';
 const ROLLOUT_FEATURE = 'session-pulse-edge';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -148,23 +146,9 @@ function unavailable(deps: SessionPulseDeps, reason: string): Response {
   return deps.json({ error: 'Pulse unavailable.', code: 'PULSE_UNAVAILABLE' }, 503, { 'Retry-After': '60' });
 }
 
-/**
- * Booleans from the pulse cache / RPC, plus optional precomputed counts from Redis/KV
- * (worker/cache/unreadCounters.ts). Counts are never stored inside the pulse cache entry —
- * they are read live so a queued bump is visible on the next pulse without waiting for TTL.
- */
-async function answer(
-  env: SessionPulseEnv,
-  deps: SessionPulseDeps,
-  flags: SessionPulseFlags,
-  state: PulseCacheState,
-  userId: string,
-): Promise<Response> {
-  const body: Record<string, unknown> = { ...pulseFlagsOf(flags) };
-  const counts = await readUnreadCounterPair(env, userId);
-  if (counts.unread_messages_count != null) body.unread_messages_count = counts.unread_messages_count;
-  if (counts.unread_notifications_count != null) body.unread_notifications_count = counts.unread_notifications_count;
-  return deps.json(body, 200, { 'X-Pulse-Cache': state });
+function answer(deps: SessionPulseDeps, flags: SessionPulseFlags, state: PulseCacheState): Response {
+  // Unread badge numbers live on GET /api/session/unread-count — not on this route.
+  return deps.json(pulseFlagsOf(flags), 200, { 'X-Pulse-Cache': state });
 }
 
 export async function handleSessionPulse(
@@ -194,7 +178,7 @@ export async function handleSessionPulse(
   const fresh = new URL(request.url).searchParams.get('fresh') === '1';
   if (!fresh) {
     const cached = await readCachedSessionPulse(env, userId);
-    if (cached) return answer(env, deps, cached, 'hit', userId);
+    if (cached) return answer(deps, cached, 'hit');
   }
 
   const clock = deps.now ?? Date.now;
@@ -218,5 +202,5 @@ export async function handleSessionPulse(
   const ttl = sessionPulseEntryTtl(flags, now, due, now - startedAt);
   // Awaited, but a failed write is ignored: it only means the next pulse asks the database again.
   await writeCachedSessionPulse(env, userId, flags, ttl);
-  return answer(env, deps, flags, fresh ? 'fresh' : 'miss', userId);
+  return answer(deps, flags, fresh ? 'fresh' : 'miss');
 }

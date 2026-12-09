@@ -16,9 +16,9 @@ export function UnreadBadge({
   showDot,
   className,
 }: {
-  /** precomputed total from the pulse; null → fall back to the boolean dot. */
+  /** Precomputed total from GET /api/session/unread-count; null/0 → optional boolean dot. */
   count: number | null | undefined;
-  /** Boolean pulse flag — lights the dot when no counter is available yet. */
+  /** Lights the classic dot when the counter is still zero / unknown. */
   showDot: boolean;
   className?: string;
 }) {

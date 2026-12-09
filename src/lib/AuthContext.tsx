@@ -16,7 +16,9 @@ import { resetHomeAggregator } from './homeAggregatorClient';
 import { adoptSessionBlocksViewer, clearSessionBlocks } from './recommendations/blocking';
 import { loadSessionAccount } from './sessionBootstrap';
 import { nativeBridge } from './nativeBridge';
-import { refreshSessionPulse, resetSessionPulse, seedSessionPulse, startSessionPulse } from './sessionPulse';
+import { resetUnreadCounts, startUnreadCounts } from './unreadCounts';
+import { resetComplianceFlag, seedComplianceFlag, startComplianceFlag } from './complianceFlag';
+import { resetNextSessionLive, seedNextSessionLive, startNextSessionLive } from './nextSessionLive';
 import {
   claimWorkerSessionLog,
   decideAccountLoad,
@@ -184,10 +186,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!isCurrent()) return;
         setProfile((previous: any) => reuseEqual(previous, account.profile));
         setWorker((previous) => reuseEqual(previous, account.worker));
-        // The bootstrap already carried the unread/compliance flags. Without it (the RPC is
-        // not deployed yet) the pulse asks for itself.
-        if (account.pulse) seedSessionPulse(id, account.pulse);
-        else void refreshSessionPulse({ force: true });
+        // Seed compliance + next session from bootstrap when present; unread totals come
+        // from the counter store (GET /api/session/unread-count), not session_pulse.
+        if (account.pulse) {
+          seedComplianceFlag(id, account.pulse.pendingCompliance);
+          seedNextSessionLive(id, account.pulse.nextSession);
+        }
         void claimAvatarIfPending(id, email, account.profile?.avatar_url);
         if (account.worker) recordWorkerSession(id, activeSession);
         const entry = accountRef.current;
@@ -257,7 +261,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // has to refresh an expired token over the network and hangs.
         setSessionLoading(false);
         if (session?.user) {
-          startSessionPulse(session.user.id);
+          startUnreadCounts(session.user.id);
+          startComplianceFlag(session.user.id);
+          startNextSessionLive(session.user.id);
           // The phone's notifications follow the member (src/native/push.ts); a no-op on the web.
           void nativeBridge()?.push.register(session.user.id);
           // Must resolve before clearing `loading` — what waits on it needs the profile and
@@ -310,7 +316,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         adoptSession(session);
         if (session?.user) {
           // Idempotent for the account already running; switches cleanly to a new one.
-          startSessionPulse(session.user.id);
+          startUnreadCounts(session.user.id);
+          startComplianceFlag(session.user.id);
+          startNextSessionLive(session.user.id);
           // The phone's notifications follow the member (src/native/push.ts); a no-op on the web.
           void nativeBridge()?.push.register(session.user.id);
           // NOT returned and NOT awaited: supabase-js holds its auth lock while it waits for
@@ -321,7 +329,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           accountRef.current = null;
           // Invalidates any account request still in the air for the session that just ended.
           accountSequenceRef.current += 1;
-          resetSessionPulse();
+          resetUnreadCounts();
+          resetComplianceFlag();
+          resetNextSessionLive();
           setProfile(null);
           setWorker(null);
           finishLoading();
@@ -334,7 +344,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mountedRef.current = false;
       clearTimeout(failsafe);
       subscription.unsubscribe();
-      resetSessionPulse();
+      resetUnreadCounts();
+      resetComplianceFlag();
+      resetNextSessionLive();
     };
   }, []);
 
@@ -348,7 +360,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearRouteState();
     resetHomeAggregator();
     clearSessionBlocks();
-    resetSessionPulse();
+    resetUnreadCounts();
+    resetComplianceFlag();
+    resetNextSessionLive();
     // This phone stops receiving the member's notifications before the session ends.
     await nativeBridge()?.push.forget().catch(() => undefined);
     await supabase.auth.signOut();

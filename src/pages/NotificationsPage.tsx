@@ -15,7 +15,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { useReconnectEffect } from '../lib/networkStatus';
 import { formatNotificationTime } from '../lib/notificationTime';
 import { subscribeNotificationArrivals } from '../lib/notificationBroadcast';
-import { patchSessionPulse, useSessionPulse } from '../lib/sessionPulse';
+import { patchUnreadCounts, useUnreadCountsState } from '../lib/unreadCounts';
 import { syncUnreadCounts } from '../lib/unreadCountSync';
 import {
   NOTIFICATIONS_PAGE_SIZE,
@@ -61,7 +61,7 @@ export function NotificationsPage() {
   const { session } = useAuth();
   const userId = session?.user?.id;
   const queryClient = useQueryClient();
-  const { unreadNotifications } = useSessionPulse();
+  const unreadNotifications = useUnreadCountsState().notifications > 0;
   const cachedNotifications = userId
     ? queryClient.getQueryData<Notification[]>(queryKeys.notifications.list(userId))
     : undefined;
@@ -127,8 +127,8 @@ export function NotificationsPage() {
       // A full head with nothing kept below it may go on; a short one is everything there is.
       setHasMore(head.length >= NOTIFICATIONS_PAGE_SIZE && (merged.length === head.length || hasMoreRef.current));
       await markPageRead(head);
-      // The reader opened the tray: clear the bell without waiting for the next pulse.
-      patchSessionPulse({ unreadNotifications: false, unreadNotificationsCount: 0 });
+      // The reader opened the tray: clear the bell without waiting for the next poll.
+      patchUnreadCounts({ notifications: 0 });
       void supabase.auth.getSession().then(({ data }) => {
         const token = data.session?.access_token;
         if (token) void syncUnreadCounts(token, { notifications: 0 });

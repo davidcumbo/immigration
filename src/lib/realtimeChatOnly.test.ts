@@ -17,7 +17,7 @@ import { readSource } from '../test/readSource';
  *     the table (DELETE cannot be filtered — a deleted row has only its key left — and is
  *     allowed only where listed);
  *   - the badges, the notifications page, the compliance gate and the business page ride
- *     the session pulse instead (lib/sessionPulseStore.ts), and must not grow one back.
+ *     the precomputed unread counters instead (lib/unreadCounts.ts), and must not grow one back.
  *
  * Asserted on source text, like the rest of this suite: the project has no component
  * harness, and "which files open a channel" is a property of the code itself.
@@ -54,9 +54,9 @@ const DELETE_ALLOWED = new Set(['src/pages/AdminPage.tsx']);
  * appointments moved to the Hub's agenda.
  */
 const FORMER_SUBSCRIBERS: Record<string, RegExp> = {
-  'src/hooks/useUnreadCounts.ts': /useSessionPulse/,
-  'src/pages/NotificationsPage.tsx': /useSessionPulse/,
-  'src/components/ComplianceGate.tsx': /useSessionPulse/,
+  'src/hooks/useUnreadCounts.ts': /useUnreadCountsState|refreshUnreadCounts/,
+  'src/pages/NotificationsPage.tsx': /useUnreadCountsState|patchUnreadCounts/,
+  'src/components/ComplianceGate.tsx': /usePendingCompliance/,
   // The specialist's page, now their profile (2026-10-22): the agenda is read when it opens and
   // after each decision, never on a timer (services and scheduling v2).
   'src/pages/ProfilePage.tsx': /\/dashboard\?section=schedule/,

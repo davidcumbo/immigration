@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handleSessionUnreadCount } from './unreadCount';
+import { handleSessionUnreadCountGet, handleSessionUnreadCountPost } from './unreadCount';
 
 const USER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
@@ -24,10 +24,27 @@ function deps(overrides: Record<string, unknown> = {}) {
   };
 }
 
+describe('GET /api/session/unread-count', () => {
+  it('returns zeros when Redis has no keys', async () => {
+    const h = deps({
+      REDIS: {
+        get: vi.fn(async () => null),
+      },
+    });
+    const res = await handleSessionUnreadCountGet(
+      new Request('https://immitrip.com/api/session/unread-count'),
+      h.env as never,
+      h.deps as never,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ messages: 0, notifications: 0 });
+  });
+});
+
 describe('POST /api/session/unread-count', () => {
   it('enqueues absolute sets for messages and notifications', async () => {
     const h = deps();
-    const res = await handleSessionUnreadCount(
+    const res = await handleSessionUnreadCountPost(
       new Request('https://immitrip.com/api/session/unread-count', {
         method: 'POST',
         body: JSON.stringify({ messages: 3, notifications: 0 }),
@@ -43,7 +60,7 @@ describe('POST /api/session/unread-count', () => {
 
   it('404 while the pipeline is off', async () => {
     const h = deps({ UNREAD_COUNTER_PIPELINE: 'off' });
-    const res = await handleSessionUnreadCount(
+    const res = await handleSessionUnreadCountPost(
       new Request('https://immitrip.com/api/session/unread-count', {
         method: 'POST',
         body: JSON.stringify({ messages: 1 }),

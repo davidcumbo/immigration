@@ -1,9 +1,14 @@
 /**
- * POST /api/session/unread-count — the browser sets absolute unread totals after mark-read or
- * an inbox/notifications sync. The write goes through himmih-unread-counters (never a COUNT on
- * the pulse path). Body: { messages?: number, notifications?: number } (non-negative integers).
+ * GET/POST /api/session/unread-count — precomputed badge totals (Redis/KV via himmih-unread-counters).
+ *
+ * GET  → read the counters (no Postgres). Missing keys answer 0.
+ * POST → enqueue absolute sets after mark-read / inbox sync.
+ *
+ * Unread badges do not use session_pulse. Compliance and next_session have their own client paths.
  */
 
+import { readUnreadCounterPair } from '../cache/unreadCounters';
+import type { RedisEnv } from '../cache/redis';
 import {
   buildUnreadSetMessage,
   isUnreadChannel,
@@ -14,7 +19,7 @@ export const SESSION_UNREAD_COUNT_ROUTE = '/api/session/unread-count';
 const MAX_VALUE = 1_000_000;
 const BODY_CAP = 512;
 
-export interface UnreadCountEnv {
+export interface UnreadCountEnv extends RedisEnv {
   UNREAD_COUNTER_QUEUE?: Queue;
   UNREAD_COUNTER_PIPELINE?: string;
 }
@@ -37,21 +42,47 @@ function parseCount(value: unknown): number | null {
   return value;
 }
 
-export async function handleSessionUnreadCount(
+async function verifiedUser(
   request: Request,
   env: UnreadCountEnv,
   deps: UnreadCountDeps,
-): Promise<Response> {
+): Promise<{ userId: string } | Response> {
   if (!unreadCounterPipelineOn(env)) {
     return deps.json({ error: 'Not found.', code: 'UNREAD_COUNTER_OFF' }, 404);
   }
-
   const token = deps.getBearerToken(request);
   if (!token) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
   const userId = await deps.getUserId(token);
   if (!userId || !UUID_RE.test(userId)) {
     return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
   }
+  return { userId };
+}
+
+/** GET: badge totals from the edge store only. */
+export async function handleSessionUnreadCountGet(
+  request: Request,
+  env: UnreadCountEnv,
+  deps: UnreadCountDeps,
+): Promise<Response> {
+  const auth = await verifiedUser(request, env, deps);
+  if (auth instanceof Response) return auth;
+  const pair = await readUnreadCounterPair(env, auth.userId);
+  return deps.json({
+    messages: pair.unread_messages_count ?? 0,
+    notifications: pair.unread_notifications_count ?? 0,
+  });
+}
+
+/** POST: enqueue absolute sets. */
+export async function handleSessionUnreadCountPost(
+  request: Request,
+  env: UnreadCountEnv,
+  deps: UnreadCountDeps,
+): Promise<Response> {
+  const auth = await verifiedUser(request, env, deps);
+  if (auth instanceof Response) return auth;
+  const { userId } = auth;
 
   let body: Record<string, unknown>;
   try {
@@ -96,3 +127,6 @@ export async function handleSessionUnreadCount(
 
   return deps.json({ ok: true, queued: jobs.map((j) => j.channel) });
 }
+
+/** @deprecated use handleSessionUnreadCountPost — kept name for existing imports. */
+export const handleSessionUnreadCount = handleSessionUnreadCountPost;

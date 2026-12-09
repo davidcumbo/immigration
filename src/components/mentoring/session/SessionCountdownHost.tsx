@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { useLocation } from 'react-router-dom';
 import { callPath, useCallState } from '../../../lib/activeCall';
-import { useNextSession } from '../../../lib/sessionPulse';
+import { useNextSession } from '../../../lib/nextSessionLive';
 import { useSessionPhase } from './useSessionPhase';
 
 const SessionCountdownCard = lazy(() => import('./SessionCountdownCard').then((module) => ({ default: module.SessionCountdownCard })));
