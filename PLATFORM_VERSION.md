@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.398** |
-| **Name** | **Panfilo CV launch auto-sends again** |
+| **Version** | **1.0.399** |
+| **Name** | **Profile vs job CV launch intents** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.399 — Profile vs job CV launch intents
+
+- «Criar com IA» on Perfil Profissional sends a profile-only Panfilo request (`/jobs/profile`, goal/destination, no vacancy)
+- «Criar CV para esta vaga» stays the job-detail hand-over that names the vacancy path
 
 ## 1.0.398 — Panfilo CV launch auto-sends again
 

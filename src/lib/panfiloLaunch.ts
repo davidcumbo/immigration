@@ -64,15 +64,16 @@ export function countryTravelPanfiloMessage(
 }
 
 /**
- * First words for Perfil Profissional "Criar com IA": open Panfilo.ai already asking
- * for a CV, in the reader's language (Portuguese keeps the product's exact line).
+ * First words for Perfil Profissional "Criar com IA" (/jobs/profile): open Panfilo.ai
+ * asking to build or complete the structured Professional Profile — not a job vacancy.
+ * (Job detail uses talentCvForJobPanfiloMessage instead.)
  */
 const TALENT_CV_INTENT: Readonly<Record<string, string>> = {
-  pt: 'Preciso que me crie um CV agora. Sugere-me o modelo internacional mais adequado (Europass, americano, canadiano, brasileiro, japonês, …) ao meu objetivo, e se já houver Perfil Profissional substitui o que for diferente — não acumules conteúdo antigo.',
-  en: 'I need you to create a CV for me now. Suggest the international CV model that best fits my goal (Europass, American, Canadian, Brazilian, Japanese, …), and if I already have a Professional Profile replace anything that differs — do not keep old conflicting content.',
-  es: 'Necesito que me crees un CV ahora. Sugiere el modelo internacional más adecuado (Europass, americano, canadiense, brasileño, japonés, …) a mi objetivo, y si ya tengo Perfil Profesional sustituye lo que sea distinto — no acumules contenido antiguo.',
-  fr: "J'ai besoin que tu me crées un CV maintenant. Propose-moi le modèle international le plus adapté (Europass, américain, canadien, brésilien, japonais, …) à mon objectif, et si j'ai déjà un Profil professionnel remplace ce qui diffère — n'accumule pas l'ancien contenu.",
-  sw: 'Nahitaji uninunie CV sasa. Nipendekeze modeli ya kimataifa ya CV inayofaa lengo langu (Europass, Marekani, Kanada, Brazili, Japani, …), na ikiwa tayari nina Wasifu wa Kitaaluma badilisha yaliyo tofauti — usihifadhi yaliyopita yanayokinzana.',
+  pt: 'Estou no meu Perfil Profissional (/jobs/profile). Preciso que me cries ou completes o CV estruturado aqui: lê get_talent_profile e get_user_profile, pergunta-me o objetivo (trabalho, estudo, emigrar) e o destino se ainda não souberes, sugere o modelo internacional e o estilo adequados (Europass, americano, canadiano, brasileiro, japonês, …) — sem vaga concreta — e substitui no perfil o que for diferente; não acumules conteúdo antigo. Pergunta só o que falta.',
+  en: 'I am on my Professional Profile (/jobs/profile). Please create or complete my structured CV here: read get_talent_profile and get_user_profile, ask my goal (work, study, migrate) and destination if you do not know them yet, suggest the right international model and style (Europass, American, Canadian, Brazilian, Japanese, …) — no specific job vacancy — and replace anything that differs in the profile; do not keep old conflicting content. Ask only what is still missing.',
+  es: 'Estoy en mi Perfil Profesional (/jobs/profile). Necesito que crees o completes aquí mi CV estructurado: lee get_talent_profile y get_user_profile, pregúntame el objetivo (trabajo, estudio, emigrar) y el destino si aún no los sabes, sugiere el modelo internacional y el estilo adecuados (Europass, americano, canadiense, brasileño, japonés, …) — sin una vacante concreta — y sustituye en el perfil lo que sea distinto; no acumules contenido antiguo. Pregunta solo lo que falta.',
+  fr: "Je suis sur mon Profil professionnel (/jobs/profile). J'ai besoin que tu crées ou complètes ici mon CV structuré : lis get_talent_profile et get_user_profile, demande-moi l'objectif (travail, études, emigrer) et la destination si tu ne les connais pas encore, propose le modèle international et le style adaptés (Europass, américain, canadien, brésilien, japonais, …) — sans poste précis — et remplace dans le profil ce qui diffère ; n'accumule pas l'ancien contenu. Ne demande que ce qui manque.",
+  sw: 'Niko kwenye Wasifu wangu wa Kitaaluma (/jobs/profile). Nahitaji uunde au ukamilishe CV yangu iliyopangwa hapa: soma get_talent_profile na get_user_profile, uniulize lengo (kazi, masomo, kuhama) na mahali ninakoelekea ikiwa bado hujajua, nipendekeze modeli ya kimataifa na mtindo unaofaa (Europass, Marekani, Kanada, Brazili, Japani, …) — bila nafasi mahususi ya kazi — na ubadilishe katika wasifu yaliyo tofauti; usihifadhi yaliyopita yanayokinzana. Uliza tu kile kinachokosekana.',
 };
 
 export function talentCvPanfiloMessage(language: string | null | undefined): string {

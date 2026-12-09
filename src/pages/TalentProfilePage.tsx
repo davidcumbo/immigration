@@ -82,7 +82,7 @@ export function TalentProfilePage() {
   const [prefilled, setPrefilled] = useState<string[]>([]);
   const loads = useRef(0);
 
-  /** Opens Panfilo.ai with the CV request already sending — same path as Destinos / Home. */
+  /** Opens Panfilo.ai with a Professional Profile request (not a job vacancy) — same hand-over path as Destinos / Home. */
   const createWithAi = useCallback(() => {
     navigate('/my-journey', { state: panfiloStartState(talentCvPanfiloMessage(language)) });
   }, [language, navigate]);

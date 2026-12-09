@@ -64,17 +64,22 @@ describe('Destinos "Criar uma nova viagem" opens Panfilo.ai already talking abou
 });
 
 describe('Perfil Profissional "Criar com IA" opens Panfilo.ai already asking for a CV', () => {
-  it('writes the CV intent in every reader language', () => {
-    expect(talentCvPanfiloMessage('pt')).toMatch(/^Preciso que me crie um CV agora/);
+  it('writes a Professional Profile request — not a job vacancy — in the reader\'s language', () => {
+    expect(talentCvPanfiloMessage('pt')).toMatch(/Perfil Profissional/);
+    expect(talentCvPanfiloMessage('pt')).toMatch(/\/jobs\/profile/);
+    expect(talentCvPanfiloMessage('pt')).toMatch(/sem vaga concreta/);
     expect(talentCvPanfiloMessage('pt')).toMatch(/substitui/);
-    expect(talentCvPanfiloMessage('en')).toMatch(/^I need you to create a CV for me now/);
+    expect(talentCvPanfiloMessage('pt')).not.toMatch(/para a vaga/);
+    expect(talentCvPanfiloMessage('en')).toMatch(/Professional Profile/);
+    expect(talentCvPanfiloMessage('en')).toMatch(/\/jobs\/profile/);
+    expect(talentCvPanfiloMessage('en')).toMatch(/no specific job vacancy/i);
     expect(talentCvPanfiloMessage('en')).toMatch(/replace/i);
-    expect(talentCvPanfiloMessage('es')).toMatch(/^Necesito que me crees un CV ahora/);
-    expect(talentCvPanfiloMessage('fr')).toMatch(/CV/);
-    expect(talentCvPanfiloMessage('sw')).toMatch(/CV/);
-    expect(talentCvPanfiloMessage('ln')).toMatch(/CV/); // → fr delivery
-    expect(talentCvPanfiloMessage('umb')).toMatch(/^Preciso que me crie um CV agora/);
-    expect(talentCvPanfiloMessage('zu')).toMatch(/^I need you to create a CV for me now/);
+    expect(talentCvPanfiloMessage('es')).toMatch(/Perfil Profesional/);
+    expect(talentCvPanfiloMessage('fr')).toMatch(/Profil professionnel/);
+    expect(talentCvPanfiloMessage('sw')).toMatch(/Wasifu/);
+    expect(talentCvPanfiloMessage('ln')).toMatch(/Profil professionnel/); // → fr delivery
+    expect(talentCvPanfiloMessage('umb')).toMatch(/Perfil Profissional/);
+    expect(talentCvPanfiloMessage('zu')).toMatch(/Professional Profile/);
   });
 
   it('is handed to the Painel de Viagem from the Professional Profile page', () => {
@@ -121,6 +126,10 @@ describe('Job detail "Criar CV para esta vaga" opens Panfilo.ai already naming t
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
       .toMatch(/international model|Europass/i);
     expect(talentCvPanfiloMessage('pt')).toMatch(/modelo internacional|Europass/);
+    // Profile launch and job launch stay different intents.
+    expect(talentCvPanfiloMessage('pt')).not.toBe(
+      talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'pt' }),
+    );
   });
 
   it('is handed to the Painel de Viagem from the job detail page', () => {
