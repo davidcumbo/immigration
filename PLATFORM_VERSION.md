@@ -2,12 +2,21 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.403** |
-| **Name** | **Talent Guardadas in page header** |
+| **Version** | **1.0.404** |
+| **Name** | **Story corners + Safari media fit** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.404 — Story corners + Safari media fit
+
+- Story viewer card uses `rounded-[var(--ui-radius)]` — same four-corner curve as the feed post / `.ui-card`
+- Safari: story/Short/chat/market/dashboard media use one-axis or inset contain — no dual-axis max% + translate squash
+- Safari: Shorts width-first contain; poster stays absolute; Ads Shorts preview fit class only (no `utils` / `cn`)
+- Safari: chat LQIP definite fill; journey document preview `w-full h-auto`; Shorts ad still uses `shortFitMediaClass`
+- Safari: Stories publicity viewer + topic photo overlay use inset `object-contain`
+- Lock test forbids reintroducing the dual-axis squash class string (Tailwind + CSS)
 
 ## 1.0.403 — Talent Guardadas in page header
 

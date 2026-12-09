@@ -88,7 +88,8 @@ export function StoryVideo({
   onError,
   alt,
   playLabel,
-  className = 'absolute left-1/2 top-1/2 z-[1] h-auto w-auto max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain',
+  // inset + object-contain — Safari breaks absolute + max-h% + translate centering.
+  className = 'absolute inset-0 z-[1] h-full w-full object-contain',
   onProgress,
   onEnded,
   holdPaused = false,

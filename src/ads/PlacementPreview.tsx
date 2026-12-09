@@ -149,7 +149,7 @@ function StoriesPreview({ image, video, advertiser, headline, body, cta, host, s
         <>
           <img src={image} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full scale-[1.35] object-cover blur-2xl brightness-[0.72] saturate-150" loading="lazy" decoding="async" />
           <div className="pointer-events-none absolute inset-0 bg-black/30" aria-hidden="true" />
-          <img src={image} alt="" className="absolute left-1/2 top-1/2 z-[1] h-auto w-auto max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain" loading="lazy" decoding="async" />
+          <img src={image} alt="" className="absolute inset-0 z-[1] h-full w-full object-contain" loading="lazy" decoding="async" />
         </>
       )}
       {/* The same black scrim the app's story viewer lays over every story, for legible text. */}
@@ -191,7 +191,9 @@ function ShortsPreview({ image, fit, advertiser, headline, body, cta, sponsored,
       {image && (
         <>
           {fit === 'contain' ? <ReflectiveMediaWash src={image} /> : null}
-          <img src={image} alt="" className={`absolute inset-0 h-full w-full ${shortFitMediaClass(fit)}`} loading="lazy" decoding="async" />
+          {/* Only shortFitMediaClass — do not stack inset-0 h-full with width-first h-auto.
+              No `cn` from src/lib/utils (Ads shell isolation). */}
+          <img src={image} alt="" className={`${shortFitMediaClass(fit)} z-[1]`} loading="lazy" decoding="async" />
         </>
       )}
       {video && <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}

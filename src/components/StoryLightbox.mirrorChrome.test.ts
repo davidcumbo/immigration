@@ -15,7 +15,9 @@ describe('StoryLightbox chrome over mirror', () => {
   it('keeps the reply/react row on the black stage below the full-bleed rounded card', () => {
     expect(source).toContain('data-testid="story-viewer-card"');
     expect(source).toContain('data-testid="story-viewer-actions"');
-    expect(source).toContain('rounded-[6px]');
+    expect(source).toMatch(
+      /data-testid="story-viewer-card"[\s\S]*?rounded-\[var\(--ui-radius\)\]/,
+    );
     expect(source).toContain('paddingLeft: 0');
     expect(source).toContain('paddingRight: 0');
     expect(source).toContain('pt-[17px]');

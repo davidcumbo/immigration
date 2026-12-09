@@ -4387,7 +4387,7 @@ export function MyJourneyPage() {
                     <img 
                       src={mediaSrc(viewingDocument.image_url!)} 
                       alt={viewingDocument.title} 
-                      className="max-w-full max-h-[55vh] object-contain rounded-sm border border-border transition-transform duration-500 group-hover:scale-[1.01]"
+                      className="h-auto w-full max-h-[55vh] object-contain rounded-sm border border-border transition-transform duration-500 group-hover:scale-[1.01]"
                       referrerPolicy="no-referrer"
                       onError={(e) => {
                         const target = e.target as HTMLImageElement;

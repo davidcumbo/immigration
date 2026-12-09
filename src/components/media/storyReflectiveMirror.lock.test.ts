@@ -30,6 +30,18 @@ describe('story reflective mirror — one shared system', () => {
     expect(video).toContain('<ReflectiveMediaWash src={posterUrl} />');
   });
 
+  it('story sharp media uses inset object-contain (Safari-safe; no max-h% + translate)', () => {
+    const lightbox = read('components/StoryLightbox.tsx');
+    const video = read('components/StoryVideo.tsx');
+    const editor = read('components/story/storyEditor.css');
+    expect(lightbox).toContain('absolute inset-0 z-[1] h-full w-full object-contain');
+    expect(video).toContain('absolute inset-0 z-[1] h-full w-full object-contain');
+    expect(lightbox).not.toContain('max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain');
+    expect(video).not.toContain('max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain');
+    expect(editor).toMatch(/\.story-ed-fill--photo\s*\{[^}]*object-fit:\s*contain/s);
+    expect(editor).not.toMatch(/\.story-ed-fill--photo\s*\{[^}]*translate\(-50%,\s*-50%\)/s);
+  });
+
   it('publish canvas paints through paintStoryReflectiveWash', () => {
     const canvas = read('lib/canvas/renderStoryCanvas.ts');
     expect(canvas).toContain("from '../../components/media/storyReflectiveMirror'");
