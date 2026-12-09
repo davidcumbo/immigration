@@ -154,16 +154,17 @@ export function StorySharpVideo({
   videoRef,
   videoProps,
 }: VideoProps) {
-  const { layout, rootRef, probeRef, safe: probeSafe } = useStorySharpLayout(probeSrc || src);
+  // Keep the prepared name `safe` (mediaSrc inside the hook) so platformUrls allows the probe <img>.
+  const { layout, rootRef, probeRef, safe } = useStorySharpLayout(probeSrc || src);
   const playSafe = mediaSrc(typeof src === 'string' ? src : null);
   if (!playSafe) return null;
   const box = storySharpBoxStyle(layout);
   return (
     <div ref={rootRef} className="pointer-events-none absolute inset-0 z-[1]">
-      {probeSafe ? (
+      {safe ? (
         <img
           ref={probeRef}
-          src={probeSafe}
+          src={safe}
           alt=""
           decoding="async"
           draggable={false}
