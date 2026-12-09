@@ -87,8 +87,45 @@ export function replaceStoryInStrip(
 }
 
 /**
+ * Session tombstones for stories the member just deleted. Invalidation / a stale Home seed
+ * must not put them back on the strip (same reason publish writes the cache instead of
+ * waiting on a refetch). Cleared only when the tab reloads.
+ */
+const removedStoryIds = new Set<string>();
+
+export function markStoryRemovedFromStrip(storyId: string): void {
+  if (storyId) removedStoryIds.add(storyId);
+}
+
+export function isStoryRemovedFromStrip(storyId: string): boolean {
+  return removedStoryIds.has(storyId);
+}
+
+/** Drop a deleted id from the strip cache at once. Idempotent. */
+export function removeStoryFromStrip(
+  held: readonly LightboxStory[] | undefined,
+  storyId: string,
+): LightboxStory[] {
+  return (held ?? []).filter((row) => row.id !== storyId && !removedStoryIds.has(row.id));
+}
+
+/** Drop a deleted id from the stories ranking so the draw cannot revive it. */
+export function removeStoryFromRanking(
+  held: StoryRankingCache | undefined,
+  storyId: string,
+): StoryRankingCache {
+  const items = (held?.items ?? []).filter((item) => item.id !== storyId && !removedStoryIds.has(item.id));
+  return {
+    surface: held?.surface ?? 'stories',
+    personalized: held?.personalized ?? false,
+    items,
+  };
+}
+
+/**
  * A late Home page must not wipe the member's own stories off the carousel. Keeps every
  * row of theirs that the new list does not already carry, newest first, under the strip cap.
+ * Never resurrects a story this session already deleted.
  */
 export function keepViewerStoriesInStrip(
   incoming: readonly LightboxStory[],
@@ -96,11 +133,14 @@ export function keepViewerStoriesInStrip(
   viewerId: string,
   limit = HOME_STRIP_LIMIT,
 ): LightboxStory[] {
-  if (!viewerId) return [...incoming];
-  const have = new Set(incoming.map((row) => row.id));
-  const missing = (previous ?? []).filter((row) => row.user_id === viewerId && !have.has(row.id));
-  if (missing.length === 0) return [...incoming];
-  return [...missing, ...incoming].slice(0, Math.max(1, limit));
+  const live = incoming.filter((row) => !removedStoryIds.has(row.id));
+  if (!viewerId) return live;
+  const have = new Set(live.map((row) => row.id));
+  const missing = (previous ?? []).filter(
+    (row) => row.user_id === viewerId && !have.has(row.id) && !removedStoryIds.has(row.id),
+  );
+  if (missing.length === 0) return live;
+  return [...missing, ...live].slice(0, Math.max(1, limit));
 }
 
 /** Same for the ranking ids: own story ids stay first so the draw cannot drop them. */
@@ -110,7 +150,12 @@ export function keepViewerStoryIdsInRanking(
   limit = HOME_STRIP_LIMIT,
 ): StoryRankingCache {
   let ranked = incoming ?? { surface: 'stories', personalized: false, items: [] };
+  ranked = {
+    ...ranked,
+    items: ranked.items.filter((item) => !removedStoryIds.has(item.id)),
+  };
   for (let i = ownIds.length - 1; i >= 0; i--) {
+    if (removedStoryIds.has(ownIds[i])) continue;
     ranked = prependStoryToRanking(ranked, ownIds[i], limit);
   }
   return ranked;

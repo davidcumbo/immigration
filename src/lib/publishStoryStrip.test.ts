@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isStoryRemovedFromStrip,
   keepViewerStoriesInStrip,
   keepViewerStoryIdsInRanking,
+  markStoryRemovedFromStrip,
   prependStoryToRanking,
   prependStoryToStrip,
   publishedStoryRow,
+  removeStoryFromRanking,
+  removeStoryFromStrip,
   replaceStoryInStrip,
 } from './publishStoryStrip';
 
@@ -65,5 +69,24 @@ describe('publishStoryStrip', () => {
       12,
     );
     expect(ranked.items.map((item) => item.id)).toEqual(['mine', 'page']);
+  });
+
+  it('drops a deleted story from the strip and ranking at once, and refuses to resurrect it', () => {
+    const mine = publishedStoryRow({ id: 'mine', userId: 'me', mediaUrl: 'https://cdn.example/mine.jpg' });
+    const other = publishedStoryRow({ id: 'other', userId: 'you', mediaUrl: 'https://cdn.example/other.jpg' });
+    markStoryRemovedFromStrip('mine');
+    expect(isStoryRemovedFromStrip('mine')).toBe(true);
+    expect(removeStoryFromStrip([mine, other], 'mine').map((row) => row.id)).toEqual(['other']);
+    expect(removeStoryFromRanking(
+      { surface: 'stories', personalized: false, items: [{ id: 'mine', score: 1, reason: 'popular' }, { id: 'other', score: 0, reason: 'popular' }] },
+      'mine',
+    ).items.map((item) => item.id)).toEqual(['other']);
+    // Late Home seed still carrying the deleted id — keepViewer must not put it back.
+    expect(keepViewerStoriesInStrip([mine, other], [mine, other], 'me', 12).map((row) => row.id)).toEqual(['other']);
+    expect(keepViewerStoryIdsInRanking(
+      { surface: 'stories', personalized: false, items: [{ id: 'other', score: 0, reason: 'popular' }] },
+      ['mine'],
+      12,
+    ).items.map((item) => item.id)).toEqual(['other']);
   });
 });
