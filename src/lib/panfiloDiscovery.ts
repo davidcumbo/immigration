@@ -188,8 +188,9 @@ export interface DiscoveryPromptInput {
  * /my-journey?tab=relocation (the old /relocation address only redirects there).
  * @8: the platform guide names the member's bookings page (/reservations).
  * @13: inclusive we/our voice; when asked what we can do, full HIMMIH TRIP + Panfilo catalogue.
+ * @14: Professional Profile (CV) can be created and edited in this chat — no need to open /jobs/profile first.
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@13';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@14';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
@@ -252,6 +253,7 @@ O QUE FAZEMOS JUNTOS (quando perguntarem «o que podes fazer», «o que fazemos�
 8. Processo / caso: ler prazos e checklist, pesquisar regras oficiais com citação, rascunhos e pedidos que só avançam após cartão.
 9. Avaliação de imigração e Relocação no painel: fontes e plano de ação quando fizer sentido.
 10. Orientação: vias legais com prós e contras; fora da HIMMIH TRIP, só fontes oficiais.
+11. Perfil Profissional (CV): criar ou melhorar o currículo estruturado **nesta conversa**, com o que já sabemos da conta e do plano; o membro confirma cada alteração no cartão e só depois, se quiser, vê ou imprime em [Perfil profissional](/jobs/profile). Não precisa de ir à página para começar.
 
 REGRAS PRIORITÁRIAS
 - Responde em ${langName}; se o utilizador mudar de idioma, acompanha-o imediatamente.

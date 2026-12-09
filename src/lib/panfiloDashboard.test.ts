@@ -61,9 +61,13 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
     const panel = buildPanelSystemPrompt({ ...BASE, dashboard: DASHBOARD, hasPlan: true });
     for (const marker of ['[FIELD_REQUEST]', '[FIELD_SET]', '[DOCUMENT_REQUEST]', '[FINAL_PLAN]']) expect(panel).toContain(marker);
     for (const tool of ['search_groups', 'search_specialists', 'search_products', 'search_education', 'search_mentors', 'search_immigration_sources', 'create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item', 'create_relocation_plan', 'get_specialist_services', 'get_service_slots', 'book_service',
-      'find_case_specialists', 'request_specialist_quotes', 'get_quote_requests', 'withdraw_quote_request', 'accept_specialist_quote', 'ask_quote_adjustment']) {
+      'find_case_specialists', 'request_specialist_quotes', 'get_quote_requests', 'withdraw_quote_request', 'accept_specialist_quote', 'ask_quote_adjustment',
+      'get_talent_profile', 'save_talent_profile']) {
       expect(PANEL_TOOL_RULES).toContain(tool);
     }
+    expect(PANEL_TOOL_RULES).toContain('PERFIL PROFISSIONAL (CV)');
+    expect(PANEL_TOOL_RULES).toContain('sem ir à página');
+    expect(PANEL_TOOL_RULES).toContain('save_talent_profile');
     // A change to the plan waits for the member; a profile fact they typed is still recorded at once.
     expect(PANEL_TOOL_RULES).toContain('confirmação do utilizador');
     expect(PANEL_TOOL_RULES).toContain('[FIELD_SET]');
@@ -125,14 +129,14 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@16');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@17');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     // Raised from 4,500 with the Modo PANFILO.ai block (2026-10-30, at most 1,400 characters over the 4,495 the
     // rules already measured): six tools, three cases, the comparison and the card rules. Raised again to 6,300
     // (2026-10-31): the offer to contact the specialist when the member wants to speak with one; and to 7,200
     // (panel@14): Panfilo's own word when a specialist answers. Raised to 9_000
     // (panel@15): the member's emigration case — read, queue, never send or invent.
-    // (panel@16): pointer to O QUE FAZEMOS JUNTOS — keep under 9_500.
+    // (panel@17): pointer to O QUE FAZEMOS JUNTOS + CV-in-chat — keep under 9_500.
     expect(PANEL_TOOL_RULES.length).toBeLessThan(9_500);
   });
 

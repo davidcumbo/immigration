@@ -344,7 +344,7 @@ function profileForModel(profile: Record<string, unknown> | null): Record<string
     link: PROFILE_LINK,
     ...rest,
     references: referencesForModel(references),
-    note: "Contacts (phone, email, address) are set by the member in the editor — do not invent them. After the member confirms a save, send them to /jobs/profile to view or print the CV.",
+    note: "Contacts (phone, email, address) are set by the member in the editor — do not invent them. Create and edit the CV in this chat; after they confirm a save, you may link /jobs/profile so they can view or print.",
   };
 }
 
@@ -452,7 +452,7 @@ function sectionsForWire(sections: Partial<Record<ListSection, unknown[]>>): Par
 export const TALENT_PROFILE_TOOLS = Object.freeze([
   {
     name: "get_talent_profile",
-    description: "The member's HIMMIH Talent Professional Profile (structured CV at /jobs/profile): headline, summary, experience, education, skills, languages, mobility, style. Read before creating or editing a CV. Contacts are omitted — the member types those. If none exists, exists=false; then prefill from get_user_profile and ask only what is still missing (and optionally which job they are applying to via search_jobs).",
+    description: "The member's HIMMIH Talent Professional Profile (structured CV): headline, summary, experience, education, skills, languages, mobility, style. Call this from the chat whenever they ask to create or improve a CV — they do not need to open /jobs/profile first. Contacts are omitted — the member types those. If none exists, exists=false; then prefill from get_user_profile and ask only what is still missing (and optionally which job they are applying to via search_jobs).",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,
@@ -468,7 +468,7 @@ export const TALENT_PROFILE_TOOLS = Object.freeze([
   },
   {
     name: "save_talent_profile",
-    description: "Creates or updates the member's Professional Profile (the same structured CV the /jobs/profile editor saves). Needs confirmation — the card shows a table of every change. Pass profile header fields and/or sections (experiences, education, certificates, skills, languages, characteristics, interests). Do not invent phone, email, address or references. After the member confirms, tell them to open /jobs/profile to view or print the CV. Ask which job they are applying for when it helps tailor the headline/summary.",
+    description: "Creates or updates the member's Professional Profile from this chat (same structured CV as the /jobs/profile editor). Works without visiting that page. Needs confirmation — the card shows a table of every change. Pass profile header fields and/or sections (experiences, education, certificates, skills, languages, characteristics, interests). Do not invent phone, email, address or references. After they confirm, optionally link /jobs/profile to view or print. Ask which job they are applying for when it helps tailor the headline/summary.",
     input: {
       type: "object",
       properties: {

@@ -92,7 +92,7 @@ export const TALENT_PROFILE_PATH = '/jobs/profile';
 /** Every section Panfilo may send someone to — names and paths exactly as the app has them. */
 export const PLATFORM_SECTIONS: readonly PlatformSection[] = Object.freeze([
   { path: '/jobs', name: 'Empregos', what: 'vagas de emprego publicadas por empresas' },
-  { path: TALENT_PROFILE_PATH, name: 'Perfil profissional', what: 'o currículo do utilizador para se candidatar às vagas' },
+  { path: TALENT_PROFILE_PATH, name: 'Perfil profissional', what: 'o currículo estruturado do utilizador para se candidatar às vagas (também se cria e edita nesta conversa com o Panfilo.ai)' },
   { path: '/accommodations', name: 'Alojamento', what: 'casas, quartos e estúdios para arrendar' },
   { path: '/community', name: 'Explore Comunidades', what: 'as comunidades de cada país, cada uma com os seus grupos de conversa de compatriotas' },
   { path: '/discover-communities', name: 'Descobrir comunidades', what: 'comunidades sugeridas pelos interesses e destinos' },
