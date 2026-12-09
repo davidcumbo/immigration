@@ -33,9 +33,11 @@ describe('the group page opens its screens by ?section=', () => {
     expect(PAGE).not.toContain("isMember === true && activeTopic.id !== 'general'");
   });
 
-  it('paints a reply with the topic colour, not the app theme', () => {
-    expect(PAGE).toContain('className="topic-quote"');
+  it('quotes replies with the DM bubble chrome; the composer reply bar stays topic-coloured', () => {
+    // In-thread quote matches Messages (imsg-quote); the composer banner stays topic-reply.
+    expect(PAGE).toContain('className="imsg-quote"');
     expect(PAGE).toContain('className="topic-reply"');
+    expect(PAGE).not.toContain('className="topic-quote"');
     expect(PAGE).not.toContain('bg-surface-2 rounded-xl border border-border');
   });
 
