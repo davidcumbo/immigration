@@ -344,6 +344,7 @@ export function StoriesCoverflow() {
         src: story.avatar_url ?? '',
         alt: t('storyAlt'),
         title: story.full_name || t('user'),
+        userId: story.user_id,
       }));
     return interleaveStoriesStripAds(
       organic,
