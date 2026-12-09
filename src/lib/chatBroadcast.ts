@@ -53,16 +53,17 @@ export function rowFromBroadcast(message: { payload?: unknown } | null | undefin
   return typeof row.id === 'string' && row.id.length > 0 ? row : null;
 }
 
-interface InsertChannel {
+interface BroadcastChannel {
   on: (
     event: 'broadcast',
-    filter: { event: 'INSERT' },
+    filter: { event: 'INSERT' | 'UPDATE' },
     callback: (message: { payload?: unknown }) => void,
-  ) => InsertChannel;
+  ) => BroadcastChannel;
+  subscribe: () => BroadcastChannel;
 }
 
 /** Attaches the INSERT listener. The caller subscribes the private channel and removes it on leave. */
-export function onMessageInsert<T extends InsertChannel>(channel: T, onRow: (row: Record<string, unknown>) => void): T {
+export function onMessageInsert<T extends BroadcastChannel>(channel: T, onRow: (row: Record<string, unknown>) => void): T {
   channel.on('broadcast', { event: 'INSERT' }, (message) => {
     const row = rowFromBroadcast(message);
     if (row) onRow(row);
@@ -70,21 +71,44 @@ export function onMessageInsert<T extends InsertChannel>(channel: T, onRow: (row
   return channel;
 }
 
+/** Attaches the UPDATE listener (read receipts: is_read flipped for the sender). */
+export function onMessageUpdate<T extends BroadcastChannel>(channel: T, onRow: (row: Record<string, unknown>) => void): T {
+  channel.on('broadcast', { event: 'UPDATE' }, (message) => {
+    const row = rowFromBroadcast(message);
+    if (row) onRow(row);
+  });
+  return channel;
+}
+
+export type InboxChannelHandlers = {
+  onInsert: (row: Record<string, unknown>) => void;
+  /** Optional: visualized mark for rows this account sent. */
+  onUpdate?: (row: Record<string, unknown>) => void;
+};
+
 /**
- * Joins one private INSERT topic.
+ * Joins one private inbox topic (INSERT, and UPDATE when onUpdate is set).
  *
  * supabase-js returns the channel it already has for a topic, and removeChannel
  * finishes after the caller returns. A remount therefore drops any channel still
  * registered under this topic before opening a new one, then attaches the listener
  * to the channel it actually subscribed.
  */
-export async function openInsertChannel(topic: string, onRow: (row: Record<string, unknown>) => void) {
+export async function openInsertChannel(
+  topic: string,
+  onRowOrHandlers: ((row: Record<string, unknown>) => void) | InboxChannelHandlers,
+) {
+  const handlers: InboxChannelHandlers = typeof onRowOrHandlers === 'function'
+    ? { onInsert: onRowOrHandlers }
+    : onRowOrHandlers;
   const registered = `realtime:${topic}`;
   for (const channel of supabase.getChannels()) {
     if (channel.topic === registered) await supabase.removeChannel(channel);
   }
-  return onMessageInsert(
-    supabase.channel(topic, { config: { private: true } }),
-    onRow,
-  ).subscribe();
+  let channel = onMessageInsert(
+    supabase.channel(topic, { config: { private: true } }) as BroadcastChannel,
+    handlers.onInsert,
+  );
+  if (handlers.onUpdate) channel = onMessageUpdate(channel, handlers.onUpdate);
+  return channel.subscribe();
 }

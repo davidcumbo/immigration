@@ -1642,6 +1642,8 @@ const zgh: Record<string, string> = {
   "noMessagesYet": "ⵓⵔ ⵉⵍⵍⵉ ⴽⵔⴰ ⵏ ⵢⵉⵣⵔⴼⴰⵏ ⴰⵔ ⴰⵜⵉⴳ.",
   "typeMessage": "ⴰⵔⵔⵓⵎ ⵢⴰⵜ ⵜⴰⴱⵔⴰⵜ...",
   "messageSent": "ⵢⴻⵜⵜⵡⴰⵙⵏⵎⴰⵍⴰⵏ ⵓⵙⵏⵎⴰⵍ",
+  "messageDelivered": "Tettawḍ",
+  "messageVisualized": "Tettwali",
   "messageReason": "ⵜⴰⴱⵔⴰⵜ / ⵜⴰⵙⴱⴰⴱ",
   "errorSendingMessage": "ⵜⴰⵏⵇⵇⵉⴹⵜ ⴳ ⵜⵉⵣⵉ ⵏ ⵜⵉⵣⵣⵉⵜ ⵏ ⵜⴰⴱⵔⴰⵜ",
   "replyingTo": "ⴰⵙⵎⵓⵜⵜⴳ ⵉ",

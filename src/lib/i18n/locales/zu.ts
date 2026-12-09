@@ -1642,6 +1642,8 @@ const zu: Record<string, string> = {
   "noMessagesYet": "Ayikho imiyalezo okwamanje.",
   "typeMessage": "Bhala umyalezo...",
   "messageSent": "Umyalezo uthunyelwe",
+  "messageDelivered": "Kuthunyelwe",
+  "messageVisualized": "Kuboniwe",
   "messageReason": "Umyalezo / Isizathu",
   "errorSendingMessage": "Iphutha ekuthumeleni umyalezo",
   "replyingTo": "Ephendula ku",

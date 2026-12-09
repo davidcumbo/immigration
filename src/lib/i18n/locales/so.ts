@@ -1642,6 +1642,8 @@ const so: Record<string, string> = {
   "noMessagesYet": "Weli fariimo ma jiraan",
   "typeMessage": "Ku qor fariin...",
   "messageSent": "Fariin la diray",
+  "messageDelivered": "Waa la geeyay",
+  "messageVisualized": "Waa la arkay",
   "messageReason": "Fariinta / Sababta",
   "errorSendingMessage": "Khalad diritaanka fariinta",
   "replyingTo": "Ku jawaabaya",

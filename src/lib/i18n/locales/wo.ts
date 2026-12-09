@@ -1642,6 +1642,8 @@ const wo: Record<string, string> = {
   "noMessagesYet": "Déedéet ay bataaxal yet.",
   "typeMessage": "Type a bataaxal...",
   "messageSent": "Bataaxal sent",
+  "messageDelivered": "Yónnee na",
+  "messageVisualized": "Gis nañu ko",
   "messageReason": "Bataaxal / Reason",
   "errorSendingMessage": "Njuumte sending bataaxal",
   "replyingTo": "Replying ci",

@@ -1642,6 +1642,8 @@ const ln: Record<string, string> = {
   "noMessagesYet": "Messages moko te nanu.",
   "typeMessage": "Tyá nsango moko…",
   "messageSent": "Nsango etindami",
+  "messageDelivered": "Epsikami",
+  "messageVisualized": "Emonani",
   "messageReason": "Nsango / Ntina",
   "errorSendingMessage": "Libunga na kotinda nsango",
   "replyingTo": "Koyanola na",

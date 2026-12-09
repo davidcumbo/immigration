@@ -1655,6 +1655,8 @@ const es: Record<string, string> = {
   "noMessagesYet": "Aún no hay mensajes.",
   "typeMessage": "Escribe un mensaje...",
   "messageSent": "Mensaje enviado",
+  "messageDelivered": "Entregado",
+  "messageVisualized": "Visto",
   "messageReason": "Mensaje / Motivo",
   "errorSendingMessage": "Error al enviar el mensaje",
   "replyingTo": "Respondiendo a",

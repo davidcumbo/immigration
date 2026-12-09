@@ -347,6 +347,8 @@
 
 .imsg-status { margin: 3px 4px 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; color: var(--imsg-sub); display: flex; align-items: center; gap: 4px; }
 .imsg-status--failed { color: var(--imsg-danger); }
+/* Visualized by the peer — accent tick, never a yellow/gold fill. */
+.imsg-status--seen { color: var(--color-accent, #1d9bf0); }
 .imsg-more { position: absolute; top: 50%; translate: 0 -50%; width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: var(--imsg-fg); }
 .imsg-line--out .imsg-more { left: -34px; }
 .imsg-line--in .imsg-more { right: -34px; }

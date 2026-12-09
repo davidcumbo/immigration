@@ -161,16 +161,10 @@ async function check(): Promise<void> {
   const now = Date.now();
   if (now - lastCheck < CHECK_MIN_GAP_MS) return;
   lastCheck = now;
-  if (await newerVersionIsDeployed()) {
-    staleKnown = true;
-    // Nudge the Service Worker so the update banner can appear without leave/re-enter.
-    try {
-      const { checkForServiceWorkerUpdate } = await import('./serviceWorker');
-      checkForServiceWorkerUpdate();
-    } catch {
-      /* fail open — Pages tip still upgrades on the next navigation */
-    }
-  }
+  if (await newerVersionIsDeployed()) staleKnown = true;
+  // Service Worker update polling lives in registerServiceWorker (visibility +
+  // ~60s) — never import serviceWorker from here: deployFreshness is reachable
+  // from the staff console, and that module is console-forbidden.
 }
 
 /**

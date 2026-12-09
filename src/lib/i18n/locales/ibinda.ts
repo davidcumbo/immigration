@@ -1642,6 +1642,8 @@ const ibinda: Record<string, string> = {
   "noMessagesYet": "Ainda ve há bansangu.",
   "typeMessage": "Sonika nsangu mosi…",
   "messageSent": "Nsangu yitindwa",
+  "messageDelivered": "Yanikwa",
+  "messageVisualized": "Yatadilu",
   "messageReason": "Nsangu / Motivo",
   "errorSendingMessage": "Diveku mu kutinda nsangu",
   "replyingTo": "A responder a",
