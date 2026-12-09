@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.393** |
-| **Name** | **Panfilo CV tailored to a job vacancy** |
+| **Version** | **1.0.394** |
+| **Name** | **New CV replaces differing Professional Profile content** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.394 — New CV replaces differing Professional Profile content
+
+- Creating / adapting a CV with Panfilo uses `save_talent_profile` mode `new_cv` by default
+- Fields and list sections sent fully replace the previous ones (old different items are removed, not accumulated)
+- Launch messages and panel@19 / discovery@16 tell Panfilo to substitute, not stack
 
 ## 1.0.393 — Panfilo CV tailored to a job vacancy
 

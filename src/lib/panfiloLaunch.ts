@@ -68,11 +68,11 @@ export function countryTravelPanfiloMessage(
  * for a CV, in the reader's language (Portuguese keeps the product's exact line).
  */
 const TALENT_CV_INTENT: Readonly<Record<string, string>> = {
-  pt: 'Preciso que me crie um CV agora',
-  en: 'I need you to create a CV for me now',
-  es: 'Necesito que me crees un CV ahora',
-  fr: "J'ai besoin que tu me crées un CV maintenant",
-  sw: 'Nahitaji uninunie CV sasa',
+  pt: 'Preciso que me crie um CV agora. Se já houver um Perfil Profissional, substitui o que for diferente pelas informações mais recentes — não acumules conteúdo antigo.',
+  en: 'I need you to create a CV for me now. If I already have a Professional Profile, replace anything that differs with the latest information — do not keep old conflicting content.',
+  es: 'Necesito que me crees un CV ahora. Si ya tengo Perfil Profesional, sustituye lo que sea distinto por la información más reciente — no acumules contenido antiguo.',
+  fr: "J'ai besoin que tu me crées un CV maintenant. Si j'ai déjà un Profil professionnel, remplace ce qui diffère par les informations les plus récentes — n'accumule pas l'ancien contenu.",
+  sw: 'Nahitaji uninunie CV sasa. Ikiwa tayari nina Wasifu wa Kitaaluma, badilisha yaliyo tofauti na taarifa mpya — usihifadhi yaliyopita yanayokinzana.',
 };
 
 export function talentCvPanfiloMessage(language: string | null | undefined): string {
@@ -86,15 +86,15 @@ export function talentCvPanfiloMessage(language: string | null | undefined): str
  */
 const TALENT_CV_FOR_JOB: Readonly<Record<string, (title: string, path: string) => string>> = {
   pt: (title, path) =>
-    `Preciso que me crie um CV agora para a vaga «${title}» (${path}). Cruza os requisitos da vaga com o meu perfil na plataforma e pergunta-me só o que ainda precisares.`,
+    `Preciso que me crie um CV agora para a vaga «${title}» (${path}). Cruza os requisitos da vaga com o meu perfil na plataforma, pergunta-me só o que ainda precisares, e substitui no Perfil Profissional o que for diferente pelas informações mais recentes — não acumules o CV antigo.`,
   en: (title, path) =>
-    `I need you to create a CV for me now for the job “${title}” (${path}). Cross the job’s requirements with my profile on the platform and ask me only what you still need.`,
+    `I need you to create a CV for me now for the job “${title}” (${path}). Cross the job’s requirements with my profile on the platform, ask me only what you still need, and replace anything that differs in my Professional Profile with the latest information — do not keep the old conflicting CV content.`,
   es: (title, path) =>
-    `Necesito que me crees un CV ahora para la vacante «${title}» (${path}). Cruza los requisitos del puesto con mi perfil en la plataforma y pregúntame solo lo que aún necesites.`,
+    `Necesito que me crees un CV ahora para la vacante «${title}» (${path}). Cruza los requisitos del puesto con mi perfil en la plataforma, pregúntame solo lo que aún necesites, y sustituye en el Perfil Profesional lo que sea distinto por la información más reciente — no acumules el CV antiguo.`,
   fr: (title, path) =>
-    `J'ai besoin que tu me crées un CV maintenant pour le poste « ${title} » (${path}). Croise les exigences du poste avec mon profil sur la plateforme et ne me demande que ce qu'il te manque encore.`,
+    `J'ai besoin que tu me crées un CV maintenant pour le poste « ${title} » (${path}). Croise les exigences du poste avec mon profil sur la plateforme, ne me demande que ce qu'il te manque encore, et remplace dans le Profil professionnel ce qui diffère par les informations les plus récentes — n'accumule pas l'ancien CV.`,
   sw: (title, path) =>
-    `Nahitaji uninunie CV sasa kwa nafasi «${title}» (${path}). Linganisha mahitaji ya kazi na wasifu wangu kwenye jukwaa na uniulize tu kile unachohitaji bado.`,
+    `Nahitaji uninunie CV sasa kwa nafasi «${title}» (${path}). Linganisha mahitaji ya kazi na wasifu wangu kwenye jukwaa, uniulize tu kile unachohitaji bado, na ubadilishe katika Wasifu wa Kitaaluma yaliyo tofauti na taarifa mpya — usihifadhi CV ya zamani inayokinzana.`,
 };
 
 const JOB_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

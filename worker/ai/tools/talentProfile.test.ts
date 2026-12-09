@@ -151,6 +151,70 @@ describe('talent profile tools', () => {
     expect(saved.result).toMatchObject({ ok: true, link: '/jobs/profile' });
   });
 
+  it('replaces differing section content on a new CV instead of accumulating old items', async () => {
+    const current = {
+      id: '22222222-2222-4222-8222-222222222222',
+      version: 4,
+      full_name: 'Ana',
+      headline: 'Rececionista',
+      summary: 'Atendimento geral.',
+      visibility: 'recruiters',
+      photo_source: 'himmih',
+      phone_visibility: 'hidden',
+      email_visibility: 'hidden',
+      address_visibility: 'hidden',
+      references_visibility: 'hidden',
+      target_country_codes: [],
+      work_authorization_country_codes: [],
+      references_on_request: false,
+      template_id: 'classic_sidebar',
+      accent: 'blue',
+      photo_shape: 'circle',
+      hidden_sections: ['interests'],
+      experiences: [],
+      education: [],
+      certificates: [],
+      skills: [{ name: 'Excel' }, { name: 'Telefone' }],
+      languages: [{ language: 'Português', level: 'NATIVE' }],
+      characteristics: [],
+      interests: [],
+      references: [],
+    };
+    const createDeps = harness({ talent_profile_get_mine: ok(current) });
+    const proposal = await runTool({
+      name: 'save_talent_profile',
+      args: {
+        mode: 'new_cv',
+        profile: { full_name: 'Ana', headline: 'Enfermeira', summary: 'Cuidados e triagem.' },
+        sections: { skills: [{ name: 'Triagem' }, { name: 'Urgência' }] },
+      },
+    }, createDeps.deps);
+    expect(proposal).toMatchObject({ status: 'confirmation_required' });
+    if (proposal.status !== 'confirmation_required') throw new Error('expected proposal');
+    expect(proposal.summary).toMatch(/Novo CV|substitui|New CV|replaces/i);
+    expect(proposal.args.mode).toBe('new_cv');
+    expect(proposal.args.sections).toEqual({
+      skills: [{ name: 'Triagem' }, { name: 'Urgência' }],
+    });
+    // Old skills must not remain alongside the new list in the confirm payload.
+    const skillChange = (proposal.args.changes as Array<{ section: string; value: string }>)
+      .find((row) => /Competências|Skills/i.test(row.section));
+    expect(skillChange?.value).toMatch(/Triagem/);
+    expect(skillChange?.value).not.toMatch(/Excel/);
+
+    const { deps, calls } = harness({
+      talent_profile_get_mine: ok(current),
+      talent_profile_save: ok({ id: current.id, version: 5 }),
+    });
+    const saved = await runTool({ name: 'save_talent_profile', args: proposal.args, confirmToken: proposal.token }, deps);
+    expect(saved).toMatchObject({ status: 'ok' });
+    expect(calls.find((c) => c.fn === 'talent_profile_save')?.args).toMatchObject({
+      p_expected_version: 4,
+      p_profile: expect.objectContaining({ headline: 'Enfermeira', summary: 'Cuidados e triagem.' }),
+      p_sections: { skills: [{ name: 'Triagem' }, { name: 'Urgência' }] },
+    });
+  });
+
   it('ignores invented contacts and refuses a no-op save', async () => {
     const current = {
       id: '22222222-2222-4222-8222-222222222222',

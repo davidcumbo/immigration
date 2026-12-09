@@ -301,7 +301,7 @@ function buildChanges(language: string, beforeHeader: Record<string, unknown>, a
     pushChange(
       rows,
       labelOf(SECTION_LABEL[section], language),
-      say(language, "Lista", "List"),
+      say(language, "Substituir lista", "Replace list"),
       beforeSections[section] ?? [],
       afterSections[section] ?? [],
     );
@@ -348,8 +348,14 @@ function profileForModel(profile: Record<string, unknown> | null): Record<string
   };
 }
 
+/** new_cv (default): fields/lists you send fully replace the previous ones. update: patch only. */
+function saveMode(args: Record<string, unknown>): "new_cv" | "update" {
+  return args.mode === "update" ? "update" : "new_cv";
+}
+
 async function prepareSave(args: Record<string, unknown>, deps: ToolDeps): Promise<ToolConfirmation> {
   const current = await loadMine(deps);
+  const mode = saveMode(args);
   const currentHeader = current ? readOnlyHeader(current) : {
     status: "active",
     visibility: "recruiters",
@@ -381,6 +387,8 @@ async function prepareSave(args: Record<string, unknown>, deps: ToolDeps): Promi
   for (const section of LIST_SECTIONS) {
     beforeSections[section] = asList(current?.[section]);
     if (section === "references") continue;
+    // new_cv / update: a section present in the proposal fully replaces that list (DB deletes then inserts).
+    // Empty array clears the section — old different items do not accumulate.
     if (section in sectionsArg || section in proposedHeader) {
       const raw = section in sectionsArg ? sectionsArg[section] : proposedHeader[section];
       afterSections[section] = SECTION_SANITIZERS[section](raw);
@@ -392,15 +400,19 @@ async function prepareSave(args: Record<string, unknown>, deps: ToolDeps): Promi
     throw new ToolError("invalid", say(deps.language, "Não há alterações para guardar.", "There are no changes to save."));
   }
 
-  const summary = current
-    ? say(deps.language, `Atualizar o Perfil Profissional (${changes.length} alteração${changes.length === 1 ? "" : "ões"})`, `Update the Professional Profile (${changes.length} change${changes.length === 1 ? "" : "s"})`)
-    : say(deps.language, `Criar o Perfil Profissional (${changes.length} campo${changes.length === 1 ? "" : "s"})`, `Create the Professional Profile (${changes.length} field${changes.length === 1 ? "" : "s"})`);
+  const n = changes.length;
+  const summary = !current
+    ? say(deps.language, `Criar o Perfil Profissional (${n} campo${n === 1 ? "" : "s"})`, `Create the Professional Profile (${n} field${n === 1 ? "" : "s"})`)
+    : mode === "new_cv"
+      ? say(deps.language, `Novo CV — substitui o conteúdo diferente (${n} alteração${n === 1 ? "" : "ões"})`, `New CV — replaces differing content (${n} change${n === 1 ? "" : "s"})`)
+      : say(deps.language, `Atualizar o Perfil Profissional (${n} alteração${n === 1 ? "" : "ões"})`, `Update the Professional Profile (${n} change${n === 1 ? "" : "s"})`);
 
   // Args must pass the tool input schema on confirm (executor validates again). Display rows live in `changes`.
   const wiredSections = sectionsForWire(afterSections);
   return {
     summary,
     args: {
+      mode,
       profile: headerForWire(header),
       ...(Object.keys(wiredSections).length > 0 ? { sections: wiredSections } : {}),
       changes: changes.map((row) => ({
@@ -550,10 +562,15 @@ export const TALENT_PROFILE_TOOLS = Object.freeze([
   },
   {
     name: "save_talent_profile",
-    description: "Creates or updates the member's Professional Profile from this chat (same structured CV as the /jobs/profile editor). Works without visiting that page. Needs confirmation — the card shows a table of every change. Pass profile header fields and/or sections (experiences, education, certificates, skills, languages, characteristics, interests). Do not invent phone, email, address or references. After they confirm, optionally link /jobs/profile to view or print. When adapting to a job, call get_open_job first and tailor headline/summary/skills to that vacancy; ask the member for specifics still missing.",
+    description: "Creates or updates the member's Professional Profile from this chat (same structured CV as the /jobs/profile editor). Works without visiting that page. Needs confirmation — the card shows a table of every change. Default mode new_cv: every field and every list section you send fully replaces the previous value — different old content is removed, it does not accumulate. Use mode update only for a small patch that must leave other sections untouched. Send complete section lists for a new/adapted CV (omit items that no longer belong). Do not invent phone, email, address or references. When adapting to a job, call get_open_job first; ask only what is still missing.",
     input: {
       type: "object",
       properties: {
+        mode: {
+          type: "string",
+          enum: ["new_cv", "update"],
+          description: "new_cv (default): replace differing content with this version. update: patch only the fields/sections you send.",
+        },
         profile: {
           type: "object",
           description: "Header fields to set (full_name, headline, summary, city, country_code, mobility, style…). Contacts are ignored if the model sends them — prepare keeps the member's own.",
@@ -593,7 +610,7 @@ export const TALENT_PROFILE_TOOLS = Object.freeze([
         },
         sections: {
           type: "object",
-          description: "Whole list sections to replace when changed.",
+          description: "Whole list sections to replace (delete previous items in that section, then insert these). Empty array clears the section. For a new CV, send the full list — do not append to old different items.",
           properties: {
             experiences: {
               type: "array", maxItems: 30,

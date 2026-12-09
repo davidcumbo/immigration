@@ -65,14 +65,16 @@ describe('Destinos "Criar uma nova viagem" opens Panfilo.ai already talking abou
 
 describe('Perfil Profissional "Criar com IA" opens Panfilo.ai already asking for a CV', () => {
   it('writes the CV intent in every reader language', () => {
-    expect(talentCvPanfiloMessage('pt')).toBe('Preciso que me crie um CV agora');
-    expect(talentCvPanfiloMessage('en')).toBe('I need you to create a CV for me now');
-    expect(talentCvPanfiloMessage('es')).toBe('Necesito que me crees un CV ahora');
+    expect(talentCvPanfiloMessage('pt')).toMatch(/^Preciso que me crie um CV agora/);
+    expect(talentCvPanfiloMessage('pt')).toMatch(/substitui/);
+    expect(talentCvPanfiloMessage('en')).toMatch(/^I need you to create a CV for me now/);
+    expect(talentCvPanfiloMessage('en')).toMatch(/replace/i);
+    expect(talentCvPanfiloMessage('es')).toMatch(/^Necesito que me crees un CV ahora/);
     expect(talentCvPanfiloMessage('fr')).toMatch(/CV/);
     expect(talentCvPanfiloMessage('sw')).toMatch(/CV/);
     expect(talentCvPanfiloMessage('ln')).toMatch(/CV/); // → fr delivery
-    expect(talentCvPanfiloMessage('umb')).toBe('Preciso que me crie um CV agora');
-    expect(talentCvPanfiloMessage('zu')).toBe('I need you to create a CV for me now');
+    expect(talentCvPanfiloMessage('umb')).toMatch(/^Preciso que me crie um CV agora/);
+    expect(talentCvPanfiloMessage('zu')).toMatch(/^I need you to create a CV for me now/);
   });
 
   it('is handed to the Painel de Viagem from the Professional Profile page', () => {
@@ -104,6 +106,13 @@ describe('Job detail "Criar CV para esta vaga" opens Panfilo.ai already naming t
   it('falls back to the generic CV intent when the job id is not a UUID', () => {
     expect(talentCvForJobPanfiloMessage({ jobId: 'not-a-job', jobTitle: 'X', language: 'pt' }))
       .toBe(talentCvPanfiloMessage('pt'));
+  });
+
+  it('asks Panfilo to replace differing content, not accumulate the old CV', () => {
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'pt' }))
+      .toMatch(/substitui/);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
+      .toMatch(/replace/i);
   });
 
   it('is handed to the Painel de Viagem from the job detail page', () => {
