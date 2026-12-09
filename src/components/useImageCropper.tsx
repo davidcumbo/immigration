@@ -1,23 +1,28 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { ImageCropperModal } from './ImageCropperModal';
-import { IMAGE_CROP_PRESETS, ImageCropPreset, ImageCropPresetName } from '../lib/imageCropPresets';
+import {
+  IMAGE_CROP_PRESETS,
+  ImageCropPreset,
+  ImageCropPresetName,
+  isProfileCropPreset,
+} from '../lib/imageCropPresets';
 
 /**
- * One line to put the "Organizar & Cortar Imagem" step in front of any upload:
+ * Profile-only organise/crop step in front of an upload:
  *
  *   const { requestCrop, cropper } = useImageCropper();
- *   const file = await requestCrop(picked, 'avatar');
+ *   const file = await requestCrop(picked, 'avatar'); // or 'poster'
  *   if (!file) return;            // user cancelled
  *   ...upload(file)
- *   return <>{...}{cropper}</>    // render the modal somewhere in the tree
+ *   return <>{...}{cropper}</>
  *
- * The promise settles when the user confirms (the cropped File) or cancels (null), so
- * a call site keeps its existing shape — pick a file, get a file, upload it — instead of
- * every screen growing its own pending-file state, its own aspect ratio and its own copy
- * of the modal's wiring. Concurrent requests queue and are presented one at a time, which
- * is what makes multi-file pickers (accommodation galleries) work without extra code.
+ * Owner (2026-12-09): the modal opens ONLY for the member's profile avatar and
+ * profile cover (cartaz / `poster`). Any other preset name — chat, story, document,
+ * news cover, accommodation, DV photo — returns the original File immediately so
+ * no other surface on the platform shows "Organizar & Cortar Imagem".
  *
- * Files the cropper cannot faithfully round-trip pass through untouched.
+ * Concurrent profile crops still queue one at a time. Files the cropper cannot
+ * faithfully round-trip (GIF / SVG) pass through untouched even for avatar/poster.
  */
 
 // A canvas crop flattens an animated GIF to one frame and rasterises an SVG; neither is
@@ -46,6 +51,11 @@ export function useImageCropper() {
   const requestCrop = useCallback(
     (file: File, preset: ImageCropPresetName | ImageCropPreset): Promise<File | null> =>
       new Promise((resolve) => {
+        // Non-profile surfaces never see the modal — upload as picked.
+        if (!isProfileCropPreset(preset)) {
+          resolve(file);
+          return;
+        }
         if (!file.type?.startsWith('image/') || UNCROPPABLE_TYPES.includes(file.type)) {
           resolve(file);
           return;
@@ -69,6 +79,7 @@ export function useImageCropper() {
   /**
    * Crops a batch one file after another, dropping the ones the user cancelled.
    * Returns the files to upload, in the order they were picked.
+   * Non-profile presets skip the modal for every file.
    */
   const requestCropMany = useCallback(
     async (files: File[], preset: ImageCropPresetName | ImageCropPreset): Promise<File[]> => {

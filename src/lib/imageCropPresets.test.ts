@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { IMAGE_CROP_PRESETS, ImageCropPreset, cropRatioLabel } from './imageCropPresets';
+import {
+  IMAGE_CROP_PRESETS,
+  ImageCropPreset,
+  PROFILE_CROP_PRESETS,
+  cropRatioLabel,
+  isProfileCropPreset,
+} from './imageCropPresets';
 
 /**
  * The presets are the contract between an upload and the container that will display
@@ -58,5 +64,17 @@ describe('image crop presets', () => {
     expect(cropRatioLabel({ aspectRatio: 'original' })).toBeNull();
     expect(cropRatioLabel({ aspectRatio: 1.5, targetWidth: 4032, targetHeight: 3024 })).toBe('4:3');
     expect(cropRatioLabel({ aspectRatio: 1, targetWidth: 1001, targetHeight: 1000 })).toBe('1001:1000');
+  });
+
+  it('opens the organise/crop modal only for profile avatar and profile cover', () => {
+    expect(PROFILE_CROP_PRESETS).toEqual(['avatar', 'poster']);
+    expect(isProfileCropPreset('avatar')).toBe(true);
+    expect(isProfileCropPreset('poster')).toBe(true);
+    for (const name of Object.keys(IMAGE_CROP_PRESETS) as (keyof typeof IMAGE_CROP_PRESETS)[]) {
+      if (name === 'avatar' || name === 'poster') continue;
+      expect(isProfileCropPreset(name), `${name} must not open the crop modal`).toBe(false);
+    }
+    // Custom preset objects never open the modal either.
+    expect(isProfileCropPreset({ aspectRatio: 1, targetWidth: 100, targetHeight: 100 })).toBe(false);
   });
 });
