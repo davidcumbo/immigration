@@ -106,6 +106,7 @@ describe('the database event channel (POST /api/internal/db-event)', () => {
 describe('the other buckets are unchanged', () => {
   it.each([
     ['/api/session/pulse', [{ bucket: 'ip-pulse', max: 3000 }]],
+    ['/api/session/unread-count', [{ bucket: 'ip', max: 600 }]],
     ['/api/events/shorts', [{ bucket: 'ip-events', max: 3000 }]],
     ['/api/realtime/connect', [{ bucket: 'ip-ws', max: 3000 }]],
     ['/api/social/message', [{ bucket: 'ip', max: 600 }]],

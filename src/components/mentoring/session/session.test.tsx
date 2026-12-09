@@ -14,7 +14,7 @@ import { readSource } from '../../../test/readSource';
  */
 
 const mocks = vi.hoisted(() => ({ next: null as NextSession | null }));
-vi.mock('../../../lib/sessionPulse', () => ({ useNextSession: () => mocks.next }));
+vi.mock('../../../lib/nextSessionLive', () => ({ useNextSession: () => mocks.next }));
 vi.mock('../../../lib/mentoring', () => ({
   serverNow: () => Date.now(),
   clampTimer: (ms: number) => Math.min(Math.max(ms, 0), 2_147_483_647),

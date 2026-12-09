@@ -30,7 +30,7 @@ const FETCH_ALLOWED: Readonly<Record<string, readonly string[]>> = {
   // Transports that forward whatever address their caller already resolved.
   'src/lib/configBundle.ts': ['input'],
   'src/hooks/useHomeFeed.ts': ['...args'],
-  'src/lib/sessionPulse.ts': ['...args'],
+  // Unread badge totals: platformUrl(SESSION_UNREAD_COUNT_ROUTE) — absolute via platform.ts.
   // The page's own document, compared with the one it booted from: a web tab's question only.
   'src/lib/deployFreshness.ts': ['`/index.html?fresh=${Date.now()}`'],
   // The Ads and Business cookie handoffs are the web's; the native app opens those sites in the browser.

@@ -67,6 +67,7 @@ import { SHORTS_PLAYBACK } from '../lib/shortsConfig';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useFooterSwipeTabs } from '../hooks/useFooterSwipeTabs';
 import { useUnreadCounts } from '../hooks/useUnreadCounts';
+import { UnreadBadge } from './UnreadBadge';
 import { useRouteUiState } from '../hooks/useRouteUiState';
 import { useMinWidth } from '../hooks/useMinWidth';
 import { useHomeFeed } from '../hooks/useHomeFeed';
@@ -148,7 +149,7 @@ export function Feed() {
   // Search/Messages/Notifications/Avatar used to live in the site header
   // (Navbar) on Home; they now live in the mode bar below instead, so this
   // is the one place that needs the unread badges.
-  const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
+  const { hasNewMessages, hasNewNotifications, unreadMessagesCount, unreadNotificationsCount } = useUnreadCounts();
   // Mode bar + black top: hide while scrolling, return when the reader pauses.
   const modeBarVisible = useScrollIdleVisibility();
   const { t, translateValue } = useLanguage();
@@ -619,9 +620,7 @@ export function Feed() {
             </Link>
             <Link to="/messages" title={t('messages') || 'Mensagens'} className="relative ui-control ui-control--liquid">
               <MessageSquare size={15} className={cn(hasNewMessages && "text-accent")} />
-              {hasNewMessages && (
-                <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
-              )}
+              <UnreadBadge count={unreadMessagesCount} showDot={hasNewMessages} />
             </Link>
 
             <button
@@ -642,9 +641,7 @@ export function Feed() {
 
             <Link to="/notifications" title={t('notifications') || 'Notificações'} className="relative ui-control ui-control--liquid">
               <Bell size={15} className={cn(hasNewNotifications && "fill-foreground")} />
-              {hasNewNotifications && (
-                <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
-              )}
+              <UnreadBadge count={unreadNotificationsCount} showDot={hasNewNotifications} className="top-1 right-1" />
             </Link>
             <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control ui-control--liquid overflow-hidden">
               <Avatar src={profile?.avatar_url} userId={session?.user?.id} className="w-full h-full" />

@@ -55,7 +55,6 @@ import {
   isSessionPulseFlags, nextSessionTtlCap, pulseFlagsOf, readCachedSessionPulse, readSessionPulseDue, sessionPulseTtlSeconds,
   writeCachedSessionPulse, type SessionPulseFlags,
 } from '../cache/sessionPulse';
-
 export const SESSION_PULSE_ROUTE = '/api/session/pulse';
 const ROLLOUT_FEATURE = 'session-pulse-edge';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -148,6 +147,7 @@ function unavailable(deps: SessionPulseDeps, reason: string): Response {
 }
 
 function answer(deps: SessionPulseDeps, flags: SessionPulseFlags, state: PulseCacheState): Response {
+  // Unread badge numbers live on GET /api/session/unread-count — not on this route.
   return deps.json(pulseFlagsOf(flags), 200, { 'X-Pulse-Cache': state });
 }
 

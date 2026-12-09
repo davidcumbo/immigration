@@ -198,6 +198,11 @@
   //
   // himmih-social-toggles (capacity-100k async likes/saves) — already live in Cloudflare;
   // producer+consumer in this Worker (worker/events/socialToggle.ts + socialConsumer.ts).
+  //
+  // himmih-unread-counters (precomputed badge numbers): bump on message send, set on
+  // mark-read / inbox sync. BEFORE THE FIRST DEPLOY with this block:
+  //   npx wrangler queues create himmih-unread-counters     --message-retention-period-secs 604800
+  //   npx wrangler queues create himmih-unread-counters-dlq --message-retention-period-secs 604800
   "queues": {
     "producers": [
       { "queue": "chatbot-historico", "binding": "CHATBOT_HISTORICO" },
@@ -205,6 +210,7 @@
       { "queue": "himmih-engagement", "binding": "ENGAGEMENT_QUEUE" },
       { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" },
       { "queue": "himmih-social-toggles", "binding": "SOCIAL_TOGGLE_QUEUE" },
+      { "queue": "himmih-unread-counters", "binding": "UNREAD_COUNTER_QUEUE" },
       // Producer only: a chat publish that could not reach a shard; consumed by immigration-realtime.
       { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" },
       // Assistant lanes. Create before the deploy that binds them:
@@ -240,6 +246,15 @@
         "max_concurrency": 10,
         "retry_delay": 30,
         "dead_letter_queue": "himmih-social-toggles-dlq"
+      },
+      {
+        "queue": "himmih-unread-counters",
+        "max_batch_size": 50,
+        "max_batch_timeout": 5,
+        "max_retries": 20,
+        "max_concurrency": 10,
+        "retry_delay": 30,
+        "dead_letter_queue": "himmih-unread-counters-dlq"
       }
     ]
   },
@@ -375,6 +390,7 @@
     // Async social toggles via himmih-social-toggles (matches production). Needs
     // migration 20261110050000_social_toggle_pipeline + SUPABASE_SERVICE_ROLE_KEY.
     "SOCIAL_TOGGLE_PIPELINE": "on",
+    "UNREAD_COUNTER_PIPELINE": "on",
     // The database → edge webhook (/api/internal/db-event, worker/events/dbEvents.ts) is
     // configured by the secret DB_EVENT_SECRET (`wrangler secret put`), the same value the
     // trigger reads from Vault (supabase/migrations/20261007121000). Absent = route is 404.

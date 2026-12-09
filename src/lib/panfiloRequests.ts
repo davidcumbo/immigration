@@ -8,7 +8,7 @@ import { queryKeys } from './queryKeys';
 import { sensitiveQueryOptions } from './queryOptions';
 import { rpcRefusal } from './rpcFallback';
 import { sharedSchedulingErrorKey } from './serviceCatalog';
-import { useSessionPulse } from './sessionPulse';
+import { useUnreadCountsState } from './unreadCounts';
 
 /**
  * Modo PANFILO.ai for the member: the requests Panfilo.ai sent for them and the quotes that came back
@@ -49,7 +49,7 @@ export function usePanfiloRequests() {
   const { user } = useAuth();
   const viewerId = user?.id;
   const queryClient = useQueryClient();
-  const { unreadNotifications } = useSessionPulse();
+  const hasUnreadNotifications = useUnreadCountsState().notifications > 0;
   const query = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.bookings.panfiloRequests(viewerId),
@@ -57,8 +57,8 @@ export function usePanfiloRequests() {
     enabled: !!viewerId,
   });
   useEffect(() => {
-    if (unreadNotifications && viewerId) void queryClient.invalidateQueries({ queryKey: queryKeys.bookings.panfiloRequests(viewerId) });
-  }, [unreadNotifications, viewerId, queryClient]);
+    if (hasUnreadNotifications && viewerId) void queryClient.invalidateQueries({ queryKey: queryKeys.bookings.panfiloRequests(viewerId) });
+  }, [hasUnreadNotifications, viewerId, queryClient]);
   const hasOpen = query.data?.requests.some((request) => request.status === 'open') ?? false;
   return { data: query.data, isPending: query.isPending, isError: query.isError, error: query.error, hasOpen };
 }

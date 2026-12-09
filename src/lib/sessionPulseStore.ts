@@ -49,6 +49,12 @@ export interface SessionPulse {
   unreadNotifications: boolean;
   pendingCompliance: boolean;
   /**
+   * Precomputed totals from the edge unread counters (Redis/KV via himmih-unread-counters).
+   * Null when the Worker has no counter yet — UI keeps the boolean dot until a bump/set lands.
+   */
+  unreadMessagesCount: number | null;
+  unreadNotificationsCount: number | null;
+  /**
    * The next booked session, as the customer or the specialist, within the next day (lib/nextSession.ts):
    * the countdown five minutes before it. Null when there is none — or from a database or Worker
    * that does not send it yet.
@@ -60,6 +66,8 @@ export const EMPTY_SESSION_PULSE: SessionPulse = Object.freeze({
   unreadMessages: false,
   unreadNotifications: false,
   pendingCompliance: false,
+  unreadMessagesCount: null,
+  unreadNotificationsCount: null,
   nextSession: null,
 });
 
@@ -121,6 +129,8 @@ function sameFlags(a: SessionPulse, b: SessionPulse): boolean {
   return a.unreadMessages === b.unreadMessages
     && a.unreadNotifications === b.unreadNotifications
     && a.pendingCompliance === b.pendingCompliance
+    && a.unreadMessagesCount === b.unreadMessagesCount
+    && a.unreadNotificationsCount === b.unreadNotificationsCount
     && sameNextSession(a.nextSession, b.nextSession);
 }
 
@@ -157,6 +167,8 @@ export function createSessionPulseStore(
       unreadMessages: next.unreadMessages,
       unreadNotifications: next.unreadNotifications,
       pendingCompliance: next.pendingCompliance,
+      unreadMessagesCount: next.unreadMessagesCount ?? null,
+      unreadNotificationsCount: next.unreadNotificationsCount ?? null,
       // The same object while the session is the same, so a reader of it alone re-renders only when it changes.
       nextSession: sameNextSession(state.nextSession, next.nextSession) ? state.nextSession : next.nextSession,
     });
@@ -294,7 +306,15 @@ export function createSessionPulseStore(
       generation += 1;
       // What this tab just learned first-hand is newer than any cached copy on the server.
       freshPending = true;
-      commit({ ...state, ...partial });
+      const next: Partial<SessionPulse> = { ...partial };
+      // Clearing the boolean clears the digit on this tab immediately (queue set follows).
+      if (partial.unreadMessages === false && partial.unreadMessagesCount === undefined) {
+        next.unreadMessagesCount = 0;
+      }
+      if (partial.unreadNotifications === false && partial.unreadNotificationsCount === undefined) {
+        next.unreadNotificationsCount = 0;
+      }
+      commit({ ...state, ...next });
     },
   };
 }

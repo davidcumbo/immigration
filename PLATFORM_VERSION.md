@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.390** |
-| **Name** | **Story delete vanishes strip instantly** |
+| **Version** | **1.0.391** |
+| **Name** | **Unread counters only — session pulse off badges** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.391 — Unread counters only — session pulse off badges
+
+- Precomputed unread totals via Cloudflare Queue `himmih-unread-counters` (bump on send, set on read)
+- Client badges: GET `/api/session/unread-count` only — Auth no longer starts session pulse
+- Compliance: dedicated `complianceFlag` (`limit(1)` poll); next session: `session_next_session` via `nextSessionLive`
+- Feed / Navbar / Messages show digits (99+)
 
 ## 1.0.390 — Story delete vanishes strip instantly
 

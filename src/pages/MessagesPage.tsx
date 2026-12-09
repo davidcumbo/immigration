@@ -98,7 +98,10 @@ import {
   type MessageTable,
 } from '../lib/messageInbox';
 import { openInsertChannel } from '../lib/chatBroadcast';
-import { patchSessionPulse, refreshSessionPulse } from '../lib/sessionPulse';
+import { freshAccessToken } from '../lib/freshAccessToken';
+import { getUnreadCounts, patchUnreadCounts, refreshUnreadCounts } from '../lib/unreadCounts';
+import { syncUnreadCounts } from '../lib/unreadCountSync';
+import { formatUnreadBadgeCount } from '../components/UnreadBadge';
 import { openConversationChannel } from '../lib/chatHub/transport';
 import { pairRowFromEvent } from '../lib/chatHub/rows';
 import type { ChatMessageEvent } from '../lib/chatHub/protocol';
@@ -601,6 +604,15 @@ export function MessagesPage({
     init();
   }, [queryClient, user]);
 
+  const syncMessagesBadge = (list: Conversation[]) => {
+    const total = list.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+    patchUnreadCounts({ messages: total });
+    void freshAccessToken().then((token) => {
+      if (!token) return;
+      void syncUnreadCounts(token, { messages: total });
+    });
+  };
+
   const fetchAdminId = async () => {
     // Was a lookup by hardcoded email on profiles. profiles.email is admin-only
     // now, and every user opening Messages ran this — so the support account id
@@ -697,6 +709,8 @@ export function MessagesPage({
 
       setConversations(convs);
       queryClient.setQueryData(queryKeys.messages.conversations(userId), convs);
+      // Seed the edge unread counter from the inbox summary (absolute set into the edge counter).
+      syncMessagesBadge(convs);
 
       // Handle initial selection from search params
       const type = searchParams.get('type');
@@ -756,10 +770,14 @@ export function MessagesPage({
     if (!userId || markingReadRef.current.has(conversationId)) return;
     markingReadRef.current.add(conversationId);
 
-    // The dot goes out as the thread opens; the writes follow. If one fails, the next
+    // The digit goes out as the thread opens; the writes follow. If one fails, the next
     // reconcile of the list simply puts the count back.
     const applyRead = (list: Conversation[]) => markConversationRead(list, conversationId);
-    setConversations(applyRead);
+    setConversations((current) => {
+      const next = applyRead(current);
+      syncMessagesBadge(next);
+      return next;
+    });
     queryClient.setQueryData<Conversation[]>(
       queryKeys.messages.conversations(userId),
       (current) => (current ? applyRead(current) : current),
@@ -773,7 +791,7 @@ export function MessagesPage({
       // The navigation badge is the server's answer, not this list's guess: ask it now that
       // the rows are written, rather than leave the badge lit until the next pulse — from the
       // database (`fresh`), since an edge-cached answer could still predate these writes.
-      void refreshSessionPulse({ force: true, fresh: true });
+      void refreshUnreadCounts({ force: true });
     });
   };
 
@@ -823,7 +841,7 @@ export function MessagesPage({
             ? { ...current, messages: appendRealtimeMessage(current.messages, incoming) }
             : current),
         );
-        if (addressedToViewer) patchSessionPulse({ unreadMessages: true });
+        if (addressedToViewer) patchUnreadCounts({ messages: getUnreadCounts().messages + 1 });
       }
 
       const context = { viewerId: userId, openConversationId: openConversation?.id ?? null };
@@ -1460,7 +1478,11 @@ export function MessagesPage({
                   setSearchParams({ id: conv.id, type: conv.type }, { replace: true });
                 }}
               >
-                {conv.unreadCount ? <span className="imsg-unread" aria-hidden /> : null}
+                {conv.unreadCount ? (
+                  <span className="imsg-unread imsg-unread--count" aria-hidden>
+                    {formatUnreadBadgeCount(conv.unreadCount)}
+                  </span>
+                ) : null}
                 {editMode && (
                   <span
                     role="button"

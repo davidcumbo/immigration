@@ -3,7 +3,7 @@ import { useLanguage } from '../../../lib/LanguageContext';
 import { localeTag } from '../../../lib/i18n/language';
 import { serverNow } from '../../../lib/mentoring';
 import { sameNextSession, type NextSession, type SessionPhase } from '../../../lib/nextSession';
-import { useNextSession } from '../../../lib/sessionPulse';
+import { useNextSession } from '../../../lib/nextSessionLive';
 import { cn } from '../../../lib/utils';
 import { formatClock } from '../call/callLayout';
 import { CountdownDial } from './CountdownDial';

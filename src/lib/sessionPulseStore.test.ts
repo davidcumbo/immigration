@@ -17,7 +17,7 @@ import type { NextSession } from './nextSession';
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 
-const LIT: SessionPulse = { unreadMessages: true, unreadNotifications: false, pendingCompliance: false, nextSession: null };
+const LIT: SessionPulse = { unreadMessages: true, unreadNotifications: false, pendingCompliance: false, unreadMessagesCount: null, unreadNotificationsCount: null, nextSession: null };
 
 interface Harness {
   env: SessionPulseEnvironment;
@@ -388,7 +388,7 @@ describe('accounts', () => {
     const stale = store.refresh({ force: true });
     store.start(B);
     expect(store.getState()).toEqual(EMPTY_SESSION_PULSE);
-    f.pending[0].resolve({ unreadMessages: true, unreadNotifications: true, pendingCompliance: true, nextSession: null });
+    f.pending[0].resolve({ unreadMessages: true, unreadNotifications: true, pendingCompliance: true, unreadMessagesCount: null, unreadNotificationsCount: null, nextSession: null });
     await stale;
     // ...is dropped, not painted over B.
     expect(store.getState()).toEqual(EMPTY_SESSION_PULSE);

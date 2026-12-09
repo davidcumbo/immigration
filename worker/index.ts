@@ -298,11 +298,19 @@ import {
 } from './profile/visitProof';
 import { CONFIG_BUNDLE_ROUTE, handleConfigBundle, type ConfigBundleEnv } from './configBundle';
 import { SESSION_PULSE_ROUTE, handleSessionPulse, sessionPulseEdgeOn, type SessionPulseEnv } from './session/pulse';
+import {
+  SESSION_UNREAD_COUNT_ROUTE,
+  handleSessionUnreadCountGet,
+  handleSessionUnreadCountPost,
+  unreadCounterPipelineOn,
+} from './session/unreadCount';
 import { invalidatePulseAfterSend } from './events/pulseEvents';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
 import { buildSocialToggleMessage, isSocialToggleKind } from './events/socialToggle';
 import { consumeSocialToggleBatch, SOCIAL_QUEUE_NAME } from './events/socialConsumer';
+import { buildUnreadBumpMessage } from './events/unreadCounter';
+import { consumeUnreadCounterBatch, UNREAD_COUNTER_QUEUE_NAME } from './events/unreadConsumer';
 import {
   CHAT_HISTORY_ROUTE, CHAT_REVOKE_ROUTE, CHAT_TICKET_ROUTE, handleChatHistory, handleChatRevoke, handleChatTicket,
   type ChatHubDeps, type ChatHubEnv,
@@ -386,6 +394,9 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   /** "off" | "on" — async social toggles via himmih-social-toggles (capacity-100k). */
   SOCIAL_TOGGLE_PIPELINE?: string;
   SOCIAL_TOGGLE_QUEUE?: Queue;
+  /** "off" | "on" — precomputed unread badge counters via himmih-unread-counters. */
+  UNREAD_COUNTER_PIPELINE?: string;
+  UNREAD_COUNTER_QUEUE?: Queue;
   // Producer binding only — this Worker never consumes it. The immigration-chatbot Worker
   // (deployed separately, source under worker-chatbot/) is the sole consumer and persists
   // the job to Supabase. Optional: local `wrangler dev` has no queue backend by default.
@@ -2630,16 +2641,32 @@ async function announceChatRow(env: Env, token: string, table: ChatTable, row: R
  * The receiver's cached session pulse goes once a send has committed (worker/events/pulseEvents.ts
  * invalidatePulseAfterSend): the database does not announce message inserts, so this is what lights
  * the receiver's badge. After the response, never on its path; only while the pulse edge is on.
+ *
+ * Precomputed unread number: enqueue +1 on himmih-unread-counters (Redis/KV). The pulse then READs
+ * that counter — it never COUNT(*)s messages for the badge.
  */
 function dropReceiverPulse(env: Env, ctx: ExecutionContext, table: "direct_messages" | "admin_user_messages", receiverId: string): void {
-  if (!sessionPulseEdgeOn(env)) return;
-  ctx.waitUntil(
-    invalidatePulseAfterSend(env, table, receiverId, { now: Date.now, sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)) })
-      .then((outcome) => {
-        if (outcome && outcome.failed > 0) console.log(JSON.stringify({ msg: "session_pulse_send_drop_failed", table }));
-      })
-      .catch(() => undefined),
-  );
+  if (sessionPulseEdgeOn(env)) {
+    ctx.waitUntil(
+      invalidatePulseAfterSend(env, table, receiverId, { now: Date.now, sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)) })
+        .then((outcome) => {
+          if (outcome && outcome.failed > 0) console.log(JSON.stringify({ msg: "session_pulse_send_drop_failed", table }));
+        })
+        .catch(() => undefined),
+    );
+  }
+  if (unreadCounterPipelineOn(env) && env.UNREAD_COUNTER_QUEUE) {
+    const message = buildUnreadBumpMessage({ userId: receiverId, channel: "messages", delta: 1 });
+    ctx.waitUntil(
+      env.UNREAD_COUNTER_QUEUE.send(message, { contentType: "json" }).catch((error) => {
+        console.error(JSON.stringify({
+          msg: "unread_counter_enqueue_failed",
+          channel: "messages",
+          err: String((error as Error)?.message || error).slice(0, 200),
+        }));
+      }),
+    );
+  }
 }
 
 /** The row an insert returned (return=representation), or null. */
@@ -8208,6 +8235,22 @@ const handlers = {
           json,
         });
       }
+      if (pathname === SESSION_UNREAD_COUNT_ROUTE && request.method === "GET") {
+        return await handleSessionUnreadCountGet(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+          json,
+        });
+      }
+      if (pathname === SESSION_UNREAD_COUNT_ROUTE && request.method === "POST") {
+        return await handleSessionUnreadCountPost(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+          json,
+        });
+      }
 
       // --- Story video ----------------------------------------------------------
       if (pathname === "/api/stories/upload/init" && request.method === "POST") {
@@ -8842,8 +8885,9 @@ const handlers = {
   },
 
   /**
-   * Queue consumer. Three queues: `himmih-engagement` (Shorts engagement),
-   * `himmih-feed-events` (fan-out on write), `himmih-social-toggles` (async likes/saves).
+   * Queue consumer. Four queues: `himmih-engagement` (Shorts engagement),
+   * `himmih-feed-events` (fan-out on write), `himmih-social-toggles` (async likes/saves),
+   * `himmih-unread-counters` (precomputed badge numbers).
    * A delivery from any other queue means a configuration mistake; it is retried with a delay
    * rather than acknowledged, so after max_retries it lands in that queue's DLQ.
    */
@@ -8858,6 +8902,10 @@ const handlers = {
     }
     if (batch.queue === SOCIAL_QUEUE_NAME) {
       await consumeSocialToggleBatch(batch, env);
+      return;
+    }
+    if (batch.queue === UNREAD_COUNTER_QUEUE_NAME) {
+      await consumeUnreadCounterBatch(batch, env);
       return;
     }
     console.error(JSON.stringify({ msg: "queue_unknown", queue: batch.queue, size: batch.messages.length }));
