@@ -209,3 +209,58 @@ describe('the chat hub is one socket in one place', () => {
     expect(readSource(path.join(process.cwd(), HUB_TRANSPORT))).not.toMatch(/[?&]ticket=/);
   });
 });
+
+/**
+ * Group / topic messages: heavy per-message work (subscribe, format, mention
+ * hydrate, catch-up) runs only while ChatGroupPage for that group is mounted.
+ * Closed members get mention notifications — never a live messages channel.
+ */
+describe('group messages process only while that chat is open', () => {
+  const GROUP_PAGE = 'src/pages/ChatGroupPage.tsx';
+  const BROADCAST = 'src/lib/chatBroadcast.ts';
+  const HUB_TRANSPORT = 'src/lib/chatHub/transport.ts';
+  const HUB_ROWS = 'src/lib/chatHub/rows.ts';
+
+  it('groupBroadcastTopic is opened only from ChatGroupPage', () => {
+    const callers = files
+      .filter((file) => /groupBroadcastTopic\(/.test(readSource(file)))
+      .map(relative)
+      .filter((file) => file !== BROADCAST && file !== GROUP_PAGE);
+    expect(callers, 'groupBroadcastTopic outside ChatGroupPage').toEqual([]);
+  });
+
+  it('hub kind: group is opened only from ChatGroupPage', () => {
+    const callers = files
+      .filter((file) => /kind:\s*['"]group['"]/.test(readSource(file)))
+      .map(relative)
+      .filter((file) => file !== HUB_TRANSPORT && file !== HUB_ROWS && file !== GROUP_PAGE);
+    expect(callers, 'kind: group outside ChatGroupPage').toEqual([]);
+  });
+
+  it('appendGroupMessage / formatGroupMessage stay page-local', () => {
+    const appenders = files
+      .filter((file) => /\bappendGroupMessage\b/.test(readSource(file)))
+      .map(relative)
+      .filter((file) => file !== GROUP_PAGE && file !== HUB_ROWS);
+    expect(appenders, 'appendGroupMessage outside ChatGroupPage').toEqual([]);
+    const formatters = files
+      .filter((file) => /\bformatGroupMessage\b/.test(readSource(file)))
+      .map(relative)
+      .filter((file) => file !== GROUP_PAGE);
+    expect(formatters, 'formatGroupMessage outside ChatGroupPage').toEqual([]);
+  });
+
+  it('MessagesPage inbox never joins a group topic', () => {
+    const messages = readSource('src/pages/MessagesPage.tsx');
+    expect(messages).not.toMatch(/groupBroadcastTopic\(/);
+    expect(messages).not.toMatch(/kind:\s*['"]group['"]/);
+    expect(messages).not.toMatch(/appendGroupMessage/);
+  });
+
+  it('the open page tears the group channels down on leave', () => {
+    const page = readSource(GROUP_PAGE);
+    expect(page).toMatch(/hub\?\.close\(\)/);
+    expect(page).toMatch(/removeChannel\(messageChannel\)/);
+    expect(page).toMatch(/removeChannel\(topicsChannel\)/);
+  });
+});

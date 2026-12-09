@@ -751,7 +751,8 @@ export function ChatGroupPage() {
     document.addEventListener('click', handleGlobalClick);
 
     // An arriving message, from either transport: the topic's count, and the bubble when the
-    // reader is looking at that topic.
+    // reader is looking at that topic. This whole subscription lives only while this page is
+    // mounted — members with the group closed never format or hydrate message rows here.
     const onArrival = (row: any, payloadWasTruncated: boolean) => {
       const topicKey = row.topic_id || 'general';
       setTopicMessageCounts(prev => ({
@@ -1158,34 +1159,42 @@ export function ChatGroupPage() {
   const attachMessageMentions = async (rows: Message[]): Promise<Message[]> => {
     const ids = rows.map((m) => m.id).filter(Boolean);
     if (!ids.length) return rows;
+    // Skip PostgREST when nothing in the page can carry a mention — keeps open-chat
+    // appends cheap; closed chats never reach this path at all.
+    const needsPeople = rows.some((m) => (m.text || '').includes('@') || (m.mentions && m.mentions.length > 0));
+    const needsBlog = rows.some((m) => (m.text || '').includes('&') || (m.blogMentions && m.blogMentions.length > 0));
+    if (!needsPeople && !needsBlog) return rows;
     let next = rows;
-    try {
-      const { data, error } = await (supabase as any)
-        .from('message_mentions')
-        .select(
-          'message_id, mentioned_user_id, profile:profiles!message_mentions_mentioned_user_id_fkey(username, full_name)',
-        )
-        .in('message_id', ids);
-      if (error) {
-        console.error('Error fetching message mentions:', error);
-      } else {
-        const byMessage = new Map<string, CommentMentionRef[]>();
-        for (const row of data || []) {
-          const handle = mentionHandle({
-            id: String(row.mentioned_user_id || ''),
-            username: row?.profile?.username,
-            fullName: row?.profile?.full_name,
-          });
-          if (!handle) continue;
-          const list = byMessage.get(row.message_id) || [];
-          list.push({ userId: row.mentioned_user_id, username: handle });
-          byMessage.set(row.message_id, list);
+    if (needsPeople) {
+      try {
+        const { data, error } = await (supabase as any)
+          .from('message_mentions')
+          .select(
+            'message_id, mentioned_user_id, profile:profiles!message_mentions_mentioned_user_id_fkey(username, full_name)',
+          )
+          .in('message_id', ids);
+        if (error) {
+          console.error('Error fetching message mentions:', error);
+        } else {
+          const byMessage = new Map<string, CommentMentionRef[]>();
+          for (const row of data || []) {
+            const handle = mentionHandle({
+              id: String(row.mentioned_user_id || ''),
+              username: row?.profile?.username,
+              fullName: row?.profile?.full_name,
+            });
+            if (!handle) continue;
+            const list = byMessage.get(row.message_id) || [];
+            list.push({ userId: row.mentioned_user_id, username: handle });
+            byMessage.set(row.message_id, list);
+          }
+          next = next.map((m) => ({ ...m, mentions: byMessage.get(m.id) || m.mentions || [] }));
         }
-        next = next.map((m) => ({ ...m, mentions: byMessage.get(m.id) || m.mentions || [] }));
+      } catch (err) {
+        console.error('Error attaching message mentions:', err);
       }
-    } catch (err) {
-      console.error('Error attaching message mentions:', err);
     }
+    if (!needsBlog) return next;
     try {
       const { data, error } = await (supabase as any)
         .from('message_blog_mentions')
