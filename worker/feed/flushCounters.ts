@@ -69,11 +69,23 @@ export type FlushCountersDeps = {
 export async function flushDirtyCounters(
   env: RedisEnv,
   deps: FlushCountersDeps,
-): Promise<{ dirty: number; applied: number; rows: number }> {
+): Promise<{ dirty: number; applied: number; rows: number; skippedInvalid: number }> {
   const keys = await takeDirtyCounterKeys(env, deps.limit ?? FLUSH_EVERY_INCRS);
-  const parsed = keys.map(parseCounterKey).filter((row): row is Omit<CounterFlushRow, 'value'> => Boolean(row));
+  const parsed: Array<Omit<CounterFlushRow, 'value'>> = [];
+  let skippedInvalid = 0;
+  for (const key of keys) {
+    const row = parseCounterKey(key);
+    if (!row) {
+      skippedInvalid += 1;
+      console.error(JSON.stringify({ msg: 'feed_flush_skip_invalid_key', key }));
+      continue;
+    }
+    parsed.push(row);
+  }
   const rows = await readCountersForFlush(env, parsed);
-  if (rows.length === 0) return { dirty: keys.length, applied: 0, rows: 0 };
+  if (rows.length === 0) {
+    return { dirty: keys.length, applied: 0, rows: 0, skippedInvalid };
+  }
   const applied = await deps.applyRows(rows);
-  return { dirty: keys.length, applied, rows: rows.length };
+  return { dirty: keys.length, applied, rows: rows.length, skippedInvalid };
 }

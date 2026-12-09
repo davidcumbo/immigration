@@ -36,11 +36,13 @@ vi.mock('../cache/redis', () => ({
 }));
 
 describe('runClassifyBatch', () => {
-  it('exposes a batch size of 100 (one AI call covers the whole batch)', () => {
+  it('exposes a pop batch of 100 with AI chunks of 20', async () => {
+    const { CLASSIFY_AI_CHUNK } = await import('./classifyBatch');
     expect(CLASSIFY_BATCH_LIMIT).toBe(100);
+    expect(CLASSIFY_AI_CHUNK).toBe(20);
   });
 
-  it('classifies many pending posts with exactly ONE prompt call', async () => {
+  it('classifies pending posts in AI chunks (2 ids → one chunk call)', async () => {
     const { setPostData } = await import('../cache/redisStructures');
     const runPrompt = vi.fn(async (prompt: string) => {
       expect(prompt).toContain(ID_A);
@@ -59,7 +61,7 @@ describe('runClassifyBatch', () => {
     expect(setPostData).toHaveBeenCalledWith({}, ID_B, expect.objectContaining({ topics: 'humor' }));
   });
 
-  it('counts failure when the model returns unparseable text (still one AI call)', async () => {
+  it('counts failure when the model returns unparseable text and re-queues', async () => {
     const runPrompt = vi.fn(async () => 'not-json');
     const outcome = await runClassifyBatch({}, { runPrompt });
     expect(outcome.aiCalls).toBe(1);

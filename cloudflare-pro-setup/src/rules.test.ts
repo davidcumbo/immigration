@@ -26,6 +26,7 @@ import {
   ssoRateLimitRule,
   stripeWebhookRule,
   nativeAppApiRule,
+  apiSkipChallengeRule,
   wellKnownAssociationRule,
   type Rule,
 } from './rules.ts';
@@ -113,6 +114,15 @@ describe('custom rules', () => {
 
     const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
     assert.equal(merged[4]?.description, CUSTOM.nativeAppApi, 'fetch() in the WebView cannot solve a challenge');
+  });
+
+  test('all /api/* paths skip Super Bot Fight Mode (curl/soaks cannot solve Managed Challenge)', () => {
+    const rule = apiSkipChallengeRule();
+    assert.equal(rule.action, 'skip');
+    assert.deepEqual(rule.action_parameters, { phases: ['http_request_sbfm'] });
+    assert.equal(rule.expression, 'starts_with(http.request.uri.path, "/api/")');
+    const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
+    assert.equal(merged[5]?.description, CUSTOM.apiSkipChallenge);
   });
 
   test('merge keeps every rule it does not own, in order, and drops stale rules of ours', () => {

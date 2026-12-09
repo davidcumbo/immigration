@@ -16,8 +16,10 @@ import { parseClassifyAiJson } from './classify3Levels';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Max posts per cron tick / single Workers AI call. */
+/** Max posts popped per cron tick. */
 export const CLASSIFY_BATCH_LIMIT = 100;
+/** Max posts per Workers AI call (keeps JSON replies under the completion budget). */
+export const CLASSIFY_AI_CHUNK = 20;
 
 export type ClassifyBatchItem = {
   postId: string;
@@ -64,7 +66,7 @@ export type ClassifyBatchOutcome = {
   classified: number;
   skipped: number;
   failed: number;
-  /** Always 0 or 1 — never one AI call per post. */
+  /** One Workers AI call per CLASSIFY_AI_CHUNK (never one call per post). */
   aiCalls: number;
 };
 
@@ -157,43 +159,65 @@ export async function runClassifyBatch(
   }
   if (work.length === 0) return outcome;
 
-  const prompt = classifyBatchPrompt(work);
-  let raw: string | null = null;
-  try {
-    raw = await deps.runPrompt(prompt);
-    outcome.aiCalls = 1;
-  } catch {
-    outcome.failed += work.length;
-    for (const row of work) await enqueueClassify(env, row.id).catch(() => false);
-    return outcome;
-  }
-  if (!raw) {
-    outcome.failed += work.length;
-    for (const row of work) await enqueueClassify(env, row.id).catch(() => false);
-    return outcome;
-  }
-
-  const parsed = parseClassifyBatchJson(raw);
-  // Single-object legacy: apply topics to the sole work item.
-  if (parsed.length === 1 && parsed[0].id === '' && work.length === 1) {
-    parsed[0].id = work[0].id;
-  }
-  const byId = new Map(parsed.map((row) => [row.id, row]));
-  for (const row of work) {
-    const hit = byId.get(row.id);
-    if (!hit) {
-      outcome.failed += 1;
+  const failedIds: Array<{ id: string; reason: string }> = [];
+  for (let offset = 0; offset < work.length; offset += CLASSIFY_AI_CHUNK) {
+    const chunk = work.slice(offset, offset + CLASSIFY_AI_CHUNK);
+    const prompt = classifyBatchPrompt(chunk);
+    let raw: string | null = null;
+    try {
+      raw = await deps.runPrompt(prompt);
+      outcome.aiCalls += 1;
+    } catch {
+      outcome.failed += chunk.length;
+      for (const row of chunk) {
+        failedIds.push({ id: row.id, reason: 'prompt_threw' });
+        await enqueueClassify(env, row.id).catch(() => false);
+      }
       continue;
     }
-    try {
-      await setPostData(env, row.id, { topics: hit.topics.join(',') });
-      if (deps.applyTopics) {
-        await deps.applyTopics(row.id, hit.topics, hit.confidence).catch(() => false);
+    if (!raw) {
+      outcome.failed += chunk.length;
+      for (const row of chunk) {
+        failedIds.push({ id: row.id, reason: 'prompt_empty' });
+        await enqueueClassify(env, row.id).catch(() => false);
       }
-      outcome.classified += 1;
-    } catch {
-      outcome.failed += 1;
+      continue;
     }
+
+    const parsed = parseClassifyBatchJson(raw);
+    // Single-object legacy: apply topics to the sole work item.
+    if (parsed.length === 1 && parsed[0].id === '' && chunk.length === 1) {
+      parsed[0].id = chunk[0].id;
+    }
+    const byId = new Map(parsed.map((row) => [row.id, row]));
+    for (const row of chunk) {
+      const hit = byId.get(row.id);
+      if (!hit) {
+        outcome.failed += 1;
+        failedIds.push({ id: row.id, reason: 'missing_from_model_json' });
+        // Re-queue so a truncated model reply cannot drop the id forever.
+        await enqueueClassify(env, row.id).catch(() => false);
+        continue;
+      }
+      try {
+        await setPostData(env, row.id, { topics: hit.topics.join(',') });
+        if (deps.applyTopics) {
+          await deps.applyTopics(row.id, hit.topics, hit.confidence).catch(() => false);
+        }
+        outcome.classified += 1;
+      } catch {
+        outcome.failed += 1;
+        failedIds.push({ id: row.id, reason: 'write_failed' });
+        await enqueueClassify(env, row.id).catch(() => false);
+      }
+    }
+  }
+  if (failedIds.length > 0) {
+    console.error(JSON.stringify({
+      msg: 'classify_batch_failures',
+      aiCalls: outcome.aiCalls,
+      failed: failedIds,
+    }));
   }
   return outcome;
 }
