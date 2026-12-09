@@ -111,9 +111,12 @@ describe('one Home shape before and after the data', () => {
     expect(CSS).toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*sticky/);
     expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?background:\s*var\(--color-background/);
     expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?padding:\s*0\s*;/);
-    expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
-    // Bar curves on every corner; same radius token as the sheet top / post card.
-    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s*;/);
+    // No sticky card plate that follows the bar while scrolling.
+    expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?border-radius:\s*0\s*;/);
+    // Mode bar is not a surface card under the pills.
+    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*0\s*;/);
+    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?background:\s*transparent\s*;/);
+    // Black fundo curve stays on the sheet only.
     expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
     expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*overflow:\s*visible/);
     expect(CSS).toContain('home-feed-sheet-top--away');
@@ -122,7 +125,6 @@ describe('one Home shape before and after the data', () => {
     // Continuous black under the bar (no nest overlay).
     expect(CSS).toMatch(/\.home-feed-page[\s\S]*?margin-top:\s*0/);
     expect(CSS).not.toMatch(/\.home-feed-page[\s\S]*?margin-top:\s*calc\(-1 \* var\(--home-sheet-radius\)\)/);
-    expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?background:\s*var\(--color-surface/);
     expect(SHELL).toMatch(/page: '[^']*home-feed-page[^']*\bpt-0\b/);
     expect(SHELL).not.toMatch(/page: '[^']*\bpt-3\b/);
   });
