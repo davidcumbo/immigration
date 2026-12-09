@@ -685,7 +685,7 @@ for (const relative of sourceFiles) {
 // What a specialist writes (a note, a name) is data the model never reads: quotes reach the model
 // only through forModel, and the tool's notes are never carried forward between turns.
 requireText('worker/ai/toolTurn.ts', [
-  'const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_profile_visits", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary", "get_quote_requests"]);',
+  'const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_profile_visits", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary", "get_quote_requests", "get_talent_profile", "get_open_job", "list_cv_types", "suggest_cv_type"]);',
   'tool?.forModel ? tool.forModel(outcome.result) : outcome.result',
 ]);
 requireText('worker/ai/tools/registry.ts', [
