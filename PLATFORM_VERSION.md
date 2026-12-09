@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.399** |
-| **Name** | **Profile vs job CV launch intents** |
+| **Version** | **1.0.400** |
+| **Name** | **Panfilo launch auto-send retries when KeepAlive goes live** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.400 — Panfilo launch auto-send retries when KeepAlive goes live
+
+- Pending hand-over prompt effect depends on `discoveryTurn.send` and retries after KeepAlive replaces the IDLE no-op facade
+- KeepAlive still publishes over the previous facade (clear only on unmount)
 
 ## 1.0.399 — Profile vs job CV launch intents
 

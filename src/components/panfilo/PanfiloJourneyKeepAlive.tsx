@@ -66,10 +66,9 @@ export function PanfiloJourneyKeepAlive() {
     dismissLimit,
   } = discoveryTurn;
 
-  // Publish over the previous facade — never null it between updates. A cleanup that
-  // called setJourneyPanfiloTurnFacade(null) swapped in IDLE (send → false) for one
-  // paint; MyJourney's pending launch prompt then called send and dropped the CV
-  // auto-send ("Criar com IA" / "Criar CV para esta vaga") silently.
+  // Publish over the previous facade — never null between updates (IDLE send → false
+  // dropped CV auto-send). MyJourney's pending-prompt effect lists discoveryTurn.send
+  // in its deps so when this publish replaces IDLE's no-op send, the hand-over retries.
   useEffect(() => {
     setJourneyPanfiloTurnFacade({
       sending,
