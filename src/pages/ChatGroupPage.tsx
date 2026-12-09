@@ -1867,8 +1867,9 @@ export function ChatGroupPage() {
         return;
       }
     } else {
-      if (mine.length >= 2) {
-        const { error } = await supabase.from('message_reactions').delete().eq('message_id', messageId).eq('user_id', userId).eq('emoji', mine[0].emoji);
+      /* One emoji per person: clear any prior reaction before inserting. */
+      if (mine.length > 0) {
+        const { error } = await supabase.from('message_reactions').delete().eq('message_id', messageId).eq('user_id', userId);
         if (error) {
           addToast(t('groupReactionFailed') || 'Não foi possível reagir.', 'error');
           return;
