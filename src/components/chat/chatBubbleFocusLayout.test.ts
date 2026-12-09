@@ -27,9 +27,8 @@ describe('chat bubble focus layout vs reference', () => {
   });
 
   it('paints pill and sheet with the chat bubble colour, keeps the tail, and one separator', () => {
-    expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*--imsg-in/);
-    expect(css).toMatch(/\[data-outgoing='true'\][\s\S]*\.imsg-react-bar[\s\S]*--imsg-out/);
-    expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*backdrop-filter:\s*blur/);
+    expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*background:\s*var\(--imsg-in/);
+    expect(css).toMatch(/\[data-outgoing='true'\][\s\S]*\.imsg-react-bar[\s\S]*background:\s*var\(--imsg-out/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*20px/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*margin-top:\s*0/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*overflow:\s*visible/);
