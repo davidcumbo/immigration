@@ -31,8 +31,9 @@ describe('liquid dialogs never pan horizontally', () => {
     const css = readSource('src/components/ui/surface.css');
     expect(css).toMatch(/body \.fixed\.inset-0:has\(\.ui-liquid-dialog\)[\s\S]*?touch-action:\s*pan-y/);
     expect(css).toMatch(/body \.fixed\.inset-0:has\(\.ui-card\)[\s\S]*?touch-action:\s*pan-y/);
-    expect(css).toMatch(/body \.ui-card,[\s\S]*?body \.ui-liquid-dialog \{[\s\S]*?touch-action:\s*pan-y/);
-    expect(css).toMatch(/body \.ui-liquid-dialog \.overflow-y-auto \{[\s\S]*?overflow-x:\s*clip/);
+    expect(css).toMatch(/body \.ui-card,[\s\S]*?body \.ui-liquid-dialog,[\s\S]*?touch-action:\s*pan-y/);
+    expect(css).toMatch(/body \.ui-liquid-dialog \.overflow-y-auto,[\s\S]*?overflow-x:\s*clip/);
     expect(css).toMatch(/overflow-y:\s*auto/);
+    expect(css).toMatch(/\[class\*="overflow-y-auto"\]/);
   });
 });

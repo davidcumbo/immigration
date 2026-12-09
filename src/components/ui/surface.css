@@ -1116,11 +1116,13 @@ body .ui-liquid-dialog {
   box-shadow: var(--lg-contour), var(--lg-lift);
 }
 /*
- * Owner lock (2026-12-05): NO card / dialog on the platform may pan sideways.
- * Create Post bled past its scrollport and a finger slid the cover off-centre.
- * Every ui-card and liquid dialog is pan-y only; fixed overlays refuse x overscroll.
+ * Owner lock (2026-12-05, widened 2026-12-09): NO card / dialog / vertical
+ * scrollport on the platform may pan sideways. Create Post bled past its
+ * scrollport; DM/group chats, Shorts, Panfilo, rails and sheets did the same
+ * whenever a child stuck out of `overflow-y: auto` (computed overflow-x: auto).
  * Restate overflow-y when clipping x so we never turn `overflow: hidden` into
  * `overflow-y: auto`. Intentional horizontal rails opt back in below.
+ * Do NOT put overflow-x:clip on .contact-profile-identity (story filmstrip).
  */
 body .fixed.inset-0 {
   overscroll-behavior-x: none;
@@ -1130,12 +1132,41 @@ body .fixed.inset-0:has(.ui-card) {
   touch-action: pan-y;
 }
 body .ui-card,
-body .ui-liquid-dialog {
+body .ui-liquid-dialog,
+body .journey-panel,
+body .cc-panel,
+body .suggestion-card,
+body .contact-profile-card,
+body .dash-card,
+body .imsg-inbox,
+body .pf-fullscreen {
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
+/*
+ * Any Tailwind vertical scrollport (including overflow-auto / overflow-y-scroll
+ * and sticky rails / Shorts / Panfilo / backdrop hosts) clips X and accepts
+ * pan-y only. Horizontal carousels keep pan-x via the :not / opt-in below.
+ */
+:is(#root, body) :where(
+  [class*="overflow-y-auto"],
+  [class*="overflow-y-scroll"],
+  [class~="overflow-auto"]
+):not(
+  [class*="overflow-x-auto"],
+  [class*="overflow-x-scroll"],
+  [class*="snap-x"]
+) {
+  overflow-x: clip;
   overscroll-behavior-x: none;
   touch-action: pan-y;
 }
 body .ui-card .overflow-y-auto,
-body .ui-liquid-dialog .overflow-y-auto {
+body .ui-card .overflow-y-scroll,
+body .ui-card .overflow-auto,
+body .ui-liquid-dialog .overflow-y-auto,
+body .ui-liquid-dialog .overflow-y-scroll,
+body .ui-liquid-dialog .overflow-auto {
   overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior-x: none;
@@ -1143,7 +1174,12 @@ body .ui-liquid-dialog .overflow-y-auto {
 body .ui-card .overflow-x-auto,
 body .ui-card .overflow-x-scroll,
 body .ui-liquid-dialog .overflow-x-auto,
-body .ui-liquid-dialog .overflow-x-scroll {
+body .ui-liquid-dialog .overflow-x-scroll,
+:is(#root, body) :where(
+  [class*="overflow-x-auto"],
+  [class*="overflow-x-scroll"],
+  [class*="snap-x"]
+) {
   overflow-x: auto;
   touch-action: pan-x pan-y;
   overscroll-behavior-x: contain;

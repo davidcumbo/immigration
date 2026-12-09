@@ -272,6 +272,9 @@
   outline: none;
   resize: none;
   overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
   scrollbar-width: none;
   /* index.css paints every field `var(--color-input) !important`: the variable is the one
      thing that rule leaves us. */
@@ -490,7 +493,10 @@
   inset: 0;
   z-index: 2;
   overflow-y: auto;
+  overflow-x: clip;
   overscroll-behavior: contain;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
   padding: calc(var(--story-disc) + 2 * var(--story-inset)) 14px 20px;
   -webkit-user-select: text;
   user-select: text;
@@ -692,7 +698,10 @@
   min-height: 0;
   display: flex;
   overflow-y: auto;
+  overflow-x: clip;
   overscroll-behavior: contain;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
   scrollbar-width: none;
 }
 .story-ed-textedit-middle::-webkit-scrollbar { display: none; }

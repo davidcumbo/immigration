@@ -28,7 +28,17 @@
    with an ellipsis instead of running under them; the name stays in the exact centre. */
 .biz-panfilo .pf-header { grid-template-columns: minmax(96px, 1fr) minmax(0, auto) minmax(96px, 1fr); }
 
-.biz-panfilo-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 84px; padding-bottom: 200px; }
+.biz-panfilo-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+  padding-top: 84px;
+  padding-bottom: 200px;
+}
 .biz-panfilo-column { width: 100%; max-width: 48rem; margin: 0 auto; padding: 20px 16px 8px; display: flex; flex-direction: column; gap: 22px; }
 @media (min-width: 640px) { .biz-panfilo-column { padding: 24px 24px 8px; } }
 

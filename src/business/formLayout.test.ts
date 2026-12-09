@@ -38,6 +38,16 @@ describe('Business and Ads form / card / field layout', () => {
     }
   });
 
+  it('locks every vertical Tailwind scrollport against sideways pan', () => {
+    for (const css of [bizCss, adsCss]) {
+      expect(css).toMatch(/\[class\*="overflow-y-auto"\]/);
+      expect(css).toMatch(/\[class\*="overflow-y-scroll"\]/);
+      expect(css).toMatch(/\[class~="overflow-auto"\]/);
+      expect(css).toMatch(/overflow-x:\s*clip/);
+      expect(css).toMatch(/\[class\*="snap-x"\]/);
+    }
+  });
+
   it('stacks multi-column form grids on phones', () => {
     for (const css of [bizCss, adsCss]) {
       expect(css).toContain('@media (max-width: 639px)');

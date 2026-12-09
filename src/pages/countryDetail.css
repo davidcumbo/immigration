@@ -350,7 +350,9 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: clip;
   overscroll-behavior: contain;
+  overscroll-behavior-x: none;
   touch-action: pan-y;
   padding: 0 0.75rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
   background: var(--color-background, #000);

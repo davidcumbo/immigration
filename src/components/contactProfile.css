@@ -261,7 +261,10 @@
   backdrop-filter: blur(10px) saturate(1.1);
   max-height: min(70vh, 420px);
   overflow-y: auto;
+  overflow-x: clip;
   overscroll-behavior: contain;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
 }
 .contact-profile-visit-proof-face {
   display: block;
