@@ -4,6 +4,8 @@
  * Wired from the main Worker `scheduled` handler. Never throws out of the tick.
  */
 
+import { sampleActiveViewers, trendingList, userInterests } from '../cache/redisStructures';
+import { buildFypForViewers } from './fypCron';
 import { FLUSH_EVERY_INCRS, FEED_FLUSH_RPC, flushDirtyCounters, type CounterFlushRow } from './flushCounters';
 
 const FLUSH_RPC_TIMEOUT_MS = 8_000;
@@ -24,6 +26,8 @@ export type FeedJobsOutcome = {
   flushDirty?: number;
   flushApplied?: number;
   flushRows?: number;
+  fypViewers?: number;
+  fypWritten?: number;
 };
 
 async function applyFlushRows(env: FeedJobsEnv, rows: CounterFlushRow[]): Promise<number> {
@@ -46,9 +50,30 @@ async function applyFlushRows(env: FeedJobsEnv, rows: CounterFlushRow[]): Promis
   return typeof data === 'number' ? data : Number(data) || 0;
 }
 
+async function runFypBuilder(env: FeedJobsEnv): Promise<{ viewers: number; written: number }> {
+  const day = new Date().toISOString().slice(0, 10);
+  const viewerIds = await sampleActiveViewers(env, day, 100);
+  if (viewerIds.length === 0) return { viewers: 0, written: 0 };
+  const trending = await trendingList(env, 'global', null, 50);
+  if (trending.length === 0) return { viewers: viewerIds.length, written: 0 };
+  const viewers = await Promise.all(viewerIds.map(async (viewerId) => ({
+    viewerId,
+    interests: await userInterests(env, viewerId),
+  })));
+  const candidates = trending.map((postId, index) => ({
+    postId,
+    topics: [] as string[],
+    engagementRate: Math.max(0.1, 1 - index / Math.max(1, trending.length)),
+    recency: 0.8,
+  }));
+  const written = await buildFypForViewers(env, viewers, candidates, 20);
+  return { viewers: viewerIds.length, written };
+}
+
 /**
- * Runs enabled feed Redis jobs. FYP builder stays a noop until dirty-viewer segments are wired;
- * counter flush pops the dirty SET and UPSERTs via feed_flush_display_counters.
+ * Runs enabled feed Redis jobs.
+ * - FYP: sample today's active Home viewers + global trending → ZADD feed:fyp
+ * - Flush: pop dirty counters → feed_flush_display_counters
  */
 export async function runFeedRedisJobs(env: FeedJobsEnv): Promise<FeedJobsOutcome> {
   const fypOn = (env.FEED_FYP_BUILDER ?? 'off').trim().toLowerCase() === 'on';
@@ -58,6 +83,17 @@ export async function runFeedRedisJobs(env: FeedJobsEnv): Promise<FeedJobsOutcom
     flush: flushOn ? 'noop' : 'skipped',
     flushEvery: FLUSH_EVERY_INCRS,
   };
+
+  if (fypOn) {
+    try {
+      const fyp = await runFypBuilder(env);
+      outcome.fyp = 'ran';
+      outcome.fypViewers = fyp.viewers;
+      outcome.fypWritten = fyp.written;
+    } catch {
+      outcome.fyp = 'noop';
+    }
+  }
 
   if (flushOn) {
     try {

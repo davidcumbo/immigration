@@ -47,7 +47,7 @@ import { loadFeedPage, type FeedPagePayload } from '../cache/feed';
 import { cacheKeys } from '../cache/keys';
 import { coloGet, coloPut } from './edgeCache';
 import { loadPlaybackFacts, type PlaybackFact } from '../cache/playback';
-import { followingList, fypList, markSeenWithCounts, parseFeedMember, seenAmong } from '../cache/redisStructures';
+import { followingList, fypList, markFeedActive, markSeenWithCounts, parseFeedMember, seenAmong } from '../cache/redisStructures';
 import { assembleBlendedFeed } from './assembleBlend';
 import type { BlendItem } from './blending';
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
@@ -884,7 +884,11 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
 
   // Remember what was shown — after the response, fail-open, Redis only (seen set + per-id counts).
   if (withRedis && pageIds.length > 0) {
-    const remember = markSeenWithCounts(env, userId, pageIds).then(() => undefined, () => undefined);
+    const day = new Date(nowMs).toISOString().slice(0, 10);
+    const remember = Promise.all([
+      markSeenWithCounts(env, userId, pageIds),
+      markFeedActive(env, userId, day),
+    ]).then(() => undefined, () => undefined);
     if (input.waitUntil) input.waitUntil(remember); else void remember;
   }
 

@@ -65,6 +65,7 @@ export const structureKeys = {
   postViews: cacheKeys.postViews,
   postComments: cacheKeys.postComments,
   counterDirty: cacheKeys.counterDirty,
+  activeDay: cacheKeys.feedActiveDay,
 } as const;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -180,6 +181,13 @@ export async function bumpCounter(env: RedisEnv, kind: string, id: string, delta
     // Track for flush cron — SET of full counter keys (not PII).
     pipeline.sadd(structureKeys.counterDirty(), counterKey);
     pipeline.expire(structureKeys.counterDirty(), 7 * 24 * 3600, 'NX');
+    // Engagement also lifts global trending (FYP candidate pool).
+    if (kind === 'post_likes' || kind === 'post_views' || kind === 'post_comments') {
+      const trendKey = structureKeys.trending('global');
+      pipeline.zincrby(trendKey, Math.max(1, Math.abs(delta)), id);
+      pipeline.zremrangebyrank(trendKey, 0, -201);
+      pipeline.expire(trendKey, TRENDING_TTL_SECONDS, 'NX');
+    }
     const [value] = (await pipeline.exec()) as [number, unknown];
     return value;
   });
@@ -197,6 +205,31 @@ export async function takeDirtyCounterKeys(env: RedisEnv, limit = 100): Promise<
   return result.ok && Array.isArray(result.value)
     ? result.value.filter((k): k is string => typeof k === 'string')
     : [];
+}
+
+/** Remember a viewer opened Home today (for FYP cron). Fail-open. */
+export async function markFeedActive(env: RedisEnv, viewerId: string, day: string): Promise<boolean> {
+  if (!isUuid(viewerId) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const result = await redisCall(env, async (redis) => {
+    const key = structureKeys.activeDay(day);
+    const pipeline = redis.pipeline();
+    pipeline.sadd(key, viewerId);
+    pipeline.expire(key, 48 * 3600, 'NX');
+    await pipeline.exec();
+    return true;
+  });
+  return result.ok;
+}
+
+/** Sample active viewers for FYP build (SRANDMEMBER). */
+export async function sampleActiveViewers(env: RedisEnv, day: string, limit = 200): Promise<string[]> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return [];
+  const n = Math.max(1, Math.min(500, Math.trunc(limit)));
+  const result = await redisCall(env, (redis) => redis.srandmember<string[]>(structureKeys.activeDay(day), n));
+  if (!result.ok) return [];
+  const value = result.value;
+  if (Array.isArray(value)) return value.filter(isUuid);
+  return typeof value === 'string' && isUuid(value) ? [value] : [];
 }
 
 async function zaddCapped(

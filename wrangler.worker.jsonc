@@ -389,7 +389,9 @@
     "FEED_FOLLOWING_LIST_PERCENT": "10",
     // Redis FYP builder + counter flush cron hooks (worker/feed/feedJobs.ts). Born off until
     // dirty-viewer / dirty-counter queues are populated; safe no-op when "on" without work.
-    "FEED_FYP_BUILDER": "off",
+    // FYP cron: samples feed:active:{day} + trending:global → feed:fyp:{viewer}.
+    "FEED_FYP_BUILDER": "on",
+    // Counter flush to Postgres — keep off until 20261209220000 is applied.
     "FEED_COUNTER_FLUSH": "off",
     // Unified blend payload on Home page-0 (worker/feed/assembleBlend.ts). On with Redis cohort.
     "FEED_REDIS_BLEND": "on",

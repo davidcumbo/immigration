@@ -23,6 +23,7 @@ vi.mock('../cache/redisStructures', () => ({
   },
   getPostDataMany: async () => new Map(),
   setPostData: async () => false,
+  markFeedActive: async () => true,
 }));
 vi.mock('./assembleBlend', () => ({
   assembleBlendedFeed: async () => ({

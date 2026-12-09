@@ -125,6 +125,19 @@ const commands = {
     }
     return count && count > 1 ? out : out[0] ?? null;
   },
+  srandmember(key: string, count?: number) {
+    const members = Array.from(sets.get(key) ?? []);
+    if (members.length === 0) return count && count > 1 ? [] : null;
+    if (!count || count <= 1) return members[0];
+    return members.slice(0, count);
+  },
+  zincrby(key: string, delta: number, member: string) {
+    const z = zsets.get(key) ?? new Map<string, number>();
+    const next = (z.get(member) ?? 0) + delta;
+    z.set(member, next);
+    zsets.set(key, z);
+    return next;
+  },
 };
 
 vi.mock('@upstash/redis/cloudflare', () => ({
@@ -139,6 +152,8 @@ vi.mock('@upstash/redis/cloudflare', () => ({
     incrby = (...args: any[]) => run('incrby', args);
     get = (...args: any[]) => run('get', args);
     spop = (...args: any[]) => run('spop', args);
+    srandmember = (...args: any[]) => run('srandmember', args);
+    zincrby = (...args: any[]) => run('zincrby', args);
     lpush = (...args: any[]) => run('lpush', args);
     ltrim = (...args: any[]) => run('ltrim', args);
     lrange = (...args: any[]) => run('lrange', args);
@@ -170,8 +185,8 @@ async function run(name: keyof typeof commands, args: any[]) {
 import {
   FOLLOWING_LIST_CAP, POST_DATA_TTL_SECONDS, STORY_LIST_TTL_SECONDS,
   adsList, bumpAdImpression, bumpCounter, fanOutToFollowing, feedMember, followingList, fypList,
-  getPostData, getPostDataMany, homeList, markSeen, markSeenWithCounts, parseFeedMember, pushAds,
-  pushFyp, pushShort, pushStory, removeFromFollowing, seenAmong, seenCount, setPostData,
+  getPostData, getPostDataMany, homeList, markFeedActive, markSeen, markSeenWithCounts, parseFeedMember, pushAds,
+  pushFyp, pushShort, pushStory, removeFromFollowing, sampleActiveViewers, seenAmong, seenCount, setPostData,
   setTrendingScore, setUserInterests, shortsList, storyList, structureKeys, takeDirtyCounterKeys,
   trendingList, userInterests,
 } from './redisStructures';
@@ -302,6 +317,13 @@ describe('display counters', () => {
       structureKeys.counter('post_likes', uuid(5)),
     ].sort());
     expect(await takeDirtyCounterKeys(ENV, 10)).toEqual([]);
+  });
+
+  it('tracks active Home viewers for the FYP cron and lifts global trending on likes', async () => {
+    expect(await markFeedActive(ENV, VIEWER, '2026-12-09')).toBe(true);
+    expect(await sampleActiveViewers(ENV, '2026-12-09', 10)).toEqual([VIEWER]);
+    await bumpCounter(ENV, 'post_likes', uuid(5), 4);
+    expect(await trendingList(ENV, 'global', null)).toEqual([uuid(5)]);
   });
 });
 
