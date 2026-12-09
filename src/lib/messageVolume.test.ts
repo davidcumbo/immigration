@@ -67,7 +67,7 @@ describe('bounded transfer is independent of conversation age', () => {
   it('opens a 5,000-message conversation with the same cost as a 30-message one', () => {
     const small = mergeMessagePage([fetchPage(makeConversation(30), null), []], MESSAGE_PAGE_SIZE);
     const huge = mergeMessagePage([fetchPage(makeConversation(5000), null), []], MESSAGE_PAGE_SIZE);
-    expect(small.items.length).toBe(30);
-    expect(huge.items.length).toBe(30);
+    expect(small.items.length).toBe(MESSAGE_PAGE_SIZE);
+    expect(huge.items.length).toBe(MESSAGE_PAGE_SIZE);
   });
 });

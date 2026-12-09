@@ -29,7 +29,8 @@
  * follow-up once a data audit confirms no cross-table conversations exist.
  */
 
-export const MESSAGE_PAGE_SIZE = 30;
+/** Newest page on open; older history loads as the reader scrolls up. */
+export const MESSAGE_PAGE_SIZE = 10;
 
 /**
  * Ceiling on messages held in memory for one conversation while it streams live
