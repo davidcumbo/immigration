@@ -56,6 +56,7 @@ import {
   type MessageReactionGroup,
 } from '../lib/messageReactions';
 import { useImageCropper } from '../components/useImageCropper';
+import { ChatLazyImage } from '../components/chat/ChatLazyImage';
 import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
 import {
   blogMentionSlugsInText,
@@ -1775,7 +1776,12 @@ export function MessagesPage({
                                   )}
                                   {msg.image_url && (
                                     <div className={cn("overflow-hidden rounded-2xl", hasText && "mb-2")}>
-                                      <img src={mediaSrc(msg.image_url)} alt={t('sentAlt')} className="block max-h-80 max-w-full cursor-pointer object-cover transition-opacity hover:opacity-90" onClick={(event) => { event.stopPropagation(); openSafeExternalUrl(msg.image_url); }} />
+                                      <ChatLazyImage
+                                        src={msg.image_url}
+                                        isOwn={isMe}
+                                        maxHeightClass="imsg-lazy-media__full max-h-80"
+                                        onOpen={() => openSafeExternalUrl(msg.image_url)}
+                                      />
                                     </div>
                                   )}
                                   {hasText && (

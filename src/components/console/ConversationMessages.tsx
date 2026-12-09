@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { openSafeExternalUrl } from '../../lib/openSafeExternalUrl';
-import { mediaSrc } from '../../lib/platform';
+import { ChatLazyImage } from '../chat/ChatLazyImage';
 
 export interface ConversationMessage {
   id: string;
@@ -46,9 +46,12 @@ export const ConversationMessages: React.FC<{
                 </blockquote>
               )}
               {message.image_url && (
-                <button type="button" className="block overflow-hidden rounded-xl" onClick={() => openSafeExternalUrl(message.image_url)} aria-label={t('sentAlt')}>
-                  <img src={mediaSrc(message.image_url)} alt={t('sentAlt')} className="max-w-full rounded-xl" loading="lazy" />
-                </button>
+                <ChatLazyImage
+                  src={message.image_url}
+                  isOwn={mine}
+                  maxHeightClass="max-w-full rounded-xl"
+                  onOpen={() => openSafeExternalUrl(message.image_url)}
+                />
               )}
               {message.message && <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.message}</p>}
               <p className="flex items-center justify-between gap-6 text-xs opacity-60">

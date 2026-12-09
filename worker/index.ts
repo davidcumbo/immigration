@@ -5399,6 +5399,20 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
     return json({ error: "Media storage is temporarily unavailable.", code: "storage_unavailable" }, 503);
   }
 
+  // Chat / group photos: store a tiny LQIP sibling so every viewer can paint a
+  // blurred placeholder WITHOUT fetching the full object. Clients derive the
+  // path (`uuid.jpg` → `uuid.lqip.webp`). Failure is non-fatal — upload still
+  // succeeds; the client falls back to a solid scrim.
+  if (
+    !isPrivate
+    && body instanceof Uint8Array
+    && (bucket === "chat_images" || bucket === "group-images")
+  ) {
+    await storeChatMediaLqip(env, key, body).catch((error: unknown) => {
+      console.error("chat LQIP store failed:", error instanceof Error ? error.message : error);
+    });
+  }
+
   // VIDEO through this route gets the same delivery profile as a Short or a story — it used
   // to be a way around it. Measured on the object that actually landed, and removed again
   // if it does not pass, so nothing unverified is ever left addressable.
@@ -5415,6 +5429,25 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
     return json({ key, url: await makeSignedUrl(origin, key, env) });
   }
   return json({ key, url: `/media/${encodeKeyPath(key)}` });
+}
+
+/**
+ * Tiny blurred sibling for chat photos (`uuid.ext` → `uuid.lqip.webp`). Viewers paint
+ * this (~1 KB) until they tap download; the full object stays unfetched. Best-effort:
+ * missing IMAGES binding or a transform failure must never fail the main upload.
+ */
+async function storeChatMediaLqip(env: Env, fullKey: string, bytes: Uint8Array): Promise<void> {
+  if (!env.IMAGES || !env.MEDIA) return;
+  const lqipKey = fullKey.replace(/\.[a-z0-9]+$/i, ".lqip.webp");
+  if (lqipKey === fullKey) return;
+  const source = new Blob([bytes]).stream() as ReadableStream<Uint8Array>;
+  const result = await env.IMAGES
+    .input(source)
+    .transform({ width: 32, height: 32, fit: "scale-down" })
+    .output({ format: "image/webp", quality: 20 });
+  const out = new Uint8Array(await result.response().arrayBuffer());
+  if (out.byteLength < 16 || out.byteLength > 32 * 1024) return;
+  await env.MEDIA.put(lqipKey, out, { httpMetadata: { contentType: "image/webp" } });
 }
 
 function imageUploadMessage(reason: string): string {
@@ -5465,6 +5498,11 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   // which also records the deletion.
   if (key.startsWith(TRANSFER_EVIDENCE_KEY_PREFIX)) return json({ error: "Forbidden." }, 403);
   await env.MEDIA.delete(key);
+  // Chat LQIP sibling (uuid.ext → uuid.lqip.webp) is best-effort; drop it with the full object.
+  if (key.startsWith("chat_images/") || key.startsWith("group-images/")) {
+    const lqipKey = key.replace(/\.[a-z0-9]+$/i, ".lqip.webp");
+    if (lqipKey !== key) await env.MEDIA.delete(lqipKey).catch(() => {});
+  }
   // Also drop the edge copy serveMedia keeps, so a deleted image stops being served from this
   // edge location at once instead of at the end of its day. (Other locations age it out.)
   if (typeof caches !== "undefined" && !key.startsWith(PRIVATE_PREFIX)) {

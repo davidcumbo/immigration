@@ -13,6 +13,7 @@ import { supabase } from '../lib/supabase';
 import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
+import { ChatLazyImage } from '../components/chat/ChatLazyImage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { useAuth } from '../lib/AuthContext';
@@ -32,7 +33,6 @@ import { useBookingPages } from '../components/booking/useBookings';
 import { useSectionScreen } from '../hooks/useSectionScreen';
 import '../components/ui/listRows.css';
 import './contentPages.css';
-import { mediaSrc } from '../lib/platform';
 import { useScreenBack } from '../hooks/useGoBack';
 
 // Shape returned by the `get_user_stats` RPC.
@@ -338,7 +338,12 @@ export function Dashboard() {
                         <div className={cn('content-chat-bubble', isMe ? 'content-chat-bubble--mine' : 'content-chat-bubble--theirs')}>
                           {!isMe && <p className="content-chat-meta content-chat-meta--team">{t('teamLabel')}</p>}
                           {msg.image_url && (
-                            <img src={mediaSrc(msg.image_url)} alt={t('sentAlt')} className="content-chat-image" onClick={() => openSafeExternalUrl(msg.image_url)} />
+                            <ChatLazyImage
+                              src={msg.image_url}
+                              isOwn={isMe}
+                              maxHeightClass="content-chat-image"
+                              onOpen={() => openSafeExternalUrl(msg.image_url)}
+                            />
                           )}
                           {msg.message && <p className="content-chat-text">{msg.message}</p>}
                           <p className="content-chat-meta">
