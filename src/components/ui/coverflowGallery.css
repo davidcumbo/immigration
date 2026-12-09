@@ -12,15 +12,15 @@
 
 :is(#root, body) .cf {
   /* Avatar circle size — CoverflowGallery reads these for tip; label sits under it. */
-  /* Smaller diameter so ~5 chips fit and clear the status bar; structure stays the flat row. */
-  --cf-w: 58px;
-  --cf-h: 58px;
+  /* Slightly larger than 58px; structure stays the flat live-story row. */
+  --cf-w: 64px;
+  --cf-h: 64px;
   --cf-r: 50%;
   /* Tighter pitch between equal-size chips. */
   --cf-gap: 8px;
-  /* Tight under the disc so the tile still fits the original 140 / 172 band. */
-  --cf-label-gap: 6px;
-  --cf-label-h: 15px;
+  /* Compact username so it clears the overlapping feed bar. */
+  --cf-label-gap: 3px;
+  --cf-label-h: 11px;
   /* Thin colourful rim + black gap (index.css `.avatar-story-ring`). */
   --story-ring-width: 2px;
   --story-ring-gap: 2px;
@@ -49,9 +49,9 @@
    switch at exactly the same width whatever the browser's font size. */
 @media (width >= 40rem) {
   :is(#root, body) .cf {
-    --cf-w: 80px;
-    --cf-h: 80px;
-    --cf-label-h: 15px;
+    --cf-w: 88px;
+    --cf-h: 88px;
+    --cf-label-h: 12px;
   }
 }
 :is(#root, body) .cf:focus-visible { outline: none; }
@@ -171,7 +171,7 @@
   padding: 0 1px;
   overflow: hidden;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 400;
   letter-spacing: 0.01em;
   line-height: var(--cf-label-h);
@@ -182,7 +182,7 @@
   transition: opacity 180ms ease-out;
 }
 @media (width >= 40rem) {
-  :is(#root, body) .cf-label { font-size: 13px; }
+  :is(#root, body) .cf-label { font-size: 11px; }
 }
 /* ── Side arrows: a mouse's way through the strip, shown only while it hovers the strip ──── */
 :is(#root, body) .cf-arrow {

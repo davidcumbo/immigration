@@ -69,7 +69,7 @@ const TIP_MAX_DEG = 88;
 /** The strip's settle spring — ~0.3 s to 90 %, no visible overshoot. */
 const SPRING = { type: 'spring' as const, stiffness: 260, damping: 32, mass: 1, restDelta: 0.001, restSpeed: 0.01 };
 /** The phone size of a card, should the stylesheet's own (`--cf-w` / `--cf-h`) be unreadable. */
-const FALLBACK_SIZE = { w: 58, h: 58 };
+const FALLBACK_SIZE = { w: 64, h: 64 };
 
 /**
  * Lift (px, ≤0) → how far the circle has tipped onto its back (deg).
