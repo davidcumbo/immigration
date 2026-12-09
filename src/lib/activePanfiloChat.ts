@@ -17,6 +17,10 @@ export interface ActivePanfiloChat {
    * Cleared only after send accepts — never dropped on IDLE facade races.
    */
   pendingLaunchMessage?: string;
+  /**
+   * Vacancy UUID for a CV-for-job hand-over — sent to the Worker as `jobId`, never shown in the bubble.
+   */
+  pendingLaunchJobId?: string;
 }
 
 interface PanfiloChatState {
@@ -56,13 +60,23 @@ export function isJourneyPanfiloPath(pathname: string): boolean {
  * The journey chat opens full screen by default.
  * Optional `launchMessage` is queued until KeepAlive's live `send` accepts it; later opens for
  * the same user without a message keep any message still waiting.
+ * Optional `launchJobId` rides with that hand-over for the Worker (never drawn in the bubble).
  */
-export function openPanfiloJourneyChat(userId: string, options?: { launchMessage?: string }): void {
+export function openPanfiloJourneyChat(
+  userId: string,
+  options?: { launchMessage?: string; launchJobId?: string },
+): void {
   const incoming = typeof options?.launchMessage === 'string' ? boundLaunchMessage(options.launchMessage) : '';
-  const kept = state.chat?.userId === userId ? state.chat.pendingLaunchMessage : undefined;
+  const sameUser = state.chat?.userId === userId;
+  const kept = sameUser ? state.chat?.pendingLaunchMessage : undefined;
   const pendingLaunchMessage = incoming || kept;
+  const incomingJob = typeof options?.launchJobId === 'string' ? options.launchJobId.trim().toLowerCase() : '';
+  const keptJob = sameUser ? state.chat?.pendingLaunchJobId : undefined;
+  const pendingLaunchJobId = (incomingJob || keptJob) || undefined;
   set({
-    chat: pendingLaunchMessage ? { userId, pendingLaunchMessage } : { userId },
+    chat: pendingLaunchMessage
+      ? { userId, pendingLaunchMessage, ...(pendingLaunchJobId ? { pendingLaunchJobId } : {}) }
+      : { userId },
     expanded: true,
     requestedView: null,
   });
@@ -70,7 +84,7 @@ export function openPanfiloJourneyChat(userId: string, options?: { launchMessage
 
 /** Drop the queued hand-over only after a successful send (or when the chat ends). */
 export function clearPanfiloLaunchMessage(): void {
-  if (!state.chat?.pendingLaunchMessage) return;
+  if (!state.chat?.pendingLaunchMessage && !state.chat?.pendingLaunchJobId) return;
   set({ ...state, chat: { userId: state.chat.userId } });
 }
 

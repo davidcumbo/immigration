@@ -28,6 +28,7 @@ export function PanfiloJourneyKeepAlive() {
   const assistantProposals = useAssistantProposals({ userId: user?.id });
   const userId = chat?.userId;
   const launchText = chat?.pendingLaunchMessage?.trim() || '';
+  const launchJobId = chat?.pendingLaunchJobId?.trim().toLowerCase() || '';
   const [turnReady, setTurnReady] = useState(false);
 
   const discoveryTurn = useAssistantTurn({
@@ -133,10 +134,14 @@ export function PanfiloJourneyKeepAlive() {
       return;
     }
     const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: launchText };
-    if (!send({ question, conversation: [...discoveryMessages, question] })) return;
+    if (!send({
+      question,
+      conversation: [...discoveryMessages, question],
+      ...(launchJobId ? { jobId: launchJobId } : {}),
+    })) return;
     clearPanfiloLaunchMessage();
     void persistJourneyDiscoveryMessage(userId, 'user', launchText);
-  }, [turnReady, userId, launchText, sending, discoveryMessages, send]);
+  }, [turnReady, userId, launchText, launchJobId, sending, discoveryMessages, send]);
 
   return null;
 }

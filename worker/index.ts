@@ -85,6 +85,7 @@ import {
 import { ATTACHMENT_REJECTED_MESSAGE, withServerSafetyRules } from './ai/safety';
 import { handlePanfiloCaseMessage, handlePanfiloCaseStream } from './panfilo/message';
 import { isPanfiloCvAsk } from '../src/lib/panfiloCvProtocol';
+import { withTalentJobPathForModel } from '../src/lib/panfiloLaunch';
 import { delegateAgentTurn, runtimeOwnsTurn, tripConversationId } from './panfilo/runtimeTurn';
 import { handleAssistantModelProxy } from './panfilo/assistantModelProxy';
 import { ASSISTANT_PROMPTS } from './ai/prompts';
@@ -4819,7 +4820,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
 
   let body: {
     assistant?: unknown; message?: unknown; language?: unknown; clientDateTime?: unknown; clientTimeZone?: unknown;
-    role?: unknown; mode?: unknown; documentId?: unknown; clientMessageId?: unknown; event?: unknown;
+    role?: unknown; mode?: unknown; documentId?: unknown; clientMessageId?: unknown; event?: unknown; jobId?: unknown;
   };
   try {
     body = await readBoundedJson<typeof body>(request, 256 * 1024);
@@ -4836,14 +4837,18 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
   if (!panfiloEvent && !message.trim()) return json({ error: "No message provided." }, 400);
   // The marker says "the platform wrote this": a member's own message never starts with it.
   if (isPanfiloUpdateMessage(message.trimStart())) return json({ error: "Invalid message." }, 400);
+  // CV-for-job: browser sends title-only message + jobId; Worker attaches `/jobs/{uuid}` for tools
+  // and stores the clean bubble so the vacancy UUID never appears in the member-facing chat.
+  const jobId = isUuid(body.jobId) ? body.jobId.toLowerCase() : null;
+  const modelMessage = jobId ? withTalentJobPathForModel(message, jobId) : message;
   // CV asks need save_talent_profile on the Worker tool path. The trip agent has no form tools
   // and invents blank Europass skeletons — keep PANFILO_RUNTIME on for everything else.
-  if (body.assistant === "discovery" && !panfiloEvent && runtimeOwnsTurn(env) && !isPanfiloCvAsk(message)) {
+  if (body.assistant === "discovery" && !panfiloEvent && runtimeOwnsTurn(env) && !isPanfiloCvAsk(modelMessage)) {
     return delegateAgentTurn({
       env,
       token,
       userId,
-      message,
+      message: modelMessage,
       agent: "trip_agent",
       conversationId: tripConversationId(userId),
       clientMessageId: typeof body.clientMessageId === "string" ? body.clientMessageId : null,
@@ -4858,7 +4863,8 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
 
   // The browser's id for this question, reused on every retry of it (worker/ai/turn.ts): a uuid or nothing.
   // An event turn's question and id are the server's (set in the panel's branch below).
-  let turnMessage = message;
+  let turnMessage = modelMessage;
+  let turnStoreMessage = jobId ? message : null;
   let turnQuestionId = typeof body.clientMessageId === "string" ? body.clientMessageId : null;
 
   const sessionAffinity = await chatSessionAffinity(userId, env);
@@ -4942,6 +4948,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       // Nothing (any more) to explain: no turn, nothing reserved, nothing stored.
       if (!update) return new Response(null, { status: 204, headers: SECURITY_HEADERS });
       turnMessage = update.message;
+      turnStoreMessage = null;
       turnQuestionId = update.questionId;
     }
     plan = await panelPlan({ language, now }, {
@@ -4973,7 +4980,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     sseHeaders: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", ...SECURITY_HEADERS },
     complianceMessage: COMPLIANCE_LOCK_MESSAGE,
     waitUntil: (promise) => ctx.waitUntil(promise),
-  }, turnQuestionId);
+  }, turnQuestionId, turnStoreMessage ? { storeMessage: turnStoreMessage } : undefined);
 }
 
 /**

@@ -40,6 +40,23 @@ describe('the Painel Panfilo.ai chat in progress (lib/activePanfiloChat.ts)', ()
     clearActivePanfiloChat();
   });
 
+  it('keeps a CV-for-job vacancy id with the launch message for the Worker only', () => {
+    const jobId = '22222222-2222-4222-8222-222222222222';
+    openPanfiloJourneyChat('user-1', {
+      launchMessage: 'Quero um CV para a vaga «Enfermeira»',
+      launchJobId: jobId,
+    });
+    expect(getPanfiloChatState().chat).toMatchObject({
+      pendingLaunchMessage: 'Quero um CV para a vaga «Enfermeira»',
+      pendingLaunchJobId: jobId,
+    });
+    openPanfiloJourneyChat('user-1');
+    expect(getPanfiloChatState().chat?.pendingLaunchJobId).toBe(jobId);
+    clearPanfiloLaunchMessage();
+    expect(getPanfiloChatState().chat).toEqual({ userId: 'user-1' });
+    clearActivePanfiloChat();
+  });
+
   it('shows full screen only on the journey route while expanded', () => {
     openPanfiloJourneyChat('user-1');
     expect(panfiloJourneyShowsStage(journeyPanfiloPath)).toBe(true);

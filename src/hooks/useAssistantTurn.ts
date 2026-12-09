@@ -46,6 +46,11 @@ export interface PendingTurn {
   /** The interview simulation: the journey document handed to the officer. */
   documentId?: string;
   /**
+   * Vacancy UUID for a CV-for-job ask — sent to the Worker as `jobId` only.
+   * Never put in the chat bubble; the member sees the job title in `question.content`.
+   */
+  jobId?: string;
+  /**
    * The panel chat: Panfilo's own word on a specialist's answer (src/lib/panfiloUpdates.ts). Its
    * question is the server's and hidden; when it cannot be said, nothing is shown — no failure, no limit.
    */
@@ -280,6 +285,7 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
             ...(config.proposals ? { onProposals: (items: AssistantProposal[]) => { cardsByAnswer.set(answerId, [...(cardsByAnswer.get(answerId) ?? []), ...items]); } } : {}),
             ...(config.interview ? { interview: config.interview } : {}),
             ...(pending.documentId ? { documentId: pending.documentId } : {}),
+            ...(pending.jobId ? { jobId: pending.jobId } : {}),
             ...(pending.panfiloEvent ? { panfiloEvent: pending.panfiloEvent } : {}),
           });
           session.engine.current = 'v2';

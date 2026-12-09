@@ -387,6 +387,11 @@ export interface AssistantTurnOptions {
   /** Interview simulation only: a journey document the candidate hands to the officer. */
   documentId?: string;
   /**
+   * Discovery CV-for-job: vacancy UUID for the Worker to attach `/jobs/{id}` for tools.
+   * Never shown in the chat bubble — the visible message is title-only.
+   */
+  jobId?: string;
+  /**
    * The panel chat only: a specialist answered a request for proposals (src/lib/panfiloUpdates.ts).
    * The server writes the question itself, from the requests it reads as the member.
    */
@@ -447,6 +452,7 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
         language: options.language,
         ...(options.interview ? { role: options.interview.role, mode: options.interview.mode } : {}),
         ...(options.documentId ? { documentId: options.documentId } : {}),
+        ...(options.jobId ? { jobId: options.jobId } : {}),
         ...(options.panfiloEvent ? { event: { kind: 'panfilo_update', recipientId: options.panfiloEvent.recipientId } } : {}),
         // The model has no notion of "today"; the server writes it into the prompt's state section.
         clientDateTime: new Date().toISOString(),

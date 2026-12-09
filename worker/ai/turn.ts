@@ -603,10 +603,21 @@ function reservationError(result: Exclude<BeginTurnResult, { ok: true }>, deps: 
 /**
  * `clientMessageId`: the browser's id for the question, reused on every retry of it — the question
  * is stored under it, and a retry of a question already answered gets that answer back.
+ * `storeMessage`: what is written into chat history when it must differ from the model message
+ * (CV-for-job: model sees `/jobs/{uuid}`, the member's bubble stays title-only).
  */
-export async function runAssistantTurn(message: string, plan: TurnPlan, deps: TurnDeps, clientMessageId: string | null = null): Promise<Response> {
+export async function runAssistantTurn(
+  message: string,
+  plan: TurnPlan,
+  deps: TurnDeps,
+  clientMessageId: string | null = null,
+  options?: { storeMessage?: string },
+): Promise<Response> {
   const turnId = crypto.randomUUID();
   const userMessageId = questionId(clientMessageId);
+  const storeContent = typeof options?.storeMessage === "string" && options.storeMessage.trim()
+    ? options.storeMessage
+    : message;
 
   // 1. The lock and the history (after a one-time import of the pre-v2 conversation) — or the
   //    stored answer, when a retry finds this question already answered.
@@ -836,7 +847,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
         const stored = await storeExchange(deps, {
           turnId,
           conversationId,
-          user: { id: ids.userMessageId, content: message, ...(attachments?.length ? { attachments } : {}) },
+          user: { id: ids.userMessageId, content: storeContent, ...(attachments?.length ? { attachments } : {}) },
           assistant: {
             id: ids.assistantMessageId,
             content: finalText,
@@ -866,7 +877,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
         const stored = await storeExchange(deps, {
           turnId,
           conversationId,
-          user: { id: ids.userMessageId, content: message, ...(attachments?.length ? { attachments } : {}) },
+          user: { id: ids.userMessageId, content: storeContent, ...(attachments?.length ? { attachments } : {}) },
           assistant: {
             id: ids.assistantMessageId,
             content: text,

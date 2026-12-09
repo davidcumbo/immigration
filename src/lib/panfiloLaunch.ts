@@ -11,11 +11,28 @@
 import { deliveryLanguage } from './i18n/officialLanguageFallback';
 
 export const PANFILO_START_STATE_KEY = 'panfiloStart';
+/** Server-only vacancy id for a CV-for-job hand-over — never shown in the chat bubble. */
+export const PANFILO_JOB_ID_STATE_KEY = 'panfiloJobId';
 /** The longest first message sent this way. */
 export const PANFILO_START_MAX_LENGTH = 2000;
 
-export function panfiloStartState(message: string): { [PANFILO_START_STATE_KEY]: string } {
-  return { [PANFILO_START_STATE_KEY]: message.trim().slice(0, PANFILO_START_MAX_LENGTH) };
+const JOB_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type PanfiloStartState = {
+  [PANFILO_START_STATE_KEY]: string;
+  [PANFILO_JOB_ID_STATE_KEY]?: string;
+};
+
+export function panfiloStartState(
+  message: string,
+  options?: { jobId?: string },
+): PanfiloStartState {
+  const start: PanfiloStartState = {
+    [PANFILO_START_STATE_KEY]: message.trim().slice(0, PANFILO_START_MAX_LENGTH),
+  };
+  const id = options?.jobId?.trim().toLowerCase() ?? '';
+  if (JOB_ID_RE.test(id)) start[PANFILO_JOB_ID_STATE_KEY] = id;
+  return start;
 }
 
 export const PANFILO_OPEN_STATE_KEY = 'panfiloOpen';
@@ -38,6 +55,32 @@ export function readPanfiloStart(state: unknown): string | null {
   if (typeof value !== 'string') return null;
   const message = value.trim().slice(0, PANFILO_START_MAX_LENGTH);
   return message || null;
+}
+
+/**
+ * Vacancy UUID carried with a CV-for-job hand-over for the Worker only.
+ * Never rendered in the chat — the member sees the title in the start message.
+ */
+export function readPanfiloJobId(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null) return null;
+  const value = (state as Record<string, unknown>)[PANFILO_JOB_ID_STATE_KEY];
+  if (typeof value !== 'string') return null;
+  const id = value.trim().toLowerCase();
+  return JOB_ID_RE.test(id) ? id : null;
+}
+
+/**
+ * Attaches `/jobs/{uuid}` for the model / tool path. Used on the Worker when the browser
+ * sends `jobId` separately — the stored chat bubble stays title-only.
+ */
+export function withTalentJobPathForModel(message: string, jobId: string | null | undefined): string {
+  const id = (jobId ?? '').trim().toLowerCase();
+  if (!JOB_ID_RE.test(id)) return message;
+  const path = `/jobs/${id}`;
+  if (message.includes(path)) return message;
+  const base = message.trimEnd();
+  if (!base) return `(${path})`.slice(0, PANFILO_START_MAX_LENGTH);
+  return `${base} (${path})`.slice(0, PANFILO_START_MAX_LENGTH);
 }
 
 /**
@@ -82,18 +125,16 @@ export function talentCvPanfiloMessage(language: string | null | undefined): str
 }
 
 /**
- * Short hand-over from job detail "Criar CV para esta vaga": vacancy title + path only.
- * The server prompt loads requirements and suggests the international model.
+ * Short hand-over from job detail "Criar CV para esta vaga": vacancy title only in the bubble.
+ * The job UUID travels separately (`panfiloJobId` / turn `jobId`) for the Worker — never shown.
  */
-const TALENT_CV_FOR_JOB: Readonly<Record<string, (title: string, path: string) => string>> = {
-  pt: (title, path) => `Quero um CV para a vaga «${title}» (${path})`,
-  en: (title, path) => `I want a CV for the job “${title}” (${path})`,
-  es: (title, path) => `Quiero un CV para la vacante «${title}» (${path})`,
-  fr: (title, path) => `Je veux un CV pour le poste « ${title} » (${path})`,
-  sw: (title, path) => `Ninataka CV kwa nafasi «${title}» (${path})`,
+const TALENT_CV_FOR_JOB: Readonly<Record<string, (title: string) => string>> = {
+  pt: (title) => `Quero um CV para a vaga «${title}»`,
+  en: (title) => `I want a CV for the job “${title}”`,
+  es: (title) => `Quiero un CV para la vacante «${title}»`,
+  fr: (title) => `Je veux un CV pour le poste « ${title} »`,
+  sw: (title) => `Ninataka CV kwa nafasi «${title}»`,
 };
-
-const JOB_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function talentCvForJobPanfiloMessage(options: {
   jobId: string;
@@ -103,8 +144,7 @@ export function talentCvForJobPanfiloMessage(options: {
   const id = options.jobId.trim().toLowerCase();
   if (!JOB_ID_RE.test(id)) return talentCvPanfiloMessage(options.language);
   const title = options.jobTitle.trim().slice(0, 120) || '…';
-  const path = `/jobs/${id}`;
   const base = deliveryLanguage(options.language);
   const build = TALENT_CV_FOR_JOB[base] ?? TALENT_CV_FOR_JOB.pt;
-  return build(title, path).slice(0, PANFILO_START_MAX_LENGTH);
+  return build(title).slice(0, PANFILO_START_MAX_LENGTH);
 }
