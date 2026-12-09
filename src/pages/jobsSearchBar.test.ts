@@ -12,4 +12,12 @@ describe('the jobs page search', () => {
     expect(jobs).toContain("<FilterDialog title={t('filters')} triggerLabel={t('filters')}>");
     expect(jobs).not.toContain('<PageFilterBar');
   });
+
+  it('uses a distinct empty copy when the board is idle vs when a search/filter is on', () => {
+    // 2026-12-09: idle empty said «corresponde à pesquisa» with no search active.
+    expect(jobs).toContain("talentNoJobsIdle");
+    expect(jobs).toContain("filtering ? 'talentNoJobs' : 'talentNoJobsIdle'");
+    expect(readSource('src/lib/i18n/locales/pt.ts')).toContain('talentNoJobsIdle');
+    expect(readSource('src/lib/i18n/locales/en.ts')).toContain('No open jobs right now');
+  });
 });

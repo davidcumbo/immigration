@@ -224,6 +224,8 @@ function JobsList() {
   const jobResults = useRef<HTMLDivElement>(null);
   const term = location.toLowerCase();
   const visible = (jobs ?? []).filter((job) => !term || place(job, f.country).toLowerCase().includes(term));
+  // Empty copy: "match your search" only when the member actually filtered; idle board is different.
+  const filtering = Boolean(query.trim() || workplace || term);
 
   return (
     <>
@@ -262,7 +264,11 @@ function JobsList() {
         ) : error ? (
           <UiEmptyState icon={<Briefcase size={28} />} title={t('talentError')} />
         ) : visible.length === 0 ? (
-          <UiEmptyState icon={<Briefcase size={28} />} title={t('talentNoJobs')} desc={t('talentNoJobsDesc')} />
+          <UiEmptyState
+            icon={<Briefcase size={28} />}
+            title={t(filtering ? 'talentNoJobs' : 'talentNoJobsIdle')}
+            desc={t(filtering ? 'talentNoJobsDesc' : 'talentNoJobsIdleDesc')}
+          />
         ) : (
           <>
             <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

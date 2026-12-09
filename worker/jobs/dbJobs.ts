@@ -45,6 +45,10 @@
  * for quotes nobody answered and the quotes past their validity, writes the 12-hour reminders,
  * closes what a banned member or an unlisted page left open, and redacts or deletes old requests
  * (retention). Also `was: 'none'`: nothing else does that work.
+ *
+ * A SIXTH, talent_close_expired_jobs (2026-12-09): closes HIMMIH Talent OPEN jobs whose closes_at
+ * has passed so /jobs and Business stay aligned (public list already hid them; Business still
+ * showed OPEN). `was: 'none'`.
  */
 
 /** The cron expression this runs on — the Worker's existing five-minute tick. */
@@ -69,6 +73,7 @@ export interface DbJobsEnv {
 export const DB_JOBS = Object.freeze([
   Object.freeze({ name: 'booking_housekeeping', fn: 'booking_housekeeping', was: 'none' }),
   Object.freeze({ name: 'panfilo_housekeeping', fn: 'panfilo_housekeeping', was: 'none' }),
+  Object.freeze({ name: 'talent_close_expired_jobs', fn: 'talent_close_expired_jobs', was: 'none' }),
   Object.freeze({ name: 'create_booking_reminders', fn: 'create_booking_reminders', was: '*/5 * * * *' }),
   Object.freeze({ name: 'dispatch_pending_notification_emails', fn: 'dispatch_pending_notification_emails', was: '2-59/5 * * * *' }),
   Object.freeze({ name: 'ads_lifecycle_tick', fn: 'ads_lifecycle_tick', was: '4-59/5 * * * *' }),
