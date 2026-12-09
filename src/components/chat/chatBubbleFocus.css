@@ -325,14 +325,24 @@
 .imsg-bubble-time {
   float: right;
   clear: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   margin: 6px 0 0 10px;
   font-size: calc(11px * var(--a11y-text, 1));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   letter-spacing: 0.02em;
-  opacity: 0.55;
+  color: color-mix(in srgb, currentColor 55%, transparent);
   white-space: nowrap;
+}
+.imsg-read {
+  flex: none;
+  color: currentColor;
+}
+.imsg-read--seen {
+  color: var(--color-accent, #1d9bf0);
 }
 
 .imsg-bubble--media .imsg-bubble-time {

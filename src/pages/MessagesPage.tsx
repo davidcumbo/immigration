@@ -1840,7 +1840,22 @@ export function MessagesPage({
 
                                   {clock && (
                                     <time className="imsg-bubble-time" dateTime={msg.created_at || undefined}>
-                                      {clock}
+                                      <span>{clock}</span>
+                                      {isMe && !msg.pending && !msg.failed && (
+                                        msg.is_read ? (
+                                          <CheckCheck
+                                            size={13}
+                                            className="imsg-read imsg-read--seen"
+                                            aria-label={t('messageVisualized') || 'Visualizado'}
+                                          />
+                                        ) : (
+                                          <Check
+                                            size={13}
+                                            className="imsg-read"
+                                            aria-label={t('messageDelivered') || 'Entregue'}
+                                          />
+                                        )
+                                      )}
                                     </time>
                                   )}
 
@@ -1878,27 +1893,12 @@ export function MessagesPage({
                                     ))}
                                   </div>
                                 )}
-                                {/* Own-message status: pending / failed / delivered / visualized. */}
-                                {isMe && (
-                                  <div
-                                    className={cn(
-                                      'imsg-status',
-                                      msg.failed && 'imsg-status--failed',
-                                      !msg.pending && !msg.failed && msg.is_read && 'imsg-status--seen',
-                                    )}
-                                    title={
-                                      msg.pending
-                                        ? undefined
-                                        : msg.failed
-                                          ? (t('tapToRetry') || 'Tentar novamente')
-                                          : msg.is_read
-                                            ? (t('messageVisualized') || 'Visualizado')
-                                            : (t('messageDelivered') || 'Entregue')
-                                    }
-                                  >
+                                {/* Pending / failed stay beside the bubble. Read ticks sit next to the clock. */}
+                                {isMe && (msg.pending || msg.failed) && (
+                                  <div className={cn('imsg-status', msg.failed && 'imsg-status--failed')}>
                                     {msg.pending ? (
                                       <Loader2 size={11} className="animate-spin" />
-                                    ) : msg.failed ? (
+                                    ) : (
                                       <button
                                         type="button"
                                         onClick={(event) => { event.stopPropagation(); retryFailedMessage(msg); }}
@@ -1908,10 +1908,6 @@ export function MessagesPage({
                                         <AlertCircle size={11} />
                                         {t('tapToRetry') || 'Tentar novamente'}
                                       </button>
-                                    ) : msg.is_read ? (
-                                      <CheckCheck size={12} aria-label={t('messageVisualized') || 'Visualizado'} />
-                                    ) : (
-                                      <Check size={12} aria-label={t('messageDelivered') || 'Entregue'} />
                                     )}
                                   </div>
                                 )}

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bell, CalendarCheck, CalendarClock, CalendarX, CheckCircle, Clock, FileText, Heart, MessageCircle, MessagesSquare, RotateCw, Sparkles, Trash2, UserPlus, UsersRound } from 'lucide-react';
+import { AlertCircle, Bell, CalendarCheck, CalendarClock, CalendarX, CheckCheck, CheckCircle, Clock, FileText, Heart, MessageCircle, MessagesSquare, RotateCw, Sparkles, Trash2, UserPlus, UsersRound } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -438,7 +438,18 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
           {t('accompanyBack') || 'Acompanhar de volta'}
         </button>
       )}
-      {time && <time className="block text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}
+      {time && (
+        <time className="flex items-center gap-1 text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>
+          <span>{time}</span>
+          {notification.is_read && (
+            <CheckCheck
+              size={14}
+              className="shrink-0 text-accent"
+              aria-label={t('messageVisualized') || 'Visualizado'}
+            />
+          )}
+        </time>
+      )}
     </div>
   </motion.article>;
 }

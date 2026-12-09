@@ -1,3 +1,4 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 
 /**
@@ -97,7 +98,7 @@ export type InboxChannelHandlers = {
 export async function openInsertChannel(
   topic: string,
   onRowOrHandlers: ((row: Record<string, unknown>) => void) | InboxChannelHandlers,
-) {
+): Promise<RealtimeChannel> {
   const handlers: InboxChannelHandlers = typeof onRowOrHandlers === 'function'
     ? { onInsert: onRowOrHandlers }
     : onRowOrHandlers;
@@ -105,10 +106,8 @@ export async function openInsertChannel(
   for (const channel of supabase.getChannels()) {
     if (channel.topic === registered) await supabase.removeChannel(channel);
   }
-  let channel = onMessageInsert(
-    supabase.channel(topic, { config: { private: true } }) as BroadcastChannel,
-    handlers.onInsert,
-  );
-  if (handlers.onUpdate) channel = onMessageUpdate(channel, handlers.onUpdate);
+  const channel = supabase.channel(topic, { config: { private: true } });
+  onMessageInsert(channel as BroadcastChannel, handlers.onInsert);
+  if (handlers.onUpdate) onMessageUpdate(channel as BroadcastChannel, handlers.onUpdate);
   return channel.subscribe();
 }
