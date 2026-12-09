@@ -17,15 +17,15 @@ describe('platformVersion', () => {
   it('exposes the platform release from package.json (or the same fallback)', () => {
     expect(PLATFORM_NAME).toBe('HIMMIH');
     // Vite injects __APP_VERSION__ in builds/CI; vitest falls back to the module default.
-    expect(packageVersion).toBe('1.0.400');
-    expect([packageVersion, '1.0.400']).toContain(PLATFORM_VERSION);
+    expect(packageVersion).toBe('1.0.401');
+    expect([packageVersion, '1.0.401']).toContain(PLATFORM_VERSION);
   });
 
   it('builds a Settings version copy block', () => {
     const copy = platformVersionCopy('en');
     expect(copy.brand).toBe('HIMMIH');
     expect(copy.version).toBe(`Version ${PLATFORM_VERSION}`);
-    expect(copy.release).toBe('Panfilo launch auto-send retries when KeepAlive goes live');
+    expect(copy.release).toBe('Panfilo launch message never dropped');
     expect(copy.build).toMatch(/^Build /);
     expect(copy.copyright).toMatch(/^© \d{4} HIMMIH$/);
   });
@@ -33,7 +33,7 @@ describe('platformVersion', () => {
   it('labels product lines on Business and Ads', () => {
     expect(platformVersionCopy('pt', 'Business').brand).toBe('HIMMIH · Business');
     expect(platformVersionCopy('pt', 'Ads').version).toBe(`Versão ${PLATFORM_VERSION}`);
-    expect(platformVersionCopy('pt').release).toBe('Panfilo launch auto-send retries when KeepAlive goes live');
+    expect(platformVersionCopy('pt').release).toBe('Panfilo launch message never dropped');
   });
 
   it('formats the build stamp as a date when numeric', () => {
