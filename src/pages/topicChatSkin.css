@@ -16,9 +16,14 @@
   touch-action: pan-y;
 }
 /* Message cards reuse the DM bubble chrome (messagesIos.css). The room keeps
-   the topic canvas; inbound fill must follow the topic — never the account
-   light/dark --imsg-in (that painted white cards on a dark topic room). */
-.topic-skin.imsg {
+   the topic canvas. Curl bite (--imsg-bg) and inbound fill MUST beat
+   :root[data-theme='light'] .imsg etc. — those rules are more specific than
+   .topic-skin.imsg alone and left a WHITE bite on a coloured topic canvas
+   (white triangle on the blue outgoing curl). */
+:root .topic-skin.imsg,
+:root[data-theme='light'] .topic-skin.imsg,
+:root[data-mode='pink'] .topic-skin.imsg,
+:root[data-contrast='high'] .topic-skin.imsg {
   background: var(--topic-bg);
   color: var(--topic-text);
   --imsg-bg: var(--topic-bg);
