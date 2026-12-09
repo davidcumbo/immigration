@@ -83,15 +83,23 @@
     radial-gradient(ellipse 80% 60% at 50% 30%, rgba(29, 155, 240, 0.35), transparent 70%),
     linear-gradient(160deg, #1a2330 0%, #0a0a0b 100%);
 }
+/* Dual scrim: calm top chrome, readable title/proof on bright photos or Canvas covers. */
 .event-feed-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.18) 0%,
-    rgba(0, 0, 0, 0.1) 40%,
-    rgba(0, 0, 0, 0.62) 100%
-  );
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.22) 0%,
+      rgba(0, 0, 0, 0) 28%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.42) 0%,
+      rgba(0, 0, 0, 0.12) 34%,
+      rgba(0, 0, 0, 0.28) 58%,
+      rgba(0, 0, 0, 0.78) 100%
+    );
   pointer-events: none;
 }
 
@@ -208,6 +216,7 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 .event-feed-place {
   margin: 0;
@@ -218,6 +227,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 .event-feed-proof {
   display: flex;
