@@ -25,8 +25,8 @@
   "containers": [
     {
       "class_name": "PanfiloAiRuntime",
-      // Built by Workers Builds from f62d6a5f. Session-mode pooler. Do not roll back to e6c788dd.
-      "image": "registry.cloudflare.com/17c5b1e08e1e88ce1d6490ab28ddc4a3/immigration-ai-panfiloairuntime@sha256:bce09b9532e7e197a9f04c6efbd79bb0b958a01fa95fdd6691be8ccfb2875084",
+      // 1.0.409: fill real CV form + strip blank templates (cv-form-1.0.409b). Do not roll back to bce09b.
+      "image": "registry.cloudflare.com/17c5b1e08e1e88ce1d6490ab28ddc4a3/immigration-ai-panfiloairuntime@sha256:ab325e7209a1de986d9c4a02b5934885fbd9412809146ef2753168a678aef9d8",
       // One sticky primary — avoids cold multi-instance flapping on the checkpointer pool.
       "max_instances": 1,
       "instance_type": "standard-1"
@@ -68,7 +68,7 @@
     "GOVERNMENT_SEARCH_ADAPTER": "disabled",
     "DOCUMENT_BYTES_BASE_URL": "https://immigration-ai.edximmigration7.workers.dev",
     // Bump to force container rollout after DATABASE_URL / network changes (no image rebuild).
-    "PANFILO_ROLL_HINT": "2026-11-16T18-model-answers",
+    "PANFILO_ROLL_HINT": "2026-12-09T19-cv-form-b",
     // Primary of the journey stack (proxy still runs the full /api/ai/turn fallbacks).
     "ASSISTANT_MODEL_NAME": "claude-haiku-5-5",
     "ASSISTANT_MODEL_URL": "https://immigration-ai.edximmigration7.workers.dev/v1/internal/assistant-chat"

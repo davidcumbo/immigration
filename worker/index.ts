@@ -84,6 +84,7 @@ import {
 } from '../src/lib/textSecurity';
 import { ATTACHMENT_REJECTED_MESSAGE, withServerSafetyRules } from './ai/safety';
 import { handlePanfiloCaseMessage, handlePanfiloCaseStream } from './panfilo/message';
+import { isPanfiloCvAsk } from '../src/lib/panfiloCvProtocol';
 import { delegateAgentTurn, runtimeOwnsTurn, tripConversationId } from './panfilo/runtimeTurn';
 import { handleAssistantModelProxy } from './panfilo/assistantModelProxy';
 import { ASSISTANT_PROMPTS } from './ai/prompts';
@@ -4821,7 +4822,9 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
   if (!panfiloEvent && !message.trim()) return json({ error: "No message provided." }, 400);
   // The marker says "the platform wrote this": a member's own message never starts with it.
   if (isPanfiloUpdateMessage(message.trimStart())) return json({ error: "Invalid message." }, 400);
-  if (body.assistant === "discovery" && !panfiloEvent && runtimeOwnsTurn(env)) {
+  // CV asks need save_talent_profile on the Worker tool path. The trip agent has no form tools
+  // and invents blank Europass skeletons — keep PANFILO_RUNTIME on for everything else.
+  if (body.assistant === "discovery" && !panfiloEvent && runtimeOwnsTurn(env) && !isPanfiloCvAsk(message)) {
     return delegateAgentTurn({
       env,
       token,

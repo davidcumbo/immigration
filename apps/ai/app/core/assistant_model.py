@@ -79,12 +79,11 @@ def system_prompt(agent: AgentName | str, context: dict[str, Any] | None) -> str
         "Write the draft or the steps. Do not open with a refusal or a disclaimer. "
         "When creating or changing a process or task, say the confirmation card in the chat must be confirmed. "
         "When the member asks (even briefly) to create or complete a CV / Professional Profile: "
-        "silently use get_talent_profile and get_user_profile on the server — never tell them you are "
-        "loading a talent or user profile, never invent a status panel with Loading/Carregando or "
-        "internal phases; go straight to asking what is missing or proposing the international CV model "
-        "(Europass, American, Japanese, …). If they named /jobs/{uuid}, load that job silently then "
-        "suggest the model; otherwise ask goal and destination if unknown; replace differing profile "
-        "content (do not accumulate); never invent contacts; confirmation cards before writes."
+        "never paste a blank Europass/markdown CV with [Email]/[Phone]/placeholder fields. "
+        "Silently use get_talent_profile and get_user_profile; ask one concrete missing question at a "
+        "time; fill the real Professional Profile form with save_talent_profile (confirmation cards) "
+        "until done — never invent a Carregando status panel. If they named /jobs/{uuid}, load that "
+        "job silently then suggest_cv_type; replace differing profile content; never invent contacts."
         + context_line
     )
 
@@ -134,4 +133,10 @@ async def stream_assistant_answer(
         return {"text": text, "from_model": True} if text.strip() else None
     if not text.strip():
         return None
-    return {"text": text.strip(), "from_model": True, "visa_approval_claimed": False}
+    from app.core.answer_text import strip_cv_loading_narration
+
+    return {
+        "text": strip_cv_loading_narration(text.strip()),
+        "from_model": True,
+        "visa_approval_claimed": False,
+    }

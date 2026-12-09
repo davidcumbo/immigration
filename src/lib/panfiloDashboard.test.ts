@@ -129,7 +129,7 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@23');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@25');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     // Raised from 4,500 with the Modo PANFILO.ai block (2026-10-30, at most 1,400 characters over the 4,495 the
     // rules already measured): six tools, three cases, the comparison and the card rules. Raised again to 6,300
@@ -232,7 +232,8 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   it('proposes validating only what the AI review approved, and reads the account profile before asking for a personal fact', () => {
     expect(PANEL_TOOL_RULES).toContain('validate_document');
     expect(PANEL_TOOL_RULES).toContain('Nunca o proponhas para um documento que a análise não aprovou');
-    expect(PANEL_TOOL_RULES).toContain('lê get_user_profile e usa o que lá estiver');
+    expect(PANEL_TOOL_RULES).toMatch(/get_user_profile.*usa o que lá estiver|lê get_user_profile e usa o que lá estiver/);
+    expect(PANEL_TOOL_RULES).toMatch(/get_talent_profile\/get_user_profile em silêncio|nunca Carregando/);
     expect(PANEL_TOOL_RULES).toContain('get_profile_visits');
     expect(PANEL_TOOL_RULES).toContain('VISITAS');
     expect(PANEL_TOOL_RULES).toContain('nunca inventes uma visita');

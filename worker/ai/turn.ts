@@ -12,6 +12,7 @@ import {
   linkNamedItems,
   type PlatformFinding,
 } from "../../src/lib/panfiloPlatform";
+import { stripCvLoadingNarration } from "../../src/lib/panfiloCvProtocol";
 import { finalizeAssistantText, stripInternalContext } from "../../src/lib/panfiloText";
 import { isPanfiloUpdateMessage } from "../../src/lib/panfiloUpdates";
 import {
@@ -1003,11 +1004,12 @@ function platformLinkCheck(finding: PlatformFinding, history: readonly TurnHisto
   const allowed = allowedPlatformLinks(finding.items, earlier);
   const titles = knownItemTitles(finding.items, earlier);
   return (text) => {
-    const kept = keepKnownPlatformLinks(text, allowed, titles);
-    if (kept !== text) {
+    const withoutLoading = stripCvLoadingNarration(text);
+    const kept = keepKnownPlatformLinks(withoutLoading, allowed, titles);
+    if (kept !== withoutLoading) {
       console.warn(JSON.stringify({
         event: "ai_turn_unknown_link_removed",
-        linesDropped: text.split("\n").length - kept.split("\n").length,
+        linesDropped: withoutLoading.split("\n").length - kept.split("\n").length,
       }));
     }
     // What exists and was only written as words (a group, a specialist) opens on a tap.

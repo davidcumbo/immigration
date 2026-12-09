@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.409** |
-| **Name** | **Unread badges live + red raised** |
+| **Version** | **1.0.410** |
+| **Name** | **Panfilo CV: fill the real form** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.410 — Panfilo CV: fill the real form
+
+- CV asks bypass the tool-less trip agent and stay on the Worker panel path (`save_talent_profile`)
+- Protocol: ask gaps → write the real Professional Profile form via confirmation cards; never dump a blank Europass/Google skeleton
+- Strip blank templates + Carregando panels from answers (discovery@22 / panel@25)
+- Rebuilt and pinned `immigration-ai` image `sha256:ab325e72…`
 
 ## 1.0.409 — Unread badges live + red raised
 
