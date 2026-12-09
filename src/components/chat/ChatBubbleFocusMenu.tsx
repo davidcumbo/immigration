@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Plus } from 'lucide-react';
+import { acquireScrollLock } from '../../lib/scrollLock';
 import './chatBubbleFocus.css';
 
 /* Reference stack: pill (widest) → air → bubble → air → menu (slightly narrower). */
@@ -79,11 +80,41 @@ export function ChatBubbleFocusMenu({
     ) as HTMLElement | null;
 
     frame.setAttribute('data-imsg-focus', 'true');
+    /* Document + chat list stay still while options are open (professional focus). */
+    const releaseScrollLock = acquireScrollLock('ChatBubbleFocusMenu');
 
     const clearShift = () => {
       if (!line) return;
       line.style.removeProperty('--imsg-focus-dx');
     };
+
+    /* Pin every messages scroller inside the chat frame — overflow alone is not
+       enough: the elevated focus bubble sits above the dim and lives inside the
+       list, so a drag there would still scroll without this freeze. */
+    const scrollers = Array.from(
+      frame.querySelectorAll<HTMLElement>('.imsg-messages, .topic-messages'),
+    );
+    const lockedTop = new Map<HTMLElement, number>();
+    const freezeScroller = (el: HTMLElement) => {
+      const top = lockedTop.get(el);
+      if (top !== undefined && el.scrollTop !== top) el.scrollTop = top;
+    };
+    const onScrollerScroll = (event: Event) => {
+      const el = event.currentTarget as HTMLElement;
+      freezeScroller(el);
+    };
+    for (const el of scrollers) {
+      lockedTop.set(el, el.scrollTop);
+      el.addEventListener('scroll', onScrollerScroll);
+    }
+
+    /* Wheel / touch must not move the chat under the dim (iOS ignores overflow). */
+    const blockFrameScroll = (event: Event) => {
+      if (!event.cancelable) return;
+      event.preventDefault();
+    };
+    frame.addEventListener('wheel', blockFrameScroll, { passive: false });
+    frame.addEventListener('touchmove', blockFrameScroll, { passive: false });
 
     const measure = () => {
       const bubble = frame.querySelector(
@@ -143,11 +174,17 @@ export function ChatBubbleFocusMenu({
     measure();
     const raf = window.requestAnimationFrame(() => measure());
     window.addEventListener('resize', measure);
-    frame.addEventListener('scroll', measure, true);
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener('resize', measure);
-      frame.removeEventListener('scroll', measure, true);
+      frame.removeEventListener('wheel', blockFrameScroll);
+      frame.removeEventListener('touchmove', blockFrameScroll);
+      for (const el of scrollers) {
+        el.removeEventListener('scroll', onScrollerScroll);
+        freezeScroller(el);
+      }
+      lockedTop.clear();
+      releaseScrollLock();
       frame.removeAttribute('data-imsg-focus');
       clearShift();
     };
