@@ -75,7 +75,7 @@ export async function runClassifyBatch(
 
   for (const postId of ids) {
     const data = await getPostData(env, postId);
-    const caption = (data.caption ?? '').trim();
+    const caption = (data?.caption ?? '').trim();
     if (!caption) {
       outcome.skipped += 1;
       continue;
