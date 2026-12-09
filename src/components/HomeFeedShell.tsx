@@ -77,14 +77,15 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
  * The band keeps its height while loading and while empty on purpose: it is part of the
  * Home layout, so a band that collapsed would drag the whole feed under the status bar.
  *
- * Height = story tile (coverflowGallery.css circle `--cf-h` 80 / 112 + label under it)
- * with room above/below, plus `env(safe-area-inset-top)` on a phone: 164 / 196. The feed sheet
+ * Height = the centre circle (coverflowGallery.css `--cf-h`, 80 px on a phone, 112 px from `sm`)
+ * with room above/below for the username under the ring, plus `env(safe-area-inset-top)` on a
+ * phone: 140 / 172 — same band place as before the live-story face change. The feed sheet
  * overlaps the lower ~3.75rem so circles peek above the rounded sheet edge.
  *
  * Idle collapse (StoriesCoverflow): only while the feed is at the top, after a few quiet seconds
  * the populated strip takes the same heights as `empty` and fades the cards (`.home-stories-frame`);
  * pointer/touch/key opens it again. Scrolling the feed never collapses it. From `sm` the height
- * stays 196 px so the side rail does not jump.
+ * stays 172 px so the side rail does not jump.
  */
 export function StoriesStripFrame({ children, empty = false, collapsed = false }: {
   children: React.ReactNode;
@@ -106,8 +107,8 @@ export function StoriesStripFrame({ children, empty = false, collapsed = false }
         // Phone: clear the notch — Home no longer mounts the site Navbar above this band.
         'home-stories-frame relative w-full overflow-hidden pt-[env(safe-area-inset-top)] sm:pt-0',
         shrink
-          ? 'h-[calc(54px+env(safe-area-inset-top))] sm:h-[196px]'
-          : 'h-[calc(164px+env(safe-area-inset-top))] sm:h-[196px]',
+          ? 'h-[calc(54px+env(safe-area-inset-top))] sm:h-[172px]'
+          : 'h-[calc(140px+env(safe-area-inset-top))] sm:h-[172px]',
         collapsed && !empty && 'home-stories-frame--idle',
       )}
     >
