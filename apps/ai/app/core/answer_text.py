@@ -30,7 +30,7 @@ _CV_BLANK_INTRO = re.compile(
     re.IGNORECASE,
 )
 _CV_BLANK_PLACEHOLDER = re.compile(
-    r"\[(?:Email|E-?mail|Telefone|Phone|LinkedIn|Localiza[cç][aã]o|Location|Data In[ií]cio|Data Fim|"
+    r"\[(?:Email|E-?mail|Telefone|Phone|Localiza[cç][aã]o|Location|Data In[ií]cio|Data Fim|"
     r"Start Date|End Date|Breve descri[cç][aã]o|Lista de|Grau|Institui[cç][aã]o|Data de Conclus[aã]o|"
     r"N[ií]vel em cada idioma)[^\]]*\]",
     re.IGNORECASE,

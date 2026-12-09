@@ -93,7 +93,7 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
       '',
       '**[MODELLO DI CURRICULUM]**',
       '- **Nome Completo**',
-      '- **Contato:** [Email] | [Telefone] | [LinkedIn] | [Localização]',
+      '- **Contato:** [Email] | [Telefone] | [Localização]',
       '- **Experiência Profissional:** Cargo | Empresa | [Data Início] – [Data Fim]',
       '',
       'Qual é o teu objetivo profissional e o país de destino?',

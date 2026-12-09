@@ -60,7 +60,7 @@ const CV_LOADING_OPENERS = [
 const CV_BLANK_INTRO =
   /^(?:Aqui est[aá]\s+o\s+modelo|Here is (?:the|a) (?:recommended )?(?:international )?(?:CV|resume|curriculum)|MODELLO DI CURRICULUM|\*{0,2}\s*\[?\s*MODELLO)/i;
 const CV_BLANK_PLACEHOLDER =
-  /\[(?:Email|E-?mail|Telefone|Phone|LinkedIn|Localiza[cç][aã]o|Location|Data In[ií]cio|Data Fim|Start Date|End Date|Breve descri[cç][aã]o|Lista de|Grau|Institui[cç][aã]o|Data de Conclus[aã]o|N[ií]vel em cada idioma)[^\]]*\]/i;
+  /\[(?:Email|E-?mail|Telefone|Phone|Localiza[cç][aã]o|Location|Data In[ií]cio|Data Fim|Start Date|End Date|Breve descri[cç][aã]o|Lista de|Grau|Institui[cç][aã]o|Data de Conclus[aã]o|N[ií]vel em cada idioma)[^\]]*\]/i;
 const CV_BLANK_SKELETON_LINE =
   /^(?:[-*•]\s*)?(?:\*\*)?(?:Nome Completo|Contato|Contacto|Perfil Profissional\s*\(Resumo\)|Compet[eê]ncias|Experi[eê]ncia Profissional|Forma[cç][aã]o Acad[eé]mica|Idiomas)\s*:?\s*(?:\*\*)?\s*(?:\[|$)/i;
 const CV_BLANK_JOB_LINE =
