@@ -45,6 +45,7 @@ import { VerifiedBadge } from './VerifiedBadge';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { fetchPromotePostTargets, openPromotePost } from '../lib/promotePost';
 import { VoiceNotePlayer } from './voice/VoiceNotePlayer';
+import { audioPostTint } from '../lib/audioPostTint';
 
 // Interaction panels are sizeable and closed for almost every feed render.
 // Download each one only after its action is selected.
@@ -966,11 +967,13 @@ const PostCardImpl: React.FC<{
           </PostCarousel>
         ) : post.audio_url ? (
           /* Full-bleed custom player: flush to card edges (no native inset pill);
-             coloured play / scrub / mute. ui-card clips to --ui-radius. */
-          <div className="bg-surface-2">
+             brand-coloured controls + a per-post slide-palette tint so stacked
+             voice cards show different colours. ui-card clips to --ui-radius. */
+          <div>
             <VoiceNotePlayer
               src={post.audio_url}
               variant="card"
+              tint={audioPostTint(post.id)}
               aria-label={t('catAudio') || 'Áudio'}
             />
             {post.content ? (

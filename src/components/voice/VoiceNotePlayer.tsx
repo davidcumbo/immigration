@@ -3,6 +3,7 @@ import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { mediaSrc } from '../../lib/platform';
 import { formatVoiceNoteTime } from '../../lib/voiceNote';
 import { cn } from '../../lib/utils';
+import type { SlidePalette } from '../../lib/slideThemes';
 import './voiceNotePlayer.css';
 
 /** Thin playback for a voice note URL — same native controls the group chat uses. */
@@ -11,15 +12,18 @@ export function VoiceNotePlayer({
   className,
   /** Feed post: full-bleed custom controls clipped by the card radius. */
   variant = 'inline',
+  /** Optional slide-palette face so neighbouring voice posts differ in colour. */
+  tint,
   'aria-label': ariaLabel,
 }: {
   src: string;
   className?: string;
   variant?: 'inline' | 'card';
+  tint?: SlidePalette;
   'aria-label'?: string;
 }) {
   if (variant === 'card') {
-    return <CardVoiceNotePlayer src={src} className={className} aria-label={ariaLabel} />;
+    return <CardVoiceNotePlayer src={src} tint={tint} className={className} aria-label={ariaLabel} />;
   }
 
   return (
@@ -39,10 +43,12 @@ export function VoiceNotePlayer({
  */
 function CardVoiceNotePlayer({
   src,
+  tint,
   className,
   'aria-label': ariaLabel,
 }: {
   src: string;
+  tint?: SlidePalette;
   className?: string;
   'aria-label'?: string;
 }) {
@@ -106,7 +112,22 @@ function CardVoiceNotePlayer({
 
   return (
     <div
-      className={cn('voice-note-player--card', playing && 'voice-note-player--card-playing', className)}
+      className={cn(
+        'voice-note-player--card',
+        tint && 'voice-note-player--card-tinted',
+        playing && 'voice-note-player--card-playing',
+        className,
+      )}
+      style={
+        tint
+          ? ({
+              ['--vnp-tint-bg' as string]: tint.background,
+              ['--vnp-tint-ink' as string]: tint.text,
+              ['--vnp-tint-muted' as string]: tint.muted,
+              ['--vnp-tint-fill' as string]: tint.fill,
+            } as React.CSSProperties)
+          : undefined
+      }
       role="group"
       aria-label={ariaLabel}
     >

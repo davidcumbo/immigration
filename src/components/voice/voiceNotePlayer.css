@@ -28,6 +28,25 @@
     );
 }
 
+/* Per-post slide-palette face — neighbouring voice cards show different colours.
+   Play / mute stay on brand tokens; timestamps pick up the tint ink. */
+.voice-note-player--card-tinted {
+  background:
+    radial-gradient(
+      120% 140% at 0% 50%,
+      color-mix(in srgb, var(--color-accent, #1d9bf0) 18%, transparent) 0%,
+      transparent 55%
+    ),
+    var(--vnp-tint-bg, var(--color-surface-2, #161618));
+}
+.voice-note-player--card-tinted .vnp-time--now,
+.voice-note-player--card-tinted .vnp-time--left {
+  color: var(--vnp-tint-ink, var(--color-foreground));
+}
+.voice-note-player--card-tinted .vnp-time--left {
+  opacity: 0.78;
+}
+
 .voice-note-player--card .vnp-play {
   flex: none;
   display: grid;
