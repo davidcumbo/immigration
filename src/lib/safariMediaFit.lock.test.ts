@@ -30,6 +30,9 @@ const FORBIDDEN = [
   // Chat revealed must not share LQIP's height:100% (indefinite wrap → Safari squash).
   '.imsg-lazy-media__lqip,\n.imsg-lazy-media__full {',
   '.imsg-lazy-media__lqip, .imsg-lazy-media__full {',
+  // Legacy bubble imgs: max-only + cover squash on Safari; require width/height auto + contain.
+  'display: block; max-width: 100%; max-height: 320px; border-radius: 18px; object-fit: cover;',
+
   // Market hero: min-height belongs on the frame, not the <img>.
   'min-height: 200px;\n  max-height: 75vh;\n  object-fit: contain;',
   // Landing cinema must not stretch non-16:9 sources.
