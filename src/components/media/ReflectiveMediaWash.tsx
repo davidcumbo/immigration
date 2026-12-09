@@ -146,8 +146,8 @@ export function ReflectiveMediaWash({ src }: { src: string | null | undefined })
             draggable={false}
             referrerPolicy="no-referrer"
             data-testid="reflective-media-wash"
-            // Lighter blur than the cover wash: the reference keeps upside-down edge lettering readable.
-            className="pointer-events-none absolute max-w-none origin-top brightness-[0.82] saturate-125 blur-[12px]"
+            // Soft letterbox mirror — same constants as storyReflectiveMirror (lock test).
+            className="pointer-events-none absolute max-w-none origin-top brightness-[0.78] saturate-125 blur-[28px]"
             style={{
               left: layout.left,
               top: layout.top,
@@ -172,7 +172,7 @@ export function ReflectiveMediaWash({ src }: { src: string | null | undefined })
             decoding="async"
             draggable={false}
             referrerPolicy="no-referrer"
-            className="pointer-events-none absolute max-w-none origin-bottom brightness-[0.82] saturate-125 blur-[12px]"
+            className="pointer-events-none absolute max-w-none origin-bottom brightness-[0.78] saturate-125 blur-[28px]"
             style={{
               left: layout.left,
               // Same box as the sharp media; origin-bottom + scaleY(-1) folds it below the seam.

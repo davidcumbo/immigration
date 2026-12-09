@@ -43,7 +43,16 @@ describe('story reflective mirror — one shared system', () => {
     expect(wash).toContain(`brightness-[${STORY_LETTERBOX_MIRROR.brightness}]`);
     expect(wash).toContain(`blur-[${STORY_PILLARBOX_WASH.blurPx}px]`);
     expect(wash).toContain('scaleY(-1)');
-    expect(STORY_LETTERBOX_MIRROR.blurPx).toBe(12);
+    expect(STORY_LETTERBOX_MIRROR.blurPx).toBe(28);
+    expect(STORY_LETTERBOX_MIRROR.brightness).toBe(0.78);
     expect(STORY_PILLARBOX_WASH.blurPx).toBe(48);
+  });
+
+  it('photo stories without text keep natural aspect (live wash in editor and viewer)', () => {
+    const composer = read('components/StoryComposer.tsx');
+    expect(composer).toContain("from '../lib/imageCompression'");
+    expect(composer).toContain('prepareImageForUpload');
+    expect(composer).toContain('if (!hasStoryText(slideOverlays))');
+    expect(composer).toContain('natural aspect so the viewer');
   });
 });
