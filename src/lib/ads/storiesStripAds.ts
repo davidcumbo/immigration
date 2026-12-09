@@ -18,7 +18,7 @@ export interface StripStoryCard {
   src: string;
   alt?: string;
   title: string;
-  /** Author id for the Instagram story ring (organic cards). */
+  /** Author id for the live-story ring (organic cards). */
   userId?: string;
   sponsored?: boolean;
 }

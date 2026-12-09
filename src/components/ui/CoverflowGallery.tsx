@@ -22,7 +22,7 @@ export interface CoverflowSlide {
   id: string;
   src: string;
   alt?: string;
-  /** Username under the avatar (Instagram-style), truncated in CSS. */
+  /** Username under the avatar, truncated in CSS. */
   title: string;
   /** Author id — drives the live-story gradient ring (unseen / seen). */
   userId?: string;
@@ -249,9 +249,9 @@ interface CardProps {
 }
 
 /**
- * One Instagram-style story tile: circular avatar with gradient ring + black gap, username
- * truncated under the circle (owner, 2026-12-09). Coverflow place/size/tilt/opacity stay the
- * same; only the face of each card changed. Motion values drive style without React renders
+ * One live-story tile: circular avatar with gradient ring + band gap, username truncated
+ * under the circle (owner, 2026-12-09). Coverflow place/size/tilt/opacity stay the same;
+ * only the face of each card changed. Motion values drive style without React renders
  * while the strip moves.
  */
 const Card = React.memo(function Card({
@@ -356,7 +356,7 @@ const Card = React.memo(function Card({
 /**
  * The coverflow of the Home stories strip, after the owner's reference video: the centre card
  * upright, the neighbours smaller, dimmer and turned away in perspective. The list loops, so the
- * stories sit on both sides of the centre however few there are. Each card is an Instagram-style
+ * stories sit on both sides of the centre however few there are. Each card is a live-story
  * avatar ring with the username under it. See coverflowGallery.css for the measured numbers.
  *
  * Deliberately presentation-only — it knows nothing about what it is showing; the caller maps

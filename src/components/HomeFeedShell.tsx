@@ -77,7 +77,7 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
  * The band keeps its height while loading and while empty on purpose: it is part of the
  * Home layout, so a band that collapsed would drag the whole feed under the status bar.
  *
- * Height = Instagram tile (coverflowGallery.css circle `--cf-h` 80 / 112 + label under it)
+ * Height = story tile (coverflowGallery.css circle `--cf-h` 80 / 112 + label under it)
  * with room above/below, plus `env(safe-area-inset-top)` on a phone: 164 / 196. The feed sheet
  * overlaps the lower ~3.75rem so circles peek above the rounded sheet edge.
  *

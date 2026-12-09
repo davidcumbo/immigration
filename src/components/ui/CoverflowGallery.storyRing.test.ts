@@ -5,7 +5,7 @@ const GALLERY = readFileSync(new URL('./CoverflowGallery.tsx', import.meta.url),
 const CSS = readFileSync(new URL('./coverflowGallery.css', import.meta.url), 'utf8');
 const COVERFLOW = readFileSync(new URL('../StoriesCoverflow.tsx', import.meta.url), 'utf8');
 
-describe('Home stories coverflow — Instagram ring + label', () => {
+describe('Home stories coverflow — story ring + label', () => {
   it('keeps the current avatar circle size (80 / 112)', () => {
     expect(CSS).toMatch(/--cf-w:\s*80px/);
     expect(CSS).toMatch(/--cf-h:\s*80px/);
@@ -13,7 +13,7 @@ describe('Home stories coverflow — Instagram ring + label', () => {
     expect(CSS).toMatch(/--cf-h:\s*112px/);
   });
 
-  it('draws Instagram gradient ring with a black/band gap and label under the circle', () => {
+  it('draws story gradient ring with a black/band gap and label under the circle', () => {
     expect(GALLERY).toContain('avatar-story-ring');
     expect(GALLERY).toContain('avatar-story-ring-gap');
     expect(GALLERY).toContain('avatar-story-ring-face');

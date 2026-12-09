@@ -2,8 +2,8 @@
    frame by frame: neighbours at 0.83 and 0.66 scale, projected 0.766 and 1.315 card widths from
    the centre, turned 26° about Y with the INNER edge receding, a sliver of a third card where
    the strip is wide enough; the move between cards is a critically damped spring (~0.3 s to
-   90 %). Each card is an Instagram-style story tile (owner, 2026-12-09): circular avatar at the
-   same size as before (`--cf-w` / `--cf-h`), Instagram gradient ring + thin black gap, username
+   90 %). Each card is a live-story tile (owner, 2026-12-09): circular avatar at the
+   same size as before (`--cf-w` / `--cf-h`), gradient ring + thin band gap, username
    truncated under the circle — structure and coverflow animation unchanged.
 
    Every rule is `:is(#root, body) .cf…`: the strip sits inside `main.ui-page`, whose
@@ -23,7 +23,7 @@
   --cf-r: 50%;
   --cf-label-gap: 6px;
   --cf-label-h: 16px;
-  /* Instagram ring on the coverflow tiles (index.css `.avatar-story-ring` defaults). */
+  /* Live-story ring on the coverflow tiles (index.css `.avatar-story-ring` defaults). */
   --story-ring-width: 2.5px;
   --story-ring-gap: 2px;
   /* The band under the strip is white: light glass for the mouse arrows (same as surface.css
@@ -67,7 +67,7 @@
   position: relative;
   flex: 1 1 auto;
   width: 100%;
-  /* Circle + label under it (Instagram row). */
+  /* Circle + label under it (story row). */
   min-height: calc(var(--cf-h) + var(--cf-label-gap) + var(--cf-label-h));
   touch-action: pan-y;
   cursor: grab;
@@ -98,7 +98,7 @@
   cursor: pointer;
 }
 
-/* Instagram avatar disc — same diameter as the old circle (`--cf-w` / `--cf-h`). */
+/* Avatar disc — same diameter as the old circle (`--cf-w` / `--cf-h`). */
 :is(#root, body) .cf-avatar {
   width: var(--cf-w);
   height: var(--cf-h);
@@ -111,7 +111,7 @@
 :is(#root, body) .cf-avatar .avatar-story-ring-face {
   background: #ffffff;
 }
-/* Sponsored strip card: accent rim instead of the IG gradient. */
+/* Sponsored strip card: accent rim instead of the unseen gradient. */
 :is(#root, body) .cf-avatar--sponsored {
   padding: var(--story-ring-width);
 }
@@ -139,7 +139,7 @@
 }
 :is(#root, body) .cf-photo[data-loaded="true"] { opacity: 1; }
 
-/* Username under the ring — Instagram truncation (ellipsis), centred, dark on the white band. */
+/* Username under the ring — ellipsis truncation, centred, dark on the white band. */
 :is(#root, body) .cf-label {
   display: block;
   box-sizing: border-box;
