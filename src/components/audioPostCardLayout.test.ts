@@ -59,15 +59,22 @@ describe('audio post card layout', () => {
     expect(TINT).not.toContain('SLIDE_THEMES');
   });
 
-  it('overlays the listen count on the player (short face, rounded bottom)', () => {
+  it('centres the listen count under the controls on a curved audio face', () => {
     expect(CARD).toContain('feed-audio-face');
+    expect(CARD).toContain('feed-audio-face--tinted');
     expect(CARD).toContain('feed-audio-face__listens');
+    expect(CARD).toContain('audioFaceTint');
     expect(CARD).toContain('audioListens');
     expect(CARD).toContain("t('audioListenedOne')");
     expect(CARD).toContain("t('audioListenedMany')");
     expect(CARD).toContain("'{count}'");
     expect(CARD).toContain('onListenCount');
+    expect(CARD).not.toMatch(/feed-audio-face__listens[^>]*(absolute|inset-x-0)/);
     expect(CARD).not.toMatch(/VoiceNotePlayer[\s\S]{0,400}<p className="px-\[14px\] pb-2 pt-1\.5/);
+    expect(PLAYER_CSS).toContain('text-align: center');
+    expect(PLAYER_CSS).toContain('border-radius: 0 0 var(--ui-radius');
+    expect(PLAYER_CSS).toContain('.feed-audio-face .voice-note-player--card');
+    expect(PLAYER_CSS).toContain('background: transparent');
     expect(PLAYER).toContain('reportAudioListen');
   });
 });
