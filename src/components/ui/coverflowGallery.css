@@ -282,7 +282,8 @@
   }
 }
 /*
- * Mode bar — same width as the black top, post-card radius on every corner.
+ * Mode bar — controls only on the black top. No surface card plate under the
+ * pills (that read as “barra acima dum card”); fundo stays `.home-feed-sheet`.
  */
 :is(#root, body) .home-feed-mode-bar {
   position: relative;
@@ -291,9 +292,9 @@
   max-width: none;
   margin: 0;
   border: 0;
-  border-radius: var(--home-sheet-radius);
+  border-radius: 0;
   padding: 0;
-  background: var(--color-surface, #0a0a0b);
+  background: transparent;
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
