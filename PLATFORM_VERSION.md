@@ -20,6 +20,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Image cropper preview: pixel cover box via ResizeObserver (not dual-% only)
 - Ads `AdPreview` video: width-first contain (not in-flow fill+contain)
 - Publicity author preview: StorySharp + wash (viewer parity, not cover crop)
+- Topic chat photo lightbox: width-first contain (not dual-% fill+contain)
 
 ## 1.0.407 — Panfilo CV: no profile-loading narration
 

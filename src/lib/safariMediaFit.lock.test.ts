@@ -41,6 +41,9 @@ const FORBIDDEN = [
   'relative z-[1] h-full w-full object-contain',
   // Ads AdPreview video: width-first, not in-flow fill+contain.
   'h-full w-full bg-black object-contain',
+  // Topic photo lightbox: width-first, not dual-% fill+contain.
+  '.topic-skin .topic-photo img {\n  /* Definite fill of the inset:0 overlay — avoid max-% only on replaced media (Safari). */\n  width: 100%;\n  height: 100%;\n  object-fit: contain;\n}',
+
   // Transfer evidence lightbox / dashboard Shorts preview: max-only without auto+contain.
   '.te-lightbox img { max-width: min(90vw, 720px); max-height: 86vh; border-radius: 16px; }',
   '.dc-preview video { width: 100%; max-height: 70vh; border-radius: var(--dash-radius-sm); background: #000000; }',

@@ -312,9 +312,11 @@
   background: #000000;
 }
 .topic-skin .topic-photo img {
-  /* Definite fill of the inset:0 overlay — avoid max-% only on replaced media (Safari). */
+  /* Width-first contain — match chat/Shorts Safari-safe sizing (not dual-% fill+contain). */
+  display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+  max-height: 100%;
   object-fit: contain;
 }
 .topic-skin .topic-photo > .ui-control {
