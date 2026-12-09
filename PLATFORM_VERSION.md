@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.386** |
-| **Name** | **Shorts width-first mid-stage contain** |
+| **Version** | **1.0.387** |
+| **Name** | **Read-replica status sees Frankfurt pooler** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.387 — Read-replica status sees Frankfurt pooler
+
+- `supabase-read-replicas status` lists READ_REPLICA rows from the pooler API with region hints
+- Ports the missing ops fix from #383
 
 ## 1.0.386 — Shorts width-first mid-stage contain
 

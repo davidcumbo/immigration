@@ -85,15 +85,37 @@ async function call(fetchImpl, token, method, pathname, body) {
   }
 }
 
-/** Best-effort project + addon inventory (shapes vary; never invent replicas). */
+/**
+ * Region hint from a pooler row (identifier `…-rr-eu-central-1-dmorc` or
+ * host `aws-1-eu-central-1.pooler.supabase.com`). Never invents a region.
+ */
+export function regionFromPoolerRow(row) {
+  const id = String(row?.identifier ?? '');
+  const host = String(row?.db_host ?? '');
+  const fromId = id.match(/-rr-([a-z0-9-]+)-[a-z0-9]+$/i);
+  if (fromId) return fromId[1];
+  const fromHost = host.match(/(?:^|\.)(?:aws-\d+-)?([a-z]{2}-(?:central|east|west|north|south|northeast|southeast)-\d+)\./i);
+  if (fromHost) return fromHost[1];
+  return null;
+}
+
+/**
+ * Inventory: project + billing addons + pooler rows.
+ * Project GET only returns a singular `database` (host/version) — it does NOT
+ * list Read Replicas. Replicas are visible on GET …/config/database/pooler
+ * as rows with database_type=READ_REPLICA (Management API, 2026).
+ */
 export async function fetchStatus(fetchImpl, token, ref = PROJECT_REF) {
-  const [project, addons] = await Promise.all([
+  const [project, addons, pooler] = await Promise.all([
     call(fetchImpl, token, 'GET', `/v1/projects/${ref}`),
     call(fetchImpl, token, 'GET', `/v1/projects/${ref}/billing/addons`).catch(() => null),
+    call(fetchImpl, token, 'GET', `/v1/projects/${ref}/config/database/pooler`).catch(() => null),
   ]);
-  const databases = Array.isArray(project?.databases) ? project.databases
-    : Array.isArray(project?.database) ? [project.database]
-      : [];
+  const poolerRows = Array.isArray(pooler) ? pooler : [];
+  // Prefer pooler inventory (PRIMARY + READ_REPLICA). Fall back only if the
+  // older project.databases array ever appears.
+  const legacy = Array.isArray(project?.databases) ? project.databases : [];
+  const databases = poolerRows.length > 0 ? poolerRows : legacy;
   const selected = Array.isArray(addons?.selected_addons) ? addons.selected_addons
     : Array.isArray(addons?.addons) ? addons.addons
       : [];
@@ -101,14 +123,27 @@ export async function fetchStatus(fetchImpl, token, ref = PROJECT_REF) {
     const type = String(item?.type ?? item?.variant?.id ?? item?.name ?? '').toLowerCase();
     return type.includes('replica') || type.includes('read_replica') || type.includes('rr_');
   });
-  const replicas = [
-    ...databases.filter((db) => {
-      const role = String(db?.type ?? db?.status ?? db?.identifier ?? '').toLowerCase();
-      return role.includes('replica');
-    }),
-    ...replicaAddons,
-  ];
-  return { project, addons, databases, replicas, selectedAddons: selected, loadBalancerUrl: LOAD_BALANCER_URL, vanityUrl: VANITY_URL, primaryUrl: PRIMARY_URL };
+  const poolerReplicas = poolerRows.filter((db) => {
+    const type = String(db?.database_type ?? db?.type ?? '').toUpperCase();
+    return type === 'READ_REPLICA' || type.includes('REPLICA');
+  });
+  const legacyReplicas = legacy.filter((db) => {
+    const role = String(db?.type ?? db?.database_type ?? db?.status ?? db?.identifier ?? '').toLowerCase();
+    return role.includes('replica');
+  });
+  // Prefer pooler replicas; do not double-count when both sources agree.
+  const replicas = poolerReplicas.length > 0 ? poolerReplicas : [...legacyReplicas, ...replicaAddons];
+  return {
+    project,
+    addons,
+    pooler: poolerRows,
+    databases,
+    replicas,
+    selectedAddons: selected,
+    loadBalancerUrl: LOAD_BALANCER_URL,
+    vanityUrl: VANITY_URL,
+    primaryUrl: PRIMARY_URL,
+  };
 }
 
 export async function setupReplica(fetchImpl, token, region, ref = PROJECT_REF) {
@@ -142,13 +177,21 @@ function printStatus(status) {
     console.log(`databases (${dbs.length}):`);
     for (const db of dbs) {
       const id = db.identifier ?? db.id ?? '?';
-      const region = db.region ?? db.cloud_provider ?? '?';
-      const type = db.type ?? db.status ?? '?';
-      console.log(`  - ${id}  ${type}  ${region}`);
+      const type = db.database_type ?? db.type ?? db.status ?? '?';
+      const region = db.region ?? regionFromPoolerRow(db) ?? db.cloud_provider ?? '?';
+      const host = db.db_host ?? db.host ?? '';
+      console.log(`  - ${id}  ${type}  region=${region}${host ? `  host=${host}` : ''}`);
     }
   }
   if (status.replicas.length > 0) {
-    console.log(`replicas (${status.replicas.length}): ${JSON.stringify(status.replicas).slice(0, 600)}`);
+    console.log(`replicas (${status.replicas.length}):`);
+    for (const db of status.replicas) {
+      const id = db.identifier ?? db.id ?? '?';
+      const type = db.database_type ?? db.type ?? 'READ_REPLICA';
+      const region = db.region ?? regionFromPoolerRow(db) ?? '?';
+      const host = db.db_host ?? '';
+      console.log(`  - ${id}  ${type}  region=${region}${host ? `  host=${host}` : ''}`);
+    }
   } else {
     console.log('replicas: none listed yet (setup may still be provisioning — check Dashboard → Infrastructure)');
   }
