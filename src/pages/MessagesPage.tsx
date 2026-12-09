@@ -967,13 +967,16 @@ export function MessagesPage({
         .limit(MESSAGE_PAGE_SIZE);
     };
 
+    // One `from('direct_messages')` call site only — the audit counts source
+    // occurrences. Retry with bare columns if the reactions embed is missing.
+    const loadDirect = (select: string) =>
+      applyWindow(supabase.from('direct_messages').select(select).or(pairFilter));
+
     const [adminMsgsRes, directMsgsPrimary] = await Promise.all([
       applyWindow(
         supabase.from('admin_user_messages').select(ADMIN_MESSAGE_COLUMNS).or(pairFilter)
       ),
-      applyWindow(
-        supabase.from('direct_messages').select(DIRECT_MESSAGE_SELECT).or(pairFilter)
-      ),
+      loadDirect(DIRECT_MESSAGE_SELECT),
     ]);
 
     if (adminMsgsRes.error) throw adminMsgsRes.error;
@@ -984,9 +987,7 @@ export function MessagesPage({
       const code = (directMsgsRes.error as { code?: string }).code || '';
       const hint = `${code} ${directMsgsRes.error.message || ''}`.toLowerCase();
       if (hint.includes('direct_message_reactions') || code === 'PGRST200' || code === 'PGRST205' || code === '42P01') {
-        directMsgsRes = await applyWindow(
-          supabase.from('direct_messages').select(DIRECT_MESSAGE_COLUMNS).or(pairFilter)
-        );
+        directMsgsRes = await loadDirect(DIRECT_MESSAGE_COLUMNS);
       }
     }
     if (directMsgsRes.error) throw directMsgsRes.error;
