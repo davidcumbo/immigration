@@ -10,7 +10,6 @@
 
 .imsg-line--focus {
   position: relative;
-  /* Above the dim (50), below the options chrome (60) — never cover the menu. */
   z-index: 55;
   /*
    * Pass hits through to the dim: the elevated bubble must not drag the
@@ -21,12 +20,13 @@
 
 /*
  * Real card rise: leave the scroller (overflow clips transforms) and sit in
- * the focus stack as the same DOM node — forwarded, inbound, outbound alike.
- * top / left / width are set inline from ChatBubbleFocusMenu.
+ * the centred stack as the same DOM node — forwarded, inbound, outbound alike.
+ * z-index above chrome (60) so the card never tucks under the emoji pill or
+ * the options sheet. top / left / width are set inline from ChatBubbleFocusMenu.
  */
 .imsg-line--focus.imsg-line--lifted {
   position: fixed;
-  z-index: 55;
+  z-index: 61;
   margin: 0;
   transform: none;
   will-change: top, left;
@@ -64,10 +64,8 @@
 }
 
 /*
- * No z-index on the focus root — a z-index here would trap the chrome inside
- * a stacking context below `.imsg-line--focus` (55), so the bubble covered
- * the top of the options sheet (DM + group). Dim / line / chrome stack as
- * siblings in the frame: dim 50 < bubble 55 < chrome 60.
+ * No z-index on the focus root. Stacking: dim 50 < chrome 60 < lifted card 61
+ * so the real card sits in the centred slot and never under pill/menu.
  */
 .imsg-msg-focus {
   position: absolute;
@@ -93,8 +91,8 @@
   flex-direction: column;
   /* Centred stack: sheet and pill span the chrome width. */
   align-items: stretch;
-  /* Pill ↔ bubble slot ↔ menu — match JS gaps (14). */
-  gap: 14px;
+  /* Pill ↔ bubble slot ↔ menu — match JS gaps (16). */
+  gap: 16px;
   pointer-events: auto;
 }
 
