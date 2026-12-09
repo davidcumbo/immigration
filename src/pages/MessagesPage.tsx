@@ -48,6 +48,13 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { messageApi, describeSocialError } from '../lib/socialApi';
+import { MESSAGE_REACTIONS } from '../lib/quickReactions';
+import {
+  groupMessageReactions,
+  isMessageReactionEmoji,
+  withToggledReaction,
+  type MessageReactionGroup,
+} from '../lib/messageReactions';
 import { useImageCropper } from '../components/useImageCropper';
 import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
 import {
@@ -121,6 +128,8 @@ import { baseTheme } from '../lib/themeModes';
  */
 const ADMIN_MESSAGE_COLUMNS = 'id, sender_id, receiver_id, message, image_url, reply_to_id, is_read, created_at';
 const DIRECT_MESSAGE_COLUMNS = 'id, sender_id, receiver_id, content, business_id, accommodation_id, story_id, story_preview_url, is_read, created_at';
+/* Nested reactions ride the existing direct_messages from() — not a new call. */
+const DIRECT_MESSAGE_SELECT = `${DIRECT_MESSAGE_COLUMNS}, direct_message_reactions(emoji, user_id)`;
 
 interface Conversation {
   id: string;
@@ -958,24 +967,64 @@ export function MessagesPage({
         .limit(MESSAGE_PAGE_SIZE);
     };
 
-    const [adminMsgsRes, directMsgsRes] = await Promise.all([
+    const [adminMsgsRes, directMsgsPrimary] = await Promise.all([
       applyWindow(
         supabase.from('admin_user_messages').select(ADMIN_MESSAGE_COLUMNS).or(pairFilter)
       ),
       applyWindow(
-        supabase.from('direct_messages').select(DIRECT_MESSAGE_COLUMNS).or(pairFilter)
+        supabase.from('direct_messages').select(DIRECT_MESSAGE_SELECT).or(pairFilter)
       ),
     ]);
 
     if (adminMsgsRes.error) throw adminMsgsRes.error;
+    // Until the reactions migration is applied, PostgREST refuses the embed —
+    // fall back to the bare columns so the thread still opens.
+    let directMsgsRes = directMsgsPrimary;
+    if (directMsgsRes.error) {
+      const code = (directMsgsRes.error as { code?: string }).code || '';
+      const hint = `${code} ${directMsgsRes.error.message || ''}`.toLowerCase();
+      if (hint.includes('direct_message_reactions') || code === 'PGRST200' || code === 'PGRST205' || code === '42P01') {
+        directMsgsRes = await applyWindow(
+          supabase.from('direct_messages').select(DIRECT_MESSAGE_COLUMNS).or(pairFilter)
+        );
+      }
+    }
     if (directMsgsRes.error) throw directMsgsRes.error;
 
     // `message` is normalised across the two schemas here, exactly as before:
     // admin rows carry `message`, direct rows carry `content`.
     const adminRows = (adminMsgsRes.data || []).map((m: any) => ({ ...m, type: 'admin' as const, message: m.message }));
-    const directRows = (directMsgsRes.data || []).map((m: any) => ({ ...m, type: 'direct' as const, message: m.content }));
+    const directRows = (directMsgsRes.data || []).map((m: any) => ({
+      ...m,
+      type: 'direct' as const,
+      message: m.content,
+      reactions: groupMessageReactions(m.direct_message_reactions) as MessageReactionGroup[],
+    }));
 
     return mergeMessagePage([adminRows, directRows], MESSAGE_PAGE_SIZE);
+  };
+
+  const handleDirectReaction = async (messageId: string, emoji: string) => {
+    if (!user?.id || !isMessageReactionEmoji(emoji)) return;
+    const message = messagesRef.current.find((item: { id: string }) => item.id === messageId);
+    if (!message || message.type !== 'direct') return;
+    try {
+      await messageApi.reactDirect(messageId, emoji);
+      setMessages((current) => current.map((item) => (
+        item.id === messageId
+          ? { ...item, reactions: withToggledReaction(item.reactions, emoji, user.id) }
+          : item
+      )));
+    } catch (error) {
+      addToast(
+        describeSocialError(
+          error,
+          t('groupReactionFailed') || 'Não foi possível reagir.',
+          t('accountLockedApi'),
+        ),
+        'error',
+      );
+    }
   };
 
   const fetchMessages = async ({ skeleton }: { skeleton?: boolean } = {}) => {
@@ -1758,6 +1807,25 @@ export function MessagesPage({
                                     </button>
                                   )}
                                 </div>
+                                {Array.isArray(msg.reactions) && msg.reactions.length > 0 && (
+                                  <div className={cn('imsg-reactions', isMe ? 'justify-end' : 'justify-start')}>
+                                    {msg.reactions.map((reaction: MessageReactionGroup) => (
+                                      <button
+                                        key={reaction.emoji}
+                                        type="button"
+                                        disabled={msg.type !== 'direct'}
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          if (msg.type === 'direct') void handleDirectReaction(msg.id, reaction.emoji);
+                                        }}
+                                        className={cn(user?.id && reaction.users.includes(user.id) && 'imsg-reactions--mine')}
+                                      >
+                                        <span>{reaction.emoji}</span>
+                                        <span>{reaction.count}</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
                                 {/* Pending / failed send states beside the bubble. */}
                                 {isMe && (msg.pending || msg.failed) && (
                                   <div className={cn('imsg-status', msg.failed && 'imsg-status--failed')}>
@@ -1837,6 +1905,7 @@ export function MessagesPage({
                                   },
                                 });
                               }
+                              const canReact = msg.type === 'direct' && !msg.pending && !msg.failed;
                               return (
                                 <ChatBubbleFocusMenu
                                   messageId={msg.id}
@@ -1844,6 +1913,11 @@ export function MessagesPage({
                                   isOutgoing={isMe}
                                   onClose={() => setActiveMessageActionsId(null)}
                                   optionsLabel={t('moreOptions') || t('messageOptions') || 'Opções'}
+                                  reactions={canReact ? MESSAGE_REACTIONS : undefined}
+                                  onReact={canReact ? (emoji) => {
+                                    void handleDirectReaction(msg.id, emoji);
+                                    setActiveMessageActionsId(null);
+                                  } : undefined}
                                   actions={focusActions}
                                 />
                               );

@@ -104,6 +104,11 @@ import { Avatar } from '../components/Avatar';
 import { MentionSuggest, type MentionSuggestItem } from '../components/MentionSuggest';
 import { RichTextBody } from '../components/RichTextBody';
 import { MESSAGE_REACTIONS } from '../lib/quickReactions';
+import {
+  groupMessageReactions,
+  withToggledReaction,
+  type MessageReactionGroup,
+} from '../lib/messageReactions';
 import { ChatBubbleFocusMenu, type ChatBubbleFocusAction } from '../components/chat/ChatBubbleFocusMenu';
 import {
   applyMentionAtCaret,
@@ -149,39 +154,9 @@ interface Message {
   replyTo?: string;
   topic_id?: string | null;
   senderAvatar?: string | null;
-  reactions?: { emoji: string; count: number; users: string[] }[];
+  reactions?: MessageReactionGroup[];
   mentions?: CommentMentionRef[];
   blogMentions?: BlogMentionRef[];
-}
-
-function groupMessageReactions(rows: { emoji?: string; user_id?: string }[] | null | undefined) {
-  const grouped = new Map<string, string[]>();
-  for (const row of rows ?? []) {
-    if (!row?.emoji || !row.user_id) continue;
-    const users = grouped.get(row.emoji) ?? [];
-    users.push(row.user_id);
-    grouped.set(row.emoji, users);
-  }
-  return [...grouped.entries()].map(([emoji, users]) => ({ emoji, count: users.length, users }));
-}
-
-function withToggledReaction(reactions: Message['reactions'], emoji: string, userId: string) {
-  const mine = (reactions ?? []).filter((reaction) => reaction.users.includes(userId));
-  const drop = (list: NonNullable<Message['reactions']>, target: string) => list.flatMap((reaction) => {
-    if (reaction.emoji !== target) return [reaction];
-    const users = reaction.users.filter((id) => id !== userId);
-    return users.length ? [{ ...reaction, users, count: users.length }] : [];
-  });
-  let next = (reactions ?? []).map((reaction) => ({ ...reaction, users: [...reaction.users] }));
-  if (mine.some((reaction) => reaction.emoji === emoji)) return drop(next, emoji);
-  if (mine.length >= 2) next = drop(next, mine[0].emoji);
-  const existing = next.find((reaction) => reaction.emoji === emoji);
-  if (existing) {
-    existing.users.push(userId);
-    existing.count = existing.users.length;
-    return next;
-  }
-  return [...next, { emoji, count: 1, users: [userId] }];
 }
 
 /**

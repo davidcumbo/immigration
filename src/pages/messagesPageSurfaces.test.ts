@@ -24,14 +24,18 @@ describe('the Messages surfaces around the thread', () => {
     expect(PAGE).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
   });
 
-  it('opens the same bubble focus menu as group chat (blur + under-bubble actions, no reaction bar)', () => {
+  it('opens the same bubble focus menu as group chat, including the reaction pill on DMs', () => {
     expect(PAGE).toContain('ChatBubbleFocusMenu');
     expect(PAGE).toContain('imsg-line--focus');
     expect(PAGE).toContain('imsg-bubble-reply');
     expect(PAGE).toContain('imsg-bubble-time');
     expect(PAGE).toContain('data-message-id');
     expect(PAGE).not.toContain('imsg-actions imsg-glass');
-    expect(PAGE).not.toContain('MESSAGE_REACTIONS');
+    // Reaction payload lives in quickReactions — the page only imports MESSAGE_REACTIONS.
+    expect(PAGE).toContain('MESSAGE_REACTIONS');
+    expect(PAGE).toContain('reactDirect');
+    expect(PAGE).toContain('direct_message_reactions');
+    expect(PAGE).toContain('imsg-reactions');
   });
 
   it('draws edit mode\'s delete control without a red fill (red is for error text, icon and border only)', () => {

@@ -274,3 +274,30 @@
 .imsg-bubble--media {
   position: relative;
 }
+
+/* Reaction chips under the bubble (group + DM). */
+.imsg-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.imsg-reactions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.imsg-reactions button.imsg-reactions--mine {
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}

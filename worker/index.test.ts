@@ -3501,6 +3501,109 @@ describe('Message writes (production hardening)', () => {
   });
 });
 
+describe('Direct message reactions', () => {
+  const reactEnv = {
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_ANON_KEY: 'anon-key',
+    RATE_LIMITER: allowingRateLimiter,
+  } as any;
+
+  const MESSAGE_ID = '66666666-6666-6666-6666-666666666666';
+
+  function stubReactFetch(opts: {
+    userId?: string | null;
+    mine?: { emoji: string; created_at: string }[];
+    insertStatus?: number;
+    insertErrorBody?: unknown;
+  } = {}) {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
+      if (url.includes('/auth/v1/user')) {
+        return opts.userId ? Response.json({ id: opts.userId }) : new Response(JSON.stringify({}), { status: 401 });
+      }
+      if (method === 'GET' && url.includes('/rest/v1/direct_message_reactions')) {
+        return Response.json(opts.mine ?? []);
+      }
+      if (method === 'DELETE' && url.includes('/rest/v1/direct_message_reactions')) {
+        return new Response(null, { status: 204 });
+      }
+      if (method === 'POST' && url.includes('/rest/v1/direct_message_reactions')) {
+        if (opts.insertStatus && opts.insertStatus >= 400) {
+          return new Response(JSON.stringify(opts.insertErrorBody ?? {}), { status: opts.insertStatus });
+        }
+        return new Response(null, { status: 201 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    }));
+    return calls;
+  }
+
+  const post = (body: unknown, token: string | null = TEST_JWT) =>
+    worker.fetch(
+      new Request('https://example.test/api/social/direct-message-react', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      }),
+      reactEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+
+  it('rejects unauthenticated reacts', async () => {
+    const calls = stubReactFetch({ userId: null });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '👍' }, null);
+    expect(response.status).toBe(401);
+    expect(calls.some((c) => c.url.includes('/rest/v1/direct_message_reactions'))).toBe(false);
+  });
+
+  it('rejects unknown emoji', async () => {
+    stubReactFetch({ userId: 'user-1' });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '👏' });
+    expect(response.status).toBe(400);
+  });
+
+  it('inserts a new reaction', async () => {
+    const calls = stubReactFetch({ userId: 'user-1', mine: [] });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '👍' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, state: true });
+    const insert = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/direct_message_reactions'));
+    expect(JSON.parse(insert!.body!)).toEqual({ message_id: MESSAGE_ID, user_id: 'user-1', emoji: '👍' });
+  });
+
+  it('removes an existing reaction on a second tap', async () => {
+    const calls = stubReactFetch({
+      userId: 'user-1',
+      mine: [{ emoji: '👍', created_at: '2026-01-01T00:00:00Z' }],
+    });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '👍' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, state: false });
+    expect(calls.some((c) => c.method === 'DELETE' && c.url.includes('/rest/v1/direct_message_reactions'))).toBe(true);
+    expect(calls.some((c) => c.method === 'POST' && c.url.includes('/rest/v1/direct_message_reactions'))).toBe(false);
+  });
+
+  it('drops the oldest when adding a third reaction', async () => {
+    const calls = stubReactFetch({
+      userId: 'user-1',
+      mine: [
+        { emoji: '👍', created_at: '2026-01-01T00:00:00Z' },
+        { emoji: '❤️', created_at: '2026-01-01T00:01:00Z' },
+      ],
+    });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '😂' });
+    expect(response.status).toBe(200);
+    const deletes = calls.filter((c) => c.method === 'DELETE');
+    expect(deletes.length).toBe(1);
+    expect(deletes[0].url).toContain('emoji=eq.');
+    const insert = calls.find((c) => c.method === 'POST');
+    expect(JSON.parse(insert!.body!).emoji).toBe('😂');
+  });
+});
+
 describe('Group chat message writes (production hardening)', () => {
   const groupEnv = {
     SUPABASE_URL: 'https://db.test',

@@ -229,8 +229,11 @@
   resize: none;
   overflow-y: auto;
 }
+/* Reaction chips: shared `.imsg-reactions` in chatBubbleFocus.css. */
 .topic-skin .topic-reactions {
+  /* Keep the legacy class as an alias so older markup still paints. */
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin-top: 4px;
 }
