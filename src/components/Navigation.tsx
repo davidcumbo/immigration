@@ -201,7 +201,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                     title={t('messages') || 'Mensagens'}
                   >
                     <MessageSquare size={20} className={cn(hasNewMessages && "text-accent")} />
-                    <UnreadBadge count={unreadMessagesCount} showDot={hasNewMessages} className="top-1.5 right-1.5 w-2 h-2" />
+                    <UnreadBadge count={unreadMessagesCount} showDot={hasNewMessages} />
                   </Link>
 
                   <Link
@@ -210,7 +210,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                     title={t('notifications') || 'Notificações'}
                   >
                     <Bell size={20} className={cn(hasNewNotifications && "fill-foreground")} />
-                    <UnreadBadge count={unreadNotificationsCount} showDot={hasNewNotifications} className="top-1.5 right-1.5 w-2 h-2" />
+                    <UnreadBadge count={unreadNotificationsCount} showDot={hasNewNotifications} />
                   </Link>
 
                   <Link to="/profile" className="w-8 h-8 rounded-full overflow-hidden border border-border hover:brightness-110 transition-all max-md:hidden">
@@ -886,7 +886,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     <UnreadBadge
                       count={item.unreadCount && item.unreadCount > 0 ? item.unreadCount : null}
                       showDot={!!item.count}
-                      className="-top-1 -right-1"
                     />
                   </div>
                   <span className={cn(

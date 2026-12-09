@@ -75,4 +75,22 @@ describe('createUnreadCountStore', () => {
     await store.refresh({ force: true });
     expect(store.getState().notifications).toBe(0);
   });
+
+  it('patch bumps updatedAt so in-app alerts see a live arrival', () => {
+    const e = env();
+    const store = createUnreadCountStore(async () => EMPTY_UNREAD_COUNTS, e.env);
+    store.seed('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', { messages: 0, notifications: 0 });
+    const before = store.getUpdatedAt();
+    e.advance(50);
+    store.patch({ notifications: 1 });
+    expect(store.getUpdatedAt()).toBeGreaterThan(before);
+  });
+});
+
+describe('UNREAD_COUNT_TIMING', () => {
+  it('polls the precomputed edge counter often enough for near-instant catch-up', async () => {
+    const { UNREAD_COUNT_TIMING } = await import('./unreadCountStore');
+    expect(UNREAD_COUNT_TIMING.intervalMs).toBeLessThanOrEqual(15_000);
+    expect(UNREAD_COUNT_TIMING.optimisticHoldMs).toBeGreaterThanOrEqual(40_000);
+  });
 });

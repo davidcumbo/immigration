@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.408** |
-| **Name** | **Safari media residual: sharp pixels + tool sizing** |
+| **Version** | **1.0.409** |
+| **Name** | **Unread badges live + red raised** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.409 — Unread badges live + red raised
+
+- Notification Broadcast still patches the digit immediately; on channel `SUBSCRIBED` and ~1.5s after announce, force-refresh GET `/api/session/unread-count` so a missed socket still lights the bell without leave/re-enter
+- Visible poll of the precomputed edge counter ~12s (was 60s); tab focus/reconnect force-sync; optimistic hold ~45s
+- Feed/Navbar unread digit uses `--color-error` (white figures) and sits higher above the control (`-top-2`)
+- Dropped caller `top-*` / `w-2 h-2` overrides that pulled the chip onto the icon
 
 ## 1.0.408 — Safari media residual: sharp pixels + tool sizing
 

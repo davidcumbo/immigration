@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 import {
   notificationAlertFromBroadcast,
   notificationBroadcastTopic,
@@ -63,5 +64,13 @@ describe('notification broadcast', () => {
     expect(notificationAlertFromBroadcast({
       payload: { id: NOTE, title: 'Like' },
     })).toBeNull();
+  });
+
+  it('lights the bell on Broadcast and refreshes the edge counter on subscribe', () => {
+    const source = readSource('src/lib/notificationBroadcast.ts');
+    expect(source).toMatch(/patchUnreadCounts\(\{\s*notifications:/);
+    expect(source).toMatch(/refreshUnreadCounts\(\{\s*force:\s*true\s*\}\)/);
+    expect(source).toMatch(/status === 'SUBSCRIBED'/);
+    expect(source).toMatch(/scheduleUnreadEdgeSync/);
   });
 });
