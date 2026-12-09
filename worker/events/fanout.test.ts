@@ -38,7 +38,14 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 const POST = uuid(1);
 const AUTHOR = uuid(2);
 const BUSINESS = uuid(3);
-const ENV = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service', UPSTASH_REDIS_REST_URL: 'https://redis.test', UPSTASH_REDIS_REST_TOKEN: 't' };
+const ENV = {
+  SUPABASE_URL: 'https://db.test',
+  SUPABASE_SERVICE_ROLE_KEY: 'service',
+  UPSTASH_REDIS_REST_URL: 'https://redis.test',
+  UPSTASH_REDIS_REST_TOKEN: 't',
+  // Proof suite / unit tests: no inter-page sleep (production uses FANOUT_PAGE_DELAY_MS).
+  FEED_FANOUT_PAGE_DELAY_MS: '0',
+};
 const event = (overrides: Partial<FeedEventV1> = {}): FeedEventV1 => ({
   v: 1, kind: 'feed.post_published', id: uuid(42), post_id: POST, author_id: AUTHOR, business_id: null, published_at: '2026-10-07T11:59:00+00:00', ...overrides,
 });
@@ -164,15 +171,25 @@ describe('fanOutPublishedPost over PostgREST', () => {
     expect(edgeDbCall).not.toHaveBeenCalled();
   });
 
-  it('the celebrity rule: the count is exact and bounded one past the ceiling; past it nothing is written and no page is read', async () => {
-    for (const user of [FANOUT_MAX_FOLLOWERS + 1, 25_000]) {
+  it('the celebrity rule: past the ceiling nothing is written; at/under ceiling fan-out runs in pages of 1 000', async () => {
+    for (const user of [FANOUT_MAX_FOLLOWERS + 1, 50_000]) {
       fanOutToFollowing.mockClear();
       const { requests, fetchMock } = fakePostgrest({ user });
       expect(await fanOutPublishedPost(ENV, event(), fetchMock)).toEqual({ status: 'skipped', reason: 'celebrity' });
       expect(requests).toEqual([`POST ${count('user', AUTHOR)}`]);
       expect(fanOutToFollowing).not.toHaveBeenCalled();
     }
-    // Exactly at the ceiling: fanned out in full — ten pages, then the empty one that ends the loop.
+    // 20k creator: batched pages of 1 000 (not one giant loop) — proof of celebrity-scale write path.
+    fanOutToFollowing.mockClear();
+    const celeb = fakePostgrest({ user: 20_000 });
+    const celebResult = await fanOutPublishedPost(ENV, event(), celeb.fetchMock);
+    expect(celebResult).toEqual({ status: 'done', followers: 20_000, lists: 20_000 });
+    expect(fanOutToFollowing.mock.calls.map((call) => call[1].length)).toEqual(Array.from({ length: 20 }, () => 1_000));
+    expect(logged().filter((row) => row.msg === 'fanout_batch')).toHaveLength(20);
+    expect(logged().some((row) => row.msg === 'fanout_done' && row.batches === 20)).toBe(true);
+
+    // Exactly at the ceiling: fanned out in full — N pages, then the empty one that ends the loop.
+    fanOutToFollowing.mockClear();
     const { requests, fetchMock } = fakePostgrest({ user: FANOUT_MAX_FOLLOWERS });
     expect(await fanOutPublishedPost(ENV, event(), fetchMock)).toEqual({ status: 'done', followers: FANOUT_MAX_FOLLOWERS, lists: FANOUT_MAX_FOLLOWERS });
     expect(requests.filter((r) => r.includes(FOLLOWER_PAGE_RPC))).toHaveLength(FANOUT_MAX_FOLLOWERS / FANOUT_PAGE_SIZE + 1);
