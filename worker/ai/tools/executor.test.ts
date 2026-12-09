@@ -87,6 +87,7 @@ describe('the registry', () => {
       'apply_to_job', 'save_listing', 'cancel_booking', 'reschedule_booking', 'attach_documents_to_quote_request',
       'register_for_event', 'cancel_event_registration', 'save_market_product', 'buy_market_product',
       'join_community_group', 'leave_community_group', 'book_travel_option',
+      'get_talent_profile', 'save_talent_profile',
       'get_case', 'create_case', 'check_deadlines', 'search_regulations', 'search_flights', 'search_hotels',
       'extract_document', 'request_document', 'generate_form_draft', 'send_client_message', 'create_booking_draft',
       'create_calendar_event', 'escalate_to_human', 'create_invoice', 'request_payment',
@@ -105,6 +106,7 @@ describe('the registry', () => {
       'apply_to_job', 'save_listing', 'cancel_booking', 'reschedule_booking', 'attach_documents_to_quote_request',
       'register_for_event', 'cancel_event_registration', 'save_market_product', 'buy_market_product',
       'join_community_group', 'leave_community_group', 'book_travel_option',
+      'save_talent_profile',
       'create_case', 'request_document', 'generate_form_draft', 'send_client_message', 'create_booking_draft',
       'create_calendar_event', 'escalate_to_human',
     ]);

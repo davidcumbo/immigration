@@ -6,6 +6,7 @@ import {
   panfiloStartState,
   readPanfiloOpen,
   readPanfiloStart,
+  talentCvPanfiloMessage,
 } from './panfiloLaunch';
 import { readSource } from '../test/readSource';
 
@@ -58,6 +59,26 @@ describe('Destinos "Criar uma nova viagem" opens Panfilo.ai already talking abou
     // Signed out: /auth keeps a nested from → /my-journey with the same start state.
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("navigate('/auth'");
     expect(readSource('src/App.tsx')).toContain('function AuthSignedInRedirect');
+  });
+});
+
+describe('Perfil Profissional "Criar com IA" opens Panfilo.ai already asking for a CV', () => {
+  it('writes the CV intent in every reader language', () => {
+    expect(talentCvPanfiloMessage('pt')).toBe('Preciso que me crie um CV agora');
+    expect(talentCvPanfiloMessage('en')).toBe('I need you to create a CV for me now');
+    expect(talentCvPanfiloMessage('es')).toBe('Necesito que me crees un CV ahora');
+    expect(talentCvPanfiloMessage('fr')).toMatch(/CV/);
+    expect(talentCvPanfiloMessage('sw')).toMatch(/CV/);
+    expect(talentCvPanfiloMessage('ln')).toMatch(/CV/); // → fr delivery
+    expect(talentCvPanfiloMessage('umb')).toBe('Preciso que me crie um CV agora');
+    expect(talentCvPanfiloMessage('zu')).toBe('I need you to create a CV for me now');
+  });
+
+  it('is handed to the Painel de Viagem from the Professional Profile page', () => {
+    expect(readSource('src/pages/TalentProfilePage.tsx')).toContain('talentCvPanfiloMessage(');
+    expect(readSource('src/pages/TalentProfilePage.tsx')).toContain('panfiloStartState(');
+    expect(readSource('src/pages/TalentProfilePage.tsx')).toContain("navigate('/my-journey'");
+    expect(readSource('src/pages/TalentProfilePage.tsx')).toContain('tpCreateWithAi');
   });
 });
 

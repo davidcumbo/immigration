@@ -1,0 +1,140 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { RpcResult } from '../../supabaseRpc';
+import { runTool, type ExecutorDeps } from './executor';
+import { TOOL_DEFINITIONS, type MentoringUpcoming, type ToolDeps } from './registry';
+import { TALENT_PROFILE_TOOLS } from './talentProfile';
+
+const USER = '11111111-1111-4111-8111-111111111111';
+const SECRET = 'a-worker-secret-that-is-long-enough-0123456789';
+const NOW = 1_800_000_000_000;
+
+const ok = (data: unknown): RpcResult => ({ ok: true, status: 200, data });
+
+function harness(rpcs: Record<string, RpcResult> = {}) {
+  const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
+  const tools: ToolDeps = {
+    userId: USER,
+    language: 'pt',
+    now: () => NOW,
+    select: async () => ok([]),
+    rpc: async (fn, args) => {
+      calls.push({ fn, args });
+      return rpcs[fn] ?? { ok: false, status: 503, data: null };
+    },
+    openJobs: async () => [],
+    list: async () => [],
+    travelProviders: () => [],
+    mentoringVideoOpen: () => false,
+    mentoringUpcoming: async (): Promise<MentoringUpcoming> => ({ enabled: false, available: true, sessions: [] }),
+    timeZone: 'Europe/Lisbon',
+    bookingSlots: async () => null,
+  };
+  const deps: ExecutorDeps = {
+    tools,
+    secret: SECRET,
+    now: () => NOW,
+    allowRate: vi.fn(async () => true),
+    entitlements: vi.fn(async () => ({ features: { job_matching: true, dashboard_assistant: true, ai_briefing: true } })),
+  };
+  return { deps, calls };
+}
+
+describe('talent profile tools', () => {
+  it('are on the Social Panfilo catalog and writes need confirmation', () => {
+    const names = TALENT_PROFILE_TOOLS.map((t) => t.name);
+    expect(names).toEqual(['get_talent_profile', 'save_talent_profile']);
+    expect(names.every((name) => TOOL_DEFINITIONS.some((t) => t.name === name))).toBe(true);
+    expect(TALENT_PROFILE_TOOLS.filter((t) => t.kind === 'write').every((t) => t.consequential)).toBe(true);
+  });
+
+  it('reads the member\'s own profile and strips contacts for the model', async () => {
+    const { deps } = harness({
+      talent_profile_get_mine: ok({
+        id: '22222222-2222-4222-8222-222222222222',
+        version: 3,
+        full_name: 'Ana',
+        headline: 'Nurse',
+        phone: '+351 900',
+        professional_email: 'a@b.co',
+        address: 'Rua 1',
+        references: [{ name: 'Boa', phone: '+351 911', email: 'x@y.z' }],
+      }),
+    });
+    const outcome = await runTool({ name: 'get_talent_profile', args: {} }, deps);
+    expect(outcome).toMatchObject({ status: 'ok', name: 'get_talent_profile' });
+    if (outcome.status !== 'ok') throw new Error('expected ok');
+    const forModel = TOOL_DEFINITIONS.find((t) => t.name === 'get_talent_profile')!.forModel!(outcome.result) as Record<string, unknown>;
+    expect(forModel.exists).toBe(true);
+    expect(forModel.full_name).toBe('Ana');
+    expect(forModel.phone).toBeUndefined();
+    expect(forModel.professional_email).toBeUndefined();
+    expect(forModel.address).toBeUndefined();
+    expect(forModel.references).toEqual([{ name: 'Boa', position: null, company: null }]);
+  });
+
+  it('requires a confirmation card whose args list every change before saving', async () => {
+    const { deps, calls } = harness({ talent_profile_get_mine: ok(null) });
+    const proposed = await runTool({
+      name: 'save_talent_profile',
+      args: {
+        profile: { full_name: 'Ana Bekombe', headline: 'Enfermeira', summary: 'Experiência em cuidados.' },
+        sections: { skills: [{ name: 'Cuidados' }], languages: [{ language: 'Português', level: 'NATIVE' }] },
+      },
+    }, deps);
+    expect(proposed).toMatchObject({ status: 'confirmation_required', name: 'save_talent_profile' });
+    if (proposed.status !== 'confirmation_required') throw new Error('expected proposal');
+    expect(proposed.summary).toMatch(/Criar o Perfil Profissional/);
+    expect(Array.isArray(proposed.args.changes)).toBe(true);
+    expect((proposed.args.changes as unknown[]).length).toBeGreaterThan(0);
+    expect(calls.some((c) => c.fn === 'talent_profile_save')).toBe(false);
+  });
+
+  it('saves after confirmation through talent_profile_save', async () => {
+    const createDeps = harness({ talent_profile_get_mine: ok(null) });
+    const proposal = await runTool({
+      name: 'save_talent_profile',
+      args: { profile: { full_name: 'Ana', headline: 'Nurse' } },
+    }, createDeps.deps);
+    expect(proposal).toMatchObject({ status: 'confirmation_required' });
+    if (proposal.status !== 'confirmation_required') throw new Error('expected proposal');
+
+    const { deps, calls } = harness({
+      talent_profile_get_mine: ok(null),
+      talent_profile_save: ok({ id: '33333333-3333-4333-8333-333333333333', version: 1 }),
+    });
+    const saved = await runTool({ name: 'save_talent_profile', args: proposal.args, confirmToken: proposal.token }, deps);
+    expect(saved).toMatchObject({ status: 'ok', name: 'save_talent_profile' });
+    expect(calls.find((c) => c.fn === 'talent_profile_save')?.args).toMatchObject({
+      p_expected_version: null,
+      p_profile: expect.objectContaining({ full_name: 'Ana', headline: 'Nurse' }),
+    });
+    if (saved.status !== 'ok') throw new Error('expected ok');
+    expect(saved.result).toMatchObject({ ok: true, link: '/jobs/profile' });
+  });
+
+  it('ignores invented contacts and refuses a no-op save', async () => {
+    const current = {
+      id: '22222222-2222-4222-8222-222222222222',
+      version: 2,
+      full_name: 'Ana',
+      headline: 'Nurse',
+      phone: '+351 900',
+      visibility: 'recruiters',
+      photo_source: 'himmih',
+      experiences: [],
+      education: [],
+      certificates: [],
+      skills: [],
+      languages: [],
+      characteristics: [],
+      interests: [],
+      references: [],
+    };
+    const { deps } = harness({ talent_profile_get_mine: ok(current) });
+    const noop = await runTool({
+      name: 'save_talent_profile',
+      args: { profile: { full_name: 'Ana', headline: 'Nurse', phone: '+351 911', professional_email: 'hack@x.com' } },
+    }, deps);
+    expect(noop).toMatchObject({ status: 'error', code: 'invalid' });
+  });
+});

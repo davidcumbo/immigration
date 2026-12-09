@@ -6,6 +6,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 import type { AssistantProposal } from '../../lib/aiAssistantClient';
 import { invalidateScheduling } from '../../lib/bookings';
 import { fillCopy, formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
+import { TALENT_PROFILE_PATH } from '../../lib/panfiloPlatform';
 import { localeTag } from '../../lib/i18n/language';
 import { makesNew, proposalRelation } from '../../lib/panfiloProposals';
 import { cn } from '../../lib/utils';
@@ -156,6 +157,12 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
           setNotice({ text: t('panfiloWithdrawn'), messageId });
         } else if (proposal.tool === 'ask_quote_adjustment') {
           setNotice({ text: t('panfiloQuoteAdjustSent'), messageId });
+        } else if (proposal.tool === 'save_talent_profile') {
+          setNotice({
+            text: t('panfiloTalentCvDone'),
+            link: { to: TALENT_PROFILE_PATH, label: t('panfiloTalentCvSee') },
+            messageId,
+          });
         } else {
           setNotice({ text: t('relocProposalDone'), messageId });
         }

@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.391** |
-| **Name** | **Unread counters only — session pulse off badges** |
+| **Version** | **1.0.392** |
+| **Name** | **Panfilo Criar com IA for Professional Profile** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.392 — Panfilo Criar com IA for Professional Profile
+
+- "Criar com IA" on /jobs/profile opens Panfilo.ai with an auto-sent CV request
+- New tools get_talent_profile / save_talent_profile write the same structured CV as the editor (confirmation table + link back)
+- Prefill from account profile; contacts stay member-typed; scales on existing per-user AI Durable Object + tool rate limits
 
 ## 1.0.391 — Unread counters only — session pulse off badges
 

@@ -62,3 +62,20 @@ export function countryTravelPanfiloMessage(
   const build = TRAVEL_INTENT[base] ?? TRAVEL_INTENT.pt;
   return build(name || '…').slice(0, PANFILO_START_MAX_LENGTH);
 }
+
+/**
+ * First words for Perfil Profissional "Criar com IA": open Panfilo.ai already asking
+ * for a CV, in the reader's language (Portuguese keeps the product's exact line).
+ */
+const TALENT_CV_INTENT: Readonly<Record<string, string>> = {
+  pt: 'Preciso que me crie um CV agora',
+  en: 'I need you to create a CV for me now',
+  es: 'Necesito que me crees un CV ahora',
+  fr: "J'ai besoin que tu me crées un CV maintenant",
+  sw: 'Nahitaji uninunie CV sasa',
+};
+
+export function talentCvPanfiloMessage(language: string | null | undefined): string {
+  const base = deliveryLanguage(language);
+  return (TALENT_CV_INTENT[base] ?? TALENT_CV_INTENT.pt).slice(0, PANFILO_START_MAX_LENGTH);
+}

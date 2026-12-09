@@ -31,6 +31,7 @@ import { ToolError } from "./toolError";
 import { MEMBER_OPS_TOOLS } from "./memberOps";
 import { APIFY_SOURCE_TOOLS } from "./apifySources";
 import { TRIP_CASE_TOOLS } from "./tripCase";
+import { TALENT_PROFILE_TOOLS } from "./talentProfile";
 
 export { ToolError };
 
@@ -2855,6 +2856,7 @@ const DEFINITIONS: ToolDefinition[] = [
     },
   },
   ...MEMBER_OPS_TOOLS,
+  ...TALENT_PROFILE_TOOLS,
   ...TRIP_CASE_TOOLS,
   ...APIFY_SOURCE_TOOLS,
 ];
