@@ -2802,7 +2802,7 @@ export function ChatGroupPage() {
                                 })()}
                                 {msg.type === 'audio' && msg.mediaUrl ? (
                                   <div className="flex min-w-[200px] flex-col gap-1">
-                                    <VoiceNotePlayer src={msg.mediaUrl} className="h-10 rounded-lg" />
+                                    <VoiceNotePlayer src={msg.mediaUrl} isOwn={msg.isMe} className="h-10 rounded-lg" />
                                     {hasText && (
                                       <p className="topic-message-text mt-1">
                                         <RichTextBody
