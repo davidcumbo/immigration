@@ -158,6 +158,7 @@ export const ALLOWLIST = [
   { file: ['worker/index.ts', 'worker/index.test.ts', 'docs/immitrip-platform/00-discovery.md', 'apps/ai/.env.example'], tokens: ['OPENAI_API_KEY'], why: 'vendor: deployed secret name of the third-tier provider key' },
   { file: ['worker/index.ts', 'worker/index.test.ts'], tokens: ['ANTHROPIC_API_KEY'], why: 'vendor: deployed secret name of the premium chat provider key' },
   { file: 'docs/adr/001-panfilo-agent-architecture.md', tokens: ['OpenAI', 'WhatsApp'], why: 'vendor: adapter names the Panfilo architecture ADR must list as integration points' },
+  { file: 'worker/feed/whisperTranscript.ts', tokens: ['@cf/openai/whisper'], why: 'vendor: Workers AI Whisper model id required by the Cloudflare AI binding for Short transcripts' },
 
   // ── label ───────────────────────────────────────────────────────────────────────────────────
   { file: MEMBER_LOCALES, tokens: ['YouTube', 'youtube.com', 'WhatsApp', 'Instagram', 'LinkedIn', 'https://linkedin.com'], why: 'label: fields and buttons that link to those services' },
