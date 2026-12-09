@@ -5,12 +5,12 @@ import { Plus } from 'lucide-react';
 import './chatBubbleFocus.css';
 
 /* Reference stack: compact pill, bubble, then a slightly wider sheet — always on-screen. */
-const REACT_BAR_H = 44;
-/* Clear air between pill ↔ bubble ↔ sheet (reference ~20–24px — never flush). */
-const PILL_TO_BUBBLE_GAP = 20;
-const BUBBLE_TO_MENU_GAP = 20;
+const REACT_BAR_H = 42;
+/* Clear air between pill ↔ bubble ↔ sheet (reference ~10–14px — open, never flush). */
+const PILL_TO_BUBBLE_GAP = 12;
+const BUBBLE_TO_MENU_GAP = 12;
 /** Safe margin from every frame edge — never flush, never clipped. */
-const FRAME_INSET = 40;
+const FRAME_INSET = 36;
 /* Sheet only a hair wider than the bubble; pill spans the same column. */
 const MENU_OVERSHOOT = 4;
 const CHROME_MIN_WIDTH = 260;
@@ -106,7 +106,7 @@ export function ChatBubbleFocusMenu({
       const dx = chromeLeft - bubbleLeft;
       line.style.setProperty('--imsg-focus-dx', `${dx}px`);
 
-      const menuEstimate = Math.max(180, actions.length * 46 + 12);
+      const menuEstimate = Math.max(180, actions.length * 42 + 12);
       const stackH =
         (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0) +
         br.height +
