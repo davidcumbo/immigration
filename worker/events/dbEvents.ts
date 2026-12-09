@@ -38,6 +38,12 @@ import { cacheKeys } from '../cache/keys';
 import { applyAuthDenyEvent, isAuthDenyEventBody, parseAuthDenyEvent } from './authDenyEvents';
 import { applyPulseEvent, isPulseEventBody, parsePulseEvent } from './pulseEvents';
 import { applyPushEvent, isPushEventBody, parsePushEvent, type PushEventsDeps, type PushEventsEnv } from './pushEvents';
+import {
+  applyUnreadBumpEvent,
+  isUnreadBumpEventBody,
+  parseUnreadBumpEvent,
+  type UnreadBumpQueueEnv,
+} from './unreadBumpEvents';
 export const DB_EVENT_ROUTE = '/api/internal/db-event';
 export const DB_EVENT_MAX_BODY_BYTES = 16 * 1024;
 /** How far a signed timestamp may be from now before the call is treated as a replay. */
@@ -78,7 +84,7 @@ export interface FeedEventV1 {
   published_at: string;
 }
 
-export interface DbEventsEnv extends LeavesEnv, PushEventsEnv {
+export interface DbEventsEnv extends LeavesEnv, PushEventsEnv, UnreadBumpQueueEnv {
   DB_EVENT_SECRET?: string;
   /** Producer binding for queue `himmih-feed-events` (fan-out on write). Optional. */
   FEED_QUEUE?: Queue<FeedEventV1>;
@@ -278,6 +284,20 @@ export async function handleDbEvent(request: Request, env: DbEventsEnv, deps: Db
     parsed = JSON.parse(body);
   } catch {
     return deps.json({ error: 'Invalid request body.' }, 400);
+  }
+
+  // A new unread notification row (worker/events/unreadBumpEvents.ts): bump the precomputed
+  // badge total on himmih-unread-counters. Ids only.
+  if (isUnreadBumpEventBody(parsed)) {
+    const bump = parseUnreadBumpEvent(parsed);
+    if (!bump) return deps.json({ error: 'Unknown event.' }, 400);
+    const work = applyUnreadBumpEvent(env, bump).then(
+      (outcome) => console.log(JSON.stringify({ msg: 'db_event', kind: 'unread_bump', channel: bump.channel, ...outcome })),
+      (error) => console.error(JSON.stringify({ msg: 'unread_bump_event_failed', reason: (error as Error)?.name ?? 'unknown' })),
+    );
+    if (deps.waitUntil) deps.waitUntil(work);
+    else await work;
+    return deps.json({ ok: true, kind: 'unread_bump', channel: bump.channel }, 200);
   }
 
   // A notification for a member who has the native app (worker/events/pushEvents.ts, migration

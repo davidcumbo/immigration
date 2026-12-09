@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.404** |
-| **Name** | **Story corners + Safari media fit** |
+| **Version** | **1.0.405** |
+| **Name** | **Bump unread on notification insert** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.405 — Bump unread on notification insert
+
+- AFTER INSERT on `notifications` posts `kind: unread_bump` to the Worker (same Vault webhook as push)
+- Worker enqueues `himmih-unread-counters` +1 for notifications so the bell digit appears for comments/likes
+- Fixes empty badge when a comment created a row but GET unread-count stayed 0
+- Client holds an optimistic digit ~25s so a poll cannot wipe "1" before the queue catches up; opening Notificações still SETs 0 immediately
 
 ## 1.0.404 — Story corners + Safari media fit
 

@@ -48,4 +48,31 @@ describe('createUnreadCountStore', () => {
     store.patch({ messages: 0 });
     expect(store.getState()).toEqual({ messages: 0, notifications: 0 });
   });
+
+  it('keeps an optimistic notification digit while GET still returns 0 (queue lag)', async () => {
+    const e = env();
+    let server = { messages: 0, notifications: 0 };
+    const store = createUnreadCountStore(async () => ({ ...server }), e.env);
+    store.start('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    await Promise.resolve();
+    await Promise.resolve();
+    store.patch({ notifications: 1 });
+    expect(store.getState().notifications).toBe(1);
+    // Poll before himmih-unread-counters has the bump — must not wipe the "1".
+    await store.refresh({ force: true });
+    expect(store.getState().notifications).toBe(1);
+    server = { messages: 0, notifications: 1 };
+    await store.refresh({ force: true });
+    expect(store.getState().notifications).toBe(1);
+  });
+
+  it('clears the hold when the tray SETs notifications to 0', async () => {
+    const e = env();
+    const store = createUnreadCountStore(async () => ({ messages: 0, notifications: 0 }), e.env);
+    store.seed('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', { messages: 0, notifications: 0 });
+    store.patch({ notifications: 2 });
+    store.patch({ notifications: 0 });
+    await store.refresh({ force: true });
+    expect(store.getState().notifications).toBe(0);
+  });
 });
