@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Business — Abrir esta Vaga on closed jobs'
-      : lang === 'fr' ? 'Business — Abrir esta Vaga on closed jobs'
-        : lang === 'es' ? 'Business — Abrir esta Vaga on closed jobs'
-          : 'Business — Abrir esta Vaga on closed jobs';
+    lang === 'pt' ? 'Topic chat — stable single-paint open'
+      : lang === 'fr' ? 'Topic chat — stable single-paint open'
+        : lang === 'es' ? 'Topic chat — stable single-paint open'
+          : 'Topic chat — stable single-paint open';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

@@ -1,24 +1,25 @@
 /**
  * How a group topic chat opens and pages its history.
  *
- * Opening paints the newest few bubbles first, then quietly prepends a short
- * burst schedule so the room feels alive without mounting a full page. Anything
- * older waits for the reader to scroll up.
+ * Steady open: one bounded newest window, one React paint, pin once to the
+ * bottom. Cascading auto-prepends on open (3 then 2+2+2+2) made the bubble
+ * column thrash — cards jumping while scrollTop was restored after each prepend.
+ * Older history waits for the reader to scroll up.
  */
 
-/** Newest bubbles on the first paint of a topic. */
-export const GROUP_TOPIC_OPEN_FIRST = 3;
+/** Newest bubbles on the first (and only) paint when a topic opens. */
+export const GROUP_TOPIC_OPEN_FIRST = 8;
 
 /**
- * Auto-prefetched older pages right after open (newest → older), before the
- * reader has to scroll. Each entry is one network page.
+ * No silent auto-prefetches after open. Kept as an empty schedule so call sites
+ * and tests can still name the open cadence explicitly.
  */
-export const GROUP_TOPIC_OPEN_BURSTS = [2, 2, 2, 2] as const;
+export const GROUP_TOPIC_OPEN_BURSTS = [] as const;
 
-/** After the open cadence, each scroll-up page. */
+/** After open, each scroll-up page. */
 export const GROUP_MESSAGE_PAGE_SIZE = 8;
 
-/** Full open schedule: first paint, then the auto bursts. */
+/** Full open schedule: a single first paint (bursts empty by design). */
 export function groupTopicOpenSchedule(): number[] {
   return [GROUP_TOPIC_OPEN_FIRST, ...GROUP_TOPIC_OPEN_BURSTS];
 }

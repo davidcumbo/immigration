@@ -26,9 +26,8 @@ import { baseTheme } from '../lib/themeModes';
 import { livePinnedTopic, topicIdFromSearch } from '../lib/pinnedTopic';
 import { saveOwnPreferences } from '../lib/ownPreferences';
 import { fetchGroupStories, GROUP_STORIES_LIMIT, type GroupCoverStory } from '../lib/groupStoriesClient';
-import {
+  import {
   GROUP_MESSAGE_PAGE_SIZE,
-  GROUP_TOPIC_OPEN_BURSTS,
   GROUP_TOPIC_OPEN_FIRST,
 } from '../lib/groupTopicMessagePages';
 import { filterActiveStories } from '../lib/storyExpiry';
@@ -525,25 +524,39 @@ export function ChatGroupPage() {
   // same width. The values live in the element's style, so a later render cannot
   // drop them. On a phone the chat is the screen.
   const [coverBox, setCoverBox] = useState<{ left: number; width: number } | null>(null);
+  // Measure the cover once and when it actually resizes — a perpetual
+  // requestAnimationFrame loop while the topic is open was fighting the
+  // message column (layout thrash / "trembling" cards on open).
   useLayoutEffect(() => {
     if (!topicChatOpen) return;
-    let frame = 0;
+    const phoneQuery = window.matchMedia('(max-width: 767px)');
     const apply = () => {
       const cover = document.querySelector<HTMLElement>('.org-cover');
-      const phone = window.matchMedia('(max-width: 767px)').matches;
+      const phone = phoneQuery.matches;
       const rect = cover?.getBoundingClientRect();
       if (!rect || phone || rect.width < 1) {
         setCoverBox((current) => (current === null ? current : null));
-      } else {
-        const left = Math.round(rect.left);
-        const width = Math.round(rect.width);
-        setCoverBox((current) => (current && current.left === left && current.width === width ? current : { left, width }));
+        return;
       }
-      frame = requestAnimationFrame(apply);
+      const left = Math.round(rect.left);
+      const width = Math.round(rect.width);
+      setCoverBox((current) => (current && current.left === left && current.width === width ? current : { left, width }));
     };
-    frame = requestAnimationFrame(apply);
+    apply();
+    const cover = document.querySelector<HTMLElement>('.org-cover');
+    const observer = typeof ResizeObserver !== 'undefined' && cover
+      ? new ResizeObserver(() => apply())
+      : null;
+    observer?.observe(cover!);
+    window.addEventListener('resize', apply);
+    const onPhoneChange = () => apply();
+    if (typeof phoneQuery.addEventListener === 'function') phoneQuery.addEventListener('change', onPhoneChange);
+    else phoneQuery.addListener(onPhoneChange);
     return () => {
-      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener('resize', apply);
+      if (typeof phoneQuery.removeEventListener === 'function') phoneQuery.removeEventListener('change', onPhoneChange);
+      else phoneQuery.removeListener(onPhoneChange);
       setCoverBox(null);
     };
   }, [topicChatOpen]);
@@ -831,8 +844,16 @@ export function ChatGroupPage() {
   }, [id]);
 
   // The one thing that DOES change with the topic: which messages are on screen.
+  // Clear immediately so the previous topic's bubbles do not flash while the
+  // newest window loads — that flash read as "cards jumping" on open.
   useEffect(() => {
-    if (id) fetchMessages();
+    if (!id) return;
+    setMessages([]);
+    setGroupMessageCursor(null);
+    setHasMoreGroupMessages(false);
+    groupMessageCursorRef.current = null;
+    hasMoreGroupMessagesRef.current = false;
+    void fetchMessages();
   }, [id, currentTopicId]);
 
   // The channel above auto-reconnects its own socket after a drop, but a message or topic
@@ -1266,8 +1287,9 @@ export function ChatGroupPage() {
   };
 
   /**
-   * Loads the newest page of the active topic (3 bubbles), then quietly
-   * prepends the open bursts (2+2+2+2). Older history waits for scroll up.
+   * Loads one newest window of the active topic in a single paint, then pins
+   * to the bottom. No cascading prepends on open — those made the column thrash.
+   * Older history waits for scroll up.
    */
   const fetchMessages = async () => {
     if (!id) return;
@@ -1297,21 +1319,8 @@ export function ChatGroupPage() {
       setHasMoreGroupMessages(Boolean(filled));
       groupMessageCursorRef.current = nextCursor;
       hasMoreGroupMessagesRef.current = Boolean(filled);
-
-      // Open cadence: four small older pages, then the reader scrolls for the rest.
-      if (filled) void runTopicOpenBursts(openGen);
     } catch (err) {
       console.error('Error fetching messages:', err);
-    }
-  };
-
-  /** Quiet auto-prepends right after open — cancelled if the topic changes mid-flight. */
-  const runTopicOpenBursts = async (openGen: number) => {
-    for (const size of GROUP_TOPIC_OPEN_BURSTS) {
-      if (openGen !== topicOpenGenRef.current) return;
-      if (!groupMessageCursorRef.current || !hasMoreGroupMessagesRef.current) return;
-      const loaded = await loadOlderGroupMessages(size);
-      if (!loaded) return;
     }
   };
 
@@ -1780,7 +1789,8 @@ export function ChatGroupPage() {
   // One older page when the reader reaches the top. A short thread that fits
   // on screen never scrolls, so it does not keep asking. After a page arrives
   // the view stays on the same messages, and the next page waits for another
-  // trip to the top.
+  // trip to the top. Listener deps stay on the topic only — rebinding on every
+  // messages.length change re-armed "near top" during open and stacked loads.
   useEffect(() => {
     const node = scrollRef.current;
     if (!node) return;
@@ -1792,12 +1802,13 @@ export function ChatGroupPage() {
       }
       if (!armed || node.scrollTop > 48) return;
       if (node.scrollHeight <= node.clientHeight + 8) return;
+      if (!hasMoreGroupMessagesRef.current) return;
       armed = false;
       void loadOlderGroupMessages();
     };
     node.addEventListener('scroll', onScroll, { passive: true });
     return () => node.removeEventListener('scroll', onScroll);
-  }, [id, currentTopicId, messages.length, hasMoreGroupMessages]);
+  }, [id, currentTopicId]);
 
   useEffect(() => {
     // Skipped for the one render caused by prepending older history —
@@ -1807,9 +1818,15 @@ export function ChatGroupPage() {
       suppressGroupAutoScrollRef.current = false;
       return;
     }
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    const pinToNewest = () => {
+      const node = scrollRef.current;
+      if (node) node.scrollTop = node.scrollHeight;
+    };
+    pinToNewest();
+    // Second paint: bubbles may still be measuring after the first setMessages.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(pinToNewest);
+    });
   }, [messages]);
 
   /**

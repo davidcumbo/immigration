@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.419** |
-| **Name** | **Business — Abrir esta Vaga on closed jobs** |
+| **Version** | **1.0.420** |
+| **Name** | **Topic chat — stable single-paint open** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.420 — Topic chat — stable single-paint open
+
+- Open paints one newest window of 8; removed cascading 3+2+2+2+2 prepend bursts that shook the column
+- Cover measure uses ResizeObserver (no perpetual rAF while the topic is open)
+- Scroll-up pagination listener no longer rebinds on every `messages.length`
+- Clears prior topic bubbles before the newest window paints; re-pins after layout
 
 ## 1.0.419 — Business — Abrir esta Vaga on closed jobs
 
