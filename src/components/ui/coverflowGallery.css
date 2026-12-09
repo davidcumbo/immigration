@@ -248,9 +248,9 @@
   min-height: 100dvh;
 }
 /*
- * Sticky chrome host for the mode bar (hides mid-scroll via
- * `.home-feed-sheet-top--away`). No rounded card silhouette here — that plate
- * followed the bar while scrolling; curve stays on `.home-feed-sheet` only.
+ * Sticky black bar — same radius on every corner (top + bottom contours).
+ * Hides mid-scroll via `.home-feed-sheet-top--away`. Mode-bar stays transparent
+ * (no surface plate); sheet fundo keeps its own top curve.
  */
 :is(#root, body) .home-feed-sheet-top {
   position: sticky;
@@ -262,7 +262,7 @@
   box-sizing: border-box;
   border: 0;
   background: var(--color-background, #000);
-  border-radius: 0;
+  border-radius: var(--home-sheet-radius);
   overflow: visible;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
