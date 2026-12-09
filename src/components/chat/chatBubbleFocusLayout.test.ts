@@ -40,9 +40,14 @@ describe('chat bubble focus layout vs reference', () => {
     expect(menu).toMatch(/REACT_BAR_H\s*=\s*42/);
     expect(menu).toContain('chromeWidth');
     expect(menu).toContain('--imsg-focus-dx');
+    expect(menu).toContain('--imsg-focus-dy');
+    expect(menu).toMatch(/const dy\s*=\s*top\s*-\s*naturalTop/);
     expect(menu).toContain("data-imsg-focus");
     expect(menu).toContain('imsg-react-bar__more');
-    expect(css).toMatch(/\.imsg-line--focus \{[\s\S]*translateX\(var\(--imsg-focus-dx/);
+    /* Real card moves with the stack (X + Y) so the menu never covers it. */
+    expect(css).toMatch(
+      /\.imsg-line--focus \{[\s\S]*translate\(var\(--imsg-focus-dx,\s*0px\),\s*var\(--imsg-focus-dy,\s*0px\)\)/,
+    );
     expect(css).toMatch(/\[data-imsg-focus='true'\][\s\S]*overflow-x:\s*visible/);
     /* Options open → no background scroll / pan / bubble hits. */
     expect(menu).toContain("acquireScrollLock('ChatBubbleFocusMenu')");
@@ -62,10 +67,12 @@ describe('chat bubble focus layout vs reference', () => {
     expect(idle).toMatch(
       /\.imsg-line--out \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*--imsg-bg/,
     );
-    /* Focus must not redefine or hide the idle curl. */
+    /* Focus must not redraw the curl wedge — only retint the page-bite for the dim. */
     expect(css).not.toContain("[data-tail='true']::before");
-    expect(css).not.toContain("[data-tail='true']::after");
     expect(css).not.toContain('display: none !important');
+    expect(css).toMatch(
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{\s*\n\s*background:\s*#000000/,
+    );
     /* Focus must not restyle the bubble face (radius / shadow / clamp / time). */
     const focusBubbleRule =
       css.match(
