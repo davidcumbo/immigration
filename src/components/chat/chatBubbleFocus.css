@@ -48,40 +48,58 @@
 }
 
 /*
- * Focus face keeps a curved side flick. Drop the page-coloured ::after bite
- * (it read as a black tile on the dim). Keep the coloured ::before curl and
- * tighten the near-edge corner so the flick reads without a solid bite.
+ * Focus face keeps a curved side flick without a page-coloured bite (that
+ * read as a black tile on the dim): skewed wedge (::before) + round tip
+ * (::after), and a tighter near-edge corner.
  */
-.imsg-line--focus .imsg-bubble[data-tail='true']::before {
+.imsg-line--focus .imsg-bubble[data-tail='true']::before,
+.imsg-line--focus .imsg-bubble[data-tail='true']::after {
   display: block;
   content: '';
   position: absolute;
-  bottom: 0;
-  width: 12px;
-  height: 20px;
   pointer-events: none;
   z-index: 0;
 }
 
+.imsg-line--focus .imsg-bubble[data-tail='true']::before {
+  bottom: 0;
+  width: 11px;
+  height: 18px;
+}
+
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::before {
-  left: -8px;
+  left: -7px;
   background: var(--imsg-in, #262629);
-  border-bottom-right-radius: 12px 18px;
-  transform: skewX(-18deg);
+  border-bottom-right-radius: 11px 16px;
+  transform: skewX(-22deg);
   transform-origin: bottom right;
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
-  right: -8px;
+  right: -7px;
   left: auto;
   background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  border-bottom-left-radius: 12px 18px;
-  transform: skewX(18deg);
+  border-bottom-left-radius: 11px 16px;
+  transform: skewX(22deg);
   transform-origin: bottom left;
 }
 
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  display: none;
+  bottom: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::after {
+  left: -11px;
+  background: var(--imsg-in, #262629);
+}
+
+.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::after {
+  right: -11px;
+  left: auto;
+  background: var(--imsg-out, var(--color-accent, #1d9bf0));
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
@@ -268,8 +286,8 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 42px;
+  padding: 2px 16px;
   border: 0;
   /* Reference: no hairline between ordinary rows. */
   border-bottom: 0;
