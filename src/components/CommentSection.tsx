@@ -768,6 +768,18 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           ? mergeCommentPage([], pageNodes, viewerId)
           : mergeCommentPage(prev, pageNodes, viewerId)
       ));
+      // One quiet continue if the sentinel is still in the sheet — without remounting
+      // the observer on every comments.length (that chained loads on open).
+      if (mode === 'more' && more) {
+        requestAnimationFrame(() => {
+          const root = listRef.current;
+          const sentinel = sentinelRef.current;
+          if (!root || !sentinel || !hasMoreRef.current || loadingMoreRef.current) return;
+          const sRect = sentinel.getBoundingClientRect();
+          const rRect = root.getBoundingClientRect();
+          if (sRect.top < rRect.bottom + 160) void loadPage(fetchRequestRef.current, 'more');
+        });
+      }
     } catch (err) {
       console.error('Error fetching comments:', err);
       if (mode === 'reset' && fetchRequestRef.current === requestId) setComments([]);
@@ -893,7 +905,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     return () => window.clearTimeout(clear);
   }, [highlightedCommentId, loading, comments]);
 
-  // Next page when the list sentinel enters the sheet's scrollport — same pattern as the feed.
+  // Next page when the list sentinel enters the sheet's scrollport. Do not rebind
+  // on comments.length — that remounted the observer after every page and chained
+  // loads while the sentinel stayed in range (same open thrash as topic chat).
   useEffect(() => {
     const root = listRef.current;
     const sentinel = sentinelRef.current;
@@ -910,7 +924,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [comments.length, hasMore, loading, loadingMore, loadPage]);
+  }, [hasMore, loading, loadingMore, loadPage]);
 
   /**
    * Hybrid create: the comment appears the instant it's submitted, and the

@@ -1274,6 +1274,8 @@ export function MessagesPage({
   loadOlderMessagesRef.current = loadOlderMessages;
 
   // Older DM pages hydrate as the reader scrolls toward the top of the thread.
+  // Listener deps stay on the conversation — rebinding on every messages.length
+  // re-armed near-top loads mid-open (same thrash class as topic chat).
   useEffect(() => {
     const node = olderMessagesLoaderRef.current;
     const root = messagesContainerRef.current;
@@ -1284,7 +1286,7 @@ export function MessagesPage({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMoreMessages, loadingMessages, messages.length, selectedConv?.id]);
+  }, [hasMoreMessages, loadingMessages, selectedConv?.id]);
 
   const deleteConversation = async (convId: string) => {
     if (!user) return;

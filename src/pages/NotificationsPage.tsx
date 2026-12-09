@@ -153,6 +153,16 @@ export function NotificationsPage() {
       setHasMore(page.length >= NOTIFICATIONS_PAGE_SIZE);
       setOlderFailed(false);
       await markPageRead(page);
+      // One quiet continue if the sentinel is still on screen — without remounting
+      // the observer on every length change (that chained loads and shook the list).
+      if (page.length >= NOTIFICATIONS_PAGE_SIZE) {
+        requestAnimationFrame(() => {
+          const node = loaderRef.current;
+          if (!node || !hasMoreRef.current || loadingOlderRef.current) return;
+          const rect = node.getBoundingClientRect();
+          if (rect.top < window.innerHeight + 400) void fetchOlderRef.current();
+        });
+      }
     } catch (error) {
       // Stops the automatic loading — the observer below would otherwise ask again at once,
       // and again — and offers a retry instead.
@@ -200,10 +210,11 @@ export function NotificationsPage() {
   // waiting for the next pulse to point at it.
   useReconnectEffect(() => { void fetchHead(); });
 
-  // Older pages, well before the reader reaches the end. Re-created after every page, and
-  // `observe()` reports the current state at once, so a short page that leaves the end of
-  // the list in range asks again by itself. Not in the "unread" view: opening this page marks
-  // everything read, so older pages hold nothing that view would show.
+  // Older pages, well before the reader reaches the end. Rebind on hasMore/loading —
+  // not on notifications.length: that remounted the observer after every page and
+  // auto-chained loads on open when the sentinel stayed in range (list thrash).
+  // A short first page that still leaves the sentinel visible is continued once
+  // from fetchOlder itself when the page returns.
   useEffect(() => {
     const node = loaderRef.current;
     if (!node || loading || !hasMore || olderFailed || filter !== 'all' || typeof IntersectionObserver === 'undefined') return;
@@ -213,7 +224,7 @@ export function NotificationsPage() {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [filter, hasMore, loading, olderFailed, notifications.length]);
+  }, [filter, hasMore, loading, olderFailed]);
 
   const deleteNotification = async (id: string) => {
     try {

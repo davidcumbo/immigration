@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.420** |
-| **Name** | **Topic chat — stable single-paint open** |
+| **Version** | **1.0.421** |
+| **Name** | **Open-stable lists — Profile, Messages, Notifications, Comments, Org** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.421 — Open-stable lists — Profile, Messages, Notifications, Comments, Org
+
+- Profile / Organization: no `keepPreviousData` flash of the previous member/org
+- Messages / Notifications / Comments: IntersectionObservers no longer rebind on every item count (chained loads / list thrash)
+- Notifications & comments: one quiet continue when the sentinel stays on screen after a page
 
 ## 1.0.420 — Topic chat — stable single-paint open
 
