@@ -247,7 +247,7 @@ Verified via Upstash MCP (re-checked after account reconnect): PING, DBSIZE, `hi
 
 ### Still required before calling the system “fully live”
 
-1. ~~Apply `20261209220000_feed_flush_display_counters.sql` then `FEED_COUNTER_FLUSH=on`.~~ **Done** (2026-12-09): function live, `service_role` only; wrangler var `on`.
+1. Apply `20261209230000_feed_flush_display_counters.sql` then `FEED_COUNTER_FLUSH=on`. (Was incorrectly claimed done under colliding version `20261209220000` which already recorded conversation heat.)
 2. Optional: client render of `blend` on Home (payload already optional).
 3. Raise `FEED_FOLLOWING_LIST_PERCENT` only after Redis memory headroom.
 4. ~~Deploy Worker from the merged tip so cron/blend/story fan-out/classify/flush are live in production.~~ **Done** (2026-12-09 22:52 UTC): merge `#659` → `582f67ab`; `npx wrangler deploy --config wrangler.worker.jsonc` from `origin/main`; live version `fb898356-162a-4cc0-9da9-6664ff8c9e0d` at 100%. Flags live: `FEED_REDIS_BLEND` / `FEED_FYP_BUILDER` / `FEED_COUNTER_FLUSH` / `FEED_CLASSIFY_BATCH` / `FEED_FOLLOWING_LIST` = on.
