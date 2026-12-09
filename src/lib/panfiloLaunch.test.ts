@@ -6,6 +6,8 @@ import {
   panfiloStartState,
   readPanfiloOpen,
   readPanfiloStart,
+  talentCvPanfiloMessage,
+  talentCvForJobPanfiloMessage,
 } from './panfiloLaunch';
 import { readSource } from '../test/readSource';
 
@@ -58,6 +60,74 @@ describe('Destinos "Criar uma nova viagem" opens Panfilo.ai already talking abou
     // Signed out: /auth keeps a nested from → /my-journey with the same start state.
     expect(readSource('src/pages/CountryDetailPage.tsx')).toContain("navigate('/auth'");
     expect(readSource('src/App.tsx')).toContain('function AuthSignedInRedirect');
+  });
+});
+
+describe('Perfil Profissional "Criar com IA" opens Panfilo.ai already asking for a CV', () => {
+  it('writes the CV intent in every reader language', () => {
+    expect(talentCvPanfiloMessage('pt')).toMatch(/^Preciso que me crie um CV agora/);
+    expect(talentCvPanfiloMessage('pt')).toMatch(/substitui/);
+    expect(talentCvPanfiloMessage('en')).toMatch(/^I need you to create a CV for me now/);
+    expect(talentCvPanfiloMessage('en')).toMatch(/replace/i);
+    expect(talentCvPanfiloMessage('es')).toMatch(/^Necesito que me crees un CV ahora/);
+    expect(talentCvPanfiloMessage('fr')).toMatch(/CV/);
+    expect(talentCvPanfiloMessage('sw')).toMatch(/CV/);
+    expect(talentCvPanfiloMessage('ln')).toMatch(/CV/); // → fr delivery
+    expect(talentCvPanfiloMessage('umb')).toMatch(/^Preciso que me crie um CV agora/);
+    expect(talentCvPanfiloMessage('zu')).toMatch(/^I need you to create a CV for me now/);
+  });
+
+  it('is handed to the Painel de Viagem from the Professional Profile page', () => {
+    expect(readSource('src/pages/TalentProfilePage.tsx')).toContain('talentCvPanfiloMessage(');
+    expect(readSource('src/pages/TalentProfilePage.tsx')).toContain('panfiloStartState(');
+    expect(readSource('src/pages/TalentProfilePage.tsx')).toContain("navigate('/my-journey'");
+    expect(readSource('src/pages/TalentProfilePage.tsx')).toContain('tpCreateWithAi');
+  });
+});
+
+describe('Job detail "Criar CV para esta vaga" opens Panfilo.ai already naming that job', () => {
+  const jobId = '22222222-2222-4222-8222-222222222222';
+
+  it('names the vacancy and path in every reader language', () => {
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Enfermeira', language: 'pt' }))
+      .toContain('Enfermeira');
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Enfermeira', language: 'pt' }))
+      .toContain(`/jobs/${jobId}`);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
+      .toMatch(/Nurse/);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
+      .toMatch(/cross the requirements/i);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Infirmière', language: 'fr' }))
+      .toContain(`/jobs/${jobId}`);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'X', language: 'umb' }))
+      .toContain(`/jobs/${jobId}`);
+  });
+
+  it('falls back to the generic CV intent when the job id is not a UUID', () => {
+    expect(talentCvForJobPanfiloMessage({ jobId: 'not-a-job', jobTitle: 'X', language: 'pt' }))
+      .toBe(talentCvPanfiloMessage('pt'));
+  });
+
+  it('asks Panfilo to replace differing content, not accumulate the old CV', () => {
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'pt' }))
+      .toMatch(/substitui/);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
+      .toMatch(/replace/i);
+  });
+
+  it('asks Panfilo to suggest the international CV model for that job', () => {
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'pt' }))
+      .toMatch(/modelo internacional|Europass/);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
+      .toMatch(/international model|Europass/i);
+    expect(talentCvPanfiloMessage('pt')).toMatch(/modelo internacional|Europass/);
+  });
+
+  it('is handed to the Painel de Viagem from the job detail page', () => {
+    expect(readSource('src/pages/JobsPage.tsx')).toContain('talentCvForJobPanfiloMessage(');
+    expect(readSource('src/pages/JobsPage.tsx')).toContain('panfiloStartState(');
+    expect(readSource('src/pages/JobsPage.tsx')).toContain("navigate('/my-journey'");
+    expect(readSource('src/pages/JobsPage.tsx')).toContain('tpCreateCvForJob');
   });
 });
 

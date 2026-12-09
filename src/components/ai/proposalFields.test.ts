@@ -60,4 +60,17 @@ describe('what a card writes, line by line (src/components/ai/AssistantProposals
     expect(fields('create_or_update_task', { title: 'Traduzir o diploma' })).toEqual([]);
     expect(fields('drop_everything', { title: 'x' })).toEqual([]);
   });
+
+  it('draws the Professional Profile save as a table of every change the member confirms', () => {
+    expect(fields('save_talent_profile', {
+      changes: [
+        { section: 'Pessoal', field: 'Título', value: 'Enfermeira' },
+        { section: 'Competências', field: 'Lista', value: 'Cuidados' },
+      ],
+      profile: { headline: 'Enfermeira' },
+    })).toEqual([
+      ['Pessoal · Título', 'Enfermeira'],
+      ['Competências · Lista', 'Cuidados'],
+    ]);
+  });
 });

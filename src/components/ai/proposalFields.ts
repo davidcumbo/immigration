@@ -144,8 +144,26 @@ const FIELDS: Readonly<Record<string, ReadonlyArray<readonly [key: string, label
   ],
 };
 
+/** Confirmation-card rows for save_talent_profile — a table of every section/field the member agrees to. */
+function talentCvChangeRows(args: Readonly<Record<string, unknown>>): Array<[string, string]> {
+  if (!Array.isArray(args.changes)) return [];
+  const rows: Array<[string, string]> = [];
+  for (const entry of args.changes.slice(0, 40)) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const row = entry as Record<string, unknown>;
+    if (typeof row.section !== 'string' || typeof row.field !== 'string' || typeof row.value !== 'string') continue;
+    const sectionLabel = row.section.trim();
+    const fieldLabel = row.field.trim();
+    const shown = row.value.trim();
+    if (!sectionLabel || !fieldLabel || !shown) continue;
+    rows.push([`${sectionLabel} · ${fieldLabel}`, shown]);
+  }
+  return rows;
+}
+
 /** The lines of a card: [label, value], each a field its change writes. */
 export function proposalFields(tool: string, args: Readonly<Record<string, unknown>>, t: Translate, language: string): Array<[string, string]> {
+  if (tool === 'save_talent_profile') return talentCvChangeRows(args);
   return (FIELDS[tool] ?? []).flatMap(([key, label, show]): Array<[string, string]> => {
     const value = key in args ? show(args[key], args, t, language) : null;
     return value ? [[t(label), value]] : [];

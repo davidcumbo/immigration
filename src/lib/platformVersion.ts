@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Panfilo full travel process'
-      : lang === 'fr' ? 'Panfilo full travel process'
-        : lang === 'es' ? 'Panfilo full travel process'
-          : 'Panfilo full travel process';
+    lang === 'pt' ? 'Panfilo Criar com IA for Professional Profile'
+      : lang === 'fr' ? 'Panfilo Criar com IA for Professional Profile'
+        : lang === 'es' ? 'Panfilo Criar com IA for Professional Profile'
+          : 'Panfilo Criar com IA for Professional Profile';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

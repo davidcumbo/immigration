@@ -333,7 +333,7 @@ const TOOL_NOTES_TOTAL_MAX_CHARS = 3_000;
  * the budget): their notes only say they ran — the member's profile is not kept a second time. The
  * quotes specialists sent change and expire: they are read again, never carried forward.
  */
-const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_profile_visits", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary", "get_quote_requests"]);
+const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_profile_visits", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary", "get_quote_requests", "get_talent_profile", "get_open_job", "list_cv_types", "suggest_cv_type"]);
 
 /**
  * Where a right id comes from, for the model, when a write tool did not find the one it sent: the tool's

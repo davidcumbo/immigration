@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award, Briefcase, Check, ChevronLeft, ChevronRight, Cloud, CloudOff, Copy, Eye, EyeOff, FileText, Globe, GraduationCap,
   IdCard, Languages, Loader2, Lock, Palette, Plane, RefreshCw, Sparkles, Trash2, UserRound, Users, Wrench, Heart, Smile, Info,
@@ -29,6 +29,7 @@ import { LIST_SECTIONS, meaningful, profileStrength, STRENGTH_PARTS, type ListSe
 import { profileIssues, savableSections } from '../talentProfile/validate';
 import '../talentProfile/cv.css';
 import { siteUrl } from '../lib/platform';
+import { panfiloStartState, talentCvPanfiloMessage } from '../lib/panfiloLaunch';
 
 /**
  * immitrip.com/jobs/profile — the member's Professional Profile ("Perfil Profissional"): one
@@ -74,11 +75,17 @@ export function TalentProfilePage() {
   const { t, language } = useLanguage();
   const { user, profile: social } = useAuth() as { user: { id: string; email?: string } | null; profile: { avatar_url?: string | null } | null };
   const location = useLocation();
+  const navigate = useNavigate();
   const [state, setState] = useState<PageState>({ status: 'loading' });
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [prefilled, setPrefilled] = useState<string[]>([]);
   const loads = useRef(0);
+
+  /** Opens Panfilo.ai with the CV request already sending — same path as Destinos / Home. */
+  const createWithAi = useCallback(() => {
+    navigate('/my-journey', { state: panfiloStartState(talentCvPanfiloMessage(language)) });
+  }, [language, navigate]);
 
   // A job the member came from to apply ("Create your profile before applying"), to send them back.
   const returnJob = useMemo(() => {
@@ -162,11 +169,17 @@ export function TalentProfilePage() {
           desc={t('tpEmptyDesc')}
           action={(
             <div className="flex flex-col items-center gap-3">
+              <button type="button" onClick={createWithAi} data-guide="talent-create-ai"
+                className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-black text-black hover:bg-accent-hover">
+                <Sparkles size={16} aria-hidden="true" />
+                {t('tpCreateWithAi')}
+              </button>
               <button type="button" onClick={() => void create()} disabled={creating} data-guide="talent-create"
-                className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-black text-black hover:bg-accent-hover disabled:opacity-60">
-                {creating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-6 py-3 font-bold text-foreground hover:bg-surface disabled:opacity-60">
+                {creating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <IdCard size={16} aria-hidden="true" />}
                 {t('tpCreate')}
               </button>
+              <p className="max-w-sm text-center text-xs text-muted-foreground">{t('tpCreateWithAiHint')}</p>
               <p className="max-w-sm text-center text-xs text-muted-foreground">{t('tpCreatePrefillNote')}</p>
               <p className="max-w-sm text-center text-xs text-muted-foreground">{t('tpCreateDiscoverableNote')}</p>
               {createError && <p role="alert" className="text-sm font-semibold text-error">{createError}</p>}
@@ -179,15 +192,16 @@ export function TalentProfilePage() {
   return (
     <Editor key={state.key} initial={state.profile} himmihAvatar={social?.avatar_url ?? null} accountEmail={user?.email ?? null}
       prefilled={prefilled} onDismissPrefill={() => setPrefilled([])} onReload={() => void load()} onDelete={() => void remove()}
-      header={header} returnJob={returnJob} />
+      header={header} returnJob={returnJob} onCreateWithAi={createWithAi} />
   );
 }
 
 // ── Editor ────────────────────────────────────────────────────────────────────────────────
 
-function Editor({ initial, himmihAvatar, accountEmail, prefilled, onDismissPrefill, onReload, onDelete, header, returnJob }: {
+function Editor({ initial, himmihAvatar, accountEmail, prefilled, onDismissPrefill, onReload, onDelete, header, returnJob, onCreateWithAi }: {
   initial: TalentProfile; himmihAvatar: string | null; accountEmail: string | null; prefilled: string[];
   onDismissPrefill(): void; onReload(): void; onDelete(): void; header: ReactNode; returnJob: string | null;
+  onCreateWithAi(): void;
 }) {
   const { t } = useLanguage();
   const { labels, locale } = useCvLabels();
@@ -304,6 +318,10 @@ function Editor({ initial, himmihAvatar, accountEmail, prefilled, onDismissPrefi
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SaveIndicator status={status} error={saveError} onRetry={() => void autosave.current?.flush()} onReload={onReload} />
         <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={onCreateWithAi} data-guide="talent-create-ai"
+            className="hidden h-10 items-center gap-2 rounded-full border border-border bg-surface-2 px-4 text-sm font-bold text-foreground hover:bg-surface lg:inline-flex">
+            <Sparkles size={15} aria-hidden="true" />{t('tpCreateWithAi')}
+          </button>
           {returnJob && (
             <Link to={`/jobs/${returnJob}`} className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-sm font-black text-black hover:bg-accent-hover">
               <Briefcase size={15} aria-hidden="true" />{t('tpBackToJob')}
@@ -321,10 +339,16 @@ function Editor({ initial, himmihAvatar, accountEmail, prefilled, onDismissPrefi
       )}
 
       {/* A wrapper, not a class on the control: surface.css is unlayered, so `lg:hidden` beside
-          `.ui-segmented` would lose to its display rule. */}
-      <div className="mb-4 lg:hidden">
-        <UiSegmented<'edit' | 'preview'> options={['edit', 'preview']} value={view} onChange={setView}
-          renderLabel={(value) => (value === 'edit' ? t('tpEditTab') : t('tpPreviewTab'))} />
+          `.ui-segmented` would lose to its display rule. "Criar com IA" sits beside Pré-visualizar. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2 lg:hidden">
+        <div className="min-w-0 flex-1">
+          <UiSegmented<'edit' | 'preview'> options={['edit', 'preview']} value={view} onChange={setView}
+            renderLabel={(value) => (value === 'edit' ? t('tpEditTab') : t('tpPreviewTab'))} />
+        </div>
+        <button type="button" onClick={onCreateWithAi} data-guide="talent-create-ai"
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 text-sm font-bold text-foreground hover:bg-surface">
+          <Sparkles size={14} aria-hidden="true" />{t('tpCreateWithAi')}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">

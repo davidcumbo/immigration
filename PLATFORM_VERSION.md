@@ -2,12 +2,41 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.391** |
-| **Name** | **Unread counters only — session pulse off badges** |
+| **Version** | **1.0.396** |
+| **Name** | **Panfilo knows international CV models (Europass, US, JP, …)** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.396 — Panfilo knows international CV models (Europass, US, JP, …)
+
+- International models for workers, emigrants and students: Europass, American, Canadian, Brazilian, British, French, German, Iberian, Russian, Chinese, Japanese, Korean, Indian, Australian, Gulf, African, Nordic, Swiss, Italian, student, academic
+- `list_cv_types` / `suggest_cv_type` return the model + conventions (photo, length, privacy) and map to a HIMMIH visual style (panel@21 / discovery@18)
+
+## 1.0.395 — Panfilo suggests CV type for the job
+
+- Catalogue of content approaches (chronological, functional, combination, academic, executive) + all offered visual styles
+- Tools `list_cv_types` / `suggest_cv_type` — Panfilo proposes the type for a vacancy, then applies `template_id` after the member agrees (panel@20 / discovery@17)
+
+## 1.0.394 — New CV replaces differing Professional Profile content
+
+- Creating / adapting a CV with Panfilo uses `save_talent_profile` mode `new_cv` by default
+- Fields and list sections sent fully replace the previous ones (old different items are removed, not accumulated)
+- Launch messages and panel@19 / discovery@16 tell Panfilo to substitute, not stack
+
+## 1.0.393 — Panfilo CV tailored to a job vacancy
+
+- Job detail "Criar CV para esta vaga" opens Panfilo.ai naming that HIMMIH Talent job
+- New tool get_open_job loads requirements; Panfilo crosses them with the member’s profile and asks only what is still missing (panel@18)
+- Keeps 1.0.392: CV from /jobs/profile or from chat via get_talent_profile / save_talent_profile
+
+## 1.0.392 — Panfilo Criar com IA for Professional Profile
+
+- "Criar com IA" on /jobs/profile opens Panfilo.ai with an auto-sent CV request
+- New tools get_talent_profile / save_talent_profile write the same structured CV as the editor (confirmation table + link back)
+- Prefill from account profile; contacts stay member-typed; scales on existing per-user AI Durable Object + tool rate limits
+- CV can also start entirely from the Panfilo chat (panel@17 / discovery@14) — no need to open /jobs/profile first
 
 ## 1.0.391 — Unread counters only — session pulse off badges
 

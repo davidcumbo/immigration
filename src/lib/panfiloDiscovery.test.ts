@@ -52,6 +52,8 @@ describe('discovery prompt', () => {
     expect(prompt).toContain('O QUE FAZEMOS JUNTOS');
     expect(prompt).toContain('Modo PANFILO.ai');
     expect(prompt).toContain('fazes parte desta plataforma');
+    expect(prompt).toContain('Perfil Profissional (CV)');
+    expect(prompt).toContain('nesta conversa');
   });
 
   it('records the understanding check from the conversation, in any language', () => {
