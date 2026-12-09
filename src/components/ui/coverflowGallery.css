@@ -248,9 +248,9 @@
   min-height: 100dvh;
 }
 /*
- * Black top of the feed — wraps the mode bar at full sheet width.
- * Sticky under the safe area; hides while scrolling, returns when idle
- * (`.home-feed-sheet-top--away` from useScrollIdleVisibility).
+ * Sticky chrome host for the mode bar (hides mid-scroll via
+ * `.home-feed-sheet-top--away`). No rounded card silhouette here — that plate
+ * followed the bar while scrolling; curve stays on `.home-feed-sheet` only.
  */
 :is(#root, body) .home-feed-sheet-top {
   position: sticky;
@@ -262,7 +262,7 @@
   box-sizing: border-box;
   border: 0;
   background: var(--color-background, #000);
-  border-radius: var(--home-sheet-radius) var(--home-sheet-radius) 0 0;
+  border-radius: 0;
   overflow: visible;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;

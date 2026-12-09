@@ -31,7 +31,7 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // Destinos country peek: stories behind, feed sheet overlapping with a rounded top.
   stage: 'home-feed-stage',
   sheet: 'home-feed-sheet',
-  // Sticky black top — full sheet width, post-card radius; hides mid-scroll, returns on idle.
+  // Sticky host for the mode bar (no card radius — that plate followed while scrolling).
   sheetTop: 'home-feed-sheet-top',
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
   // pt-0: continuous black feed under the bar.

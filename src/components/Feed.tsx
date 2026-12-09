@@ -574,7 +574,7 @@ export function Feed() {
       >
       <StoriesCoverflow />
       <div className={HOME_FEED_LAYOUT.sheet}>
-      {/* Black top + mode bar: post-card radius, full sheet width; away while scrolling. */}
+      {/* Sticky mode-bar host (no card radius); away while scrolling. */}
       <div
         ref={sheetTopRef}
         className={cn(
