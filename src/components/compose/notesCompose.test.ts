@@ -4,6 +4,7 @@ import {
   COMPOSE_EDITOR_COLORS,
   DEFAULT_COMPOSE_EDITOR_COLOR_ID,
   composeEditorColor,
+  composeEditorColorIdForDocument,
   isComposeEditorColorId,
 } from '../../lib/composeEditorColors';
 
@@ -22,6 +23,13 @@ describe('Notes-style publication composer', () => {
     expect(composeEditorColor('pink').bg).toBe('#F5A8C8');
     expect(isComposeEditorColorId('blue')).toBe(true);
     expect(isComposeEditorColorId('nope')).toBe(false);
+    const root = { dataset: {} as DOMStringMap } as HTMLElement;
+    root.dataset.theme = 'dark';
+    expect(composeEditorColorIdForDocument(root)).toBe('blue');
+    root.dataset.theme = 'light';
+    expect(composeEditorColorIdForDocument(root)).toBe('gray');
+    root.dataset.mode = 'pink';
+    expect(composeEditorColorIdForDocument(root)).toBe('pink');
   });
 
   it('is a full /compose page with Notes chrome, not a portal modal', () => {

@@ -15,8 +15,11 @@
   background: var(--notes-bg, #000);
   /* Immersive: own safe-area padding; platform chrome is hidden on this route. */
   padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  /* Keyboard inset via --notes-kb from visualViewport (0 when the soft keyboard is down). */
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--notes-kb, 0px));
   overflow: hidden;
+  /* Notes yellow caret on the writing surface. */
+  caret-color: #ffd60a;
 }
 
 :is(#root, body) .notes-compose-top {
@@ -113,6 +116,7 @@
   min-height: 50dvh;
   outline: none;
   color: inherit;
+  caret-color: #ffd60a;
   font-size: 1.125rem;
   line-height: 1.45;
   font-weight: 600;
@@ -127,7 +131,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: env(safe-area-inset-bottom, 0px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--notes-kb, 0px));
   z-index: 30;
   display: flex;
   align-items: center;
@@ -249,7 +253,7 @@
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--notes-kb, 0px) + 64px);
   z-index: 35;
   border-radius: 16px;
   overflow: hidden;

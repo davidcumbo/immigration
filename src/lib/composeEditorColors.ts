@@ -43,3 +43,13 @@ export function composeEditorColor(id: string | null | undefined): ComposeEditor
 export function isComposeEditorColorId(value: unknown): value is ComposeEditorColorId {
   return typeof value === 'string' && COMPOSE_EDITOR_COLORS.some((c) => c.id === value);
 }
+
+/**
+ * Opening fill for `/compose` from the active look (⋯ can still change it):
+ * Escuro/mono → loaded blue, Claro → white-gray, Rosa → pink.
+ */
+export function composeEditorColorIdForDocument(root: HTMLElement = document.documentElement): ComposeEditorColorId {
+  if (root.dataset.mode === 'pink') return 'pink';
+  if (root.dataset.theme === 'light') return 'gray';
+  return 'blue';
+}

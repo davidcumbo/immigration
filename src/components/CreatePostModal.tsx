@@ -35,8 +35,8 @@ import { useVoiceNoteRecorder } from '../hooks/useVoiceNoteRecorder';
 import { VoiceNoteComposer } from './voice/VoiceNoteComposer';
 import {
   COMPOSE_EDITOR_COLORS,
-  DEFAULT_COMPOSE_EDITOR_COLOR_ID,
   composeEditorColor,
+  composeEditorColorIdForDocument,
   type ComposeEditorColorId,
 } from '../lib/composeEditorColors';
 import './compose/notesCompose.css';
@@ -65,11 +65,14 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const queryClient = useQueryClient();
 
   const [step, setStep] = useState<ComposeStep>('write');
-  const [editorColorId, setEditorColorId] = useState<ComposeEditorColorId>(DEFAULT_COMPOSE_EDITOR_COLOR_ID);
+  const [editorColorId, setEditorColorId] = useState<ComposeEditorColorId>(() => (
+    typeof document !== 'undefined' ? composeEditorColorIdForDocument() : 'blue'
+  ));
   const editorColor = useMemo(() => composeEditorColor(editorColorId), [editorColorId]);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showFormatBar, setShowFormatBar] = useState(false);
   const [showTypeMenu, setShowTypeMenu] = useState(false);
+  const [keyboardInset, setKeyboardInset] = useState(0);
 
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [newPostContent, setNewPostContent] = useState('');
@@ -126,6 +129,23 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   useEffect(() => {
     setEditor(null);
   }, [postType]);
+
+  // Soft-keyboard inset so the floating dock sits on top of the keys (Notes).
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () => {
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setKeyboardInset(inset > 40 ? inset : 0);
+    };
+    sync();
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    return () => {
+      vv.removeEventListener('resize', sync);
+      vv.removeEventListener('scroll', sync);
+    };
+  }, []);
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -562,6 +582,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         ['--notes-bg' as string]: editorColor.bg,
         ['--notes-fg' as string]: editorColor.fg,
         ['--notes-muted' as string]: editorColor.muted,
+        ['--notes-kb' as string]: `${keyboardInset}px`,
         background: editorColor.bg,
         color: editorColor.fg,
       }}
@@ -597,7 +618,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               <MoreHorizontal size={18} strokeWidth={2} />
             </button>
           </div>
-          {step === 'write' && (
+          {step === 'write' && (keyboardInset > 0 || canFinishWrite) && (
             <button
               type="button"
               className="notes-compose-check"
@@ -776,75 +797,66 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               />
             )}
 
-            <div className="mt-6 rounded-[14px] bg-white/8">
-              <button
-                type="button"
-                onClick={() => setShowArticlePicker((open) => !open)}
-                aria-expanded={showArticlePicker}
-                className="w-full flex items-center justify-between gap-3 p-2.5 sm:p-4 text-left"
-              >
-                <span className="flex items-center gap-2 min-w-0 text-sm font-semibold opacity-80">
-                  <Link2 size={14} className="shrink-0" />
-                  <span className="truncate">{t('postReferenceLabel') || 'Referenciar um artigo'}</span>
-                  {referencedArticle && (
-                    <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0 truncate max-w-[140px]">
-                      {referencedArticle.title}
-                    </span>
-                  )}
-                </span>
-                <ChevronDown size={16} className={cn('shrink-0 opacity-70 transition-transform', showArticlePicker && 'rotate-180')} />
-              </button>
-              {showArticlePicker && (
-                <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
-                  {referencedArticle ? (
-                    <div className="flex items-center justify-between gap-2 rounded-[14px] bg-black/20 px-3 py-2">
-                      <span className="flex items-center gap-2 min-w-0 text-sm font-semibold">
-                        <BookOpen size={14} className="shrink-0" />
-                        <span className="truncate">{referencedArticle.title}</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setReferencedArticle(null)}
-                        aria-label={t('remove') || 'Remover'}
-                        className="shrink-0 opacity-70"
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex items-center gap-2 rounded-[14px] bg-black/20 px-3 py-1">
-                        <Search size={14} className="opacity-60 shrink-0" />
-                        <input
-                          type="text"
-                          placeholder={t('searchArticlesPlaceholder') || 'Pesquisar artigo pelo título...'}
-                          value={articleQuery}
-                          onChange={(e) => setArticleQuery(e.target.value)}
-                          className="w-full bg-transparent border-none text-sm focus:outline-none"
-                          style={{ color: editorColor.fg }}
-                        />
-                        {articleSearchLoading && <Loader2 size={14} className="animate-spin opacity-60 shrink-0" />}
-                      </div>
-                      {articleResults.length > 0 && (
-                        <div className="mt-2 max-h-[160px] overflow-y-auto space-y-0.5">
-                          {articleResults.map((article) => (
-                            <button
-                              key={article.id}
-                              type="button"
-                              onClick={() => { setReferencedArticle(article); setArticleQuery(''); }}
-                              className="w-full flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold"
-                            >
-                              <BookOpen size={13} className="shrink-0" />
-                              <span className="truncate">{article.title}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  )}
+            {/* Article attach stays behind the paperclip — keeps the writing canvas Notes-clean. */}
+            {showArticlePicker && (
+              <div className="mt-6 rounded-[14px] bg-white/8 p-2.5 sm:p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-sm font-semibold opacity-80">
+                    <Link2 size={14} />
+                    {t('postReferenceLabel') || 'Referenciar um artigo'}
+                  </span>
+                  <button type="button" aria-label={t('close') || 'Fechar'} onClick={() => setShowArticlePicker(false)}>
+                    <X size={14} className="opacity-70" />
+                  </button>
                 </div>
-              )}
-            </div>
+                {referencedArticle ? (
+                  <div className="flex items-center justify-between gap-2 rounded-[14px] bg-black/20 px-3 py-2">
+                    <span className="flex items-center gap-2 min-w-0 text-sm font-semibold">
+                      <BookOpen size={14} className="shrink-0" />
+                      <span className="truncate">{referencedArticle.title}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setReferencedArticle(null)}
+                      aria-label={t('remove') || 'Remover'}
+                      className="shrink-0 opacity-70"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2 rounded-[14px] bg-black/20 px-3 py-1">
+                      <Search size={14} className="opacity-60 shrink-0" />
+                      <input
+                        type="text"
+                        placeholder={t('searchArticlesPlaceholder') || 'Pesquisar artigo pelo título...'}
+                        value={articleQuery}
+                        onChange={(e) => setArticleQuery(e.target.value)}
+                        className="w-full bg-transparent border-none text-sm focus:outline-none"
+                        style={{ color: editorColor.fg }}
+                      />
+                      {articleSearchLoading && <Loader2 size={14} className="animate-spin opacity-60 shrink-0" />}
+                    </div>
+                    {articleResults.length > 0 && (
+                      <div className="max-h-[160px] overflow-y-auto space-y-0.5">
+                        {articleResults.map((article) => (
+                          <button
+                            key={article.id}
+                            type="button"
+                            onClick={() => { setReferencedArticle(article); setArticleQuery(''); setShowArticlePicker(false); }}
+                            className="w-full flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold"
+                          >
+                            <BookOpen size={13} className="shrink-0" />
+                            <span className="truncate">{article.title}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
           </>
         ) : (
           <div className="space-y-4">
@@ -912,39 +924,45 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
       {step === 'write' && (
         <footer className="notes-compose-dock">
+          {/* Idle Notes dock = checklist + paperclip + markup; keyboard/Aa expands the ribbon. */}
           <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
-            <button
-              type="button"
-              aria-pressed={showFormatBar}
-              title={t('editorText') || 'Aa'}
-              aria-label={t('editorText') || 'Aa'}
-              onClick={() => { setShowFormatBar((o) => !o); setShowMoreMenu(false); setShowTypeMenu(false); }}
-            >
-              <Type size={18} />
-            </button>
+            {(showFormatBar || keyboardInset > 0) && (
+              <button
+                type="button"
+                aria-pressed={showFormatBar}
+                title={t('editorText') || 'Aa'}
+                aria-label={t('editorText') || 'Aa'}
+                onClick={() => { setShowFormatBar((o) => !o); setShowMoreMenu(false); setShowTypeMenu(false); }}
+              >
+                <Type size={18} />
+              </button>
+            )}
             <button
               type="button"
               title={t('bulletList') || 'Lista'}
               aria-label={t('bulletList') || 'Lista'}
-              disabled={!editor}
+              disabled={!editor && postType === 'image'}
               onClick={() => editor?.chain().focus().toggleBulletList().run()}
             >
               <ListChecks size={18} />
             </button>
-            <button
-              type="button"
-              title={t('insertTable') || 'Tabela'}
-              aria-label={t('insertTable') || 'Tabela'}
-              disabled={!editor}
-              onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}
-            >
-              <TableIcon size={18} />
-            </button>
+            {(showFormatBar || keyboardInset > 0) && (
+              <button
+                type="button"
+                title={t('insertTable') || 'Tabela'}
+                aria-label={t('insertTable') || 'Tabela'}
+                disabled={!editor}
+                onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}
+              >
+                <TableIcon size={18} />
+              </button>
+            )}
             <button
               type="button"
               title={t('postReferenceLabel') || 'Anexar'}
               aria-label={t('postReferenceLabel') || 'Anexar'}
-              onClick={() => { setShowArticlePicker(true); setShowMoreMenu(false); }}
+              aria-pressed={showArticlePicker}
+              onClick={() => { setShowArticlePicker((o) => !o); setShowMoreMenu(false); setShowFormatBar(false); }}
             >
               <Paperclip size={18} />
             </button>
@@ -953,7 +971,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               title="Aa"
               aria-label="Aa"
               aria-pressed={showFormatBar}
-              onClick={() => { setShowFormatBar((o) => !o); setShowMoreMenu(false); }}
+              onClick={() => { setShowFormatBar((o) => !o); setShowMoreMenu(false); setShowTypeMenu(false); }}
             >
               <ALargeSmall size={18} />
             </button>
