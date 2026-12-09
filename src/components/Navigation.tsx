@@ -634,6 +634,8 @@ interface RailItem {
   onClick?: () => void;
   onPointerDown?: () => void;
   count?: boolean;
+  /** Precomputed unread total for the digit badge (More row). */
+  unreadCount?: number;
   isActive?: boolean;
 }
 
@@ -882,9 +884,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       )}
                     />
                     <UnreadBadge
-                      count={'unreadCount' in item && typeof item.unreadCount === 'number' && item.unreadCount > 0
-                        ? item.unreadCount
-                        : null}
+                      count={item.unreadCount && item.unreadCount > 0 ? item.unreadCount : null}
                       showDot={!!item.count}
                       className="-top-1 -right-1"
                     />
