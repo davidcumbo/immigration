@@ -17,6 +17,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Mentoring screen-share (`TrackVideo`) width-first contain (not inset fill + object-contain)
 - Feed `ReflectivePhoto` + Shorts `PublishBar` thumb: width-first contain (not fill+contain)
 - Legacy `.imsg-bubble img`: width/height auto + contain (not max-only + cover)
+- Image cropper preview: pixel cover box via ResizeObserver (not dual-% only)
 
 ## 1.0.407 — Panfilo CV: no profile-loading narration
 
