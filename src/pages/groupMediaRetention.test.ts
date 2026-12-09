@@ -13,6 +13,7 @@ import { readSource } from '../test/readSource';
  * and still asks for the lifetime the owner chose. See docs/story-media-lifecycle.md.
  */
 const CHAT = readSource('src/pages/ChatGroupPage.tsx');
+const LAZY = readSource('src/components/chat/ChatLazyImage.tsx');
 const WORKER = readSource('worker/index.ts');
 
 describe('group chat media retention', () => {
@@ -33,10 +34,8 @@ describe('group chat media retention', () => {
   it('survives the photo outliving its message, since it will', () => {
     // The row stays for as long as its topic; the object is gone at 30 days.
     // ChatLazyImage owns the broken-object fallback (manual download path).
-    const lazy = readSource('src/components/chat/ChatLazyImage.tsx');
     expect(CHAT).toContain('ChatLazyImage');
-    expect(lazy).toContain('setExpired(true)');
-    expect(lazy).toContain("t('groupImageExpired')");
+    expect(LAZY).toContain('setExpired(true)');
+    expect(LAZY).toContain("t('groupImageExpired')");
   });
 });
-
