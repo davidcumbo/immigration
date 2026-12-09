@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.422** |
-| **Name** | **Panfilo — vacancy UUID off the CV-for-job bubble** |
+| **Version** | **1.0.423** |
+| **Name** | **Feed — stable open (rails freeze + load-more observer)** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.423 — Feed — stable open (rails freeze + load-more observer)
+
+- Cap how long first-page discovery slots stay undecided (600ms); late rails land below
+- Load-more IntersectionObserver no longer rebinds on every `activeLoadMore` identity
+- One quiet continue after a fetch ends if the sentinel is still on screen
 
 ## 1.0.422 — Panfilo — vacancy UUID off the CV-for-job bubble
 
