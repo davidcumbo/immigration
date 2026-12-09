@@ -15,10 +15,11 @@ describe('Messages opens at the newest message', () => {
     expect(page).not.toMatch(/node\.scrollTop\s*=\s*saved/);
   });
 
-  it('pins the message column to the bottom on open and on new messages', () => {
+  it('pins the message column to the bottom on open, then only while near the end', () => {
     expect(page).toContain('pinNewestOnOpenRef');
     expect(page).toContain('pinNewestOnOpenRef.current = true');
     expect(page).toContain('node.scrollTop = node.scrollHeight');
+    expect(page).toContain('scrollHeight - node.scrollTop - node.clientHeight > slack');
     // Prefixed history still suppresses one auto-scroll run.
     expect(page).toContain('suppressAutoScrollRef.current = true');
   });

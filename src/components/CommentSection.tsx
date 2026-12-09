@@ -893,21 +893,24 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     commentLikesTable, commentDislikesTable, resourceColumn, resourceType, postId,
   ]);
 
-  // Scroll the mentioned comment into view once it is in the DOM.
+  // Scroll the mentioned comment into view once — not on every comments identity
+  // growth (that re-smooth-scrolled while pages loaded and shook the sheet).
   useEffect(() => {
     if (!highlightedCommentId || loading) return;
     const root = listRef.current;
     if (!root) return;
     const node = root.querySelector(`[data-comment-id="${highlightedCommentId}"]`);
     if (!(node instanceof HTMLElement)) return;
-    node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    node.scrollIntoView({ block: 'center', behavior: 'auto' });
     const clear = window.setTimeout(() => setHighlightedCommentId(null), 3200);
     return () => window.clearTimeout(clear);
-  }, [highlightedCommentId, loading, comments]);
+  }, [highlightedCommentId, loading]);
 
   // Next page when the list sentinel enters the sheet's scrollport. Do not rebind
-  // on comments.length — that remounted the observer after every page and chained
-  // loads while the sentinel stayed in range (same open thrash as topic chat).
+  // on comments.length or loadingMore flips — that remounted the observer after
+  // every page and chained loads while the sentinel stayed in range.
+  const loadPageRef = useRef(loadPage);
+  loadPageRef.current = loadPage;
   useEffect(() => {
     const root = listRef.current;
     const sentinel = sentinelRef.current;
@@ -918,13 +921,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
-        void loadPage(requestId, 'more');
+        if (loadingMoreRef.current) return;
+        void loadPageRef.current(requestId, 'more');
       },
       { root, rootMargin: '160px' },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, loading, loadingMore, loadPage]);
+  }, [hasMore, loading]);
 
   /**
    * Hybrid create: the comment appears the instant it's submitted, and the

@@ -73,9 +73,11 @@ export function ProfileStorySequence({
     [stories, authorName, authorAvatar],
   );
 
+  const askedAtLength = useRef(0);
   const askMore = () => {
     if (!hasMore || !onNeedMore || asking.current) return;
     asking.current = true;
+    askedAtLength.current = stories.length;
     onNeedMore();
   };
 
@@ -96,9 +98,11 @@ export function ProfileStorySequence({
     el.scrollBy({ left: direction * sequenceScrollStep(el), behavior: 'smooth' });
   };
 
-  // A finished fetch clears the latch so the next slide can ask again.
+  // Clear the ask latch only after the strip actually grew — clearing on every
+  // length tick while a fetch was in flight re-armed askMore and burst pages open.
   useEffect(() => {
-    asking.current = false;
+    if (stories.length > askedAtLength.current) asking.current = false;
+    if (!hasMore) asking.current = false;
   }, [stories.length, hasMore]);
 
   // Near the end of the open viewer — fetch the next page before the reader runs out.
@@ -109,18 +113,15 @@ export function ProfileStorySequence({
   }, [openId, stories, hasMore, onNeedMore]);
 
   // Keep the desktop side arrows honest as the strip grows or the window resizes.
-  // When the first page fits without overflow (smaller thumbs), also ask for the
-  // next page so the rest of the sequence is on the strip without a dead-end scroll.
+  // One ask when the first page fits without overflow — ResizeObserver only
+  // updates arrows (asking from every resize cascaded pages on open).
   useEffect(() => {
     updateNav();
     const el = trackRef.current;
     if (!el) return;
     if (hasMore && sequenceTrackNeedsMore(el)) askMore();
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      updateNav();
-      if (hasMore && sequenceTrackNeedsMore(el)) askMore();
-    });
+    const observer = new ResizeObserver(() => { updateNav(); });
     observer.observe(el);
     return () => observer.disconnect();
   }, [stories.length, hasMore, onNeedMore]);

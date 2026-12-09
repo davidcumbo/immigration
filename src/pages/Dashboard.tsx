@@ -129,10 +129,23 @@ export function Dashboard() {
     }
   }, [showChat, user?.id, adminId]);
 
-  // The newest message stays in view: the log scrolls, never the page (a page opens at its top).
+  // Pin hard when the support chat opens; after that only follow near the end
+  // so a realtime append does not yank a reader who scrolled up.
+  const pinSupportOnOpenRef = useRef(false);
+  useEffect(() => {
+    if (showChat) pinSupportOnOpenRef.current = true;
+  }, [showChat]);
   useEffect(() => {
     const log = chatLogRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    if (!log) return;
+    if (pinSupportOnOpenRef.current) {
+      pinSupportOnOpenRef.current = false;
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
+    const slack = 48;
+    if (log.scrollHeight - log.scrollTop - log.clientHeight > slack) return;
+    log.scrollTop = log.scrollHeight;
   }, [messages, showChat, loadingMessages]);
 
   const fetchMessages = async () => {

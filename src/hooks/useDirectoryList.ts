@@ -92,9 +92,9 @@ export function useDirectoryList<T extends { id: string }>({
     },
     getNextPageParam: (lastPage: DirectoryPage<T>) => lastPage.next ?? undefined,
     maxPages: INFINITE_QUERY_MAX_PAGES.directory,
-    // A new search or filter keeps the cards on screen until its answer is there, instead of
-    // blanking the directory to a skeleton at every word typed.
-    placeholderData: keepPreviousData,
+    // Keep cards while the debounced SEARCH TEXT is catching up — but not when the
+    // browse/filter identity changes (that flashed the previous entity set on open).
+    placeholderData: searching ? keepPreviousData : undefined,
     enabled,
   });
 

@@ -118,7 +118,8 @@ export function RouteScrollRestoration() {
         stableFrames = 0;
         lastHeight = height;
       }
-      if (frame < 20 && stableFrames < 3) requestId = requestAnimationFrame(restore);
+      // Tight ceiling — a long chase while Home/Profile grow still reads as thrash.
+      if (frame < 12 && stableFrames < 2) requestId = requestAnimationFrame(restore);
     };
     restore();
 

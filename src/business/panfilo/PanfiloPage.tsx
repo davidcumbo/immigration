@@ -157,7 +157,18 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
   useEffect(() => () => abort.current?.abort(), []);
   // A reload (credits bought, a transfer asked for) brings the organization's allowance as it is now.
   useEffect(() => { setUsage(data.status.usage); }, [data.status.usage]);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [lines.length, sending]);
+  // Follow new lines only while the reader is near the end — otherwise a stream
+  // yank mid-read (same open/scroll thrash class as chat lists).
+  useEffect(() => {
+    const node = end.current?.parentElement;
+    if (!node) {
+      end.current?.scrollIntoView({ block: 'end' });
+      return;
+    }
+    const slack = 48;
+    if (node.scrollHeight - node.scrollTop - node.clientHeight > slack) return;
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [lines.length, sending]);
 
   const send = useCallback(async (text: string, retryOf: Line | null = null) => {
     const message = text.trim();

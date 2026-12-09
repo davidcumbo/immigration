@@ -1307,7 +1307,8 @@ export function MyJourneyPage() {
       setScrollToChat(false);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [scrollToChat, isDiscoveryChatOpen, activeTab, discoveryMessages.length]);
+    // Seat once on the flag — not on every discoveryMessages.length growth.
+  }, [scrollToChat, isDiscoveryChatOpen, activeTab]);
 
   // Modo PANFILO.ai: a notification's link (?pedido=<id>) or a directory's empty state (?panfilo=1) opens
   // Panfilo.ai once the stored conversation has been read, and the flags leave the address. They are

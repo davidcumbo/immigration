@@ -136,23 +136,42 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
     [linkedStory, posts],
   );
 
-  // Intersection Observer for Infinite Scroll
+  // Infinite scroll — keep the observer on hasNextPage only. Rebinding on every
+  // isFetchingNextPage flip remounted it after each page and chained loads while
+  // the sentinel stayed on screen (same open-thrash class as Home / lists).
+  const fetchNextPageRef = useRef(fetchNextPage);
+  fetchNextPageRef.current = fetchNextPage;
+  const fetchingNextRef = useRef(isFetchingNextPage);
+  fetchingNextRef.current = isFetchingNextPage;
   useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
-          fetchNextPage();
+        if (entries[0]?.isIntersecting && !fetchingNextRef.current) {
+          void fetchNextPageRef.current();
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.1 },
     );
-
-    if (loadMoreRef.current) {
-      observer.observe(loadMoreRef.current);
-    }
-
+    observer.observe(node);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage]);
+
+  // One quiet continue when a fetch ends and the sentinel is still on screen.
+  const wasFetchingNextRef = useRef(false);
+  useEffect(() => {
+    if (isFetchingNextPage) {
+      wasFetchingNextRef.current = true;
+      return;
+    }
+    if (!wasFetchingNextRef.current || !hasNextPage) return;
+    wasFetchingNextRef.current = false;
+    const node = loadMoreRef.current;
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 200) void fetchNextPageRef.current();
+  }, [isFetchingNextPage, hasNextPage]);
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {

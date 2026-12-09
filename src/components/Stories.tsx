@@ -160,25 +160,31 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
     }
   }, []);
 
-  // Intersection Observer for infinite scroll (only in full page view)
+  // Infinite scroll (full-page admin only). Refs keep page/loading/fetch off the
+  // dependency list — rebinding on every loading/page flip remounted the observer
+  // and chained pages while the sentinel stayed on screen.
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const loadingRef = useRef(loading);
+  loadingRef.current = loading;
+  const fetchPublicityRef = useRef(fetchPublicity);
+  fetchPublicityRef.current = fetchPublicity;
   useEffect(() => {
-    if (!isFullPage) return;
+    if (!isFullPage || !hasMore) return;
+    const node = loaderRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loading) {
-          fetchPublicity(page);
+        if (entries[0]?.isIntersecting && !loadingRef.current) {
+          void fetchPublicityRef.current(pageRef.current);
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.1 },
     );
-
-    if (loaderRef.current) {
-      observer.observe(loaderRef.current);
-    }
-
+    observer.observe(node);
     return () => observer.disconnect();
-  }, [isFullPage, hasMore, loading, page]);
+  }, [isFullPage, hasMore]);
 
   const videoRef = React.useRef<HTMLVideoElement>(null);
 
@@ -336,13 +342,17 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
   const publicityScrollRef = useRef<HTMLDivElement | null>(null);
   // Snap once when the open slide changes — not in the ref callback on every commit
   // (that wrote scrollTop repeatedly and shook the viewer).
+  // Snap on the open slide id only — sortedPublicity identity churn (pagination /
+  // geolocation sort) must not rewrite scrollTop mid-view.
+  const sortedPublicityRef = useRef(sortedPublicity);
+  sortedPublicityRef.current = sortedPublicity;
   useLayoutEffect(() => {
     const el = publicityScrollRef.current;
     if (!el || !selectedPublicity) return;
-    const currentIndex = sortedPublicity.findIndex((p) => p.id === selectedPublicity.id);
+    const currentIndex = sortedPublicityRef.current.findIndex((p) => p.id === selectedPublicity.id);
     if (currentIndex < 0) return;
     el.scrollTop = currentIndex * el.clientHeight;
-  }, [selectedPublicity?.id, sortedPublicity]);
+  }, [selectedPublicity?.id]);
 
   // This is the admin's full-page publicity manager (AdminPage renders it with isFullPage).
   // The Home feed's stories gallery is StoriesCoverflow, which Feed.tsx imports directly —

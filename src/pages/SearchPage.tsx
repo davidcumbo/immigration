@@ -547,29 +547,40 @@ export function SearchPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlQuery, primaryTypes, loading]);
 
+  // Durable genre sentinel — rebinding on every revealedGenreCount remounted the
+  // observer and chained empty-genre walks on open (search thrash).
+  const revealNextGenreRef = useRef(revealNextGenre);
+  revealNextGenreRef.current = revealNextGenre;
+  const genreRevealDone = revealedGenreCount >= genreQueue.length;
   useEffect(() => {
     const node = genreSentinelRef.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
-    if (revealedGenreCount >= genreQueue.length) return undefined;
+    if (!node || genreRevealDone || typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting) void revealNextGenre();
+        if (entry?.isIntersecting) void revealNextGenreRef.current();
       },
       { root: null, rootMargin: '240px 0px', threshold: 0 },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [revealNextGenre, revealedGenreCount, genreQueue.length]);
+  }, [genreRevealDone, urlQuery]);
 
-  // Empty genre (fetched, nothing found): keep walking so scroll isn't stuck on a blank slot.
+  // Empty genre (fetched, nothing found): one quiet step so scroll isn't stuck
+  // on a blank slot — latch prevents a burst of walks in one paint.
+  const emptyGenreWalkLatched = useRef(false);
   useEffect(() => {
-    if (genreLoadLock.current || loadingType) return;
+    if (genreLoadLock.current || loadingType) {
+      emptyGenreWalkLatched.current = false;
+      return;
+    }
     if (revealedGenreCount >= genreQueue.length) return;
     const latest = genreQueue[revealedGenreCount - 1];
     if (!latest || !typeExhausted[latest]) return;
     if (resultsForType(latest).length > 0) return;
-    void revealNextGenre();
-  }, [revealedGenreCount, typeExhausted, loadingType, genreQueue, resultsForType, revealNextGenre]);
+    if (emptyGenreWalkLatched.current) return;
+    emptyGenreWalkLatched.current = true;
+    void revealNextGenreRef.current();
+  }, [revealedGenreCount, typeExhausted, loadingType, genreQueue, resultsForType]);
 
   const expandTypeSection = useCallback(async (type: SearchEntityType) => {
     const alreadyExpanded = expandedTypes.has(type);

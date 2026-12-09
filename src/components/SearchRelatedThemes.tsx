@@ -61,12 +61,12 @@ export function SearchRelatedThemes({
 
   const communityChips = communities.slice(0, RELATED_COMMUNITY_CAP);
 
+  const hasRelatedRail = relatedTopics.length > 0 || communityChips.length > 0;
   useEffect(() => {
-    if (!viewerId) return;
-    if (!relatedTopics.length && !communityChips.length) return;
+    if (!viewerId || !hasRelatedRail) return;
     markGroupTopicFeedSeen(viewerId);
     markSuggestionRailShown(viewerId, 'topics');
-  }, [viewerId, relatedTopics.length, communityChips.length]);
+  }, [viewerId, hasRelatedRail]);
 
   if (!relatedTopics.length && !communityChips.length) return null;
 

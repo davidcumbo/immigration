@@ -14,17 +14,17 @@ describe('list surfaces open without length-rebinding observers', () => {
       /IntersectionObserver\([\s\S]*?loadOlderMessagesRef[\s\S]*?\}, \[hasMoreMessages, loadingMessages, messages\.length/,
     );
     expect(page).toMatch(
-      /observer\.observe\(node\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMoreMessages, loadingMessages, selectedConv\?\.id\]/,
+      /observer\.observe\(node\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMoreMessages, selectedConv\?\.id\]/,
     );
   });
 
-  it('Notifications does not rebind older-page observer on notifications.length', () => {
+  it('Notifications does not rebind older-page observer on notifications.length or loading', () => {
     const page = readSource('src/pages/NotificationsPage.tsx');
     expect(page).not.toMatch(
       /IntersectionObserver\([\s\S]*?fetchOlderRef[\s\S]*?\}, \[filter, hasMore, loading, olderFailed, notifications\.length\]/,
     );
     expect(page).toMatch(
-      /observer\.observe\(node\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[filter, hasMore, loading, olderFailed\]/,
+      /observer\.observe\(node\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[filter, hasMore, olderFailed\]/,
     );
   });
 
@@ -34,7 +34,37 @@ describe('list surfaces open without length-rebinding observers', () => {
       /IntersectionObserver\([\s\S]*?loadPage\(requestId, 'more'\)[\s\S]*?\}, \[comments\.length, hasMore, loading, loadingMore, loadPage\]/,
     );
     expect(page).toMatch(
-      /observer\.observe\(sentinel\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMore, loading, loadingMore, loadPage\]/,
+      /observer\.observe\(sentinel\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMore, loading\]/,
+    );
+    expect(page).not.toMatch(
+      /\}, \[hasMore, loading, loadingMore, loadPage\]/,
+    );
+  });
+
+  it('Messages inbox does not rebind on conversations.length or loading', () => {
+    const page = readSource('src/pages/MessagesPage.tsx');
+    expect(page).not.toMatch(
+      /inboxLoaderRef[\s\S]*?\}, \[hasMoreInbox, loading, conversations\.length\]/,
+    );
+    expect(page).toMatch(
+      /observer\.observe\(node\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMoreInbox\]/,
+    );
+  });
+
+  it('SavedItemsGrid does not rebind on views.length', () => {
+    const page = readSource('src/components/saved/SavedItemsGrid.tsx');
+    expect(page).not.toMatch(/\}, \[hasMore, views\.length\]/);
+    expect(page).toMatch(
+      /observer\.observe\(node\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMore\]/,
+    );
+  });
+
+  it('CompanionsListSheet does not rebind on rows.length or fetch flips', () => {
+    const page = readSource('src/components/CompanionsListSheet.tsx');
+    expect(page).toContain('fetchNextPageRef');
+    expect(page).not.toMatch(/\}, \[open, hasNextPage, isFetchingNextPage, fetchNextPage, rows\.length\]/);
+    expect(page).toMatch(
+      /observer\.observe\(sentinel\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[open, hasNextPage\]/,
     );
   });
 });

@@ -812,16 +812,23 @@ export function MessagesPage({
   }, [conversationSearch, unreadOnly]);
 
   // Older inbox rows hydrate as the reader nears the end of the tray.
+  // Do not rebind on conversations.length or loading flips — those remounted
+  // the observer after every page and chained loads while the sentinel stayed on screen.
+  const inboxLoadingRef = useRef(loading);
+  inboxLoadingRef.current = loading;
   useEffect(() => {
     const node = inboxLoaderRef.current;
-    if (!node || loading || !hasMoreInbox || typeof IntersectionObserver === 'undefined') return;
+    if (!node || !hasMoreInbox || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
-      (entries) => { if (entries[0]?.isIntersecting) void loadMoreInboxRef.current(); },
+      (entries) => {
+        if (!entries[0]?.isIntersecting || inboxLoadingRef.current) return;
+        void loadMoreInboxRef.current();
+      },
       { root: node.parentElement, rootMargin: '0px 0px 240px 0px' },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMoreInbox, loading, conversations.length]);
+  }, [hasMoreInbox]);
 
   // Always the latest closure: the Realtime handler and the refresh hooks below call this
   // long after the render that created them.
@@ -1056,7 +1063,7 @@ export function MessagesPage({
   useRefreshOnVisible(reconcileInbox, { enabled: Boolean(userId), minGapMs: 30_000 });
 
   /**
-   * Keeps the newest message in view.
+   * Keeps the newest message in view while the reader is at the end.
    *
    * The suppression flag is a ref, not state, deliberately. This effect depends
    * on `messages`, and a prepend changes `messages` — so a state flag would
@@ -1064,9 +1071,9 @@ export function MessagesPage({
    * scroll to the bottom anyway, exactly the jump it is meant to prevent. A ref
    * is set before the prepend and consumed by the very run the prepend causes.
    *
-   * Opening a chat always pins to the bottom (instant). Smooth scrollIntoView
-   * on open left the reader mid-thread when a saved scroll offset had suppressed
-   * the first pin — that restore path is gone on purpose.
+   * Opening a chat always pins to the bottom (instant). After that, only follow
+   * when already near the end — otherwise a Realtime/optimistic append yanked
+   * readers who had scrolled up (open/scroll thrash).
    */
   useEffect(() => {
     if (suppressAutoScrollRef.current) {
@@ -1090,6 +1097,10 @@ export function MessagesPage({
       });
       return;
     }
+    const node = messagesContainerRef.current;
+    if (!node) return;
+    const slack = 48;
+    if (node.scrollHeight - node.scrollTop - node.clientHeight > slack) return;
     pinToNewest();
   }, [messages]);
 
@@ -1275,18 +1286,23 @@ export function MessagesPage({
 
   // Older DM pages hydrate as the reader scrolls toward the top of the thread.
   // Listener deps stay on the conversation — rebinding on every messages.length
-  // re-armed near-top loads mid-open (same thrash class as topic chat).
+  // or loadingMessages flip re-armed near-top loads mid-open (list thrash).
+  const loadingMessagesRef = useRef(loadingMessages);
+  loadingMessagesRef.current = loadingMessages;
   useEffect(() => {
     const node = olderMessagesLoaderRef.current;
     const root = messagesContainerRef.current;
-    if (!node || !root || loadingMessages || !hasMoreMessages || typeof IntersectionObserver === 'undefined') return;
+    if (!node || !root || !hasMoreMessages || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
-      (entries) => { if (entries[0]?.isIntersecting) void loadOlderMessagesRef.current(); },
+      (entries) => {
+        if (!entries[0]?.isIntersecting || loadingMessagesRef.current) return;
+        void loadOlderMessagesRef.current();
+      },
       { root, rootMargin: '160px 0px 0px 0px' },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMoreMessages, loadingMessages, selectedConv?.id]);
+  }, [hasMoreMessages, selectedConv?.id]);
 
   const deleteConversation = async (convId: string) => {
     if (!user) return;

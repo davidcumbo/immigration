@@ -24,4 +24,14 @@ describe('topic chat opens stably', () => {
     expect(page).toContain('ResizeObserver');
     expect(page).not.toMatch(/frame = requestAnimationFrame\(apply\)/);
   });
+
+  it('only follows live appends while the reader is near the end', () => {
+    expect(page).toContain('scrollHeight - node.scrollTop - node.clientHeight > slack');
+  });
+
+  it('pins hard once on topic open before the near-bottom gate applies', () => {
+    expect(page).toContain('pinNewestOnOpenRef');
+    expect(page).toContain('pinNewestOnOpenRef.current = true');
+    expect(page).toMatch(/if \(pinNewestOnOpenRef\.current\) \{\s*pinNewestOnOpenRef\.current = false/);
+  });
 });

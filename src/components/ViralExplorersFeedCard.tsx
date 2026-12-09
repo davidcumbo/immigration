@@ -33,11 +33,12 @@ export function ViralExplorersFeedCard({
   const { t, language } = useLanguage();
   const lang = geoLanguage(language);
 
+  const hasPeople = people.length > 0;
   useEffect(() => {
-    if (!viewerId) return;
+    if (!viewerId || !hasPeople) return;
     markViralExplorersFeedSeen(viewerId);
     markSuggestionRailShown(viewerId, 'explorers');
-  }, [viewerId, people.length]);
+  }, [viewerId, hasPeople]);
 
   if (people.length === 0) return null;
 

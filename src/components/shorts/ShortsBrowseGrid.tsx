@@ -111,21 +111,26 @@ export function ShortsBrowseGrid({
   }, [items]);
 
   // Same scroll-triggered paging the grid had inside the feed, now owned here because the
-  // feed's shared loader belongs to the feed's own tabs.
+  // feed's shared loader belongs to the feed's own tabs. Durable on hasNextPage — rebinding
+  // on isFetchingNextPage chained pages while the sentinel stayed on screen.
+  const fetchNextPageRef = useRef(fetchNextPage);
+  fetchNextPageRef.current = fetchNextPage;
+  const fetchingNextRef = useRef(isFetchingNextPage);
+  fetchingNextRef.current = isFetchingNextPage;
   useEffect(() => {
     const sentinel = loaderRef.current;
-    if (!sentinel) return;
+    if (!sentinel || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
-          fetchNextPage();
+        if (entries[0]?.isIntersecting && !fetchingNextRef.current) {
+          void fetchNextPageRef.current();
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.1 },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage]);
 
   // Tapping a tile opens the player over this grid — no route change, so closing lands
   // back on the same grid at the same scroll position instead of on /shorts with its own
