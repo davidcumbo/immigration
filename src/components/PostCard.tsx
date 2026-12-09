@@ -970,8 +970,8 @@ const PostCardImpl: React.FC<{
             ))}
           </PostCarousel>
         ) : post.audio_url ? (
-          /* Full-bleed audio face: controls + centred listen line fill the card;
-             ui-card overflow clips the bottom contour (no empty corner gaps). */
+          /* Full-bleed audio face: waves under play (parallel with listens);
+             scrub runs longer on the top row; ui-card clips the bottom contour. */
           <div>
             <div
               className={cn('feed-audio-face', audioFaceTint && 'feed-audio-face--tinted')}
