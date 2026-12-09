@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Briefcase, Building2, ChevronRight, ExternalLink, MapPin, ShoppingBag, ThumbsUp, UserPlus, UserCheck, type LucideIcon } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -88,7 +88,8 @@ export function OrganizationPage() {
     },
     getNextPageParam: (last: OrganizationPageData, _pages: OrganizationPageData[], offset: number) => (last.hasMore ? offset + last.products.length : undefined),
     maxPages: INFINITE_QUERY_MAX_PAGES.directory,
-    placeholderData: keepPreviousData,
+    // No prior-page placeholder: switching organizations must not flash the
+    // previous org's product grid while the next page loads.
     retry: (failures, error) => !(error instanceof OrganizationPageError && error.status < 500) && failures < 2,
     enabled: Boolean(organizationId && session),
   });

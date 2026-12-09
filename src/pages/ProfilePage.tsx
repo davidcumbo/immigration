@@ -30,7 +30,7 @@ import { openMessages } from '../lib/desktopMessages';
 import { Skeleton, PostGridSkeleton } from '../components/ui/Skeleton';
 import { ProfilePageSkeleton } from '../components/ProfilePageSkeleton';
 import { useParams, useNavigate, useSearchParams, useLocation, Link, Navigate } from 'react-router-dom';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { queryKeys } from '../lib/queryKeys';
@@ -451,13 +451,14 @@ export function ProfilePage() {
   // ceiling (owner: all photos stay on the strip while they are live). Twelve
   // is small enough that paging by four left later stories invisible when the
   // first page fitted without a scroll.
+  // No keepPreviousData: switching profiles must not flash the previous member's
+  // story strip above the new avatar (same open-thrash class as topic chat).
   const { data: profileStoriesRaw = [] } = useQuery({
     ...publicContentQueryOptions(),
     queryKey: queryKeys.profiles.stories(effectiveId || '', PROFILE_STORIES_LIMIT),
     queryFn: () => fetchProfileStories(effectiveId as string, PROFILE_STORIES_LIMIT),
     enabled: Boolean(effectiveId),
     staleTime: 45_000,
-    placeholderData: keepPreviousData,
   });
   const profileStories = useMemo(() => filterActiveStories(profileStoriesRaw), [profileStoriesRaw]);
 
