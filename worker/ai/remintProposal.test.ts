@@ -25,6 +25,8 @@ describe("asksForConfirmationCard", () => {
     expect(asksForConfirmationCard("Quero criar o meu CV")).toBe(false);
     expect(asksForConfirmationCard("I want to create my CV")).toBe(false);
     expect(asksForConfirmationCard("Cria o meu CV")).toBe(false);
+    expect(asksForConfirmationCard("Je veux créer mon CV")).toBe(false);
+    expect(asksForConfirmationCard("Quiero crear mi CV")).toBe(false);
     expect(asksForConfirmationCard("Quero um CV para a vaga «Enfermeira»")).toBe(false);
     // Explicit save / card on a CV ask still counts (remint path).
     expect(asksForConfirmationCard("Quero criar o meu CV — manda o cartão")).toBe(true);
@@ -35,6 +37,7 @@ describe("asksForConfirmationCard", () => {
 describe("expectsMintedConfirmationCard", () => {
   it("follows asksForConfirmationCard — CV carve-out only; real writes still force mint", () => {
     expect(expectsMintedConfirmationCard({ message: "Quero criar o meu CV" })).toBe(false);
+    expect(expectsMintedConfirmationCard({ message: "Je veux créer mon CV" })).toBe(false);
     expect(expectsMintedConfirmationCard({ message: "guarda a campanha como rascunho" })).toBe(true);
     expect(expectsMintedConfirmationCard({ message: "Cria uma tarefa para o visto" })).toBe(true);
     expect(expectsMintedConfirmationCard({ message: "volta a mandar o cartao" })).toBe(true);

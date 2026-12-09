@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   PANFILO_CV_PROTOCOL,
   PANFILO_CV_PROTOCOL_TRIP_AGENT,
+  cvFirstGapQuestion,
+  ensureUsefulCvAnswer,
   isPanfiloCvAsk,
   stripCvLoadingNarration,
+  stripInventedCardApology,
 } from './panfiloCvProtocol';
 import { buildDiscoveryFastSystemPrompt } from './panfiloDiscovery';
 import { PANEL_TOOL_RULES, buildPanelSystemPrompt } from './panfiloDashboard';
@@ -34,9 +37,17 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
     expect(isPanfiloCvAsk('Quero criar o meu CV')).toBe(true);
     expect(isPanfiloCvAsk('I want to create my CV')).toBe(true);
     expect(isPanfiloCvAsk('Cria o meu CV')).toBe(true);
+    expect(isPanfiloCvAsk('Je veux créer mon CV')).toBe(true);
+    expect(isPanfiloCvAsk('Quiero crear mi CV')).toBe(true);
     expect(isPanfiloCvAsk('Quero um CV para a vaga «Enfermeira» (/jobs/22222222-2222-4222-8222-222222222222)')).toBe(true);
     expect(isPanfiloCvAsk('Quero viajar para Portugal')).toBe(false);
     expect(isPanfiloCvAsk('Como peço o visto?')).toBe(false);
+  });
+
+  it('forbids inventing a missing-confirmation-card apology on CV starts', () => {
+    expect(PANFILO_CV_PROTOCOL).toMatch(/NUNCA te desculpes|carte de confirmation|confirmation card/i);
+    expect(PANFILO_CV_PROTOCOL).toMatch(/primeiro turno|pedido curto/i);
+    expect(PANFILO_CV_PROTOCOL_TRIP_AGENT).toMatch(/do NOT apologize about a missing confirmation card/i);
   });
 
   it('is embedded in discovery (and thus the panel) system prompts', () => {
@@ -104,5 +115,22 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
     expect(cleaned).not.toMatch(/Carregando/i);
     expect(cleaned).not.toMatch(/Perfil de Talento|Painel de Criação|MODELLO|\[Email\]|\[Telefone\]|Data Início/i);
     expect(cleaned).not.toMatch(/Vou carregar o seu perfil|Aqui está o modelo/i);
+  });
+
+  it('strips invented FR/PT/EN confirmation-card apologies and falls back to a gap question', () => {
+    const frSorry = "Je n'ai pas pu générer la carte de confirmation pour le profil professionnel lors de cette réponse. Veuillez me redemander avec les données à enregistrer — la carte doit s'afficher ICI avant toute modification.";
+    expect(stripInventedCardApology(frSorry)).toBe('');
+    expect(ensureUsefulCvAnswer(frSorry, 'Je veux créer mon CV', 'fr')).toBe(cvFirstGapQuestion('fr'));
+    expect(cvFirstGapQuestion('fr')).toMatch(/expérience professionnelle/i);
+
+    const ptSorry = 'Não consegui gerar o cartão de confirmação nesta resposta. Pede outra vez com os dados a guardar — o cartão tem de aparecer aqui antes de qualquer alteração.';
+    expect(ensureUsefulCvAnswer(ptSorry, 'Quero criar o meu CV', 'pt')).toMatch(/experiência profissional/i);
+
+    const mixed = `${frSorry}\n\nQuelle est votre dernier emploi ?`;
+    expect(ensureUsefulCvAnswer(mixed, 'Je veux créer mon CV', 'fr')).toContain('dernier emploi');
+    expect(ensureUsefulCvAnswer(mixed, 'Je veux créer mon CV', 'fr')).not.toMatch(/carte de confirmation/i);
+
+    // Non-CV turns keep the official card_missing sorry (panel/business write path).
+    expect(ensureUsefulCvAnswer(ptSorry, 'Cria uma tarefa para o passaporte', 'pt')).toContain('cartão de confirmação');
   });
 });

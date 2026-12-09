@@ -612,6 +612,21 @@ describe('the panel chat: confirmation cards (CV carve-out vs real writes)', () 
     expect(body).not.toMatch(/card must appear here before anything changes/i);
   });
 
+  it('FR bare CV ask: invented carte-de-confirmation apology becomes a gap question', async () => {
+    // Live 2026-12-09: model invented FR card_missing prose on «Je veux créer mon CV».
+    // Deltas may still stream the invented line; the page replaces them with done.text when finalize differs.
+    const invented = "Je n'ai pas pu générer la carte de confirmation pour le profil professionnel lors de cette réponse. Veuillez me redemander avec les données à enregistrer — la carte doit s'afficher ICI avant toute modification.";
+    const { run, settle, events, stored } = harness({ first: [written(invented)] });
+    const seen = await events(await run('Je veux créer mon CV', 'fr'));
+    await settle();
+    const done = [...seen].reverse().find((e) => e.type === 'done');
+    const storedText = (await stored()).at(-1)?.content ?? '';
+    const body = (typeof done?.text === 'string' && done.text) || storedText;
+    expect(body).toMatch(/expérience professionnelle/i);
+    expect(body).not.toMatch(/carte de confirmation/i);
+    expect(seen.some((e) => e.type === 'done' && e.stage === 'tools:card_missing')).toBe(false);
+  });
+
   it('still forces card_missing when a real write ask mints nothing', async () => {
     // Capability kept: tarefa/campanha/… writes that fail to mint still surface the sorry — Panfilo stays
     // honest that the card did not appear (instead of narrating a fake one).

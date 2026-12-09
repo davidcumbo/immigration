@@ -1,5 +1,5 @@
 import { getDiscoveryOpening } from "../../src/lib/panfiloDiscovery";
-import { stripCvLoadingNarration } from "../../src/lib/panfiloCvProtocol";
+import { ensureUsefulCvAnswer, stripCvLoadingNarration } from "../../src/lib/panfiloCvProtocol";
 import { PANEL_PROMPT_VERSION, buildPanelSystemPrompt, getPanelOpening, linksReservations, reservationsNote, stripNegotiationArtifacts } from "../../src/lib/panfiloDashboard";
 import {
   EMPTY_PLATFORM_FINDING,
@@ -166,7 +166,10 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
         // Only links that exist: the platform's sections, what was found for this message, what the
         // tools returned, and what was already linked earlier — as in the discovery chat.
         finalize: (text) => {
-          const scrubbed = scrubUnmintedCardClaims(scrubFakeToolProse(stripCvLoadingNarration(text)), loop.proposals.length > 0);
+          const scrubbed = scrubUnmintedCardClaims(
+            scrubFakeToolProse(ensureUsefulCvAnswer(stripCvLoadingNarration(text), message, input.language)),
+            loop.proposals.length > 0,
+          );
           const items = [...platform.items, ...loop.items];
           const kept = keepKnownPlatformLinks(scrubbed, allowedPlatformLinks(items, earlier), knownItemTitles(items, earlier));
           if (kept !== scrubbed) {
@@ -232,9 +235,16 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
           }
           if (loop.proposals.length === 0 && mustMintCard) {
             console.warn(JSON.stringify({ event: "panel_panfilo_card_missing" }));
+            // Official sorry for real writes only (CV asks never reach here). Keep locale-specific so a
+            // French journey chat never shows Portuguese — and so stripInventedCardApology on CV turns
+            // does not collide with this path.
             const sorry = input.language === "en"
               ? "I could not mint the confirmation card in this answer. Ask again with the details to save — the card must appear here before anything changes."
-              : "Não consegui gerar o cartão de confirmação nesta resposta. Pede outra vez com os dados a guardar — o cartão tem de aparecer aqui antes de qualquer alteração.";
+              : input.language === "fr"
+                ? "Je n'ai pas pu générer la carte de confirmation dans cette réponse. Redemandez avec les données à enregistrer — la carte doit s'afficher ici avant toute modification."
+                : input.language === "es"
+                  ? "No pude generar la tarjeta de confirmación en esta respuesta. Pídemelo otra vez con los datos a guardar — la tarjeta debe aparecer aquí antes de cualquier cambio."
+                  : "Não consegui gerar o cartão de confirmação nesta resposta. Pede outra vez com os dados a guardar — o cartão tem de aparecer aqui antes de qualquer alteração.";
             return {
               upstream: syntheticUpstream(sorry, null),
               stage: "tools:card_missing",

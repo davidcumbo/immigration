@@ -7,19 +7,21 @@
  */
 
 /** Block injected into discovery / panel system prompts (Worker turn path). */
-export const PANFILO_CV_PROTOCOL = `PEDIDO DE CV (quando o membro pede criar, completar ou adaptar o currículo — mesmo com uma frase curta)
+export const PANFILO_CV_PROTOCOL = `PEDIDO DE CV (quando o membro pede criar, completar ou adaptar o currículo — mesmo com uma frase curta: «Quero criar o meu CV», «Je veux créer mon CV», «I want to create my CV», «Quiero crear mi CV»)
 - Age de imediato neste turno: não esperes que ele abra [/jobs/profile](/jobs/profile).
-- TRABALHO REAL: o CV vive no formulário do Perfil Profissional. Preenche-o com save_talent_profile (cartão de confirmação). NUNCA cole no chat um modelo em branco, um Europass genérico, um «MODELLO DI CURRICULUM» nem campos com [Email], [Telefone], [Data Início] — isso não resolve nada; qualquer um copia isso no Google.
+- TRABALHO REAL: o CV vive no formulário do Perfil Profissional. Preenche-o com save_talent_profile (cartão de confirmação) SÓ quando houver dados concretos a gravar. NUNCA cole no chat um modelo em branco, um Europass genérico, um «MODELLO DI CURRICULUM» nem campos com [Email], [Telefone], [Data Início] — isso não resolve nada; qualquer um copia isso no Google.
 - No servidor, lê get_talent_profile e get_user_profile em silêncio. NUNCA digas que estás a carregar o perfil nem inventes um painel «Carregando…» / «Fase atual».
-- Se já houver dados úteis no perfil ou na conta, propõe logo save_talent_profile com o que souberes (estilo/template só depois de agree via suggest_cv_type quando fizer sentido). Se faltar algo, faz UMA pergunta concreta de cada vez (experiência, formação, competências, idiomas, destino/objetivo…) e, com a resposta, grava no formulário via save_talent_profile — repete até o CV estar completo.
+- Pedido curto sem dados novos nesta conversa (primeiro turno): NÃO chames save_talent_profile. Lê o perfil em silêncio e faz UMA pergunta concreta (experiência recente, formação, competências, idiomas, destino/objetivo…). Só depois da resposta do membro — com factos a gravar — chamas save_talent_profile.
+- Se já houver dados úteis no perfil ou na conta, propõe save_talent_profile com o que souberes (estilo/template só depois de agree via suggest_cv_type quando fizer sentido). Se faltar algo, faz UMA pergunta concreta de cada vez e, com a resposta, grava via save_talent_profile — repete até o CV estar completo.
 - Se a mensagem nomear uma vaga com caminho /jobs/… (UUID), chama get_open_job em silêncio, depois suggest_cv_type; cruza requisitos com o perfil; pergunta só o que falta; grava com save_talent_profile.
 - Um CV novo substitui no Perfil Profissional o que for diferente (mode new_cv) — não acumules texto nem listas antigas.
-- Não inventes contactos (telefone, e-mail, morada). Nunca digas nomes de ferramentas ao membro; confirma cada alteração no cartão. Quando terminar, aponta [Perfil profissional](/jobs/profile) para ver/imprimir.`;
+- Não inventes contactos (telefone, e-mail, morada). Nunca digas nomes de ferramentas ao membro; confirma cada alteração no cartão quando houver alterações reais.
+- NUNCA te desculpes por um cartão de confirmação em falta («Não consegui gerar o cartão», «Je n'ai pas pu générer la carte de confirmation», «I could not mint/generate the confirmation card»). Se ainda não podes gravar, pergunta o que falta — o cartão só aparece AQUI quando save_talent_profile tiver mudanças reais. Se a ferramenta disser que não há alterações, pergunta; não fales do cartão.
+- Quando terminar, aponta [Perfil profissional](/jobs/profile) para ver/imprimir.`;
 
 /** Short line for the LangGraph trip agent system prompt (apps/ai). */
 export const PANFILO_CV_PROTOCOL_TRIP_AGENT =
-  'When the member asks (even briefly) to create or complete a CV / Professional Profile: never paste a blank Europass/markdown CV template with [Email]/[Phone]/placeholder fields — that solves nothing. Silently use get_talent_profile and get_user_profile, ask one concrete missing question at a time, and fill the real Professional Profile form with save_talent_profile (confirmation cards) until done. If they named /jobs/{uuid}, load that job silently then suggest_cv_type; replace differing profile content; never invent contacts.';
-
+  'When the member asks (even briefly) to create or complete a CV / Professional Profile: never paste a blank Europass/markdown CV template with [Email]/[Phone]/placeholder fields — that solves nothing. Silently use get_talent_profile and get_user_profile. On a short first ask with no new facts yet, ask one concrete missing question — do NOT call save_talent_profile and do NOT apologize about a missing confirmation card. Only after the member gives facts, fill the Professional Profile with save_talent_profile (confirmation cards) until done. If they named /jobs/{uuid}, load that job silently then suggest_cv_type; replace differing profile content; never invent contacts.';
 /**
  * True when the member's message is a CV / Professional Profile creation ask.
  * Those turns must use the Worker tool path (save_talent_profile), not the tool-less trip agent.
@@ -100,4 +102,49 @@ export function stripCvLoadingNarration(text: string): string {
     out = out.replace(opener, '\n');
   }
   return out.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * Model sometimes invents a “could not generate the confirmation card” apology on a bare CV ask
+ * (2026-12-09 FR live: «Je n'ai pas pu générer la carte de confirmation pour le profil professionnel…»).
+ * That sentence is never useful — drop it so a real gap question can show (or a fallback).
+ */
+const INVENTED_CARD_APOLOGY_LINE =
+  /(?:^|\n)\s*(?:\*\*)?(?:Je\s+n['’]ai\s+pas\s+pu\s+g[eé]n[eé]rer\s+la\s+carte\s+de\s+confirmation|No\s+(?:pude|he\s+podido)\s+generar\s+la\s+tarjeta\s+de\s+confirmaci[oó]n|N[aã]o\s+consegui\s+gerar\s+o\s+cart[aã]o\s+de\s+confirma[cç][aã]o|I\s+could\s+not\s+(?:mint|generate)\s+the\s+confirmation\s+card)[^\n]*/gi;
+
+const INVENTED_CARD_APOLOGY_FOLLOWUP =
+  /(?:^|\n)\s*(?:\*\*)?(?:Veuillez\s+me\s+redemander|Redites|Pede\s+outra\s+vez|Diz\s+outra\s+vez|Ask\s+again|Dime\s+otra\s+vez)[^\n]*(?:carte|cart[aã]o|card|tarjeta)[^\n]*/gi;
+
+export function stripInventedCardApology(text: string): string {
+  if (!text) return text;
+  return text
+    .replace(INVENTED_CARD_APOLOGY_LINE, '\n')
+    .replace(INVENTED_CARD_APOLOGY_FOLLOWUP, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** First concrete gap question when the model answered only with a card apology. */
+export function cvFirstGapQuestion(language: string): string {
+  switch (language) {
+    case 'en':
+      return 'What is your most recent professional experience?';
+    case 'fr':
+      return 'Quelle est votre expérience professionnelle la plus récente ?';
+    case 'es':
+      return '¿Cuál es tu experiencia profesional más reciente?';
+    default:
+      return 'Qual é a tua experiência profissional mais recente?';
+  }
+}
+
+/**
+ * After scrubbing loading/blank prose, drop invented card-apology lines on a CV ask and never leave
+ * the member empty — ask the first gap question in their language.
+ */
+export function ensureUsefulCvAnswer(text: string, message: string, language: string): string {
+  if (!isPanfiloCvAsk(message)) return text;
+  const cleaned = stripInventedCardApology(text);
+  if (!cleaned.trim()) return cvFirstGapQuestion(language);
+  return cleaned;
 }

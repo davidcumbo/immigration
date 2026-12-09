@@ -12,7 +12,7 @@ import {
   linkNamedItems,
   type PlatformFinding,
 } from "../../src/lib/panfiloPlatform";
-import { stripCvLoadingNarration } from "../../src/lib/panfiloCvProtocol";
+import { ensureUsefulCvAnswer, stripCvLoadingNarration } from "../../src/lib/panfiloCvProtocol";
 import { finalizeAssistantText, stripInternalContext } from "../../src/lib/panfiloText";
 import { isPanfiloUpdateMessage } from "../../src/lib/panfiloUpdates";
 import {
@@ -999,12 +999,17 @@ export function userMessagesOf(history: readonly TurnHistoryMessage[], message: 
  * Keeps only the platform links this answer may carry: sections, the items it was given, and items
  * already linked earlier — and drops a listed item that does not exist (keepKnownPlatformLinks).
  */
-function platformLinkCheck(finding: PlatformFinding, history: readonly TurnHistoryMessage[]): (text: string) => string {
+function platformLinkCheck(
+  finding: PlatformFinding,
+  history: readonly TurnHistoryMessage[],
+  message = "",
+  language = "pt",
+): (text: string) => string {
   const earlier = history.filter((m) => m.role === "assistant").map((m) => m.content);
   const allowed = allowedPlatformLinks(finding.items, earlier);
   const titles = knownItemTitles(finding.items, earlier);
   return (text) => {
-    const withoutLoading = stripCvLoadingNarration(text);
+    const withoutLoading = ensureUsefulCvAnswer(stripCvLoadingNarration(text), message, language);
     const kept = keepKnownPlatformLinks(withoutLoading, allowed, titles);
     if (kept !== withoutLoading) {
       console.warn(JSON.stringify({
@@ -1062,7 +1067,7 @@ export function discoveryPlan(input: { language: string; now: string }, d: Disco
       return {
         ...turn,
         onReserved: () => d.waitUntil(d.logBrainUsage(brain)),
-        finalize: platformLinkCheck(platform, [...head, ...history]),
+        finalize: platformLinkCheck(platform, [...head, ...history], message, input.language),
       };
     },
   };
@@ -1112,7 +1117,7 @@ export function interviewPlan(
       const system = buildInterviewSystemPrompt(input.mode, input.role, input.language, profile, brain, input.now, doubts ? platform : undefined);
       const onReserved = () => d.waitUntil(d.logBrainUsage(brain));
       // Every answer, the officer's too, keeps only links that exist.
-      const finalize = platformLinkCheck(platform, history);
+      const finalize = platformLinkCheck(platform, history, message, input.language);
       if (!input.documentId) {
         const turn = textTurn(d, { system, history, message, promptVersion: INTERVIEW_PROMPT_VERSION, temperature: 0.5 });
         return turn instanceof Response ? turn : { ...turn, onReserved, finalize };

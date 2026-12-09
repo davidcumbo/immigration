@@ -24,11 +24,13 @@ const EXPLICIT_CARD_OR_SAVE =
  * the useful answer with tools:card_missing (2026-12-09).
  */
 export function asksForConfirmationCard(message: string): boolean {
-  if (!/\b(cart[aã]o|card|confirm|confirma|confirmar|guarda|guardar|salvar|save|rascunho|draft|publicar|publish|pause|pausar|retomar|resume|retirar|withdraw|reenviar|reenvia|voltar|mande|manda|envia|enviar|cria|criar|create|attach|associar|submeter|submit|ligar|link|desligar|unlink|candidat|aplicar|apply|reserv|book|cancel|reagendar|reschedule|juntar|join|comprar|buy)\b/i.test(message)) {
+  // CV / Professional Profile creation asks first (any locale): reads + gap questions until there is
+  // form data to save. Checking this before the verb list avoids false card_missing on
+  // «Je veux créer mon CV» / «Quero criar o meu CV» (2026-12-09).
+  if (isPanfiloCvAsk(message) && !EXPLICIT_CARD_OR_SAVE.test(message)) {
     return false;
   }
-  // CV / Professional Profile creation asks are reads + questions until there is form data to save.
-  if (isPanfiloCvAsk(message) && !EXPLICIT_CARD_OR_SAVE.test(message)) {
+  if (!/\b(cart[aã]o|card|confirm|confirma|confirmar|guarda|guardar|salvar|save|rascunho|draft|publicar|publish|pause|pausar|retomar|resume|retirar|withdraw|reenviar|reenvia|voltar|mande|manda|envia|enviar|cria|criar|create|cr[eé]er|cr[eé]e|attach|associar|submeter|submit|ligar|link|desligar|unlink|candidat|aplicar|apply|reserv|book|cancel|reagendar|reschedule|juntar|join|comprar|buy)\b/i.test(message)) {
     return false;
   }
   return true;

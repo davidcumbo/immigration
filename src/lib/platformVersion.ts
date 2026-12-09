@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Light inbox — first 10, rest on scroll'
-      : lang === 'fr' ? 'Light inbox — first 10, rest on scroll'
-        : lang === 'es' ? 'Light inbox — first 10, rest on scroll'
-          : 'Light inbox — first 10, rest on scroll';
+    lang === 'pt' ? 'Panfilo CV — no invented card apology'
+      : lang === 'fr' ? 'Panfilo CV — no invented card apology'
+        : lang === 'es' ? 'Panfilo CV — no invented card apology'
+          : 'Panfilo CV — no invented card apology';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`
