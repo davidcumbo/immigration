@@ -62,7 +62,6 @@ import {
   Play,
   MessageSquare,
   AlertTriangle,
-  ImageOff,
   Lock,
   ChevronRight,
   UserPlus,
@@ -104,6 +103,7 @@ import { guideSignal } from '../guide/core';
 import { Avatar } from '../components/Avatar';
 import { MentionSuggest, type MentionSuggestItem } from '../components/MentionSuggest';
 import { RichTextBody } from '../components/RichTextBody';
+import { ChatLazyImage } from '../components/chat/ChatLazyImage';
 import { MESSAGE_REACTIONS } from '../lib/quickReactions';
 import {
   groupMessageReactions,
@@ -170,40 +170,6 @@ type PendingConfirm =
   | { kind: 'deleteMessage'; message: Message }
   | { kind: 'reportMessage'; message: Message }
   | { kind: 'removeMember'; userId: string; name: string };
-
-/**
- * A group photo outlives its own file: the `group-images/` R2 lifecycle rule expires it
- * 30 days after posting, while the message stays in the conversation for as long as its
- * topic does. Without this the bubble would show the browser's broken-image glyph, which
- * reads as a fault rather than as the retention the group was told about.
- */
-function ChatImage({ src, onOpen }: { src: string; onOpen: () => void }) {
-  const { t } = useLanguage();
-  const [expired, setExpired] = useState(false);
-
-  if (expired) {
-    return (
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-muted-foreground">
-        <ImageOff size={16} className="shrink-0" />
-        <span>{t('groupImageExpired')}</span>
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src={mediaSrc(src)}
-      alt={t('mediaAlt')}
-      onError={() => setExpired(true)}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.stopPropagation();
-        onOpen();
-      }}
-      className="block max-h-72 max-w-full cursor-pointer rounded-xl border-0 object-cover shadow-none transition-opacity hover:opacity-90"
-    />
-  );
-}
 
 /**
  * Group history is paged the same way one-to-one history is (see
@@ -2849,8 +2815,9 @@ export function ChatGroupPage() {
                                   </div>
                                 ) : msg.mediaUrl ? (
                                   <div className={cn(hasText && 'space-y-1.5')}>
-                                    <ChatImage
+                                    <ChatLazyImage
                                       src={msg.mediaUrl}
+                                      isOwn={msg.isMe}
                                       onOpen={() => {
                                         setActiveMessageMenuId(null);
                                         setModalImage(msg.mediaUrl || null);

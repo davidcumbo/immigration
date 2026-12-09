@@ -1,0 +1,111 @@
+/*
+ * Chat media: never auto-fetch the full object. Placeholder + download until
+ * THIS viewer taps. LQIP (tiny sibling) may paint a blurred hint; without it
+ * the surface is a solid scrim. Capacity: 700k concurrent members must not each
+ * pull every photo in a busy room.
+ */
+
+.imsg-lazy-media {
+  position: relative;
+  display: block;
+  width: min(100%, 280px);
+  min-height: 180px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.imsg-lazy-media__lqip,
+.imsg-lazy-media__full {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.imsg-lazy-media__lqip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: scale(1.12);
+  filter: blur(18px) saturate(1.1);
+}
+
+.imsg-lazy-media__prefetch {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.imsg-lazy-media__scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 30% 40%, color-mix(in srgb, currentColor 22%, transparent), transparent 55%),
+    radial-gradient(ellipse at 70% 65%, color-mix(in srgb, currentColor 16%, transparent), transparent 50%),
+    color-mix(in srgb, currentColor 10%, #1a1a1c);
+}
+
+.imsg-bubble--out .imsg-lazy-media__scrim {
+  background:
+    radial-gradient(ellipse at 30% 40%, color-mix(in srgb, #000 18%, transparent), transparent 55%),
+    radial-gradient(ellipse at 70% 65%, color-mix(in srgb, #000 12%, transparent), transparent 50%),
+    color-mix(in srgb, #000 14%, var(--imsg-out, #1d9bf0));
+}
+
+.imsg-lazy-media__dl {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #1c1c1e;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.imsg-lazy-media__dl svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.25;
+}
+
+.imsg-lazy-media:active .imsg-lazy-media__dl {
+  transform: translate(-50%, -50%) scale(0.94);
+}
+
+.imsg-lazy-media--busy .imsg-lazy-media__dl {
+  opacity: 0.55;
+}
+
+.imsg-lazy-media__full-wrap {
+  display: block;
+  max-width: 100%;
+}
+
+.imsg-lazy-media__full-wrap .imsg-lazy-media__full {
+  max-height: 320px;
+  border-radius: 16px;
+  cursor: pointer;
+}
