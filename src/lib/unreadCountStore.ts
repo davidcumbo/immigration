@@ -17,6 +17,12 @@ export const UNREAD_COUNT_TIMING = Object.freeze({
   minGapMs: 20_000,
   maxBackoffMs: 5 * 60_000,
   jitter: 0.1,
+  /**
+   * After an optimistic +N (broadcast / live message), ignore a lower GET for this long
+   * so pg_net → Worker → himmih-unread-counters can catch up. Absolute SET / clear (0)
+   * drops the hold immediately. No extra DB reads — edge-only.
+   */
+  optimisticHoldMs: 25_000,
 });
 
 export interface UnreadCountEnvironment {
@@ -61,6 +67,7 @@ export function createUnreadCountStore(
   let lastAttemptAt = 0;
   let failures = 0;
   let generation = 0;
+  let holdUntil = { messages: 0, notifications: 0 };
   let inFlight: { userId: string; promise: Promise<void> } | null = null;
   let timer: unknown = null;
   let detachers: Array<() => void> = [];
@@ -73,8 +80,24 @@ export function createUnreadCountStore(
     listeners.forEach((listener) => listener());
   }
 
+  /** Keep a higher local digit while the write-path queue has not caught the edge store yet. */
+  function mergeFetched(fetched: UnreadCountsState): UnreadCountsState {
+    const now = env.now();
+    const pick = (channel: keyof UnreadCountsState, server: number): number => {
+      const local = state[channel];
+      if (now < holdUntil[channel] && server < local) return local;
+      if (server >= local) holdUntil[channel] = 0;
+      return server;
+    };
+    return {
+      messages: pick('messages', clamp(fetched.messages)),
+      notifications: pick('notifications', clamp(fetched.notifications)),
+    };
+  }
+
   function forget(): void {
     state = EMPTY_UNREAD_COUNTS;
+    holdUntil = { messages: 0, notifications: 0 };
     updatedAt = 0;
     lastAttemptAt = 0;
     failures = 0;
@@ -123,7 +146,7 @@ export function createUnreadCountStore(
         if (activeUserId !== userId || startedGeneration !== generation) return;
         failures = 0;
         updatedAt = env.now();
-        commit(next);
+        commit(mergeFetched(next));
       } catch {
         if (activeUserId !== userId) return;
         failures += 1;
@@ -184,9 +207,19 @@ export function createUnreadCountStore(
     patch(partial) {
       if (stateUserId === null) return;
       generation += 1;
+      const now = env.now();
+      const holdMs = UNREAD_COUNT_TIMING.optimisticHoldMs;
+      const nextMessages = partial.messages !== undefined ? clamp(partial.messages) : state.messages;
+      const nextNotifications = partial.notifications !== undefined ? clamp(partial.notifications) : state.notifications;
+      if (partial.messages !== undefined) {
+        holdUntil.messages = nextMessages > state.messages ? now + holdMs : 0;
+      }
+      if (partial.notifications !== undefined) {
+        holdUntil.notifications = nextNotifications > state.notifications ? now + holdMs : 0;
+      }
       commit({
-        messages: partial.messages !== undefined ? clamp(partial.messages) : state.messages,
-        notifications: partial.notifications !== undefined ? clamp(partial.notifications) : state.notifications,
+        messages: nextMessages,
+        notifications: nextNotifications,
       });
     },
   };

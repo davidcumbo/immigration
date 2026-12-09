@@ -66,6 +66,8 @@ export function subscribeNotificationArrivals(listener: ArrivalListener): () => 
 }
 
 function announce(id: string, message?: { payload?: unknown }): void {
+  // Optimistic digit now; the DB trigger also bumps himmih-unread-counters so the next
+  // GET /api/session/unread-count agrees (without that, a poll after this patch wiped the "1").
   patchUnreadCounts({ notifications: getUnreadCounts().notifications + 1 });
   for (const listener of arrivals) listener(id, message);
 }
