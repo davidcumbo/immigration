@@ -15,7 +15,7 @@
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
   position: relative;
-  max-width: min(100%, calc(100vw - 56px));
+  max-width: min(100%, calc(100vw - 72px));
   box-sizing: border-box;
   max-height: 148px;
   overflow: hidden;
@@ -86,6 +86,19 @@
   align-items: stretch;
   gap: 0;
   pointer-events: auto;
+}
+
+/*
+ * While focus chrome is open, unlock horizontal clip on the chat shell so a
+ * shifted bubble / frosted pill can never be cut by overflow-x: clip. Vertical
+ * scroll stays; sideways pan stays locked via touch-action / overscroll.
+ */
+.imsg-chat[data-imsg-focus='true'],
+.imsg[data-imsg-focus='true'],
+.imsg-chat[data-imsg-focus='true'] .imsg-messages,
+.imsg[data-imsg-focus='true'] .imsg-messages,
+.imsg[data-imsg-focus='true'] .topic-messages {
+  overflow-x: visible;
 }
 
 .imsg-msg-focus__slot {

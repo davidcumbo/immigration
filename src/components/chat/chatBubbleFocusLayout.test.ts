@@ -12,12 +12,14 @@ describe('chat bubble focus layout vs reference', () => {
   it('uses tight gaps and centres the stack with a safe screen inset', () => {
     expect(menu).toMatch(/PILL_TO_BUBBLE_GAP\s*=\s*4/);
     expect(menu).toMatch(/BUBBLE_TO_MENU_GAP\s*=\s*8/);
-    expect(menu).toMatch(/FRAME_INSET\s*=\s*28/);
+    expect(menu).toMatch(/FRAME_INSET\s*=\s*36/);
     expect(menu).toMatch(/MENU_OVERSHOOT\s*=\s*32/);
     expect(menu).toContain('chromeWidth');
     expect(menu).toContain('--imsg-focus-dx');
+    expect(menu).toContain("data-imsg-focus");
     expect(menu).toContain('imsg-react-bar__more');
     expect(css).toMatch(/\.imsg-line--focus \{[\s\S]*translateX\(var\(--imsg-focus-dx/);
+    expect(css).toMatch(/\[data-imsg-focus='true'\][\s\S]*overflow-x:\s*visible/);
   });
 
   it('frosts the pill and sheet, matches radii, and keeps a single row separator', () => {

@@ -8,7 +8,8 @@ import './chatBubbleFocus.css';
 const REACT_BAR_H = 44;
 const PILL_TO_BUBBLE_GAP = 4;
 const BUBBLE_TO_MENU_GAP = 8;
-const FRAME_INSET = 28;
+/** Safe margin from every frame edge — never flush, never clipped. */
+const FRAME_INSET = 36;
 /* Sheet can be a little wider than a short bubble; pill stays content-sized. */
 const MENU_OVERSHOOT = 32;
 const CHROME_MIN_WIDTH = 272;
@@ -64,6 +65,8 @@ export function ChatBubbleFocusMenu({
       `[data-message-id="${messageId}"]`,
     ) as HTMLElement | null;
 
+    frame.setAttribute('data-imsg-focus', 'true');
+
     const clearShift = () => {
       if (!line) return;
       line.style.removeProperty('--imsg-focus-dx');
@@ -84,13 +87,14 @@ export function ChatBubbleFocusMenu({
         Math.max(br.width + MENU_OVERSHOOT, CHROME_MIN_WIDTH, br.width),
         maxWidth,
       );
+      /* Always centre in the frame — never hang on the bubble’s edge. */
       let chromeLeft = (fr.width - chromeWidth) / 2;
       chromeLeft = Math.max(
         FRAME_INSET,
         Math.min(chromeLeft, fr.width - chromeWidth - FRAME_INSET),
       );
 
-      /* Hang the bubble’s leading edge with the sheet inside the centred column. */
+      /* Seat the bubble under the centred column. */
       const bubbleLeft = br.left - fr.left;
       const dx = chromeLeft - bubbleLeft;
       line.style.setProperty('--imsg-focus-dx', `${dx}px`);
@@ -123,9 +127,12 @@ export function ChatBubbleFocusMenu({
     measure();
     const raf = window.requestAnimationFrame(() => measure());
     window.addEventListener('resize', measure);
+    frame.addEventListener('scroll', measure, true);
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener('resize', measure);
+      frame.removeEventListener('scroll', measure, true);
+      frame.removeAttribute('data-imsg-focus');
       clearShift();
     };
   }, [frame, messageId, isOutgoing, showReactions, actions.length]);
