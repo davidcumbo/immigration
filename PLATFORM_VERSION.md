@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.413** |
-| **Name** | **Topic conversation heat** |
+| **Version** | **1.0.414** |
+| **Name** | **Panfilo CV: never card_missing on criar** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.414 — Panfilo CV: never card_missing on criar
+
+- Root cause: `asksForConfirmationCard` matched bare «criar/create», so «Quero criar o meu CV» hit `tools:card_missing` and replaced the gap question with the confirmation-card sorry
+- Carve-out: bare CV / Professional Profile asks no longer force a card; every other write (tarefa, campanha, reserva, candidatura, …) still forces mint — Panfilo stays self-sufficient on confirmation cards
+- `isPanfiloCvAsk` also recognises imperative «Cria o meu CV»
 
 ## 1.0.413 — Topic conversation heat
 

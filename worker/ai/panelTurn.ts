@@ -10,7 +10,7 @@ import {
 } from "../../src/lib/panfiloPlatform";
 import { scrubFakeToolProse, scrubUnmintedCardClaims } from "../../src/lib/panfiloProposals";
 import {
-  asksForConfirmationCard,
+  expectsMintedConfirmationCard,
   latestFakeToolClaimFromHistory,
   latestFakeToolClaimFromText,
   remintProposalIfNeeded,
@@ -200,7 +200,15 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
               runTool: d.runTool,
             });
           }
-          if (!signal?.aborted && loop.proposals.length === 0 && asksForConfirmationCard(message)) {
+          // Force / card_missing only when a card is truly owed (recoverable write, fake claim, or
+          // explicit card remint) — never because the message merely said «criar» (CV ask).
+          const mustMintCard = expectsMintedConfirmationCard({
+            message,
+            history,
+            earlierToolNotes: proposalNotes,
+            toollessProse: loop.toollessProse,
+          });
+          if (!signal?.aborted && loop.proposals.length === 0 && mustMintCard) {
             const fake = latestFakeToolClaimFromText(loop.toollessProse) ?? latestFakeToolClaimFromHistory(history);
             const hint = fake
               ? ` The model invented this without minting a card: ${fake.claim}. Call tool "${fake.tool}" now with full schema arguments derived from that claim and the conversation.`
@@ -222,7 +230,7 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
             });
             toolsUnavailable = toolsUnavailable || forced.toolsUnavailable;
           }
-          if (loop.proposals.length === 0 && asksForConfirmationCard(message)) {
+          if (loop.proposals.length === 0 && mustMintCard) {
             console.warn(JSON.stringify({ event: "panel_panfilo_card_missing" }));
             const sorry = input.language === "en"
               ? "I could not mint the confirmation card in this answer. Ask again with the details to save — the card must appear here before anything changes."
