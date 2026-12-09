@@ -109,6 +109,12 @@ import { pairRowFromEvent } from '../lib/chatHub/rows';
 import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 import { fetchSupportContactId } from '../lib/supportContact';
 import { fetchInboxSummary } from '../lib/inboxSummaryClient';
+import {
+  INBOX_PAGE_SIZE,
+  inboxUnreadTotal,
+  takeInboxPage,
+  type InboxEntry,
+} from '../lib/inboxSummary';
 import { chatSessionOpen, SessionChatGate, SessionChatStrip, useChatSession } from '../components/mentoring/session/SessionChat';
 import { useSessionPhase } from '../components/mentoring/session/useSessionPhase';
 import { mediaSrc } from '../lib/platform';
@@ -284,7 +290,9 @@ export function MessagesPage({
     ? queryClient.getQueryData<CachedMessageThread>(queryKeys.messages.thread(user.id, initialSelected.id))
     : undefined;
   const [adminId, setAdminId] = useState<string | null>(null);
-  const [conversations, setConversations] = useState<Conversation[]>(() => cachedConversations || []);
+  const [conversations, setConversations] = useState<Conversation[]>(() =>
+    (cachedConversations || []).slice(0, INBOX_PAGE_SIZE),
+  );
   const [selectedConv, setSelectedConv] = useState<Conversation | null>(() => initialSelected);
   // What the Realtime handlers and the async fetches need to know "right now". They outlive
   // the render that created them, so they read these instead of a captured value — which is
@@ -293,6 +301,16 @@ export function MessagesPage({
   selectedConvRef.current = selectedConv;
   const conversationsRef = useRef<Conversation[]>(conversations);
   conversationsRef.current = conversations;
+  /** Full `messages_inbox` summary — only a window is profile-resolved into `conversations`. */
+  const inboxEntriesRef = useRef<InboxEntry[]>([]);
+  /** Contacts from the summary that still need a profile before they can draw a row. */
+  const pendingInboxRef = useRef<InboxEntry[]>([]);
+  const [hasMoreInbox, setHasMoreInbox] = useState(
+    () => (cachedConversations?.length ?? 0) > INBOX_PAGE_SIZE,
+  );
+  const [loadingMoreInbox, setLoadingMoreInbox] = useState(false);
+  const loadingMoreInboxRef = useRef(false);
+  const inboxLoaderRef = useRef<HTMLDivElement | null>(null);
   const userId = user?.id ?? null;
   const [conversationSearch, setConversationSearch] = useState(() => {
     const cached = user ? getRouteUiState(user.id, '/messages', 'search') : undefined;
@@ -590,7 +608,9 @@ export function MessagesPage({
         );
         const hasCachedSnapshot = cached !== undefined;
         if (hasCachedSnapshot) {
-          setConversations(cached);
+          // Paint only the first window from cache; the reconcile below refreshes the summary.
+          setConversations(cached.slice(0, INBOX_PAGE_SIZE));
+          setHasMoreInbox(cached.length > INBOX_PAGE_SIZE);
           const requestedId = searchParams.get('id');
           if (requestedId) {
             setSelectedConv(cached.find(item => item.id === requestedId) || null);
@@ -606,8 +626,15 @@ export function MessagesPage({
     init();
   }, [queryClient, user]);
 
-  const syncMessagesBadge = (list: Conversation[]) => {
-    const total = list.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+  /** Badge uses the full inbox summary, not only the hydrated window on screen. */
+  const syncMessagesBadge = (list?: Conversation[]) => {
+    const loaded = list ?? conversationsRef.current;
+    const fromLoaded = loaded.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+    const fromPending = pendingInboxRef.current.reduce(
+      (sum, entry) => sum + (entry.unreadCount || 0),
+      0,
+    );
+    const total = fromLoaded + fromPending;
     patchUnreadCounts({ messages: total });
     void freshAccessToken().then((token) => {
       if (!token) return;
@@ -627,6 +654,46 @@ export function MessagesPage({
     return id;
   };
 
+  /** Profile-resolve one window of inbox entries into Conversation rows. */
+  const hydrateInboxEntries = async (
+    entries: InboxEntry[],
+    supportId: string | null,
+  ): Promise<Conversation[]> => {
+    if (entries.length === 0) return [];
+    const ids = new Set(entries.map((entry) => entry.otherId));
+    if (supportId) ids.add(supportId);
+    const { data: profiles, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, avatar_url')
+      .in('id', Array.from(ids));
+    if (error) throw error;
+
+    const byId = new Map(entries.map((entry) => [entry.otherId, entry]));
+    const convs: Conversation[] = [];
+    profiles?.forEach((profile) => {
+      const entry = byId.get(profile.id);
+      const isAdmin = !!supportId && profile.id === supportId;
+      convs.push({
+        id: profile.id,
+        type: isAdmin ? 'admin' : 'user',
+        name: isAdmin ? 'Suporte IMMIGRATION' : (profile.full_name || t('userSingular')),
+        avatar: isAdmin ? '/logo_edx.png' : profile.avatar_url,
+        lastMessage: entry?.lastMessage || (isAdmin ? 'Inicie uma conversa com o suporte' : 'Nenhuma mensagem ainda'),
+        lastMessageTime: entry?.lastMessageAt ?? null,
+        unreadCount: entry?.unreadCount || 0,
+        isPinned: isAdmin || undefined,
+      });
+    });
+    convs.sort((a, b) => {
+      if (a.type === 'admin' && b.type !== 'admin') return -1;
+      if (b.type === 'admin' && a.type !== 'admin') return 1;
+      const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
+      const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+      return timeB - timeA;
+    });
+    return convs;
+  };
+
   const fetchConversations = async (
     userId: string,
     supportId: string | null = adminId,
@@ -634,109 +701,137 @@ export function MessagesPage({
   ) => {
     try {
       if (showInitialLoading) setLoading(true);
-      const convs: Conversation[] = [];
 
-      // 1. One entry per contact: latest message, its time and the unread count. This used to
-      //    be derived here from every message the viewer had ever sent or received (both
-      //    tables) plus every unread row (both tables again) — four requests that grew with
-      //    the age of the account. The database now returns the summary itself; see
-      //    lib/inboxSummary.ts.
+      // One entry per contact from the database summary — not every historical message.
+      // Only the first INBOX_PAGE_SIZE contacts are profile-resolved on open; the rest
+      // hydrate as the inbox scrolls (lib/inboxSummary.ts).
       const inbox = await fetchInboxSummary(userId);
+      inboxEntriesRef.current = inbox;
 
-      const userIds = new Set<string>();
-      const lastMessagesMap = new Map<string, { message: string | null; created_at: string | null }>();
-      const unreadCounts = new Map<string, number>();
-
-      inbox.forEach((entry) => {
-        userIds.add(entry.otherId);
-        lastMessagesMap.set(entry.otherId, { message: entry.lastMessage, created_at: entry.lastMessageAt });
-        unreadCounts.set(entry.otherId, entry.unreadCount);
-      });
-
-      // Ensure admin is in the list
-      if (supportId && !userIds.has(supportId)) {
-        userIds.add(supportId);
-      }
-
-      // Ensure target user from search params is in the list
       const targetId = searchParams.get('id');
-      if (targetId && !userIds.has(targetId)) {
-        userIds.add(targetId);
-      }
-
-      if (userIds.size > 0) {
-        // Every contact is drawn as their profile — a specialist's page is their profile (one
-        // profile per person, 2026-10-23), so there is no second name or picture to swap in.
-        const { data: profiles, error } = await supabase
-          .from('profiles')
-          .select('id, full_name, avatar_url')
-          .in('id', Array.from(userIds));
-        if (error) throw error;
-
-        profiles?.forEach(profile => {
-          const lastMsg = lastMessagesMap.get(profile.id);
-          // Identified by id, not by a hardcoded email: profiles.email is no
-          // longer readable from a session.
-          const isAdmin = !!supportId && profile.id === supportId;
-
-          convs.push({
-            id: profile.id,
-            type: isAdmin ? 'admin' : 'user',
-            name: isAdmin ? 'Suporte IMMIGRATION' : (profile.full_name || t('userSingular')),
-            avatar: isAdmin ? '/logo_edx.png' : profile.avatar_url,
-            lastMessage: lastMsg?.message || (isAdmin ? 'Inicie uma conversa com o suporte' : 'Nenhuma mensagem ainda'),
-            lastMessageTime: lastMsg?.created_at,
-            unreadCount: unreadCounts.get(profile.id) || 0,
-          });
-        });
-      }
-
-      // Sort conversations by last message time
-      convs.sort((a, b) => {
-        const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
-        const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
-        return timeB - timeA;
+      const first = takeInboxPage(inbox, {
+        mustIncludeIds: [supportId, targetId],
       });
+      pendingInboxRef.current = first.remaining;
+      setHasMoreInbox(first.remaining.length > 0);
 
-      // Pin support chat to top
-      const supportIdx = convs.findIndex(c => c.type === 'admin');
-      if (supportIdx > -1) {
-        const support = convs.splice(supportIdx, 1)[0];
-        support.isPinned = true;
-        convs.unshift(support);
-      } else {
-        // If support not in messages yet, we can still show it if we have adminId
-        // but it's usually better to let the initial logic handle it.
+      let pageEntries = first.page;
+      // Support with no messages yet still belongs at the top of the tray.
+      if (supportId && !pageEntries.some((entry) => entry.otherId === supportId)) {
+        pageEntries = [
+          {
+            otherId: supportId,
+            lastMessage: null,
+            lastMessageAt: null,
+            businessId: null,
+            unreadCount: 0,
+          },
+          ...pageEntries,
+        ];
+      }
+      if (targetId && !pageEntries.some((entry) => entry.otherId === targetId)
+        && !inbox.some((entry) => entry.otherId === targetId)) {
+        pageEntries = [
+          ...pageEntries,
+          {
+            otherId: targetId,
+            lastMessage: null,
+            lastMessageAt: null,
+            businessId: null,
+            unreadCount: 0,
+          },
+        ];
       }
 
+      const convs = await hydrateInboxEntries(pageEntries, supportId);
       setConversations(convs);
       queryClient.setQueryData(queryKeys.messages.conversations(userId), convs);
-      // Seed the edge unread counter from the inbox summary (absolute set into the edge counter).
-      syncMessagesBadge(convs);
+      // Absolute SET from the full summary — not only the hydrated window.
+      patchUnreadCounts({ messages: inboxUnreadTotal(inbox) });
+      void freshAccessToken().then((token) => {
+        if (token) void syncUnreadCounts(token, { messages: inboxUnreadTotal(inbox) });
+      });
 
-      // Handle initial selection from search params
       const type = searchParams.get('type');
       const id = searchParams.get('id');
-      
       if (type === 'admin' || (type === 'user' && id)) {
-        const targetId = type === 'admin' ? supportId : id;
-        const conv = convs.find(c => c.id === targetId);
+        const wantId = type === 'admin' ? supportId : id;
+        const conv = convs.find((c) => c.id === wantId);
         if (conv) setSelectedConv(conv);
         else if (type === 'admin' && supportId) {
-           // If admin not in list but we want to talk to them
-           setSelectedConv(convs.find(c => c.id === supportId) || null);
+          setSelectedConv(convs.find((c) => c.id === supportId) || null);
         }
-      } else if (convs.length > 0 && !searchParams.get('id')) {
-        // No auto-selection to show list first
-        // setSelectedConv(convs[0]);
       }
-
     } catch (err) {
       console.error('Error fetching conversations:', err);
     } finally {
       setLoading(false);
     }
   };
+
+  const loadMoreInbox = async () => {
+    if (!user || loadingMoreInboxRef.current || pendingInboxRef.current.length === 0) return;
+    loadingMoreInboxRef.current = true;
+    setLoadingMoreInbox(true);
+    try {
+      const next = takeInboxPage(pendingInboxRef.current);
+      pendingInboxRef.current = next.remaining;
+      setHasMoreInbox(next.remaining.length > 0);
+      if (next.page.length === 0) return;
+      const already = new Set(conversationsRef.current.map((conv) => conv.id));
+      const fresh = next.page.filter((entry) => !already.has(entry.otherId));
+      if (fresh.length === 0) return;
+      const more = await hydrateInboxEntries(fresh, adminId);
+      setConversations((current) => {
+        const merged = [...current];
+        for (const conv of more) {
+          if (!merged.some((row) => row.id === conv.id)) merged.push(conv);
+        }
+        queryClient.setQueryData(queryKeys.messages.conversations(user.id), merged);
+        return merged;
+      });
+    } catch (err) {
+      console.error('Error loading more conversations:', err);
+    } finally {
+      loadingMoreInboxRef.current = false;
+      setLoadingMoreInbox(false);
+    }
+  };
+  const loadMoreInboxRef = useRef(loadMoreInbox);
+  loadMoreInboxRef.current = loadMoreInbox;
+
+  // Search / unread filter may need contacts still sitting in the unhydrated summary.
+  useEffect(() => {
+    const query = conversationSearch.trim();
+    if (!unreadOnly && !query) return;
+    let cancelled = false;
+    const drain = async () => {
+      while (!cancelled) {
+        if (pendingInboxRef.current.length === 0) break;
+        if (loadingMoreInboxRef.current) {
+          await new Promise((resolve) => setTimeout(resolve, 40));
+          continue;
+        }
+        const before = pendingInboxRef.current.length;
+        await loadMoreInboxRef.current();
+        if (pendingInboxRef.current.length === before) break;
+      }
+    };
+    void drain();
+    return () => { cancelled = true; };
+  }, [conversationSearch, unreadOnly]);
+
+  // Older inbox rows hydrate as the reader nears the end of the tray.
+  useEffect(() => {
+    const node = inboxLoaderRef.current;
+    if (!node || loading || !hasMoreInbox || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries[0]?.isIntersecting) void loadMoreInboxRef.current(); },
+      { root: node.parentElement, rootMargin: '0px 0px 240px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMoreInbox, loading, conversations.length]);
 
   // Always the latest closure: the Realtime handler and the refresh hooks below call this
   // long after the render that created them.
@@ -777,6 +872,12 @@ export function MessagesPage({
     // Absolute SET into himmih-unread-counters (like NotificationsPage) — do NOT force a
     // GET afterwards: the queue may still hold the pre-clear total and would relight "1".
     const applyRead = (list: Conversation[]) => markConversationRead(list, conversationId);
+    inboxEntriesRef.current = inboxEntriesRef.current.map((entry) => (
+      entry.otherId === conversationId ? { ...entry, unreadCount: 0 } : entry
+    ));
+    pendingInboxRef.current = pendingInboxRef.current.map((entry) => (
+      entry.otherId === conversationId ? { ...entry, unreadCount: 0 } : entry
+    ));
     setConversations((current) => {
       const next = applyRead(current);
       syncMessagesBadge(next);
@@ -1443,7 +1544,7 @@ export function MessagesPage({
           </div>
         </header>
         <p className="ui-subtitle imsg-subtitle">
-          {conversations.length} {t('conversations')}{unreadOnly ? ` · ${t('imsgFilterUnread')}` : ''}
+          {Math.max(conversations.length, inboxEntriesRef.current.length)} {t('conversations')}{unreadOnly ? ` · ${t('imsgFilterUnread')}` : ''}
         </p>
 
         <div className="imsg-scroll">
@@ -1538,6 +1639,14 @@ export function MessagesPage({
               </button>
             ))
           )}
+          {/* Next inbox page hydrates when this marker enters view. */}
+          <div ref={inboxLoaderRef} className="px-4 py-2" aria-hidden={!loadingMoreInbox}>
+            {loadingMoreInbox ? (
+              <div className="flex justify-center py-2">
+                <Loader2 className="animate-spin text-muted-foreground" size={18} />
+              </div>
+            ) : null}
+          </div>
           {/* Room for the floating search bar, so the last row can scroll clear of it. */}
           <div aria-hidden style={{ height: 'calc(env(safe-area-inset-bottom) + 96px)' }} />
         </div>

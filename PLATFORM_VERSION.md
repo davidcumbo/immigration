@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.414** |
-| **Name** | **Panfilo CV: no card_missing on criar CV** |
+| **Version** | **1.0.415** |
+| **Name** | **Light inbox pages** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.415 — Light inbox pages
+
+- Messages inbox hydrates only the first 10 contacts (profiles) on open; the rest load as the tray scrolls
+- Notification tray, DM history and comment threads page at 10 instead of 30/24
+- Unread badge still sums the full `messages_inbox` summary, not only the hydrated window
 
 ## 1.0.414 — Panfilo CV: no card_missing on criar CV
 

@@ -9,7 +9,8 @@
  * Display order (1.0.183): viewer's own comments first, then newest → oldest.
  */
 
-export const COMMENT_PAGE_SIZE = 24;
+/** First paint of a thread; older comments load as the reader scrolls. */
+export const COMMENT_PAGE_SIZE = 10;
 
 export type CommentAuthor = {
   full_name: string;
