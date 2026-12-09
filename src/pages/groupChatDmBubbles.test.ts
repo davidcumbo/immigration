@@ -71,4 +71,15 @@ describe('group chat DM bubbles', () => {
     expect(FOCUS).toContain('imsg-line--lifted');
     expect(PAGE).toContain('imsg-bubble-reply');
   });
+
+  it('every chat list paints --imsg-bg so the curl bite matches the canvas', () => {
+    const IOS = readSource('src/pages/messagesIos.css');
+    /* DM / support: list canvas = bite colour. */
+    expect(IOS).toMatch(/\.imsg-messages \{[\s\S]*?background:\s*var\(--imsg-bg\)/);
+    expect(IOS).toMatch(
+      /\.imsg-line--(?:in|out) \.imsg-bubble\[data-tail='true'\]::after \{[^}]*background:\s*var\(--imsg-bg\)/,
+    );
+    /* Topic / group: same token (topic-bg via --imsg-bg), not a bare --topic-bg. */
+    expect(SKIN).toMatch(/\.topic-skin \.topic-messages \{[\s\S]*?background:\s*var\(--imsg-bg\)/);
+  });
 });

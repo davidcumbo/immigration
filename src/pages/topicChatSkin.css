@@ -140,7 +140,8 @@
 .topic-skin .topic-messages {
   position: absolute;
   inset: 0;
-  background: var(--topic-bg);
+  /* Curl bite uses --imsg-bg (= topic-bg). Paint the same so every topic curl matches. */
+  background: var(--imsg-bg);
   color: var(--topic-text);
   padding-top: calc(env(safe-area-inset-top) + 64px);
   /* Clears the floating glass at its tallest (a few lines), including the gap under it. */
