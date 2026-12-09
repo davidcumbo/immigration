@@ -31,6 +31,7 @@ describe('the profile grid draws contents as the Guardados grid does', () => {
         <ProfilePostTile post={{ id: 'p2', content: '<p>Tipos de <b>migração</b></p>', backgroundId: CANVAS.id }} fallbackLabel="Publicação" />
         <ProfilePostTile post={{ id: 'p3', title: 'kkkk LIFE GOES ON' }} fallbackLabel="Publicação" />
         <ProfilePostTile post={{ id: 'p4', image: '/v.webp', youtube_url: 'https://youtu.be/x' }} fallbackLabel="Publicação" />
+        <ProfilePostTile post={{ id: 'p5', audio_url: '/media/audios/u/n.webm' }} fallbackLabel="Publicação" />
         <ProfileShortGridTile item={{ id: 's1', caption: 'Bom dia', poster_path: 'poster.jpg', video_path: 'v.mp4', duration_seconds: 20, views_count: 1, likes_count: 0 }} token={undefined} label="Short" onOpen={onOpen} />
       </ProfileContentGrid>,
     );
@@ -38,7 +39,7 @@ describe('the profile grid draws contents as the Guardados grid does', () => {
     // In the cart's frame: the same card draws the hairline and the corners (the owner, 2026-10-30).
     expect(grid.classList.contains('ui-card')).toBe(true);
     const tiles = Array.from(grid.children) as HTMLElement[];
-    expect(tiles).toHaveLength(5);
+    expect(tiles).toHaveLength(6);
     expect(tiles.every((tile) => tile.classList.contains('saved-tile'))).toBe(true);
 
     expect(tiles[0].getAttribute('href')).toBe('/post/p1');
@@ -55,11 +56,26 @@ describe('the profile grid draws contents as the Guardados grid does', () => {
     expect(tiles[3].querySelector('.saved-tile-badge')).not.toBeNull();
     expect(tiles[0].querySelector('.saved-tile-badge')).toBeNull();
 
-    expect(tiles[4].querySelector('img')?.getAttribute('src')).toBe('/media/s1/poster.jpg');
-    expect(tiles[4].querySelector('.saved-tile-badge')).not.toBeNull();
-    expect(tiles[4].getAttribute('aria-label')).toBe('Short: Bom dia');
-    act(() => tiles[4].click());
+    // Voice post: microphone mark centred on the preview (not the corner video badge).
+    expect(tiles[4].querySelector('.saved-tile-mark')).not.toBeNull();
+    expect(tiles[4].querySelector('.saved-tile-badge')).toBeNull();
+    expect(tiles[4].querySelector('.saved-tile-title')?.textContent).toBe('Publicação');
+
+    expect(tiles[5].querySelector('img')?.getAttribute('src')).toBe('/media/s1/poster.jpg');
+    expect(tiles[5].querySelector('.saved-tile-badge')).not.toBeNull();
+    expect(tiles[5].getAttribute('aria-label')).toBe('Short: Bom dia');
+    act(() => tiles[5].click());
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('locks the centre mic mark for audio tiles in CSS and the tile source', () => {
+    const grid = readSource('src/components/profile/ProfileContentGrid.tsx');
+    const css = readSource('src/components/saved/saved.css');
+    expect(grid).toContain('audio_url');
+    expect(grid).toContain('saved-tile-mark');
+    expect(grid).toContain('<Mic');
+    expect(css).toContain('.saved-tile-mark');
+    expect(css).toContain('transform: translate(-50%, -50%)');
   });
 });
 

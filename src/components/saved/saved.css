@@ -197,6 +197,23 @@ body .ui-page .saved-tile:focus-visible {
   background: rgba(0, 0, 0, 0.55);
   pointer-events: none;
 }
+/* Audio post on a profile / Guardados grid: microphone in the centre of the preview
+   (videos keep the corner play/video badge). */
+.saved-tile-mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.55);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
 
 /* Selecting: a ring at the top-left, filled blue with a black check once chosen. */
 .saved-tile-check {

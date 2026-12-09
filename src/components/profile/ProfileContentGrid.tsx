@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, Clapperboard, Copy, Play, Video } from 'lucide-react';
+import { BarChart3, Clapperboard, Copy, Mic, Play, Video } from 'lucide-react';
 import { useCanvasEntry } from '../../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../../lib/canvas/catalog';
 import { shortMediaUrl, type ShortPlaybackToken } from '../../lib/shortsClient';
@@ -16,7 +16,8 @@ import { useDataSaver } from '../media/HeldPhoto';
  * with a hairline between them and rounded outer corners; a photo fills its square; a text post
  * written on a Canvas photo shows that photo with its words over it in white; a text post with
  * no photo shows its words; a video, a poll, a carousel and a Short carry a round badge in the
- * corner. The styles are saved.css's — one look for both grids.
+ * corner; an audio post shows a microphone mark in the centre of the preview. The styles are
+ * saved.css's — one look for both grids.
  *
  * In the same frame as the Guardados page (the owner, 2026-10-30: "o mesmo contorno e cantos"): the
  * grid is its own `.ui-card`, which draws the hairline and the rounded corners.
@@ -37,6 +38,8 @@ export interface ProfileGridPost {
   cover_image?: string | null;
   backgroundId?: string | null;
   youtube_url?: string | null;
+  /** Voice note under /media/audios/… — centre mic mark on the tile. */
+  audio_url?: string | null;
   poll?: { question?: string | null } | null;
   slides?: unknown[] | null;
 }
@@ -59,6 +62,7 @@ export function ProfilePostTile({ post, fallbackLabel }: { post: ProfileGridPost
   const canvasPhoto = !photo && canvasEntry ? resolveCanvasUrl(canvasEntry, 'thumb') : null;
   const src = photo || canvasPhoto;
   const words = postPlainText(post, fallbackLabel);
+  const isAudio = Boolean(post.audio_url) && !post.youtube_url;
   const badge = post.youtube_url ? <Video size={12} /> : post.poll ? <BarChart3 size={12} /> : (post.slides?.length ?? 0) > 1 ? <Copy size={12} /> : null;
 
   return (
@@ -71,6 +75,11 @@ export function ProfilePostTile({ post, fallbackLabel }: { post: ProfileGridPost
       {(!src || canvasPhoto || saver) && (
         <span className="saved-tile-text">
           <span className="saved-tile-title">{words}</span>
+        </span>
+      )}
+      {isAudio && (
+        <span className="saved-tile-mark" aria-hidden="true">
+          <Mic size={18} strokeWidth={2.25} />
         </span>
       )}
       {badge && <span className="saved-tile-badge" aria-hidden="true">{badge}</span>}
