@@ -60,7 +60,7 @@ describe('audio post card layout', () => {
     expect(TINT).not.toContain('SLIDE_THEMES');
   });
 
-  it('centres the listen count under the controls on a curved audio face', () => {
+  it('puts waves under play beside the centred listen line (longer scrub)', () => {
     expect(CARD).toContain('feed-audio-face');
     expect(CARD).toContain('feed-audio-face--tinted');
     expect(CARD).toContain('feed-audio-face__listens');
@@ -72,13 +72,17 @@ describe('audio post card layout', () => {
     expect(CARD).toContain('onListenCount');
     expect(CARD).not.toMatch(/feed-audio-face__listens[^>]*(absolute|inset-x-0)/);
     expect(CARD).not.toMatch(/VoiceNotePlayer[\s\S]{0,400}<p className="px-\[14px\] pb-2 pt-1\.5/);
+    expect(PLAYER).toContain('vnp-lead');
+    expect(PLAYER).toContain('vnp-transport');
+    expect(PLAYER).toContain('reportAudioListen');
+    expect(PLAYER_CSS).toContain('.vnp-lead');
+    expect(PLAYER_CSS).toContain('.vnp-transport');
+    expect(PLAYER_CSS).toContain('display: contents');
+    expect(PLAYER_CSS).toContain('grid-row: 1 / 3');
     expect(PLAYER_CSS).toContain('text-align: center');
     expect(PLAYER_CSS).toContain('calc(4px + var(--ui-radius');
-    expect(PLAYER_CSS).toContain('.feed-audio-face .voice-note-player--card');
-    expect(PLAYER_CSS).toContain('background: transparent');
     // Face fills the card flush — radius lives on ui-card, not on the face itself.
     expect(PLAYER_CSS).not.toMatch(/\.feed-audio-face\s*\{[^}]*border-radius:/);
-    expect(PLAYER).toContain('reportAudioListen');
   });
 });
 

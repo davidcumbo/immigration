@@ -1,6 +1,9 @@
 /*
  * Feed voice-post player — flush to feed-post-face edges; the card's overflow +
  * --ui-radius clips the silhouette. Eye-catching coloured controls (brand tokens).
+ *
+ * Lead column = play + waves stacked. Transport = times + scrub + mute.
+ * Waves leave the scrub row so the audio line can run longer.
  */
 .voice-note-player--card {
   display: flex;
@@ -26,6 +29,24 @@
       var(--color-surface-2, #161618) 42%,
       color-mix(in srgb, var(--color-validated, #00ba7c) 8%, var(--color-surface-2, #161618)) 100%
     );
+}
+
+.voice-note-player--card .vnp-lead {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 40px;
+}
+
+.voice-note-player--card .vnp-transport {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Per-post slide-palette face — neighbouring voice cards show different colours.
@@ -80,14 +101,16 @@
     0 8px 20px color-mix(in srgb, var(--color-accent, #1d9bf0) 55%, transparent);
 }
 
-/* Decorative equalizer — animates while playing. */
+/* Decorative equalizer — under the play button; animates while playing. */
 .voice-note-player--card .vnp-wave {
   flex: none;
   display: flex;
   align-items: flex-end;
+  justify-content: center;
   gap: 2px;
-  height: 18px;
-  padding-bottom: 1px;
+  width: 100%;
+  height: 14px;
+  padding-bottom: 0;
 }
 .voice-note-player--card .vnp-wave span {
   display: block;
@@ -240,15 +263,35 @@
   border-radius: 12px;
   gap: 6px;
 }
+.voice-note-player--card-compact .vnp-lead,
+.voice-note-player--inline .vnp-lead {
+  width: 34px;
+  gap: 4px;
+}
+.voice-note-player--card-compact .vnp-transport,
+.voice-note-player--inline .vnp-transport {
+  gap: 6px;
+}
+.voice-note-player--card-compact .vnp-wave,
+.voice-note-player--inline .vnp-wave {
+  height: 10px;
+}
 
 /*
- * Feed audio face: one tinted block (controls + centred listen line) that
- * fills the card flush — no own radius (that left empty corners). The card's
- * overflow + --ui-radius clips the bottom contour over the comment tuck.
+ * Feed audio face: grid so waves sit under play on the bottom row, parallel
+ * with “x ouviram…”, while transport keeps a longer scrub on the top row.
+ * Face fills the card flush — ui-card overflow clips the contour.
  */
 .feed-audio-face {
-  display: block;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 4px;
   width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px calc(4px + var(--ui-radius, 14px));
+  align-items: center;
 }
 .feed-audio-face--tinted {
   background:
@@ -259,17 +302,33 @@
     ),
     var(--vnp-tint-bg, var(--color-surface-2, #161618));
 }
-/* Face owns the fill — keep the control row transparent so the curve is one piece. */
-.feed-audio-face .voice-note-player--card,
-.feed-audio-face .voice-note-player--card-tinted {
+/* Children of the player join the face grid (lead | transport | listens). */
+.feed-audio-face__player.voice-note-player--card,
+.feed-audio-face__player.voice-note-player--card-tinted {
+  display: contents;
   background: transparent;
-  padding: 10px 12px 4px;
+  padding: 0;
+  min-height: 0;
+}
+.feed-audio-face .vnp-lead {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: start;
+  width: 40px;
+  gap: 6px;
+}
+.feed-audio-face .vnp-transport {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
 }
 .feed-audio-face__listens {
+  grid-column: 2;
+  grid-row: 2;
   margin: 0;
-  /* Bottom pad clears the comment field's ui-radius tuck; no extra empty band. */
-  padding: 0 12px calc(4px + var(--ui-radius, 14px));
+  padding: 0;
   text-align: center;
+  align-self: center;
   color: #ffffff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   line-height: 1.25;

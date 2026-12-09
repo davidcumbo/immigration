@@ -204,57 +204,63 @@ function CardVoiceNotePlayer({
       role="group"
       aria-label={ariaLabel}
     >
-      {/* No src attribute here — attached in the effect only after arming. */}
-      <audio
-        ref={audioRef}
-        preload={armed ? 'metadata' : 'none'}
-        className="sr-only"
-      />
-      <button
-        type="button"
-        className="vnp-play"
-        onClick={(event) => {
-          event.stopPropagation();
-          togglePlay();
-        }}
-        aria-label={playing ? 'Pause' : 'Play'}
-      >
-        {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
-      </button>
-      <div className="vnp-wave" aria-hidden="true">
-        <span /><span /><span /><span /><span /><span /><span />
-      </div>
-      <span className="vnp-time vnp-time--now">
-        {formatVoiceNoteTime(Math.floor(current))}
-      </span>
-      <label className="vnp-scrub">
-        <span className="sr-only">Position</span>
-        <input
-          type="range"
-          min={0}
-          max={total || 0}
-          step={0.01}
-          value={Math.min(current, total || 0)}
-          disabled={!armed || total <= 0}
-          onChange={(e) => seek(Number(e.target.value))}
-          style={{ '--vnp-progress': `${progress}%` } as React.CSSProperties}
+      {/* Lead column: play on top, waves under it — frees the scrub row width.
+          Audio lives here so feed-audio-face `display: contents` does not
+          drop an extra grid item from the sr-only element. */}
+      <div className="vnp-lead">
+        <audio
+          ref={audioRef}
+          preload={armed ? 'metadata' : 'none'}
+          className="sr-only"
         />
-      </label>
-      <span className="vnp-time vnp-time--left">
-        -{formatVoiceNoteTime(Math.floor(remaining))}
-      </span>
-      <button
-        type="button"
-        className={cn('vnp-mute', muted && 'vnp-mute--off')}
-        onClick={(event) => {
-          event.stopPropagation();
-          toggleMute();
-        }}
-        aria-label={muted ? 'Unmute' : 'Mute'}
-        aria-pressed={muted}
-      >
-        {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-      </button>
+        <button
+          type="button"
+          className="vnp-play"
+          onClick={(event) => {
+            event.stopPropagation();
+            togglePlay();
+          }}
+          aria-label={playing ? 'Pause' : 'Play'}
+        >
+          {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
+        </button>
+        <div className="vnp-wave" aria-hidden="true">
+          <span /><span /><span /><span /><span /><span /><span />
+        </div>
+      </div>
+      <div className="vnp-transport">
+        <span className="vnp-time vnp-time--now">
+          {formatVoiceNoteTime(Math.floor(current))}
+        </span>
+        <label className="vnp-scrub">
+          <span className="sr-only">Position</span>
+          <input
+            type="range"
+            min={0}
+            max={total || 0}
+            step={0.01}
+            value={Math.min(current, total || 0)}
+            disabled={!armed || total <= 0}
+            onChange={(e) => seek(Number(e.target.value))}
+            style={{ '--vnp-progress': `${progress}%` } as React.CSSProperties}
+          />
+        </label>
+        <span className="vnp-time vnp-time--left">
+          -{formatVoiceNoteTime(Math.floor(remaining))}
+        </span>
+        <button
+          type="button"
+          className={cn('vnp-mute', muted && 'vnp-mute--off')}
+          onClick={(event) => {
+            event.stopPropagation();
+            toggleMute();
+          }}
+          aria-label={muted ? 'Unmute' : 'Mute'}
+          aria-pressed={muted}
+        >
+          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        </button>
+      </div>
     </div>
   );
 }
