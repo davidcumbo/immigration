@@ -79,6 +79,10 @@ describe('audio post card layout', () => {
     expect(PLAYER_CSS).toContain('.vnp-transport');
     expect(PLAYER_CSS).toContain('display: contents');
     expect(PLAYER_CSS).toContain('grid-row: 1 / 3');
+    expect(PLAYER_CSS).toContain('grid-template-rows: subgrid');
+    expect(PLAYER_CSS).toContain('.feed-audio-face .vnp-mute');
+    expect(PLAYER_CSS).toContain('grid-column: 3');
+    expect(PLAYER_CSS).toContain('grid-column: 2 / 4');
     expect(PLAYER_CSS).toContain('text-align: center');
     expect(PLAYER_CSS).toContain('calc(4px + var(--ui-radius');
     // Face fills the card flush — radius lives on ui-card, not on the face itself.
