@@ -6694,7 +6694,7 @@ const en: Record<string, string> = {
   "permLocation": "Location",
   "permLocationDesc": "Features that use your position near you.",
   "permNotifications": "Notifications",
-  "permNotificationsDesc": "HIMMIH TRIP's alerts on this phone.",
+  "permNotificationsDesc": "HIMMIH TRIP alerts on this device (phone app or browser OS popups).",
   "permGranted": "Allowed",
   "permDenied": "Not allowed",
   "permPrompt": "Not asked yet",

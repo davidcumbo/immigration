@@ -6694,7 +6694,7 @@ const es: Record<string, string> = {
   "permLocation": "Ubicación",
   "permLocationDesc": "Funciones que usan tu posición cerca de ti.",
   "permNotifications": "Notificaciones",
-  "permNotificationsDesc": "Los avisos de HIMMIH TRIP en este teléfono.",
+  "permNotificationsDesc": "Avisos de HIMMIH TRIP en este dispositivo (app o ventanas del navegador).",
   "permGranted": "Permitido",
   "permDenied": "No permitido",
   "permPrompt": "Por pedir",

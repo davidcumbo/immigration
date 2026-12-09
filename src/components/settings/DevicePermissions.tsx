@@ -20,11 +20,12 @@ import './settings.css';
  * (lib/permissionAsk.ts). Taking one back stays the device's own settings, and the note says where.
  */
 
-const ROWS: Array<{ name: DevicePermissionName; icon: typeof Camera; label: string; desc: string; appOnly?: boolean }> = [
+const ROWS: Array<{ name: DevicePermissionName; icon: typeof Camera; label: string; desc: string }> = [
   { name: 'camera', icon: Camera, label: 'permCamera', desc: 'permCameraDesc' },
   { name: 'microphone', icon: Mic, label: 'permMicrophone', desc: 'permMicrophoneDesc' },
   { name: 'geolocation', icon: MapPin, label: 'permLocation', desc: 'permLocationDesc' },
-  { name: 'notifications', icon: BellRing, label: 'permNotifications', desc: 'permNotificationsDesc', appOnly: true },
+  // Browser OS alerts (likes, comments, story publish, …) need Notification.permission on web too.
+  { name: 'notifications', icon: BellRing, label: 'permNotifications', desc: 'permNotificationsDesc' },
 ];
 
 const LEVEL_KEYS: Record<DevicePermissionShown, string> = {
@@ -48,14 +49,14 @@ export function DevicePermissions() {
   const { t } = useLanguage();
   const { user } = useAuth();
   const native = nativeBridge() !== null;
-  const rows = ROWS.filter((row) => native || !row.appOnly);
+  const rows = ROWS;
   const [levels, setLevels] = useState<Partial<Record<DevicePermissionName, DevicePermissionShown>>>({});
   const [asking, setAsking] = useState<DevicePermissionName | null>(null);
 
-  const readAll = useCallback(() => Promise.all(rows.map(async (row) => [row.name, await shownDevicePermission(row.name)] as const)),
-    // The rows depend on the bridge only, which never changes while the screen is open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [native]);
+  const readAll = useCallback(
+    () => Promise.all(ROWS.map(async (row) => [row.name, await shownDevicePermission(row.name)] as const)),
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;

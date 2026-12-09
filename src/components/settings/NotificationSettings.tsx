@@ -14,6 +14,7 @@ import {
   type NotificationPreferences,
 } from '../../lib/notificationPreferencesClient';
 import { cacheNotificationPreferences } from '../../lib/browserNotificationAlerts';
+import { requestNotificationPermission } from '../../lib/permissionAsk';
 import { UiCard, UiRow, UiSectionLabel } from '../ui/Surface';
 import { Switch } from '../ui/Switch';
 import './settings.css';
@@ -77,6 +78,12 @@ export function NotificationSettings() {
     const previous = prefs;
     const next = { ...prefs, ...change };
     setPrefs(next);
+    // Gate browser OS alerts immediately — do not wait for the round-trip.
+    cacheNotificationPreferences(next);
+    // Turning push on in the browser: ask for Notification.permission so alerts can actually show.
+    if (change.push === true && !bridge && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      void requestNotificationPermission();
+    }
     setSaving(true);
     const outcome = await saveNotificationPreferences(next);
     setSaving(false);
@@ -87,6 +94,7 @@ export function NotificationSettings() {
       return;
     }
     setPrefs(previous);
+    cacheNotificationPreferences(previous);
     if (outcome.status === 'unavailable') setAvailability('unavailable');
     addToast(t('recSaveFailed'), 'error');
   };
