@@ -468,10 +468,10 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [expanded]);
 
-  // One shell, same height and bottom level as the collapse FAB (h-11 / 44px,
-  // bottom-0 left-3). The pill stays mounted at full expanded width inside an
-  // overflow-hidden shell whose width morphs from the left — collapsing clips
-  // right→left so the bar reads as entering the button (owner, 2026-12-09).
+  // One glass shell for both states (owner, 2026-12-09: o botão de encolhimento
+  // e o rodapé devem ser o mesmo). Same h-11 / bottom-0 left-3; width morphs from
+  // the left so collapse clips right→left into the circle. Glass lives on the
+  // shell — never a separate ui-control FAB on top.
   // Shell % is vs the full-bleed outer; nav uses vw so it does not reflow when
   // the shell itself is only 44px wide.
   const footerShellExpanded = 'calc(100% - 1.5rem)';
@@ -481,7 +481,11 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
   return (
     <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-0 right-0 z-50 md:hidden pointer-events-none">
       <motion.div
-        className="pointer-events-auto absolute bottom-0 left-3 h-11 overflow-hidden rounded-full"
+        className={cn(
+          'pointer-events-auto absolute bottom-0 left-3 h-11 overflow-hidden rounded-full border',
+          'ui-glass-float ui-glass-float--liquid',
+          swipeArmed ? 'border-accent' : 'border-border',
+        )}
         initial={false}
         animate={{ width: expanded ? footerShellExpanded : footerCollapsedWidth }}
         transition={{ type: 'spring', damping: 32, stiffness: 380 }}
@@ -498,7 +502,7 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
           // horizontal. Sem isto o gesto lateral vira scroll da página e os
           // pointermove nunca chegam. A barra não rola na horizontal de qualquer
           // forma, por isso é seguro deixar sempre posto.
-          // Fixed expanded width so the shell clips the pill (does not reflow icons).
+          // Fixed expanded width so the shell clips the icons (does not reflow).
           style={{
             x: dragX,
             touchAction: 'pan-y',
@@ -506,11 +510,10 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
             minWidth: footerNavExpanded,
           }}
           className={cn(
-            // Same 44px as the FAB (`h-11`); left-anchored shell clips right→left.
+            // Icons only — glass is on the shell so collapsed and expanded are one surface.
             // No full-screen backdrop: page scroll must reach the feed so the pill
             // can auto-collapse (owner, 2026-12-06).
-            'relative ui-glass-float ui-glass-float--liquid h-11 border rounded-full flex items-center justify-around px-3 select-none transition-colors',
-            swipeArmed ? 'border-accent' : 'border-border',
+            'relative h-11 flex items-center justify-around px-3 select-none',
             !expanded && 'pointer-events-none',
           )}
         >
@@ -572,7 +575,7 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
           })}
         </motion.nav>
 
-        {/* Opaque FAB covers the left remnant while/after the shell shrinks into it. */}
+        {/* Same glass circle: open control is just the active icon, no second surface. */}
         {!expanded && (
           <button
             type="button"
@@ -580,7 +583,7 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
             aria-label={t('footerNavOpen')}
             aria-expanded={false}
             title={t('footerNavOpen')}
-            className="ui-control absolute inset-0 h-11 w-11"
+            className="absolute inset-0 grid h-11 w-11 place-items-center bg-transparent text-foreground"
           >
             <FabIcon size={22} strokeWidth={2.5} aria-hidden="true" className="fill-current" />
           </button>

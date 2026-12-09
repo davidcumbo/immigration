@@ -6,10 +6,11 @@ const root = process.cwd();
 const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
 /**
- * Phone footer: collapsed circular FAB bottom-left on every page, expands to the
- * glass pill; page scroll folds it alone; conversation chats leave it off
- * (owner, 2026-12-06). Collapse morphs width right→left into the FAB at the
- * same h-11 / bottom-0 level (owner, 2026-12-09).
+ * Phone footer: collapsed circular open control bottom-left on every page, expands
+ * to the glass pill; page scroll folds it alone; conversation chats leave it off
+ * (owner, 2026-12-06). Collapse morphs width right→left into the circle at the
+ * same h-11 / bottom-0 level; open control and pill share one glass shell —
+ * never a separate ui-control (owner, 2026-12-09).
  */
 describe('BottomNav collapsed FAB', () => {
   const nav = read('src/components/Navigation.tsx');
@@ -18,13 +19,18 @@ describe('BottomNav collapsed FAB', () => {
 
   it('starts collapsed with a bottom-left open control and expands the pill', () => {
     const src = bottom();
+    const end = src.indexOf('/** One row of the desktop rail');
+    const footer = end === -1 ? src : src.slice(0, end);
     expect(nav).toContain('const [expanded, setExpanded] = useState(false);');
     expect(nav).toContain("t('footerNavOpen')");
     expect(nav).toContain("t('footerNavClose')");
     expect(nav).toContain('absolute bottom-0 left-3');
-    expect(nav).toContain('ui-control absolute inset-0 h-11 w-11');
+    expect(nav).toContain('absolute inset-0 grid h-11 w-11 place-items-center bg-transparent');
     expect(nav).toContain('setExpanded(true)');
-    expect(src).toContain('ui-glass-float ui-glass-float--liquid h-11');
+    // One glass shell for collapsed + expanded — not a separate opaque control.
+    expect(footer).toContain("'ui-glass-float ui-glass-float--liquid'");
+    expect(footer).not.toMatch(/className=["'][^"']*ui-control/);
+    expect(footer).not.toMatch(/className=\{[^}]*ui-control/);
   });
 
   it('morphs width from the left so collapse clips right→left into the FAB', () => {
