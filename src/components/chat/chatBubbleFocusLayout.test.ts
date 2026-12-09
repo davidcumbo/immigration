@@ -16,8 +16,11 @@ describe('chat bubble focus layout vs reference', () => {
     expect(css).toMatch(/\.imsg-line--focus \.imsg-reactions \{[\s\S]*display:\s*none/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-more \{[\s\S]*display:\s*none/);
     expect(menu).toMatch(/FRAME_INSET\s*=\s*36/);
-    expect(menu).toMatch(/MENU_OVERSHOOT\s*=\s*4/);
+    expect(menu).toMatch(/MENU_OVERSHOOT\s*=\s*0/);
     expect(menu).toMatch(/CHROME_MIN_WIDTH\s*=\s*260/);
+    expect(css).toMatch(
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*background:\s*rgba\(0,\s*0,\s*0/,
+    );
     expect(menu).toMatch(/REACT_BAR_H\s*=\s*42/);
     expect(menu).toContain('chromeWidth');
     expect(menu).toContain('--imsg-focus-dx');

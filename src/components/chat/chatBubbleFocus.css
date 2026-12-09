@@ -59,6 +59,14 @@
   z-index: 0;
 }
 
+/*
+ * While the dim sits under the bubble, carve the curl with a near-black bite
+ * so the wedge stays readable against the frosted backdrop (not a flat card).
+ */
+.imsg-line--focus .imsg-bubble[data-tail='true']::after {
+  background: rgba(0, 0, 0, 0.72);
+}
+
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .topic-message-text,
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .imsg-bubble-body {
   display: -webkit-box;
