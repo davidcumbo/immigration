@@ -11,9 +11,9 @@ const PILL_TO_BUBBLE_GAP = 14;
 const BUBBLE_TO_MENU_GAP = 14;
 /** Safe margin from every frame edge — never flush, never clipped. */
 const FRAME_INSET = 36;
-/** Pill column wider than the bubble; menu sits a hair under the bubble width. */
-const PILL_OVERSHOOT = 20;
-const MENU_UNDERSHOOT = 12;
+/** Pill column wider than the bubble; menu sits under the bubble width. */
+const PILL_OVERSHOOT = 40;
+const MENU_UNDERSHOOT = 18;
 const CHROME_MIN_WIDTH = 260;
 
 export type ChatBubbleFocusAction = {
@@ -102,10 +102,9 @@ export function ChatBubbleFocusMenu({
         Math.min(chromeLeft, fr.width - chromeWidth - FRAME_INSET),
       );
 
-      /* Seat the bubble centred under the pill column. */
+      /* Seat the bubble left-aligned under the pill (reference stepped stack). */
       const bubbleLeft = br.left - fr.left;
-      const targetBubbleLeft = chromeLeft + (chromeWidth - br.width) / 2;
-      const dx = targetBubbleLeft - bubbleLeft;
+      const dx = chromeLeft - bubbleLeft;
       line.style.setProperty('--imsg-focus-dx', `${dx}px`);
 
       const menuEstimate = Math.max(180, actions.length * 42 + 12);
@@ -203,7 +202,7 @@ export function ChatBubbleFocusMenu({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.14 }}
           className="imsg-msg-menu"
-          style={{ width: box.menuWidth, alignSelf: 'center' }}
+          style={{ width: box.menuWidth, alignSelf: 'flex-start' }}
         >
           {actions.map((action) => (
             <button
