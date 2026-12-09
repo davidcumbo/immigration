@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.382** |
-| **Name** | **Story viewer frame matches reference** |
+| **Version** | **1.0.383** |
+| **Name** | **Story people suggestion: one card** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.383 — Story people suggestion: one card
+
+- Story people suggestion slide shows exactly one person (not a 2×2 board)
+- Feed, search and Shorts suggestion rails unchanged
 
 ## 1.0.382 — Story viewer frame matches reference
 

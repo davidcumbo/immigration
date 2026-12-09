@@ -10,7 +10,7 @@ import { markSuggestionRailShown } from '../../lib/suggestionRailFocus';
 import { flagEmojiToCountryCode } from '../../lib/flagEmoji';
 import { mediaSrc } from '../../lib/platform';
 
-const PAGE_SIZE = 4;
+const DEFAULT_PAGE_SIZE = 4;
 
 function chunkPages<T>(items: T[], size: number): T[][] {
   if (!items.length) return [];
@@ -130,23 +130,27 @@ function Slide({ title, href, empty, glowUrls, continueLabel, children, onContin
   );
 }
 
-export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, dismissingId, onContinue, surface = 'shorts', continueLabel = 'peopleSuggestionsContinueShorts', borderless = true }: {
+export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, dismissingId, onContinue, surface = 'shorts', continueLabel = 'peopleSuggestionsContinueShorts', borderless = true, pageSize = DEFAULT_PAGE_SIZE }: {
   people: SuggestedPerson[]; viewerId: string; active: boolean;
   onDismiss: (id: string) => void; dismissingId?: string; onContinue: () => void;
   surface?: string; continueLabel?: string; borderless?: boolean;
+  /** Cards per swipe page. Stories pass 1; Shorts keep the 2×2 board (4). */
+  pageSize?: number;
 }) {
+  const size = Math.max(1, pageSize);
   useEffect(() => {
     if (!active || !people.length) return;
     markPeopleSuggestionsSeen(viewerId);
     markSuggestionRailShown(viewerId, 'people');
   }, [active, viewerId, people.length]);
-  const pages = useMemo(() => chunkPages(people, PAGE_SIZE), [people]);
-  const glowUrls = useMemo(() => people.slice(0, 4).map((person) => person.avatarUrl), [people]);
+  const pages = useMemo(() => chunkPages(people, size), [people, size]);
+  const glowUrls = useMemo(() => people.slice(0, Math.min(4, size)).map((person) => person.avatarUrl), [people, size]);
+  const pageClass = size === 1 ? 'shorts-suggestion-page shorts-suggestion-page--single' : 'shorts-suggestion-page';
   return (
     <Slide title="peopleSuggestionsTitle" href="/people" empty={!people.length} glowUrls={glowUrls} continueLabel={continueLabel} onContinue={onContinue}>
       <SuggestionPages>
         {pages.map((page, pageIndex) => (
-          <ul key={pageIndex} className="shorts-suggestion-page">
+          <ul key={pageIndex} className={pageClass}>
             {page.map((person) => (
               <SuggestedPersonCard
                 key={person.id}
@@ -174,7 +178,7 @@ export function ShortCommunitySuggestions({ communities, viewerId, active, onCon
     markCommunitySuggestionsSeen(viewerId);
     markSuggestionRailShown(viewerId, 'communities');
   }, [active, viewerId, communities.length]);
-  const pages = useMemo(() => chunkPages(communities, PAGE_SIZE), [communities]);
+  const pages = useMemo(() => chunkPages(communities, DEFAULT_PAGE_SIZE), [communities]);
   const glowUrls = useMemo(() => communities.slice(0, 4).map(communityGlowUrl), [communities]);
   return (
     <Slide title="communitySuggestionsTitle" href="/discover-communities" empty={!communities.length} glowUrls={glowUrls} continueLabel={continueLabel} onContinue={onContinue}>
