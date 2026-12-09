@@ -115,6 +115,110 @@
 .topic-skin .imsg-bubble--media {
   position: relative;
 }
+/* Focused bubble: lift above the blur; reaction pill + menu hug the card. */
+.topic-skin .imsg-line--focus {
+  position: relative;
+  z-index: 55;
+}
+.topic-skin .imsg-msg-focus {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: auto;
+}
+.topic-skin .imsg-msg-focus__dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+.topic-skin .imsg-msg-focus__chrome {
+  position: absolute;
+  z-index: 56;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  pointer-events: auto;
+}
+.topic-skin .imsg-msg-focus__slot {
+  flex: none;
+  pointer-events: none;
+}
+.topic-skin .imsg-react-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--topic-bar, #1c1c1e) 88%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--topic-text) 12%, transparent);
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.topic-skin .imsg-react-bar__btn {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+.topic-skin .imsg-react-bar__btn:active {
+  transform: scale(1.18);
+  background: color-mix(in srgb, var(--topic-text) 10%, transparent);
+}
+.topic-skin .imsg-msg-menu {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--topic-bar, #1c1c1e) 92%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--topic-text) 12%, transparent);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+  color: var(--topic-text, #fff);
+}
+.topic-skin .imsg-msg-menu__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--topic-text) 10%, transparent);
+  background: transparent;
+  color: inherit;
+  font-size: calc(16px * var(--a11y-text, 1));
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.topic-skin .imsg-msg-menu__row:last-child {
+  border-bottom: 0;
+}
+.topic-skin .imsg-msg-menu__row svg {
+  flex: none;
+  opacity: 0.92;
+}
+.topic-skin .imsg-msg-menu__row--danger {
+  color: var(--color-error, #ff5a5f);
+  border-top: 1px solid color-mix(in srgb, var(--topic-text) 10%, transparent);
+}
+.topic-skin .imsg-msg-menu__row--danger svg {
+  color: var(--color-error, #ff5a5f);
+  opacity: 1;
+}
 /* Face on the inbound curl: bottom-aligned with the last bubble of a run.
    A shorter curl than DMs so the bite does not paint over the 28px face. */
 .topic-skin .imsg-line--in {

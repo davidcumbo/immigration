@@ -260,6 +260,143 @@ interface Topic {
   creator_avatar?: string;
 }
 
+const REACT_BAR_H = 52;
+const FOCUS_GAP = 8;
+
+/**
+ * Bubble focus chrome — reaction pill above the card, action list under it, blur behind.
+ * Positions from the live `.imsg-bubble` so the stack hugs the tapped message.
+ */
+function GroupMessageFocusMenu({
+  messageId,
+  frame,
+  isOutgoing,
+  onClose,
+  onReply,
+  onForward,
+  onCopy,
+  onReport,
+  onDelete,
+  onReact,
+  labels,
+}: {
+  messageId: string;
+  frame: HTMLElement;
+  isOutgoing: boolean;
+  onClose: () => void;
+  onReply: () => void;
+  onForward?: () => void;
+  onCopy?: () => void;
+  onReport?: () => void;
+  onDelete?: () => void;
+  onReact: (emoji: string) => void;
+  labels: {
+    options: string;
+    reply: string;
+    forward: string;
+    copy: string;
+    report: string;
+    delete: string;
+  };
+}) {
+  const [box, setBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const bubble = frame.querySelector(`[data-message-id="${messageId}"] .imsg-bubble`) as HTMLElement | null;
+      if (!bubble) return;
+      const fr = frame.getBoundingClientRect();
+      const br = bubble.getBoundingClientRect();
+      const width = Math.max(br.width, 240);
+      const left = isOutgoing
+        ? br.right - fr.left - width
+        : br.left - fr.left;
+      setBox({
+        top: br.top - fr.top,
+        left: Math.max(8, left),
+        width: Math.min(width, fr.width - 16),
+        height: br.height,
+      });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [frame, messageId, isOutgoing]);
+
+  if (!box) return null;
+
+  return createPortal(
+    <div className="imsg-msg-focus" role="presentation" onClick={onClose}>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="imsg-msg-focus__dim"
+      />
+      <div
+        className="imsg-msg-focus__chrome message-bubble"
+        role="dialog"
+        aria-modal="true"
+        aria-label={labels.options}
+        style={{
+          top: Math.max(8, box.top - REACT_BAR_H - FOCUS_GAP),
+          left: box.left,
+          width: box.width,
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="imsg-react-bar" role="group" aria-label={labels.options}>
+          {MESSAGE_REACTIONS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className="imsg-react-bar__btn"
+              onClick={() => onReact(emoji)}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+        <div className="imsg-msg-focus__slot" style={{ height: box.height + FOCUS_GAP }} aria-hidden="true" />
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="imsg-msg-menu"
+        >
+          <button type="button" className="imsg-msg-menu__row" onClick={onReply}>
+            <Reply size={18} />
+            <span>{labels.reply}</span>
+          </button>
+          {onForward && (
+            <button type="button" className="imsg-msg-menu__row" onClick={onForward}>
+              <Forward size={18} />
+              <span>{labels.forward}</span>
+            </button>
+          )}
+          {onCopy && (
+            <button type="button" className="imsg-msg-menu__row" onClick={onCopy}>
+              <Copy size={18} />
+              <span>{labels.copy}</span>
+            </button>
+          )}
+          {onReport && (
+            <button type="button" className="imsg-msg-menu__row" onClick={onReport}>
+              <AlertTriangle size={18} />
+              <span>{labels.report}</span>
+            </button>
+          )}
+          {onDelete && (
+            <button type="button" className="imsg-msg-menu__row imsg-msg-menu__row--danger" onClick={onDelete}>
+              <Trash2 size={18} />
+              <span>{labels.delete}</span>
+            </button>
+          )}
+        </motion.div>
+      </div>
+    </div>,
+    frame,
+  );
+}
+
 /** Voice notes: shared path in `src/lib/voiceNote.ts` + `useVoiceNoteRecorder` (same 120s / 2MB). */
 export function ChatGroupPage() {
   const queryClient = useQueryClient();
@@ -797,7 +934,7 @@ export function ChatGroupPage() {
 
     const handleGlobalClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.closest('.message-bubble')) {
+      if (!target.closest('.imsg-msg-focus') && !target.closest('.imsg-line--focus')) {
         setActiveMessageMenuId(null);
       }
     };
@@ -2763,7 +2900,11 @@ export function ChatGroupPage() {
                             </div>
                           )}
                           <div
-                            className={cn('imsg-line', msg.isMe ? 'imsg-line--out' : 'imsg-line--in')}
+                            className={cn(
+                              'imsg-line',
+                              msg.isMe ? 'imsg-line--out' : 'imsg-line--in',
+                              isMenuOpen && 'imsg-line--focus',
+                            )}
                             data-last={isLastInGroup}
                           >
                             {/* Inbound only: face sits on the bubble's curl (last of a run).
@@ -2936,130 +3077,54 @@ export function ChatGroupPage() {
                             </div>
                           </div>
 
-                          {/* Message options — same sheet as before (reactions / reply / report / delete). */}
-                          {isMenuOpen && chatFrame && createPortal(
-                            <div
-                              className="topic-sheet absolute inset-0 z-[40] flex flex-col justify-end"
-                              onClick={() => setActiveMessageMenuId(null)}
-                            >
-                              <motion.div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
-                              />
-                              <motion.div
-                                initial={{ y: '100%' }}
-                                animate={{ y: 0 }}
-                                transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-                                role="dialog"
-                                aria-modal="true"
-                                aria-label={t('messageOptions')}
-                                onClick={(e) => e.stopPropagation()}
-                                className="message-bubble ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground"
-                              >
-                                <div className="ui-sheet-head">
-                                  <h3 className="ui-section-label">{t('messageOptions')}</h3>
-                                  <button
-                                    type="button"
-                                    onClick={() => setActiveMessageMenuId(null)}
-                                    className="ui-control"
-                                    aria-label={t('close')}
-                                  >
-                                    <X size={18} />
-                                  </button>
-                                </div>
-
-                                <div className="p-2 text-sm">
-                                  <div className="mb-2 flex items-center justify-around gap-1 rounded-sm bg-surface-2 p-2">
-                                    {MESSAGE_REACTIONS.map((emoji) => (
-                                      <button
-                                        key={emoji}
-                                        type="button"
-                                        onClick={() => {
-                                          void handleReaction(msg.id, emoji);
-                                          setActiveMessageMenuId(null);
-                                        }}
-                                        className="rounded-sm p-2 text-lg transition-transform hover:bg-foreground/20 active:scale-125"
-                                      >
-                                        {emoji}
-                                      </button>
-                                    ))}
-                                  </div>
-                                  <button
-                                    onClick={() => {
-                                      setReplyingTo(msg);
-                                      setActiveMessageMenuId(null);
-                                    }}
-                                    className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
-                                  >
-                                    <Reply size={15} className="text-accent" />
-                                    <span>{t('reply')}</span>
-                                  </button>
-
-                                  {msg.text?.trim() && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const raw = msg.text.trim();
-                                        setShareTarget({
-                                          url: siteUrl(`/chat-group/${id}`),
-                                          title: t('messageForwarded') || 'Encaminhada',
-                                          messageBody: encodeForwardedMessage(
-                                            parseForwardedMessage(raw).body || raw,
-                                          ),
-                                        });
-                                        setActiveMessageMenuId(null);
-                                      }}
-                                      className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
-                                    >
-                                      <Forward size={15} className="text-muted-foreground" />
-                                      <span>{t('forwardMessage') || 'Encaminhar'}</span>
-                                    </button>
-                                  )}
-
-                                  {msg.text && (
-                                    <button
-                                      onClick={() => {
-                                        void navigator.clipboard.writeText(msg.text);
-                                        addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
-                                        setActiveMessageMenuId(null);
-                                      }}
-                                      className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
-                                    >
-                                      <Copy size={15} className="text-muted-foreground" />
-                                      <span>{t('copyText')}</span>
-                                    </button>
-                                  )}
-
-                                  {!isOwner && (
-                                    <button
-                                      onClick={() => {
-                                        setActiveMessageMenuId(null);
-                                        setPendingConfirm({ kind: 'reportMessage', message: msg });
-                                      }}
-                                      className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                                    >
-                                      <AlertTriangle size={15} />
-                                      <span>{t('report')}</span>
-                                    </button>
-                                  )}
-
-                                  {canDelete && (
-                                    <button
-                                      onClick={() => {
-                                        setActiveMessageMenuId(null);
-                                        setPendingConfirm({ kind: 'deleteMessage', message: msg });
-                                      }}
-                                      className="flex w-full items-center gap-3 rounded-sm border-t border-border px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                                    >
-                                      <Trash2 size={15} />
-                                      <span>{t('deleteMessage')}</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </motion.div>
-                            </div>,
-                            chatFrame
+                          {/* Focus menu: reaction pill above + action list under the bubble (not a sheet). */}
+                          {isMenuOpen && chatFrame && (
+                            <GroupMessageFocusMenu
+                              messageId={msg.id}
+                              frame={chatFrame}
+                              isOutgoing={msg.isMe}
+                              onClose={() => setActiveMessageMenuId(null)}
+                              onReply={() => {
+                                setReplyingTo(msg);
+                                setActiveMessageMenuId(null);
+                              }}
+                              onForward={msg.text?.trim() ? () => {
+                                const raw = msg.text.trim();
+                                setShareTarget({
+                                  url: siteUrl(`/chat-group/${id}`),
+                                  title: t('messageForwarded') || 'Encaminhada',
+                                  messageBody: encodeForwardedMessage(
+                                    parseForwardedMessage(raw).body || raw,
+                                  ),
+                                });
+                                setActiveMessageMenuId(null);
+                              } : undefined}
+                              onCopy={msg.text ? () => {
+                                void navigator.clipboard.writeText(msg.text);
+                                addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
+                                setActiveMessageMenuId(null);
+                              } : undefined}
+                              onReport={!isOwner ? () => {
+                                setActiveMessageMenuId(null);
+                                setPendingConfirm({ kind: 'reportMessage', message: msg });
+                              } : undefined}
+                              onDelete={canDelete ? () => {
+                                setActiveMessageMenuId(null);
+                                setPendingConfirm({ kind: 'deleteMessage', message: msg });
+                              } : undefined}
+                              onReact={(emoji) => {
+                                void handleReaction(msg.id, emoji);
+                                setActiveMessageMenuId(null);
+                              }}
+                              labels={{
+                                options: t('messageOptions'),
+                                reply: t('reply'),
+                                forward: t('forwardMessage') || 'Encaminhar',
+                                copy: t('copyText'),
+                                report: t('report'),
+                                delete: t('deleteMessage'),
+                              }}
+                            />
                           )}
                         </div>
                       );

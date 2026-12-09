@@ -17,7 +17,7 @@ describe('group chat DM bubbles', () => {
   });
 
   it('renders imsg-line / imsg-bubble cards with inbound face + headed name', () => {
-    expect(PAGE).toContain("className={cn('imsg-line'");
+    expect(PAGE).toContain("'imsg-line'");
     expect(PAGE).toContain("'imsg-bubble'");
     expect(PAGE).toContain("'imsg-bubble--out'");
     expect(PAGE).toContain("'imsg-bubble--in'");
@@ -27,6 +27,17 @@ describe('group chat DM bubbles', () => {
     expect(PAGE).toContain('imsg-bubble-time');
     expect(PAGE).toContain('chatSenderNameColor');
     expect(PAGE).not.toMatch(/filteredMessages\.map[\s\S]{0,800}topic-own/);
+  });
+
+  it('opens a focus menu with reaction pill above and actions under the bubble', () => {
+    expect(PAGE).toContain('GroupMessageFocusMenu');
+    expect(PAGE).toContain('imsg-line--focus');
+    expect(PAGE).toContain('imsg-react-bar');
+    expect(PAGE).toContain('imsg-msg-menu');
+    expect(PAGE).not.toContain('ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground');
+    expect(SKIN).toContain('.imsg-msg-focus');
+    expect(SKIN).toContain('.imsg-react-bar');
+    expect(SKIN).toContain('.imsg-msg-menu__row--danger');
   });
 
   it('topic skin wires curl bite, face, coloured header, nested reply, and in-bubble time', () => {
