@@ -31,8 +31,17 @@ describe('StoryLightbox chrome over mirror', () => {
 
   it('keeps header and caption near the card floor (actions are outside)', () => {
     expect(source).toContain('bottom-4 z-20');
-    expect(source).toContain('from-black/55 via-transparent to-black/55');
+    expect(source).toContain('from-black/40 to-transparent');
+    expect(source).toContain('from-black/[0.34] to-transparent');
+    expect(source).not.toContain('from-black/55 via-transparent to-black/55');
     expect(source).not.toContain('bottom-[4.75rem]');
+  });
+
+  it('does not veil the shared mirror with a full-card scrim', () => {
+    expect(source).toContain('Do not paint a');
+    expect(source).toContain('shared ReflectiveMediaWash');
+    expect(source).toContain('h-[22%]');
+    expect(source).toContain('h-[26%]');
   });
 
   it('pins the reflective wash under the sharp media and chrome', () => {

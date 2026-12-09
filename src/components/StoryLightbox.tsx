@@ -1562,9 +1562,10 @@ export function StoryLightbox({
                         row, and everything else sitting directly on the photo under one
                         top/bottom scrim — no frame around the panel and no surfaces of its
                         own, so growing one into the other stays continuous. */}
-                    {/* Soft scrims so header + foot chrome stay readable over the mirror.
-                       Mirror/wash is z-0; sharp media z-[1]; this scrim and all chrome sit above. */}
-                    <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-b from-black/55 via-transparent to-black/55" />
+                    {/* Chrome-only scrims (match editor caption/top readability). Do not paint a
+                       full-card veil — that would darken the shared ReflectiveMediaWash. */}
+                    <div className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-[22%] bg-gradient-to-b from-black/40 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-[26%] bg-gradient-to-t from-black/[0.34] to-transparent" />
 
                     {/* Straight onto the wash, near the card's own top edge — the card
                         already starts below the status bar (see the panel's paddingTop), so
