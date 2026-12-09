@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.413** |
-| **Name** | **Topic conversation heat** |
+| **Version** | **1.0.414** |
+| **Name** | **Panfilo CV: no card_missing on criar CV** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.414 — Panfilo CV: no card_missing on criar CV
+
+- Bare «criar CV» / CV protocol asks stay on the panel path without forcing a write card
+- Card force remains for real write tools; remintProposal CV carve-out only
+- Fixes empty `card_missing` stage on CV starts
 
 ## 1.0.413 — Topic conversation heat
 

@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { PROPOSAL_NOTE_MARK } from "../../src/lib/panfiloDashboard";
-import { asksForConfirmationCard, inventedClaimToolNote, latestFakeToolClaimFromHistory, latestFakeToolClaimFromText, latestProposalFromHistory, latestProposalFromNotes, remintProposalIfNeeded } from "./remintProposal";
+import {
+  asksForConfirmationCard,
+  expectsMintedConfirmationCard,
+  inventedClaimToolNote,
+  latestFakeToolClaimFromHistory,
+  latestFakeToolClaimFromText,
+  latestProposalFromHistory,
+  latestProposalFromNotes,
+  remintProposalIfNeeded,
+} from "./remintProposal";
 import { newToolLoopState } from "./toolTurn";
 
 describe("asksForConfirmationCard", () => {
@@ -9,6 +18,27 @@ describe("asksForConfirmationCard", () => {
     expect(asksForConfirmationCard("guarda a campanha como rascunho")).toBe(true);
     expect(asksForConfirmationCard("Cria uma tarefa e manda o cartao")).toBe(true);
     expect(asksForConfirmationCard("how many campaigns are active?")).toBe(false);
+  });
+
+  it("does not treat a bare CV creation ask as a must-mint-card write", () => {
+    // Root cause 2026-12-09: «criar» matched → tools:card_missing wiped the CV gap question.
+    expect(asksForConfirmationCard("Quero criar o meu CV")).toBe(false);
+    expect(asksForConfirmationCard("I want to create my CV")).toBe(false);
+    expect(asksForConfirmationCard("Cria o meu CV")).toBe(false);
+    expect(asksForConfirmationCard("Quero um CV para a vaga «Enfermeira»")).toBe(false);
+    // Explicit save / card on a CV ask still counts (remint path).
+    expect(asksForConfirmationCard("Quero criar o meu CV — manda o cartão")).toBe(true);
+    expect(asksForConfirmationCard("Guarda o CV no Perfil Profissional")).toBe(true);
+  });
+});
+
+describe("expectsMintedConfirmationCard", () => {
+  it("follows asksForConfirmationCard — CV carve-out only; real writes still force mint", () => {
+    expect(expectsMintedConfirmationCard({ message: "Quero criar o meu CV" })).toBe(false);
+    expect(expectsMintedConfirmationCard({ message: "guarda a campanha como rascunho" })).toBe(true);
+    expect(expectsMintedConfirmationCard({ message: "Cria uma tarefa para o visto" })).toBe(true);
+    expect(expectsMintedConfirmationCard({ message: "volta a mandar o cartao" })).toBe(true);
+    expect(expectsMintedConfirmationCard({ message: "how many campaigns are active?" })).toBe(false);
   });
 });
 
