@@ -36,7 +36,7 @@
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
   position: relative;
-  max-width: min(100%, calc(100vw - 112px));
+  max-width: min(100%, calc(100vw - 118px));
   box-sizing: border-box;
   max-height: 148px;
   /* Visible so the side tail (::before/::after) is not clipped. */
@@ -62,53 +62,54 @@
 }
 
 .imsg-line--focus .imsg-bubble[data-tail='true']::before {
-  bottom: -1px;
-  width: 14px;
-  height: 22px;
+  /* Thin tapering neck — keep the wedge outside the bubble body. */
+  bottom: 0;
+  width: 10px;
+  height: 16px;
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::before {
-  left: -10px;
+  left: -9px;
   background: var(--imsg-in, #262629);
-  border-bottom-right-radius: 14px 20px;
-  transform: skewX(-32deg);
+  border-bottom-right-radius: 10px 16px;
+  transform: skewX(-36deg);
   transform-origin: bottom right;
-  /* Slight lift so the curl silhouette reads on the dim. */
-  filter: brightness(1.18);
+  filter: brightness(1.12);
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
-  right: -10px;
+  right: -9px;
   left: auto;
   background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  border-bottom-left-radius: 14px 20px;
-  transform: skewX(32deg);
+  border-bottom-left-radius: 10px 16px;
+  transform: skewX(36deg);
   transform-origin: bottom left;
-  filter: brightness(1.06);
+  filter: brightness(1.04);
 }
 
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  bottom: -1px;
-  width: 6px;
-  height: 12px;
-  border-radius: 70% 30% 60% 40%;
+  /* Pointed tip ~3–4pt wide. */
+  bottom: 0;
+  width: 4px;
+  height: 10px;
+  border-radius: 80% 20% 70% 30%;
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::after {
-  left: -13px;
+  left: -12px;
   background: var(--imsg-in, #262629);
-  transform: rotate(-22deg);
+  transform: rotate(-28deg);
   transform-origin: bottom right;
-  filter: brightness(1.22);
+  filter: brightness(1.14);
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::after {
-  right: -13px;
+  right: -12px;
   left: auto;
   background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  transform: rotate(22deg);
+  transform: rotate(28deg);
   transform-origin: bottom left;
-  filter: brightness(1.08);
+  filter: brightness(1.05);
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {

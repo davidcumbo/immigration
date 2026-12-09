@@ -10,11 +10,11 @@ const REACT_BAR_H = 42;
 const PILL_TO_BUBBLE_GAP = 12;
 const BUBBLE_TO_MENU_GAP = 12;
 /** Leading margin — reference stack sits ~15% from the left. */
-const FRAME_INSET = 56;
+const FRAME_INSET = 59;
 /** Trailing margin for the wide pill — smaller so the pill can overshoot right. */
-const RIGHT_INSET = 8;
+const RIGHT_INSET = 4;
 /** Pill column wider than the bubble; menu sits under the bubble width. */
-const PILL_OVERSHOOT = 54;
+const PILL_OVERSHOOT = 68;
 /** Menu / bubble ≈ 0.93 on the reference stack. */
 const MENU_UNDERSHOOT = 22;
 const CHROME_MIN_WIDTH = 248;
