@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../../test/readSource';
 
 /**
- * Owner lock: voice posts / audio comments / chat voice notes never auto-fetch.
- * The UI always looks like the normal player; full bytes load only when THIS
- * viewer presses play (remembered per device). No separate download surface.
+ * Owner lock: voice UI always looks like the normal player (play, not download).
+ * Network load is deferred with preload="none" until THIS viewer presses play
+ * (own / local / already-on-device stay eager).
  */
 describe('VoiceNotePlayer — load on play', () => {
   const player = readSource('src/components/voice/VoiceNotePlayer.tsx');
@@ -13,13 +13,14 @@ describe('VoiceNotePlayer — load on play', () => {
   const card = readSource('src/components/PostCard.tsx');
   const comments = readSource('src/components/CommentSection.tsx');
 
-  it('keeps the normal play UI and defers mediaSrc until armed', () => {
+  it('keeps the normal play UI and defers fetch with preload none', () => {
     expect(player).toContain('hasAudioMediaDownloaded');
     expect(player).toContain('markAudioMediaDownloaded');
     expect(player).toContain('isLocalAudioSrc');
     expect(player).toContain('CardVoiceNotePlayer');
-    expect(player).toContain("preload={armed ? 'metadata' : 'none'}");
-    expect(player).toContain('src={armed ? mediaSrc(src) : undefined}');
+    expect(player).toContain('const resolvedSrc = mediaSrc(src)');
+    expect(player).toContain("preload={eager ? 'metadata' : 'none'}");
+    expect(player).toContain('src={resolvedSrc}');
     expect(player).toContain('vnp-play');
     expect(player).not.toContain('ArrowDownToLine');
     expect(player).not.toContain('voice-note-lazy');

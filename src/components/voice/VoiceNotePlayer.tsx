@@ -82,9 +82,8 @@ function CardVoiceNotePlayer({
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const listenSent = useRef(false);
-  const pendingPlay = useRef(false);
-  const skipDefer = isOwn || isLocalAudioSrc(src) || hasAudioMediaDownloaded(src);
-  const [armed, setArmed] = useState(skipDefer);
+  const resolvedSrc = mediaSrc(src);
+  const eager = isOwn || isLocalAudioSrc(src) || hasAudioMediaDownloaded(src);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -97,6 +96,7 @@ function CardVoiceNotePlayer({
     const onMeta = () => setDuration(Number.isFinite(el.duration) ? el.duration : 0);
     const onPlay = () => {
       setPlaying(true);
+      markAudioMediaDownloaded(src);
       if (!postId || listenSent.current) return;
       listenSent.current = true;
       void reportAudioListen(postId).then((listens) => {
@@ -122,30 +122,17 @@ function CardVoiceNotePlayer({
       el.removeEventListener('pause', onPause);
       el.removeEventListener('ended', onEnded);
     };
-  }, [src, postId, onListenCount, armed]);
-
-  // After arming from a play tap, start playback once the element has a src.
-  useEffect(() => {
-    if (!armed || !pendingPlay.current) return;
-    const el = audioRef.current;
-    if (!el) return;
-    pendingPlay.current = false;
-    void el.play().catch(() => {
-      setPlaying(false);
-    });
-  }, [armed]);
+  }, [src, postId, onListenCount]);
 
   const togglePlay = () => {
     const el = audioRef.current;
     if (!el) return;
-    if (!armed) {
+    if (el.paused) {
       markAudioMediaDownloaded(src);
-      pendingPlay.current = true;
-      setArmed(true);
-      return;
+      void el.play().catch(() => setPlaying(false));
+    } else {
+      el.pause();
     }
-    if (el.paused) void el.play().catch(() => setPlaying(false));
-    else el.pause();
   };
 
   const toggleMute = () => {
@@ -157,7 +144,7 @@ function CardVoiceNotePlayer({
 
   const seek = (value: number) => {
     const el = audioRef.current;
-    if (!el || !armed) return;
+    if (!el) return;
     el.currentTime = value;
     setCurrent(value);
   };
@@ -189,13 +176,14 @@ function CardVoiceNotePlayer({
       aria-label={ariaLabel}
     >
       {/*
-        No src until play (or own/local/already-on-device) — browser must not
-        prefetch every voice object in a busy feed or room.
+        Always the normal player chrome. preload=none so a busy feed/room does
+        not pull every voice object until THIS viewer presses play (eager for
+        own / local / already played on this device).
       */}
       <audio
         ref={audioRef}
-        src={armed ? mediaSrc(src) : undefined}
-        preload={armed ? 'metadata' : 'none'}
+        src={resolvedSrc}
+        preload={eager ? 'metadata' : 'none'}
         className="sr-only"
       />
       <button
@@ -223,7 +211,7 @@ function CardVoiceNotePlayer({
           max={total || 0}
           step={0.01}
           value={Math.min(current, total || 0)}
-          disabled={!armed || total <= 0}
+          disabled={total <= 0}
           onChange={(e) => seek(Number(e.target.value))}
           style={{ '--vnp-progress': `${progress}%` } as React.CSSProperties}
         />
