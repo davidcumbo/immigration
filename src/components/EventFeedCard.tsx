@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Check, MessageCircle, Share } from 'lucide-react';
 import { motion } from 'motion/react';
 import { motionSprings } from '../lib/motion';
@@ -14,7 +14,10 @@ import {
 } from '../lib/eventFeedCover';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { shareSheet } from '../lib/shareSheet';
+import { orderEventFeedCards } from '../lib/eventFeedOrder';
+import { EventsMeetupCreateCard } from './EventsMeetupCard';
 import './eventFeed.css';
+import './eventsMeetup.css';
 
 interface EventItem {
   id: string;
@@ -38,6 +41,12 @@ interface EventFeedCardProps {
   session: unknown;
   className?: string;
   priority?: boolean;
+  /** Events page Em breve — same cards as the feed, without the feed section chrome. */
+  hideHeader?: boolean;
+  /** When there are no rows, still draw the rail with the create card (Events page). */
+  showCreateWhenEmpty?: boolean;
+  railTestId?: string;
+  createGuide?: string;
 }
 
 function parseEventDay(eventDate: string): Date | null {
@@ -143,7 +152,15 @@ function ProofStack({
  * date column and a three-way action strip over the image, plus participant
  * social proof. RSVP stays on the event page (no new browser database write).
  */
-export function EventFeedCard({ events, className, priority = false }: EventFeedCardProps) {
+export function EventFeedCard({
+  events,
+  className,
+  priority = false,
+  hideHeader = false,
+  showCreateWhenEmpty = false,
+  railTestId,
+  createGuide,
+}: EventFeedCardProps) {
   const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
   const { t, language } = useLanguage();
@@ -151,10 +168,10 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
   /** Preferred network covers that failed — fall back to Canvas location art. */
   const [failedCovers, setFailedCovers] = useState<Set<string>>(() => new Set());
 
-  const rows = useMemo(
-    () => (Array.isArray(events) ? events.filter((row) => row && row.id) : []),
-    [events],
-  );
+  const rows = useMemo(() => {
+    const live = Array.isArray(events) ? events.filter((row) => row && row.id) : [];
+    return orderEventFeedCards(live);
+  }, [events]);
 
   const canvasByEvent = useMemo(() => {
     const map = new Map<string, string>();
@@ -171,7 +188,7 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
     return map;
   }, [rows]);
 
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && !showCreateWhenEmpty) return null;
 
   const markAvatarFailed = (url: string) => {
     setFailedAvatars((current) => {
@@ -222,9 +239,20 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn('event-feed mb-4 w-full min-w-0', className)}
     >
-      <h2 className="event-feed-title">{t('eventFeedLabel') || 'Evento'}</h2>
+      {!hideHeader && (
+        <div className="event-feed-header">
+          <h2 className="event-feed-title">{t('events') || 'Eventos'}</h2>
+          <Link
+            to="/eventos"
+            className="event-feed-see-all"
+            data-testid="event-feed-see-all"
+          >
+            {t('viewAllPlural') || t('seeAll') || 'Ver todos'}
+          </Link>
+        </div>
+      )}
 
-      <div className="event-feed-rail">
+      <div className="event-feed-rail" data-testid={railTestId}>
         {rows.map((event, index) => {
           const day = parseEventDay(event.event_date);
           const month = day
@@ -357,6 +385,7 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
             </article>
           );
         })}
+        <EventsMeetupCreateCard guide={createGuide || (hideHeader ? undefined : 'feed-events-create-rail')} />
       </div>
     </motion.div>
   );

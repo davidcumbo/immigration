@@ -9,7 +9,9 @@ import { resolve } from 'node:path';
 vi.mock('../lib/LanguageContext', () => ({
   useLanguage: () => ({
     t: (key: string) => ({
-      eventFeedLabel: 'Evento',
+      events: 'Eventos',
+      viewAllPlural: 'Ver todos',
+      seeAll: 'Ver todos',
       eventFeedGoing: '{n} a ir',
       eventFeedBeFirst: 'Seja o primeiro',
       eventFeedBeThere: 'Eu vou',
@@ -86,7 +88,7 @@ const render = (events: unknown[]) => act(() => root.render(
 describe('the event card in the feed', () => {
   it('uses the Visitas-style photo shell with date and action divisions over the image', () => {
     render([event()]);
-    expect(host.querySelector('.event-feed-title')?.textContent).toBe('Evento');
+    expect(host.querySelector('.event-feed-title')?.textContent).toBe('Eventos');
     expect(host.querySelector('.event-feed-card')).not.toBeNull();
     expect(host.querySelector('.event-feed-media')).not.toBeNull();
     expect(host.querySelector('.event-feed-date-rail')).not.toBeNull();

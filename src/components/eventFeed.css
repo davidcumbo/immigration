@@ -1,18 +1,39 @@
 /*
- * Feed event cards — Visitas "Para si" shell with professional glass divisions
- * and high-contrast type over the photo / Canvas location cover.
+ * Feed event cards — same shell as Visitas "Para si" (full-bleed photo,
+ * rounded corners), with date / action divisions over the image and a
+ * participant proof stack.
  */
 .event-feed {
   width: 100%;
   min-width: 0;
 }
-.event-feed-title {
+.event-feed-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   margin: 0 0 0.75rem;
-  padding: 0 0.25rem;
+  /* 4px — same as NotificationsPage list card gutter (px-1). */
+  padding: 0 4px;
+}
+.event-feed-title {
+  margin: 0;
+  min-width: 0;
   font-size: calc(1.125rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   color: var(--color-foreground);
+}
+.event-feed-see-all {
+  flex-shrink: 0;
+  font-size: calc(0.875rem * var(--a11y-text, 1));
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.event-feed-see-all:hover {
+  color: var(--color-accent-hover, var(--color-accent));
 }
 .event-feed-rail {
   display: flex;
@@ -22,7 +43,8 @@
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
-  padding: 0 1rem 0.25rem;
+  /* 4px side inset — same as NotificationsPage list card gutter (px-1). */
+  padding: 0 4px 0.25rem;
   scrollbar-width: none;
 }
 .event-feed-rail::-webkit-scrollbar {
@@ -42,22 +64,26 @@
   color: #fff;
   text-align: left;
   box-shadow: none;
-  isolation: isolate;
   -webkit-tap-highlight-color: transparent;
 }
 .event-feed-card:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
-.event-feed-media {
+.event-feed-media,
+.event-feed-media-fallback {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-
-/* Dual scrim: keep top chrome calm, force title/proof letters to read on bright photos */
+.event-feed-media-fallback {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 30%, rgba(29, 155, 240, 0.35), transparent 70%),
+    linear-gradient(160deg, #1a2330 0%, #0a0a0b 100%);
+}
+/* Dual scrim: calm top chrome, readable title/proof on bright photos or Canvas covers. */
 .event-feed-scrim {
   position: absolute;
   inset: 0;
@@ -77,7 +103,7 @@
   pointer-events: none;
 }
 
-/* Left date column — organised frosted glass */
+/* Left date column — glass division over the photo */
 .event-feed-date-rail {
   position: absolute;
   top: 0;
@@ -86,53 +112,41 @@
   z-index: 2;
   display: flex;
   width: 22%;
-  min-width: 4.35rem;
+  min-width: 4.25rem;
   max-width: 5.5rem;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 0.9rem 0.4rem 1rem;
-  background: rgba(8, 8, 10, 0.52);
-  border-right: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow:
-    inset -1px 0 0 rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  -webkit-backdrop-filter: blur(14px) saturate(1.15);
-  backdrop-filter: blur(14px) saturate(1.15);
+  padding: 0.85rem 0.35rem 0.95rem;
+  background: rgba(0, 0, 0, 0.48);
+  border-right: 1px solid rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   pointer-events: none;
-}
-.event-feed-month,
-.event-feed-day,
-.event-feed-clock {
-  text-shadow:
-    0 1px 1px rgba(0, 0, 0, 0.55),
-    0 2px 10px rgba(0, 0, 0, 0.45);
 }
 .event-feed-month {
   margin: 0;
   color: #fff;
   font-size: calc(0.6875rem * var(--a11y-text, 1));
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   line-height: 1;
   text-transform: uppercase;
 }
 .event-feed-day {
   margin: 0;
   color: #fff;
-  font-size: calc(1.85rem * var(--a11y-text, 1));
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  line-height: 0.95;
+  font-size: calc(1.75rem * var(--a11y-text, 1));
+  font-weight: 700;
+  line-height: 1;
 }
 .event-feed-clock {
   margin: 0;
-  color: rgba(255, 255, 255, 0.96);
-  font-size: calc(0.6875rem * var(--a11y-text, 1));
-  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  font-size: calc(0.625rem * var(--a11y-text, 1));
+  font-weight: 600;
   line-height: 1.15;
   text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 .event-feed-main {
@@ -152,14 +166,10 @@
 }
 .event-feed-when {
   margin: 0;
-  max-width: 70%;
-  color: #fff;
+  color: rgba(255, 255, 255, 0.95);
   font-size: calc(0.75rem * var(--a11y-text, 1));
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
-  text-shadow:
-    0 1px 1px rgba(0, 0, 0, 0.65),
-    0 2px 8px rgba(0, 0, 0, 0.5);
 }
 .event-feed-share {
   display: grid;
@@ -167,13 +177,11 @@
   width: 2rem;
   height: 2rem;
   margin: 0;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 0;
   border-radius: 999px;
-  background: rgba(8, 8, 10, 0.42);
+  background: rgba(0, 0, 0, 0.35);
   color: #fff;
   cursor: pointer;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   -webkit-tap-highlight-color: transparent;
 }
 .event-feed-share:focus-visible {
@@ -187,9 +195,9 @@
   min-height: 0;
   min-width: 0;
   flex-direction: column;
-  justify-content: flex-end;
-  gap: 0.4rem;
-  padding: 0.4rem 0.9rem 0.7rem;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.9rem 0.65rem;
   margin: 0;
   border: 0;
   background: transparent;
@@ -202,37 +210,30 @@
   margin: 0;
   color: #fff !important;
   font-size: calc(1.35rem * var(--a11y-text, 1));
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1.12;
+  font-weight: 700;
+  line-height: 1.15;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  text-shadow:
-    0 1px 1px rgba(0, 0, 0, 0.75),
-    0 2px 4px rgba(0, 0, 0, 0.55),
-    0 8px 24px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 .event-feed-place {
   margin: 0;
-  color: rgba(255, 255, 255, 0.96);
-  font-size: calc(0.8125rem * var(--a11y-text, 1));
-  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: calc(0.75rem * var(--a11y-text, 1));
+  font-weight: 600;
   line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow:
-    0 1px 1px rgba(0, 0, 0, 0.7),
-    0 2px 10px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 .event-feed-proof {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
-  margin-top: 0.15rem;
 }
 .event-feed-proof-faces {
   display: flex;
@@ -245,9 +246,8 @@
   height: 1.75rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 2px solid rgba(255, 255, 255, 0.95);
+  border: 2px solid rgba(255, 255, 255, 0.92);
   background: rgba(20, 20, 22, 0.55);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 .event-feed-proof-face + .event-feed-proof-face,
 .event-feed-proof-faces .event-feed-proof-more {
@@ -258,35 +258,31 @@
   place-items: center;
   color: #fff;
   font-size: calc(0.5625rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 .event-feed-proof-label {
   min-width: 0;
   margin: 0;
-  color: #fff;
+  color: rgba(255, 255, 255, 0.95);
   font-size: calc(0.75rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow:
-    0 1px 1px rgba(0, 0, 0, 0.7),
-    0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
-/* Bottom action bar — one glass band, equal hairlines */
+/* Bottom action bar — three equal glass divisions */
 .event-feed-actions {
   display: grid;
   grid-template-columns: 1.45fr 0.7fr 0.7fr;
   flex: 0 0 auto;
-  min-height: 2.7rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(8, 8, 10, 0.58);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  -webkit-backdrop-filter: blur(14px) saturate(1.15);
-  backdrop-filter: blur(14px) saturate(1.15);
+  min-height: 2.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.52);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 .event-feed-action {
   display: inline-flex;
@@ -301,9 +297,8 @@
   background: transparent;
   color: #fff;
   font-size: calc(0.6875rem * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -325,6 +320,8 @@
     width: 320px;
     border-radius: 24px;
   }
+  /* sm+: page `sm:px-4` already matches Notifications — drop the phone-only rail inset. */
+  .event-feed-header,
   .event-feed-rail {
     padding-left: 0;
     padding-right: 0;
