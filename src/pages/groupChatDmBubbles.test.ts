@@ -23,7 +23,7 @@ describe('group chat DM bubbles', () => {
     expect(PAGE).toContain("'imsg-bubble'");
     expect(PAGE).toContain("'imsg-bubble--out'");
     expect(PAGE).toContain("'imsg-bubble--in'");
-    expect(PAGE).toContain('data-tail={isLastInGroup');
+    expect(PAGE).toMatch(/data-tail=\{\(isLastInGroup \|\| isMenuOpen\) && !isMediaOnly\}/);
     expect(PAGE).toContain('imsg-face');
     expect(PAGE).toContain('imsg-bubble-head');
     expect(PAGE).toContain('imsg-bubble-time');

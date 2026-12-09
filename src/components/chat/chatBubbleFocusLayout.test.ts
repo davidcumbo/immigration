@@ -27,15 +27,32 @@ describe('chat bubble focus layout vs reference', () => {
   });
 
   it('paints pill and sheet with the chat bubble colour, keeps the tail, and one separator', () => {
-    expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*background:\s*var\(--imsg-in/);
-    expect(css).toMatch(/\[data-outgoing='true'\][\s\S]*\.imsg-react-bar[\s\S]*background:\s*var\(--imsg-out/);
+    expect(menu).toContain('--imsg-focus-fill');
+    expect(menu).toContain('backgroundColor');
+    expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*background:\s*var\(--imsg-focus-fill/);
+    expect(css).toMatch(/\[data-outgoing='true'\][\s\S]*\.imsg-react-bar[\s\S]*background:\s*var\(--imsg-focus-fill/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*20px/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*margin-top:\s*0/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*overflow:\s*visible/);
-    expect(css).not.toMatch(/\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before[\s\S]*display:\s*none/);
+    expect(css).toMatch(/\.imsg-line--focus \.imsg-stack \{[\s\S]*overflow:\s*visible/);
+    expect(css).toMatch(
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before[\s\S]*display:\s*block/,
+    );
+    expect(css).not.toMatch(
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before[\s\S]*display:\s*none/,
+    );
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*border-bottom:\s*0/);
     expect(css).toMatch(/\.imsg-msg-menu__row--sep \{[\s\S]*border-top:/);
     expect(css).toMatch(/\.imsg-react-bar \{[\s\S]*width:\s*max-content/);
     expect(css).toMatch(/\.imsg-react-bar \{[\s\S]*border-radius:\s*999px/);
+  });
+});
+
+describe('chat bubble focus forces the real tail', () => {
+  it('opens data-tail while the focus menu is up on DM and group', () => {
+    const dm = readSource('src/pages/MessagesPage.tsx');
+    const group = readSource('src/pages/ChatGroupPage.tsx');
+    expect(dm).toMatch(/data-tail=\{\(isLastInGroup \|\| isMenuOpen\) && !isMediaOnly\}/);
+    expect(group).toMatch(/data-tail=\{\(isLastInGroup \|\| isMenuOpen\) && !isMediaOnly\}/);
   });
 });

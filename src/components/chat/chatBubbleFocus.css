@@ -28,6 +28,12 @@
   display: none;
 }
 
+/* Never clip the side curl while the focus stack is open. */
+.imsg-line--focus,
+.imsg-line--focus .imsg-stack {
+  overflow: visible;
+}
+
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
   position: relative;
   max-width: min(100%, calc(100vw - 72px));
@@ -39,6 +45,18 @@
   /* Same radius as the idle bubble (.imsg-bubble → 20px). */
   border-radius: 20px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
+}
+
+/* Focus face always carries the real curl — never a flat rounded card. */
+.imsg-line--focus .imsg-bubble[data-tail='true']::before,
+.imsg-line--focus .imsg-bubble[data-tail='true']::after {
+  display: block;
+  content: '';
+  position: absolute;
+  bottom: 0;
+  height: 20px;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .topic-message-text,
@@ -126,14 +144,15 @@
 }
 
 /*
- * Pill + action sheet use the exact focused bubble fill (cor do chat) —
- * same token as .imsg-bubble / .imsg-bubble--out, always.
+ * Pill + action sheet ALWAYS take the focused bubble’s fill (cor do chat).
+ * `--imsg-focus-fill` is copied from the bubble’s computed background so the
+ * match is exact; the in/out tokens are the fallback before measure lands.
  */
 .imsg-react-bar,
 .imsg-msg-menu {
-  background: var(--imsg-in, #262629);
-  color: var(--imsg-in-fg, #fff);
-  border: 1px solid color-mix(in srgb, var(--imsg-in-fg, #fff) 10%, transparent);
+  background: var(--imsg-focus-fill, var(--imsg-in, #262629));
+  color: var(--imsg-focus-fg, var(--imsg-in-fg, #fff));
+  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -141,10 +160,10 @@
 
 .imsg-msg-focus__chrome[data-outgoing='true'] .imsg-react-bar,
 .imsg-msg-focus__chrome[data-outgoing='true'] .imsg-msg-menu {
-  background: var(--imsg-out, var(--color-accent, #1d9bf0));
+  background: var(--imsg-focus-fill, var(--imsg-out, var(--color-accent, #1d9bf0)));
   /* Words/icons on the accent read with the bubble’s own fg (black on blue). */
-  color: var(--imsg-out-fg, var(--color-accent-foreground, #000));
-  border-color: color-mix(in srgb, var(--imsg-out-fg, #000) 12%, transparent);
+  color: var(--imsg-focus-fg, var(--imsg-out-fg, var(--color-accent-foreground, #000)));
+  border-color: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .imsg-react-bar {

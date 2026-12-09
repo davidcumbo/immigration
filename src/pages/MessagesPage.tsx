@@ -1742,7 +1742,9 @@ export function MessagesPage({
                                     msg.pending && 'imsg-bubble--pending',
                                     msg.failed && 'imsg-bubble--failed',
                                   )}
-                                  data-tail={isLastInGroup && !isMediaOnly}
+                                  /* Focus chrome always shows the real bubble with its curl,
+                                     even when this row is mid-run (no idle tail). */
+                                  data-tail={(isLastInGroup || isMenuOpen) && !isMediaOnly}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     if ((event.target as HTMLElement).closest('img,button,a')) return;
