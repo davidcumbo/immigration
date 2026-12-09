@@ -340,11 +340,21 @@
 .imsg-read {
   flex: none;
   display: block;
-  color: currentColor;
-  stroke-width: 2.5;
+  width: 14px;
+  height: 14px;
+  /* Outgoing blue bubbles: ticks must stay visible on --imsg-out-fg. */
+  color: color-mix(in srgb, currentColor 88%, transparent);
+  stroke-width: 2.75;
+}
+.imsg-bubble--out .imsg-read {
+  color: color-mix(in srgb, var(--imsg-out-fg, #ffffff) 90%, transparent);
 }
 .imsg-read--seen {
   color: var(--color-accent, #1d9bf0);
+}
+.imsg-bubble--out .imsg-read--seen {
+  /* Light blue on the blue bubble — same “visualized” cue as the reference. */
+  color: #b8e7ff;
 }
 
 .imsg-bubble--media .imsg-bubble-time {
