@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.417** |
-| **Name** | **Talent jobs — expired closes_at / empty board** |
+| **Version** | **1.0.418** |
+| **Name** | **Messages — open chat at newest (bottom)** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.418 — Messages — open chat at newest (bottom)
+
+- Opening a DM always lands on the last message; mid-thread scroll restore is gone
+- Pin uses the message column `scrollTop = scrollHeight` (instant), with a second paint for late layout
 
 ## 1.0.417 — Talent jobs — expired closes_at / empty board
 
