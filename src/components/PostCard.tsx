@@ -981,7 +981,7 @@ const PostCardImpl: React.FC<{
               onListenCount={(listens) => setAudioListens(listens)}
               aria-label={t('catAudio') || 'Áudio'}
             />
-            <p className="px-[14px] pb-2 pt-1.5 fs-12 font-semibold tabular-nums text-muted-foreground">
+            <p className="px-[14px] pb-2 pt-1.5 fs-12 font-normal tabular-nums text-muted-foreground">
               {(audioListens === 1 ? t('audioListenedOne') : t('audioListenedMany')).replace(
                 '{count}',
                 formatCount(audioListens, language),
