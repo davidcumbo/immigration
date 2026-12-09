@@ -1,13 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowDownToLine, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { useLanguage } from '../../lib/LanguageContext';
 import { mediaSrc } from '../../lib/platform';
 import { reportAudioListen } from '../../lib/postAudioListen';
+import {
+  hasAudioMediaDownloaded,
+  isLocalAudioSrc,
+  markAudioMediaDownloaded,
+} from '../../lib/audioMediaDownload';
 import { formatVoiceNoteTime } from '../../lib/voiceNote';
 import { cn } from '../../lib/utils';
 import type { SlidePalette } from '../../lib/slideThemes';
 import './voiceNotePlayer.css';
 
-/** Thin playback for a voice note URL — same native controls the group chat uses. */
+/**
+ * Thin playback for a voice note URL. The player itself is unchanged; we only
+ * gate mounting it until THIS viewer taps download (capacity: do not auto-pull
+ * every voice object for every active member). Local blob previews and own
+ * sends skip the gate.
+ */
 export function VoiceNotePlayer({
   src,
   className,
@@ -19,6 +30,8 @@ export function VoiceNotePlayer({
   postId,
   /** Server listen total after a successful record (optimistic UI in the card). */
   onListenCount,
+  /** Own message / recording — reveal without a download tap. */
+  isOwn = false,
   'aria-label': ariaLabel,
 }: {
   src: string;
@@ -27,8 +40,51 @@ export function VoiceNotePlayer({
   tint?: SlidePalette;
   postId?: string;
   onListenCount?: (listens: number) => void;
+  isOwn?: boolean;
   'aria-label'?: string;
 }) {
+  const { t } = useLanguage();
+  const skipGate = isOwn || isLocalAudioSrc(src) || hasAudioMediaDownloaded(src);
+  const [revealed, setRevealed] = useState(skipGate);
+
+  const reveal = useCallback(() => {
+    markAudioMediaDownloaded(src);
+    setRevealed(true);
+  }, [src]);
+
+  if (!revealed) {
+    return (
+      <button
+        type="button"
+        className={cn(
+          'voice-note-lazy',
+          variant === 'card' ? 'voice-note-lazy--card' : 'voice-note-lazy--inline',
+          className,
+        )}
+        style={
+          tint
+            ? ({
+                ['--vnp-tint-bg' as string]: tint.background,
+                ['--vnp-tint-ink' as string]: tint.text,
+              } as React.CSSProperties)
+            : undefined
+        }
+        aria-label={t('downloadImage') || 'Download'}
+        onClick={(event) => {
+          event.stopPropagation();
+          reveal();
+        }}
+      >
+        <span className="voice-note-lazy__dl" aria-hidden="true">
+          <ArrowDownToLine />
+        </span>
+        <span className="voice-note-lazy__label">
+          {t('catAudio') || 'Áudio'}
+        </span>
+      </button>
+    );
+  }
+
   if (variant === 'card') {
     return (
       <CardVoiceNotePlayer
