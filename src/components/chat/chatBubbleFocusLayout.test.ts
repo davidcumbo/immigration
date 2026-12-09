@@ -26,7 +26,7 @@ describe('chat bubble focus layout vs reference', () => {
     expect(menu).toMatch(/let chromeLeft\s*=\s*FRAME_INSET/);
     expect(menu).toContain('RIGHT_INSET');
     expect(css).toMatch(
-      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*border-radius:\s*60%\s*40%\s*55%\s*45%/,
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*border-radius:\s*70%\s*30%\s*60%\s*40%/,
     );
     expect(menu).toMatch(/REACT_BAR_H\s*=\s*42/);
     expect(menu).toContain('chromeWidth');
@@ -61,7 +61,7 @@ describe('chat bubble focus layout vs reference', () => {
       /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before,[\s\S]*display:\s*block/,
     );
     expect(css).toMatch(
-      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*border-radius:\s*60%\s*40%\s*55%\s*45%/,
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*border-radius:\s*70%\s*30%\s*60%\s*40%/,
     );
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*border-bottom:\s*0/);
     expect(css).toMatch(/\.imsg-msg-menu__row--sep \{[\s\S]*border-top:/);
