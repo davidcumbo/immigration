@@ -60,6 +60,12 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-pill');
     expect(css).toContain('.notes-compose-check');
     expect(css).toContain('.notes-compose-swatch');
+    expect(css).toContain('caret-color: #ffd60a');
+    expect(css).toContain('.notes-compose-body .ui-card');
+    expect(css).toContain('--notes-kb');
+    expect(composer).toContain('composeEditorColorIdForDocument');
+    expect(composer).toContain('visualViewport');
+    expect(composer).toContain('keyboardInset');
   });
 
   it('routes create/edit entry points to /compose instead of mounting a modal', () => {
