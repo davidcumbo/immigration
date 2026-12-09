@@ -578,28 +578,16 @@ export function MessagesPage({
   // Set immediately before an older page is prepended; consumed by the
   // auto-scroll effect so that one render does not jump to the newest message.
   const suppressAutoScrollRef = useRef(false);
+  // Opening a conversation always lands on the newest bubble. Cleared by the
+  // messages effect after the first pin (owner: always open at the bottom).
+  const pinNewestOnOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!user || !selectedConv) return;
-    const node = messagesContainerRef.current;
-    if (!node) return;
-    const field = 'scroll:' + selectedConv.id;
-    const saved = getRouteUiState(user.id, '/messages', field);
-    const save = () => {
-      setRouteUiState(user.id, '/messages', field, Math.max(0, Math.round(node.scrollTop)));
-    };
-    node.addEventListener('scroll', save, { passive: true });
-    if (typeof saved === 'number') {
-      suppressAutoScrollRef.current = true;
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => { node.scrollTop = saved; });
-      });
-    }
-    return () => {
-      save();
-      node.removeEventListener('scroll', save);
-    };
-  }, [selectedConv?.id, user]);
+    if (!selectedConv) return;
+    pinNewestOnOpenRef.current = true;
+    // A stale prepend-suppress from another conversation must not win on open.
+    suppressAutoScrollRef.current = false;
+  }, [selectedConv?.id]);
 
   useEffect(() => {
     const init = async () => {
@@ -1075,15 +1063,34 @@ export function MessagesPage({
    * have to flip back to false afterwards, which would re-run this effect and
    * scroll to the bottom anyway, exactly the jump it is meant to prevent. A ref
    * is set before the prepend and consumed by the very run the prepend causes.
+   *
+   * Opening a chat always pins to the bottom (instant). Smooth scrollIntoView
+   * on open left the reader mid-thread when a saved scroll offset had suppressed
+   * the first pin — that restore path is gone on purpose.
    */
   useEffect(() => {
     if (suppressAutoScrollRef.current) {
       suppressAutoScrollRef.current = false;
       return;
     }
-    if (chatEndRef.current) {
-      chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    const pinToNewest = () => {
+      const node = messagesContainerRef.current;
+      if (node) {
+        node.scrollTop = node.scrollHeight;
+        return;
+      }
+      chatEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
+    };
+    if (pinNewestOnOpenRef.current) {
+      pinNewestOnOpenRef.current = false;
+      pinToNewest();
+      // Bubbles may still be measuring; pin again after paint.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(pinToNewest);
+      });
+      return;
     }
+    pinToNewest();
   }, [messages]);
 
   /**
