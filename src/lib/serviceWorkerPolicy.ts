@@ -102,14 +102,19 @@ export const CACHE_VERSIONS: CacheVersions = {
   // Nothing is wrong with the precached shell — this is a deliberate discard, so
   // every device refetches the offline fallback and app shell rather than
   // serving whatever it happened to install.
-  shell: 'v2',
+  // v2 -> v3 (2026-12-09): reinforce live footer glass tip — drop shells that
+  // still hold the pre-#616 UI so phones stop serving the old separate FAB /
+  // scroll-jump build from Cache Storage.
+  shell: 'v3',
   // v1 -> v2: a v1 store can contain SPA-fallback HTML written under a .js/.css
   // URL (see isSpaFallbackForAsset), which is exactly the "old store is no
   // longer safe to keep" case this field exists for. Bumping it makes every
   // poisoned entry unreachable in one step instead of hoping each bad key is
   // individually re-fetched.
   // v2 -> v3: the same platform-wide flush as `shell` above.
-  runtime: 'v3',
+  // v3 -> v4 (2026-12-09): paired with shell v3 — discard hashed chunks from
+  // the pre-footer-glass tip still sitting in the runtime store.
+  runtime: 'v4',
 };
 
 export function shellCacheName(versions: CacheVersions = CACHE_VERSIONS): string {
