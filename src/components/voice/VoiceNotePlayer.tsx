@@ -248,19 +248,20 @@ function CardVoiceNotePlayer({
         <span className="vnp-time vnp-time--left">
           -{formatVoiceNoteTime(Math.floor(remaining))}
         </span>
-        <button
-          type="button"
-          className={cn('vnp-mute', muted && 'vnp-mute--off')}
-          onClick={(event) => {
-            event.stopPropagation();
-            toggleMute();
-          }}
-          aria-label={muted ? 'Unmute' : 'Mute'}
-          aria-pressed={muted}
-        >
-          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-        </button>
       </div>
+      {/* Sibling of the transport so the feed face can sit it on the listen row. */}
+      <button
+        type="button"
+        className={cn('vnp-mute', muted && 'vnp-mute--off')}
+        onClick={(event) => {
+          event.stopPropagation();
+          toggleMute();
+        }}
+        aria-label={muted ? 'Unmute' : 'Mute'}
+        aria-pressed={muted}
+      >
+        {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+      </button>
     </div>
   );
 }
