@@ -4,7 +4,7 @@ import { safeExternalHref } from '../lib/safeUrl';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
-import { readPanfiloOpen, readPanfiloStart } from '../lib/panfiloLaunch';
+import { readPanfiloJobId, readPanfiloOpen, readPanfiloStart } from '../lib/panfiloLaunch';
 import {
   clearPanfiloLaunchMessage,
   endPanfiloJourneyChat,
@@ -450,6 +450,7 @@ export function MyJourneyPage() {
   // and name): the chat is open and full screen from the very first frame, never the page first and the chat after.
   const location = useLocation();
   const launchMessage = readPanfiloStart(location.state);
+  const launchJobId = readPanfiloJobId(location.state);
   const launchRequested = launchMessage !== null || readPanfiloOpen(location.state);
   const [isDiscoveryChatOpen, setIsDiscoveryChatOpen] = useState(launchRequested);
   const isDiscoveryExpanded = panfiloJourneyShowsStage(location.pathname);
@@ -1196,14 +1197,19 @@ export function MyJourneyPage() {
    * its history to be on screen (the effect below), so it joins the conversation instead of
    * replacing it.
    */
-  const openAssistant = (prompt?: string) => {
+  const openAssistant = (prompt?: string, jobId?: string | null) => {
     setActiveTab('overview');
     if (discoveryMessages.length === 0) handleStartDiscoveryChat();
     setIsDiscoveryChatOpen(true);
     // Queue the hand-over on the durable chat store — KeepAlive drains it with the live send.
     // React pendingAssistantPrompt is a backup; the store is what must never drop the message.
     if (user?.id) {
-      openPanfiloJourneyChat(user.id, prompt ? { launchMessage: prompt } : undefined);
+      openPanfiloJourneyChat(
+        user.id,
+        prompt
+          ? { launchMessage: prompt, ...(jobId ? { launchJobId: jobId } : {}) }
+          : undefined,
+      );
     }
     setScrollToChat(true);
     if (prompt) setPendingAssistantPrompt(prompt);
@@ -1240,7 +1246,8 @@ export function MyJourneyPage() {
     launchHandled.current = true;
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     // Always queue the handed-over words (CV / Destinos / Home) into the durable store + UI.
-    openAssistant(launchMessage ?? undefined);
+    // Job UUID stays on the store for the Worker — never in the visible bubble.
+    openAssistant(launchMessage ?? undefined, launchJobId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state, loading, profile, user?.id, discoveryHistoryReady]);
 

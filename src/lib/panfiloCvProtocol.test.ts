@@ -40,6 +40,8 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
     expect(isPanfiloCvAsk('Je veux créer mon CV')).toBe(true);
     expect(isPanfiloCvAsk('Quiero crear mi CV')).toBe(true);
     expect(isPanfiloCvAsk('Quero um CV para a vaga «Enfermeira» (/jobs/22222222-2222-4222-8222-222222222222)')).toBe(true);
+    // Title-only hand-over (UUID is Worker-only) still counts as a CV ask.
+    expect(isPanfiloCvAsk('Je veux un CV pour le poste « Engenheiro Civil (M/F) »')).toBe(true);
     expect(isPanfiloCvAsk('Quero viajar para Portugal')).toBe(false);
     expect(isPanfiloCvAsk('Como peço o visto?')).toBe(false);
   });
@@ -80,8 +82,9 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
     expect(profile).not.toMatch(/get_talent_profile|Europass|substitui/);
     const jobId = '22222222-2222-4222-8222-222222222222';
     const job = talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Enfermeira', language: 'pt' });
-    expect(job).toBe(`Quero um CV para a vaga «Enfermeira» (/jobs/${jobId})`);
-    expect(job).not.toMatch(/get_open_job|Europass|modelo internacional|substitui/);
+    expect(job).toBe('Quero um CV para a vaga «Enfermeira»');
+    expect(job).not.toContain(jobId);
+    expect(job).not.toMatch(/get_open_job|Europass|modelo internacional|substitui|\/jobs\//);
   });
 
   it('trip agent system prompt carries the CV protocol', () => {

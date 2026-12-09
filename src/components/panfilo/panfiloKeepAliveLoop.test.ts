@@ -38,7 +38,8 @@ describe('PanfiloJourneyKeepAlive does not loop on open', () => {
     expect(keepAlive).toContain('clearPanfiloLaunchMessage');
     expect(keepAlive).toContain('pendingLaunchMessage');
     expect(keepAlive).toContain('if (!turnReady || !userId || !launchText || sending) return;');
-    expect(keepAlive).toContain('if (!send({ question, conversation: [...discoveryMessages, question] })) return;');
+    expect(keepAlive).toContain('jobId: launchJobId');
+    expect(keepAlive).toContain('conversation: [...discoveryMessages, question]');
     expect(keepAlive).toContain('clearPanfiloLaunchMessage();');
     // Idempotent: words already in the thread only clear the queue.
     expect(keepAlive).toContain('m.role === \'user\' && m.content === launchText');

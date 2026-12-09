@@ -359,11 +359,14 @@ function CreateCvForJobButton({ job, className }: { job: PublicJob; className?: 
       type="button"
       className={className ?? 'inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-black text-black hover:bg-accent-hover'}
       onClick={() => navigate('/my-journey', {
-        state: panfiloStartState(talentCvForJobPanfiloMessage({
-          jobId: job.id,
-          jobTitle: job.title,
-          language,
-        })),
+        state: panfiloStartState(
+          talentCvForJobPanfiloMessage({
+            jobId: job.id,
+            jobTitle: job.title,
+            language,
+          }),
+          { jobId: job.id },
+        ),
       })}
     >
       <Sparkles size={16} aria-hidden="true" />{t('tpCreateCvForJob')}

@@ -4,10 +4,12 @@ import {
   countryTravelPanfiloMessage,
   panfiloOpenState,
   panfiloStartState,
+  readPanfiloJobId,
   readPanfiloOpen,
   readPanfiloStart,
   talentCvPanfiloMessage,
   talentCvForJobPanfiloMessage,
+  withTalentJobPathForModel,
 } from './panfiloLaunch';
 import { readSource } from '../test/readSource';
 
@@ -88,17 +90,32 @@ describe('Perfil Profissional "Criar com IA" opens Panfilo.ai already asking for
 describe('Job detail "Criar CV para esta vaga" opens Panfilo.ai already naming that job', () => {
   const jobId = '22222222-2222-4222-8222-222222222222';
 
-  it('names the vacancy and path in a short ask — no tools or Europass in the chat bubble', () => {
+  it('names the vacancy title only — never the job UUID or /jobs/ path in the bubble', () => {
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Enfermeira', language: 'pt' }))
-      .toBe(`Quero um CV para a vaga «Enfermeira» (/jobs/${jobId})`);
+      .toBe('Quero um CV para a vaga «Enfermeira»');
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
-      .toBe(`I want a CV for the job “Nurse” (/jobs/${jobId})`);
+      .toBe('I want a CV for the job “Nurse”');
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
-      .not.toMatch(/cross the requirements|Europass|get_open_job/i);
+      .not.toMatch(/cross the requirements|Europass|get_open_job|\/jobs\//i);
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Infirmière', language: 'fr' }))
-      .toContain(`/jobs/${jobId}`);
+      .toBe('Je veux un CV pour le poste « Infirmière »');
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'X', language: 'umb' }))
-      .toContain(`/jobs/${jobId}`);
+      .not.toMatch(/\/jobs\//);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Enfermeira', language: 'pt' }))
+      .not.toContain(jobId);
+  });
+
+  it('carries the vacancy UUID separately for the Worker — never in the visible start words', () => {
+    const visible = talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Enfermeira', language: 'pt' });
+    const state = panfiloStartState(visible, { jobId });
+    expect(readPanfiloStart(state)).toBe(visible);
+    expect(readPanfiloJobId(state)).toBe(jobId);
+    expect(JSON.stringify(state)).toContain(jobId);
+    expect(visible).not.toContain(jobId);
+    expect(withTalentJobPathForModel(visible, jobId))
+      .toBe(`Quero um CV para a vaga «Enfermeira» (/jobs/${jobId})`);
+    expect(readPanfiloJobId(panfiloStartState(visible, { jobId: 'not-a-uuid' }))).toBeNull();
+    expect(readPanfiloJobId(panfiloStartState(visible))).toBeNull();
   });
 
   it('falls back to the generic CV intent when the job id is not a UUID', () => {
@@ -111,12 +128,13 @@ describe('Job detail "Criar CV para esta vaga" opens Panfilo.ai already naming t
       talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'pt' }),
     );
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'pt' }))
-      .toContain(`/jobs/${jobId}`);
+      .toContain('Nurse');
   });
 
-  it('is handed to the Painel de Viagem from the job detail page', () => {
+  it('is handed to the Painel de Viagem from the job detail page with jobId in state', () => {
     expect(readSource('src/pages/JobsPage.tsx')).toContain('talentCvForJobPanfiloMessage(');
     expect(readSource('src/pages/JobsPage.tsx')).toContain('panfiloStartState(');
+    expect(readSource('src/pages/JobsPage.tsx')).toContain('{ jobId: job.id }');
     expect(readSource('src/pages/JobsPage.tsx')).toContain("navigate('/my-journey'");
     expect(readSource('src/pages/JobsPage.tsx')).toContain('tpCreateCvForJob');
   });
@@ -127,6 +145,7 @@ describe('the Painel de Viagem receives them', () => {
 
   it('waits for the page and the chat\'s history, puts a member with no plan on the "no idea" path, opens the chat full screen and sends once', () => {
     expect(page).toContain('const launchMessage = readPanfiloStart(location.state);');
+    expect(page).toContain('const launchJobId = readPanfiloJobId(location.state);');
     expect(page).toContain('const launchRequested = launchMessage !== null || readPanfiloOpen(location.state);');
     expect(page).toContain('if (launchHandled.current || loading || !profile || !user?.id || !discoveryHistoryReady) return;');
     expect(page).toContain("void handleUpdateProfile({ planning_stage: 'exploring' });");
@@ -134,11 +153,12 @@ describe('the Painel de Viagem receives them', () => {
     expect(page).toContain('openPanfiloJourneyChat(user.id);');
     // Opened from the avatar and name there is no message: the chat opens full screen and nothing is sent.
     // A CV / Destinos hand-over always queues the words — loadFailed must not drop them.
-    expect(page).toContain('openAssistant(launchMessage ?? undefined);');
+    expect(page).toContain('openAssistant(launchMessage ?? undefined, launchJobId);');
     expect(page).not.toContain('openAssistant(launchMessage && !discoveryTurn.loadFailed ? launchMessage : undefined);');
     expect(page).toContain('setDiscoveryHistoryReady(true);');
     // Durable queue on openPanfiloJourneyChat — KeepAlive drains with the live send.
-    expect(page).toContain('openPanfiloJourneyChat(user.id, prompt ? { launchMessage: prompt } : undefined)');
+    expect(page).toContain('launchMessage: prompt');
+    expect(page).toContain('launchJobId: jobId');
     // React backup must not double-send after KeepAlive landed the same words; both clear the durable queue.
     expect(page).toContain('m.role === \'user\' && m.content === pendingAssistantPrompt');
     expect(page).toContain('if (!handleSendDiscoveryMessage(pendingAssistantPrompt)) return;');
@@ -165,5 +185,17 @@ describe('the Painel de Viagem receives them', () => {
     expect(page).toContain('initial={isDiscoveryExpanded ? false : { opacity: 0, y: 20 }}');
     // ...and neither does the wrapper that holds it (the card is fixed, but it follows an ancestor's opacity and offset).
     expect(page.split('initial={isDiscoveryExpanded ? false : { opacity: 0, y: 20 }}')).toHaveLength(3);
+  });
+});
+
+describe('KeepAlive sends jobId to the Worker without putting it in the bubble', () => {
+  it('passes pendingLaunchJobId as turn jobId while question.content stays title-only', () => {
+    const keepAlive = readSource('src/components/panfilo/PanfiloJourneyKeepAlive.tsx');
+    expect(keepAlive).toContain('pendingLaunchJobId');
+    expect(keepAlive).toContain('jobId: launchJobId');
+    expect(keepAlive).toContain("content: launchText");
+    expect(readSource('src/lib/aiAssistantClient.ts')).toContain('jobId: options.jobId');
+    expect(readSource('worker/index.ts')).toContain('withTalentJobPathForModel');
+    expect(readSource('worker/index.ts')).toContain('storeMessage: turnStoreMessage');
   });
 });
