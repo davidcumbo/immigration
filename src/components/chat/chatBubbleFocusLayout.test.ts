@@ -10,9 +10,9 @@ describe('chat bubble focus layout vs reference', () => {
   const css = readSource('src/components/chat/chatBubbleFocus.css');
 
   it('uses even gaps, stepped widths, and centres the stack with a safe inset', () => {
-    expect(menu).toMatch(/PILL_TO_BUBBLE_GAP\s*=\s*14/);
-    expect(menu).toMatch(/BUBBLE_TO_MENU_GAP\s*=\s*14/);
-    expect(css).toMatch(/\.imsg-msg-focus__chrome \{[\s\S]*gap:\s*14px/);
+    expect(menu).toMatch(/PILL_TO_BUBBLE_GAP\s*=\s*12/);
+    expect(menu).toMatch(/BUBBLE_TO_MENU_GAP\s*=\s*12/);
+    expect(css).toMatch(/\.imsg-msg-focus__chrome \{[\s\S]*gap:\s*12px/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-reactions \{[\s\S]*display:\s*none/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-more \{[\s\S]*display:\s*none/);
     expect(menu).toMatch(/FRAME_INSET\s*=\s*36/);

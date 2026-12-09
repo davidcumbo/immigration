@@ -57,23 +57,27 @@
   content: '';
   position: absolute;
   bottom: 0;
-  width: 18px;
-  height: 18px;
+  width: 12px;
+  height: 20px;
   pointer-events: none;
   z-index: 0;
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::before {
-  left: -10px;
+  left: -8px;
   background: var(--imsg-in, #262629);
-  border-bottom-right-radius: 18px 14px;
+  border-bottom-right-radius: 12px 18px;
+  transform: skewX(-18deg);
+  transform-origin: bottom right;
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
-  right: -10px;
+  right: -8px;
   left: auto;
   background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  border-bottom-left-radius: 18px 14px;
+  border-bottom-left-radius: 12px 18px;
+  transform: skewX(18deg);
+  transform-origin: bottom left;
 }
 
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
@@ -149,7 +153,7 @@
   /* Centred stack: sheet and pill span the chrome width. */
   align-items: stretch;
   /* Pill ↔ bubble slot ↔ menu — same clear air as the JS gap constants. */
-  gap: 14px;
+  gap: 12px;
   pointer-events: auto;
 }
 
@@ -253,7 +257,7 @@
   width: 100%;
   overflow: hidden;
   border-radius: 24px;
-  /* Vertical air comes from .imsg-msg-focus__chrome gap (14px). */
+  /* Vertical air comes from .imsg-msg-focus__chrome gap (12px). */
   margin-top: 0;
   /* Width is set inline to sit under the bubble (stepped, left-aligned). */
   align-self: flex-start;
