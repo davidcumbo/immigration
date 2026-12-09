@@ -26,6 +26,11 @@ import { baseTheme } from '../lib/themeModes';
 import { livePinnedTopic, topicIdFromSearch } from '../lib/pinnedTopic';
 import { saveOwnPreferences } from '../lib/ownPreferences';
 import { fetchGroupStories, GROUP_STORIES_LIMIT, type GroupCoverStory } from '../lib/groupStoriesClient';
+import {
+  GROUP_MESSAGE_PAGE_SIZE,
+  GROUP_TOPIC_OPEN_BURSTS,
+  GROUP_TOPIC_OPEN_FIRST,
+} from '../lib/groupTopicMessagePages';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { openStory } from '../lib/storyOpen';
 
@@ -171,14 +176,6 @@ type PendingConfirm =
   | { kind: 'reportMessage'; message: Message }
   | { kind: 'removeMember'; userId: string; name: string };
 
-/**
- * Group history is paged the same way one-to-one history is (see
- * lib/messagePagination.ts for the full rationale). The page size is kept
- * separate from MESSAGE_PAGE_SIZE so a group's much higher message rate can be
- * tuned without touching direct messages.
- */
-const GROUP_MESSAGE_PAGE_SIZE = 30;
-
 /** One page of member posts for the group's Conteúdo tab. The database caps this at 24. */
 const GROUP_CONTENT_PAGE = 12;
 
@@ -316,9 +313,16 @@ export function ChatGroupPage() {
   const [groupMessageCursor, setGroupMessageCursor] = useState<GroupMessageCursor | null>(null);
   const [hasMoreGroupMessages, setHasMoreGroupMessages] = useState(false);
   const [loadingOlderGroupMessages, setLoadingOlderGroupMessages] = useState(false);
+  const loadingOlderGroupMessagesRef = useRef(false);
+  const groupMessageCursorRef = useRef<GroupMessageCursor | null>(null);
+  const hasMoreGroupMessagesRef = useRef(false);
+  /** Bumps when the topic reloads so an in-flight open warmup cannot prepend into the wrong room. */
+  const topicOpenGenRef = useRef(0);
   // Consumed by the auto-scroll effect so prepending older history does not
   // yank the reader back down to the newest message.
   const suppressGroupAutoScrollRef = useRef(false);
+  groupMessageCursorRef.current = groupMessageCursor;
+  hasMoreGroupMessagesRef.current = hasMoreGroupMessages;
 
   useEffect(() => {
     if (currentUserId && id) {
@@ -747,7 +751,8 @@ export function ChatGroupPage() {
     document.addEventListener('click', handleGlobalClick);
 
     // An arriving message, from either transport: the topic's count, and the bubble when the
-    // reader is looking at that topic.
+    // reader is looking at that topic. This whole subscription lives only while this page is
+    // mounted — members with the group closed never format or hydrate message rows here.
     const onArrival = (row: any, payloadWasTruncated: boolean) => {
       const topicKey = row.topic_id || 'general';
       setTopicMessageCounts(prev => ({
@@ -1154,34 +1159,42 @@ export function ChatGroupPage() {
   const attachMessageMentions = async (rows: Message[]): Promise<Message[]> => {
     const ids = rows.map((m) => m.id).filter(Boolean);
     if (!ids.length) return rows;
+    // Skip PostgREST when nothing in the page can carry a mention — keeps open-chat
+    // appends cheap; closed chats never reach this path at all.
+    const needsPeople = rows.some((m) => (m.text || '').includes('@') || (m.mentions && m.mentions.length > 0));
+    const needsBlog = rows.some((m) => (m.text || '').includes('&') || (m.blogMentions && m.blogMentions.length > 0));
+    if (!needsPeople && !needsBlog) return rows;
     let next = rows;
-    try {
-      const { data, error } = await (supabase as any)
-        .from('message_mentions')
-        .select(
-          'message_id, mentioned_user_id, profile:profiles!message_mentions_mentioned_user_id_fkey(username, full_name)',
-        )
-        .in('message_id', ids);
-      if (error) {
-        console.error('Error fetching message mentions:', error);
-      } else {
-        const byMessage = new Map<string, CommentMentionRef[]>();
-        for (const row of data || []) {
-          const handle = mentionHandle({
-            id: String(row.mentioned_user_id || ''),
-            username: row?.profile?.username,
-            fullName: row?.profile?.full_name,
-          });
-          if (!handle) continue;
-          const list = byMessage.get(row.message_id) || [];
-          list.push({ userId: row.mentioned_user_id, username: handle });
-          byMessage.set(row.message_id, list);
+    if (needsPeople) {
+      try {
+        const { data, error } = await (supabase as any)
+          .from('message_mentions')
+          .select(
+            'message_id, mentioned_user_id, profile:profiles!message_mentions_mentioned_user_id_fkey(username, full_name)',
+          )
+          .in('message_id', ids);
+        if (error) {
+          console.error('Error fetching message mentions:', error);
+        } else {
+          const byMessage = new Map<string, CommentMentionRef[]>();
+          for (const row of data || []) {
+            const handle = mentionHandle({
+              id: String(row.mentioned_user_id || ''),
+              username: row?.profile?.username,
+              fullName: row?.profile?.full_name,
+            });
+            if (!handle) continue;
+            const list = byMessage.get(row.message_id) || [];
+            list.push({ userId: row.mentioned_user_id, username: handle });
+            byMessage.set(row.message_id, list);
+          }
+          next = next.map((m) => ({ ...m, mentions: byMessage.get(m.id) || m.mentions || [] }));
         }
-        next = next.map((m) => ({ ...m, mentions: byMessage.get(m.id) || m.mentions || [] }));
+      } catch (err) {
+        console.error('Error attaching message mentions:', err);
       }
-    } catch (err) {
-      console.error('Error attaching message mentions:', err);
     }
+    if (!needsBlog) return next;
     try {
       const { data, error } = await (supabase as any)
         .from('message_blog_mentions')
@@ -1234,7 +1247,7 @@ export function ChatGroupPage() {
       : query.is('topic_id', null);
   };
 
-  const groupMessagesQuery = (cursor: GroupMessageCursor | null) => {
+  const groupMessagesQuery = (cursor: GroupMessageCursor | null, limit: number) => {
     let query = activeTopicQuery();
 
     if (cursor) {
@@ -1249,20 +1262,20 @@ export function ChatGroupPage() {
     return query
       .order('created_at', { ascending: false, nullsFirst: false })
       .order('id', { ascending: false })
-      .limit(GROUP_MESSAGE_PAGE_SIZE);
+      .limit(limit);
   };
 
   /**
-   * Loads the newest page of the active topic.
-   *
-   * Was: every message the topic had ever received, ordered ascending with no
-   * limit — and re-run in full on every incoming realtime message.
+   * Loads the newest page of the active topic (3 bubbles), then quietly
+   * prepends the open bursts (2+2+2+2). Older history waits for scroll up.
    */
   const fetchMessages = async () => {
     if (!id) return;
+    const openGen = ++topicOpenGenRef.current;
     try {
-      const { data, error } = await groupMessagesQuery(null);
+      const { data, error } = await groupMessagesQuery(null, GROUP_TOPIC_OPEN_FIRST);
       if (error) throw error;
+      if (openGen !== topicOpenGenRef.current) return;
 
       const rows = data || [];
       rememberSenderNames(rows);
@@ -1274,31 +1287,47 @@ export function ChatGroupPage() {
           .reverse()
           .map((msg: any) => formatGroupMessage(msg, viewerIdRef.current)),
       );
+      if (openGen !== topicOpenGenRef.current) return;
 
       setMessages(formattedMessages);
       const oldest = rows[rows.length - 1] as any;
-      setGroupMessageCursor(
-        rows.length === GROUP_MESSAGE_PAGE_SIZE && oldest?.created_at
-          ? { createdAt: oldest.created_at, id: oldest.id }
-          : null
-      );
-      setHasMoreGroupMessages(rows.length === GROUP_MESSAGE_PAGE_SIZE);
+      const filled = rows.length === GROUP_TOPIC_OPEN_FIRST && oldest?.created_at;
+      const nextCursor = filled ? { createdAt: oldest.created_at as string, id: oldest.id as string } : null;
+      setGroupMessageCursor(nextCursor);
+      setHasMoreGroupMessages(Boolean(filled));
+      groupMessageCursorRef.current = nextCursor;
+      hasMoreGroupMessagesRef.current = Boolean(filled);
+
+      // Open cadence: four small older pages, then the reader scrolls for the rest.
+      if (filled) void runTopicOpenBursts(openGen);
     } catch (err) {
       console.error('Error fetching messages:', err);
     }
   };
 
+  /** Quiet auto-prepends right after open — cancelled if the topic changes mid-flight. */
+  const runTopicOpenBursts = async (openGen: number) => {
+    for (const size of GROUP_TOPIC_OPEN_BURSTS) {
+      if (openGen !== topicOpenGenRef.current) return;
+      if (!groupMessageCursorRef.current || !hasMoreGroupMessagesRef.current) return;
+      const loaded = await loadOlderGroupMessages(size);
+      if (!loaded) return;
+    }
+  };
+
   /** Prepends the next older page, holding the reader's scroll position. */
-  const loadOlderGroupMessages = async () => {
-    if (!groupMessageCursor || loadingOlderGroupMessages || !hasMoreGroupMessages) return;
+  const loadOlderGroupMessages = async (pageSize: number = GROUP_MESSAGE_PAGE_SIZE) => {
+    const cursor = groupMessageCursorRef.current;
+    if (!cursor || loadingOlderGroupMessagesRef.current || !hasMoreGroupMessagesRef.current) return false;
 
     const container = scrollRef.current;
     // Distance from the bottom is invariant under a prepend; scrollTop is not.
     const distanceFromBottom = container ? container.scrollHeight - container.scrollTop : 0;
 
     try {
+      loadingOlderGroupMessagesRef.current = true;
       setLoadingOlderGroupMessages(true);
-      const { data, error } = await groupMessagesQuery(groupMessageCursor);
+      const { data, error } = await groupMessagesQuery(cursor, pageSize);
       if (error) throw error;
 
       const rows = data || [];
@@ -1315,20 +1344,23 @@ export function ChatGroupPage() {
       });
 
       const oldest = rows[rows.length - 1] as any;
-      setGroupMessageCursor(
-        rows.length === GROUP_MESSAGE_PAGE_SIZE && oldest?.created_at
-          ? { createdAt: oldest.created_at, id: oldest.id }
-          : null
-      );
-      setHasMoreGroupMessages(rows.length === GROUP_MESSAGE_PAGE_SIZE);
+      const filled = rows.length === pageSize && oldest?.created_at;
+      const nextCursor = filled ? { createdAt: oldest.created_at as string, id: oldest.id as string } : null;
+      setGroupMessageCursor(nextCursor);
+      setHasMoreGroupMessages(Boolean(filled));
+      groupMessageCursorRef.current = nextCursor;
+      hasMoreGroupMessagesRef.current = Boolean(filled);
 
       requestAnimationFrame(() => {
         const node = scrollRef.current;
         if (node) node.scrollTop = node.scrollHeight - distanceFromBottom;
       });
+      return true;
     } catch (err) {
       console.error('Error loading older group messages:', err);
+      return false;
     } finally {
+      loadingOlderGroupMessagesRef.current = false;
       setLoadingOlderGroupMessages(false);
     }
   };
@@ -2641,21 +2673,14 @@ export function ChatGroupPage() {
                       </button>
                     </div>
                   ) : (<>
-                  {/* Older history is paged in on demand; only offered when the
-                      newest page filled, and hidden while a search is filtering
-                      the list (which searches what is loaded, not the server). */}
+                  {/* Older history: open cadence auto-prepends; further pages load on scroll up. */}
                   {hasMoreGroupMessages && !searchQuery && (
-                    <div className="flex justify-center pb-2">
-                      <button
-                        type="button"
-                        onClick={loadOlderGroupMessages}
-                        disabled={loadingOlderGroupMessages}
-                        className="rounded-full bg-surface-2 px-4 py-1.5 text-xs font-semibold text-muted-foreground ring-1 ring-border transition-opacity hover:opacity-80 disabled:opacity-50"
-                      >
-                        {loadingOlderGroupMessages
-                          ? (t('loading') || 'A carregar...')
-                          : (t('loadOlderMessages') || 'Carregar mensagens anteriores')}
-                      </button>
+                    <div className="flex justify-center pb-2" aria-hidden={!loadingOlderGroupMessages}>
+                      {loadingOlderGroupMessages ? (
+                        <Loader2 className="animate-spin text-muted-foreground" size={18} />
+                      ) : (
+                        <span className="h-4 w-4" />
+                      )}
                     </div>
                   )}
                   {/* Messages get rendered here */}

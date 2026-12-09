@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.414** |
-| **Name** | **Panfilo CV: no card_missing on criar CV** |
+| **Version** | **1.0.415** |
+| **Name** | **Light inbox — first 10, rest on scroll** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.415 — Light inbox — first 10, rest on scroll
+
+- Messages inbox resolves only the first 10 contacts up front; more hydrate on scroll
+- Notifications page size 30 → 10 (existing scroll path)
+- DM/group threads page lightly; group message work stays for open viewers only
 
 ## 1.0.414 — Panfilo CV: no card_missing on criar CV
 
