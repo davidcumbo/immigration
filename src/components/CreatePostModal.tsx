@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic,
-  ChevronLeft, Share, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
+  ChevronLeft, ArrowUpFromLine, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
 } from 'lucide-react';
 import { Session } from '@supabase/supabase-js';
 import type { Editor } from '@tiptap/react';
@@ -607,7 +607,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         <div className="notes-compose-top-right">
           <div className="notes-compose-pill">
             <button type="button" aria-label={t('share') || 'Partilhar'} onClick={() => { void shareDraft(); }}>
-              <Share size={18} strokeWidth={2} />
+              <ArrowUpFromLine size={18} strokeWidth={2} />
             </button>
             <button
               type="button"

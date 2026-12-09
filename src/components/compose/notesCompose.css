@@ -277,8 +277,11 @@
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
 }
 
-:is(#root, body) .notes-compose-format .relative {
+:is(#root, body) .notes-compose-format .relative,
+:is(#root, body) .notes-compose-format [class*='bg-surface'] {
   background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #fff !important;
 }
 
 :is(#root, body) .notes-compose-cover-actions {

@@ -55,6 +55,9 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('COMPOSE_EDITOR_COLORS');
     expect(composer).toContain('notes-compose-check');
     expect(composer).toContain('MoreHorizontal');
+    expect(composer).toContain('ArrowUpFromLine');
+    expect(composer).toContain('finishWriting');
+    expect(composer).toContain('showCoverPicker');
 
     expect(css).toContain('.notes-compose');
     expect(css).toContain('.notes-compose-pill');
