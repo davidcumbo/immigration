@@ -3474,6 +3474,8 @@ const so: Record<string, string> = {
   "catAppliances": "🍳 Qalabka & Jikada",
   "catBabies": "🍼 Dhallaanka iyo Carruurta",
   "catAudio": "Cod",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Guriga, Beerta & Qurxinta",
   "catHealth": "🏥 Caafimaadka & Kaabista",
   "catPets": "Xayawaannada Rabaayada ah",

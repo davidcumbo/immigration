@@ -3474,6 +3474,8 @@ const zu: Record<string, string> = {
   "catAppliances": "🍳 Izinto zikagesi nekhishi",
   "catBabies": "🍼 Izingane Nezingane",
   "catAudio": "🎤 Umsindo",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Ikhaya, Ingadi & Nokuhlobisa",
   "catHealth": "🏥 Impilo Nezithako",
   "catPets": "🐱 Izilwane ezifuywayo",

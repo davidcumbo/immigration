@@ -168,6 +168,7 @@ import {
   handleCreatorExplorer,
 } from './feed/creatorExplorer';
 import { POST_VIEWS_ROUTE, handlePostViews } from './postViews';
+import { POST_AUDIO_LISTEN_ROUTE, handlePostAudioListen } from './postAudioListen';
 import { handleArticleRecommendGet, handleArticleRecommendPost } from './articleRecommend';
 import {
   COUNTRY_VISITORS_ROUTE,
@@ -594,6 +595,7 @@ const POST_API_PATHS = new Set([
   "/api/social/save",
   "/api/social/short-like",
   POST_VIEWS_ROUTE,
+  POST_AUDIO_LISTEN_ROUTE,
   "/api/social/short-save",
   "/api/social/short-repost",
   "/api/social/comment-like",
@@ -8387,6 +8389,16 @@ const handlers = {
       }
       if (pathname === POST_VIEWS_ROUTE && request.method === "POST") {
         return await handlePostViews(request, {
+          getBearerToken,
+          getUserId: (tok) => getUserId(tok, env),
+          allowRateLimit: (uid, kind, windowSeconds, max) => allowRateLimit(uid, kind, windowSeconds, max, env),
+          callUserRpc: (fn, args, tok) => callUserRpc(fn, args, tok, env),
+          json,
+          readBoundedJson,
+        });
+      }
+      if (pathname === POST_AUDIO_LISTEN_ROUTE && request.method === "POST") {
+        return await handlePostAudioListen(request, {
           getBearerToken,
           getUserId: (tok) => getUserId(tok, env),
           allowRateLimit: (uid, kind, windowSeconds, max) => allowRateLimit(uid, kind, windowSeconds, max, env),

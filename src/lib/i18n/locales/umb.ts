@@ -3474,6 +3474,8 @@ const umb: Record<string, string> = {
   "catAppliances": "🍳 Eletrodomésticos & Cozinha",
   "catBabies": "🍼 Babies & Ovomola",
   "catAudio": "🎤 Olaka",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Onjo, Garden & Décor",
   "catHealth": "🏥 Saúde & Suplementos",
   "catPets": "🐱 Animais de Estimação",

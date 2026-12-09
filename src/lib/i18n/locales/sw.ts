@@ -3482,6 +3482,8 @@ const sw: Record<string, string> = {
   "catAppliances": "🍳 Vifaa vya Nyumbani na Jikoni",
   "catBabies": "🍼 Watoto Wachanga na Watoto",
   "catAudio": "🎤 Sauti",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Nyumba, Bustani na Mapambo",
   "catHealth": "🏥 Afya na Virutubisho",
   "catPets": "🐱 Wanyama Vipenzi",

@@ -3474,6 +3474,8 @@ const zgh: Record<string, string> = {
   "catAppliances": "« 🍳 Appliances & Kitchen »",
   "catBabies": "« 🍼 Babies & Children »",
   "catAudio": "« 🎤 Audio »",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 ⴰⵙⵏⵓⴱⴳ, Garden & Décⵏⴻⵖ",
   "catHealth": "« 🏥 Health & Supplements »",
   "catPets": "« 🐱 Pets »",

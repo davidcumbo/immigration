@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { mediaSrc } from '../../lib/platform';
+import { reportAudioListen } from '../../lib/postAudioListen';
 import { formatVoiceNoteTime } from '../../lib/voiceNote';
 import { cn } from '../../lib/utils';
 import type { SlidePalette } from '../../lib/slideThemes';
@@ -14,16 +15,31 @@ export function VoiceNotePlayer({
   variant = 'inline',
   /** Optional slide-palette face so neighbouring voice posts differ in colour. */
   tint,
+  /** Voice post id — first play records a unique listen via the Worker. */
+  postId,
+  /** Server listen total after a successful record (optimistic UI in the card). */
+  onListenCount,
   'aria-label': ariaLabel,
 }: {
   src: string;
   className?: string;
   variant?: 'inline' | 'card';
   tint?: SlidePalette;
+  postId?: string;
+  onListenCount?: (listens: number) => void;
   'aria-label'?: string;
 }) {
   if (variant === 'card') {
-    return <CardVoiceNotePlayer src={src} tint={tint} className={className} aria-label={ariaLabel} />;
+    return (
+      <CardVoiceNotePlayer
+        src={src}
+        tint={tint}
+        postId={postId}
+        onListenCount={onListenCount}
+        className={className}
+        aria-label={ariaLabel}
+      />
+    );
   }
 
   return (
@@ -44,15 +60,20 @@ export function VoiceNotePlayer({
 function CardVoiceNotePlayer({
   src,
   tint,
+  postId,
+  onListenCount,
   className,
   'aria-label': ariaLabel,
 }: {
   src: string;
   tint?: SlidePalette;
+  postId?: string;
+  onListenCount?: (listens: number) => void;
   className?: string;
   'aria-label'?: string;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const listenSent = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -63,7 +84,14 @@ function CardVoiceNotePlayer({
     if (!el) return;
     const onTime = () => setCurrent(el.currentTime || 0);
     const onMeta = () => setDuration(Number.isFinite(el.duration) ? el.duration : 0);
-    const onPlay = () => setPlaying(true);
+    const onPlay = () => {
+      setPlaying(true);
+      if (!postId || listenSent.current) return;
+      listenSent.current = true;
+      void reportAudioListen(postId).then((listens) => {
+        if (typeof listens === 'number') onListenCount?.(listens);
+      });
+    };
     const onPause = () => setPlaying(false);
     const onEnded = () => {
       setPlaying(false);
@@ -83,7 +111,7 @@ function CardVoiceNotePlayer({
       el.removeEventListener('pause', onPause);
       el.removeEventListener('ended', onEnded);
     };
-  }, [src]);
+  }, [src, postId, onListenCount]);
 
   const togglePlay = () => {
     const el = audioRef.current;

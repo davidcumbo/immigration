@@ -14199,6 +14199,7 @@ export type Database = {
           image_url: string | null
           is_turismo: boolean | null
           likes_count: number
+          audio_listens_count: number
           moderated_at: string | null
           moderated_by: string | null
           moderation_note: string | null
@@ -14227,6 +14228,7 @@ export type Database = {
           image_url?: string | null
           is_turismo?: boolean | null
           likes_count?: number
+          audio_listens_count?: number
           moderated_at?: string | null
           moderated_by?: string | null
           moderation_note?: string | null
@@ -14254,6 +14256,7 @@ export type Database = {
           image_url?: string | null
           is_turismo?: boolean | null
           likes_count?: number
+          audio_listens_count?: number
           moderated_at?: string | null
           moderated_by?: string | null
           moderation_note?: string | null

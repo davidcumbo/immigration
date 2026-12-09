@@ -3489,6 +3489,8 @@ const am: Record<string, string> = {
   "catAppliances": "🍳 እቃዎች እና ወጥ ቤት",
   "catBabies": "🍼 ሕፃናት እና ልጆች",
   "catAudio": "🎤 ኦዲዮ",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 ቤት፣ እቅድ ቤት እና አቀማመጥ",
   "catHealth": "🏥 ጤና እና ተጨማሪዎች",
   "catPets": "🐱 የቤት እንስሳት",

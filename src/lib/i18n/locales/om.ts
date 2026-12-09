@@ -3474,6 +3474,8 @@ const om: Record<string, string> = {
   "catAppliances": "🍳 Meeshaalee mana fi kushinaa",
   "catBabies": "🍼 Daa'imman fi ijoollee",
   "catAudio": "🎤 Sagalee (audio)",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Mana, Garden & Décor",
   "catHealth": "🏥 Fayyaa fi dabalata",
   "catPets": "🐱 Bineensota manaa",

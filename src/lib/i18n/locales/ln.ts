@@ -3474,6 +3474,8 @@ const ln: Record<string, string> = {
   "catAppliances": "🍳 Électroménager et cuisine",
   "catBabies": "🍼 Bébés et enfants",
   "catAudio": "🎤 Ezali koyoka",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Ndako, Garden & Décor",
   "catHealth": "🏥 Santé et compléments",
   "catPets": "🐱 Animaux de compagnie",

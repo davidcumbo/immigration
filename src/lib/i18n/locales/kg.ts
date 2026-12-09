@@ -3474,6 +3474,8 @@ const kg: Record<string, string> = {
   "catAppliances": "🍳 Électroménager et cuisine",
   "catBabies": "🍼 Bébés et enfants",
   "catAudio": "🎤 Ndinga",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Nzo, Garden & Décor",
   "catHealth": "🏥 Santé et compléments",
   "catPets": "🐱 Animaux de compagnie",

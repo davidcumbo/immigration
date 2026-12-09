@@ -357,7 +357,7 @@ export function useHomeFeed({
     // using the worker-cache or direct-fetch paths below.
     let postsFromSession = false;
     const postsProjection = `
-          id, title, content, image_url, background_id, youtube_url, audio_url, created_at, author_id,
+          id, title, content, image_url, background_id, youtube_url, audio_url, audio_listens_count, created_at, author_id,
           text_align, vertical_align, likes_count, comments_count, reposts_count,
           status, ${POST_MODERATION_SELECT},
           author:profiles(name:full_name, avatar:avatar_url, role),
@@ -539,6 +539,7 @@ export function useHomeFeed({
         backgroundId: post.background_id,
         youtube_url: post.youtube_url,
         audio_url: post.audio_url,
+        audioListens: post.audio_listens_count || 0,
         text_align: post.text_align,
         vertical_align: post.vertical_align,
         slides: mapSlideRows(post.slides),

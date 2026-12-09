@@ -52,5 +52,14 @@ describe('audio post card layout', () => {
     expect(TINT).toContain('getSlidePalette');
     expect(TINT).toContain('export function audioPostTint');
   });
+
+  it('shows unique listen count under the card player', () => {
+    expect(CARD).toContain('audioListens');
+    expect(CARD).toContain("t('audioListenedOne')");
+    expect(CARD).toContain("t('audioListenedMany')");
+    expect(CARD).toContain("'{count}'");
+    expect(CARD).toContain('onListenCount');
+    expect(PLAYER).toContain('reportAudioListen');
+  });
 });
 
