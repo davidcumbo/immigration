@@ -24,16 +24,18 @@ describe('group chat DM bubbles', () => {
     expect(PAGE).toContain('data-tail={isLastInGroup');
     expect(PAGE).toContain('imsg-face');
     expect(PAGE).toContain('imsg-bubble-head');
+    expect(PAGE).toContain('imsg-bubble-time');
     expect(PAGE).toContain('chatSenderNameColor');
     expect(PAGE).not.toMatch(/filteredMessages\.map[\s\S]{0,800}topic-own/);
   });
 
-  it('topic skin wires curl bite, face, coloured header, and nested reply', () => {
+  it('topic skin wires curl bite, face, coloured header, nested reply, and in-bubble time', () => {
     expect(SKIN).toContain('.topic-skin.imsg');
     expect(SKIN).toContain('--imsg-bg: var(--topic-bg)');
     expect(SKIN).toContain('.imsg-face');
     expect(SKIN).toContain('.imsg-bubble-head');
     expect(SKIN).toContain('.imsg-bubble-reply');
+    expect(SKIN).toContain('.imsg-bubble-time');
     expect(PAGE).toContain('imsg-bubble-reply');
   });
 });

@@ -2892,6 +2892,13 @@ export function ChatGroupPage() {
                                   </span>
                                 )}
 
+                                {/* Clock inside the card — bottom-right, like the reference. */}
+                                {msg.timestamp && (
+                                  <time className="imsg-bubble-time" dateTime={msg.created_at || undefined}>
+                                    {msg.timestamp}
+                                  </time>
+                                )}
+
                                 {activeMessageMenuId !== msg.id && (
                                   <button
                                     type="button"
