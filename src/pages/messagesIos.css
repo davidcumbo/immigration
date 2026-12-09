@@ -176,7 +176,15 @@
 .imsg-empty { padding: 64px 32px; text-align: center; color: var(--imsg-sub); font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 600; }
 
 /* ── Chat ────────────────────────────────────────────────────────────────────────────── */
-.imsg-chat { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--imsg-bg); }
+.imsg-chat {
+  position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%;
+  background: var(--imsg-bg);
+  /* Chat room never pans sideways — only the message list scrolls vertically. */
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+}
 .imsg-chathead {
   position: absolute; z-index: 5; left: 0; right: 0; top: 0; display: flex; flex-direction: column; align-items: center;
   padding: calc(env(safe-area-inset-top) + 14px) 16px 10px; pointer-events: none;
@@ -206,7 +214,24 @@
 .imsg-headname svg { flex: none; width: 8px; height: 13px; color: var(--imsg-sub); }
 .imsg-headname[data-link='true'] { cursor: pointer; }
 
-.imsg-messages { flex: 1; min-height: 0; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 118px) 16px 16px; scrollbar-width: none; user-select: none; -webkit-user-select: none; }
+/*
+ * Vertical scroll only. `overflow-y: auto` alone would compute overflow-x to
+ * auto too, so abspos chrome that sticks out of a bubble (`.imsg-more` at
+ * ±34px, curl tails) widened scrollWidth and let a finger drag the whole
+ * thread sideways — bubbles clipped, “…” floating in the middle.
+ */
+.imsg-messages {
+  flex: 1; min-height: 0;
+  overflow-x: hidden;
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+  padding: calc(env(safe-area-inset-top) + 118px) 16px 16px;
+  scrollbar-width: none;
+  user-select: none; -webkit-user-select: none;
+}
 /* A session's chat carries its clock under the name (SessionChatStrip: 8px + 28px). */
 .imsg-chat[data-session='true'] .imsg-messages { padding-top: calc(env(safe-area-inset-top) + 154px); }
 .imsg-messages::-webkit-scrollbar { display: none; }

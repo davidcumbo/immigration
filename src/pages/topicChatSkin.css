@@ -7,6 +7,10 @@
      canvas, white in the light theme. This shadow is the topic colour, so
      that strip is the room. */
   box-shadow: 0 100px 0 100px var(--topic-bg);
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior: none;
+  touch-action: pan-y;
 }
 /* Message cards reuse the DM bubble chrome (messagesIos.css). The room keeps
    the topic canvas; only the curl bite needs --imsg-bg = topic bg. */
@@ -90,6 +94,12 @@
   user-select: none;
   -webkit-user-select: none;
   scrollbar-width: none;
+  /* Same horizontal lock as DMs — finger may only scroll the thread up/down. */
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
 }
 .topic-skin .topic-messages.imsg-messages::-webkit-scrollbar { display: none; }
 /* Header floats over the messages; the composer floats over the bottom.
