@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.415** |
-| **Name** | **Light inbox — first 10, rest on scroll** |
+| **Version** | **1.0.416** |
+| **Name** | **Panfilo CV — no invented card apology** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.416 — Panfilo CV — no invented card apology
+
+- Bare CV asks (FR «Je veux créer mon CV» included) never force card_missing; first turn asks one gap
+- Strip invented “carte de confirmation / cartão / confirmation card” apologies; empty → gap question
+- Empty `save_talent_profile` tells the model to ask, not apologize about a missing card
+- Panel card_missing copy localized (fr/es) for real writes only
 
 ## 1.0.415 — Light inbox — first 10, rest on scroll
 

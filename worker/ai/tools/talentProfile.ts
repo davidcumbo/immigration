@@ -402,7 +402,16 @@ async function prepareSave(args: Record<string, unknown>, deps: ToolDeps): Promi
 
   const changes = buildChanges(deps.language, currentHeader, header, beforeSections, afterSections);
   if (changes.length === 0) {
-    throw new ToolError("invalid", say(deps.language, "Não há alterações para guardar.", "There are no changes to save."));
+    // Tell the model to ask a gap question — never invent a “missing confirmation card” apology
+    // (live FR failure 2026-12-09 after an empty save on «Je veux créer mon CV»).
+    throw new ToolError(
+      "invalid",
+      say(
+        deps.language,
+        "Não há alterações para guardar. Faz UMA pergunta concreta ao membro sobre o que falta no CV; NÃO digas que faltou o cartão de confirmação.",
+        "There are no changes to save. Ask the member ONE concrete question about what is still missing on the CV; do NOT apologize about a missing confirmation card.",
+      ),
+    );
   }
 
   const n = changes.length;
