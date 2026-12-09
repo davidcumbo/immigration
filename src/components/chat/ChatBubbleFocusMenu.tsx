@@ -9,12 +9,13 @@ const REACT_BAR_H = 42;
 /* Even open air between pill ↔ bubble ↔ sheet (reference ~12–14px). */
 const PILL_TO_BUBBLE_GAP = 12;
 const BUBBLE_TO_MENU_GAP = 12;
-/** Safe margin from every frame edge — never flush, never clipped. */
-const FRAME_INSET = 36;
+/** Safe margin from every frame edge — reference stack sits ~15% inset. */
+const FRAME_INSET = 52;
 /** Pill column wider than the bubble; menu sits under the bubble width. */
-const PILL_OVERSHOOT = 40;
-const MENU_UNDERSHOOT = 18;
-const CHROME_MIN_WIDTH = 260;
+const PILL_OVERSHOOT = 36;
+/** Menu / bubble ≈ 0.93 on the reference stack. */
+const MENU_UNDERSHOOT = 22;
+const CHROME_MIN_WIDTH = 248;
 
 export type ChatBubbleFocusAction = {
   key: string;

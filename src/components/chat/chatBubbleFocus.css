@@ -36,7 +36,7 @@
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
   position: relative;
-  max-width: min(100%, calc(100vw - 72px));
+  max-width: min(100%, calc(100vw - 104px));
   box-sizing: border-box;
   max-height: 148px;
   /* Visible so the side tail (::before/::after) is not clipped. */
@@ -48,9 +48,9 @@
 }
 
 /*
- * Focus face keeps a curved side flick without a page-coloured bite (that
- * read as a black tile on the dim): skewed wedge (::before) + round tip
- * (::after), and a tighter near-edge corner.
+ * Focus face keeps a tapering side curl without a page-coloured bite (that
+ * read as a black tile on the dim): longer skewed wedge (::before) + small
+ * elliptical tip (::after) that reads as a pointed flick, not a round dot.
  */
 .imsg-line--focus .imsg-bubble[data-tail='true']::before,
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
@@ -63,43 +63,47 @@
 
 .imsg-line--focus .imsg-bubble[data-tail='true']::before {
   bottom: 0;
-  width: 11px;
-  height: 18px;
+  width: 12px;
+  height: 20px;
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::before {
-  left: -7px;
+  left: -8px;
   background: var(--imsg-in, #262629);
-  border-bottom-right-radius: 11px 16px;
-  transform: skewX(-22deg);
+  border-bottom-right-radius: 12px 18px;
+  transform: skewX(-28deg);
   transform-origin: bottom right;
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
-  right: -7px;
+  right: -8px;
   left: auto;
   background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  border-bottom-left-radius: 11px 16px;
-  transform: skewX(22deg);
+  border-bottom-left-radius: 12px 18px;
+  transform: skewX(28deg);
   transform-origin: bottom left;
 }
 
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  bottom: 1px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+  bottom: 0;
+  width: 7px;
+  height: 11px;
+  border-radius: 60% 40% 55% 45%;
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::after {
   left: -11px;
   background: var(--imsg-in, #262629);
+  transform: rotate(-18deg);
+  transform-origin: bottom right;
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::after {
   right: -11px;
   left: auto;
   background: var(--imsg-out, var(--color-accent, #1d9bf0));
+  transform: rotate(18deg);
+  transform-origin: bottom left;
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
@@ -281,9 +285,9 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  /* Reference option rows read a hair taller than the emoji pill. */
-  min-height: 44px;
-  padding: 4px 16px;
+  /* Reference option rows ≈ 41–42pt pitch. */
+  min-height: 42px;
+  padding: 3px 16px;
   border: 0;
   /* Reference: no hairline between ordinary rows. */
   border-bottom: 0;
