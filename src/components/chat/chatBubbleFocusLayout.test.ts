@@ -19,14 +19,21 @@ describe('chat bubble focus layout vs reference', () => {
     expect(menu).toMatch(/RIGHT_INSET\s*=\s*4/);
     expect(menu).toMatch(/PILL_OVERSHOOT\s*=\s*68/);
     expect(menu).toMatch(/MENU_UNDERSHOOT\s*=\s*22/);
-    expect(menu).toMatch(/CHROME_MIN_WIDTH\s*=\s*248/);
+    expect(menu).toMatch(/MENU_MIN_WIDTH\s*=\s*280/);
+    expect(menu).toMatch(/CHROME_MIN_WIDTH\s*=\s*300/);
+    /* Short bubbles still get a readable sheet (not bubble−undershoot alone). */
+    expect(menu).toMatch(/preferredMenu\s*=\s*Math\.max\(br\.width\s*-\s*MENU_UNDERSHOOT,\s*MENU_MIN_WIDTH\)/);
     expect(menu).toContain('menuWidth');
     expect(menu).toContain('flex-start');
     /* Left-aligned column — pill may overshoot right, not centred. */
     expect(menu).toMatch(/let chromeLeft\s*=\s*FRAME_INSET/);
     expect(menu).toContain('RIGHT_INSET');
+    /* Classic Messages curl (wedge + page bite), not the skew stub. */
     expect(css).toMatch(
-      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*border-radius:\s*80%\s*20%\s*70%\s*30%/,
+      /\.imsg-line--focus\.imsg-line--in \.imsg-bubble\[data-tail='true'\]::before \{[\s\S]*border-bottom-right-radius:\s*16px\s*14px/,
+    );
+    expect(css).toMatch(
+      /\.imsg-line--focus\.imsg-line--in \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*--imsg-bg/,
     );
     expect(menu).toMatch(/REACT_BAR_H\s*=\s*42/);
     expect(menu).toContain('chromeWidth');
@@ -55,13 +62,15 @@ describe('chat bubble focus layout vs reference', () => {
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*24px/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*margin-top:\s*0/);
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*min-height:\s*42px/);
+    expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*white-space:\s*nowrap/);
+    expect(css).toMatch(/\.imsg-msg-menu__row > span \{[\s\S]*text-overflow:\s*ellipsis/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*overflow:\s*visible/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-stack \{[\s\S]*overflow:\s*visible/);
     expect(css).toMatch(
       /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before,[\s\S]*display:\s*block/,
     );
     expect(css).toMatch(
-      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*border-radius:\s*80%\s*20%\s*70%\s*30%/,
+      /\.imsg-line--focus\.imsg-line--out \.imsg-bubble\[data-tail='true'\]::before \{[\s\S]*border-bottom-left-radius:\s*16px\s*14px/,
     );
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*border-bottom:\s*0/);
     expect(css).toMatch(/\.imsg-msg-menu__row--sep \{[\s\S]*border-top:/);

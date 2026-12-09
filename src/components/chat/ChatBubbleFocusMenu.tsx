@@ -15,9 +15,15 @@ const FRAME_INSET = 59;
 const RIGHT_INSET = 4;
 /** Pill column wider than the bubble; menu sits under the bubble width. */
 const PILL_OVERSHOOT = 68;
-/** Menu / bubble ≈ 0.93 on the reference stack. */
+/** Menu / bubble ≈ 0.93 on the reference stack — only when the bubble is wide enough. */
 const MENU_UNDERSHOOT = 22;
-const CHROME_MIN_WIDTH = 248;
+/**
+ * Floor for the options sheet: short bubbles ("Hi") must NOT crush labels.
+ * Fits “Responder em privado” + icon + padding on one line.
+ */
+const MENU_MIN_WIDTH = 280;
+/** Pill column never thinner than the options sheet. */
+const CHROME_MIN_WIDTH = 300;
 
 export type ChatBubbleFocusAction = {
   key: string;
@@ -90,14 +96,13 @@ export function ChatBubbleFocusMenu({
 
       /* Left-aligned stepped stack: pill may run farther right than the bubble. */
       const maxWidth = Math.max(120, fr.width - FRAME_INSET - RIGHT_INSET);
+      /* Prefer stepped-under-bubble width, but never below MENU_MIN_WIDTH. */
+      const preferredMenu = Math.max(br.width - MENU_UNDERSHOOT, MENU_MIN_WIDTH);
       const chromeWidth = Math.min(
-        Math.max(br.width + PILL_OVERSHOOT, CHROME_MIN_WIDTH),
+        Math.max(br.width + PILL_OVERSHOOT, CHROME_MIN_WIDTH, preferredMenu),
         maxWidth,
       );
-      const menuWidth = Math.min(
-        Math.max(br.width - MENU_UNDERSHOOT, Math.min(br.width, CHROME_MIN_WIDTH - 24)),
-        chromeWidth,
-      );
+      const menuWidth = Math.min(preferredMenu, chromeWidth);
       let chromeLeft = FRAME_INSET;
       if (chromeLeft + chromeWidth > fr.width - RIGHT_INSET) {
         chromeLeft = Math.max(0, fr.width - chromeWidth - RIGHT_INSET);
