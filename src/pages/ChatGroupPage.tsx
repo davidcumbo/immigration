@@ -104,6 +104,7 @@ import { Avatar } from '../components/Avatar';
 import { MentionSuggest, type MentionSuggestItem } from '../components/MentionSuggest';
 import { RichTextBody } from '../components/RichTextBody';
 import { MESSAGE_REACTIONS } from '../lib/quickReactions';
+import { ChatBubbleFocusMenu, type ChatBubbleFocusAction } from '../components/chat/ChatBubbleFocusMenu';
 import {
   applyMentionAtCaret,
   filterMentionCandidates,
@@ -258,150 +259,6 @@ interface Topic {
   description?: string;
   creator_name?: string;
   creator_avatar?: string;
-}
-
-const REACT_BAR_H = 52;
-const FOCUS_GAP = 8;
-
-/**
- * Bubble focus chrome — reaction pill above the card, action list under it, blur behind.
- * Positions from the live `.imsg-bubble` so the stack hugs the tapped message.
- */
-function GroupMessageFocusMenu({
-  messageId,
-  frame,
-  isOutgoing,
-  onClose,
-  onReply,
-  onForward,
-  onCopy,
-  onReport,
-  onDelete,
-  onReact,
-  labels,
-}: {
-  messageId: string;
-  frame: HTMLElement;
-  isOutgoing: boolean;
-  onClose: () => void;
-  onReply: () => void;
-  onForward?: () => void;
-  onCopy?: () => void;
-  onReport?: () => void;
-  onDelete?: () => void;
-  onReact: (emoji: string) => void;
-  labels: {
-    options: string;
-    reply: string;
-    forward: string;
-    copy: string;
-    report: string;
-    delete: string;
-  };
-}) {
-  const [box, setBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const measure = () => {
-      const bubble = frame.querySelector(`[data-message-id="${messageId}"] .imsg-bubble`) as HTMLElement | null;
-      if (!bubble) return;
-      const fr = frame.getBoundingClientRect();
-      const br = bubble.getBoundingClientRect();
-      /* Match the (possibly clamped) bubble width so the menu stays the same size. */
-      const width = Math.min(Math.max(br.width, 220), fr.width - 16);
-      const left = isOutgoing
-        ? br.right - fr.left - width
-        : br.left - fr.left;
-      setBox({
-        top: br.top - fr.top,
-        left: Math.max(8, left),
-        width,
-        height: br.height,
-      });
-    };
-    // Clamp CSS applies with --focus; measure again after paint so the slot
-    // uses the ellipsis height, not the full long message.
-    measure();
-    const raf = window.requestAnimationFrame(() => measure());
-    window.addEventListener('resize', measure);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      window.removeEventListener('resize', measure);
-    };
-  }, [frame, messageId, isOutgoing]);
-
-  if (!box) return null;
-
-  return createPortal(
-    <div className="imsg-msg-focus" role="presentation" onClick={onClose}>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="imsg-msg-focus__dim"
-      />
-      <div
-        className="imsg-msg-focus__chrome message-bubble"
-        role="dialog"
-        aria-modal="true"
-        aria-label={labels.options}
-        style={{
-          top: Math.max(8, box.top - REACT_BAR_H - FOCUS_GAP),
-          left: box.left,
-          width: box.width,
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="imsg-react-bar" role="group" aria-label={labels.options}>
-          {MESSAGE_REACTIONS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              className="imsg-react-bar__btn"
-              onClick={() => onReact(emoji)}
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
-        <div className="imsg-msg-focus__slot" style={{ height: box.height + FOCUS_GAP }} aria-hidden="true" />
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="imsg-msg-menu"
-        >
-          <button type="button" className="imsg-msg-menu__row" onClick={onReply}>
-            <Reply size={18} />
-            <span>{labels.reply}</span>
-          </button>
-          {onForward && (
-            <button type="button" className="imsg-msg-menu__row" onClick={onForward}>
-              <Forward size={18} />
-              <span>{labels.forward}</span>
-            </button>
-          )}
-          {onCopy && (
-            <button type="button" className="imsg-msg-menu__row" onClick={onCopy}>
-              <Copy size={18} />
-              <span>{labels.copy}</span>
-            </button>
-          )}
-          {onReport && (
-            <button type="button" className="imsg-msg-menu__row" onClick={onReport}>
-              <AlertTriangle size={18} />
-              <span>{labels.report}</span>
-            </button>
-          )}
-          {onDelete && (
-            <button type="button" className="imsg-msg-menu__row imsg-msg-menu__row--danger" onClick={onDelete}>
-              <Trash2 size={18} />
-              <span>{labels.delete}</span>
-            </button>
-          )}
-        </motion.div>
-      </div>
-    </div>,
-    frame,
-  );
 }
 
 /** Voice notes: shared path in `src/lib/voiceNote.ts` + `useVoiceNoteRecorder` (same 120s / 2MB). */
@@ -3085,54 +2942,87 @@ export function ChatGroupPage() {
                           </div>
 
                           {/* Focus menu: reaction pill above + action list under the bubble (not a sheet). */}
-                          {isMenuOpen && chatFrame && (
-                            <GroupMessageFocusMenu
-                              messageId={msg.id}
-                              frame={chatFrame}
-                              isOutgoing={msg.isMe}
-                              onClose={() => setActiveMessageMenuId(null)}
-                              onReply={() => {
-                                setReplyingTo(msg);
-                                setActiveMessageMenuId(null);
-                              }}
-                              onForward={msg.text?.trim() ? () => {
-                                const raw = msg.text.trim();
-                                setShareTarget({
-                                  url: siteUrl(`/chat-group/${id}`),
-                                  title: t('messageForwarded') || 'Encaminhada',
-                                  messageBody: encodeForwardedMessage(
-                                    parseForwardedMessage(raw).body || raw,
-                                  ),
-                                });
-                                setActiveMessageMenuId(null);
-                              } : undefined}
-                              onCopy={msg.text ? () => {
-                                void navigator.clipboard.writeText(msg.text);
-                                addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
-                                setActiveMessageMenuId(null);
-                              } : undefined}
-                              onReport={!isOwner ? () => {
-                                setActiveMessageMenuId(null);
-                                setPendingConfirm({ kind: 'reportMessage', message: msg });
-                              } : undefined}
-                              onDelete={canDelete ? () => {
-                                setActiveMessageMenuId(null);
-                                setPendingConfirm({ kind: 'deleteMessage', message: msg });
-                              } : undefined}
-                              onReact={(emoji) => {
-                                void handleReaction(msg.id, emoji);
-                                setActiveMessageMenuId(null);
-                              }}
-                              labels={{
-                                options: t('messageOptions'),
-                                reply: t('reply'),
-                                forward: t('forwardMessage') || 'Encaminhar',
-                                copy: t('copyText'),
-                                report: t('report'),
-                                delete: t('deleteMessage'),
-                              }}
-                            />
-                          )}
+                          {isMenuOpen && chatFrame && (() => {
+                            const focusActions: ChatBubbleFocusAction[] = [
+                              {
+                                key: 'reply',
+                                label: t('reply'),
+                                icon: <Reply size={18} />,
+                                onClick: () => {
+                                  setReplyingTo(msg);
+                                  setActiveMessageMenuId(null);
+                                },
+                              },
+                            ];
+                            if (msg.text?.trim()) {
+                              focusActions.push({
+                                key: 'forward',
+                                label: t('forwardMessage') || 'Encaminhar',
+                                icon: <Forward size={18} />,
+                                onClick: () => {
+                                  const raw = msg.text.trim();
+                                  setShareTarget({
+                                    url: siteUrl(`/chat-group/${id}`),
+                                    title: t('messageForwarded') || 'Encaminhada',
+                                    messageBody: encodeForwardedMessage(
+                                      parseForwardedMessage(raw).body || raw,
+                                    ),
+                                  });
+                                  setActiveMessageMenuId(null);
+                                },
+                              });
+                            }
+                            if (msg.text) {
+                              focusActions.push({
+                                key: 'copy',
+                                label: t('copyText'),
+                                icon: <Copy size={18} />,
+                                onClick: () => {
+                                  void navigator.clipboard.writeText(msg.text);
+                                  addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
+                                  setActiveMessageMenuId(null);
+                                },
+                              });
+                            }
+                            if (!isOwner) {
+                              focusActions.push({
+                                key: 'report',
+                                label: t('report'),
+                                icon: <AlertTriangle size={18} />,
+                                onClick: () => {
+                                  setActiveMessageMenuId(null);
+                                  setPendingConfirm({ kind: 'reportMessage', message: msg });
+                                },
+                              });
+                            }
+                            if (canDelete) {
+                              focusActions.push({
+                                key: 'delete',
+                                label: t('deleteMessage'),
+                                icon: <Trash2 size={18} />,
+                                onClick: () => {
+                                  setActiveMessageMenuId(null);
+                                  setPendingConfirm({ kind: 'deleteMessage', message: msg });
+                                },
+                                danger: true,
+                              });
+                            }
+                            return (
+                              <ChatBubbleFocusMenu
+                                messageId={msg.id}
+                                frame={chatFrame}
+                                isOutgoing={msg.isMe}
+                                onClose={() => setActiveMessageMenuId(null)}
+                                optionsLabel={t('messageOptions')}
+                                reactions={MESSAGE_REACTIONS}
+                                onReact={(emoji) => {
+                                  void handleReaction(msg.id, emoji);
+                                  setActiveMessageMenuId(null);
+                                }}
+                                actions={focusActions}
+                              />
+                            );
+                          })()}
                         </div>
                       );
                     })

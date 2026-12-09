@@ -24,6 +24,16 @@ describe('the Messages surfaces around the thread', () => {
     expect(PAGE).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
   });
 
+  it('opens the same bubble focus menu as group chat (blur + under-bubble actions, no reaction bar)', () => {
+    expect(PAGE).toContain('ChatBubbleFocusMenu');
+    expect(PAGE).toContain('imsg-line--focus');
+    expect(PAGE).toContain('imsg-bubble-reply');
+    expect(PAGE).toContain('imsg-bubble-time');
+    expect(PAGE).toContain('data-message-id');
+    expect(PAGE).not.toContain('imsg-actions imsg-glass');
+    expect(PAGE).not.toContain('MESSAGE_REACTIONS');
+  });
+
   it('draws edit mode\'s delete control without a red fill (red is for error text, icon and border only)', () => {
     const control = /\.imsg-delete \{[^}]*\}/.exec(CSS)![0];
     expect(control).not.toContain('--imsg-danger');
