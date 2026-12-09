@@ -3,11 +3,13 @@ import { readSource } from '../../test/readSource';
 
 /**
  * Owner goal: long-press focus chrome must match the reference stack —
- * pill → air → bubble → air → wider frosted sheet.
+ * pill → air → REAL bubble → air → wider sheet. The bubble is the same
+ * card the member sent (messagesIos.css curl included), never a redraw.
  */
 describe('chat bubble focus layout vs reference', () => {
   const menu = readSource('src/components/chat/ChatBubbleFocusMenu.tsx');
   const css = readSource('src/components/chat/chatBubbleFocus.css');
+  const idle = readSource('src/pages/messagesIos.css');
 
   it('uses even gaps, stepped widths, and centres the stack with a safe inset', () => {
     expect(menu).toMatch(/PILL_TO_BUBBLE_GAP\s*=\s*14/);
@@ -28,16 +30,6 @@ describe('chat bubble focus layout vs reference', () => {
     /* Left-aligned column — pill may overshoot right, not centred. */
     expect(menu).toMatch(/let chromeLeft\s*=\s*FRAME_INSET/);
     expect(menu).toContain('RIGHT_INSET');
-    /* Classic Messages curl restored (wedge + page bite). */
-    expect(css).toMatch(
-      /\.imsg-line--focus\.imsg-line--out \.imsg-bubble\[data-tail='true'\]::before \{[\s\S]*border-bottom-left-radius:\s*16px\s*14px/,
-    );
-    expect(css).toMatch(
-      /\.imsg-line--focus\.imsg-line--out \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*--imsg-bg/,
-    );
-    expect(css).toMatch(
-      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before,[\s\S]*display:\s*block/,
-    );
     /* Chrome stacks above the bubble so options are never covered. */
     expect(css).toMatch(/\.imsg-msg-focus__chrome \{[\s\S]*z-index:\s*60/);
     expect(css).toMatch(/\.imsg-msg-focus__dim \{[\s\S]*z-index:\s*50/);
@@ -62,7 +54,35 @@ describe('chat bubble focus layout vs reference', () => {
     expect(css).toMatch(/\[data-imsg-focus='true'\][\s\S]*overscroll-behavior:\s*none/);
   });
 
-  it('paints pill and sheet with the solid theme accent, keeps the tail, and one separator', () => {
+  it('keeps the real idle message card in focus — no redraw of curl, radius, or body', () => {
+    /* Curl lives only in messagesIos.css (wedge + page bite). */
+    expect(idle).toMatch(
+      /\.imsg-line--out \.imsg-bubble\[data-tail='true'\]::before \{[\s\S]*border-bottom-left-radius:\s*16px\s*14px/,
+    );
+    expect(idle).toMatch(
+      /\.imsg-line--out \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*--imsg-bg/,
+    );
+    /* Focus must not redefine or hide the idle curl. */
+    expect(css).not.toContain("[data-tail='true']::before");
+    expect(css).not.toContain("[data-tail='true']::after");
+    expect(css).not.toContain('display: none !important');
+    /* Focus must not restyle the bubble face (radius / shadow / clamp / time). */
+    const focusBubbleRule =
+      css.match(
+        /\.imsg-line--focus,\s*\n\.imsg-line--focus \.imsg-stack,\s*\n\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{([^}]+)\}/,
+      )?.[1] ?? '';
+    expect(focusBubbleRule).toMatch(/overflow:\s*visible/);
+    expect(focusBubbleRule).not.toMatch(/border-radius:/);
+    expect(focusBubbleRule).not.toMatch(/box-shadow:/);
+    expect(focusBubbleRule).not.toMatch(/max-height:/);
+    expect(css).not.toContain('-webkit-line-clamp: 5');
+    expect(css).not.toContain('.imsg-line--focus .imsg-bubble-time');
+    expect(css).not.toContain(
+      ".imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']:not(.imsg-bubble--media)",
+    );
+  });
+
+  it('paints pill and sheet with the solid theme accent and one separator', () => {
     const chromeFill = css.match(
       /\.imsg-react-bar,\s*\n\.imsg-msg-menu \{([^}]+)\}/,
     )?.[1];
@@ -82,14 +102,6 @@ describe('chat bubble focus layout vs reference', () => {
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*min-height:\s*42px/);
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*white-space:\s*nowrap/);
     expect(css).toMatch(/\.imsg-msg-menu__row > span \{[\s\S]*text-overflow:\s*ellipsis/);
-    expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*overflow:\s*visible/);
-    expect(css).toMatch(/\.imsg-line--focus \.imsg-stack \{[\s\S]*overflow:\s*visible/);
-    expect(css).toMatch(
-      /\.imsg-line--focus\.imsg-line--in \.imsg-bubble\[data-tail='true']:not\(\.imsg-bubble--media\) \{[\s\S]*border-bottom-left-radius:\s*4px/,
-    );
-    expect(css).toMatch(
-      /\.imsg-line--focus\.imsg-line--out \.imsg-bubble\[data-tail='true']:not\(\.imsg-bubble--media\) \{[\s\S]*border-bottom-right-radius:\s*4px/,
-    );
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*border-bottom:\s*0/);
     expect(css).toMatch(/\.imsg-msg-menu__row--sep \{[\s\S]*border-top:/);
     expect(css).toMatch(/\.imsg-react-bar \{[\s\S]*width:\s*100%/);
@@ -99,11 +111,13 @@ describe('chat bubble focus layout vs reference', () => {
   });
 });
 
-describe('chat bubble focus forces the real tail', () => {
-  it('opens data-tail while the focus menu is up on DM and group', () => {
+describe('chat bubble focus keeps the real idle tail', () => {
+  it('uses the same data-tail rule as idle on DM and group — never invents a curl', () => {
     const dm = readSource('src/pages/MessagesPage.tsx');
     const group = readSource('src/pages/ChatGroupPage.tsx');
-    expect(dm).toMatch(/data-tail=\{\(isLastInGroup \|\| isMenuOpen\) && !isMediaOnly\}/);
-    expect(group).toMatch(/data-tail=\{\(isLastInGroup \|\| isMenuOpen\) && !isMediaOnly\}/);
+    expect(dm).toMatch(/data-tail=\{isLastInGroup && !isMediaOnly\}/);
+    expect(group).toMatch(/data-tail=\{isLastInGroup && !isMediaOnly\}/);
+    expect(dm).not.toMatch(/data-tail=\{\(isLastInGroup \|\| isMenuOpen\)/);
+    expect(group).not.toMatch(/data-tail=\{\(isLastInGroup \|\| isMenuOpen\)/);
   });
 });

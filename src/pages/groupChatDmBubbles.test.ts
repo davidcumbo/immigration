@@ -23,7 +23,7 @@ describe('group chat DM bubbles', () => {
     expect(PAGE).toContain("'imsg-bubble'");
     expect(PAGE).toContain("'imsg-bubble--out'");
     expect(PAGE).toContain("'imsg-bubble--in'");
-    expect(PAGE).toMatch(/data-tail=\{\(isLastInGroup \|\| isMenuOpen\) && !isMediaOnly\}/);
+    expect(PAGE).toMatch(/data-tail=\{isLastInGroup && !isMediaOnly\}/);
     expect(PAGE).toContain('imsg-face');
     expect(PAGE).toContain('imsg-bubble-head');
     expect(PAGE).toContain('imsg-bubble-time');
@@ -48,8 +48,9 @@ describe('group chat DM bubbles', () => {
     expect(FOCUS).toContain('.imsg-msg-menu__row--danger');
     expect(FOCUS).toContain('.imsg-msg-menu__row--sep');
     expect(FOCUS).toMatch(/backdrop-filter:\s*blur/);
-    // Long messages clamp with ellipsis while options are open.
-    expect(FOCUS).toContain('-webkit-line-clamp: 5');
+    /* Focus keeps the real idle card — no clamp/redraw of the bubble face. */
+    expect(FOCUS).not.toContain('-webkit-line-clamp: 5');
+    expect(FOCUS).not.toContain("[data-tail='true']::before");
     expect(FOCUS).toContain('text-overflow: ellipsis');
   });
 

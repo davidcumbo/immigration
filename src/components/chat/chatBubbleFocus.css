@@ -1,15 +1,18 @@
 /*
  * Shared focus chrome for chat bubbles (DM + group topic).
- * Reference stack: frosted reaction pill → in-place bubble → frosted action
- * sheet a little wider than the bubble, with clear air between each card.
- * Long bodies clamp with ellipsis while options are open.
+ * Reference stack: reaction pill → air → REAL in-place bubble → air → options.
+ *
+ * The focused message card is the real DOM bubble the member sent/received —
+ * same fill, radius, time, links, and Messages curl from messagesIos.css.
+ * Focus never restyles, clones, or redraws that card; it only lifts it,
+ * shifts it under the stack, and hides idle chrome that would glue the cards.
  */
 
 .imsg-line--focus {
   position: relative;
   /* Above the dim (50), below the options chrome (60) — never cover the menu. */
   z-index: 55;
-  /* Shift with the centred focus chrome so the bubble never sits under a clip. */
+  /* Shift with the focus chrome so the real bubble seats under the stack. */
   transform: translateX(var(--imsg-focus-dx, 0px));
   will-change: transform;
   /*
@@ -29,121 +32,16 @@
   display: none;
 }
 
-/* Idle “…” only — the real bubble keeps its tail curl in focus. */
+/* Idle “…” only — the real bubble keeps its idle look and curl. */
 .imsg-line--focus .imsg-more {
   display: none;
 }
 
-/* Never clip the side curl while the focus stack is open. */
+/* Never clip the real Messages curl (messagesIos.css ::before/::after). */
 .imsg-line--focus,
-.imsg-line--focus .imsg-stack {
-  overflow: visible;
-}
-
+.imsg-line--focus .imsg-stack,
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
-  position: relative;
-  max-width: min(100%, calc(100vw - 118px));
-  box-sizing: border-box;
-  max-height: 148px;
-  /* Visible so the side tail (::before/::after) is not clipped. */
   overflow: visible;
-  padding-bottom: 22px;
-  /* Same radius as the idle bubble (.imsg-bubble → 20px). */
-  border-radius: 20px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
-}
-
-/*
- * Focus curl = idle Messages curl (coloured wedge + page bite). Chrome now
- * stacks above the bubble (z-index 60), so the bite no longer paints over the
- * options sheet. Keep the same geometry as messagesIos.css.
- */
-.imsg-line--focus .imsg-bubble[data-tail='true']::before,
-.imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  display: block !important;
-  content: '';
-  position: absolute;
-  bottom: 0;
-  height: 20px;
-  pointer-events: none;
-  z-index: 0;
-  filter: none;
-  transform: none;
-}
-
-.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::before {
-  left: -7px;
-  width: 20px;
-  background: var(--imsg-in, #262629);
-  border-bottom-right-radius: 16px 14px;
-}
-
-.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
-  right: -7px;
-  left: auto;
-  width: 20px;
-  background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  border-bottom-left-radius: 16px 14px;
-}
-
-.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::after {
-  left: -26px;
-  width: 26px;
-  background: var(--imsg-bg, #000000);
-  border-bottom-right-radius: 10px;
-}
-
-.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::after {
-  right: -26px;
-  left: auto;
-  width: 26px;
-  background: var(--imsg-bg, #000000);
-  border-bottom-left-radius: 10px;
-}
-
-.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
-  border-bottom-left-radius: 4px;
-}
-
-.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
-  border-bottom-right-radius: 4px;
-}
-
-.imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .topic-message-text,
-.imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .imsg-bubble-body {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.imsg-line--focus .imsg-bubble-reply__body {
-  -webkit-line-clamp: 1;
-}
-
-.imsg-line--focus .imsg-bubble-time {
-  /* Keep the clock readable on the clamped face. */
-  position: absolute;
-  right: 12px;
-  bottom: 8px;
-  float: none;
-  margin: 0;
-  z-index: 1;
-  padding: 0 0 0 10px;
-  background: linear-gradient(
-    to right,
-    transparent,
-    var(--imsg-in, #262629) 28%
-  );
-}
-
-.imsg-line--focus .imsg-bubble--out .imsg-bubble-time {
-  background: linear-gradient(
-    to right,
-    transparent,
-    var(--imsg-out, var(--color-accent, #1d9bf0)) 28%
-  );
 }
 
 /*
