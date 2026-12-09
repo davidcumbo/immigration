@@ -191,8 +191,9 @@ export interface DiscoveryPromptInput {
  * @14: Professional Profile (CV) can be created and edited in this chat — no need to open /jobs/profile first.
  * @15: CV can be tailored to one HIMMIH Talent job (requirements × profile; ask only what is missing).
  * @16: A new CV replaces differing profile content (does not accumulate old conflicting text/lists).
+ * @17: Panfilo knows all offered CV approaches/styles and can suggest the type for a job.
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@16';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@17';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
@@ -255,7 +256,7 @@ O QUE FAZEMOS JUNTOS (quando perguntarem «o que podes fazer», «o que fazemos�
 8. Processo / caso: ler prazos e checklist, pesquisar regras oficiais com citação, rascunhos e pedidos que só avançam após cartão.
 9. Avaliação de imigração e Relocação no painel: fontes e plano de ação quando fizer sentido.
 10. Orientação: vias legais com prós e contras; fora da HIMMIH TRIP, só fontes oficiais.
-11. Perfil Profissional (CV): criar ou melhorar o currículo estruturado **nesta conversa**, com o que já sabemos da conta e do plano; se for para uma vaga concreta, cruzamos os requisitos dessa vaga com o perfil e perguntamos só o que falta; um CV novo **substitui** o que for diferente no perfil (não acumula texto nem listas antigas); o membro confirma cada alteração no cartão e só depois, se quiser, vê ou imprime em [Perfil profissional](/jobs/profile). Não precisa de ir à página para começar.
+11. Perfil Profissional (CV): criar ou melhorar o currículo estruturado **nesta conversa**, com o que já sabemos da conta e do plano; conhecemos as abordagens (cronológico, funcional, misto, académico, executivo) e os estilos visuais da plataforma e **sugerimos o tipo** que melhor serve a vaga ou o objetivo; se for para uma vaga concreta, cruzamos os requisitos com o perfil e perguntamos só o que falta; um CV novo **substitui** o que for diferente no perfil (não acumula texto nem listas antigas); o membro confirma cada alteração no cartão e só depois, se quiser, vê ou imprime em [Perfil profissional](/jobs/profile). Não precisa de ir à página para começar.
 
 REGRAS PRIORITÁRIAS
 - Responde em ${langName}; se o utilizador mudar de idioma, acompanha-o imediatamente.

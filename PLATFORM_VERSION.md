@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.394** |
-| **Name** | **New CV replaces differing Professional Profile content** |
+| **Version** | **1.0.395** |
+| **Name** | **Panfilo suggests CV type for the job** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.395 — Panfilo suggests CV type for the job
+
+- Catalogue of content approaches (chronological, functional, combination, academic, executive) + all offered visual styles
+- Tools `list_cv_types` / `suggest_cv_type` — Panfilo proposes the type for a vacancy, then applies `template_id` after the member agrees (panel@20 / discovery@17)
 
 ## 1.0.394 — New CV replaces differing Professional Profile content
 

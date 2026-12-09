@@ -5,6 +5,7 @@
  * (a table of section / field / value) before anything is saved.
  */
 import { cleanItemText } from "../../../src/lib/panfiloPlatform";
+import { listCvTypesForModel, suggestCvTypeForJob, type JobHint } from "../../../src/talentProfile/cvTypesForAi";
 import { ACCENTS, LANGUAGE_LEVELS, LIST_SECTIONS, PHOTO_SHAPES, PROFILE_VISIBILITY, REMOTE_OPTIONS, TEMPLATE_IDS, type ListSection } from "../../../src/talentProfile/model";
 import type { RpcResult } from "../../supabaseRpc";
 import type { ToolConfirmation, ToolDefinition, ToolDeps } from "./registry";
@@ -330,7 +331,11 @@ function referencesForModel(raw: unknown): unknown[] {
 
 function profileForModel(profile: Record<string, unknown> | null): Record<string, unknown> {
   if (!profile || profile.exists === false) {
-    return { exists: false, link: PROFILE_LINK, note: "No Professional Profile yet. Prefill from get_user_profile, ask what is missing, then save_talent_profile." };
+    return {
+      exists: false,
+      link: PROFILE_LINK,
+      note: "No Professional Profile yet. Prefill from get_user_profile, call list_cv_types or suggest_cv_type (with a job when known), ask what is missing, then save_talent_profile.",
+    };
   }
   const {
     phone: _phone,
@@ -344,7 +349,7 @@ function profileForModel(profile: Record<string, unknown> | null): Record<string
     link: PROFILE_LINK,
     ...rest,
     references: referencesForModel(references),
-    note: "Contacts (phone, email, address) are set by the member in the editor — do not invent them. Create and edit the CV in this chat; after they confirm a save, you may link /jobs/profile so they can view or print.",
+    note: "Contacts (phone, email, address) are set by the member in the editor — do not invent them. Suggest a CV approach + visual style (list_cv_types / suggest_cv_type) before saving template_id. After they confirm a save, you may link /jobs/profile so they can view or print.",
   };
 }
 
@@ -505,14 +510,14 @@ function openJobForModel(row: Record<string, unknown> | null): Record<string, un
       verified: organization.verified === true,
     } : null,
     link: typeof row.id === "string" ? `/jobs/${row.id}` : null,
-    note: "Cross these requirements with get_talent_profile and get_user_profile. Ask the member only for specifics still missing, then propose save_talent_profile tailored to this job.",
+    note: "Cross these requirements with get_talent_profile and get_user_profile. Call suggest_cv_type with this job_id (or pass the job fields) and propose an approach + visual style to the member. Ask only for specifics still missing, then save_talent_profile tailored to this job.",
   };
 }
 
 export const TALENT_PROFILE_TOOLS = Object.freeze([
   {
     name: "get_talent_profile",
-    description: "The member's HIMMIH Talent Professional Profile (structured CV): headline, summary, experience, education, skills, languages, mobility, style. Call this from the chat whenever they ask to create or improve a CV — they do not need to open /jobs/profile first. Contacts are omitted — the member types those. If none exists, exists=false; then prefill from get_user_profile and ask only what is still missing. When they name a job (/jobs/…), load it with get_open_job first.",
+    description: "The member's HIMMIH Talent Professional Profile (structured CV): headline, summary, experience, education, skills, languages, mobility, style. Call this from the chat whenever they ask to create or improve a CV — they do not need to open /jobs/profile first. Contacts are omitted — the member types those. If none exists, exists=false; then prefill from get_user_profile and ask only what is still missing. Suggest a CV approach + visual style via list_cv_types / suggest_cv_type (especially with a job). When they name a job (/jobs/…), load it with get_open_job first.",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,
@@ -528,7 +533,7 @@ export const TALENT_PROFILE_TOOLS = Object.freeze([
   },
   {
     name: "get_open_job",
-    description: "One open HIMMIH Talent job by id (title, description, skills, languages, experience, education, visa/relocation). Use when the member asks for a CV tailored to a specific vacancy (/jobs/… or an id from search_jobs). Then cross with get_talent_profile / get_user_profile and ask only what is still missing before save_talent_profile.",
+    description: "One open HIMMIH Talent job by id (title, description, skills, languages, experience, education, visa/relocation). Use when the member asks for a CV tailored to a specific vacancy (/jobs/… or an id from search_jobs). Then call suggest_cv_type, cross with get_talent_profile / get_user_profile, ask only what is still missing, and save_talent_profile.",
     input: {
       type: "object",
       properties: {
@@ -561,8 +566,78 @@ export const TALENT_PROFILE_TOOLS = Object.freeze([
     },
   },
   {
+    name: "list_cv_types",
+    description: "Catalogue of every CV type Panfilo can create on HIMMIH Talent: content approaches (chronological, functional, combination, academic, executive) and all offered visual styles (Africa, Europe, Canada, Americas, HIMMIH) with when to use each. Call before suggesting a CV type, or when the member asks what kinds of CV exist.",
+    input: { type: "object", properties: {} },
+    kind: "read",
+    consequential: false,
+    async run() {
+      return listCvTypesForModel();
+    },
+  },
+  {
+    name: "suggest_cv_type",
+    description: "Suggests the best CV content approach and visual style for a HIMMIH Talent job (or a free-text goal). Prefer passing job_id from get_open_job / search_jobs. Present the recommendation to the member, offer an alternative if useful, then set template_id and accent on save_talent_profile only after they agree.",
+    input: {
+      type: "object",
+      properties: {
+        job_id: { type: "string", minLength: 36, maxLength: 36, description: "UUID of an open job when known." },
+        title: { type: "string", maxLength: 160, description: "Job or goal title when there is no id." },
+        country_code: { type: "string", minLength: 2, maxLength: 2, description: "ISO country of the job or destination." },
+        skills: { type: "array", items: { type: "string", maxLength: 80 }, maxItems: 20 },
+        description: { type: "string", maxLength: 1500 },
+        min_education: { type: "string", maxLength: 80 },
+      },
+    },
+    kind: "read",
+    consequential: false,
+    feature: "job_matching",
+    async run(args, deps) {
+      let job: JobHint | null = null;
+      const jobId = typeof args.job_id === "string" ? args.job_id.trim().toLowerCase() : "";
+      if (jobId) {
+        if (!JOB_ID.test(jobId)) {
+          throw new ToolError("invalid", say(deps.language, "Identificador de vaga inválido.", "Invalid job id."));
+        }
+        const result = await deps.rpc("talent_get_public_job", { p_job_id: jobId });
+        if (!result.ok) {
+          throw new ToolError("unavailable", say(deps.language, "A vaga não está disponível de momento.", "The job is not available right now."));
+        }
+        const row = asObject(result.data);
+        if (!row || typeof row.id !== "string") {
+          throw new ToolError("not_found", say(deps.language, "Vaga não encontrada ou já fechada.", "Job not found or already closed."));
+        }
+        job = {
+          title: clip(row.title, 160),
+          country_code: clip(row.country_code, 2),
+          city: clip(row.city, 120),
+          employment_type: clip(row.employment_type, 40),
+          workplace: clip(row.workplace, 40),
+          description: clip(row.description, 1500),
+          min_education: clip(row.min_education, 80),
+          skills: asList(row.skills)
+            .map((entry) => (typeof entry === "string" ? entry.trim().slice(0, 80) : null))
+            .filter((entry): entry is string => Boolean(entry))
+            .slice(0, 20),
+        };
+      } else if (args.title || args.country_code || args.description) {
+        job = {
+          title: clip(args.title, 160),
+          country_code: clip(args.country_code, 2),
+          description: clip(args.description, 1500),
+          min_education: clip(args.min_education, 80),
+          skills: asList(args.skills)
+            .map((entry) => (typeof entry === "string" ? entry.trim().slice(0, 80) : null))
+            .filter((entry): entry is string => Boolean(entry))
+            .slice(0, 20),
+        };
+      }
+      return suggestCvTypeForJob(job);
+    },
+  },
+  {
     name: "save_talent_profile",
-    description: "Creates or updates the member's Professional Profile from this chat (same structured CV as the /jobs/profile editor). Works without visiting that page. Needs confirmation — the card shows a table of every change. Default mode new_cv: every field and every list section you send fully replaces the previous value — different old content is removed, it does not accumulate. Use mode update only for a small patch that must leave other sections untouched. Send complete section lists for a new/adapted CV (omit items that no longer belong). Do not invent phone, email, address or references. When adapting to a job, call get_open_job first; ask only what is still missing.",
+    description: "Creates or updates the member's Professional Profile from this chat (same structured CV as the /jobs/profile editor). Works without visiting that page. Needs confirmation — the card shows a table of every change. Default mode new_cv: every field and every list section you send fully replaces the previous value — different old content is removed, it does not accumulate. Use mode update only for a small patch that must leave other sections untouched. Set template_id and accent from list_cv_types / suggest_cv_type after the member agrees. Structure headline/summary/skills to match the chosen approach. Do not invent phone, email, address or references. When adapting to a job, call get_open_job and suggest_cv_type first.",
     input: {
       type: "object",
       properties: {
@@ -597,7 +672,7 @@ export const TALENT_PROFILE_TOOLS = Object.freeze([
             driving_license: { type: "string", maxLength: 40 },
             visibility: { type: "string", enum: [...PROFILE_VISIBILITY] },
             discoverable: { type: "boolean" },
-            template_id: { type: "string", maxLength: 40 },
+            template_id: { type: "string", enum: [...TEMPLATE_IDS] },
             accent: { type: "string", enum: [...ACCENTS] },
             photo_shape: { type: "string", enum: [...PHOTO_SHAPES] },
             linkedin_url: { type: "string", maxLength: 300 },

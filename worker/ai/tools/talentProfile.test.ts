@@ -42,9 +42,44 @@ function harness(rpcs: Record<string, RpcResult> = {}) {
 describe('talent profile tools', () => {
   it('are on the Social Panfilo catalog and writes need confirmation', () => {
     const names = TALENT_PROFILE_TOOLS.map((t) => t.name);
-    expect(names).toEqual(['get_talent_profile', 'get_open_job', 'save_talent_profile']);
+    expect(names).toEqual(['get_talent_profile', 'get_open_job', 'list_cv_types', 'suggest_cv_type', 'save_talent_profile']);
     expect(names.every((name) => TOOL_DEFINITIONS.some((t) => t.name === name))).toBe(true);
     expect(TALENT_PROFILE_TOOLS.filter((t) => t.kind === 'write').every((t) => t.consequential)).toBe(true);
+  });
+
+  it('lists every offered CV approach and visual style for Panfilo to suggest', async () => {
+    const { deps } = harness();
+    const outcome = await runTool({ name: 'list_cv_types', args: {} }, deps);
+    expect(outcome).toMatchObject({ status: 'ok', name: 'list_cv_types' });
+    if (outcome.status !== 'ok') throw new Error('expected ok');
+    const result = outcome.result as { approaches: Array<{ id: string }>; styles: Array<{ id: string }> };
+    expect(result.approaches.map((row) => row.id)).toEqual([
+      'chronological', 'functional', 'combination', 'academic', 'executive',
+    ]);
+    expect(result.styles.some((row) => row.id === 'eu_classic')).toBe(true);
+    expect(result.styles.some((row) => row.id === 'af_panfilo')).toBe(true);
+    expect(result.styles.some((row) => row.id === 'classic_sidebar')).toBe(true);
+    expect(result.styles.every((row) => !['modern', 'minimal', 'executive'].includes(row.id))).toBe(true);
+  });
+
+  it('suggests a CV type for a European nursing job', async () => {
+    const jobId = '22222222-2222-4222-8222-222222222222';
+    const { deps, calls } = harness({
+      talent_get_public_job: ok({
+        id: jobId,
+        title: 'Enfermeira',
+        country_code: 'PT',
+        description: 'Cuidados e triagem em hospital.',
+        skills: ['triagem'],
+      }),
+    });
+    const outcome = await runTool({ name: 'suggest_cv_type', args: { job_id: jobId } }, deps);
+    expect(outcome).toMatchObject({ status: 'ok', name: 'suggest_cv_type' });
+    if (outcome.status !== 'ok') throw new Error('expected ok');
+    expect(calls[0]).toEqual({ fn: 'talent_get_public_job', args: { p_job_id: jobId } });
+    const result = outcome.result as { approach: { id: string }; recommended: { template_id: string } };
+    expect(result.approach.id).toMatch(/chronological|combination|functional/);
+    expect(result.recommended.template_id).toMatch(/eu_|classic_sidebar|af_/);
   });
 
   it('loads one open job so a CV can be tailored to that vacancy', async () => {

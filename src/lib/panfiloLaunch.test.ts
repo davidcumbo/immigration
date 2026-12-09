@@ -96,7 +96,7 @@ describe('Job detail "Criar CV para esta vaga" opens Panfilo.ai already naming t
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
       .toMatch(/Nurse/);
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
-      .toMatch(/Cross the job/i);
+      .toMatch(/cross the requirements/i);
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Infirmière', language: 'fr' }))
       .toContain(`/jobs/${jobId}`);
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'X', language: 'umb' }))
@@ -113,6 +113,14 @@ describe('Job detail "Criar CV para esta vaga" opens Panfilo.ai already naming t
       .toMatch(/substitui/);
     expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
       .toMatch(/replace/i);
+  });
+
+  it('asks Panfilo to suggest the CV type for that job', () => {
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'pt' }))
+      .toMatch(/tipo de CV/);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
+      .toMatch(/CV type/i);
+    expect(talentCvPanfiloMessage('pt')).toMatch(/tipo de CV/);
   });
 
   it('is handed to the Painel de Viagem from the job detail page', () => {

@@ -68,11 +68,11 @@ export function countryTravelPanfiloMessage(
  * for a CV, in the reader's language (Portuguese keeps the product's exact line).
  */
 const TALENT_CV_INTENT: Readonly<Record<string, string>> = {
-  pt: 'Preciso que me crie um CV agora. Se já houver um Perfil Profissional, substitui o que for diferente pelas informações mais recentes — não acumules conteúdo antigo.',
-  en: 'I need you to create a CV for me now. If I already have a Professional Profile, replace anything that differs with the latest information — do not keep old conflicting content.',
-  es: 'Necesito que me crees un CV ahora. Si ya tengo Perfil Profesional, sustituye lo que sea distinto por la información más reciente — no acumules contenido antiguo.',
-  fr: "J'ai besoin que tu me crées un CV maintenant. Si j'ai déjà un Profil professionnel, remplace ce qui diffère par les informations les plus récentes — n'accumule pas l'ancien contenu.",
-  sw: 'Nahitaji uninunie CV sasa. Ikiwa tayari nina Wasifu wa Kitaaluma, badilisha yaliyo tofauti na taarifa mpya — usihifadhi yaliyopita yanayokinzana.',
+  pt: 'Preciso que me crie um CV agora. Sugere-me o tipo de CV mais adequado ao meu objetivo, e se já houver Perfil Profissional substitui o que for diferente — não acumules conteúdo antigo.',
+  en: 'I need you to create a CV for me now. Suggest the CV type that best fits my goal, and if I already have a Professional Profile replace anything that differs — do not keep old conflicting content.',
+  es: 'Necesito que me crees un CV ahora. Sugiere el tipo de CV más adecuado a mi objetivo, y si ya tengo Perfil Profesional sustituye lo que sea distinto — no acumules contenido antiguo.',
+  fr: "J'ai besoin que tu me crées un CV maintenant. Propose-moi le type de CV le plus adapté à mon objectif, et si j'ai déjà un Profil professionnel remplace ce qui diffère — n'accumule pas l'ancien contenu.",
+  sw: 'Nahitaji uninunie CV sasa. Nipendekeze aina ya CV inayofaa lengo langu, na ikiwa tayari nina Wasifu wa Kitaaluma badilisha yaliyo tofauti — usihifadhi yaliyopita yanayokinzana.',
 };
 
 export function talentCvPanfiloMessage(language: string | null | undefined): string {
@@ -86,15 +86,15 @@ export function talentCvPanfiloMessage(language: string | null | undefined): str
  */
 const TALENT_CV_FOR_JOB: Readonly<Record<string, (title: string, path: string) => string>> = {
   pt: (title, path) =>
-    `Preciso que me crie um CV agora para a vaga «${title}» (${path}). Cruza os requisitos da vaga com o meu perfil na plataforma, pergunta-me só o que ainda precisares, e substitui no Perfil Profissional o que for diferente pelas informações mais recentes — não acumules o CV antigo.`,
+    `Preciso que me crie um CV agora para a vaga «${title}» (${path}). Sugere-me o tipo de CV (abordagem e estilo) mais adequado a esta vaga, cruza os requisitos com o meu perfil, pergunta-me só o que ainda precisares, e substitui no Perfil Profissional o que for diferente — não acumules o CV antigo.`,
   en: (title, path) =>
-    `I need you to create a CV for me now for the job “${title}” (${path}). Cross the job’s requirements with my profile on the platform, ask me only what you still need, and replace anything that differs in my Professional Profile with the latest information — do not keep the old conflicting CV content.`,
+    `I need you to create a CV for me now for the job “${title}” (${path}). Suggest the CV type (approach and style) that best fits this job, cross the requirements with my profile, ask me only what you still need, and replace anything that differs in my Professional Profile — do not keep the old conflicting CV content.`,
   es: (title, path) =>
-    `Necesito que me crees un CV ahora para la vacante «${title}» (${path}). Cruza los requisitos del puesto con mi perfil en la plataforma, pregúntame solo lo que aún necesites, y sustituye en el Perfil Profesional lo que sea distinto por la información más reciente — no acumules el CV antiguo.`,
+    `Necesito que me crees un CV ahora para la vacante «${title}» (${path}). Sugiere el tipo de CV (enfoque y estilo) más adecuado a esta vacante, cruza los requisitos con mi perfil, pregúntame solo lo que aún necesites, y sustituye en el Perfil Profesional lo que sea distinto — no acumules el CV antiguo.`,
   fr: (title, path) =>
-    `J'ai besoin que tu me crées un CV maintenant pour le poste « ${title} » (${path}). Croise les exigences du poste avec mon profil sur la plateforme, ne me demande que ce qu'il te manque encore, et remplace dans le Profil professionnel ce qui diffère par les informations les plus récentes — n'accumule pas l'ancien CV.`,
+    `J'ai besoin que tu me crées un CV maintenant pour le poste « ${title} » (${path}). Propose-moi le type de CV (approche et style) le plus adapté à ce poste, croise les exigences avec mon profil, ne me demande que ce qu'il te manque encore, et remplace dans le Profil professionnel ce qui diffère — n'accumule pas l'ancien CV.`,
   sw: (title, path) =>
-    `Nahitaji uninunie CV sasa kwa nafasi «${title}» (${path}). Linganisha mahitaji ya kazi na wasifu wangu kwenye jukwaa, uniulize tu kile unachohitaji bado, na ubadilishe katika Wasifu wa Kitaaluma yaliyo tofauti na taarifa mpya — usihifadhi CV ya zamani inayokinzana.`,
+    `Nahitaji uninunie CV sasa kwa nafasi «${title}» (${path}). Nipendekeze aina ya CV (mtindo na muundo) inayofaa zaidi kazi hii, linganisha mahitaji na wasifu wangu, uniulize tu kile unachohitaji bado, na ubadilishe katika Wasifu wa Kitaaluma yaliyo tofauti — usihifadhi CV ya zamani inayokinzana.`,
 };
 
 const JOB_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
