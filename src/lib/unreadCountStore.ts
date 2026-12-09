@@ -1,8 +1,10 @@
 /**
  * Precomputed unread badge totals — the only source for message/notification badges.
  *
- * Updated on write via himmih-unread-counters (Worker queue → Redis/KV). The browser reads
- * GET /api/session/unread-count once a minute while visible. Session pulse is gone for badges.
+ * Updated on write via himmih-unread-counters (Worker queue → Redis/KV). Live digit:
+ * notification Broadcast patches immediately; a short visible poll of
+ * GET /api/session/unread-count catches anything Realtime missed (still edge-only —
+ * never COUNT(*)). Session pulse is gone for badges.
  */
 
 export interface UnreadCountsState {
@@ -13,8 +15,9 @@ export interface UnreadCountsState {
 export const EMPTY_UNREAD_COUNTS: UnreadCountsState = Object.freeze({ messages: 0, notifications: 0 });
 
 export const UNREAD_COUNT_TIMING = Object.freeze({
-  intervalMs: 60_000,
-  minGapMs: 20_000,
+  /** Precomputed KV/Redis GET while the tab is visible — near-instant when Broadcast misses. */
+  intervalMs: 12_000,
+  minGapMs: 8_000,
   maxBackoffMs: 5 * 60_000,
   jitter: 0.1,
   /**
@@ -22,7 +25,7 @@ export const UNREAD_COUNT_TIMING = Object.freeze({
    * so pg_net → Worker → himmih-unread-counters can catch up. Absolute SET / clear (0)
    * drops the hold immediately. No extra DB reads — edge-only.
    */
-  optimisticHoldMs: 25_000,
+  optimisticHoldMs: 45_000,
 });
 
 export interface UnreadCountEnvironment {
@@ -176,7 +179,9 @@ export function createUnreadCountStore(
       }
       activeUserId = userId;
       detachers = [
-        env.onVisible(() => { void refresh(); }),
+        // Tab focus / foreground: force edge sync so a missed Broadcast still lights the bell
+        // without leaving the platform (reconcile on return).
+        env.onVisible(() => { void refresh({ force: true }); }),
         env.onReconnect(() => { void refresh({ force: true }); }),
       ];
       arm();
@@ -217,6 +222,7 @@ export function createUnreadCountStore(
       if (partial.notifications !== undefined) {
         holdUntil.notifications = nextNotifications > state.notifications ? now + holdMs : 0;
       }
+      updatedAt = now;
       commit({
         messages: nextMessages,
         notifications: nextNotifications,

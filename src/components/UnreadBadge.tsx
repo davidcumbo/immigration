@@ -2,7 +2,7 @@
  * Navigation unread badge: a digit when the edge counter is known, otherwise the classic dot.
  * Caps at 99+ so the chip stays compact on the Feed / Navbar.
  *
- * Digits sit above the control (Instagram-style) in the error red token with white figures —
+ * Digits sit above the control in the error red token with white figures —
  * not the accent blue — so the count reads as “needs attention” on every look.
  */
 

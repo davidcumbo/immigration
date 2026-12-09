@@ -9,9 +9,22 @@
  * rule hides it until it is.
  */
 import { supabase } from './supabase';
-import { getUnreadCounts, patchUnreadCounts } from './unreadCounts';
+import { getUnreadCounts, patchUnreadCounts, refreshUnreadCounts } from './unreadCounts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** After an optimistic +1, re-read the edge counter so the digit matches himmih-unread-counters. */
+const EDGE_SYNC_AFTER_ANNOUNCE_MS = 1_500;
+let edgeSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleUnreadEdgeSync(): void {
+  if (typeof setTimeout === 'undefined') return;
+  if (edgeSyncTimer !== null) clearTimeout(edgeSyncTimer);
+  edgeSyncTimer = setTimeout(() => {
+    edgeSyncTimer = null;
+    void refreshUnreadCounts({ force: true });
+  }, EDGE_SYNC_AFTER_ANNOUNCE_MS);
+}
 
 export function notificationBroadcastTopic(userId: string): string {
   if (!UUID.test(userId)) throw new Error('notification topic requires the account id');
@@ -66,9 +79,10 @@ export function subscribeNotificationArrivals(listener: ArrivalListener): () => 
 }
 
 function announce(id: string, message?: { payload?: unknown }): void {
-  // Optimistic digit now; the DB trigger also bumps himmih-unread-counters so the next
-  // GET /api/session/unread-count agrees (without that, a poll after this patch wiped the "1").
+  // Optimistic digit now; the DB trigger also bumps himmih-unread-counters.
+  // A short edge GET after this covers missed deltas / multi-device without waiting for the poll.
   patchUnreadCounts({ notifications: getUnreadCounts().notifications + 1 });
+  scheduleUnreadEdgeSync();
   for (const listener of arrivals) listener(id, message);
 }
 
@@ -79,11 +93,16 @@ export async function openNotificationChannel(userId: string) {
   for (const channel of supabase.getChannels()) {
     if (channel.topic === registered) await supabase.removeChannel(channel);
   }
-  return supabase
+  const channel = supabase
     .channel(topic, { config: { private: true } })
     .on('broadcast', { event: 'INSERT' }, (message: { payload?: unknown }) => {
       const id = notificationIdFromBroadcast(message as never);
       if (id) announce(id, message);
-    })
-    .subscribe();
+    });
+  // Private topics only deliver after SUBSCRIBED. Catch up from the edge then so a
+  // comment that landed while we were connecting still lights the bell without leave/re-enter.
+  channel.subscribe((status) => {
+    if (status === 'SUBSCRIBED') void refreshUnreadCounts({ force: true });
+  });
+  return channel;
 }
