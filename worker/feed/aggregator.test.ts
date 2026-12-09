@@ -212,7 +212,7 @@ describe('the viewer’s own structures (FEED_FOLLOWING_LIST)', () => {
     // Demoted: later on the first page, or off it altogether.
     const position = second.page.posts.map((c) => c.id).indexOf(top);
     expect(position === -1 || position > 0).toBe(true);
-    expect(after).toHaveLength(1);
+    expect(after.length).toBeGreaterThanOrEqual(1); // remember (+ optional shorts inbox seed)
     await Promise.all(after);
     expect(redis.markSeenWithCounts).toHaveBeenCalledWith(expect.anything(), USER, second.page.posts.map((c) => c.id));
   });

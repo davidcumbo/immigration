@@ -913,6 +913,15 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   const pageShared = continuingArchive ? EMPTY_PAGE : shared;
   const pageStories = continuingArchive ? [] : stories;
   const pageShorts = continuingArchive ? [] : shorts;
+  // Seed Redis shorts inbox from this page's viral leaf (fail-open) so blend can merge them next time.
+  if (withRedis && pageShorts.length > 0) {
+    const seedShorts = import('../cache/redisStructures').then(({ pushShort }) =>
+      Promise.all(pageShorts.slice(0, 20).map((short, index) =>
+        pushShort(env, userId, short.id, Math.max(0.05, 1 - index / 20)),
+      )),
+    ).then(() => undefined, () => undefined);
+    if (input.waitUntil) input.waitUntil(seedShorts); else void seedShorts;
+  }
   const nextOffset = offset + HOME_PAGE_SIZE;
   const nextTurismoCursor = pageShared.turismo.length > 0
     ? String((pageShared.turismo[pageShared.turismo.length - 1] as { created_at?: unknown }).created_at ?? turismoCursor ?? '') || null
