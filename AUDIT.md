@@ -250,7 +250,7 @@ Verified via Upstash MCP (re-checked after account reconnect): PING, DBSIZE, `hi
 1. ~~Apply `20261209220000_feed_flush_display_counters.sql` then `FEED_COUNTER_FLUSH=on`.~~ **Done** (2026-12-09): function live, `service_role` only; wrangler var `on`.
 2. Optional: client render of `blend` on Home (payload already optional).
 3. Raise `FEED_FOLLOWING_LIST_PERCENT` only after Redis memory headroom.
-4. Deploy Worker from the merged tip so cron/blend/story fan-out/classify/flush are live in production.
+4. ~~Deploy Worker from the merged tip so cron/blend/story fan-out/classify/flush are live in production.~~ **Done** (2026-12-09 22:52 UTC): merge `#659` → `582f67ab`; `npx wrangler deploy --config wrangler.worker.jsonc` from `origin/main`; live version `fb898356-162a-4cc0-9da9-6664ff8c9e0d` at 100%. Flags live: `FEED_REDIS_BLEND` / `FEED_FYP_BUILDER` / `FEED_COUNTER_FLUSH` / `FEED_CLASSIFY_BATCH` / `FEED_FOLLOWING_LIST` = on.
 
 ### Requirement evidence (2026-12-09)
 
@@ -258,7 +258,7 @@ Verified via Upstash MCP (re-checked after account reconnect): PING, DBSIZE, `hi
 | --- | --- |
 | Phase 0 AUDIT.md | This file |
 | Redis schema home/fyp/story/shorts/ads/post:data/seen/dirty/active/trending/classify | `worker/cache/keys.ts` + `redisStructures.ts` (+ tests) |
-| Live Upstash | MCP PING/SCAN; dirty INCRBY+SADD+SPOP; interests SADD/SMEMBERS |
+| Live Upstash | MCP PING/SCAN on HIMMIH CACHE (`de4121e5-…`); following lists + counters present post-deploy |
 | Write/fanout | `worker/events/fanout.ts` + story path; celebrity 10k |
 | Engage + flush | `engage.ts` + `flushCounters.ts` + RPC applied; `FEED_COUNTER_FLUSH=on` |
 | Aggregator blend/seen/hydrate | `assembleBlend.ts`, `markSeenWithCounts`, Redis hydrate in `leaves.ts`; `FEED_REDIS_BLEND=on` |
@@ -266,8 +266,8 @@ Verified via Upstash MCP (re-checked after account reconnect): PING, DBSIZE, `hi
 | Stories/shorts/ads | Story fan-out TTL; shorts inbox keys; ads list + frequency cap in blend |
 | Free-tier capacity math | §3 of this file (paid fixed_1gb now; math retained) |
 | Tests | `npx vitest run worker/feed` — green on tip (2026-12-09) |
-| Security gate | `npm run security:check` green after service-key inject |
-| CI tip | **Green** on `99eaa645` — all 5 Security checks jobs success (run 48420493615) |
-| Production deploy | **Pending** merge of #659 then `npx wrangler deploy --config wrangler.worker.jsonc` from `origin/main` |
+| Security gate | `npm run security:check` green after service-key inject (pre-deploy) |
+| CI tip | **Green** on pre-merge tip; `#659` merged as `582f67ab` |
+| Production deploy | **Done** — Worker `immigration` version `fb898356-162a-4cc0-9da9-6664ff8c9e0d` (2026-12-09 22:52 UTC) from `origin/main` @ `582f67ab` |
 
-Owner gates: R2 entitlement; Upstash memory plan for 5M.
+Owner gates: Upstash memory plan for 5M (fixed_1gb now; raise when following-list percent climbs).
