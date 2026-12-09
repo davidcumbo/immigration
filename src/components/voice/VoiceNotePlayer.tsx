@@ -9,6 +9,7 @@ import {
 } from '../../lib/audioMediaDownload';
 import { formatVoiceNoteTime } from '../../lib/voiceNote';
 import { cn } from '../../lib/utils';
+import { audioMuteTint } from '../../lib/audioPostTint';
 import type { SlidePalette } from '../../lib/slideThemes';
 import './voiceNotePlayer.css';
 
@@ -191,16 +192,26 @@ function CardVoiceNotePlayer({
         playing && 'voice-note-player--card-playing',
         className,
       )}
-      style={
-        tint
-          ? ({
-              ['--vnp-tint-bg' as string]: tint.background,
-              ['--vnp-tint-ink' as string]: tint.text,
-              ['--vnp-tint-muted' as string]: tint.muted,
-              ['--vnp-tint-fill' as string]: tint.fill,
-            } as React.CSSProperties)
-          : undefined
-      }
+      style={(() => {
+        if (!tint && !postId) return undefined;
+        const mute = postId ? audioMuteTint(postId) : null;
+        return {
+          ...(tint
+            ? {
+                ['--vnp-tint-bg' as string]: tint.background,
+                ['--vnp-tint-ink' as string]: tint.text,
+                ['--vnp-tint-muted' as string]: tint.muted,
+                ['--vnp-tint-fill' as string]: tint.fill,
+              }
+            : null),
+          ...(mute
+            ? {
+                ['--vnp-mute-bg' as string]: mute.background,
+                ['--vnp-mute-ink' as string]: mute.text,
+              }
+            : null),
+        } as React.CSSProperties;
+      })()}
       role="group"
       aria-label={ariaLabel}
     >

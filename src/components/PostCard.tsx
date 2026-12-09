@@ -45,7 +45,7 @@ import { VerifiedBadge } from './VerifiedBadge';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { fetchPromotePostTargets, openPromotePost } from '../lib/promotePost';
 import { VoiceNotePlayer } from './voice/VoiceNotePlayer';
-import { audioPostTint } from '../lib/audioPostTint';
+import { audioMuteTint, audioPostTint } from '../lib/audioPostTint';
 
 // Interaction panels are sizeable and closed for almost every feed render.
 // Download each one only after its action is selected.
@@ -185,6 +185,7 @@ const PostCardImpl: React.FC<{
   /** Voice post: hug the player height — never the tall 4:5 photo face. */
   const isAudioPost = Boolean(post.audio_url) && !videoId;
   const audioFaceTint = isAudioPost ? audioPostTint(post.id) : null;
+  const audioSpeakerTint = isAudioPost ? audioMuteTint(post.id) : null;
   const [showVideoModal, setShowVideoModal] = useState(false);
   const watch = variant === 'watch' && Boolean(videoId);
 
@@ -982,6 +983,12 @@ const PostCardImpl: React.FC<{
                       ['--vnp-tint-ink' as string]: audioFaceTint.text,
                       ['--vnp-tint-muted' as string]: audioFaceTint.muted,
                       ['--vnp-tint-fill' as string]: audioFaceTint.fill,
+                      ...(audioSpeakerTint
+                        ? {
+                            ['--vnp-mute-bg' as string]: audioSpeakerTint.background,
+                            ['--vnp-mute-ink' as string]: audioSpeakerTint.text,
+                          }
+                        : null),
                     } as React.CSSProperties)
                   : undefined
               }

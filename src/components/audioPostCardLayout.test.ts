@@ -55,9 +55,19 @@ describe('audio post card layout', () => {
 
   it('tints come from a 50+ colour audio palette via the post id', () => {
     expect(TINT).toContain('AUDIO_POST_BACKGROUNDS');
+    expect(TINT).toContain('AUDIO_MUTE_FILLS');
     expect(TINT).toContain('getSlidePalette');
     expect(TINT).toContain('export function audioPostTint');
+    expect(TINT).toContain('export function audioMuteTint');
     expect(TINT).not.toContain('SLIDE_THEMES');
+    expect(CARD).toContain('audioSpeakerTint');
+    expect(CARD).toContain('--vnp-mute-bg');
+    expect(PLAYER).toContain('audioMuteTint');
+    expect(PLAYER_CSS).toContain('--vnp-mute-bg');
+    expect(PLAYER_CSS).toContain('--vnp-mute-ink');
+    // No soft glow rings on play / mute (platform: no glowing decoration).
+    expect(PLAYER_CSS).not.toMatch(/\.vnp-play\s*\{[^}]*0 6px 16px/);
+    expect(PLAYER_CSS).not.toMatch(/\.vnp-mute\s*\{[^}]*0 4px 12px/);
   });
 
   it('puts waves under play beside the centred listen line (longer scrub)', () => {
