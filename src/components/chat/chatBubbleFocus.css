@@ -36,7 +36,8 @@
   /* Visible so the side tail (::before/::after) is not clipped. */
   overflow: visible;
   padding-bottom: 22px;
-  border-radius: 18px;
+  /* Same radius as the idle bubble (.imsg-bubble → 20px). */
+  border-radius: 20px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
 }
 
