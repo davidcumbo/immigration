@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.380** |
-| **Name** | **Story letterbox vertical mirror** |
+| **Version** | **1.0.381** |
+| **Name** | **Story viewer rounded card frame** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.381 — Story viewer rounded card frame
+
+- Phone story viewer is a rounded card on a black stage (top clears status bar, thin side insets, reply/react row outside below the card)
+- Letterbox vertical mirror stays inside the card; header and captions stay over the wash
 
 ## 1.0.380 — Story letterbox vertical mirror
 
